@@ -275,7 +275,7 @@ def _autostart_failure_hint() -> str | None:
     return f"remembered autostart failure {age}s ago (retry window {int(_AUTOSTART_FAILURE_TTL_S)}s)"
 
 
-def _probe_cdp_port(*, timeout_s: float = 0.5) -> CdpProbe:
+def _probe_cdp_port(*, timeout_s: float = 3.0) -> CdpProbe:  # a starting Chrome answers slowly
     return probe_cdp_port(CDP_HOST, CDP_PORT, timeout_s=timeout_s)
 
 

@@ -244,6 +244,7 @@
     <test file="packages/marketplace-connector/tests/test_cli_cdp_port_owner.py" name="test_browser_start_cli_refuses_the_404_listener" requirements="R-CDP-PORT-OWNER.start" />
     <test file="packages/marketplace-connector/tests/test_cli_cdp_port_owner.py" name="test_doctor_gives_port_advice_instead_of_a_start_hint" requirements="R-CDP-PORT-OWNER.doctor" />
     <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_a_chrome_still_starting_is_waited_for_not_reported_as_held" requirements="R-CDP-PORT-OWNER.launch-wait" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_a_devtools_endpoint_answering_after_a_second_is_reused_not_held" requirements="R-CDP-PORT-OWNER.slow-answer" />
     <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_a_launch_wait_ending_on_a_non_devtools_answer_reports_the_held_port" requirements="R-CDP-PORT-OWNER.launch-wait" />
     <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_connector_refuses_a_held_port_before_attachment" requirements="R-CDP-PORT-OWNER.autostart" />
     <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_devtools_is_reused_and_a_free_port_still_autostarts" requirements="R-CDP-PORT-OWNER.ready" />

@@ -79,7 +79,7 @@ def _devtools_version(response: http.client.HTTPResponse) -> CdpProbe:
     return CdpProbe(CdpPortState.HELD)
 
 
-def probe_cdp_port(host: str, port: int, *, timeout_s: float = 0.5) -> CdpProbe:
+def probe_cdp_port(host: str, port: int, *, timeout_s: float = 3.0) -> CdpProbe:
     """Check /json/version on the configured socket, without proxies or redirects."""
     deadline = time.monotonic() + timeout_s
     try:

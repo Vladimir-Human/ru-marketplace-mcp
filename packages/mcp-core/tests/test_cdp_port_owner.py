@@ -14,11 +14,12 @@ from mcp_core.transport import chrome_cdp
 
 @pytest.fixture
 def endpoint(monkeypatch):
-    reply = [404, b""]
+    reply = [404, b"", 0.0]
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            status, body = reply if self.path == "/json/version" else (404, b"")
+            status, body, delay = reply if self.path == "/json/version" else (404, b"", 0.0)
+            time.sleep(delay)
             self.send_response(status)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -39,9 +40,9 @@ def endpoint(monkeypatch):
         monkeypatch.setattr(chrome_cdp, "_autostart_failure", None)
         worker = None
 
-        def listen(status=404, body=b""):
+        def listen(status=404, body=b"", delay=0.0):
             nonlocal worker
-            reply[:] = [status, body]
+            reply[:] = [status, body, delay]
             if worker is None:  # A later call only changes the answer.
                 server.server_activate()
                 worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
@@ -153,3 +154,17 @@ async def test_a_launch_wait_ending_on_a_non_devtools_answer_reports_the_held_po
     started = time.monotonic()
     assert await chrome_cdp._wait_for_cdp_port(1.5) is chrome_cdp.CdpPortState.HELD
     assert time.monotonic() - started >= 1.5  # it kept waiting instead of stopping at the first 404
+
+
+@pytest.mark.req("R-CDP-PORT-OWNER.slow-answer")
+async def test_a_devtools_endpoint_answering_after_a_second_is_reused_not_held(endpoint, monkeypatch):
+    # A Chrome busy starting up (CI runs 46970777685, 46975940879) answers
+    # /json/version, only slowly; it is ours, not another program.
+    port, listen = endpoint
+    version = json.dumps({"webSocketDebuggerUrl": f"ws://127.0.0.1:{port}/devtools/browser/test"}).encode()
+    listen(200, version, delay=1.0)
+    spawn = Mock(return_value=(False, "unexpected spawn"))
+    monkeypatch.setattr(chrome_cdp, "_start_chrome_with_cdp", spawn)
+
+    assert await chrome_cdp._ensure_cdp_running() == (True, "already running")
+    spawn.assert_not_called()
