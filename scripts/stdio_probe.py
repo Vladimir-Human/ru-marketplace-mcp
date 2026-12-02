@@ -1,4 +1,16 @@
-"""Small stdlib-only JSON-RPC transport for bounded command-line probes."""
+"""Small stdlib-only JSON-RPC transport for bounded command-line probes.
+
+START_MODULE_CONTRACT
+PURPOSE: Run one MCP stdio child, exchange JSON-RPC lines under deadlines, then stop it and all it started.
+SCOPE: Child start in its own session group (POSIX) or job object (Windows); pipe readers; cleanup.
+DEPENDS: _win_job_runner (Windows); stdlib.
+LINKS: DF-RELEASE, R-PROBE-CHILD-CLEANUP.
+START_MODULE_MAP
+  StdioProbe: Context manager owning the child; send/response/initialize/list_tools; close stops the group.
+  ProbeError: The child exited, timed out, or returned an invalid/error response.
+END_MODULE_MAP
+END_MODULE_CONTRACT
+"""
 
 from __future__ import annotations
 
@@ -183,10 +195,14 @@ class StdioProbe:
                 self.proc.kill()
         else:
             # A session group remains valid after its leader exits. Always kill
-            # it, not only when the direct child is still alive.
+            # it, not only when the direct child is still alive. The group holds
+            # only our own descendants, and a signal to a live one of ours never
+            # fails with EPERM; macOS answers EPERM for a group whose members have
+            # all exited but are not reaped yet (CI run 45159353169), so EPERM
+            # means the same as ESRCH here: nothing left to stop.
             try:
                 os.killpg(self.proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
+            except (ProcessLookupError, PermissionError):
                 pass
         self.proc.wait(timeout=5)
         for thread in self._threads:
