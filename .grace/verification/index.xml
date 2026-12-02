@@ -240,6 +240,17 @@
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_shielded_cleanup_completes_target_close_when_caller_cancels" requirements="R-CDP-NAV-TIMEOUT.qrator-429" />
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_stalled_429_fails_fast_before_commit_and_confirms_target_close" requirements="R-CDP-NAV-TIMEOUT.qrator-429" />
   </requirement>
+  <requirement id="R-CDP-PORT-OWNER" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_cli_cdp_port_owner.py" name="test_browser_start_cli_refuses_the_404_listener" requirements="R-CDP-PORT-OWNER.start" />
+    <test file="packages/marketplace-connector/tests/test_cli_cdp_port_owner.py" name="test_doctor_gives_port_advice_instead_of_a_start_hint" requirements="R-CDP-PORT-OWNER.doctor" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_a_chrome_still_starting_is_waited_for_not_reported_as_held" requirements="R-CDP-PORT-OWNER.launch-wait" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_a_devtools_endpoint_answering_after_a_second_is_reused_not_held" requirements="R-CDP-PORT-OWNER.slow-answer" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_a_launch_wait_ending_on_a_non_devtools_answer_reports_the_held_port" requirements="R-CDP-PORT-OWNER.launch-wait" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_connector_refuses_a_held_port_before_attachment" requirements="R-CDP-PORT-OWNER.autostart" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_devtools_is_reused_and_a_free_port_still_autostarts" requirements="R-CDP-PORT-OWNER.ready" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_start_refuses_a_port_that_is_not_devtools" requirements="R-CDP-PORT-OWNER.start" />
+    <test file="scripts/test_live_check_cdp_port_owner.py" name="test_preflight_gives_port_advice_for_a_404_listener" requirements="R-CDP-PORT-OWNER.preflight" />
+  </requirement>
   <requirement id="R-CDP-QUEUE-CREDIT" kind="requirement" state="tested">
     <test file="packages/avito-connector/tests/test_cdp_queue_credit.py" name="test_search_completes_while_it_waits_for_a_navigation_permit" requirements="R-CDP-QUEUE-CREDIT" title="The queue wait must not be charged to Avito's own timeout." />
     <test file="packages/marketplace-connector/tests/conformance/test_cdp_queue_credit.py" name="test_no_connector_bounds_a_browser_attempt_with_a_bare_wait_for" requirements="R-CDP-QUEUE-CREDIT.invariant" title="R-CDP-QUEUE-CREDIT: a browser attempt must run under the shared helper." />

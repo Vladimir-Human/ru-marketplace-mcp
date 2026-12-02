@@ -27,10 +27,10 @@ from wb_connector import server as wb_server
 def _dead_cdp(monkeypatch) -> None:
     """Make the CDP endpoint read fail immediately, so no socket is opened."""
 
-    def dead_endpoint(path: str, *, timeout_s: float) -> object:
-        raise OSError(f"nothing listens for {path}")
+    def dead_endpoint(*, timeout_s: float) -> chrome_cdp.CdpProbe:
+        return chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE, failure="OSError")
 
-    monkeypatch.setattr(chrome_cdp, "_cdp_http_json", dead_endpoint)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", dead_endpoint)
 
 
 def _forbid_browser(monkeypatch) -> None:
@@ -78,16 +78,19 @@ def test_health_reads_only_the_version_and_target_endpoints(monkeypatch):
     """The probe is two bounded GETs; the version is what Chrome answers with."""
     reads: list[tuple[str, float]] = []
 
+    def version_probe(*, timeout_s: float) -> chrome_cdp.CdpProbe:
+        reads.append(("/json/version", timeout_s))
+        return chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.READY, "Chrome/141.0.7390.55")
+
     def live_endpoint(path: str, *, timeout_s: float) -> object:
         reads.append((path, timeout_s))
-        if path == "/json/version":
-            return {"Browser": "Chrome/141.0.7390.55"}
         return [
             {"type": "page", "id": "A"},
             {"type": "page", "id": "B"},
             {"type": "service_worker", "id": "C"},
         ]
 
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", version_probe)
     monkeypatch.setattr(chrome_cdp, "_cdp_http_json", live_endpoint)
     _forbid_browser(monkeypatch)
 

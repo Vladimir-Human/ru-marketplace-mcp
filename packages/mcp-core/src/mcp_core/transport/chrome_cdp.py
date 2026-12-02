@@ -12,21 +12,23 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 # START_MODULE_CONTRACT
 # PURPOSE: Drive owned tabs in the operator's authenticated Chrome over CDP.
 # SCOPE: Dedicated-profile autostart, Playwright/raw fallback, host policy, snapshots and opt-in Ozon OS identity.
-# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,raw_targets; stdlib.
-# LINKS: M-CHROME-CDP; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4.
+# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_probe,raw_targets; stdlib.
+# LINKS: M-CHROME-CDP; M-CDP-PROBE; R-CDP-PORT-OWNER; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # PageLike: Specify the evaluate/url surface shared by both page implementations.
 # _start_chrome_with_cdp: Spawn a dedicated-profile Chrome on loopback, off-screen only when asked.
-# _wait_for_cdp_port: Bounded wait for a spawned Chrome to bind the CDP port.
+# _wait_for_cdp_port: Bounded wait for a spawned Chrome to answer DevTools discovery.
 # _unbound_reason: Name why the port stayed silent from the spawned process: hand-off (exit 0), failed start, or still running.
 # _ensure_cdp_running: Serialize loopback-only autostart, bounded readiness wait and a short negative cache.
 # _remembered_autostart_failure: Age-hinted message of a recent failed autostart, or None.
+# cdp_port_conflict: Return port-conflict advice without attaching or autostarting.
 # start_browser: Operator launch, visible by default, with a report instead of an exception.
 # _hide_chrome_windows: Hide confirmed profile windows unless handoff guards exist.
 # _windows_profile_match_expr: PowerShell regex for our --user-data-dir, quoted or bare, never a sibling.
 # _CdpConnectTimeout: Preserve raw fallback while reporting a transport-down attach timeout.
-# get_browser: Attach Playwright, diagnose timeout tab counts and bound detach without shutdown.
+# get_browser: Check DevTools readiness and autostart only on a free loopback port.
+# _attach_browser: Attach Playwright, diagnose timeout tab counts and bound detach without shutdown.
 # _cdp_http_json: Fetch and parse one CDP HTTP endpoint.
 # _page_target_count: Count HTTP page targets or report an unavailable list.
 # _page_targets: The page targets of a /json/list answer, in Chrome's order.
@@ -68,7 +70,6 @@ import math
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import time
@@ -85,6 +86,7 @@ from mcp_core.errors import ConnectorError, ErrorCode, TransportDownError, raise
 from mcp_core.redact import redact_error_text
 from mcp_core.transport import nav_guard
 from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_budget
+from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
 from mcp_core.transport.raw_targets import close_target
 
 # websockets ships with the cdp extra; stay importable without it (the raw-CDP
@@ -273,13 +275,13 @@ def _autostart_failure_hint() -> str | None:
     return f"remembered autostart failure {age}s ago (retry window {int(_AUTOSTART_FAILURE_TTL_S)}s)"
 
 
-def _cdp_port_open() -> bool:
-    """Quick TCP probe: is something already listening on the CDP endpoint?"""
-    try:
-        with socket.create_connection((CDP_HOST, CDP_PORT), timeout=0.5):
-            return True
-    except (ConnectionRefusedError, TimeoutError, OSError):
-        return False
+def _probe_cdp_port(*, timeout_s: float = 3.0) -> CdpProbe:  # a starting Chrome answers slowly
+    return probe_cdp_port(CDP_HOST, CDP_PORT, timeout_s=timeout_s)
+
+
+def cdp_port_conflict() -> str | None:
+    """Return recovery advice only when the configured port is held by non-CDP."""
+    return held_port_advice(CDP_HOST, CDP_PORT) if _probe_cdp_port().state is CdpPortState.HELD else None
 
 
 def _find_chrome() -> str | None:
@@ -354,19 +356,17 @@ def _start_chrome_with_cdp(*, stealth: bool = STEALTH, extra_flags: tuple[str, .
     return True, f"started chrome with profile {profile_dir}"
 
 
-async def _wait_for_cdp_port(timeout_s: float) -> bool:
-    """Wait until the freshly spawned Chrome binds the CDP port.
-
-    A bind is followed by a short grace period: the page launcher lags the
-    socket, and a request sent in that window would look like a dead browser.
-    """
+async def _wait_for_cdp_port(timeout_s: float) -> CdpPortState:
+    """Wait for the Chrome just launched; a non-DevTools answer means held only at the deadline (R-CDP-PORT-OWNER)."""
     deadline = time.monotonic() + timeout_s
+    state = CdpPortState.UNREACHABLE
     while time.monotonic() < deadline:
         await asyncio.sleep(0.4)
-        if _cdp_port_open():
+        state = _probe_cdp_port().state
+        if state is CdpPortState.READY:
             await asyncio.sleep(0.6)  # grace: the page launcher lags the socket
-            return True
-    return False
+            return state
+    return state
 
 
 def _unbound_reason(timeout_s: float) -> str:
@@ -414,10 +414,12 @@ def _unbound_reason(timeout_s: float) -> str:
 async def _ensure_cdp_running(timeout_s: float = 12.0) -> tuple[bool, str]:
     """Ensure Chrome listens on loopback CDP, caching autostart failures briefly."""
     async with _AUTOSTART_LOCK:
-        if _cdp_port_open():
+        state = _probe_cdp_port().state
+        if state is CdpPortState.READY:
             _clear_autostart_failure()
             return True, "already running"
-
+        if state is CdpPortState.HELD:
+            raise TransportDownError(held_port_advice(CDP_HOST, CDP_PORT))
         if not CDP_IS_LOOPBACK:
             return False, f"Chrome not reachable on {CDP_HOST}:{CDP_PORT} (remote host — autostart is loopback-only)"
 
@@ -430,7 +432,10 @@ async def _ensure_cdp_running(timeout_s: float = 12.0) -> tuple[bool, str]:
             _remember_autostart_failure(msg)
             return False, msg
 
-        if not await _wait_for_cdp_port(timeout_s):
+        state = await _wait_for_cdp_port(timeout_s)
+        if state is CdpPortState.HELD:
+            raise TransportDownError(held_port_advice(CDP_HOST, CDP_PORT))
+        if state is CdpPortState.UNREACHABLE:
             msg = _unbound_reason(timeout_s)
             _remember_autostart_failure(msg)
             return False, msg
@@ -443,11 +448,8 @@ async def _ensure_cdp_running(timeout_s: float = 12.0) -> tuple[bool, str]:
 async def start_browser(*, visible: bool = True) -> dict[str, Any]:
     """Start the scraping Chrome for a human, on-screen by default.
 
-    Unlike :func:`_ensure_cdp_running`, this is an operator action: the
-    window is not parked off-screen unless ``visible`` is false, and nothing
-    is hidden afterwards. It never raises; a refused or failed start is a
-    report with ``reason`` set. When the CDP endpoint already answers,
-    ``already_running`` is true and no process is spawned.
+    A refused or failed start gets a report with ``reason`` set. A ready CDP
+    endpoint is reused; a held port is reported without launching another Chrome.
     """
     report: dict[str, Any] = {
         "ok": False,
@@ -461,11 +463,14 @@ async def start_browser(*, visible: bool = True) -> dict[str, Any]:
         "reason": None,
     }
     async with _AUTOSTART_LOCK:
-        if _cdp_port_open():
+        state = _probe_cdp_port().state
+        if state is CdpPortState.READY:
             _clear_autostart_failure()
             report.update(ok=True, already_running=True)
             return report
-
+        if state is CdpPortState.HELD:
+            report["reason"] = held_port_advice(CDP_HOST, CDP_PORT)
+            return report
         if not CDP_IS_LOOPBACK:
             report["reason"] = (
                 f"Chrome not reachable on {CDP_HOST}:{CDP_PORT} (remote host — autostart is loopback-only)"
@@ -481,7 +486,11 @@ async def start_browser(*, visible: bool = True) -> dict[str, Any]:
             report["reason"] = msg
             return report
 
-        if not await _wait_for_cdp_port(12.0):
+        state = await _wait_for_cdp_port(12.0)
+        if state is CdpPortState.HELD:
+            report["reason"] = held_port_advice(CDP_HOST, CDP_PORT)
+            return report
+        if state is CdpPortState.UNREACHABLE:
             report["reason"] = _unbound_reason(12.0)
             return report
 
@@ -644,19 +653,26 @@ class _CdpConnectTimeout(TransportDownError, RuntimeError):
 @asynccontextmanager
 async def get_browser() -> AsyncIterator[Browser]:
     """Connect to the operator's Chrome over CDP, auto-starting it if needed."""
-    if not _cdp_port_open():
+    state = _probe_cdp_port().state
+    if state is CdpPortState.HELD:
+        raise TransportDownError(held_port_advice(CDP_HOST, CDP_PORT))
+    if state is CdpPortState.UNREACHABLE:
         ok, _msg = await _ensure_cdp_running()
         if not ok:
-            # The raw detail can contain an absolute profile path (and thus the
-            # OS username), so it never reaches a tool-visible error string. The
-            # remembered-failure age is safe and tells the caller that a fresh
-            # attempt is not coming yet.
+            # The raw detail can leak an absolute profile path; only the failure age is safe.
             hint = _autostart_failure_hint()
             suffix = f"; {hint}" if hint else ""
             raise RuntimeError(
                 f"CDP autostart failed (Chrome not reachable on {CDP_HOST}:{CDP_PORT} — {cdp_setup_hint()}){suffix}"
             )
 
+    async with _attach_browser() as browser:
+        yield browser
+
+
+@asynccontextmanager
+async def _attach_browser() -> AsyncIterator[Browser]:
+    """Attach after readiness has been checked, without starting Chrome."""
     async with async_playwright() as p:
         try:
             browser = await p.chromium.connect_over_cdp(CDP_URL, timeout=10_000)
@@ -726,7 +742,10 @@ class NavBlocked(RuntimeError):
 async def probe_session(*, timeout_s: float = 15.0) -> dict[str, object]:
     """Health-check the CDP session for diagnostics without raising."""
     result: dict[str, object] = {"host": CDP_HOST, "port": CDP_PORT, "is_loopback": CDP_IS_LOOPBACK}
-    if not _cdp_port_open():
+    state = _probe_cdp_port().state
+    if state is CdpPortState.HELD:
+        return dict(result, reachable=False, port_conflict=True, reason=held_port_advice(CDP_HOST, CDP_PORT))
+    if state is CdpPortState.UNREACHABLE:
         result["reachable"] = False
         result["reason"] = f"nothing listening on {CDP_HOST}:{CDP_PORT}" + (
             " — autostart is loopback-only" if not CDP_IS_LOOPBACK else f" ({cdp_setup_hint()})"
@@ -734,7 +753,7 @@ async def probe_session(*, timeout_s: float = 15.0) -> dict[str, object]:
         return result
     try:
         async with asyncio.timeout(timeout_s):
-            async with get_browser() as browser:
+            async with _attach_browser() as browser:
                 result["reachable"] = True
                 result["contexts"] = len(browser.contexts)
                 result["reason"] = None
@@ -1304,20 +1323,14 @@ async def _browser_cdp_channel() -> AsyncIterator[_RawCdpPage]:
         yield _RawCdpPage(bws, "")
 
 
+def _cdp_unavailable_reason(probe: CdpProbe) -> str:
+    if probe.state is CdpPortState.HELD:
+        return held_port_advice(CDP_HOST, CDP_PORT)
+    return f"nothing answers on {CDP_HOST}:{CDP_PORT} ({probe.failure})"
+
+
 def cdp_endpoint_status(*, timeout_s: float = 2.0) -> dict[str, Any]:
-    """Read whether the scraping Chrome answers on the CDP endpoint, and its version.
-
-    Read-only by construction, unlike :func:`probe_session`: it opens no tab,
-    closes none, navigates nowhere and never autostarts Chrome — it only GETs
-    the ``/json/version`` and ``/json/list`` endpoints a running Chrome already
-    serves, each bounded by ``timeout_s``. ``browser_status`` would answer too,
-    but it pays a websocket round trip for the window state nobody planning a
-    fan-out needs.
-
-    Never raises for a dead endpoint: unreachable is the answer, with a short
-    reason naming only the exception class, since an exception message can carry
-    a URL or a profile path.
-    """
+    """Read CDP version and tab count over HTTP, without attaching or autostarting."""
     report: dict[str, Any] = {
         "reachable": False,
         "host": CDP_HOST,
@@ -1326,14 +1339,11 @@ def cdp_endpoint_status(*, timeout_s: float = 2.0) -> dict[str, Any]:
         "page_targets": None,
         "reason": None,
     }
-    try:
-        version_info = _cdp_http_json("/json/version", timeout_s=timeout_s)
-    except _CDP_HTTP_ERRORS as exc:
-        report["reason"] = f"nothing answers on {CDP_HOST}:{CDP_PORT} ({type(exc).__name__})"
+    probe = _probe_cdp_port(timeout_s=timeout_s)
+    if probe.state is not CdpPortState.READY:
+        report["reason"] = _cdp_unavailable_reason(probe)
         return report
-    report["reachable"] = True
-    if isinstance(version_info, dict) and isinstance(version_info.get("Browser"), str):
-        report["version"] = version_info["Browser"]
+    report.update(reachable=True, version=probe.version)
     report["page_targets"] = _page_target_count(path="/json/list", timeout_s=timeout_s)
     if report["page_targets"] is None:
         report["reason"] = "the target list could not be read; the version above is live"
@@ -1341,14 +1351,7 @@ def cdp_endpoint_status(*, timeout_s: float = 2.0) -> dict[str, Any]:
 
 
 async def browser_status() -> dict[str, Any]:
-    """Report what the operator's scraping Chrome looks like right now.
-
-    Answers the questions an operator asks about a window they cannot see: is
-    the CDP endpoint reachable, which Chrome answers there, how many page
-    targets it holds, and whether the window is visible, parked off-screen or
-    minimized. Never raises: an unreachable endpoint is the answer, not an
-    exception.
-    """
+    """Report CDP reachability, browser version, target count and window state."""
     report: dict[str, Any] = {
         "reachable": False,
         "host": CDP_HOST,
@@ -1358,14 +1361,11 @@ async def browser_status() -> dict[str, Any]:
         "window": "unknown",
         "reason": None,
     }
-    try:
-        version_info = _cdp_http_json("/json/version", timeout_s=3.0)
-    except _CDP_HTTP_ERRORS as exc:
-        report["reason"] = f"nothing answers on {CDP_HOST}:{CDP_PORT} ({type(exc).__name__})"
+    probe = _probe_cdp_port(timeout_s=3.0)
+    if probe.state is not CdpPortState.READY:
+        report["reason"] = _cdp_unavailable_reason(probe)
         return report
-    report["reachable"] = True
-    if isinstance(version_info, dict):
-        report["version"] = version_info.get("Browser")
+    report.update(reachable=True, version=probe.version)
 
     try:
         targets = _cdp_http_json("/json/list", timeout_s=3.0)
