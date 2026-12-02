@@ -53,7 +53,7 @@ def _browser_doubles(state):
 
         async def wait_for_function(self, expression, *, timeout):
             assert "document.readyState" in expression and "interactive" in expression and "complete" in expression
-            assert 0 < timeout <= 200
+            assert 0 < timeout <= getattr(state, "budget_ms", 200)  # the remaining navigation budget
             while not parsed():
                 await asyncio.sleep(0.001)
 
@@ -262,19 +262,26 @@ async def test_parsed_dom_preserves_antibot_recheck(navigation, status, reload):
 async def test_unparsed_dom_is_bounded_and_never_yielded(navigation, commits):
     navigation.ready, navigation.commits = ["loading"], commits
     # The raw path's tab close waits raw_targets.RECHECK_S (0.25 s) to confirm the tab is gone
-    # (R-CDP-SIM-S4), so a 50 ms budget ends in ~0.3 s; a 0.5 s bound flaked on a slow macOS runner.
-    # Half the watchdog still tells the two apart: had the watchdog fired, the call took 5 s.
+    # (R-CDP-SIM-S4), and a slow macOS runner adds more, so an absolute bound flakes. Two budgets
+    # share that overhead: only the navigation budget makes the longer one take longer.
     watchdog_s = 5.0
-    start = asyncio.get_running_loop().time()
-    with pytest.raises((TimeoutError, chrome_cdp.TransportDownError, chrome_cdp._PlaywrightTimeoutError)):
-        async with asyncio.timeout(watchdog_s):
-            async with chrome_cdp.open_page(
-                URL, 0, navigation_timeout_ms=50, wait_for_dom_parsed=True, allowed_hosts={"www.citilink.ru"}
-            ):
-                pytest.fail("loading DOM yielded")
-    elapsed = asyncio.get_running_loop().time() - start
-    assert elapsed < watchdog_s / 2, "the navigation budget, not the outer watchdog, must fire"
-    assert navigation.closed
+    loop = asyncio.get_running_loop()
+
+    async def elapsed_with(budget_ms: int) -> float:
+        navigation.closed, navigation.budget_ms = False, budget_ms
+        start = loop.time()
+        with pytest.raises((TimeoutError, chrome_cdp.TransportDownError, chrome_cdp._PlaywrightTimeoutError)):
+            async with asyncio.timeout(watchdog_s) as watchdog:
+                async with chrome_cdp.open_page(
+                    URL, 0, navigation_timeout_ms=budget_ms, wait_for_dom_parsed=True, allowed_hosts={"www.citilink.ru"}
+                ):
+                    pytest.fail("loading DOM yielded")
+        assert not watchdog.expired(), "the navigation budget, not the outer watchdog, must fire"
+        assert navigation.closed
+        return loop.time() - start
+
+    short, long = await elapsed_with(50), await elapsed_with(1500)
+    assert long - short > 0.7, f"the budget did not bound the wait: 50 ms took {short:.2f} s, 1500 ms took {long:.2f} s"
     assert "ok" not in navigation.permit
 
 
