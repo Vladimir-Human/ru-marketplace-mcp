@@ -661,6 +661,17 @@
   </requirement>
   <requirement id="R-CREDENTIALS" kind="rule" state="gap" gaps="G-CREDENTIALS-UNTESTED" />
   <requirement id="R-CROSS-PLATFORM" kind="rule" state="gap" gaps="G-CROSS-PLATFORM-UNTESTED" />
+  <requirement id="R-DECISION-INSPECT-REVIEWS" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_ozon_keeps_only_reviews_attributed_to_the_requested_sku_in_native_order" requirements="R-DECISION-INSPECT-REVIEWS.samples" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_ozon_partial_sample_keeps_native_stop_reason" requirements="R-DECISION-INSPECT-REVIEWS.fail-soft" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_review_error_preserves_card_and_reports_native_reason" requirements="R-DECISION-INSPECT-REVIEWS.fail-soft" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_review_opt_out_keeps_the_old_shape_and_only_calls_the_card" requirements="R-DECISION-INSPECT-REVIEWS.opt-in" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_review_sample_yields_whole_items_to_keep_the_native_card_under_the_size_budget" requirements="R-DECISION-INSPECT-REVIEWS.size" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_source_without_a_review_route_says_so_without_changing_card" requirements="R-DECISION-INSPECT-REVIEWS.unsupported" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_wb_recent_root_pool_is_bounded_and_has_no_reviewer_names" requirements="R-DECISION-INSPECT-REVIEWS.samples" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_wb_root_failure_keeps_card_without_guessing_a_review_id" requirements="R-DECISION-INSPECT-REVIEWS.fail-soft" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_yandex_keeps_the_native_include_reviews_behavior" requirements="R-DECISION-INSPECT-REVIEWS.opt-in" />
+  </requirement>
   <requirement id="R-DETMIR-CACHE-FLAG" kind="requirement" state="tested">
     <test file="packages/detmir-connector/tests/test_server.py" name="test_card_reports_cache_hit_only_on_a_replayed_answer" requirements="R-DETMIR-CACHE-FLAG" title="R-DETMIR-CACHE-FLAG: a fresh answer is cached=False, the replay is True." />
   </requirement>
