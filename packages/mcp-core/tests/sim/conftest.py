@@ -82,7 +82,9 @@ def simulator_chrome(tmp_path_factory):
             try:
                 ok, detail = chrome_cdp._start_chrome_with_cdp(stealth=False, extra_flags=simulator_flags(server.port))
                 assert ok, f"isolated simulator Chrome could not start: {detail}; {chrome.launch_report()}"
-                ready = asyncio.run(chrome_cdp._wait_for_cdp_port(15))
+                # A first Chrome on a cold CI VM bound its port only after 12-15 s
+                # (runs 46955969034, 46970777685); the wait ends as soon as it answers.
+                ready = asyncio.run(chrome_cdp._wait_for_cdp_port(60))
                 assert ready is chrome_cdp.CdpPortState.READY, (
                     f"isolated Chrome did not answer CDP: {ready}; {chrome.launch_report()}"
                 )
