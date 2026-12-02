@@ -357,13 +357,14 @@ def test_failed_system_driver_stops_before_budget(preflight_call, monkeypatch, o
 
 @pytest.mark.req("R-LIVE-PREFLIGHT.cdp")
 @pytest.mark.parametrize("mode", ["call", "doctor"])
-def test_unreachable_cdp_stops_before_budget(mode, preflight_call, offline_playwright, capsys):
+def test_unreachable_cdp_stops_before_budget(mode, preflight_call, offline_playwright, capsys, monkeypatch):
     """R-LIVE-PREFLIGHT.cdp: attach only, no autostart or connector/budget code."""
     from mcp_core.transport import chrome_cdp
 
     argv, ledger, calls = preflight_call
     before = ledger.read_bytes()
     offline_playwright.connect_errors.append(ConnectionRefusedError("CDP unreachable"))
+    monkeypatch.setattr(chrome_cdp, "cdp_port_conflict", lambda: None)  # Do not probe the operator's CDP port.
     assert live_check.main(argv if mode == "call" else ["doctor"]) == 4
     assert offline_playwright.endpoints == [(chrome_cdp.CDP_URL, 10_000)]
     assert offline_playwright.events[-1] == "driver.stop"

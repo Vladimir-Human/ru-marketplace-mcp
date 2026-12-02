@@ -390,9 +390,10 @@ def _prepare(monkeypatch, tool_name, mode="normal"):
     elif prefix == "marketplace":
         monkeypatch.setattr(
             chrome_cdp,
-            "_cdp_http_json",
-            lambda path, **kw: {"Browser": "Synthetic Chrome"} if path.endswith("version") else [],
+            "_probe_cdp_port",
+            lambda **kw: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.READY, "Synthetic Chrome"),
         )
+        monkeypatch.setattr(chrome_cdp, "_cdp_http_json", lambda *_args, **_kwargs: [])
     return module
 
 

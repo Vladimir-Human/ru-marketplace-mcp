@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-from mcp_core.transport import chrome_cdp
+from mcp_core.transport import cdp_probe, chrome_cdp
 
 # ------------------------------------------------------------------- port ----
 
@@ -297,16 +297,16 @@ def test_port_probe_reports_false_when_nothing_listens(monkeypatch):
     def refuse(*_args, **_kwargs):
         raise ConnectionRefusedError
 
-    monkeypatch.setattr(chrome_cdp.socket, "create_connection", refuse)
-    assert chrome_cdp._cdp_port_open() is False
+    monkeypatch.setattr(cdp_probe.socket, "create_connection", refuse)
+    assert chrome_cdp._probe_cdp_port().state is chrome_cdp.CdpPortState.UNREACHABLE
 
 
 def test_port_probe_treats_a_timeout_as_closed(monkeypatch):
     def time_out(*_args, **_kwargs):
         raise TimeoutError
 
-    monkeypatch.setattr(chrome_cdp.socket, "create_connection", time_out)
-    assert chrome_cdp._cdp_port_open() is False
+    monkeypatch.setattr(cdp_probe.socket, "create_connection", time_out)
+    assert chrome_cdp._probe_cdp_port().state is chrome_cdp.CdpPortState.UNREACHABLE
 
 
 def test_port_probe_treats_an_os_error_as_closed(monkeypatch):
@@ -315,45 +315,46 @@ def test_port_probe_treats_an_os_error_as_closed(monkeypatch):
     def blow_up(*_args, **_kwargs):
         raise OSError("network unreachable")
 
-    monkeypatch.setattr(chrome_cdp.socket, "create_connection", blow_up)
-    assert chrome_cdp._cdp_port_open() is False
+    monkeypatch.setattr(cdp_probe.socket, "create_connection", blow_up)
+    assert chrome_cdp._probe_cdp_port().state is chrome_cdp.CdpPortState.UNREACHABLE
 
 
-def test_port_probe_reports_true_and_closes_its_socket(monkeypatch):
+def test_port_probe_closes_its_socket_even_when_the_listener_does_not_speak_http(monkeypatch):
     closed = {"value": False}
 
     class FakeSocket:
-        def __enter__(self):
-            return self
+        def setsockopt(self, *_args):
+            pass
 
-        def __exit__(self, *_args):
+        def settimeout(self, _timeout):
+            pass
+
+        def sendall(self, _data):
+            pass
+
+        def recv_into(self, _buffer):
+            return 0  # The listener closed without an HTTP response.
+
+        def close(self):
             closed["value"] = True
-            return False
 
-    monkeypatch.setattr(chrome_cdp.socket, "create_connection", lambda *a, **k: FakeSocket())
+    monkeypatch.setattr(cdp_probe.socket, "create_connection", lambda *a, **k: FakeSocket())
 
-    assert chrome_cdp._cdp_port_open() is True
+    assert chrome_cdp._probe_cdp_port().state is chrome_cdp.CdpPortState.HELD
     assert closed["value"], "the probe must not leak a socket"
 
 
-def test_port_probe_targets_loopback_only(monkeypatch):
-    """Probing a remote host would be a scan; CDP is always local here."""
+def test_port_probe_targets_configured_loopback(monkeypatch):
     seen = {}
 
-    class FakeSocket:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-    def record(address, timeout=None):
+    def record(address, timeout=None, *_args):
         seen["address"] = address
         seen["timeout"] = timeout
-        return FakeSocket()
+        raise ConnectionRefusedError
 
-    monkeypatch.setattr(chrome_cdp.socket, "create_connection", record)
-    chrome_cdp._cdp_port_open()
+    monkeypatch.setattr(chrome_cdp, "CDP_HOST", "127.0.0.1")
+    monkeypatch.setattr(cdp_probe.socket, "create_connection", record)
+    chrome_cdp._probe_cdp_port()
 
     assert seen["address"][0] == "127.0.0.1"
     assert seen["timeout"] is not None, "an unbounded probe could hang a tool call"
@@ -403,7 +404,7 @@ def test_nav_blocked_carries_the_status_and_url():
 
 def test_socket_module_is_the_real_one():
     """Guards against a monkeypatch leaking out of the tests above."""
-    assert chrome_cdp.socket is socket
+    assert cdp_probe.socket is socket
 
 
 # ----------------------------------------------------------- attach timeout ----
@@ -442,7 +443,7 @@ async def test_attach_timeout_reports_open_tabs_and_preserves_raw_fallback(monke
         calls.append((url, timeout))
         return Response()
 
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: True)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.READY))
     monkeypatch.setattr(chrome_cdp, "async_playwright", playwright)
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
 
@@ -517,7 +518,7 @@ async def test_attach_timeout_reports_unavailable_tab_count_neutrally(monkeypatc
             raise OSError("private upstream details must not leak")
         return Response()
 
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: True)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.READY))
     monkeypatch.setattr(chrome_cdp, "async_playwright", playwright)
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
 
@@ -537,7 +538,7 @@ async def test_attach_timeout_reports_unavailable_tab_count_neutrally(monkeypatc
 
 
 def test_probe_session_reports_unreachable_when_port_closed(monkeypatch):
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: False)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE))
     import asyncio
 
     result = asyncio.run(chrome_cdp.probe_session())
@@ -548,7 +549,7 @@ def test_probe_session_reports_unreachable_when_port_closed(monkeypatch):
 
 def test_probe_session_never_raises(monkeypatch):
     """A wedged browser must surface as reachable=False, not an exception."""
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: True)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.READY))
 
     class _Boom:
         async def __aenter__(self):
@@ -557,7 +558,7 @@ def test_probe_session_never_raises(monkeypatch):
         async def __aexit__(self, *a):
             return False
 
-    monkeypatch.setattr(chrome_cdp, "get_browser", lambda: _Boom())
+    monkeypatch.setattr(chrome_cdp, "_attach_browser", lambda: _Boom())
     import asyncio
 
     result = asyncio.run(chrome_cdp.probe_session())
@@ -576,8 +577,8 @@ def test_probe_session_reports_reachable_when_only_the_playwright_attach_fails(m
         async def __aexit__(self, *a):
             return False
 
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: True)
-    monkeypatch.setattr(chrome_cdp, "get_browser", lambda: _AttachFails())
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.READY))
+    monkeypatch.setattr(chrome_cdp, "_attach_browser", lambda: _AttachFails())
     monkeypatch.setattr(chrome_cdp, "_raw_page_count", lambda: 7)
     import asyncio
 
