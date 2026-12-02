@@ -1287,6 +1287,11 @@
     <test file="packages/ozon-connector/tests/test_server.py" name="test_fetch_composer_redacts_a_tier1_exception_in_the_stderr_log" requirements="R-SECRET-REDACTION" title="Tier-1 diagnostics use redacted stdlib stderr logging, even without Context." />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_reviews_redacts_the_failing_page_body_in_last_error" requirements="R-SECRET-REDACTION" title="last_error is part of a successful answer, so the upstream body it quotes" />
   </requirement>
+  <requirement id="R-SELFCHECK-ERROR-REASON" kind="requirement" state="tested">
+    <test file="packages/citilink-connector/tests/test_server.py" name="test_selfcheck_preserves_citilink_rate_limit" requirements="R-SELFCHECK-ERROR-REASON.citilink" />
+    <test file="packages/marketplace-connector/tests/test_next_step_first_run.py" name="test_doctor_advice_follows_citilink_fetch_error" requirements="R-SELFCHECK-ERROR-REASON.doctor" />
+    <test file="packages/mcp-core/tests/test_resilience.py" name="test_selfcheck_error_entry_keeps_reason_and_retry_delay" requirements="R-SELFCHECK-ERROR-REASON.mapping" />
+  </requirement>
   <requirement id="R-SELFCHECK-GATES-PRICE" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/conformance/test_selfcheck_gates_price.py" name="test_a_priceless_listing_never_reads_healthy" requirements="R-SELFCHECK-GATES-PRICE" title="The captured listing with every price unreadable must not read healthy." />
     <test file="packages/marketplace-connector/tests/conformance/test_selfcheck_gates_price.py" name="test_every_selfcheck_source_is_covered" requirements="R-SELFCHECK-GATES-PRICE" title="The registry is the list: a source with a selfcheck needs a case or a stated gap." />
