@@ -39,7 +39,7 @@ START_MODULE_CONTRACT
 PURPOSE: Run marketplace checks under the shared live budget without masking checker/doctor failure as a blocked source.
 SCOPE: Temp/driver/bare-CDP preflight before call/matrix/doctor budget install, shared tool call, dispatch, doctor verdicts (0/1/2/3/4), result and ledger output.
 DEPENDS: scripts/live_matrix.py; scripts/live_budget.py; mcp_core.transport.chrome_cdp endpoint; Playwright; stdlib contextlib,io,logging,tempfile,shutil,dataclasses; marketplace CLI and connector modules after preflight.
-LINKS: M-LIVE-CHECK, R-LIVE-PREFLIGHT, R-LIVE-BUDGET, R-LIVE-PAUSE, R-LIVE-MATRIX, R-LIVE-AUDIT, R-DOCTOR-EXIT-CODES.
+LINKS: M-LIVE-CHECK, R-LIVE-PREFLIGHT, R-CDP-PORT-OWNER, R-LIVE-BUDGET, R-LIVE-PAUSE, R-LIVE-MATRIX, R-LIVE-AUDIT, R-DOCTOR-EXIT-CODES.
 START_MODULE_MAP
   _check_temp          verify writable temp space, repairing TEMP/TMP inside the repo
   _check_driver        start/stop Playwright, retrying with system node on failure
@@ -238,6 +238,12 @@ async def _check_cdp() -> _PreflightResult:
     if _artifact_failure(failure):
         commands = f"{_temp_command(REPO_ROOT / '.tmp' / 'live')}; {_node_command(shutil.which('node'))}"
         return _PreflightResult("failed", f"{reason}; run: {commands}")
+    # Extra advice is best-effort: a broken CDP import must not mask the original failure.
+    with contextlib.suppress(Exception):
+        from mcp_core.transport.chrome_cdp import cdp_port_conflict
+
+        if conflict := cdp_port_conflict():
+            return _PreflightResult("failed", conflict)
     return _PreflightResult("failed", f"{reason}; run: marketplace-mcp browser start")
 
 

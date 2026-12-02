@@ -13,8 +13,35 @@ from __future__ import annotations
 
 import pytest
 from marketplace_connector import cli
+from mcp_core.errors import ChallengeRequiredError, RateLimitedError
+from mcp_core.sources import SELFCHECKS
 
 CHECKOUT = cli.INSTALL_CHECKOUT
+
+
+@pytest.mark.req("R-SELFCHECK-ERROR-REASON.doctor")
+@pytest.mark.parametrize(
+    "failure,expected",
+    [
+        pytest.param(RateLimitedError("citilink", retry_after_s=30.0), cli.NEXT_STEP_RATE_LIMITED, id="wait"),
+        pytest.param(ChallengeRequiredError("bot check", provider="citilink"), cli.NEXT_STEP_BROWSER_WALL, id="human"),
+    ],
+)
+async def test_doctor_advice_follows_citilink_fetch_error(monkeypatch, failure, expected):
+    from citilink_connector import server
+
+    async def refused(*args, **kwargs):
+        raise failure
+
+    monkeypatch.setattr(server, "_cdp_render", refused)
+    monkeypatch.setattr(cli, "_probe_cdp", lambda: (True, "Chrome CDP: reachable"))
+    monkeypatch.setattr(cli, "detect_install_mode", lambda: CHECKOUT)
+    spec = next(entry for entry in SELFCHECKS if entry[0] == "citilink")
+    result = await cli._run_one_selfcheck(*spec)
+
+    steps, _ = cli._health_steps([result])
+
+    assert steps["citilink"] == expected.format(source="citilink")
 
 
 @pytest.mark.req("R-DOCTOR-NEXT-STEP")

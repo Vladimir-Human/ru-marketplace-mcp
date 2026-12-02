@@ -40,7 +40,7 @@ The verbs cover the moments an operator actually needs help with:
 # PURPOSE: Operator CLI — write or print a client config, show usage, report per-source health with one next step, inspect or start the scraping Chrome, open unblock pages, and run the end-to-end setup flow.
 # SCOPE: setup (detect clients, write configs, start Chrome, health, unblock offer), install (claude, cursor, vscode, windsurf, antigravity, gemini, claude-code, codex, dsh; --profile compare|decision|full), doctor (selfchecks + optional status file), browser (status, show, start), unblock, help.
 # DEPENDS: mcp_core.build_age; mcp_core.logging; mcp_core.source_selection; mcp_core.sources (source registry; per-source tables derived there); mcp_core.transport.chrome_cdp (browser verbs, setup); local capabilities (static source table); local unblock map.
-# LINKS: M-MARKETPLACE; M-UNBLOCK; M-BUILD-AGE; R-CLI-INSTALL-PROFILE; R-CLI-INSTALL-UVX; R-CLI-SETUP; R-DOCTOR-EXIT-CODES; R-OLD-BUILD-INFO.
+# LINKS: M-MARKETPLACE; M-UNBLOCK; M-BUILD-AGE; R-CLI-INSTALL-PROFILE; R-CLI-INSTALL-UVX; R-CLI-SETUP; R-DOCTOR-EXIT-CODES; R-CDP-PORT-OWNER; R-OLD-BUILD-INFO.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _config_block: Today's per-source mcpServers block (kept for --per-source).
@@ -75,7 +75,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, NamedTuple
 
 from mcp_core.build_age import old_build_info
 from mcp_core.logging import log_event
@@ -1237,6 +1237,7 @@ def next_step(
     checks: Mapping[str, Any] | None = None,
     *,
     cdp_reachable: bool | None = None,
+    cdp_down_hint: str | None = None,
     wb_transport: str = "api",
     wb_dom_fallback: str = "1",
     install_mode: str | None = None,
@@ -1246,8 +1247,8 @@ def next_step(
     Pure on purpose: the same selfcheck result always yields the same advice,
     so the mapping can be tested offline and cannot change with the run. The
     inputs are the source's own verdict (status plus per-check reasons), the
-    static capability table, the CDP probe result, the WB transport and
-    DOM-fallback settings, and the install mode.
+    static capability table, the CDP probe result and any port-conflict advice,
+    the WB transport and DOM-fallback settings, and the install mode.
 
     The install mode decides how the advice spells its command and where it
     points: a checkout may name the root scripts and docs, an installed
@@ -1287,22 +1288,23 @@ def next_step(
     if "rate_limited" in reasons:
         return _hint_rate_limited(mode, source)
     if uses_browser and reasons & WALL_REASONS:
-        return _hint_cdp_down(mode) if cdp_reachable is False else _hint_browser_wall(mode, source)
+        return (cdp_down_hint or _hint_cdp_down(mode)) if cdp_reachable is False else _hint_browser_wall(mode, source)
     if uses_browser and cdp_reachable is True and "transport_down" in reasons and source in UNBLOCK_PAGES:
         return _hint_browser_page(mode, source)
     if "budget_refused" in reasons:
         return budget_note
     if uses_browser and cdp_reachable is False:
-        return _hint_cdp_down(mode)
+        return cdp_down_hint or _hint_cdp_down(mode)
     return _hint_antibot(mode)
 
 
-def _probe_cdp() -> tuple[bool | None, str]:
-    """Probe the operator's Chrome.
+class _CdpConflictNote(NamedTuple):
+    summary: str
+    advice: str
 
-    Returns (reachable, note). ``None`` means "could not tell" — the probe
-    itself failed — and must not be read as "the browser is down".
-    """
+
+def _probe_cdp() -> tuple[bool | None, str | _CdpConflictNote]:
+    """Return reachability and a summary, with row advice for a held port."""
     try:
         from mcp_core.transport.chrome_cdp import probe_session
 
@@ -1310,11 +1312,13 @@ def _probe_cdp() -> tuple[bool | None, str]:
         if probe.get("reachable"):
             host = probe.get("host", "?")
             port = probe.get("port", "?")
-            return True, (f"Chrome CDP: reachable on {host}:{port} ({probe.get('contexts', '?')} context(s)).")
-        return False, (
-            f"Chrome CDP: NOT reachable — {probe.get('reason')}. "
+            return True, f"Chrome CDP: reachable on {host}:{port} ({probe.get('contexts', '?')} context(s))."
+        reason = str(probe.get("reason"))
+        note = (
+            f"Chrome CDP: NOT reachable — {reason.rstrip('.')}. "
             "Avito/Taobao/Megamarket/Lamoda-search/DNS/Citilink/AliExpress/Cian need it."
         )
+        return False, _CdpConflictNote(note, reason) if probe.get("port_conflict") else note
     except Exception as exc:
         return None, f"Chrome CDP: probe failed ({type(exc).__name__})."
 
@@ -1363,7 +1367,8 @@ def _health_steps(results: list[tuple[str, str, str, dict[str, Any]]]) -> tuple[
     vs "the browser was refused"), so it is probed before the table is
     printed rather than after it.
     """
-    cdp_reachable, cdp_note = _probe_cdp()
+    cdp_reachable, note = _probe_cdp()
+    cdp_note, cdp_down_hint = note if isinstance(note, _CdpConflictNote) else (note, None)
     wb_transport = os.environ.get("WB_TRANSPORT", "api")
     wb_dom_fallback = os.environ.get("WB_DOM_FALLBACK", "1")
     steps = {
@@ -1372,6 +1377,7 @@ def _health_steps(results: list[tuple[str, str, str, dict[str, Any]]]) -> tuple[
             status,
             checks,
             cdp_reachable=cdp_reachable,
+            cdp_down_hint=cdp_down_hint,
             wb_transport=wb_transport,
             wb_dom_fallback=wb_dom_fallback,
         )

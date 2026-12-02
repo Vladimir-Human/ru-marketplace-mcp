@@ -45,7 +45,15 @@ def autostart(monkeypatch):
     release.set()
 
     monkeypatch.setattr(chrome_cdp, "time", _FakeTime(clock))
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: state["port_open"])
+    monkeypatch.setattr(
+        chrome_cdp,
+        "_probe_cdp_port",
+        lambda: (
+            chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.READY)
+            if state["port_open"]
+            else chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE)
+        ),
+    )
     monkeypatch.setattr(chrome_cdp, "CDP_IS_LOOPBACK", True)
     monkeypatch.setattr(chrome_cdp, "STEALTH", False)
     monkeypatch.setattr(chrome_cdp, "_autostart_failure", None)
@@ -63,8 +71,8 @@ def autostart(monkeypatch):
             return True, "started chrome"
         return False, "chrome could not start (fake)"
 
-    async def fake_wait(_timeout_s: float) -> bool:
-        return bool(state["bind_ok"])
+    async def fake_wait(_timeout_s: float) -> chrome_cdp.CdpPortState:
+        return chrome_cdp.CdpPortState.READY if state["bind_ok"] else chrome_cdp.CdpPortState.UNREACHABLE
 
     monkeypatch.setattr(chrome_cdp, "_start_chrome_with_cdp", fake_start)
     monkeypatch.setattr(chrome_cdp, "_wait_for_cdp_port", fake_wait)

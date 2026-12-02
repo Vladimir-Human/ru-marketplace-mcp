@@ -49,17 +49,16 @@ class _Channel:
 
 
 def _live_endpoint(path: str, *, timeout_s: float = 5.0) -> object:
-    """A CDP endpoint that answers both discovery reads."""
-    if path == "/json/version":
-        return {"Browser": "Chrome/141.0.7390.55"}
+    """The targets listed by an already verified CDP endpoint."""
+    assert path == "/json/list"
     return [{"id": "page-1", "type": "page", "webSocketDebuggerUrl": "ws://localhost:9222/devtools/page/page-1"}]
 
 
 @pytest.mark.req("R-DIAGNOSTIC-REDACTION")
 async def test_the_probe_reason_does_not_carry_a_proxy_credential(monkeypatch):
     """The reachability probe answers a reason, and it must be scrubbed."""
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: True)
-    monkeypatch.setattr(chrome_cdp, "get_browser", lambda *a, **k: _Browser(f"connect failed via {PROXY}"))
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.READY))
+    monkeypatch.setattr(chrome_cdp, "_attach_browser", lambda *a, **k: _Browser(f"connect failed via {PROXY}"))
 
     result = await chrome_cdp.probe_session()
 
@@ -73,8 +72,8 @@ async def test_the_probe_reason_does_not_carry_a_proxy_credential(monkeypatch):
 
 async def test_the_probe_reason_does_not_carry_a_token(monkeypatch):
     """A bearer token in the exception text is replaced, not echoed."""
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: True)
-    monkeypatch.setattr(chrome_cdp, "get_browser", lambda *a, **k: _Browser(f"attach refused: {TOKEN}"))
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.READY))
+    monkeypatch.setattr(chrome_cdp, "_attach_browser", lambda *a, **k: _Browser(f"attach refused: {TOKEN}"))
 
     result = await chrome_cdp.probe_session()
 
@@ -85,6 +84,7 @@ async def test_the_probe_reason_does_not_carry_a_token(monkeypatch):
 
 async def test_the_browser_status_reason_does_not_carry_a_token(monkeypatch):
     """``browser status`` is the operator's status answer."""
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda **kw: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.READY))
     monkeypatch.setattr(chrome_cdp, "_cdp_http_json", _live_endpoint)
     monkeypatch.setattr(chrome_cdp, "_browser_cdp_channel", lambda: _Channel(f"window failed: {TOKEN}"))
 
@@ -111,7 +111,7 @@ async def test_the_open_tabs_reason_does_not_carry_a_token(monkeypatch):
 
 async def test_an_unreachable_endpoint_is_still_reported(monkeypatch):
     """The positive control: a dead endpoint still answers with a reason."""
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: False)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE))
 
     result = await chrome_cdp.probe_session()
 

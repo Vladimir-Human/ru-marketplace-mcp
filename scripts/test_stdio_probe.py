@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import errno
+import os
 import subprocess
 import sys
 import time
@@ -110,6 +112,7 @@ def unrelated_process():
         proc.wait(timeout=3)
 
 
+@pytest.mark.req("R-PROBE-CHILD-CLEANUP.group")
 @pytest.mark.parametrize("wrapper_exits", [False, True])
 def test_cleanup_stops_wrapper_and_its_child(
     tmp_path: Path, wrapper_exits: bool, unrelated_process: subprocess.Popen
@@ -141,6 +144,24 @@ def test_cleanup_stops_wrapper_and_its_child(
     assert probe.proc.poll() is not None
     assert all(not thread.is_alive() for thread in probe._threads)
     assert unrelated_process.poll() is None
+
+
+@pytest.mark.req("R-PROBE-CHILD-CLEANUP.gone-group")
+@pytest.mark.skipif(os.name == "nt", reason="session groups and killpg are POSIX; Windows stops the job object")
+def test_cleanup_treats_an_eperm_group_as_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """macOS answers EPERM to killpg when the group's members exited but are not reaped (CI run 45159353169)."""
+    calls: list[int] = []
+
+    def killpg_like_macos(pgid: int, sig: int) -> None:
+        calls.append(pgid)
+        raise PermissionError(errno.EPERM, "Operation not permitted")
+
+    with StdioProbe([sys.executable, "-c", "pass"]) as probe:
+        assert probe.proc.wait(timeout=3) == 0
+        monkeypatch.setattr(os, "killpg", killpg_like_macos)
+    assert calls == [probe.proc.pid]
+    assert probe.proc.returncode == 0
+    assert all(not thread.is_alive() for thread in probe._threads)
 
 
 def replace_command(monkeypatch: pytest.MonkeyPatch, module: object, mode: str) -> list[StdioProbe]:
