@@ -416,14 +416,14 @@ async def _ensure_cdp_running(timeout_s: float = 12.0) -> tuple[bool, str]:
         if state is CdpPortState.READY:
             _clear_autostart_failure()
             return True, "already running"
+        # A launch that just failed answers waiters first: its Chrome may still be starting on the port.
+        remembered = _remembered_autostart_failure()
+        if remembered is not None:
+            return False, remembered
         if state is CdpPortState.HELD:
             raise TransportDownError(held_port_advice(CDP_HOST, CDP_PORT))
         if not CDP_IS_LOOPBACK:
             return False, f"Chrome not reachable on {CDP_HOST}:{CDP_PORT} (remote host — autostart is loopback-only)"
-
-        remembered = _remembered_autostart_failure()
-        if remembered is not None:
-            return False, remembered
 
         ok, msg = await asyncio.to_thread(_start_chrome_with_cdp)
         if not ok:

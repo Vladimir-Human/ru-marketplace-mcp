@@ -198,11 +198,60 @@ async def test_a_call_arriving_while_another_call_starts_chrome_waits_for_that_l
     spawn.assert_not_called()
 
 
+@pytest.mark.req("R-CDP-PORT-OWNER.launch-wait")
+async def test_a_call_waiting_on_a_launch_that_never_gets_ready_gets_the_same_slow_start(endpoint, monkeypatch):
+    # DeepSeek review 2026-12-02: the waiting call probed the starting Chrome's
+    # 404 and raised "another program holds the port" instead.
+    _port, listen = endpoint
+
+    def spawn_that_never_gets_ready(**_kwargs):
+        listen(404, b"")
+        return True, "spawned test endpoint"
+
+    spawn = Mock(side_effect=spawn_that_never_gets_ready)
+    monkeypatch.setattr(chrome_cdp, "_start_chrome_with_cdp", spawn)
+    monkeypatch.setattr(chrome_cdp, "_last_spawn", Mock(poll=Mock(return_value=None)))
+
+    launcher, waiter = await asyncio.gather(
+        chrome_cdp._ensure_cdp_running(timeout_s=1.5),
+        chrome_cdp._ensure_cdp_running(timeout_s=1.5),
+        return_exceptions=True,
+    )
+
+    # R-CDP-AUTOSTART-NEGATIVE-CACHE: the same failure and message, plus the age of the memory.
+    assert launcher[0] is False and "may still be starting" in launcher[1]
+    assert not isinstance(waiter, BaseException), waiter
+    assert waiter[0] is False and waiter[1].startswith(launcher[1]), (launcher, waiter)
+    spawn.assert_called_once()
+
+
+async def _enter_get_browser():
+    async with chrome_cdp.get_browser():
+        pass
+
+
 @pytest.mark.req("R-CDP-PORT-OWNER.off-loop")
-async def test_a_slow_devtools_answer_does_not_stall_other_coroutines(endpoint):
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda: chrome_cdp.browser_status(), id="browser_status"),
+        pytest.param(lambda: chrome_cdp.show_browser_window(), id="show_browser_window"),
+        pytest.param(lambda: chrome_cdp.probe_session(timeout_s=3), id="probe_session"),
+        pytest.param(lambda: chrome_cdp._ensure_cdp_running(), id="ensure_cdp_running"),
+        pytest.param(lambda: chrome_cdp._wait_for_cdp_port(5), id="wait_for_cdp_port"),
+        pytest.param(_enter_get_browser, id="get_browser"),
+    ],
+)
+async def test_a_slow_devtools_answer_does_not_stall_other_coroutines(endpoint, monkeypatch, call):
     port, listen = endpoint
     version = json.dumps({"webSocketDebuggerUrl": f"ws://127.0.0.1:{port}/devtools/browser/test"}).encode()
     listen(200, version, delay=2.0)
+
+    @asynccontextmanager
+    async def attached_browser():
+        yield "browser"
+
+    monkeypatch.setattr(chrome_cdp, "_attach_browser", attached_browser)
     ticks = 0
 
     async def other_tool_call():
@@ -213,10 +262,9 @@ async def test_a_slow_devtools_answer_does_not_stall_other_coroutines(endpoint):
 
     other = asyncio.create_task(other_tool_call())
     try:
-        report = await chrome_cdp.browser_status()
+        await call()
     finally:
         other.cancel()
-    assert report["reachable"] is True
     assert ticks >= 20, f"the event loop ran only {ticks} ticks during a 2 s probe"
 
 

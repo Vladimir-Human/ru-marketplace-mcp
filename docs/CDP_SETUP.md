@@ -157,7 +157,8 @@ marketplace-mcp browser show     # un-minimize the window, move it on-screen, ac
 `browser start` exits 0 when CDP answers at the end (also when it was already
 running; it then points at `browser show`), and 1 with the reason otherwise.
 `browser status` exits 0 when the endpoint answers and 1 when it does not, and
-then prints how to start the scraping Chrome. `browser show` sends browser-level
+then prints how to start the scraping Chrome, or, when another program holds the
+port, how to pick a free one. `browser show` sends browser-level
 CDP commands only: it opens no page and requests nothing from any website.
 
 ### 3. Log into the marketplaces you need — and nothing else
