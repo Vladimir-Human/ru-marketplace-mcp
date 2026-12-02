@@ -13,6 +13,7 @@ import urllib.parse
 import pytest
 from citilink_connector import server
 from fastmcp.exceptions import ToolError
+from mcp_core.errors import RateLimitedError
 
 SEARCH_EXTRACTED = {
     "title": "ноутбук — DNS",
@@ -187,6 +188,24 @@ async def test_card_stays_silent_when_unavailable_and_unpriced(monkeypatch):
 
 
 # ------------------------------------------------------------- citilink_selfcheck ----
+
+
+@pytest.mark.req("R-SELFCHECK-ERROR-REASON.citilink")
+@pytest.mark.parametrize("wrapped", [False, True], ids=["typed-error", "real-429-conversion"])
+async def test_selfcheck_preserves_citilink_rate_limit(monkeypatch, wrapped):
+    async def refused(*args, **kwargs):
+        if wrapped:
+            raise server.NavBlocked(429)
+        raise RateLimitedError("citilink", retry_after_s=30.0)
+
+    # The second case leaves the real _cdp_render 429 conversion in place.
+    monkeypatch.setattr(server, "render_json" if wrapped else "_cdp_render", refused)
+
+    result = await server.citilink_selfcheck()
+
+    assert result.status == "inconclusive"
+    assert result.checks["search"].reason == "rate_limited"
+    assert result.model_dump()["checks"]["search"]["retry_after_s"] == 30.0
 
 
 async def test_selfcheck_healthy_when_tiles_extract(monkeypatch):
