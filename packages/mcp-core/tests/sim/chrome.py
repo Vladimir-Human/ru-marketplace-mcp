@@ -10,7 +10,7 @@ START_MODULE_MAP
   free_port: Reserve then release a loopback port, never 9222.
   simulator_flags: Map every hostname to the fixture server and turn off background traffic/proxies.
   check_launch: Refuse missing/overridden isolation switches before Popen or browser navigation.
-  SimulatorChrome: Identify the real browser over CDP and reap only the process tree returned by its launch.
+  SimulatorChrome: Identify the real browser over CDP, keep its stderr for launch_report, and reap only the process tree returned by its launch.
   assert_targets_settle: Poll the page targets until they match the scenario's start; fail after 12 seconds.
 END_MODULE_MAP
 """
@@ -99,8 +99,27 @@ class SimulatorChrome:
         check_launch(args, profile=self.profile, port=self.port, server_port=self.server.port)
         if self.process is not None:
             raise AssertionError("a simulator session launches exactly one Chrome")
-        self.process = subprocess.Popen(args, **kwargs)
+        # The production launcher discards Chrome's output. Keep stderr in the
+        # session folder so a launch that never answers CDP can say why.
+        with self.stderr_path.open("wb") as stderr:
+            self.process = subprocess.Popen(args, **{**kwargs, "stderr": stderr})
         return self.process
+
+    @property
+    def stderr_path(self) -> Path:
+        return self.profile.parent / "chrome-stderr.log"
+
+    def launch_report(self) -> str:
+        """Chrome's exit state and the end of its stderr, for a failed launch message."""
+        if self.process is None:
+            return "Chrome was never spawned"
+        code = self.process.poll()
+        state = "is still running" if code is None else f"exited with code {code}"
+        try:
+            tail = self.stderr_path.read_bytes()[-2000:].decode("utf-8", "replace").strip()
+        except OSError as exc:
+            tail = f"<unreadable: {exc}>"
+        return f"Chrome {state}; stderr tail: {tail or '<empty>'}"
 
     async def verify_identity(self) -> None:
         assert self.process is not None and self.process.poll() is None, "simulator Chrome exited before CDP attached"

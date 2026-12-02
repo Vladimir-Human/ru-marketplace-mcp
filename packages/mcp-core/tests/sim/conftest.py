@@ -81,9 +81,11 @@ def simulator_chrome(tmp_path_factory):
             patch.setattr(chrome_cdp, "subprocess", SimpleNamespace(Popen=chrome.spawn, DEVNULL=subprocess.DEVNULL))
             try:
                 ok, detail = chrome_cdp._start_chrome_with_cdp(stealth=False, extra_flags=simulator_flags(server.port))
-                assert ok, f"isolated simulator Chrome could not start: {detail}"
+                assert ok, f"isolated simulator Chrome could not start: {detail}; {chrome.launch_report()}"
                 ready = asyncio.run(chrome_cdp._wait_for_cdp_port(15))
-                assert ready is chrome_cdp.CdpPortState.READY, f"isolated Chrome did not answer CDP: {ready}"
+                assert ready is chrome_cdp.CdpPortState.READY, (
+                    f"isolated Chrome did not answer CDP: {ready}; {chrome.launch_report()}"
+                )
                 asyncio.run(chrome.verify_identity())
                 yield chrome
             finally:
