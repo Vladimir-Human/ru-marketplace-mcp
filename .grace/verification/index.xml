@@ -1245,6 +1245,10 @@
     <test file="packages/ozon-connector/tests/test_search_parser_live.py" name="test_search_returns_numeric_issue_fields_from_a_captured_tile" requirements="R-OZON-SEARCH-NUMERIC.fields" title="R-OZON-SEARCH-NUMERIC: localized display values become RUB/score/count numbers." />
     <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_live_composer_normalization_matches_shape_golden" requirements="R-OZON-SEARCH-NUMERIC.wire" />
   </requirement>
+  <requirement id="R-PROBE-CHILD-CLEANUP" kind="requirement" state="tested">
+    <test file="scripts/test_stdio_probe.py" name="test_cleanup_stops_wrapper_and_its_child" requirements="R-PROBE-CHILD-CLEANUP.group" />
+    <test file="scripts/test_stdio_probe.py" name="test_cleanup_treats_an_eperm_group_as_stopped" requirements="R-PROBE-CHILD-CLEANUP.gone-group" title="macOS answers EPERM to killpg when the group's members exited but are not reaped (CI run 45159353169)." />
+  </requirement>
   <requirement id="R-PROVENANCE-COMPLETENESS" kind="requirement" state="tested">
     <test file="scripts/test_provenance_completeness.py" name="test_a_broken_sidecar_fails_the_gate" requirements="R-PROVENANCE-COMPLETENESS" title="A sidecar that does not parse is not evidence of anything." />
     <test file="scripts/test_provenance_completeness.py" name="test_a_dated_exception_silences_the_gap_it_covers" requirements="R-PROVENANCE-COMPLETENESS" title="A listed gap is tolerated, with its reason on record." />
