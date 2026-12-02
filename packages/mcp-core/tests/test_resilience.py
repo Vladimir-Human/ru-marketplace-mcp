@@ -18,6 +18,21 @@ honest; a plausible wrong one is the failure this project exists to avoid.
 from __future__ import annotations
 
 import pytest
+from fastmcp.exceptions import ToolError
+from mcp_core import resilience
+from mcp_core.errors import (
+    AuthMissingError,
+    BadRequestError,
+    ChallengeRequiredError,
+    ConnectorError,
+    ErrorCode,
+    NotFoundError,
+    ParserDriftError,
+    PermissionDeniedError,
+    RateLimitedError,
+    TransportDownError,
+    UpstreamTimeoutError,
+)
 from mcp_core.resilience import (
     REVIEW_TEXT_DRIFT_MIN_SAMPLE,
     attach_meta,
@@ -487,6 +502,60 @@ def test_selfcheck_entry_unknown_state_is_inconclusive_never_ok():
     entry = selfcheck_entry("exploded")
     assert entry["state"] == "inconclusive"
     assert entry["ok"] is None
+
+
+@pytest.mark.req("R-SELFCHECK-ERROR-REASON.mapping")
+@pytest.mark.parametrize(
+    "error,state,reason,retry_after_s",
+    [
+        pytest.param(AuthMissingError(), "inconclusive", "not_authenticated", None, id="auth"),
+        pytest.param(BadRequestError(), "inconclusive", "dependency_unavailable", None, id="bad-request"),
+        pytest.param(ChallengeRequiredError("bot check"), "inconclusive", "challenge_required", None, id="challenge"),
+        pytest.param(NotFoundError(), "inconclusive", "baseline_gone", None, id="not-found"),
+        pytest.param(ParserDriftError(), "drift", "parse_smoke_failed", None, id="drift"),
+        pytest.param(PermissionDeniedError(), "inconclusive", "blocked", None, id="permission"),
+        pytest.param(RateLimitedError("citilink", retry_after_s=30.0), "inconclusive", "rate_limited", 30.0, id="rate"),
+        pytest.param(RateLimitedError("test"), "inconclusive", "rate_limited", None, id="no-retry-delay"),
+        pytest.param(
+            ConnectorError(ErrorCode.RATE_LIMITED, "Lamoda refusal", status_code=403, retry_after_s=1200),
+            "inconclusive",
+            "rate_limited",
+            1200,
+            id="explicit-rate-limit-overrides-403",
+        ),
+        pytest.param(UpstreamTimeoutError(), "inconclusive", "timeout", None, id="upstream-timeout"),
+        pytest.param(TimeoutError(), "inconclusive", "timeout", None, id="deadline"),
+        pytest.param(TransportDownError(), "inconclusive", "transport_down", None, id="transport"),
+        pytest.param(TransportDownError(status_code=403), "inconclusive", "blocked", None, id="transport-wall"),
+        pytest.param(
+            TransportDownError(status_code=429, retry_after_s=0.0),
+            "inconclusive",
+            "rate_limited",
+            0.0,
+            id="transport-429",
+        ),
+        pytest.param(ToolError("no usable envelope"), "inconclusive", "transport_down", None, id="plain-tool-error"),
+        pytest.param(
+            RuntimeError('{"error":"rate_limited"}' + " " * 150),
+            "inconclusive",
+            "transport_down",
+            None,
+            id="untyped",
+        ),
+    ],
+)
+def test_selfcheck_error_entry_keeps_reason_and_retry_delay(error, state, reason, retry_after_s):
+    entry = resilience.selfcheck_error_entry(error, baseline="fixture")
+
+    assert entry["baseline"] == "fixture"
+    assert entry["state"] == state
+    assert entry["ok"] is (False if state == "drift" else None)
+    assert entry["reason"] == reason
+    assert entry["notes"] == [f"{type(error).__name__}: {str(error)[:120]}"]
+    if retry_after_s is None:
+        assert "retry_after_s" not in entry
+    else:
+        assert entry["retry_after_s"] == retry_after_s
 
 
 @pytest.mark.req("R-DRIFT")

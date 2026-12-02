@@ -5,10 +5,8 @@ scraping literature): a parser of an UNOFFICIAL API can never be unbreakable,
 but it can be made to (a) break rarely, (b) fail LOUDLY not silently, (c) be
 fixable in one place, (d) degrade partially not totally.
 
-This module is intentionally dependency-free (no pydantic) — the schema is ~8
-fields per connector, so hand-rolled validation is simpler than a framework and
-keeps both connector venvs untouched. Pure functions only: no network, no I/O,
-so they are unit-testable offline in <1ms.
+Validation is hand-rolled rather than model-based. The helpers are pure: no
+network or I/O, so they can be tested offline.
 
 The three pillars implemented here:
   1. Multi-alias binding   -> first_present()       (renamed-field resilience)
@@ -24,8 +22,8 @@ step, not something already in place.
 # START_MODULE_CONTRACT
 # PURPOSE: Normalize drifting upstream values and report structural health honestly.
 # SCOPE: Offline coercion, validation, shape fingerprints and tri-state canaries.
-# DEPENDS: stdlib math,re,collections.abc,typing; mcp_core.redact; no network or persistence.
-# LINKS: M-RESILIENCE; M-DOM; M-MODELS; R-OZON-SEARCH-NUMERIC; R-SELFCHECK-GATES-PRICE.
+# DEPENDS: stdlib json,math,re,collections.abc,typing; M-ERRORS,M-REDACT; FastMCP ToolError; no I/O.
+# LINKS: M-RESILIENCE; M-DOM; M-MODELS; R-OZON-SEARCH-NUMERIC; R-SELFCHECK-GATES-PRICE; R-SELFCHECK-ERROR-REASON.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # DECOY_MARKERS: The one list of non-price text markers, shared with the DOM decoy regex.
@@ -47,6 +45,7 @@ step, not something already in place.
 # shape_drift_warning: One compact runtime warning when a required key family vanished.
 # price_gate: Name price drift when a listing has identified items but none priced.
 # selfcheck_entry: Build healthy/drift/inconclusive sub-check metadata.
+# selfcheck_error_entry: Preserve typed fetch failure reasons and supplied retry delays.
 # selfcheck_result: Aggregate verdicts and inject omitted required checks.
 # flatten_text: Reduce display fields to usable scalar text, never container repr.
 # price_from_texts: Pick the first candidate that parses as a real price.
@@ -54,11 +53,15 @@ step, not something already in place.
 
 from __future__ import annotations
 
+import json
 import math
 import re
 from collections.abc import Iterable
 from typing import Any
 
+from fastmcp.exceptions import ToolError
+
+from mcp_core.errors import ConnectorError, ErrorCode
 from mcp_core.redact import redact_error_text
 
 # A non-value sentinel distinct from None, so callers can tell "key absent"
@@ -990,6 +993,66 @@ def selfcheck_entry(
     entry: dict[str, Any] = {"state": state, "ok": ok, "baseline": baseline, "reason": reason, "notes": notes or []}
     entry.update(extra)
     return entry
+
+
+# START_BLOCK_SELFCHECK_ERRORS
+_SELF_CHECK_ERROR_REASONS: dict[str, str] = {
+    ErrorCode.AUTH_MISSING: "not_authenticated",
+    ErrorCode.BAD_REQUEST: "dependency_unavailable",  # the canary's request was rejected, not a verdict on the parser
+    ErrorCode.CHALLENGE_REQUIRED: "challenge_required",
+    ErrorCode.NOT_FOUND: "baseline_gone",
+    ErrorCode.PARSER_DRIFT: "parse_smoke_failed",
+    ErrorCode.PERMISSION_DENIED: "blocked",
+    ErrorCode.RATE_LIMITED: "rate_limited",
+    ErrorCode.TIMEOUT: "timeout",
+    ErrorCode.TRANSPORT_DOWN: "transport_down",
+}
+
+
+def selfcheck_error_entry(exc: Exception, *, baseline: str = "", notes: list[str] | None = None) -> dict:
+    """R-SELFCHECK-ERROR-REASON: classify a failed fetch, including MCP-wrapped errors."""
+    code = ""
+    status: object = None
+    retry_after_s: object = None
+    if isinstance(exc, ConnectorError):
+        code, status, retry_after_s = exc.code, exc.status_code, exc.retry_after_s
+    elif isinstance(exc, TimeoutError):
+        code = ErrorCode.TIMEOUT
+    elif isinstance(exc, ToolError):
+        # Fetch helpers may raise the serialized form from raise_tool_error.
+        try:
+            payload = json.loads(str(exc))
+        except (ValueError, RecursionError):
+            payload = None
+        if isinstance(payload, dict) and isinstance(payload.get("error"), str):
+            code, status, retry_after_s = payload["error"], payload.get("status_code"), payload.get("retry_after_s")
+
+    reason = _SELF_CHECK_ERROR_REASONS.get(code, "transport_down")
+    if code == ErrorCode.TRANSPORT_DOWN:
+        # A typed refusal may carry only an HTTP status. Never let it override
+        # a more specific code (e.g. Lamoda's rate limit carried in HTTP 403).
+        if status == 429:
+            reason = "rate_limited"
+        elif status in (401, 403, 407):
+            reason = "blocked"
+    extra = {}
+    if (
+        code in _SELF_CHECK_ERROR_REASONS
+        and isinstance(retry_after_s, (int, float))
+        and not isinstance(retry_after_s, bool)
+        and 0 <= retry_after_s < math.inf
+    ):
+        extra["retry_after_s"] = retry_after_s
+    return selfcheck_entry(
+        "drift" if code == ErrorCode.PARSER_DRIFT else "inconclusive",
+        baseline=baseline,
+        reason=reason,
+        notes=notes if notes is not None else [f"{type(exc).__name__}: {str(exc)[:120]}"],
+        **extra,
+    )
+
+
+# END_BLOCK_SELFCHECK_ERRORS
 
 
 def selfcheck_result(

@@ -1064,12 +1064,7 @@ async def _taobao_selfcheck_impl(ctx: Context | None) -> TaobaoSelfcheckResponse
             "inconclusive", baseline=baseline, reason="blocked", notes=[f"navigation http {exc.status}"]
         )
     except Exception as exc:
-        checks["search"] = R.selfcheck_entry(
-            "inconclusive",
-            baseline=baseline,
-            reason="transport_down",
-            notes=[f"{type(exc).__name__}: {str(exc)[:120]}"],
-        )
+        checks["search"] = R.selfcheck_error_entry(exc, baseline=baseline)
     else:
         wall_markers = _login_wall_markers(payload)
         if wall_markers:

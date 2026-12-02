@@ -1072,11 +1072,8 @@ async def _cian_selfcheck_impl(ctx: Context | None) -> CianSelfcheckResponse:
             )
             return None
         except Exception as exc:
-            checks[name] = R.selfcheck_entry(
-                "inconclusive",
-                baseline=baseline,
-                reason="transport_down",
-                notes=[f"raised {type(exc).__name__}: {str(exc)[:120]}"],
+            checks[name] = R.selfcheck_error_entry(
+                exc, baseline=baseline, notes=[f"raised {type(exc).__name__}: {str(exc)[:120]}"]
             )
             return None
         if status != 200 or _WAF_MARKER in body[:2000]:
