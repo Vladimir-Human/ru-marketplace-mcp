@@ -357,16 +357,16 @@ def _start_chrome_with_cdp(*, stealth: bool = STEALTH, extra_flags: tuple[str, .
 
 
 async def _wait_for_cdp_port(timeout_s: float) -> CdpPortState:
-    """Wait for DevTools, or stop if another listener claims the port."""
+    """Wait for the Chrome just launched; a non-DevTools answer means held only at the deadline (R-CDP-PORT-OWNER)."""
     deadline = time.monotonic() + timeout_s
+    state = CdpPortState.UNREACHABLE
     while time.monotonic() < deadline:
         await asyncio.sleep(0.4)
         state = _probe_cdp_port().state
         if state is CdpPortState.READY:
             await asyncio.sleep(0.6)  # grace: the page launcher lags the socket
-        if state is not CdpPortState.UNREACHABLE:
             return state
-    return CdpPortState.UNREACHABLE
+    return state
 
 
 def _unbound_reason(timeout_s: float) -> str:

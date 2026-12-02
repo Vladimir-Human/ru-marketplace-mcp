@@ -2,8 +2,9 @@
 
 import asyncio
 import json
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from threading import Thread
+from threading import Thread, Timer
 from unittest.mock import Mock
 
 import pytest
@@ -41,9 +42,10 @@ def endpoint(monkeypatch):
         def listen(status=404, body=b""):
             nonlocal worker
             reply[:] = [status, body]
-            server.server_activate()
-            worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
-            worker.start()
+            if worker is None:  # A later call only changes the answer.
+                server.server_activate()
+                worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+                worker.start()
 
         try:
             yield port, listen
@@ -120,3 +122,34 @@ async def test_devtools_is_reused_and_a_free_port_still_autostarts(endpoint, mon
     else:
         assert await chrome_cdp._ensure_cdp_running() == (True, "spawned test endpoint")
         spawn.assert_called_once_with()
+
+
+@pytest.mark.req("R-CDP-PORT-OWNER.launch-wait")
+@pytest.mark.parametrize("entry", ["autostart", "browser_start"])
+async def test_a_chrome_still_starting_is_waited_for_not_reported_as_held(endpoint, monkeypatch, entry):
+    port, listen = endpoint
+    version = json.dumps({"webSocketDebuggerUrl": f"ws://127.0.0.1:{port}/devtools/browser/test"}).encode()
+
+    def slow_chrome_spawn(**_kwargs):
+        # The launched Chrome accepts connections before DevTools answers
+        # (seen on a CI runner): 404 first, the version a second later.
+        listen(404, b"")
+        Timer(1.0, listen, args=(200, version)).start()
+        return True, "spawned test endpoint"
+
+    monkeypatch.setattr(chrome_cdp, "_start_chrome_with_cdp", Mock(side_effect=slow_chrome_spawn))
+    if entry == "autostart":
+        assert await chrome_cdp._ensure_cdp_running() == (True, "spawned test endpoint")
+    else:
+        report = await chrome_cdp.start_browser()
+        assert report["ok"] is True and report["started"] is True and report["reason"] is None, report
+
+
+@pytest.mark.req("R-CDP-PORT-OWNER.launch-wait")
+async def test_a_launch_wait_ending_on_a_non_devtools_answer_reports_the_held_port(endpoint):
+    _port, listen = endpoint
+    listen(404, b"")
+
+    started = time.monotonic()
+    assert await chrome_cdp._wait_for_cdp_port(1.5) is chrome_cdp.CdpPortState.HELD
+    assert time.monotonic() - started >= 1.5  # it kept waiting instead of stopping at the first 404
