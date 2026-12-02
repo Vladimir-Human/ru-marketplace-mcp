@@ -3,6 +3,7 @@
 import asyncio
 import json
 import time
+from contextlib import asynccontextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread, Timer
 from unittest.mock import Mock
@@ -147,13 +148,76 @@ async def test_a_chrome_still_starting_is_waited_for_not_reported_as_held(endpoi
 
 
 @pytest.mark.req("R-CDP-PORT-OWNER.launch-wait")
-async def test_a_launch_wait_ending_on_a_non_devtools_answer_reports_the_held_port(endpoint):
+async def test_a_launch_whose_port_never_answers_devtools_is_reported_as_a_slow_start(endpoint, monkeypatch):
+    # The port was free before the launch, so a non-DevTools answer at the
+    # deadline is that Chrome still starting, not another program.
     _port, listen = endpoint
-    listen(404, b"")
+
+    def spawn_that_never_gets_ready(**_kwargs):
+        listen(404, b"")
+        return True, "spawned test endpoint"
+
+    monkeypatch.setattr(chrome_cdp, "_start_chrome_with_cdp", Mock(side_effect=spawn_that_never_gets_ready))
+    monkeypatch.setattr(chrome_cdp, "_last_spawn", Mock(poll=Mock(return_value=None)))
 
     started = time.monotonic()
-    assert await chrome_cdp._wait_for_cdp_port(1.5) is chrome_cdp.CdpPortState.HELD
+    ok, reason = await chrome_cdp._ensure_cdp_running(timeout_s=1.5)
+
     assert time.monotonic() - started >= 1.5  # it kept waiting instead of stopping at the first 404
+    assert ok is False
+    assert "may still be starting" in reason
+    assert "another program holds" not in reason.lower()
+
+
+@pytest.mark.req("R-CDP-PORT-OWNER.launch-wait")
+async def test_a_call_arriving_while_another_call_starts_chrome_waits_for_that_launch(endpoint, monkeypatch):
+    port, listen = endpoint
+    version = json.dumps({"webSocketDebuggerUrl": f"ws://127.0.0.1:{port}/devtools/browser/test"}).encode()
+    listen(404, b"")  # the Chrome another call launched: bound, DevTools not answering yet
+    spawn = Mock(return_value=(False, "unexpected spawn"))
+    monkeypatch.setattr(chrome_cdp, "_start_chrome_with_cdp", spawn)
+
+    @asynccontextmanager
+    async def attached_browser():
+        yield "browser"
+
+    monkeypatch.setattr(chrome_cdp, "_attach_browser", attached_browser)
+    holding = asyncio.Event()
+
+    async def other_call_starting_chrome():
+        async with chrome_cdp._AUTOSTART_LOCK:
+            holding.set()
+            await asyncio.sleep(1.0)
+            listen(200, version)
+
+    other = asyncio.create_task(other_call_starting_chrome())
+    await holding.wait()
+    async with chrome_cdp.get_browser() as browser:
+        assert browser == "browser"
+    await other
+    spawn.assert_not_called()
+
+
+@pytest.mark.req("R-CDP-PORT-OWNER.off-loop")
+async def test_a_slow_devtools_answer_does_not_stall_other_coroutines(endpoint):
+    port, listen = endpoint
+    version = json.dumps({"webSocketDebuggerUrl": f"ws://127.0.0.1:{port}/devtools/browser/test"}).encode()
+    listen(200, version, delay=2.0)
+    ticks = 0
+
+    async def other_tool_call():
+        nonlocal ticks
+        while True:
+            await asyncio.sleep(0.05)
+            ticks += 1
+
+    other = asyncio.create_task(other_tool_call())
+    try:
+        report = await chrome_cdp.browser_status()
+    finally:
+        other.cancel()
+    assert report["reachable"] is True
+    assert ticks >= 20, f"the event loop ran only {ticks} ticks during a 2 s probe"
 
 
 @pytest.mark.req("R-CDP-PORT-OWNER.slow-answer")

@@ -1,7 +1,7 @@
 {
   "files": {
     "packages/marketplace-connector/src/marketplace_connector/cli.py": 2000,
-    "packages/mcp-core/src/mcp_core/transport/chrome_cdp.py": 2270,
+    "packages/mcp-core/src/mcp_core/transport/chrome_cdp.py": 2258,
     "packages/ozon-connector/src/ozon_connector/server.py": 1787,
     "packages/wb-connector/src/wb_connector/server.py": 2387
   },

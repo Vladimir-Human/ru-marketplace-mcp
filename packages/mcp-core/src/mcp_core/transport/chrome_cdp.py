@@ -357,16 +357,14 @@ def _start_chrome_with_cdp(*, stealth: bool = STEALTH, extra_flags: tuple[str, .
 
 
 async def _wait_for_cdp_port(timeout_s: float) -> CdpPortState:
-    """Wait for the Chrome just launched; a non-DevTools answer means held only at the deadline (R-CDP-PORT-OWNER)."""
+    """Wait for the Chrome just launched; until DevTools answers it is still starting (R-CDP-PORT-OWNER)."""
     deadline = time.monotonic() + timeout_s
-    state = CdpPortState.UNREACHABLE
     while time.monotonic() < deadline:
         await asyncio.sleep(0.4)
-        state = _probe_cdp_port().state
-        if state is CdpPortState.READY:
+        if (await asyncio.to_thread(_probe_cdp_port)).state is CdpPortState.READY:
             await asyncio.sleep(0.6)  # grace: the page launcher lags the socket
-            return state
-    return state
+            return CdpPortState.READY
+    return CdpPortState.UNREACHABLE
 
 
 def _unbound_reason(timeout_s: float) -> str:
@@ -414,7 +412,7 @@ def _unbound_reason(timeout_s: float) -> str:
 async def _ensure_cdp_running(timeout_s: float = 12.0) -> tuple[bool, str]:
     """Ensure Chrome listens on loopback CDP, caching autostart failures briefly."""
     async with _AUTOSTART_LOCK:
-        state = _probe_cdp_port().state
+        state = (await asyncio.to_thread(_probe_cdp_port)).state
         if state is CdpPortState.READY:
             _clear_autostart_failure()
             return True, "already running"
@@ -433,8 +431,6 @@ async def _ensure_cdp_running(timeout_s: float = 12.0) -> tuple[bool, str]:
             return False, msg
 
         state = await _wait_for_cdp_port(timeout_s)
-        if state is CdpPortState.HELD:
-            raise TransportDownError(held_port_advice(CDP_HOST, CDP_PORT))
         if state is CdpPortState.UNREACHABLE:
             msg = _unbound_reason(timeout_s)
             _remember_autostart_failure(msg)
@@ -463,7 +459,7 @@ async def start_browser(*, visible: bool = True) -> dict[str, Any]:
         "reason": None,
     }
     async with _AUTOSTART_LOCK:
-        state = _probe_cdp_port().state
+        state = (await asyncio.to_thread(_probe_cdp_port)).state
         if state is CdpPortState.READY:
             _clear_autostart_failure()
             report.update(ok=True, already_running=True)
@@ -487,9 +483,6 @@ async def start_browser(*, visible: bool = True) -> dict[str, Any]:
             return report
 
         state = await _wait_for_cdp_port(12.0)
-        if state is CdpPortState.HELD:
-            report["reason"] = held_port_advice(CDP_HOST, CDP_PORT)
-            return report
         if state is CdpPortState.UNREACHABLE:
             report["reason"] = _unbound_reason(12.0)
             return report
@@ -653,10 +646,10 @@ class _CdpConnectTimeout(TransportDownError, RuntimeError):
 @asynccontextmanager
 async def get_browser() -> AsyncIterator[Browser]:
     """Connect to the operator's Chrome over CDP, auto-starting it if needed."""
-    state = _probe_cdp_port().state
-    if state is CdpPortState.HELD:
-        raise TransportDownError(held_port_advice(CDP_HOST, CDP_PORT))
-    if state is CdpPortState.UNREACHABLE:
+    state = (await asyncio.to_thread(_probe_cdp_port)).state
+    if state is not CdpPortState.READY:
+        # A HELD answer may be a Chrome another call is starting now: _ensure_cdp_running
+        # probes again under the autostart lock, after that launch, and refuses a real holder.
         ok, _msg = await _ensure_cdp_running()
         if not ok:
             # The raw detail can leak an absolute profile path; only the failure age is safe.
@@ -742,7 +735,7 @@ class NavBlocked(RuntimeError):
 async def probe_session(*, timeout_s: float = 15.0) -> dict[str, object]:
     """Health-check the CDP session for diagnostics without raising."""
     result: dict[str, object] = {"host": CDP_HOST, "port": CDP_PORT, "is_loopback": CDP_IS_LOOPBACK}
-    state = _probe_cdp_port().state
+    state = (await asyncio.to_thread(_probe_cdp_port)).state
     if state is CdpPortState.HELD:
         return dict(result, reachable=False, port_conflict=True, reason=held_port_advice(CDP_HOST, CDP_PORT))
     if state is CdpPortState.UNREACHABLE:
@@ -1361,9 +1354,9 @@ async def browser_status() -> dict[str, Any]:
         "window": "unknown",
         "reason": None,
     }
-    probe = _probe_cdp_port(timeout_s=3.0)
+    probe = await asyncio.to_thread(_probe_cdp_port, timeout_s=3.0)
     if probe.state is not CdpPortState.READY:
-        report["reason"] = _cdp_unavailable_reason(probe)
+        report.update(reason=_cdp_unavailable_reason(probe), port_conflict=probe.state is CdpPortState.HELD)
         return report
     report.update(reachable=True, version=probe.version)
 
@@ -1432,14 +1425,10 @@ async def show_browser_window(target_id: str | None = None) -> dict[str, Any]:
     big enough to work in) and the target activated. No page is opened and no
     website is requested: only browser-level CDP commands are sent.
     """
-    try:
-        _cdp_http_json("/json/version", timeout_s=3.0)
-    except _CDP_HTTP_ERRORS as exc:
-        return {
-            "ok": False,
-            "reachable": False,
-            "reason": f"nothing answers on {CDP_HOST}:{CDP_PORT} ({type(exc).__name__})",
-        }
+    probe = await asyncio.to_thread(_probe_cdp_port, timeout_s=3.0)
+    if probe.state is not CdpPortState.READY:
+        held = probe.state is CdpPortState.HELD
+        return {"ok": False, "reachable": False, "port_conflict": held, "reason": _cdp_unavailable_reason(probe)}
     if target_id is None:
         try:
             targets = _cdp_http_json("/json/list", timeout_s=3.0)
