@@ -397,10 +397,26 @@ are returned as tool errors with their source-specific taxonomy.""",
 JSON object: `{source, product_id_or_url, card}`. `card` is the native source
 response, preserving price, availability, seller and source-specific fields when
 the marketplace exposes them. Its metadata is card.meta (Python model names),
-not the _meta alias used by several standalone card tools. include_reviews
-asks supporting cards to include their native reviews; it adds no separate
-top-level reviews block. There is no price_verification in decision_inspect.
-Native Wallet/Plus-only prices are still conditional, not everyday prices.
+not the _meta alias used by several standalone card tools. There is no
+price_verification in decision_inspect. Native Wallet/Plus-only prices are
+still conditional, not everyday prices.
+
+With `include_reviews=false` (the default) only the card is read. With
+`include_reviews=true`, Yandex Market still includes reviews in its native card.
+Other sources add a top-level `reviews` object:
+
+- `status`: `ok` (possibly empty), `partial` (with the native stop reason in
+  `note`), `error` (with `error.detail` and native error code/recovery fields if
+  available), or `unsupported` (no review route; see `note`). The card is kept.
+- `items` and `count`: the returned sample and its length, at most 10, using
+  native text limits and without reviewer identity fields. If the combined answer
+  would exceed 40,000 characters, whole review items are dropped from the end
+  and `omitted` reports how many; the card is never cut.
+- `source_tool`: `wb_reviews` or `ozon_reviews` on supported routes. Wildberries
+  resolves the card's SKU to its shared review pool with `wb_root_info`, then
+  samples newest first. Ozon samples in its native new-and-helpful order and
+  shows only reviews attributed to the requested SKU. `note` reports when other
+  or unattributed reviews were left out, so an empty sample need not mean no reviews.
 
 ## Error Format
 
