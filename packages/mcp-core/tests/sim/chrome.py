@@ -133,7 +133,11 @@ class SimulatorChrome:
             # chrome.exe-name kill or a profile scan of the operator's browser.
             terminate_process_tree(self.process)
             self.process.wait(timeout=10)
-            assert not chrome_cdp._cdp_port_open(), "simulator Chrome still owns its CDP port after cleanup"
+            with socket.socket() as connection:
+                connection.settimeout(0.5)
+                assert connection.connect_ex(("127.0.0.1", self.port)) != 0, (
+                    "simulator CDP port still held after cleanup"
+                )
 
 
 async def assert_targets_settle(chrome, before: frozenset[str], within_s: float = 12.0) -> None:

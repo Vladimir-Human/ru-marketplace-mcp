@@ -36,12 +36,12 @@ def spawned(monkeypatch) -> list[list[str]]:
     return calls
 
 
-async def _bind_now(_timeout_s: float) -> bool:
-    return True
+async def _bind_now(_timeout_s: float) -> chrome_cdp.CdpPortState:
+    return chrome_cdp.CdpPortState.READY
 
 
-async def _never_binds(_timeout_s: float) -> bool:
-    return False
+async def _never_binds(_timeout_s: float) -> chrome_cdp.CdpPortState:
+    return chrome_cdp.CdpPortState.UNREACHABLE
 
 
 @pytest.fixture
@@ -57,7 +57,7 @@ def exit_code_after_launch(monkeypatch, spawned):
             return state["code"]
 
     monkeypatch.setattr(chrome_cdp, "subprocess", type("Sub", (), {"Popen": PolledPopen, "DEVNULL": -3}))
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: False)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE))
     monkeypatch.setattr(chrome_cdp, "_wait_for_cdp_port", _never_binds)
     return state
 
@@ -125,7 +125,7 @@ async def test_the_connector_autostart_reports_the_same_reason(exit_code_after_l
 @pytest.mark.req("R-CLI-BROWSER-START")
 async def test_visible_launch_has_no_off_screen_arguments(monkeypatch, spawned):
     monkeypatch.setattr(chrome_cdp, "STEALTH", True)
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: False)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE))
     monkeypatch.setattr(chrome_cdp, "_wait_for_cdp_port", _bind_now)
     hidden: list[bool] = []
     monkeypatch.setattr(chrome_cdp, "_hide_chrome_windows", lambda: hidden.append(True))
@@ -145,7 +145,7 @@ async def test_visible_launch_has_no_off_screen_arguments(monkeypatch, spawned):
 
 async def test_hidden_launch_keeps_the_connector_off_screen_behaviour(monkeypatch, spawned):
     monkeypatch.setattr(chrome_cdp, "STEALTH", True)
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: False)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE))
     monkeypatch.setattr(chrome_cdp, "_wait_for_cdp_port", _bind_now)
     hidden: list[bool] = []
     monkeypatch.setattr(chrome_cdp, "_hide_chrome_windows", lambda: hidden.append(True))
@@ -162,7 +162,7 @@ async def test_hidden_launch_keeps_the_connector_off_screen_behaviour(monkeypatc
 
 
 async def test_an_answering_endpoint_spawns_nothing(monkeypatch):
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: True)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.READY))
 
     def no_spawn(*_args, **_kwargs):
         raise AssertionError("start_browser must not spawn when CDP already answers")
@@ -177,7 +177,7 @@ async def test_an_answering_endpoint_spawns_nothing(monkeypatch):
 
 
 async def test_a_remote_host_is_refused_without_spawning(monkeypatch):
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: False)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE))
     monkeypatch.setattr(chrome_cdp, "CDP_IS_LOOPBACK", False)
 
     def no_spawn(*_args, **_kwargs):
@@ -196,7 +196,7 @@ async def test_a_remote_host_is_refused_without_spawning(monkeypatch):
 async def test_a_machine_without_chrome_is_told_to_set_the_binary(monkeypatch, spawned):
     """No Chrome is the most likely real `browser start` failure (audit S4-F22)."""
     monkeypatch.setattr(chrome_cdp, "_find_chrome", lambda: None)
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: False)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE))
 
     result = await chrome_cdp.start_browser(visible=True)
 
@@ -211,7 +211,7 @@ async def test_an_unusable_scraping_profile_is_reported(monkeypatch, spawned, tm
     profile = tmp_path / "profile-file"
     profile.write_text("this is a file, not a profile directory", encoding="utf-8")
     monkeypatch.setattr(chrome_cdp, "SCRAPING_PROFILE", str(profile))
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: False)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE))
 
     result = await chrome_cdp.start_browser(visible=True)
 
@@ -224,10 +224,10 @@ async def test_an_unusable_scraping_profile_is_reported(monkeypatch, spawned, tm
 
 
 async def test_a_port_that_never_binds_names_the_profile_and_remote_debugging(monkeypatch, spawned):
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: False)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE))
 
-    async def never(_timeout_s: float) -> bool:
-        return False
+    async def never(_timeout_s: float) -> chrome_cdp.CdpPortState:
+        return chrome_cdp.CdpPortState.UNREACHABLE
 
     monkeypatch.setattr(chrome_cdp, "_wait_for_cdp_port", never)
 
@@ -245,7 +245,7 @@ async def test_a_port_that_never_binds_names_the_profile_and_remote_debugging(mo
 async def test_hidden_launch_without_stealth_matches_the_autostart(monkeypatch, spawned):
     """CHROME_STEALTH=0 keeps the autostart on-screen, so --hidden must too."""
     monkeypatch.setattr(chrome_cdp, "STEALTH", False)
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: False)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE))
     monkeypatch.setattr(chrome_cdp, "_wait_for_cdp_port", _bind_now)
     hidden: list[bool] = []
     monkeypatch.setattr(chrome_cdp, "_hide_chrome_windows", lambda: hidden.append(True))
@@ -265,7 +265,7 @@ async def test_hidden_launch_outside_windows_is_not_reported_off_screen(monkeypa
     monkeypatch.setattr(chrome_cdp, "STEALTH", True)
     monkeypatch.setattr(chrome_cdp.sys, "platform", platform)
     monkeypatch.setattr(chrome_cdp, "_running_as_root", lambda: False)
-    monkeypatch.setattr(chrome_cdp, "_cdp_port_open", lambda: False)
+    monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.UNREACHABLE))
     monkeypatch.setattr(chrome_cdp, "_wait_for_cdp_port", _bind_now)
     hidden: list[bool] = []
     monkeypatch.setattr(chrome_cdp, "_hide_chrome_windows", lambda: hidden.append(True))

@@ -1092,26 +1092,9 @@ async def _megamarket_selfcheck_impl(ctx: Context | None) -> MegamarketSelfcheck
                 "selfcheck",
             )
     except ToolError as exc:
-        try:
-            error = json.loads(str(exc))
-        except json.JSONDecodeError:
-            error = {}
-        code = error.get("error") if isinstance(error, dict) else None
-        reason = (
-            code
-            if code in ("rate_limited", "challenge_required")
-            else "blocked"
-            if "IP reputation" in str(exc)
-            else "transport_down"
-        )
-        checks["search"] = R.selfcheck_entry("inconclusive", baseline=baseline, reason=reason, notes=[str(exc)[:160]])
+        checks["search"] = R.selfcheck_error_entry(exc, baseline=baseline, notes=[str(exc)[:160]])
     except Exception as exc:
-        checks["search"] = R.selfcheck_entry(
-            "inconclusive",
-            baseline=baseline,
-            reason="transport_down",
-            notes=[f"{type(exc).__name__}: {str(exc)[:120]}"],
-        )
+        checks["search"] = R.selfcheck_error_entry(exc, baseline=baseline)
     else:
         items_raw, total, container_found = _parse_items(payload)
         if items_raw:

@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "required": ["source", "product_id_or_url", "card"],
+  "additionalProperties": false,
+  "properties": {
+    "source": {"type": "string"},
+    "product_id_or_url": {"type": "string"},
+    "card": {"type": "object"},
+    "reviews": {
+      "type": "object",
+      "required": ["status", "items", "count"],
+      "additionalProperties": false,
+      "properties": {
+        "status": {"enum": ["ok", "partial", "error", "unsupported"]},
+        "items": {"type": "array", "maxItems": 10, "items": {"type": "object"}},
+        "count": {"type": "integer", "minimum": 0, "maximum": 10},
+        "source_tool": {"enum": ["wb_reviews", "ozon_reviews"]},
+        "note": {"type": "string"},
+        "error": {
+          "type": "object",
+          "required": ["detail"],
+          "properties": {
+            "detail": {"type": "string"},
+            "error_code": {"type": "string"},
+            "retry_after_s": {"type": "number"}
+          }
+        },
+        "omitted": {"type": "integer", "minimum": 1, "maximum": 10}
+      }
+    }
+  }
+}

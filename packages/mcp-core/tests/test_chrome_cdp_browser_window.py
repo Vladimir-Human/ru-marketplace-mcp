@@ -9,13 +9,14 @@ an operator sees: what the status report says, and the exact CDP commands
 from __future__ import annotations
 
 import http.client
+import io
 import json
 import urllib.request
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
-from mcp_core.transport import chrome_cdp
+from mcp_core.transport import cdp_probe, chrome_cdp
 
 VERSION_JSON = {
     "Browser": "Chrome/151.0.0.0",
@@ -64,8 +65,31 @@ class FakeSocket:
         return json.dumps({"id": msg_id, "result": self._results.get(method, {})})
 
 
+class VersionSocket(io.BytesIO):
+    """A socket-shaped byte stream for the direct /json/version probe."""
+
+    def setsockopt(self, *_args: int) -> None:
+        pass
+
+    def settimeout(self, _timeout: float) -> None:
+        pass
+
+    def sendall(self, request: bytes) -> None:
+        assert request.startswith(b"GET /json/version HTTP/1.1\r\n")
+
+    recv_into = io.BytesIO.readinto
+
+
 def fake_http(monkeypatch, *, version: object = VERSION_JSON, targets: object = TARGETS_JSON, dead: str = "") -> None:
-    """Answer the two CDP HTTP endpoints the helpers read."""
+    """Answer direct version probes and the HTTP reads used by raw CDP."""
+
+    def connect(*_args, **_kwargs):
+        if dead == "version":
+            raise ConnectionRefusedError
+        payload = json.dumps(version).encode()
+        return VersionSocket(f"HTTP/1.1 200 OK\r\nContent-Length: {len(payload)}\r\n\r\n".encode() + payload)
+
+    monkeypatch.setattr(cdp_probe.socket, "create_connection", connect)
 
     def urlopen(url: str, *, timeout: float) -> FakeResponse:
         if url.endswith("/json/version"):
@@ -373,6 +397,11 @@ async def test_a_broken_http_exchange_reads_as_no_answer(monkeypatch):
     def urlopen(url: str, *, timeout: float):
         raise http.client.IncompleteRead(b"")
 
+    def broken_recv(_self, _buffer):
+        raise http.client.IncompleteRead(b"")
+
+    fake_http(monkeypatch)
+    monkeypatch.setattr(VersionSocket, "recv_into", broken_recv)
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
 
     assert chrome_cdp._page_target_count(path="/json/list", timeout_s=1.0) is None

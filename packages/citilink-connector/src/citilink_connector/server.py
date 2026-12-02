@@ -595,12 +595,7 @@ async def _citilink_selfcheck_impl(ctx: Context | None) -> CitilinkSelfcheckResp
             "inconclusive", baseline=baseline, reason="timeout", notes=["render exceeded 90s"]
         )
     except Exception as exc:
-        checks["search"] = R.selfcheck_entry(
-            "inconclusive",
-            baseline=baseline,
-            reason="transport_down",
-            notes=[f"{type(exc).__name__}: {str(exc)[:120]}"],
-        )
+        checks["search"] = R.selfcheck_error_entry(exc, baseline=baseline)
     else:
         items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
         if _is_qrator_wall(payload):

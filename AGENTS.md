@@ -7,7 +7,7 @@ everything else here applies to whoever does the work, agent or human.
 
 - Protect the public tool contract and data truth; [REVIEW.md](REVIEW.md) lists the invariants to check.
 - The runtime stays read-only and keyless, with no model at runtime. Only the owner enters keys or passwords.
-- No proxies, CAPTCHA solving, fingerprint spoofing or TLS impersonation; a human clears challenges.
+- No CAPTCHA solving: a human clears challenges. The transport options already shipped stay as they are (tier-1 TLS impersonation for Ozon and Avito, the `*_PROXY` settings, opt-in `OZON_CHROME_COMPAT`); a new way around a block needs the owner's yes.
 - New sources are frozen. [docs/ADDING_A_SOURCE.md](docs/ADDING_A_SOURCE.md) is reference, not permission to add one.
 - Read [SECURITY.md](SECURITY.md) before changing input, output or browser trust boundaries.
 - No daily or weekly live matrix, public status feed or scheduler: every tool call reports the truth at run time, and `marketplace-mcp doctor` checks each user's own setup.
@@ -45,7 +45,7 @@ These rules win over older guidance in other files; report a conflict instead of
 - A new behaviour test must fail on the old code (copy the old module to a temp file and run the test against it). A change in live behaviour also needs one public-tool call per affected source through `scripts/live_check.py`.
 - A move-only PR is checked differently: read every line `git diff --color-moved=zebra` does not mark as moved, confirm no assertion changed, run the gates. No new test, no old-code run.
 - GRACE: done means requirement → code → evidence from that exact code version; green tests alone prove nothing. Requirements and graph change in the same PR as the behaviour ([CONTRIBUTING.md](CONTRIBUTING.md#grace-1)).
-- Tests declare what they prove with `@pytest.mark.req("R-X")`; `python scripts/grace_index.py --write` regenerates `.grace/verification/index.xml` and `--check` fails on an untraced requirement or a stale index. Before a PR is done and before a release, `--evidence` runs the local gates and writes `.grace/evidence/latest.json`, bound to the working tree by one digest; `--check-evidence` checks it (not in CI).
+- Tests declare what they prove with `@pytest.mark.req("R-X")`; `python scripts/grace_index.py --write` regenerates `.grace/verification/index.xml` and `--check` fails on an untraced requirement or a stale index. CI runs every one of those local gates on a PR's head commit, so that run is the PR's evidence and a feature PR leaves `.grace/evidence/latest.json` alone. Before a release, `--evidence` runs the local gates and writes `.grace/evidence/latest.json`, bound to the working tree by one digest; `--check-evidence` checks it (not in CI).
 - A PR that changes `packages/` adds `changes/<PR>.md` ([fragment rule](CONTRIBUTING.md#changelog-fragment-1)); `scripts/build_changelog.py` folds the fragments into `CHANGELOG.md` at release.
 - Worker agents: a brief quotes the requirement verbatim, names the files the job may touch (all inside its worktree), says "change nothing else, reword no docs", asks for a red test first and for a report listing every fake and why. The reviewer reruns every gate outside the worker's sandbox and reads every fake in the diff.
 - At most three workers at once, each in its own worktree, only when their file sets do not overlap. Merge one PR at a time; rebase the others and rerun their gates before review. Remove a worktree after its merge.

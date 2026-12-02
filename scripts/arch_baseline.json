@@ -6,7 +6,6 @@
     "packages/wb-connector/src/wb_connector/server.py": 2387
   },
   "functions": {
-    "packages/aliexpress-connector/src/aliexpress_connector/server.py::_aliexpress_selfcheck_impl": 174,
     "packages/cian-connector/src/cian_connector/server.py::cian_search": 161,
     "packages/compare-connector/src/compare_connector/server.py::compare_prices": 110,
     "packages/marketplace-connector/src/marketplace_connector/cli.py::cmd_setup": 191,

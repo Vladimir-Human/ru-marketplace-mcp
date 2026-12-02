@@ -240,6 +240,17 @@
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_shielded_cleanup_completes_target_close_when_caller_cancels" requirements="R-CDP-NAV-TIMEOUT.qrator-429" />
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_stalled_429_fails_fast_before_commit_and_confirms_target_close" requirements="R-CDP-NAV-TIMEOUT.qrator-429" />
   </requirement>
+  <requirement id="R-CDP-PORT-OWNER" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_cli_cdp_port_owner.py" name="test_browser_start_cli_refuses_the_404_listener" requirements="R-CDP-PORT-OWNER.start" />
+    <test file="packages/marketplace-connector/tests/test_cli_cdp_port_owner.py" name="test_doctor_gives_port_advice_instead_of_a_start_hint" requirements="R-CDP-PORT-OWNER.doctor" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_a_chrome_still_starting_is_waited_for_not_reported_as_held" requirements="R-CDP-PORT-OWNER.launch-wait" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_a_devtools_endpoint_answering_after_a_second_is_reused_not_held" requirements="R-CDP-PORT-OWNER.slow-answer" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_a_launch_wait_ending_on_a_non_devtools_answer_reports_the_held_port" requirements="R-CDP-PORT-OWNER.launch-wait" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_connector_refuses_a_held_port_before_attachment" requirements="R-CDP-PORT-OWNER.autostart" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_devtools_is_reused_and_a_free_port_still_autostarts" requirements="R-CDP-PORT-OWNER.ready" />
+    <test file="packages/mcp-core/tests/test_cdp_port_owner.py" name="test_start_refuses_a_port_that_is_not_devtools" requirements="R-CDP-PORT-OWNER.start" />
+    <test file="scripts/test_live_check_cdp_port_owner.py" name="test_preflight_gives_port_advice_for_a_404_listener" requirements="R-CDP-PORT-OWNER.preflight" />
+  </requirement>
   <requirement id="R-CDP-QUEUE-CREDIT" kind="requirement" state="tested">
     <test file="packages/avito-connector/tests/test_cdp_queue_credit.py" name="test_search_completes_while_it_waits_for_a_navigation_permit" requirements="R-CDP-QUEUE-CREDIT" title="The queue wait must not be charged to Avito's own timeout." />
     <test file="packages/marketplace-connector/tests/conformance/test_cdp_queue_credit.py" name="test_no_connector_bounds_a_browser_attempt_with_a_bare_wait_for" requirements="R-CDP-QUEUE-CREDIT.invariant" title="R-CDP-QUEUE-CREDIT: a browser attempt must run under the shared helper." />
@@ -661,6 +672,17 @@
   </requirement>
   <requirement id="R-CREDENTIALS" kind="rule" state="gap" gaps="G-CREDENTIALS-UNTESTED" />
   <requirement id="R-CROSS-PLATFORM" kind="rule" state="gap" gaps="G-CROSS-PLATFORM-UNTESTED" />
+  <requirement id="R-DECISION-INSPECT-REVIEWS" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_ozon_keeps_only_reviews_attributed_to_the_requested_sku_in_native_order" requirements="R-DECISION-INSPECT-REVIEWS.samples" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_ozon_partial_sample_keeps_native_stop_reason" requirements="R-DECISION-INSPECT-REVIEWS.fail-soft" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_review_error_preserves_card_and_reports_native_reason" requirements="R-DECISION-INSPECT-REVIEWS.fail-soft" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_review_opt_out_keeps_the_old_shape_and_only_calls_the_card" requirements="R-DECISION-INSPECT-REVIEWS.opt-in" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_review_sample_yields_whole_items_to_keep_the_native_card_under_the_size_budget" requirements="R-DECISION-INSPECT-REVIEWS.size" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_source_without_a_review_route_says_so_without_changing_card" requirements="R-DECISION-INSPECT-REVIEWS.unsupported" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_wb_recent_root_pool_is_bounded_and_has_no_reviewer_names" requirements="R-DECISION-INSPECT-REVIEWS.samples" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_wb_root_failure_keeps_card_without_guessing_a_review_id" requirements="R-DECISION-INSPECT-REVIEWS.fail-soft" />
+    <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_yandex_keeps_the_native_include_reviews_behavior" requirements="R-DECISION-INSPECT-REVIEWS.opt-in" />
+  </requirement>
   <requirement id="R-DETMIR-CACHE-FLAG" kind="requirement" state="tested">
     <test file="packages/detmir-connector/tests/test_server.py" name="test_card_reports_cache_hit_only_on_a_replayed_answer" requirements="R-DETMIR-CACHE-FLAG" title="R-DETMIR-CACHE-FLAG: a fresh answer is cached=False, the replay is True." />
   </requirement>
@@ -1223,6 +1245,10 @@
     <test file="packages/ozon-connector/tests/test_search_parser_live.py" name="test_search_returns_numeric_issue_fields_from_a_captured_tile" requirements="R-OZON-SEARCH-NUMERIC.fields" title="R-OZON-SEARCH-NUMERIC: localized display values become RUB/score/count numbers." />
     <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_live_composer_normalization_matches_shape_golden" requirements="R-OZON-SEARCH-NUMERIC.wire" />
   </requirement>
+  <requirement id="R-PROBE-CHILD-CLEANUP" kind="requirement" state="tested">
+    <test file="scripts/test_stdio_probe.py" name="test_cleanup_stops_wrapper_and_its_child" requirements="R-PROBE-CHILD-CLEANUP.group" />
+    <test file="scripts/test_stdio_probe.py" name="test_cleanup_treats_an_eperm_group_as_stopped" requirements="R-PROBE-CHILD-CLEANUP.gone-group" title="macOS answers EPERM to killpg when the group's members exited but are not reaped (CI run 45159353169)." />
+  </requirement>
   <requirement id="R-PROVENANCE-COMPLETENESS" kind="requirement" state="tested">
     <test file="scripts/test_provenance_completeness.py" name="test_a_broken_sidecar_fails_the_gate" requirements="R-PROVENANCE-COMPLETENESS" title="A sidecar that does not parse is not evidence of anything." />
     <test file="scripts/test_provenance_completeness.py" name="test_a_dated_exception_silences_the_gap_it_covers" requirements="R-PROVENANCE-COMPLETENESS" title="A listed gap is tolerated, with its reason on record." />
@@ -1286,6 +1312,11 @@
     <test file="packages/mcp-core/tests/test_runtime_redaction.py" name="test_unexpected_exception_reaches_the_client_redacted" requirements="R-SECRET-REDACTION" title="The raw ValueError carries both the env-var secret and a proxy URL; the" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_fetch_composer_redacts_a_tier1_exception_in_the_stderr_log" requirements="R-SECRET-REDACTION" title="Tier-1 diagnostics use redacted stdlib stderr logging, even without Context." />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_reviews_redacts_the_failing_page_body_in_last_error" requirements="R-SECRET-REDACTION" title="last_error is part of a successful answer, so the upstream body it quotes" />
+  </requirement>
+  <requirement id="R-SELFCHECK-ERROR-REASON" kind="requirement" state="tested">
+    <test file="packages/citilink-connector/tests/test_server.py" name="test_selfcheck_preserves_citilink_rate_limit" requirements="R-SELFCHECK-ERROR-REASON.citilink" />
+    <test file="packages/marketplace-connector/tests/test_next_step_first_run.py" name="test_doctor_advice_follows_citilink_fetch_error" requirements="R-SELFCHECK-ERROR-REASON.doctor" />
+    <test file="packages/mcp-core/tests/test_resilience.py" name="test_selfcheck_error_entry_keeps_reason_and_retry_delay" requirements="R-SELFCHECK-ERROR-REASON.mapping" />
   </requirement>
   <requirement id="R-SELFCHECK-GATES-PRICE" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/conformance/test_selfcheck_gates_price.py" name="test_a_priceless_listing_never_reads_healthy" requirements="R-SELFCHECK-GATES-PRICE" title="The captured listing with every price unreadable must not read healthy." />

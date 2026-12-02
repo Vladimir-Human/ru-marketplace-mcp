@@ -294,6 +294,10 @@ is what stands between you and silently parsing a captcha page.
 
 **Port already in use** — something else has 9222. Use `--port 9333` and set
 `CHROME_CDP_PORT` to match.
+If `/json/version` returns 404 or does not provide a `webSocketDebuggerUrl`,
+the listener is not a usable DevTools endpoint. It might be your everyday browser
+with remote debugging turned on in `chrome://inspect`. Set `CHROME_CDP_PORT`
+to a free port such as `9223` for the scraping Chrome, or stop the other listener.
 
 **Ozon still blocked with CDP running** — confirm you are logged into ozon.ru *in
 the scraping profile* (not your main browser), and that the session has not

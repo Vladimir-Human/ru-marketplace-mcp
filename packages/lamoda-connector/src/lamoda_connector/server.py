@@ -744,20 +744,10 @@ async def _lamoda_selfcheck_impl(ctx: Context | None) -> LamodaSelfcheckResponse
                 "healthy", baseline="graphql-products-v2", notes=["SKU enrichment answered"]
             )
     except ToolError as exc:
-        err_str = str(exc)
-        is_drift = '"parser_drift"' in err_str or "ParserDrift" in err_str
-        state = "drift" if is_drift else "inconclusive"
-        reason = (
-            "parse_smoke_failed"
-            if state == "drift"
-            else ("baseline_gone" if '"not_found"' in err_str else "transport_down")
-        )
-        checks["card_graphql"] = R.selfcheck_entry(
-            state, baseline="graphql-products-v2", reason=reason, notes=[err_str[:160]]
-        )
+        checks["card_graphql"] = R.selfcheck_error_entry(exc, baseline="graphql-products-v2", notes=[str(exc)[:160]])
     except Exception as exc:
-        checks["card_graphql"] = R.selfcheck_entry(
-            "inconclusive", baseline="graphql-products-v2", reason="transport_down", notes=[f"{type(exc).__name__}"]
+        checks["card_graphql"] = R.selfcheck_error_entry(
+            exc, baseline="graphql-products-v2", notes=[type(exc).__name__]
         )
 
     # CDP tier: search tile extraction.
@@ -818,13 +808,9 @@ async def _lamoda_selfcheck_impl(ctx: Context | None) -> LamodaSelfcheckResponse
                     "drift", baseline=baseline, reason="parse_smoke_failed", notes=["zero SKUs"]
                 )
     except ToolError as exc:
-        checks["search"] = R.selfcheck_entry(
-            "inconclusive", baseline=baseline, reason="transport_down", notes=[str(exc)[:160]]
-        )
+        checks["search"] = R.selfcheck_error_entry(exc, baseline=baseline, notes=[str(exc)[:160]])
     except Exception as exc:
-        checks["search"] = R.selfcheck_entry(
-            "inconclusive", baseline=baseline, reason="transport_down", notes=[f"{type(exc).__name__}"]
-        )
+        checks["search"] = R.selfcheck_error_entry(exc, baseline=baseline, notes=[type(exc).__name__])
 
     result_dict = R.selfcheck_result(
         "lamoda",

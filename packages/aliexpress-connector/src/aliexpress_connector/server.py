@@ -981,19 +981,9 @@ async def _aliexpress_selfcheck_impl(ctx: Context | None) -> AliSelfcheckRespons
             "inconclusive", baseline=baseline, reason="timeout", notes=["render exceeded 90s"]
         )
     except ToolError as exc:
-        checks["search"] = R.selfcheck_entry(
-            "inconclusive",
-            baseline=baseline,
-            reason="blocked" if "challenge" in str(exc) else "transport_down",
-            notes=[str(exc)[:160]],
-        )
+        checks["search"] = R.selfcheck_error_entry(exc, baseline=baseline, notes=[str(exc)[:160]])
     except Exception as exc:
-        checks["search"] = R.selfcheck_entry(
-            "inconclusive",
-            baseline=baseline,
-            reason="transport_down",
-            notes=[f"{type(exc).__name__}: {str(exc)[:120]}"],
-        )
+        checks["search"] = R.selfcheck_error_entry(exc, baseline=baseline)
     else:
         if _is_punish(payload):
             checks["search"] = R.selfcheck_entry(
@@ -1077,19 +1067,9 @@ async def _aliexpress_selfcheck_impl(ctx: Context | None) -> AliSelfcheckRespons
             async with asyncio.timeout(90):
                 card = await _cdp_card(f"{SITE_BASE}/item/{first_id}.html", ctx)
         except ToolError as exc:
-            checks["card"] = R.selfcheck_entry(
-                "inconclusive",
-                baseline="cdp-card-shape-v1",
-                reason="blocked" if "challenge" in str(exc) else "transport_down",
-                notes=[str(exc)[:160]],
-            )
+            checks["card"] = R.selfcheck_error_entry(exc, baseline="cdp-card-shape-v1", notes=[str(exc)[:160]])
         except Exception as exc:
-            checks["card"] = R.selfcheck_entry(
-                "inconclusive",
-                baseline="cdp-card-shape-v1",
-                reason="transport_down",
-                notes=[f"{type(exc).__name__}: {str(exc)[:120]}"],
-            )
+            checks["card"] = R.selfcheck_error_entry(exc, baseline="cdp-card-shape-v1")
         else:
             price, _old = _card_prices(card)
             if _is_punish(card):

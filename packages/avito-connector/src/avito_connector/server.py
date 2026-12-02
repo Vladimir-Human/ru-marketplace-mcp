@@ -988,11 +988,8 @@ async def _avito_selfcheck_impl(ctx: Context | None) -> AvitoSelfcheckResponse:
             )
             return
         except Exception as exc:
-            checks[name] = R.selfcheck_entry(
-                "inconclusive",
-                baseline=baseline,
-                reason="transport_down",
-                notes=[f"raised {type(exc).__name__}: {str(exc)[:120]}"],
+            checks[name] = R.selfcheck_error_entry(
+                exc, baseline=baseline, notes=[f"raised {type(exc).__name__}: {str(exc)[:120]}"]
             )
             return
         if status != 200:
@@ -1055,14 +1052,7 @@ async def _avito_selfcheck_impl(ctx: Context | None) -> AvitoSelfcheckResponse:
         return (f"{len(items)} items, {len(priced)} priced", reason)
 
     def _page_failure(name: str, baseline: str, exc: Exception) -> None:
-        text = _redact(str(exc))
-        drift = isinstance(exc, ParserDriftError) or "parser_drift" in text
-        checks[name] = R.selfcheck_entry(
-            "drift" if drift else "inconclusive",
-            baseline=baseline,
-            reason="parse_smoke_failed" if drift else "transport_down",
-            notes=[text[:160]],
-        )
+        checks[name] = R.selfcheck_error_entry(exc, baseline=baseline, notes=[_redact(str(exc))[:160]])
 
     await _check(
         "search",
