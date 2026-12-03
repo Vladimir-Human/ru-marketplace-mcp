@@ -1,10 +1,11 @@
 """A loopback-only HTTPS fixture origin, not a forwarding proxy.
 
 START_MODULE_CONTRACT
-PURPOSE: Serve unchanged committed connector fixtures by host/path with scripted statuses and stalls.
-SCOPE: Committed search/refusal fixtures, response sequences, Refresh/redirect headers and cancellable signal gates/hangs.
+PURPOSE: Serve unchanged committed connector fixtures by method/host/path with scripted statuses and stalls.
+SCOPE: Committed search/refusal fixtures, response sequences, Refresh/redirect headers, cancellable signal gates/hangs
+       and an in-page API's POST with its CORS preflight (an empty-body OPTIONS answer).
 DEPENDS: cryptography (a throwaway certificate); stdlib http.server,ssl,tempfile,threading,collections,dataclasses,datetime,pathlib,urllib.parse.
-LINKS: M-CDP-SIM, R-CDP-SIM-INFRA.fixtures, R-CDP-SIM-S1, R-CDP-SIM-S2, R-CDP-SIM-S3, R-CDP-SIM-S4, R-CDP-SIM-S5, R-CDP-SIM-S6, R-CDP-SIM-S7, R-CDP-SIM-S9.
+LINKS: M-CDP-SIM, R-CDP-SIM-INFRA.fixtures, R-CDP-SIM-S1, R-CDP-SIM-S2, R-CDP-SIM-S3, R-CDP-SIM-S4, R-CDP-SIM-S5, R-CDP-SIM-S6, R-CDP-SIM-S7, R-CDP-SIM-S9, R-CIAN-NATIVE-FETCH.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   Reply: Describe a fixture response, including a status, headers or an intentional stall.
@@ -35,16 +36,19 @@ FIXTURES = {
     "citilink_search": ("packages/citilink-connector/tests/fixtures/search_grid.html", "text/html"),
     "avito_search": ("packages/avito-connector/tests/fixtures/js_items_live.json", "application/json"),
     "refusal": ("packages/lamoda-connector/tests/fixtures/refusal_page_live.html", "text/html"),
+    "cian_home_wrapped_fetch": ("packages/cian-connector/tests/fixtures/home_wrapped_fetch.html", "text/html"),
+    "cian_captcha": ("packages/cian-connector/tests/fixtures/api_captcha_required.json", "application/json"),
 }
 
 
-def fixture_bytes(name: str) -> bytes:
-    return (ROOT / FIXTURES[name][0]).read_bytes()
+def fixture_bytes(name: str | None) -> bytes:
+    """A committed fixture's bytes; ``None`` is an empty body (a CORS preflight answer)."""
+    return b"" if name is None else (ROOT / FIXTURES[name][0]).read_bytes()
 
 
 @dataclass(frozen=True)
 class Reply:
-    fixture: str
+    fixture: str | None
     status: int = 200
     headers: tuple[tuple[str, str], ...] = ()
     hang: bool = False
@@ -61,6 +65,7 @@ class Request:
     fixture: str | None
     peer: str
     stalled: bool = False
+    method: str = "GET"
 
     @property
     def path(self) -> str:
@@ -114,7 +119,7 @@ class FixtureServer:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._routes: dict[tuple[str, str], deque[Reply]] = {}
+        self._routes: dict[tuple[str, str, str], deque[Reply]] = {}
         self._requests: list[Request] = []
         self._release = threading.Event()
         owner = self
@@ -127,6 +132,13 @@ class FixtureServer:
                 super().setup()
 
             def do_GET(self) -> None:
+                owner._respond(self)
+
+            def do_POST(self) -> None:
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))  # The query itself is not checked.
+                owner._respond(self)
+
+            def do_OPTIONS(self) -> None:
                 owner._respond(self)
 
             def log_message(self, format: str, *args: object) -> None:
@@ -153,7 +165,7 @@ class FixtureServer:
         with self._lock:
             return tuple(self._requests)
 
-    def route(self, host: str, path: str, *replies: Reply) -> None:
+    def route(self, host: str, path: str, *replies: Reply, method: str = "GET") -> None:
         if not replies or not path.startswith("/") or urlsplit(path).query:
             raise ValueError("a route needs a host, query-free path and at least one reply")
         for reply in replies:
@@ -161,7 +173,7 @@ class FixtureServer:
             if not 200 <= reply.status <= 599:
                 raise ValueError("unsupported scripted status")
         with self._lock:
-            self._routes[(host.lower(), path)] = deque(replies)
+            self._routes[(method.upper(), host.lower(), path)] = deque(replies)
 
     def reset(self) -> None:
         """Release the previous scenario's hangs and forget its routes and ledger."""
@@ -181,7 +193,7 @@ class FixtureServer:
         host = (urlsplit("https://" + handler.headers.get("Host", "")).hostname or "").lower()
         path = urlsplit(handler.path).path
         with self._lock:
-            steps = self._routes.get((host, path))
+            steps = self._routes.get((handler.command, host, path))
             reply = steps[0] if steps else None
             if steps and len(steps) > 1:
                 steps.popleft()
@@ -194,6 +206,7 @@ class FixtureServer:
                     reply.fixture if reply else None,
                     handler.client_address[0],
                     bool(reply and (reply.hang or reply.stall_body)),
+                    handler.command,
                 )
             )
         if reply and reply.arrived:
@@ -213,7 +226,8 @@ class FixtureServer:
         try:
             handler.send_response(reply.status if reply else 404)
             handler.send_header(
-                "Content-Type", (FIXTURES[reply.fixture][1] if reply else "text/plain") + "; charset=utf-8"
+                "Content-Type",
+                (FIXTURES[reply.fixture][1] if reply and reply.fixture else "text/plain") + "; charset=utf-8",
             )
             handler.send_header("Content-Length", str(len(body)))
             handler.send_header("Cache-Control", "no-store")
