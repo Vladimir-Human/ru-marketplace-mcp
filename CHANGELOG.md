@@ -28,6 +28,9 @@
 - Когда Chrome ещё запускается по запросу одного инструмента, другой инструмент больше не сообщает «порт занят другой программой», а ждёт этот запуск; если Chrome не ответил за отведённое время, `browser start` пишет, что он, возможно, ещё запускается. `marketplace-mcp browser status` и `browser show` при занятом порте дают тот же совет про `CHROME_CDP_PORT`, а не подсказку запустить Chrome (#358).
 - While one tool call is still starting Chrome, another call no longer reports "another program holds the port" and waits for that launch instead; if Chrome does not answer in time, `browser start` says it may still be starting. `marketplace-mcp browser status` and `browser show` give the same `CHROME_CDP_PORT` advice for a held port instead of a hint to start Chrome (#358).
 
+- Когда Циан требует пройти капчу, `cian_search` сразу отвечает `challenge_required` с шагом `marketplace-mcp unblock cian`, а не ждёт 25 секунд и не сообщает `transport_down`: скрипты сайта стали держать ответ «нужна капча» открытым, пока человек её не решит, и запрос шёл через них (#361).
+- When Cian asks for a captcha, `cian_search` now answers `challenge_required` with the `marketplace-mcp unblock cian` step at once, instead of waiting 25 seconds and reporting `transport_down`: the site's scripts began holding the "captcha required" answer open until a person solves it, and the request went through them (#361).
+
 ## [2.11.2] - 2026-11-21
 
 ### Added
