@@ -408,6 +408,13 @@
     <test file="packages/cian-connector/tests/test_search_bot_check.py" name="test_a_search_tab_on_the_site_still_posts_the_query" requirements="R-CIAN-SEARCH-BOT-CHECK" />
     <test file="packages/cian-connector/tests/test_search_bot_check.py" name="test_the_selfcheck_names_the_bot_check_as_a_human_step" requirements="R-CIAN-SEARCH-BOT-CHECK" />
   </requirement>
+  <requirement id="R-CITILINK-429-WARMUP" kind="requirement" state="tested" gaps="G-CITILINK-429-WARMUP-LIVE">
+    <test file="packages/citilink-connector/tests/test_navigation_mode.py" name="test_citilink_429_that_outlasts_the_warm_up_is_rate_limited" requirements="R-CITILINK-429-WARMUP.once" />
+    <test file="packages/citilink-connector/tests/test_navigation_mode.py" name="test_citilink_429_views_the_home_page_once_then_retries" requirements="R-CITILINK-429-WARMUP.once" />
+    <test file="packages/citilink-connector/tests/test_navigation_mode.py" name="test_citilink_only_a_429_starts_the_warm_up" requirements="R-CITILINK-429-WARMUP.other-outcomes" />
+    <test file="packages/citilink-connector/tests/test_navigation_mode.py" name="test_citilink_qrator_wall_on_the_home_page_asks_for_the_check" requirements="R-CITILINK-429-WARMUP.other-outcomes" />
+    <test file="packages/mcp-core/tests/sim/test_scenarios.py" name="test_citilink_429_clears_after_one_home_page_view" requirements="R-CITILINK-429-WARMUP.recovers" title="A 429 that the home page view clears: the retried search answers from its page as a first try would." />
+  </requirement>
   <requirement id="R-CITILINK-UNFILLED-PAGE" kind="requirement" state="tested">
     <test file="packages/citilink-connector/tests/test_unfilled_page.py" name="test_extractor_counts_tiles_without_a_product_link" requirements="R-CITILINK-UNFILLED-PAGE" />
     <test file="packages/citilink-connector/tests/test_unfilled_page.py" name="test_filled_tiles_are_not_placeholders" requirements="R-CITILINK-UNFILLED-PAGE" />

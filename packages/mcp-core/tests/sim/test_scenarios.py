@@ -4,13 +4,14 @@ START_MODULE_CONTRACT
 PURPOSE: Prove S1/S2/S4/S9 without real marketplace requests or fabricated parser/browser replies.
 SCOPE: Native public MCP searches and shared open_page deadlines, in Playwright and raw-CDP paths.
 DEPENDS: FastMCP Client; mcp_core.transport.chrome_cdp; pytest; fixture_server; stdlib asyncio,json,urllib.parse.
-LINKS: M-CDP-SIM, R-CDP-SIM-S1, R-CDP-SIM-S2, R-CDP-SIM-S4, R-CDP-SIM-S9.
+LINKS: M-CDP-SIM, R-CDP-SIM-S1, R-CDP-SIM-S2, R-CDP-SIM-S4, R-CDP-SIM-S9, R-CITILINK-429-WARMUP.recovers.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   search: Call the native registered tool through a real in-memory MCP session.
   test_s1_search: Read committed fixtures through Chrome and assert nonempty parsed prices/identities and real request URLs.
   test_s2_401_self_reload: A server-scripted 401 Refresh followed by 200 must succeed through dns_search.
   test_s4_429_fail_fast: A stalled 429 document must become a typed Citilink rate_limited answer within 12 seconds and close its tab.
+  test_citilink_429_clears_after_one_home_page_view: A 429, one home page view, then the retried search succeeds.
   test_s9_hang_timeout: A server that never sends headers must exhaust the real navigation deadline and close its tab.
 END_MODULE_MAP
 """
@@ -117,6 +118,8 @@ async def test_s4_429_fail_fast(cdp_sim, connector):
     success and kept the tab (2026-11-17); mcp_core.transport.raw_targets now confirms the close.
     """
     cdp_sim.server.route("www.citilink.ru", "/search/", Reply("citilink_search", status=429, stall_body=True))
+    # The whole site refuses: the one home page view after a 429 (R-CITILINK-429-WARMUP) stalls on a 429 too.
+    cdp_sim.server.route("www.citilink.ru", "/", Reply("citilink_search", status=429, stall_body=True))
     module = connector("citilink").module
     start = asyncio.get_running_loop().time()
     async with asyncio.timeout(12):
@@ -130,9 +133,25 @@ async def test_s4_429_fail_fast(cdp_sim, connector):
         entry for entry in cdp_sim.server.requests if entry.host == "www.citilink.ru" and entry.path == "/search/"
     ]
     assert len(requests) == 1 and requests[0].status == 429 and requests[0].stalled
+    home = [entry for entry in cdp_sim.server.requests if entry.host == "www.citilink.ru" and entry.path == "/"]
+    assert len(home) == 1 and home[0].status == 429 and home[0].stalled
     # The tab check runs here, inside the scenario's own deadline story, not only in the fixture.
     cdp_sim.targets_checked_by_test = True
     await assert_targets_settle(cdp_sim, cdp_sim.before)
+
+
+@pytest.mark.req("R-CITILINK-429-WARMUP.recovers")
+async def test_citilink_429_clears_after_one_home_page_view(cdp_sim, connector):
+    """A 429 that the home page view clears: the retried search answers from its page as a first try would."""
+    host, path, id_key, first_id, price_key, first_price = SEARCHES["citilink"]
+    cdp_sim.server.route(host, path, Reply("citilink_search", status=429), Reply("citilink_search"))
+    cdp_sim.server.route(host, "/", Reply("citilink_search"))
+    result = await search(connector("citilink").module, "citilink", raise_on_error=False)
+    assert not result.is_error, result.content[0].text
+    data = result.structured_content
+    assert data["items"][0][id_key] == first_id and data["items"][0][price_key] == first_price
+    requests = [(entry.path, entry.status) for entry in cdp_sim.server.requests if entry.host == host]
+    assert requests == [(path, 429), ("/", 200), (path, 200)]
 
 
 @pytest.mark.req("R-CDP-SIM-S9")
