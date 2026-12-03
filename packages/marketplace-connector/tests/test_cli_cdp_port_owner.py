@@ -70,3 +70,17 @@ def test_doctor_gives_port_advice_instead_of_a_start_hint(held_port, monkeypatch
     assert "stop the other listener" in out
     assert "browser start" not in out
     playwright.assert_not_called()
+
+
+@pytest.mark.req("R-CDP-PORT-OWNER.status")
+@pytest.mark.parametrize("command", ["status", "show"])
+def test_browser_status_and_show_give_port_advice_instead_of_a_start_hint(held_port, capsys, command):
+    code = cli.main(["browser", command])
+    captured = capsys.readouterr()
+    text = captured.out + captured.err
+
+    assert code == 1, text
+    assert f"127.0.0.1:{held_port}" in text
+    assert "another program" in text.lower()
+    assert "CHROME_CDP_PORT" in text
+    assert "browser start" not in text

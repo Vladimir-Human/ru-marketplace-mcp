@@ -1525,7 +1525,8 @@ def _browser_status() -> int:
     endpoint = f"{report.get('host', '?')}:{report.get('port', '?')}"
     if not report.get("reachable"):
         print(f"CDP endpoint: not reachable on {endpoint}")
-        print(_hint_start_chrome(detect_install_mode()))
+        # A held port needs another port or the holder stopped, not a start.
+        print(report["reason"] if report.get("port_conflict") else _hint_start_chrome(detect_install_mode()))
         return 1
     pages = report.get("page_targets")
     print(f"CDP endpoint: reachable on {endpoint}")
@@ -1544,7 +1545,7 @@ def _browser_show() -> int:
     result = asyncio.run(show_browser_window())
     if not result.get("ok"):
         print(f"could not show the scraping Chrome window: {result.get('reason', 'unknown reason')}", file=sys.stderr)
-        if not result.get("reachable"):
+        if not result.get("reachable") and not result.get("port_conflict"):
             print(_hint_start_chrome(detect_install_mode()), file=sys.stderr)
         return 1
     bounds = result.get("bounds", {})
