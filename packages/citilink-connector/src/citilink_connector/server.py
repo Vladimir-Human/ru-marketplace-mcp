@@ -21,15 +21,16 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Expose Citilink product search and cards from rendered pages.
-# SCOPE: Read-only paced committed-and-parsed CDP reads; fail-fast rate_limited on 429; reject walls before mapping/caching.
+# SCOPE: Read-only paced committed-and-parsed CDP reads; on a 429 one home page view and one retry, then rate_limited; reject walls before mapping/caching.
 # DEPENDS: FastMCP; mcp_core DOM/CDP/cache/pacing/kit; models_output; settings; shape_reference.
-# LINKS: M-CITILINK; M-KIT; M-COMPARE; M-MARKETPLACE; R-CDP-NAV-TIMEOUT.dom-parsed; R-CDP-NAV-TIMEOUT.qrator-429; R-SELFCHECK-GATES-PRICE; packages/citilink-connector/tests; M-SOURCES; R-NAV-HOSTS.invariant.
+# LINKS: M-CITILINK; M-KIT; M-COMPARE; M-MARKETPLACE; R-CDP-NAV-TIMEOUT.dom-parsed; R-CDP-NAV-TIMEOUT.qrator-429; R-CITILINK-429-WARMUP; R-SELFCHECK-GATES-PRICE; packages/citilink-connector/tests; M-SOURCES; R-NAV-HOSTS.invariant.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _polite_wait: Delegate this source's pacing gap to mcp_core.kit.polite_wait.
 # _extract_product_id: Validate bare handles or citilink.ru product URLs before navigation (shared host check).
 # _search_item_from_tile: Normalize attached/current and old-price tile fields.
-# _cdp_render: Delegate paced browser navigation and extractor execution to mcp_core.kit.render_json.
+# _render: Delegate paced browser navigation and extractor execution to mcp_core.kit.render_json.
+# _cdp_render: Render a page; on a 429 view the home page once and retry once (R-CITILINK-429-WARMUP).
 # _is_qrator_wall: Detect positive document-title or Qrator markup evidence.
 # _reject_qrator_wall: Invalidate cached walls and request operator browser action.
 # citilink_search: Validate rendered tiles before caching; allow nullable prices; warn when a required key vanishes.
@@ -88,6 +89,7 @@ SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00
 ALLOWED_HOSTS = BY_NAME["citilink"].page_hosts
 SITE_BASE = "https://www.citilink.ru"
 SEARCH_URL = f"{SITE_BASE}/search/"
+HOME_URL = f"{SITE_BASE}/"
 
 MAX_BODY_BYTES = _settings.max_body_bytes
 _min_gap = _settings.min_gap
@@ -326,34 +328,70 @@ def _search_item_from_tile(tile: dict[str, Any]) -> CitilinkSearchItemOut:
     )
 
 
-async def _cdp_render(url: str, extract_js: str, wait_ms: int, ctx: Context | None) -> dict[str, Any]:
+async def _render(url: str, extract_js: str, wait_ms: int) -> dict[str, Any]:
     """Open ``url`` in the operator's Chrome, let Qrator pass, extract.
 
     The first navigation pays the proof-of-work (wait_ms is generous for that
     reason); later reads on the same session are fast. Serialized via _cdp_lock.
     The extractor runs under the connector's own budget (CITILINK_TIMEOUT), read
     at call time so an operator or a test can retune it without a rebuild.
-    The mechanism is shared (mcp_core.kit.render_json); this module-level name
-    stays because the tools call it and the tests patch it.
+    The mechanism is shared (mcp_core.kit.render_json).
     """
+    return await render_json(
+        url,
+        extract_js,
+        wait_ms,
+        lock=_cdp_lock,
+        allowed_hosts=ALLOWED_HOSTS,
+        wait=_polite_wait,
+        max_body_bytes=MAX_BODY_BYTES,
+        evaluate_timeout=_settings.timeout,
+        wait_for_dom_parsed=True,
+    )
+
+
+# One ordinary view of the home page: its document title and Qrator markup, nothing else.
+_WARMUP_EXTRACT_JS = """() => JSON.stringify({
+    title: document.title || '',
+    qrator_wall: !!document.querySelector('script[src*="qrator"], [id^="qrator"], [class^="qrator"]')
+})"""
+_WARMUP_WAIT_MS = 5000
+
+
+async def _warm_up_step(stage: str, url: str, extract_js: str, wait_ms: int) -> dict[str, Any]:
+    """One navigation after a 429: a refusal is logged with its stage, and another 429 becomes rate_limited."""
     try:
-        return await render_json(
-            url,
-            extract_js,
-            wait_ms,
-            lock=_cdp_lock,
-            allowed_hosts=ALLOWED_HOSTS,
-            wait=_polite_wait,
-            max_body_bytes=MAX_BODY_BYTES,
-            evaluate_timeout=_settings.timeout,
-            wait_for_dom_parsed=True,
-        )
+        return await _render(url, extract_js, wait_ms)
     except NavBlocked as exc:
+        log_event("citilink.warmup", outcome=f"{stage}_{exc.status}")
         if exc.status == 429:
             # Our own cooldown, not a Retry-After from Citilink (issue #342): a 429 still stood
             # 4.3 min later on 2026-12-03 and was gone after a plain 6.7-min wait on 2026-12-02.
             raise_tool_error(RateLimitedError("citilink", retry_after_s=600.0))
         raise
+
+
+# START_CONTRACT: _cdp_render
+# PURPOSE: Render a Citilink page; a 429 gets one home page view and one retry (R-CITILINK-429-WARMUP, issue #342).
+# INPUTS: Allowed-host Citilink URL, page extractor, settle time; ctx is unused.
+# OUTPUTS: The page payload; rate_limited (429, retry_after_s 600) when the 429 outlasts the view or the retry;
+#          challenge_required when the home page is a Qrator wall; NavBlocked for other refused statuses.
+# SIDE_EFFECTS: One navigation, or up to three on a 429; one citilink.warmup log line per warm-up.
+# END_CONTRACT: _cdp_render
+async def _cdp_render(url: str, extract_js: str, wait_ms: int, ctx: Context | None) -> dict[str, Any]:
+    try:
+        return await _render(url, extract_js, wait_ms)
+    except NavBlocked as exc:
+        if exc.status != 429:
+            raise
+    # The owner allowed this view on 2026-12-02; the issue #342 reporters saw a 429 go after an ordinary page view.
+    home = await _warm_up_step("home", HOME_URL, _WARMUP_EXTRACT_JS, _WARMUP_WAIT_MS)
+    if _is_qrator_wall(home):
+        log_event("citilink.warmup", outcome="home_wall")
+        _reject_qrator_wall(home, HOME_URL)
+    data = await _warm_up_step("retry", url, extract_js, wait_ms)
+    log_event("citilink.warmup", outcome="cleared")
+    return data
 
 
 def _placeholder_tiles(data: dict[str, Any]) -> int:
