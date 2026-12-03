@@ -30,7 +30,7 @@ price carries, because Cian leaves ``paymentPeriod`` null on daily offers.
 # PURPOSE: Expose Cian filtered real-estate search and offer cards.
 # SCOPE: Read-only browser API/state; sale, monthly rent and daily price units.
 # DEPENDS: FastMCP; mcp_core CDP/cache/pacing/kit; models_output; settings; shape_reference.
-# LINKS: R-NO-PERSONAL-DATA; M-CIAN; M-KIT; M-MARKETPLACE; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-CIAN-CAPTCHA; R-CIAN-SEARCH-BOT-CHECK; R-SETTINGS-WIRED.cian-read; M-SOURCES; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs; R-CDP-QUEUE-CREDIT.
+# LINKS: R-NO-PERSONAL-DATA; M-CIAN; M-KIT; M-MARKETPLACE; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-CIAN-CAPTCHA; R-CIAN-SEARCH-BOT-CHECK; R-CIAN-NATIVE-FETCH; R-SETTINGS-WIRED.cian-read; M-SOURCES; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs; R-CDP-QUEUE-CREDIT.
 #        packages/cian-connector/tests.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -191,29 +191,35 @@ async def _polite_wait() -> None:
 # Transport only: POST the query the way the site itself does and hand the
 # body back. The body cap mirrors the other CDP connectors — an inflated body
 # would otherwise OOM the connector through the CDP serialisation pipeline.
+# R-CIAN-NATIVE-FETCH: Cian's scripts replace window.fetch with one that holds a
+# captchaRequired answer until a person solves it, so a fresh frame's native fetch sends it.
 _JS_POST = """async (args) => {
-    const res = await fetch(args.url, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {'Content-Type': 'application/json', 'Accept': 'application/json, text/plain, */*'},
-        body: JSON.stringify(args.body)
-    });
-    const reader = res.body.getReader();
-    let total = 0;
-    const chunks = [];
-    while (true) {
-        const {done, value} = await reader.read();
-        if (done) break;
-        total += value.length;
-        if (total > args.cap) {
-            return JSON.stringify({status: 0, text: 'BODY_CAP_EXCEEDED'});
+    const frame = document.documentElement.appendChild(Object.assign(document.createElement('iframe'), {hidden: true}));
+    const fetch = frame.contentWindow.fetch.bind(window);
+    try {
+        const res = await fetch(args.url, {
+            method: 'POST',
+            credentials: 'include',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json, text/plain, */*'},
+            body: JSON.stringify(args.body)
+        });
+        const reader = res.body.getReader();
+        let total = 0;
+        const chunks = [];
+        while (true) {
+            const {done, value} = await reader.read();
+            if (done) break;
+            total += value.length;
+            if (total > args.cap) return JSON.stringify({status: 0, text: 'BODY_CAP_EXCEEDED'});
+            chunks.push(value);
         }
-        chunks.push(value);
+        const buf = new Uint8Array(total);
+        let off = 0;
+        for (const c of chunks) { buf.set(c, off); off += c.length; }
+        return JSON.stringify({status: res.status, text: new TextDecoder().decode(buf)});
+    } finally {
+        frame.remove();
     }
-    const buf = new Uint8Array(total);
-    let off = 0;
-    for (const c of chunks) { buf.set(c, off); off += c.length; }
-    return JSON.stringify({status: res.status, text: new TextDecoder().decode(buf)});
 }"""
 
 # Transport only: serialise the offer subtree of the card micro-frontend's

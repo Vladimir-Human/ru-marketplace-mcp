@@ -1,0 +1,8 @@
+{
+  "captured": "2026-12-02",
+  "endpoint": "https://api.cian.ru/search-offers/v2/search-offers-desktop/",
+  "transport": "CDP (operator's Chrome), in-page native fetch from a fresh frame",
+  "status": 403,
+  "describes": "The search API's whole answer to a captcha demand, byte for byte (107 bytes with the trailing newline); no personal data.",
+  "sha256": "b7fe14e79be4ed4cd193a1d06fdb55ef32de5262de15c6fab87c271d4b7c9d18"
+}
