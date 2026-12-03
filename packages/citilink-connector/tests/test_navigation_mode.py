@@ -70,7 +70,7 @@ async def test_citilink_429_returns_rate_limited_with_retry_delay(tool_navigatio
     assert asyncio.get_running_loop().time() - start < 12
     error = json.loads(str(caught.value))
     assert error["error"] == "rate_limited"
-    assert error["retry_after_s"] > 0
+    assert error["retry_after_s"] == 600.0  # issue #342: 4.3 min did not clear a 429, 6.7 min did
     assert error["provider"] == "citilink"
     assert error["status_code"] == 429
     assert error["retryable"] is True

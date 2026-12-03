@@ -125,7 +125,7 @@ async def test_s4_429_fail_fast(cdp_sim, connector):
     assert elapsed < 12 and result.is_error
     error = json.loads(result.content[0].text)
     assert error["error"] == "rate_limited"
-    assert error["status_code"] == 429 and error["retry_after_s"] == 30.0 and error["retryable"] is True
+    assert error["status_code"] == 429 and error["retry_after_s"] == 600.0 and error["retryable"] is True
     requests = [
         entry for entry in cdp_sim.server.requests if entry.host == "www.citilink.ru" and entry.path == "/search/"
     ]

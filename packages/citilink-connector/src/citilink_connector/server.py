@@ -350,7 +350,9 @@ async def _cdp_render(url: str, extract_js: str, wait_ms: int, ctx: Context | No
         )
     except NavBlocked as exc:
         if exc.status == 429:
-            raise_tool_error(RateLimitedError("citilink", retry_after_s=30.0))
+            # Our own cooldown, not a Retry-After from Citilink (issue #342): a 429 still stood
+            # 4.3 min later on 2026-12-03 and was gone after a plain 6.7-min wait on 2026-12-02.
+            raise_tool_error(RateLimitedError("citilink", retry_after_s=600.0))
         raise
 
 

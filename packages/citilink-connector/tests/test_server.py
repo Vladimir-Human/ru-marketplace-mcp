@@ -205,7 +205,8 @@ async def test_selfcheck_preserves_citilink_rate_limit(monkeypatch, wrapped):
 
     assert result.status == "inconclusive"
     assert result.checks["search"].reason == "rate_limited"
-    assert result.model_dump()["checks"]["search"]["retry_after_s"] == 30.0
+    # The fake error carries 30 s; the real 429 conversion quotes 600 s (issue #342).
+    assert result.model_dump()["checks"]["search"]["retry_after_s"] == (600.0 if wrapped else 30.0)
 
 
 async def test_selfcheck_healthy_when_tiles_extract(monkeypatch):
