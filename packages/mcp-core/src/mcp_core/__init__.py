@@ -65,6 +65,6 @@ __all__ = [
 ]
 
 # START_BLOCK_RELEASE_METADATA
-__version__ = "2.11.2"
-__release_date__ = "2026-11-21"
+__version__ = "2.12.0"
+__release_date__ = "2026-12-02"
 # END_BLOCK_RELEASE_METADATA
