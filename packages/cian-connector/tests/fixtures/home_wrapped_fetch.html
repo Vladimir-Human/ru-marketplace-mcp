@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Циан</title>
+<script>
+// Synthetic stand-in for Cian's page scripts (live 2026-12-02): window.fetch is
+// replaced by a wrapper that holds a 403 answer until a person solves the captcha.
+(function () {
+  var nativeFetch = window.fetch;
+  window.fetch = function (input, init) {
+    return nativeFetch(input, init).then(function (response) {
+      return response.status === 403 ? new Promise(function () {}) : response;
+    });
+  };
+})();
+</script>
+</head>
+<body></body>
+</html>

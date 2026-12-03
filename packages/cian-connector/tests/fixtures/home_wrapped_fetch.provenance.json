@@ -1,0 +1,6 @@
+{
+  "captured": "2026-12-02",
+  "synthetic": true,
+  "describes": "Not a capture: a minimal page reproducing what Cian's own scripts did on the owner's machine on 2026-12-02 (window.fetch was not native; the search API answered HTTP 403 captchaRequired in about 30 ms, and the page's fetch never settled). Used by the CDP simulator for R-CIAN-NATIVE-FETCH.",
+  "sha256": "175b548b6ec9be84df8ad9d0f1825929bc56c3e48c3d714a82a8b9601321528f"
+}

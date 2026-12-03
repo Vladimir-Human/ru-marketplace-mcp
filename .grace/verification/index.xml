@@ -400,6 +400,9 @@
     <test file="packages/cian-connector/tests/test_server.py" name="test_card_on_the_bot_check_page_is_challenge_required" requirements="R-CIAN-CARD-TRUTH" />
     <test file="packages/mcp-core/tests/test_kit.py" name="test_on_bot_check_page_reads_only_the_path" requirements="R-CIAN-CARD-TRUTH" />
   </requirement>
+  <requirement id="R-CIAN-NATIVE-FETCH" kind="requirement" state="tested">
+    <test file="packages/mcp-core/tests/sim/test_cian_wrapped_fetch.py" name="test_cian_captcha_demand_answers_at_once_under_a_wrapped_fetch" requirements="R-CIAN-NATIVE-FETCH.wrapped" />
+  </requirement>
   <requirement id="R-CIAN-SEARCH-BOT-CHECK" kind="requirement" state="tested">
     <test file="packages/cian-connector/tests/test_search_bot_check.py" name="test_a_search_tab_on_the_bot_check_sends_nothing_and_needs_a_human" requirements="R-CIAN-SEARCH-BOT-CHECK" />
     <test file="packages/cian-connector/tests/test_search_bot_check.py" name="test_a_search_tab_on_the_site_still_posts_the_query" requirements="R-CIAN-SEARCH-BOT-CHECK" />
