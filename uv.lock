@@ -43,7 +43,7 @@ wheels = [
 
 [[package]]
 name = "aliexpress-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/aliexpress-connector" }
 dependencies = [
     { name = "fastmcp" },
@@ -159,7 +159,7 @@ wheels = [
 
 [[package]]
 name = "avito-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/avito-connector" }
 dependencies = [
     { name = "curl-cffi" },
@@ -345,7 +345,7 @@ wheels = [
 
 [[package]]
 name = "cian-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/cian-connector" }
 dependencies = [
     { name = "fastmcp" },
@@ -366,7 +366,7 @@ requires-dist = [
 
 [[package]]
 name = "citilink-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/citilink-connector" }
 dependencies = [
     { name = "fastmcp" },
@@ -405,7 +405,7 @@ wheels = [
 
 [[package]]
 name = "compare-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/compare-connector" }
 dependencies = [
     { name = "detmir-connector" },
@@ -714,7 +714,7 @@ wheels = [
 
 [[package]]
 name = "detmir-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/detmir-connector" }
 dependencies = [
     { name = "fastmcp" },
@@ -744,7 +744,7 @@ wheels = [
 
 [[package]]
 name = "dns-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/dns-connector" }
 dependencies = [
     { name = "fastmcp" },
@@ -1222,7 +1222,7 @@ wheels = [
 
 [[package]]
 name = "lamoda-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/lamoda-connector" }
 dependencies = [
     { name = "fastmcp" },
@@ -1358,7 +1358,7 @@ wheels = [
 
 [[package]]
 name = "marketplace-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/marketplace-connector" }
 dependencies = [
     { name = "aliexpress-connector" },
@@ -1426,7 +1426,7 @@ wheels = [
 
 [[package]]
 name = "mcp-core"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/mcp-core" }
 dependencies = [
     { name = "fastmcp" },
@@ -1482,7 +1482,7 @@ wheels = [
 
 [[package]]
 name = "megamarket-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/megamarket-connector" }
 dependencies = [
     { name = "fastmcp" },
@@ -1599,7 +1599,7 @@ wheels = [
 
 [[package]]
 name = "ozon-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/ozon-connector" }
 dependencies = [
     { name = "curl-cffi" },
@@ -2197,7 +2197,7 @@ wheels = [
 
 [[package]]
 name = "ru-marketplace-mcp"
-version = "2.11.2"
+version = "2.12.0"
 source = { virtual = "." }
 dependencies = [
     { name = "aliexpress-connector" },
@@ -2324,7 +2324,7 @@ wheels = [
 
 [[package]]
 name = "taobao-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/taobao-connector" }
 dependencies = [
     { name = "fastmcp" },
@@ -2470,7 +2470,7 @@ wheels = [
 
 [[package]]
 name = "wb-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/wb-connector" }
 dependencies = [
     { name = "curl-cffi" },
@@ -2628,7 +2628,7 @@ wheels = [
 
 [[package]]
 name = "yandex-connector"
-version = "2.11.2"
+version = "2.12.0"
 source = { editable = "packages/yandex-connector" }
 dependencies = [
     { name = "fastmcp" },

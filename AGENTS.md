@@ -74,7 +74,7 @@ These rules win over older guidance in other files; report a conflict instead of
 
 1. `main` is green.
 2. A matrix run on the commit to be tagged (a patch: only the sources it changes). `healthy` in the previous release's run and `drift` now blocks.
-3. `refused`, `needs_human` or `inconclusive` now → one rerun after the source's `retry_after_s` or after the owner has passed the check. Still not healthy and the release changes that source → the same call on the previous tag: old passes and new fails blocks; both fail → release and name the source under known limits.
+3. `refused`, `needs_human` or `inconclusive` now → one rerun after the source's `retry_after_s` or after the owner has passed the check. Still not healthy and the release changes that source → the same call on the previous tag: old passes and new fails blocks; both fail → release; the notes do not list it (owner, 2026-12-03), the owner hears it in the chat report.
 4. `scripts/bump_version.py` and the version gate pass; the version is not on PyPI yet.
 5. Every release-note claim is backed by a public-tool call on that source.
 

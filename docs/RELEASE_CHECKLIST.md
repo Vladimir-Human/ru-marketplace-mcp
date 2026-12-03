@@ -215,9 +215,10 @@ Chrome. `doctor-status.json` — снимок одного прогона с о�
 релиза берёт файл с этим именем; если его нет, релиз выйдет с короткой
 заглушкой.
 
-В заметках обязательно указывать, **какие источники сверены с живыми страницами,
-а какие нет**. Это не формальность: маркетплейс может открыть любой читатель, и
-расхождение между обещанием и реальностью обнаруживается за минуту.
+В заметках только изменения, заметные пользователю. Какие источники сверены с
+живыми страницами и какие не прошли, в заметки не пишется: это уходит владельцу
+в отчёте (решение владельца 2026-12-03). Каждое утверждение заметок всё равно
+подтверждается вызовом публичного инструмента на этом источнике.
 
 ## 7. Ветка, PR, тег
 
@@ -380,9 +381,10 @@ entered a rouble ranking; a clean install, image build or CI is red.
 6. Run `python scripts/build_changelog.py --version <new>` to fold `changes/<PR>.md`
    and hand-written `[Unreleased]` text into the release section and delete the
    folded fragments (`--dry-run` only prints the section).
-   **Write `docs/releases/RELEASE_NOTES_<tag>.md`** and say plainly which sources were
-   verified against live pages and which were not. Any reader can open a
-   marketplace and check.
+   **Write `docs/releases/RELEASE_NOTES_<tag>.md`** with user-visible changes only.
+   Which sources were checked live and which failed goes to the owner's report,
+   not into the notes (owner, 2026-12-03); every claim in the notes is still
+   backed by a public-tool call on that source.
 7. **Branch, PR, green CI, squash merge, tag.** Label the release PR
    `no-changelog`: it changes `packages/` and deletes the fragments it has just
    folded into `CHANGELOG.md`, so the fragment check fails without the label.
