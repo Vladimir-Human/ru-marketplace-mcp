@@ -1,0 +1,38 @@
+{
+  "url": "https://av.ru/search?freeText=%D1%81%D1%8B%D1%80",
+  "captured_at": "2026-12-04",
+  "method": "captured live from av.ru SSR __NUXT_DATA__ via Chrome CDP on the owner's machine; trimmed to 4 representative items (PIECE_WEIGHT 600g, WEIGHT 200g, PIECE promo, PIECE regular) with personal cart/favorite keys omitted",
+  "ground_truth": {
+    "total_results": 137,
+    "items": [
+      {
+        "code": "382717",
+        "price_rub": 1494.0,
+        "unit_price_rub": 2490.0,
+        "is_weighted": true,
+        "weight_g": 600
+      },
+      {
+        "code": "269320",
+        "price_rub": 238.0,
+        "unit_price_rub": 1190.0,
+        "is_weighted": true,
+        "weight_g": 200
+      },
+      {
+        "code": "388097",
+        "price_rub": 229.0,
+        "old_price_rub": 294.0,
+        "is_weighted": false,
+        "weight_g": 125
+      },
+      {
+        "code": "223214",
+        "price_rub": 998.0,
+        "is_weighted": false,
+        "weight_g": 200
+      }
+    ]
+  },
+  "sha256": "a5242fb8591b1baaeeeeb4d38e1559bf6992cee4481ac33e730c47c1e8f59c5b"
+}

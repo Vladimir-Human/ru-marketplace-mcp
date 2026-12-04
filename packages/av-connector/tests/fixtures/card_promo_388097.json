@@ -1,0 +1,166 @@
+{
+  "code": "388097",
+  "name": "Сыр мягкий Бри 45%, «Ришелье», Россия БЗМЖ",
+  "url": "/i/388097/",
+  "description": "Бри покрыт корочкой с благородной плесенью, напоминающей белый бархат. Внутри под ней прячется нежнейшая масса, от которой исходит лёгкий аромат лесных орехов. Сыр имеет мягкий сливочно-ореховый вкус с еле уловимой пикантной терпкостью.  Произведён согласно древним традициям французских сыроделов на современном европейском оборудовании, которое обеспечивает полную автоматизацию процессов, сводящую влияние человеческого фактора к минимуму. Срок созревания — 21 день.  Гармонично сочетается с орешками, мёдом, фруктами и красными терпкими винами. Его добавляют в кляр, фондю, творожные запеканки, пироги, не говоря о супах и вторых блюдах.",
+  "purchasable": true,
+  "images": [
+    {
+      "imageType": "PRIMARY",
+      "format": "zoom",
+      "url": "https://images.av.ru/av.ru/product/h90/h40/9729217298462.jpg",
+      "altText": "Сыр мягкий Бри 45%, «Ришелье», Россия БЗМЖ",
+      "cdnUrl": "https://images.av.ru/av.ru/product/h90/h40/9729217298462.jpg"
+    },
+    {
+      "imageType": "PRIMARY",
+      "format": "fullZoom",
+      "url": "https://images.av.ru/av.ru/product/h90/h40/9729217298462.jpg",
+      "altText": "Сыр мягкий Бри 45%, «Ришелье», Россия БЗМЖ",
+      "cdnUrl": "https://images.av.ru/av.ru/product/h90/h40/9729217298462.jpg"
+    }
+  ],
+  "classifications": [
+    {
+      "code": "productComposition",
+      "name": "Состав продукта",
+      "features": [
+        {
+          "code": "azClassificationCatalog/1.0/productComposition.productcomposition",
+          "name": "Состав продукта",
+          "range": false,
+          "comparable": true,
+          "featureValues": [
+            {
+              "value": "молоко нормальзованное,  соль,  закваска термофильные и мезофильные молочнокислые микроорганизмы ,  культуры белых плесеней Penicilium candidum,  Geotrichum candidum ,  культура молочныз дрожжей Debaryomyces hansenii молокосвертывающий ферментный препарат микробного происхождения"
+            }
+          ],
+          "isVisible": true,
+          "attributeCode": "productComposition"
+        }
+      ]
+    }
+  ],
+  "active": true,
+  "sellingRestrictionData": {
+    "stopAlcohol": false,
+    "stopSmoking": false,
+    "hideCartButton": false,
+    "hidePrice": false,
+    "showPassport": false,
+    "nonListing": false,
+    "nonCollection": false,
+    "nonChangeQuantity": false,
+    "eighteenPlus": false,
+    "showAgeConfirmPopup": false
+  },
+  "productOnOrder": false,
+  "additionalOptions": [],
+  "thresholds": [],
+  "isStampProduct": false,
+  "h1Seo": "Сыр мягкий Бри 45%, «Ришелье», Россия БЗМЖ",
+  "nutritionLink": "/lp/nutrition",
+  "commissionProduct": false,
+  "priceData": {
+    "price": 229.0,
+    "oldPrice": 294.0
+  },
+  "stockData": {
+    "stockLevel": 14,
+    "status": {
+      "code": "inStock",
+      "type": "StockLevelStatus"
+    },
+    "markdownStocks": []
+  },
+  "labelsData": [
+    {
+      "colorCss": "#e40043",
+      "textColorCss": "#FFFFFF",
+      "type": "PRICE",
+      "text": "заманчивая цена",
+      "placements": [
+        "TOP"
+      ]
+    }
+  ],
+  "unitSummary": {
+    "productType": "PIECE",
+    "unit": "pieces",
+    "showUnit": "Единица",
+    "formattedUnit": "125 г",
+    "weightStep": 0,
+    "standardWeight": 125,
+    "packages": 0
+  },
+  "reviewSummary": {
+    "averageRating": 5.0,
+    "numberOfReviews": 3
+  },
+  "brandData": {
+    "code": "БР03079",
+    "name": "Ришелье",
+    "url": "/brands/%D0%91%D0%A003079"
+  },
+  "manufacturerData": {
+    "name": "ООО Компания Скит",
+    "url": "/catalog/molochnaya-produktsiya/syry/s-beloy-plesenyu?sort=acbestseller&facets=manufacturerName%3A%D0%9E%D0%9E%D0%9E+%D0%9A%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D1%8F+%D0%A1%D0%BA%D0%B8%D1%82"
+  },
+  "countryData": {
+    "code": "RU",
+    "name": "Россия",
+    "url": "/catalog/molochnaya-produktsiya/syry/s-beloy-plesenyu?sort=acbestseller&facets=country%3A1.%D0%A0%D0%BE%D1%81%D1%81%D0%B8%D1%8F"
+  },
+  "breadcrumbs": [
+    {
+      "url": "/",
+      "name": "Главная",
+      "linkClass": "b-breadcrumbs__link"
+    },
+    {
+      "url": "/catalog",
+      "name": "Каталог",
+      "linkClass": "b-breadcrumbs__link"
+    },
+    {
+      "url": "/catalog/molochnaya-produktsiya",
+      "name": "Молочная продукция",
+      "linkClass": "b-breadcrumbs__link",
+      "categoryCode": "00336037",
+      "categoryUrlName": "molochnaya-produktsiya",
+      "urlApi": "/molochnaya-produktsiya"
+    },
+    {
+      "url": "/catalog/molochnaya-produktsiya/syry",
+      "name": "Сыры",
+      "linkClass": "b-breadcrumbs__link",
+      "categoryCode": "00336203",
+      "categoryUrlName": "syry",
+      "urlApi": "/molochnaya-produktsiya/syry"
+    },
+    {
+      "url": "/catalog/molochnaya-produktsiya/syry/s-beloy-plesenyu",
+      "name": "С белой плесенью",
+      "linkClass": "b-breadcrumbs__link",
+      "categoryCode": "00336305",
+      "categoryUrlName": "s-beloy-plesenyu",
+      "urlApi": "/molochnaya-produktsiya/syry/s-beloy-plesenyu"
+    },
+    {
+      "url": "/i/388097/",
+      "name": "Сыр мягкий Бри 45%, «Ришелье», Россия БЗМЖ",
+      "linkClass": "b-breadcrumbs__link",
+      "urlApi": "/products/388097"
+    }
+  ],
+  "analytics": {
+    "categories": [
+      "Молочная продукция",
+      "Сыры",
+      "С белой плесенью"
+    ]
+  },
+  "categoryCode": "00336305",
+  "gift": false,
+  "normativeDocument": "https://pub.fsa.gov.ru/rds/declaration/view/20364189"
+}

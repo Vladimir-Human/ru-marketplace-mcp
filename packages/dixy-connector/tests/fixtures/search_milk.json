@@ -1,0 +1,304 @@
+[
+  {
+    "title": null,
+    "class": null,
+    "pagenData": {
+      "element_count": "399",
+      "page": 1,
+      "pages_count": 14,
+      "page_size": 30,
+      "pagen_text": "Показать ещё 369 товаров",
+      "isLastPage": false,
+      "navigation": [
+        {
+          "num": 1,
+          "active": true,
+          "url": "?q=молоко&page=1"
+        },
+        {
+          "num": 2,
+          "active": false,
+          "url": "?q=молоко&page=2"
+        },
+        {
+          "num": 3,
+          "active": false,
+          "url": "?q=молоко&page=3"
+        },
+        {
+          "num": 4,
+          "active": false,
+          "url": "?q=молоко&page=4"
+        },
+        {
+          "separator": true
+        },
+        {
+          "num": 14,
+          "active": false,
+          "url": "?q=молоко&page=14"
+        }
+      ]
+    },
+    "cards": [
+      {
+        "id": "210289",
+        "stamp": 1796368555,
+        "xml_id": "2000066819",
+        "title": "Молоко Домик в деревне 3,2% 950мл ультрапастеризованное",
+        "weight": "1000 гр",
+        "url": "/product/moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819/",
+        "ratio": 1,
+        "realRatio": 1,
+        "src": "/upload/iblock/97d/cp6nnsuc2zowoz13u3w6ht300s0d29zy.webp",
+        "amount": 98,
+        "symbol": "шт",
+        "realSymbol": "шт",
+        "quantity": 0,
+        "isAlko": null,
+        "isGift": false,
+        "isEnergyDrink": false,
+        "hideAlko": false,
+        "hideEnergy": false,
+        "canBeFavorite": false,
+        "canBeFavoriteListing": false,
+        "section": "Молоко",
+        "section_id": "11",
+        "parent_section": "",
+        "index": 1,
+        "variant": "штучный",
+        "brand": "Домик в деревне",
+        "type": "Молоко",
+        "rating": "4.9",
+        "rating_listing": "4.9",
+        "is_limit_favorites": null,
+        "isWUI": null,
+        "recQuantum": null,
+        "showBlur": false,
+        "detail_src": "/local/templates/dixy_ru/images/img-product.webp",
+        "canBuy": true,
+        "hidePrice": false,
+        "showNoticeInfo": false,
+        "isEnoughText": "В наличии достаточно",
+        "bskFields": "210289 1 98 шт 0",
+        "price": "129.<span>99</span><span class='rub'>руб.</span>",
+        "crossPrice": false,
+        "priceSimple": "129.99",
+        "oldPriceSimple": "129.99",
+        "priceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "oldPriceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "oldPrice": "129.<span>99</span><span class='rub'>руб.</span>",
+        "subTitle": ""
+      },
+      {
+        "id": "212404",
+        "stamp": 1796368555,
+        "xml_id": "2000271385",
+        "title": "Молоко Хуторок пастеризованное отборное цельное 900мл",
+        "weight": "990 гр",
+        "url": "/product/moloko-khutorok-pasterizovannoe-otbornoe-tselnoe-900ml-2000271385/",
+        "ratio": 1,
+        "realRatio": 1,
+        "src": "/upload/iblock/8ab/po46pl6y42d3yfn6e4fj7kctmej0o676.webp",
+        "amount": 13,
+        "symbol": "шт",
+        "realSymbol": "шт",
+        "quantity": 0,
+        "isAlko": null,
+        "isGift": false,
+        "isEnergyDrink": false,
+        "hideAlko": false,
+        "hideEnergy": false,
+        "canBeFavorite": false,
+        "canBeFavoriteListing": false,
+        "section": "Наша Марка",
+        "section_id": "24",
+        "parent_section": "",
+        "index": 2,
+        "variant": "штучный",
+        "brand": "Хуторок",
+        "type": "Молоко",
+        "rating": "4.7",
+        "rating_listing": "4.7",
+        "is_limit_favorites": null,
+        "isWUI": null,
+        "recQuantum": null,
+        "showBlur": false,
+        "detail_src": "/local/templates/dixy_ru/images/img-product.webp",
+        "canBuy": true,
+        "hidePrice": false,
+        "showNoticeInfo": false,
+        "isEnoughText": "В наличии достаточно",
+        "bskFields": "212404 1 13 шт 0",
+        "status": "in-time",
+        "oldPrice": "99.<span>99</span><span class='rub'>руб.</span>",
+        "price": "89.<span>99</span><span class='rub'>руб.</span>",
+        "badges": [
+          {
+            "class": "yellow",
+            "num": "-10%",
+            "title": "по акции"
+          }
+        ],
+        "crossPrice": true,
+        "priceSimple": "89.99",
+        "oldPriceSimple": "99.99",
+        "priceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "oldPriceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "subTitle": ""
+      },
+      {
+        "id": "215931",
+        "stamp": 1796368555,
+        "xml_id": "2000335387",
+        "title": "Молоко сгущенное Алексеевское вареное с сахаром 8,%, 380г",
+        "weight": "417 гр",
+        "url": "/product/moloko-sgushchennoe-alekseevskoe-varenoe-s-sakharom-8-380g-2000335387/",
+        "ratio": 1,
+        "realRatio": 1,
+        "src": "/upload/iblock/af8/0twc8aomxrqnh0w2vz4g4o59qd9hr9ke.webp",
+        "amount": 23,
+        "symbol": "шт",
+        "realSymbol": "шт",
+        "quantity": 0,
+        "isAlko": null,
+        "isGift": false,
+        "isEnergyDrink": false,
+        "hideAlko": false,
+        "hideEnergy": false,
+        "canBeFavorite": false,
+        "canBeFavoriteListing": false,
+        "section": "Сгущенное молоко",
+        "section_id": "20",
+        "parent_section": "",
+        "index": 16,
+        "variant": "штучный",
+        "brand": "Алексеевское",
+        "type": "Сгущенное молоко",
+        "rating": "4.9",
+        "rating_listing": "4.9",
+        "is_limit_favorites": null,
+        "isWUI": null,
+        "recQuantum": null,
+        "showBlur": false,
+        "detail_src": "/local/templates/dixy_ru/images/img-product.webp",
+        "canBuy": true,
+        "hidePrice": false,
+        "showNoticeInfo": false,
+        "isEnoughText": "В наличии достаточно",
+        "bskFields": "215931 1 23 шт 0",
+        "oldPrice": "189.<span>90</span><span class='rub'>руб.</span>",
+        "price": "159.<span>90</span><span class='rub'>руб.</span>",
+        "status": "kdd",
+        "badges": [
+          {
+            "class": "violet violet-title",
+            "title": "-15% по карте"
+          },
+          {
+            "class": "grey",
+            "title": "до 06.12.2026"
+          }
+        ],
+        "crossPrice": true,
+        "priceSimple": "159.90",
+        "oldPriceSimple": "189.90",
+        "priceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "oldPriceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "subTitle": ""
+      }
+    ],
+    "externalResult": [
+      {
+        "search_info": {
+          "taps": [
+            {
+              "title": "ультрапастеризованное",
+              "href": "/catalog/?q=молоко ультрапастеризованное"
+            },
+            {
+              "title": "безлактозное",
+              "href": "/catalog/?q=молоко безлактозное"
+            },
+            {
+              "title": "3 2",
+              "href": "/catalog/?q=молоко 3 2"
+            },
+            {
+              "title": "хуторок",
+              "href": "/catalog/?q=молоко хуторок"
+            },
+            {
+              "title": "кокосовое",
+              "href": "/catalog/?q=кокосовое молоко"
+            },
+            {
+              "title": "пастеризованное",
+              "href": "/catalog/?q=молоко пастеризованное"
+            },
+            {
+              "title": "сгущенное",
+              "href": "/catalog/?q=молоко сгущенное"
+            },
+            {
+              "title": "топленое",
+              "href": "/catalog/?q=молоко топленое"
+            },
+            {
+              "title": "простоквашино",
+              "href": "/catalog/?q=молоко простоквашино"
+            }
+          ],
+          "sts": [
+            {
+              "title": "молоко",
+              "href": "/catalog/?q=молоко"
+            },
+            {
+              "title": "молоко ультрапастеризованное",
+              "href": "/catalog/?q=молоко ультрапастеризованное"
+            },
+            {
+              "title": "молоко безлактозное",
+              "href": "/catalog/?q=молоко безлактозное"
+            },
+            {
+              "title": "молоко 3 2",
+              "href": "/catalog/?q=молоко 3 2"
+            },
+            {
+              "title": "молоко хуторок",
+              "href": "/catalog/?q=молоко хуторок"
+            },
+            {
+              "title": "кокосовое молоко",
+              "href": "/catalog/?q=кокосовое молоко"
+            },
+            {
+              "title": "молоко пастеризованное",
+              "href": "/catalog/?q=молоко пастеризованное"
+            },
+            {
+              "title": "молоко сгущенное",
+              "href": "/catalog/?q=молоко сгущенное"
+            },
+            {
+              "title": "молоко топленое",
+              "href": "/catalog/?q=молоко топленое"
+            },
+            {
+              "title": "молоко простоквашино",
+              "href": "/catalog/?q=молоко простоквашино"
+            }
+          ],
+          "query": "молоко",
+          "isCorrection": false,
+          "incomingQuery": "молоко",
+          "empty": false,
+          "redirect": null,
+          "redirectMobile": null
+        }
+      }
+    ]
+  }
+]

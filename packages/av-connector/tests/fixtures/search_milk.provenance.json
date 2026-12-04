@@ -1,0 +1,14 @@
+{
+  "url": "https://av.ru/search?freeText=%D0%BC%D0%BE%D0%BB%D0%BE%D0%BA%D0%BE",
+  "captured_at": "2026-12-04",
+  "method": "captured live from av.ru SSR __NUXT_DATA__ via Chrome CDP on the owner's machine; trimmed to 3 items including an everyday promo (463858) and an outOfStock item carrying stale price 110 (418105)",
+  "ground_truth": {
+    "total_results": 122,
+    "promo_code": "463858",
+    "promo_price_rub": 59.9,
+    "promo_old_price_rub": 75.0,
+    "oos_code": "418105",
+    "oos_price_rub": null
+  },
+  "sha256": "4c8f0df0f86da28d9d295ae3aaff3b631d06b429003559d828c0ccf4ebcdadde"
+}

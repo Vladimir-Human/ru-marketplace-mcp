@@ -1,0 +1,154 @@
+{
+  "code": "232715",
+  "name": "Бананы, «Просто Азбука»",
+  "url": "/i/232715/",
+  "description": "Бананы «Просто Азбука» — спелые сладкие фрукты с приятным тропическим ароматом. Они идеально подходят для перекуса в течение дня, их удобно брать с собой на работу, в дорогу, на прогулку или в спортзал, а также их можно давать детям в школу. Яркие фрукты подходят для приготовления фруктовых салатов, смузи, молочных коктейлей, тортов и пирожных, сочетаются с мороженым. Их можно карамелизировать, пожарить и даже приготовить на гриле. Внешний вид сезонного товара может отличаться от представленного на фотографии.",
+  "purchasable": true,
+  "images": [
+    {
+      "imageType": "PRIMARY",
+      "format": "zoom",
+      "url": "https://images.av.ru/av.ru/product/h0b/h66/9676655591454.jpg",
+      "altText": "Бананы, «Просто Азбука»",
+      "cdnUrl": "https://images.av.ru/av.ru/product/h0b/h66/9676655591454.jpg"
+    },
+    {
+      "imageType": "PRIMARY",
+      "format": "fullZoom",
+      "url": "https://images.av.ru/av.ru/product/h0b/h66/9676655591454.jpg",
+      "altText": "Бананы, «Просто Азбука»",
+      "cdnUrl": "https://images.av.ru/av.ru/product/h0b/h66/9676655591454.jpg"
+    }
+  ],
+  "classifications": [
+    {
+      "code": "productComposition",
+      "name": "Состав продукта",
+      "features": [
+        {
+          "code": "azClassificationCatalog/1.0/productComposition.productcomposition",
+          "name": "Состав продукта",
+          "range": false,
+          "comparable": true,
+          "featureValues": [
+            {
+              "value": "Бананы помологический сорт Кавендиш"
+            }
+          ],
+          "isVisible": true,
+          "attributeCode": "productComposition"
+        }
+      ]
+    }
+  ],
+  "active": true,
+  "sellingRestrictionData": {
+    "stopAlcohol": false,
+    "stopSmoking": false,
+    "hideCartButton": false,
+    "hidePrice": false,
+    "showPassport": false,
+    "nonListing": false,
+    "nonCollection": false,
+    "nonChangeQuantity": false,
+    "eighteenPlus": false,
+    "showAgeConfirmPopup": false
+  },
+  "productOnOrder": false,
+  "additionalOptions": [],
+  "thresholds": [],
+  "isStampProduct": false,
+  "h1Seo": "Бананы, «Просто Азбука»",
+  "commissionProduct": false,
+  "priceData": {
+    "price": 278.0,
+    "pricePerWeight": 278.0
+  },
+  "stockData": {
+    "stockLevel": 218194,
+    "status": {
+      "code": "inStock",
+      "type": "StockLevelStatus"
+    },
+    "markdownStocks": []
+  },
+  "labelsData": [],
+  "unitSummary": {
+    "productType": "WEIGHT",
+    "unit": "g",
+    "showUnit": "100 г",
+    "formattedUnit": "1 кг",
+    "weightStep": 1000,
+    "standardWeight": 1000,
+    "packages": 0
+  },
+  "reviewSummary": {
+    "averageRating": 3.6,
+    "numberOfReviews": 74
+  },
+  "brandData": {
+    "code": "БР08682",
+    "name": "Просто Азбука",
+    "url": "/brands/%D0%91%D0%A008682"
+  },
+  "manufacturerData": {
+    "url": "/catalog/ovoschi-frukty-griby/frukty-i-yagody/banany?sort=acbestseller&facets=manufacturerName%3Anull"
+  },
+  "countryData": {
+    "code": "EC",
+    "name": "Эквадор",
+    "url": "/catalog/ovoschi-frukty-griby/frukty-i-yagody/banany?sort=acbestseller&facets=country%3A0.%D0%AD%D0%BA%D0%B2%D0%B0%D0%B4%D0%BE%D1%80"
+  },
+  "breadcrumbs": [
+    {
+      "url": "/",
+      "name": "Главная",
+      "linkClass": "b-breadcrumbs__link"
+    },
+    {
+      "url": "/catalog",
+      "name": "Каталог",
+      "linkClass": "b-breadcrumbs__link"
+    },
+    {
+      "url": "/catalog/ovoschi-frukty-griby",
+      "name": "Овощи, фрукты, грибы",
+      "linkClass": "b-breadcrumbs__link",
+      "categoryCode": "00337248",
+      "categoryUrlName": "ovoschi-frukty-griby",
+      "urlApi": "/ovoschi-frukty-griby"
+    },
+    {
+      "url": "/catalog/ovoschi-frukty-griby/frukty-i-yagody",
+      "name": "Фрукты и ягоды",
+      "linkClass": "b-breadcrumbs__link",
+      "categoryCode": "00337684",
+      "categoryUrlName": "frukty-i-yagody",
+      "urlApi": "/ovoschi-frukty-griby/frukty-i-yagody"
+    },
+    {
+      "url": "/catalog/ovoschi-frukty-griby/frukty-i-yagody/banany",
+      "name": "Бананы",
+      "linkClass": "b-breadcrumbs__link",
+      "categoryCode": "00337959",
+      "categoryUrlName": "banany",
+      "urlApi": "/ovoschi-frukty-griby/frukty-i-yagody/banany"
+    },
+    {
+      "url": "/i/232715/",
+      "name": "Бананы, «Просто Азбука»",
+      "linkClass": "b-breadcrumbs__link",
+      "urlApi": "/products/232715"
+    }
+  ],
+  "analytics": {
+    "categories": [
+      "Овощи, фрукты, грибы",
+      "Фрукты и ягоды",
+      "Бананы"
+    ]
+  },
+  "categoryCode": "00337959",
+  "gift": false,
+  "normativeDocument": "https://pub.fsa.gov.ru/rds/declaration/view/19907399"
+}
