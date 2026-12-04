@@ -1,0 +1,18 @@
+{
+  "url": "https://goldapple.ru/front/api/catalog/product-card/base?locale=ru&itemId=19000470510&cityId=0c5b2444-70a0-4932-980c-b4dc0d3f02b5",
+  "captured_at": "2026-12-04",
+  "method": "captured live via in-page fetch() in Chrome CDP on the owner's machine; trimmed to 2 imageUrls per variant; preserves real bestLoyalty trap where price.old == price.loyalty (13600 < regular 17000)",
+  "ground_truth": {
+    "item_id": "19000470510",
+    "brand": "Laurent Mazzone",
+    "name": "Aqua Zenzero",
+    "price_rub": 17000,
+    "old_price_rub": null,
+    "card_price_rub": 13600,
+    "discount_percent": null,
+    "in_stock": true,
+    "volume": "100 мл",
+    "variant_count": 2
+  },
+  "sha256": "f30756b5636a6e61123eff779ee491bb108feee68809eb76e8475887f930ad89"
+}

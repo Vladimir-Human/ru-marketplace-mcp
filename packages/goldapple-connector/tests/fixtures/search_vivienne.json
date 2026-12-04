@@ -1,0 +1,645 @@
+{
+  "data": {
+    "query": "тушь vivienne sabo",
+    "suggestions": [
+      {
+        "query": "тушь vivienne sabo"
+      },
+      {
+        "query": "viviene sabo тушь"
+      },
+      {
+        "query": "тушь vivienne sabo cabaret"
+      },
+      {
+        "query": "тушь vivienne sabo коричневая"
+      },
+      {
+        "query": "тушь для ресниц vivienne sabo"
+      }
+    ],
+    "products": [
+      {
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 629,
+            "denominator": 1
+          },
+          "discount": {
+            "currency": "RUB",
+            "amount": 339,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 339,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 629,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": true,
+            "crossPrice": false,
+            "useDiscount": false,
+            "discountPercent": 46
+          },
+          "hasLoyalty": false
+        },
+        "itemId": "3216800006",
+        "mainVariantItemId": "3216800001",
+        "name": "Cabaret premiere",
+        "productType": "Тушь для ресниц с эффектом сценического объёма",
+        "type": "Product",
+        "brand": "VIVIENNE SABO",
+        "imageUrls": [
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/3216800006/web/696d674d61696e566572746963616c8df4f9be9910435${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          },
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/3216800006/web/696d6167654d6f64656c566572746963616c8df4f9bebed4761${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "favourite": false,
+        "attributes": {
+          "units": {
+            "count": 1,
+            "values": [
+              "9"
+            ],
+            "currentUnitValue": "9",
+            "name": "мл"
+          },
+          "colors": {
+            "count": 4,
+            "values": [
+              {
+                "url": "https://cdn-01.goldapple.ru/p/p/3216800006/web/746f6e658ddc3c9f5f0f1c5${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              },
+              {
+                "url": "https://cdn-01.goldapple.ru/p/p/3216800001/web/746f6e658ddc3b50f0193f3${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              },
+              {
+                "url": "https://cdn-01.goldapple.ru/p/p/3216800002/web/746f6e658ddc3cb5495eef2${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              }
+            ],
+            "name": "05, Коричневый"
+          }
+        },
+        "labels": [
+          {
+            "id": "discount",
+            "group": "standard",
+            "backgroundColor": "#94053d",
+            "text": "46%",
+            "textColor": "#ffffff",
+            "textGravity": [
+              "bottom",
+              "middle"
+            ]
+          },
+          {
+            "id": "hit",
+            "group": "standard",
+            "resource": {
+              "resourceUrl": {
+                "url": "https://pcdn.goldapple.ru/p/sl/5374616e646172645f686974/6c6162656c3634633238366566316131666231663031383937323134338db8eb27234c6d8.png",
+                "format": [],
+                "screen": []
+              },
+              "resourceType": "image"
+            }
+          }
+        ],
+        "isAdult": false,
+        "inStock": true,
+        "url": "/3216800006-cabaret-premiere",
+        "configurable": true,
+        "needOnlineConsultation": false,
+        "availableInCountry": true,
+        "reviews": {
+          "rating": 4.7,
+          "reviewsCount": 15415
+        },
+        "beautiesPrelaunch": false,
+        "hasSubscription": false,
+        "scope": "product"
+      },
+      {
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 787,
+            "denominator": 1
+          },
+          "discount": {
+            "currency": "RUB",
+            "amount": 708,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 708,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 787,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": true,
+            "crossPrice": false,
+            "useDiscount": false,
+            "discountPercent": 10
+          },
+          "hasLoyalty": false
+        },
+        "itemId": "19000447586",
+        "mainVariantItemId": "19000208565",
+        "name": "Lashextase",
+        "productType": "Тушь для ресниц",
+        "type": "Product",
+        "brand": "VIVIENNE SABO",
+        "imageUrls": [
+          {
+            "url": "https://ccdn.goldapple.ru/p/p/19000447586/web/696d674d61696e566572746963616c8df502af5afc257${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          },
+          {
+            "url": "https://ccdn.goldapple.ru/p/p/19000447586/web/696d6167654d6f64656c566572746963616c8df502af5b96248${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "favourite": false,
+        "attributes": {
+          "units": {
+            "count": 1,
+            "values": [
+              "9"
+            ],
+            "currentUnitValue": "9",
+            "name": "мл"
+          },
+          "colors": {
+            "count": 2,
+            "values": [
+              {
+                "url": "https://ccdn.goldapple.ru/p/p/19000447586/web/746f6e655f34646631313566306237633134663864383433396232396539623235663461398de0733ca925306${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              },
+              {
+                "url": "https://cdn-01.goldapple.ru/p/p/19000208565/web/746f6e658ddc55981de98cd${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              }
+            ],
+            "name": "02, Коричневый"
+          }
+        },
+        "labels": [
+          {
+            "id": "discount",
+            "group": "standard",
+            "backgroundColor": "#94053d",
+            "text": "10%",
+            "textColor": "#ffffff",
+            "textGravity": [
+              "bottom",
+              "middle"
+            ]
+          },
+          {
+            "id": "hit",
+            "group": "standard",
+            "resource": {
+              "resourceUrl": {
+                "url": "https://pcdn.goldapple.ru/p/sl/5374616e646172645f686974/6c6162656c3634633238366566316131666231663031383937323134338db8eb27234c6d8.png",
+                "format": [],
+                "screen": []
+              },
+              "resourceType": "image"
+            }
+          }
+        ],
+        "isAdult": false,
+        "inStock": true,
+        "url": "/19000447586-lashextase",
+        "configurable": true,
+        "needOnlineConsultation": false,
+        "availableInCountry": true,
+        "reviews": {
+          "rating": 4.7,
+          "reviewsCount": 3634
+        },
+        "beautiesPrelaunch": false,
+        "hasSubscription": false,
+        "scope": "product",
+        "promocode": {
+          "displayCode": "ЗИМА",
+          "profit": "до −20%"
+        }
+      },
+      {
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 547,
+            "denominator": 1
+          },
+          "discount": {
+            "currency": "RUB",
+            "amount": 295,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 295,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 547,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": true,
+            "crossPrice": false,
+            "useDiscount": false,
+            "discountPercent": 46
+          },
+          "hasLoyalty": false
+        },
+        "itemId": "3205400004",
+        "mainVariantItemId": "3205400004",
+        "name": "CABARET",
+        "productType": "Тушь для ресниц с эффектом сценического объёма",
+        "type": "Product",
+        "brand": "VIVIENNE SABO",
+        "imageUrls": [
+          {
+            "url": "https://pcdn.goldapple.ru/p/p/3205400004/web/696d674d61696e566572746963616c8df4f9c3a311c15${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          },
+          {
+            "url": "https://pcdn.goldapple.ru/p/p/3205400004/web/696d6167654d6f64656c566572746963616c8df4f9c3a8d629c${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "favourite": false,
+        "attributes": {
+          "units": {
+            "count": 1,
+            "values": [
+              "9"
+            ],
+            "currentUnitValue": "9",
+            "name": "мл"
+          },
+          "colors": {
+            "count": 1,
+            "values": [
+              {
+                "url": "https://pcdn.goldapple.ru/p/p/3205400004/web/746f6e658ddc3cb91269e5c${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              }
+            ],
+            "name": "01 Черный"
+          }
+        },
+        "labels": [
+          {
+            "id": "discount",
+            "group": "standard",
+            "backgroundColor": "#94053d",
+            "text": "46%",
+            "textColor": "#ffffff",
+            "textGravity": [
+              "bottom",
+              "middle"
+            ]
+          },
+          {
+            "id": "hit",
+            "group": "standard",
+            "resource": {
+              "resourceUrl": {
+                "url": "https://pcdn.goldapple.ru/p/sl/5374616e646172645f686974/6c6162656c3634633238366566316131666231663031383937323134338db8eb27234c6d8.png",
+                "format": [],
+                "screen": []
+              },
+              "resourceType": "image"
+            }
+          }
+        ],
+        "isAdult": false,
+        "inStock": true,
+        "url": "/3205400004-cabaret",
+        "configurable": false,
+        "needOnlineConsultation": false,
+        "availableInCountry": true,
+        "reviews": {
+          "rating": 4.7,
+          "reviewsCount": 4135
+        },
+        "beautiesPrelaunch": false,
+        "hasSubscription": false,
+        "scope": "product"
+      },
+      {
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 787,
+            "denominator": 1
+          },
+          "discount": {
+            "currency": "RUB",
+            "amount": 708,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 708,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 787,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": true,
+            "crossPrice": false,
+            "useDiscount": false,
+            "discountPercent": 10
+          },
+          "hasLoyalty": false
+        },
+        "itemId": "19000208566",
+        "mainVariantItemId": "19000208566",
+        "name": "Grand Noire",
+        "productType": "Тушь для ресниц",
+        "type": "Product",
+        "brand": "VIVIENNE SABO",
+        "imageUrls": [
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/19000208566/web/696d674d61696e566572746963616c8df4fe998214f41${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          },
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/19000208566/web/737761746368566572746963616c8df4fe9982f5039${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "favourite": false,
+        "attributes": {
+          "units": {
+            "count": 1,
+            "values": [
+              "9"
+            ],
+            "currentUnitValue": "9",
+            "name": "мл"
+          },
+          "colors": {
+            "count": 1,
+            "values": [
+              {
+                "url": "https://cdn-01.goldapple.ru/p/p/19000208566/web/746f6e658ddc5597eb449cb${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              }
+            ],
+            "name": "Black"
+          }
+        },
+        "labels": [
+          {
+            "id": "discount",
+            "group": "standard",
+            "backgroundColor": "#94053d",
+            "text": "10%",
+            "textColor": "#ffffff",
+            "textGravity": [
+              "bottom",
+              "middle"
+            ]
+          },
+          {
+            "id": "hit",
+            "group": "standard",
+            "resource": {
+              "resourceUrl": {
+                "url": "https://pcdn.goldapple.ru/p/sl/5374616e646172645f686974/6c6162656c3634633238366566316131666231663031383937323134338db8eb27234c6d8.png",
+                "format": [],
+                "screen": []
+              },
+              "resourceType": "image"
+            }
+          }
+        ],
+        "isAdult": false,
+        "inStock": true,
+        "url": "/19000208566-grand-noire",
+        "configurable": false,
+        "needOnlineConsultation": false,
+        "availableInCountry": true,
+        "reviews": {
+          "rating": 4.5,
+          "reviewsCount": 3229
+        },
+        "beautiesPrelaunch": false,
+        "hasSubscription": false,
+        "scope": "product",
+        "promocode": {
+          "displayCode": "ЗИМА",
+          "profit": "до −20%"
+        }
+      }
+    ],
+    "categories": [],
+    "brands": [
+      {
+        "name": "VIVIENNE SABO",
+        "redirectUrl": "/brands/vivienne-sabo"
+      }
+    ],
+    "bubbles": [
+      {
+        "bubble": "cabaret",
+        "relatedSearch": "тушь vivienne sabo cabaret"
+      },
+      {
+        "bubble": "коричневая",
+        "relatedSearch": "тушь vivienne sabo коричневая"
+      },
+      {
+        "bubble": "для ресниц",
+        "relatedSearch": "тушь для ресниц vivienne sabo"
+      },
+      {
+        "bubble": "кабаре",
+        "relatedSearch": "vivienne sabo кабаре тушь"
+      },
+      {
+        "bubble": "премьер",
+        "relatedSearch": "vivienne sabo премьер тушь"
+      }
+    ],
+    "popularRequests": [
+      {
+        "query": "тушь vivienne sabo"
+      },
+      {
+        "query": "viviene sabo тушь"
+      },
+      {
+        "query": "тушь vivienne sabo cabaret"
+      },
+      {
+        "query": "тушь vivienne sabo коричневая"
+      },
+      {
+        "query": "тушь для ресниц vivienne sabo"
+      }
+    ],
+    "formattedPopularRequests": [
+      {
+        "query": "тушь vivienne sabo",
+        "queryHtml": "тушь vivienne sabo",
+        "hasTooltip": false
+      },
+      {
+        "query": "viviene sabo тушь",
+        "queryHtml": "viviene sabo тушь",
+        "hasTooltip": false
+      },
+      {
+        "query": "тушь vivienne sabo cabaret",
+        "queryHtml": "тушь vivienne sabo cabaret",
+        "hasTooltip": false
+      },
+      {
+        "query": "тушь vivienne sabo коричневая",
+        "queryHtml": "тушь vivienne sabo коричневая",
+        "hasTooltip": false
+      },
+      {
+        "query": "тушь для ресниц vivienne sabo",
+        "queryHtml": "тушь для ресниц vivienne sabo",
+        "hasTooltip": false
+      }
+    ]
+  }
+}

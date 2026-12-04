@@ -1,0 +1,10 @@
+{
+  "url": "https://goldapple.ru/front/api/search/autocomplete?locale=ru&query=%D1%84%D1%8B%D0%B2%D0%B9%D1%86%D1%83%D0%BA%D0%B5%D0%BD%D0%B3%D1%88%D1%89%D0%B7999&cityId=0c5b2444-70a0-4932-980c-b4dc0d3f02b5&regionId=0c5b2444-70a0-4932-980c-b4dc0d3f02b5",
+  "captured_at": "2026-12-04",
+  "method": "captured live via in-page fetch() in Chrome CDP on the owner's machine; trimmed to first 3 unrelated Diginetica zero-query fallback products with empty suggestions/bubbles/popularRequests/categories",
+  "ground_truth": {
+    "zero_match_fallback": true,
+    "expected_items": 0
+  },
+  "sha256": "8a649ed0000a9c8fbb16d564099e49e8ebbab7ce7846fff500958daba6217772"
+}

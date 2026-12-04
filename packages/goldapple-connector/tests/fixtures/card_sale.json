@@ -1,0 +1,457 @@
+{
+  "data": {
+    "id": "3216800006",
+    "itemId": "3216800006",
+    "name": "Cabaret premiere",
+    "mainVariantItemId": "3216800001",
+    "type": "Product",
+    "isAdult": false,
+    "configurable": true,
+    "brand": "VIVIENNE SABO",
+    "brandUrl": "/brands/vivienne-sabo",
+    "productType": "Тушь для ресниц с эффектом сценического объёма",
+    "breadcrumbs": [
+      {
+        "text": "главная",
+        "href": "/"
+      },
+      {
+        "text": "макияж",
+        "href": "/makijazh"
+      },
+      {
+        "text": "глаза",
+        "href": "/makijazh/glaza"
+      },
+      {
+        "text": "туши для ресниц",
+        "href": "/makijazh/glaza/tush-dlja-resnic"
+      }
+    ],
+    "brandCategoryId": 1000001167,
+    "categoryIds": [
+      1000000003,
+      1000001167,
+      1000135030,
+      1000153759,
+      1000154336,
+      1000156848,
+      1000156880,
+      1000143780,
+      1000157357,
+      1000159629,
+      1000160693,
+      1000135032,
+      1000160725
+    ],
+    "scope": "product",
+    "beautiesPrelaunch": false,
+    "brandZoneInfo": {
+      "isBrandZone": true,
+      "brandMainCategoryId": 1000001167
+    },
+    "productDescription": [
+      {
+        "type": "Description",
+        "value": "Description_0",
+        "text": "Описание",
+        "title": "VIVIENNE SABO Cabaret premiere",
+        "subtitle": "артикул: 3216800006",
+        "content": "<p>САМАЯ ЯРКАЯ ПРЕМЬЕРА</p>\n<p>Сенсационная и самая нашумевшая премьера в декоративной косметике - тушь CABARET PREMIÈRE с эффектом сценического объема - выпускается не только не только в классическом черном цвете, но и в ярких ультрамодных оттенках: Violette, Blue, Green, Brown.</p>\n<p>Уникальная пластиковая щеточка с зауженным кончиком позволяет равномерно распределить тушь по ресницам, разделяя их и придавая феноменальный объем!</p>\n<p>Совет:</p>\n<p>При нанесении туши смотрите вниз, прижимайте кисточку ближе к корням ресниц и направляйте вверх. Это поможет создать эффект распахнутого взгляда!</p>",
+        "attributes": [
+          {
+            "key": "тип продукта",
+            "value": "тушь для ресниц"
+          },
+          {
+            "key": "назначение",
+            "value": "объем, разделение"
+          },
+          {
+            "key": "область применения",
+            "value": "ресницы"
+          },
+          {
+            "key": "текстура",
+            "value": "кремовая"
+          },
+          {
+            "key": "финиш",
+            "value": "матовый"
+          },
+          {
+            "key": "объём",
+            "value": "9 мл"
+          }
+        ]
+      },
+      {
+        "type": "Text",
+        "value": "Text_1",
+        "text": "Применение",
+        "title": "",
+        "subtitle": "",
+        "content": "Тушь Cabaret Premiere наносите зигзагообразными движениями от корней ресниц до кончиков. Щеточкой прокрашивайте каждый волосок и придавайте взгляду сценический объем."
+      },
+      {
+        "type": "Text",
+        "value": "Text_2",
+        "text": "Состав",
+        "title": "",
+        "subtitle": "",
+        "content": "Aqua (Water), Synthetic Beeswax, Paraffin, Acacia Senegal Gum, Stearic Acid, Triethanolamine, Palmitic Acid, Polybutene, Glyceryl Stearate, VP/Eicosene Copolymer, Copernicia Cerifera (Carnauba) Wax, Butylene Glycol, Oryza Sativa (Rice) Bran Wax, Mica, Phenoxyethanol, Methylparaben, Propylparaben, Hydroxyethylcellulose, Calcium Aluminum Borosilicate, Alumina, Maltodextrin, Tin Oxide, (+/- CI 77499, CI 77492, CI 77491, CI 77007, CI 77891, CI 19140, CI 42090, CI 75470)."
+      },
+      {
+        "type": "Brand",
+        "value": "Brand_3",
+        "text": "Бренд",
+        "title": "VIVIENNE SABO",
+        "subtitle": "Франция",
+        "content": "",
+        "links": [
+          {
+            "title": "Перейти в каталог бренда",
+            "url": "/brands/vivienne-sabo"
+          }
+        ]
+      },
+      {
+        "type": "Text",
+        "value": "Text_4",
+        "text": "Информация и документы",
+        "title": "",
+        "subtitle": "",
+        "content": "<p><strong>страна происхождения</strong><br />\nИталия</p>\n<p><strong>документы</strong><br />\n<a href=\"https://pub.fsa.gov.ru/rds/declaration/view/20288640\">ЕАЭС N RU Д-IT.РА05.В.29974/25</a></p>"
+      }
+    ],
+    "attributes": {
+      "colors": {
+        "label": "",
+        "unit": "",
+        "options": [
+          {
+            "value": "01, Черный",
+            "text": "01, Черный",
+            "image": {
+              "url": "https://cdn-01.goldapple.ru/p/p/3216800001/web/746f6e658ddc3b50f0193f3${screen}.${format}",
+              "format": [
+                "webp",
+                "jpg"
+              ],
+              "screen": [
+                "fullhd",
+                "tablet",
+                "mobile"
+              ]
+            },
+            "additionalParam": null
+          },
+          {
+            "value": "02, Синий",
+            "text": "02, Синий",
+            "image": {
+              "url": "https://cdn-01.goldapple.ru/p/p/3216800002/web/746f6e658ddc3cb5495eef2${screen}.${format}",
+              "format": [
+                "webp",
+                "jpg"
+              ],
+              "screen": [
+                "fullhd",
+                "tablet",
+                "mobile"
+              ]
+            },
+            "additionalParam": null
+          },
+          {
+            "value": "04, Фиолетовый",
+            "text": "04, Фиолетовый",
+            "image": {
+              "url": "https://cdn-01.goldapple.ru/p/p/3216800004/web/746f6e658ddc3c972d2eb12${screen}.${format}",
+              "format": [
+                "webp",
+                "jpg"
+              ],
+              "screen": [
+                "fullhd",
+                "tablet",
+                "mobile"
+              ]
+            },
+            "additionalParam": null
+          },
+          {
+            "value": "05, Коричневый",
+            "text": "05, Коричневый",
+            "image": {
+              "url": "https://cdn-01.goldapple.ru/p/p/3216800006/web/746f6e658ddc3c9f5f0f1c5${screen}.${format}",
+              "format": [
+                "webp",
+                "jpg"
+              ],
+              "screen": [
+                "fullhd",
+                "tablet",
+                "mobile"
+              ]
+            },
+            "additionalParam": null
+          },
+          {
+            "value": "06, Темно-зеленый",
+            "text": "06, Темно-зеленый",
+            "image": {
+              "url": "https://cdn-01.goldapple.ru/p/p/3223400002/web/746f6e658ddc43b331c0695${screen}.${format}",
+              "format": [
+                "webp",
+                "jpg"
+              ],
+              "screen": [
+                "fullhd",
+                "tablet",
+                "mobile"
+              ]
+            },
+            "additionalParam": null
+          }
+        ]
+      }
+    },
+    "attributesSelectedDefault": {
+      "colors": "05, Коричневый"
+    },
+    "variants": [
+      {
+        "itemId": "3216800006",
+        "attributesValue": {
+          "colors": "05, Коричневый"
+        },
+        "imageUrls": [
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/3216800006/web/696d674d61696e566572746963616c5f65333061353538666336383234636136396265373631373036353631396564398df0e853bb8e03f${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          },
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/3216800006/web/696d6167654d6f64656c566572746963616c5f39616536343631336665666534366663623862666530613365613332633261308df0e8543960c08${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "imageUrlsV2": [],
+        "url": "/3216800006-cabaret-premiere",
+        "inStock": true,
+        "dolyameInfo": {},
+        "dolyame": [],
+        "needOnlineConsultation": false,
+        "hasSubscription": false,
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 629,
+            "denominator": 1
+          },
+          "discount": {
+            "currency": "RUB",
+            "amount": 339,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 339,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 629,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": false,
+            "crossPrice": true,
+            "useDiscount": true,
+            "discountPercent": 46,
+            "type": "old"
+          }
+        },
+        "name": "Cabaret premiere",
+        "shortVideos": [
+          {
+            "videoUrl": {
+              "url": "https://vcdn.goldapple.ru/p/p/3216800006/s/6abf838d4b10c52e9710a70a${screen}.${format}",
+              "format": [
+                "mp4"
+              ],
+              "screen": [
+                "fullhd",
+                "tablet",
+                "mobile"
+              ]
+            },
+            "videoThumbnail": {
+              "url": "https://cdn-01.goldapple.ru/p/p/3216800006/video/s/6abf838d4b10c52e9710a70b${screen}.${format}",
+              "format": [
+                "webp",
+                "jpg"
+              ],
+              "screen": [
+                "fullhd",
+                "tablet",
+                "mobile"
+              ]
+            },
+            "position": 0
+          }
+        ],
+        "productBonuses": {
+          "bonuses": {
+            "total": {
+              "value": {
+                "amount": 3,
+                "denominator": 1,
+                "currency": "",
+                "decimalSeparator": ",",
+                "groupingSeparator": ""
+              }
+            }
+          },
+          "beauties": {
+            "value": {
+              "amount": 3,
+              "denominator": 1,
+              "currency": "BEAUTIES",
+              "decimalSeparator": "",
+              "groupingSeparator": ""
+            }
+          }
+        }
+      },
+      {
+        "itemId": "3216800001",
+        "attributesValue": {
+          "colors": "01, Черный"
+        },
+        "imageUrls": [
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/3216800001/web/696d674d61696e566572746963616c5f33643438363432386137353334323765626536303539653131343639303464368df0e855511b31f${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          },
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/3216800001/web/696d6167654d6f64656c566572746963616c5f62323966386465383139633234663233396132393864393832363636306536648df0e855c6e1c4c${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "imageUrlsV2": [],
+        "url": "/3216800001-cabaret-premiere",
+        "inStock": true,
+        "dolyameInfo": {},
+        "dolyame": [],
+        "needOnlineConsultation": false,
+        "hasSubscription": false,
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 629,
+            "denominator": 1
+          },
+          "discount": {
+            "currency": "RUB",
+            "amount": 339,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 339,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 629,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": false,
+            "crossPrice": true,
+            "useDiscount": true,
+            "discountPercent": 46,
+            "type": "old"
+          }
+        },
+        "name": "Cabaret premiere",
+        "shortVideos": [
+          {
+            "videoUrl": {
+              "url": "https://vcdn.goldapple.ru/p/p/3216800001/s/6abf83434b10c52e9710a6b4${screen}.${format}",
+              "format": [
+                "mp4"
+              ],
+              "screen": [
+                "fullhd",
+                "tablet",
+                "mobile"
+              ]
+            },
+            "videoThumbnail": {
+              "url": "https://cdn-01.goldapple.ru/p/p/3216800001/video/s/6abf83434b10c52e9710a6b7${screen}.${format}",
+              "format": [
+                "webp",
+                "jpg"
+              ],
+              "screen": [
+                "fullhd",
+                "tablet",
+                "mobile"
+              ]
+            },
+            "position": 0
+          }
+        ],
+        "productBonuses": {
+          "bonuses": {
+            "total": {
+              "value": {
+                "amount": 3,
+                "denominator": 1,
+                "currency": "",
+                "decimalSeparator": ",",
+                "groupingSeparator": ""
+              }
+            }
+          },
+          "beauties": {
+            "value": {
+              "amount": 3,
+              "denominator": 1,
+              "currency": "BEAUTIES",
+              "decimalSeparator": "",
+              "groupingSeparator": ""
+            }
+          }
+        }
+      }
+    ],
+    "availableInOtherCountry": false
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "url": "https://www.vseinstrumenti.ru/product/perforator-bosch-gbh-2-26-dre-0-611-253-708-1712/",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine; trimmed to canonical link, schema.org/Product JSON-LD (first 12 additionalProperty specs), verbatim product-card-header, product-price block, availability-info, product-delivery, and recommendation rail decoy (reviews, header/footer and scripts elided; zero PII)",
+  "ground_truth": {
+    "product_id": "1712",
+    "sku_code": "1712",
+    "brand": "Bosch",
+    "title": "Перфоратор Bosch GBH 2-26 DRE 0.611.253.708 0611253708",
+    "price_rub": 24280,
+    "old_price_rub": 27589,
+    "discount_percent": 12,
+    "is_available": true,
+    "rating": 4.7,
+    "review_count": 526,
+    "traps": {
+      "savings_rub": 3309,
+      "sber_bonus": 242,
+      "b2b_promo_pct": "-10%",
+      "installment_payment_rub": 6070,
+      "courier_delivery_rub": 490
+    }
+  },
+  "sha256": "4a3cc64b7318a9badd69ada66f6c0b025e4b9140c62c25010beb57c69727a611"
+}

@@ -1,0 +1,45 @@
+{
+  "url": "https://www.vseinstrumenti.ru/category/perforatory-32/bosch-3/#searchQuery=%D0%BF%D0%B5%D1%80%D1%84%D0%BE%D1%80%D0%B0%D1%82%D0%BE%D1%80+bosch&searchType=redirect",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine; trimmed to 3 verbatim [data-qa=products-tile] listing tiles (discounted 1712, pickup-only 795282, out-of-stock 51470 with stale Последняя цена) plus 1 verbatim recently-viewed carousel decoy tile (header/footer/scripts elided, zero PII)",
+  "ground_truth": {
+    "count": 3,
+    "items": [
+      {
+        "product_id": "1712",
+        "sku_code": "1712",
+        "title": "Перфоратор Bosch GBH 2-26 DRE 0.611.253.708 0611253708",
+        "price_rub": 24280,
+        "old_price_rub": 27589,
+        "discount_percent": 12,
+        "rating": 4.7,
+        "review_count": 526,
+        "is_available": true
+      },
+      {
+        "product_id": "795282",
+        "sku_code": "15606821",
+        "title": "Перфоратор Bosch GBH 2-28 F 0.611.267.600",
+        "price_rub": 33350,
+        "old_price_rub": 42624,
+        "discount_percent": 22,
+        "rating": 4.8,
+        "review_count": 410,
+        "is_available": true
+      },
+      {
+        "product_id": "51470",
+        "sku_code": "13536339",
+        "title": "Перфоратор Bosch GBH 3-28 DFR 0.611.24A.000",
+        "price_rub": null,
+        "old_price_rub": null,
+        "discount_percent": null,
+        "rating": 4.6,
+        "review_count": 27,
+        "is_available": false,
+        "stale_last_price_trap_rub": 57895
+      }
+    ]
+  },
+  "sha256": "ad352518f224949f0bde812616e6960e385a0e8ed043b94111e2944f02b7e8af"
+}

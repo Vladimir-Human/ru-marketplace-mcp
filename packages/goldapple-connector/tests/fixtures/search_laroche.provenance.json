@@ -1,0 +1,17 @@
+{
+  "url": "https://goldapple.ru/front/api/search/autocomplete?locale=ru&query=la+roche+posay&cityId=0c5b2444-70a0-4932-980c-b4dc0d3f02b5&regionId=0c5b2444-70a0-4932-980c-b4dc0d3f02b5",
+  "captured_at": "2026-12-04",
+  "method": "captured live via in-page fetch() in Chrome CDP on the owner's machine; trimmed to first 3 products including promocode ZIMA item 89320200010 (zero PII)",
+  "ground_truth": {
+    "count": 3,
+    "promo_item": {
+      "item_id": "89320200010",
+      "brand": "La Roche-Posay",
+      "name": "effaclar",
+      "price_rub": 1115,
+      "old_price_rub": 1616,
+      "promo_code": "ЗИМА"
+    }
+  },
+  "sha256": "333d581435dfe29267a4ae92092600093fd5ece92513403c111e53251ef6b8cd"
+}
