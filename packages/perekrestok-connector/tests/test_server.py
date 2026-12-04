@@ -29,6 +29,7 @@ def _load(name: str) -> dict[str, Any]:
 @pytest.fixture(autouse=True)
 def _clean_state(monkeypatch: pytest.MonkeyPatch) -> None:
     server._cache._data.clear()
+    server._pacer.reset()
     monkeypatch.setattr(server, "_min_gap", 0.0)
 
 
@@ -107,8 +108,10 @@ async def test_search_all_oos_feed_does_not_false_alarm_no_prices_on_page(monkey
 
     res = await server.perekrestok_search("кофе")
     assert res.count == 3
+    assert res.meta.healthy is True
     assert all(it.price_rub is None and it.is_available is False for it in res.items)
     assert not any("no_prices_on_page" in w for w in res.meta.warnings)
+    assert any(w.startswith("info:all_out_of_stock:") for w in res.meta.warnings)
 
 
 @pytest.mark.parametrize(
@@ -199,6 +202,9 @@ async def test_card_rejects_offhost_or_zero_plu_before_cdp(monkeypatch: pytest.M
         "0",
         "https://evil.com/product/--2059346",
         "https://www.perekrestok.ru/api/customer/1.4.1.0/user/profile/123",
+        "https://api.perekrestok.ru/api/customer/1.4.1.0/catalog/product/plu2059346",
+        "https://www.perekrestok.ru./product/--2059346",
+        "https://www.perekrestok.ru:8443/product/--2059346",
     ):
         with pytest.raises(ToolError) as exc_info:
             await server.perekrestok_card(bad)
@@ -220,9 +226,9 @@ async def test_card_404_raises_not_found(monkeypatch: pytest.MonkeyPatch) -> Non
 
 @pytest.mark.req("R-PEREKRESTOK-CONNECTOR.drift-and-selfcheck")
 async def test_selfcheck_healthy_chains_search_and_card_and_bypasses_cache(monkeypatch: pytest.MonkeyPatch) -> None:
-    search_json = json.dumps(_load("search_coffee.json"), ensure_ascii=False)
+    search_json = json.dumps(_load("search_bananas.json"), ensure_ascii=False)
     card_json = json.dumps(_load("card_bananas.json"), ensure_ascii=False)
-    server._cache.set(("search", server._SELFCHECK_QUERY, 1, 12, "relevance"), _load("search_coffee.json"))
+    server._cache.set(("search", server._SELFCHECK_QUERY, 1, 12, "relevance"), _load("search_bananas.json"))
 
     def router(method: str, url: str, body: Any) -> tuple[int, str, str]:
         if url.endswith("/feed"):
@@ -236,7 +242,7 @@ async def test_selfcheck_healthy_chains_search_and_card_and_bypasses_cache(monke
     assert res.checks["search"].state == "healthy"
     assert res.checks["card"].state == "healthy"
     assert len(seen) == 2
-    assert seen[1][1].endswith("/plu4332739")
+    assert seen[1][1].endswith("/plu3757")
 
 
 @pytest.mark.req("R-PEREKRESTOK-CONNECTOR.drift-and-selfcheck")
@@ -291,3 +297,106 @@ async def test_mcp_surface_exposes_two_readonly_tools_without_selfcheck() -> Non
     async with Client(server.mcp) as client:
         listed = await client.list_tools()
         assert {t.name for t in listed} == {"perekrestok_search", "perekrestok_card"}
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.drift-and-selfcheck", "R-PEREKRESTOK-CONNECTOR.cache")
+async def test_card_wrong_plu_raises_parser_drift_and_never_caches(monkeypatch: pytest.MonkeyPatch) -> None:
+    wrong = copy.deepcopy(_load("card_milk.json"))
+    wrong["content"]["plu"] = "9999999"
+    wrong["content"]["masterData"]["plu"] = "9999999"
+    seen = _patch_fetch(monkeypatch, wrong)
+    with pytest.raises(ToolError) as exc_info:
+        await server.perekrestok_card("2059346")
+    assert json.loads(str(exc_info.value))["error"] == "parser_drift"
+    assert len(seen) == 1
+    assert not server._cache._data
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-PEREKRESTOK-CONNECTOR.cache")
+async def test_conditional_only_card_and_search_stay_healthy_and_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    club_card = copy.deepcopy(_load("card_milk.json"))
+    club_card["content"]["priceTag"] = {
+        "price": 19900,
+        "grossPrice": None,
+        "discountMinimumAmount": 0,
+        "unitPriceWithConditionalDiscount": None,
+        "discountCondition": "по карте Х5 Клуб",
+    }
+    seen_card = _patch_fetch(monkeypatch, club_card)
+    res_card = await server.perekrestok_card("2059346")
+    assert res_card.price_rub is None
+    assert res_card.card_price_rub == 199.0
+    assert res_card.meta.healthy is True
+    assert any(w.startswith("info:card_price_only:") for w in res_card.meta.warnings)
+    res_card2 = await server.perekrestok_card("2059346")
+    assert res_card2.tier_used == "cache"
+    assert len(seen_card) == 1
+
+    club_feed = {
+        "content": {
+            "items": [
+                {
+                    "masterData": {"plu": "555002", "slug": "club-only", "unit": 1, "unitName": "шт", "weight": 100},
+                    "title": "Кофе только по карте Х5 Клуб",
+                    "balanceState": "many",
+                    "priceTag": {
+                        "price": 24900,
+                        "grossPrice": None,
+                        "discountMinimumAmount": 0,
+                        "unitPriceWithConditionalDiscount": None,
+                        "discountCondition": "по карте Х5 Клуб",
+                    },
+                }
+            ],
+            "paginator": {"nextPageExists": False},
+        }
+    }
+    seen_feed = _patch_fetch(monkeypatch, club_feed)
+    res_f = await server.perekrestok_search("кофе клуб")
+    assert res_f.items[0].price_rub is None
+    assert res_f.items[0].card_price_rub == 249.0
+    assert res_f.meta.healthy is True
+    assert any(w.startswith("info:card_price_only:") for w in res_f.meta.warnings)
+    res_f2 = await server.perekrestok_search("кофе клуб")
+    assert res_f2.tier_used == "cache"
+    assert len(seen_feed) == 1
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+async def test_429_host_cooldown_fast_fails_before_cdp_and_pacer_recovers(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+
+    async def fake_429(method: str, url: str, body: Any, ctx: Any) -> tuple[int, str, str]:
+        nonlocal calls
+        calls += 1
+        return 429, "Too Many Requests", url
+
+    monkeypatch.setattr(server, "_cdp_fetch", fake_429)
+    with pytest.raises(ToolError) as exc1:
+        await server.perekrestok_search("молоко")
+    assert json.loads(str(exc1.value))["error"] == "rate_limited"
+    assert calls == 1
+    assert server._pacer.consecutive_refusals == 1
+
+    # Second call during cooldown must fast-fail WITHOUT touching _cdp_fetch!
+    with pytest.raises(ToolError) as exc2:
+        await server.perekrestok_search("кофе")
+    assert json.loads(str(exc2.value))["error"] == "rate_limited"
+    assert calls == 1
+
+    # After cooldown clears and a healthy call returns, pacer resets refusals to 0.
+    server.host_cooldowns().reset()
+    _patch_fetch(monkeypatch, _load("search_coffee.json"))
+    ok = await server.perekrestok_search("сыр")
+    assert ok.meta.healthy is True
+    assert server._pacer.consecutive_refusals == 0
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.drift-and-selfcheck")
+def test_validate_search_items_bounds_warnings_to_ten(monkeypatch: pytest.MonkeyPatch) -> None:
+    raw = _load("search_coffee.json")
+    items, _ = server.parser.parse_search_feed(raw)
+    monkeypatch.setattr(server.R, "validate_items", lambda *a, **kw: [f"warn_{i}: detail" for i in range(12)])
+    bounded = server._validate_search_items(items, raw)
+    assert len(bounded) == 10
+    assert any("truncated" in w for w in bounded)

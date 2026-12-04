@@ -26,7 +26,7 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 # LINKS: M-PEREKRESTOK; M-PEREKRESTOK-PARSER; M-KIT; M-RESILIENCE; R-PEREKRESTOK-CONNECTOR; R-NO-FABRICATION; R-INPUT-TRUST; R-NO-PERSONAL-DATA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# extract_product_id: Validate positive 2..12-digit PLU or host-checked perekrestok.ru product URL.
+# extract_product_id: Validate positive 2..12-digit PLU or PAGE_HOSTS perekrestok.ru product URL.
 # build_card_url: Rebuild canonical https://www.perekrestok.ru/product/<slug>--<plu> URL from validated inputs.
 # build_search_body: Build bounded POST /catalog/product/feed request body for query/page/limit/sort.
 # is_servicepipe_wall: Detect positive ServicePipe /xpvnsulc/, ?oirutpspca= or JS-loader HTML walls.
@@ -96,13 +96,13 @@ _UNAVAILABLE_STATES = frozenset({"none", "empty", "out_of_stock", "absent", "una
 
 
 # START_CONTRACT: extract_product_id
-# PURPOSE: Validate a bare positive PLU code or host-checked perekrestok.ru product URL.
+# PURPOSE: Validate a bare positive PLU code or PAGE_HOSTS-checked perekrestok.ru product URL.
 # INPUTS: Caller-supplied raw string (digits or URL/path).
-# OUTPUTS: Validated positive digit string (2..12 digits, no leading zero), or None on malformed/off-host/traversal input.
+# OUTPUTS: Validated positive digit string (2..12 digits, no leading zero), or None on malformed/off-host/fetch-only/bad-port input.
 # SIDE_EFFECTS: None.
 # END_CONTRACT: extract_product_id
 def extract_product_id(raw: str) -> str | None:
-    """Pull a validated positive numeric PLU from a bare code or allowed-host Perekrestok URL."""
+    """Pull a validated positive numeric PLU from a bare code or PAGE_HOSTS Perekrestok URL."""
     if not isinstance(raw, str):
         return None
     text = raw.strip()
@@ -118,12 +118,19 @@ def extract_product_id(raw: str) -> str | None:
         return None
     if text.startswith("/") and not text.startswith("//"):
         path = parts.path
-    elif url_on_hosts(text, ALLOWED_HOSTS, allow_schemeless=True):
+    elif url_on_hosts(text, PAGE_HOSTS, allow_schemeless=True):
         parsed = parts if parts.scheme else urllib.parse.urlsplit("https://" + text)
         if parsed.username or parsed.password:
             return None
         host = (parsed.hostname or "").lower()
-        if not host or host.startswith(".") or ".." in host:
+        if not host or host.startswith(".") or host.endswith(".") or ".." in host:
+            return None
+        try:
+            port = parsed.port
+        except ValueError:
+            return None
+        scheme = parsed.scheme.lower()
+        if port is not None and not ((scheme == "https" and port == 443) or (scheme == "http" and port == 80)):
             return None
         path = parsed.path
     else:
@@ -286,8 +293,8 @@ def is_not_found_payload(payload: Any) -> bool:
     err = payload.get("error")
     if not isinstance(err, dict):
         return False
-    code = str(err.get("code") or "").upper()
-    return "NOT_FOUND" in code
+    code = err.get("code")
+    return isinstance(code, str) and "NOT_FOUND" in code.upper()
 
 
 # END_BLOCK_WALL_AND_NOT_FOUND
@@ -488,7 +495,14 @@ def parse_card_payload(
         content = {}
     raw_md = content.get("masterData")
     md: dict[str, Any] = raw_md if isinstance(raw_md, dict) else {}
-    plu = _safe_plu(content.get("plu")) or _safe_plu(md.get("plu")) or requested_id
+    raw_plu = content.get("plu") if content.get("plu") is not None else md.get("plu")
+    if raw_plu is not None:
+        parsed_plu = _safe_plu(raw_plu)
+        if parsed_plu is None or parsed_plu != requested_id:
+            raise ValueError(f"Perekrestok card PLU mismatch: expected {requested_id!r}, got {raw_plu!r}")
+        plu = parsed_plu
+    else:
+        plu = requested_id
     slug = _clean_text(md.get("slug"), max_len=200)
     avail = _availability_from_item(content)
     price_rub, old_price_rub, card_price_rub, promo_condition = resolve_price_tag(
@@ -504,7 +518,7 @@ def parse_card_payload(
     if avail is not False and price_rub is None:
         if card_price_rub is not None:
             warnings.append(
-                "card_price_only: card exposes only a conditional X5 Club/promo price without an everyday "
+                "info:card_price_only: card exposes only a conditional X5 Club/promo price without an everyday "
                 "single-unit price; price_rub kept null"
             )
         elif avail is True:

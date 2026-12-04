@@ -104,6 +104,7 @@ MAX_BODY_BYTES = _settings.max_body_bytes
 TIMEOUT = _settings.timeout
 _min_gap = _settings.min_gap
 _SELFCHECK_QUERY = "молоко 3.2%"
+_COOLDOWN_HOST = "www.perekrestok.ru"
 
 mcp = FastMCP(
     name="perekrestok-connector",
@@ -201,6 +202,28 @@ async def _polite_wait() -> None:
     await polite_wait(_pacer, _min_gap)
 
 
+def _check_cooldown() -> None:
+    """Fast-fail before CDP fetches when a shared 429 cooldown is active."""
+    entry = host_cooldowns().active(_COOLDOWN_HOST)
+    if entry is not None and entry.remaining_s > 0.0:
+        raise_tool_error(RateLimitedError("perekrestok", retry_after_s=round(entry.remaining_s, 1)))
+
+
+def _mark_cdp_ok() -> None:
+    """Recover pacer and clear host cooldown after a clean non-wall API response."""
+    _pacer.record_success()
+    host_cooldowns().clear(_COOLDOWN_HOST)
+
+
+def _validation_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Build a temporary validation copy (never mutates public output fields)."""
+    copy_row = dict(row)
+    copy_row["in_stock"] = row.get("is_available")
+    if copy_row.get("price_rub") is None and copy_row.get("card_price_rub") is not None:
+        copy_row["price_rub"] = copy_row["card_price_rub"]
+    return copy_row
+
+
 @asynccontextmanager
 async def _browser_session() -> AsyncIterator[None]:
     """Own one lazy tab on www.perekrestok.ru until dependent reads finish."""
@@ -243,8 +266,12 @@ async def _session_page() -> PageLike:
             _check_final_host(page.url, ALLOWED_HOSTS)
             raw_check = await asyncio.wait_for(page.evaluate(_HOME_WALL_CHECK_JS), timeout=15.0)
             check = json.loads(raw_check) if isinstance(raw_check, str) else {}
-            if check.get("sp") is True or parser.is_servicepipe_wall(
-                "", url=str(check.get("url") or page.url), title=str(check.get("title") or "")
+            raw_check_url = check.get("url") if isinstance(check, dict) else None
+            raw_check_title = check.get("title") if isinstance(check, dict) else None
+            check_url = raw_check_url if isinstance(raw_check_url, str) and raw_check_url else page.url
+            check_title = raw_check_title if isinstance(raw_check_title, str) else ""
+            if (isinstance(check, dict) and check.get("sp") is True) or parser.is_servicepipe_wall(
+                "", url=check_url, title=check_title
             ):
                 _raise_servicepipe()
             session.page = page
@@ -282,10 +309,12 @@ async def _cdp_fetch(method: str, url: str, body: dict[str, Any] | None, ctx: Co
             timeout=max(5.0, float(TIMEOUT)),
         )
         result = json.loads(raw) if isinstance(raw, str) else raw
-        final_url = str(result.get("url") or url)
+        raw_url = result.get("url") if isinstance(result, dict) else None
+        final_url = raw_url if isinstance(raw_url, str) and raw_url else url
         _check_final_host(final_url, ALLOWED_HOSTS)
-        status = int(result.get("status") or 0)
-        text = str(result.get("text") or "")
+        status = int(result.get("status") or 0) if isinstance(result, dict) else 0
+        raw_text = result.get("text") if isinstance(result, dict) else ""
+        text = raw_text if isinstance(raw_text, str) else ""
         if status == 429:
             delay = parse_retry_after(result.get("retry_after")) or 60.0
             _pacer.record_refusal()
@@ -344,9 +373,21 @@ def _validate_search_items(items: list[PerekrestokSearchItemOut], raw_feed: dict
     """Run shared item validation while gating ``no_prices_on_page`` on in-stock items."""
     all_dicts = [it.model_dump() for it in items]
     in_stock_dicts = [d for d in all_dicts if d.get("is_available") is not False]
-    warnings: list[str] = R.validate_items(all_dicts, require_title=True, absent_price=None)
-    if in_stock_dicts and not any(d.get("price_rub") is not None for d in in_stock_dicts):
-        warnings.append("no_prices_on_page: none of the in-stock items carried a readable everyday price_rub")
+    warnings: list[str] = R.validate_items(
+        [_validation_row(d) for d in all_dicts], require_title=True, absent_price=None
+    )
+    if all_dicts and not in_stock_dicts:
+        warnings.append("info:all_out_of_stock: all returned Perekrestok items are currently out of stock")
+    elif in_stock_dicts:
+        has_any_price = any(
+            d.get("price_rub") is not None or d.get("card_price_rub") is not None for d in in_stock_dicts
+        )
+        if not has_any_price:
+            warnings.append("no_prices_on_page: none of the in-stock items carried a readable price")
+        elif not any(d.get("price_rub") is not None for d in in_stock_dicts):
+            warnings.append(
+                "info:card_price_only: in-stock items expose only conditional X5 Club/promo prices; price_rub kept null"
+            )
     drift = R.shape_drift_warning(raw_feed, ((key,) for key in SEARCH_REQUIRED_KEYS), source="perekrestok_search")
     if drift:
         warnings.append(drift)
@@ -404,9 +445,11 @@ async def perekrestok_search(
         if cached is not None:
             payload, tier = cached, "cache"
         else:
+            _check_cooldown()
             body = parser.build_search_body(cleaned, page=page, limit=limit, sort=sort)
             status, text, final_url = await _cdp_fetch("POST", parser.FEED_URL, body, ctx)
             payload = _decode_api_response(status, text, final_url)
+            _mark_cdp_ok()
             tier = "cdp"
 
         content = payload.get("content")
@@ -492,14 +535,19 @@ async def perekrestok_card(
         if cached is not None:
             payload, tier = cached, "cache"
         else:
+            _check_cooldown()
             status, text, final_url = await _cdp_fetch("GET", api_url, None, ctx)
             payload = _decode_api_response(status, text, final_url, allow_not_found=True)
+            _mark_cdp_ok()
             tier = "cdp"
 
         if not isinstance(payload.get("content"), dict):
             raise_tool_error(ParserDriftError("Perekrestok card payload has no content object — upstream shape moved"))
 
-        result, card_warnings = parser.parse_card_payload(payload, requested_id=product_id, tier=tier)
+        try:
+            result, card_warnings = parser.parse_card_payload(payload, requested_id=product_id, tier=tier)
+        except ValueError as exc:
+            raise_tool_error(ParserDriftError(str(exc)))
         if result.title is None and result.price_rub is None and result.card_price_rub is None:
             raise_tool_error(
                 ParserDriftError("Perekrestok card has neither title nor price — upstream shape may have moved")
@@ -507,7 +555,7 @@ async def perekrestok_card(
 
         card_dict = result.model_dump(by_alias=True, exclude={"meta"})
         drift = R.shape_drift_warning(payload, ((key,) for key in CARD_REQUIRED_KEYS), source="perekrestok_card")
-        all_warnings = [*R.validate_offer(card_dict), *card_warnings]
+        all_warnings = [*R.validate_offer(_validation_row(card_dict)), *card_warnings]
         if drift:
             all_warnings.append(drift)
         attached = R.attach_meta(card_dict, R.bound_warnings(all_warnings), source="perekrestok_card")
@@ -542,6 +590,7 @@ async def _probe_search(ctx: Context | None) -> tuple[dict[str, Any], str | None
         async with asyncio.timeout(90):
             status, text, final_url = await _cdp_fetch("POST", parser.FEED_URL, body, ctx)
             payload = _decode_api_response(status, text, final_url)
+            _mark_cdp_ok()
     except TimeoutError:
         return R.selfcheck_entry("inconclusive", baseline=baseline, reason="timeout", notes=["feed exceeded 90s"]), None
     except ToolError as exc:
@@ -623,6 +672,7 @@ async def _probe_card(plu: str, ctx: Context | None) -> dict[str, Any]:
         async with asyncio.timeout(90):
             status, text, final_url = await _cdp_fetch("GET", api_url, None, ctx)
             payload = _decode_api_response(status, text, final_url, allow_not_found=True)
+            _mark_cdp_ok()
     except TimeoutError:
         return R.selfcheck_entry("inconclusive", baseline=baseline, reason="timeout", notes=["card exceeded 90s"])
     except ToolError as exc:
@@ -648,14 +698,17 @@ async def _probe_card(plu: str, ctx: Context | None) -> dict[str, Any]:
             "drift", baseline=baseline, reason="shape_drift", notes=[f"missing keys: {', '.join(missing)}"]
         )
 
-    card, card_warnings = parser.parse_card_payload(payload, requested_id=plu, tier="cdp")
+    try:
+        card, card_warnings = parser.parse_card_payload(payload, requested_id=plu, tier="cdp")
+    except ValueError as exc:
+        return R.selfcheck_entry("drift", baseline=baseline, reason="parse_smoke_failed", notes=[str(exc)])
     if reason := R.price_gate(1, 1 if card.price_rub is not None else 0):
         return R.selfcheck_entry(
             "drift", baseline=baseline, reason=reason, priced=0, notes=["card has no everyday price"]
         )
 
     card_dict = card.model_dump(by_alias=True, exclude={"meta"})
-    blocking = [w for w in [*R.validate_offer(card_dict), *card_warnings] if not w.startswith("info:")]
+    blocking = [w for w in [*R.validate_offer(_validation_row(card_dict)), *card_warnings] if not w.startswith("info:")]
     if blocking:
         return R.selfcheck_entry("drift", baseline=baseline, reason="parse_smoke_failed", priced=1, notes=blocking[:4])
 

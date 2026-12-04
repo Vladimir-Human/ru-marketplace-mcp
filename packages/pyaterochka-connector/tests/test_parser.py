@@ -26,7 +26,6 @@ def _load(name: str) -> dict:
         ("  809  ", "809"),
         ("https://5ka.ru/product/moloko-lebedyanmoloko-3-2-bzmzh--4333821/", "4333821"),
         ("https://www.5ka.ru/product/--3485660/", "3485660"),
-        ("https://5d.5ka.ru/api/catalog/v2/stores/35XY/products/4282139", "4282139"),
         ("/product/syr-natura--4282139/", "4282139"),
     ],
 )
@@ -54,6 +53,12 @@ def test_extract_product_id_accepts_valid_plu_and_allowed_hosts(raw: str, expect
         "file:///etc/passwd--4333821",
         "javascript:alert(1)--4333821",
         "https://5ka.ru/api/orders/v3/orders/4333821",
+        "https://5d.5ka.ru/api/catalog/v2/stores/35XY/products/4282139",
+        "https://5d.5ka.ru/product/--4282139/",
+        "https://5ka.ru./product/--4333821/",
+        "https://5ka.ru:8443/product/--4333821/",
+        "http://5ka.ru:8080/product/--4333821/",
+        "http://5ka.ru:443/product/--4333821/",
     ],
 )
 @pytest.mark.req("R-PYATEROCHKA-CONNECTOR.hosts-and-ids")
@@ -243,7 +248,7 @@ def test_conditional_only_card_and_search_keep_price_rub_none_never_zero() -> No
     )
     assert card.price_rub is None
     assert card.card_price_rub == 299.99
-    assert any("card_price_only" in w for w in warnings)
+    assert any(w.startswith("info:card_price_only:") for w in warnings)
 
 
 @pytest.mark.req("R-PYATEROCHKA-CONNECTOR.prices")
@@ -284,3 +289,25 @@ def test_adversarial_numeric_and_non_string_fields_never_crash_or_leak_repr() ->
     assert items[0].image_url is None
     assert items[1].price_rub is None
     assert items[1].price_rub != 0
+
+
+@pytest.mark.req("R-PYATEROCHKA-CONNECTOR.drift-and-selfcheck")
+def test_parse_card_rejects_wrong_or_corrupted_upstream_plu() -> None:
+    wrong = copy.deepcopy(_load("card_milk.json"))
+    wrong["plu"] = 9999999
+    with pytest.raises(ValueError, match="PLU mismatch"):
+        parser.parse_card_product(
+            wrong, requested_id="4333821", canonical_url="https://5ka.ru/product/--4333821/", tier="cdp"
+        )
+
+    corrupted = copy.deepcopy(_load("card_milk.json"))
+    corrupted["plu"] = {"nested": 4333821}
+    with pytest.raises(ValueError, match="PLU mismatch"):
+        parser.parse_card_product(
+            corrupted, requested_id="4333821", canonical_url="https://5ka.ru/product/--4333821/", tier="cdp"
+        )
+
+
+@pytest.mark.req("R-PYATEROCHKA-CONNECTOR.walls")
+def test_is_servicepipe_wall_ignores_non_string_title_containers() -> None:
+    assert parser.is_servicepipe_wall({"page_title": {"nested": "servicepipe"}, "page_url": "https://5ka.ru/"}) is False

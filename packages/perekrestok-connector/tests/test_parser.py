@@ -54,6 +54,12 @@ def test_extract_product_id_accepts_valid_plu_and_allowed_hosts(raw: str, expect
         "https://www.perekrestok.ru/product/banany--3757\r\nX-Injected: 1",
         "file:///etc/passwd--3757",
         "https://www.perekrestok.ru/api/customer/1.4.1.0/user/profile/3757",
+        "https://api.perekrestok.ru/api/customer/1.4.1.0/catalog/product/plu2059346",
+        "https://api.perekrestok.ru/product/--2059346",
+        "https://www.perekrestok.ru./product/--2059346",
+        "https://www.perekrestok.ru:8443/product/--2059346",
+        "http://perekrestok.ru:8080/product/--2059346",
+        "http://perekrestok.ru:443/product/--2059346",
     ],
 )
 @pytest.mark.req("R-PEREKRESTOK-CONNECTOR.hosts-and-ids")
@@ -296,3 +302,38 @@ def test_adversarial_kopeck_overflow_bool_nan_and_non_string_fields_stay_safe() 
     # medianPrice MUST NOT be promoted into price_rub when priceTag.price is 0!
     assert items[1].price_rub is None
     assert items[1].price_rub != 0
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices")
+def test_conditional_only_card_emits_info_note_and_keeps_price_rub_none() -> None:
+    club_card = copy.deepcopy(_load("card_milk.json"))
+    club_card["content"]["priceTag"] = {
+        "price": 19900,
+        "grossPrice": None,
+        "discountMinimumAmount": 0,
+        "unitPriceWithConditionalDiscount": None,
+        "discountCondition": "по карте Х5 Клуб",
+    }
+    card, warnings = parser.parse_card_payload(club_card, requested_id="2059346", tier="cdp")
+    assert card.price_rub is None
+    assert card.card_price_rub == 199.0
+    assert any(w.startswith("info:card_price_only:") for w in warnings)
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.drift-and-selfcheck")
+def test_parse_card_rejects_wrong_or_corrupted_upstream_plu() -> None:
+    wrong = copy.deepcopy(_load("card_milk.json"))
+    wrong["content"]["plu"] = "9999999"
+    wrong["content"]["masterData"]["plu"] = "9999999"
+    with pytest.raises(ValueError, match="PLU mismatch"):
+        parser.parse_card_payload(wrong, requested_id="2059346", tier="cdp")
+
+    corrupted = copy.deepcopy(_load("card_milk.json"))
+    corrupted["content"]["plu"] = {"nested": "2059346"}
+    with pytest.raises(ValueError, match="PLU mismatch"):
+        parser.parse_card_payload(corrupted, requested_id="2059346", tier="cdp")
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.walls")
+def test_is_not_found_payload_ignores_non_string_error_code_containers() -> None:
+    assert parser.is_not_found_payload({"error": {"code": ["NOT_FOUND"]}}) is False

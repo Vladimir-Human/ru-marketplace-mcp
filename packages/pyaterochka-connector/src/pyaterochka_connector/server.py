@@ -93,6 +93,7 @@ HOME_URL = parser.HOME_URL
 MAX_BODY_BYTES = _settings.max_body_bytes
 _min_gap = _settings.min_gap
 _SELFCHECK_QUERY = "молоко 3.2%"
+_COOLDOWN_HOST = "5ka.ru"
 
 mcp = FastMCP(
     name="pyaterochka-connector",
@@ -115,6 +116,28 @@ _cdp_lock = asyncio.Lock()
 async def _polite_wait() -> None:
     """Space 5ka.ru navigations out via ``_min_gap`` (kept as a module seam)."""
     await polite_wait(_pacer, _min_gap)
+
+
+def _check_cooldown() -> None:
+    """Fast-fail before CDP navigation when a shared 429 cooldown is active."""
+    entry = host_cooldowns().active(_COOLDOWN_HOST)
+    if entry is not None and entry.remaining_s > 0.0:
+        raise_tool_error(RateLimitedError("pyaterochka", retry_after_s=round(entry.remaining_s, 1)))
+
+
+def _mark_cdp_ok() -> None:
+    """Recover pacer and clear host cooldown after a clean non-wall response."""
+    _pacer.record_success()
+    host_cooldowns().clear(_COOLDOWN_HOST)
+
+
+def _validation_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Build a temporary validation copy (never mutates public output fields)."""
+    copy_row = dict(row)
+    copy_row["in_stock"] = row.get("is_available")
+    if copy_row.get("price_rub") is None and copy_row.get("card_price_rub") is not None:
+        copy_row["price_rub"] = copy_row["card_price_rub"]
+    return copy_row
 
 
 def _reject_servicepipe_wall(payload: dict[str, Any], url: str) -> None:
@@ -169,9 +192,21 @@ def _validate_search_items(items: list[PyaterochkaSearchItemOut], raw_search: di
     """Run shared item validation while gating ``no_prices_on_page`` on in-stock items."""
     all_dicts = [it.model_dump() for it in items]
     in_stock_dicts = [d for d in all_dicts if d.get("is_available") is not False]
-    warnings: list[str] = R.validate_items(all_dicts, require_title=True, absent_price=None)
-    if in_stock_dicts and not any(d.get("price_rub") is not None for d in in_stock_dicts):
-        warnings.append("no_prices_on_page: none of the in-stock items carried a readable everyday price_rub")
+    warnings: list[str] = R.validate_items(
+        [_validation_row(d) for d in all_dicts], require_title=True, absent_price=None
+    )
+    if all_dicts and not in_stock_dicts:
+        warnings.append("info:all_out_of_stock: all returned Pyaterochka items are currently out of stock")
+    elif in_stock_dicts:
+        has_any_price = any(
+            d.get("price_rub") is not None or d.get("card_price_rub") is not None for d in in_stock_dicts
+        )
+        if not has_any_price:
+            warnings.append("no_prices_on_page: none of the in-stock items carried a readable price")
+        elif not any(d.get("price_rub") is not None for d in in_stock_dicts):
+            warnings.append(
+                "info:card_price_only: in-stock items expose only conditional X5 Club/promo prices; price_rub kept null"
+            )
     drift = R.shape_drift_warning(raw_search, ((key,) for key in SEARCH_REQUIRED_KEYS), source="pyaterochka_search")
     if drift:
         warnings.append(drift)
@@ -221,6 +256,7 @@ async def pyaterochka_search(
         if cached is not None:
             payload, tier = cached, "cache"
         else:
+            _check_cooldown()
             try:
                 payload = await _cdp_render(url, parser.NEXT_DATA_EXTRACT_JS, wait_ms=8000, ctx=ctx)
             except NavBlocked as exc:
@@ -228,6 +264,8 @@ async def pyaterochka_search(
             tier = "cdp"
 
         _reject_servicepipe_wall(payload, url)
+        if tier == "cdp":
+            _mark_cdp_ok()
         raw_search = payload.get("search_result")
         if payload.get("parse_error") is True or not isinstance(raw_search, dict):
             raise_tool_error(
@@ -318,6 +356,7 @@ async def pyaterochka_card(
         if cached is not None:
             payload, tier = cached, "cache"
         else:
+            _check_cooldown()
             try:
                 payload = await _cdp_render(url, parser.NEXT_DATA_EXTRACT_JS, wait_ms=8000, ctx=ctx)
             except NavBlocked as exc:
@@ -325,6 +364,8 @@ async def pyaterochka_card(
             tier = "cdp"
 
         _reject_servicepipe_wall(payload, url)
+        if tier == "cdp":
+            _mark_cdp_ok()
         if parser.is_card_not_found(payload):
             _cache.invalidate(url)
             raise_tool_error(NotFoundError(f"Pyaterochka product {product_id} was not found."))
@@ -337,10 +378,14 @@ async def pyaterochka_card(
                 )
             )
 
-        canonical = str(payload.get("page_url") or url)
-        result, card_warnings = parser.parse_card_product(
-            raw_product, requested_id=product_id, canonical_url=canonical, tier=tier
-        )
+        raw_page_url = payload.get("page_url")
+        canonical = raw_page_url if isinstance(raw_page_url, str) and raw_page_url else url
+        try:
+            result, card_warnings = parser.parse_card_product(
+                raw_product, requested_id=product_id, canonical_url=canonical, tier=tier
+            )
+        except ValueError as exc:
+            raise_tool_error(ParserDriftError(str(exc)))
         if result.title is None and result.price_rub is None and result.card_price_rub is None:
             raise_tool_error(
                 ParserDriftError("5ka.ru product card has neither title nor price — upstream shape may have moved")
@@ -348,7 +393,7 @@ async def pyaterochka_card(
 
         card_dict = result.model_dump(by_alias=True, exclude={"meta"})
         drift = R.shape_drift_warning(raw_product, ((key,) for key in CARD_REQUIRED_KEYS), source="pyaterochka_card")
-        all_warnings = [*R.validate_offer(card_dict), *card_warnings]
+        all_warnings = [*R.validate_offer(_validation_row(card_dict)), *card_warnings]
         if drift:
             all_warnings.append(drift)
         attached = R.attach_meta(card_dict, R.bound_warnings(all_warnings), source="pyaterochka_card")
@@ -405,6 +450,7 @@ async def _probe_search(ctx: Context | None) -> tuple[dict[str, Any], str | None
             ),
             None,
         )
+    _mark_cdp_ok()
     raw_search = payload.get("search_result")
     if payload.get("parse_error") is True or not isinstance(raw_search, dict):
         return (
@@ -492,6 +538,7 @@ async def _probe_card(plu: str, ctx: Context | None) -> dict[str, Any]:
         return R.selfcheck_entry(
             "inconclusive", baseline=baseline, reason="blocked", notes=["ServicePipe challenge on 5ka.ru card"]
         )
+    _mark_cdp_ok()
     if parser.is_card_not_found(payload):
         return R.selfcheck_entry("inconclusive", baseline=baseline, reason="baseline_gone", notes=[f"PLU {plu} 404"])
 
@@ -507,14 +554,17 @@ async def _probe_card(plu: str, ctx: Context | None) -> dict[str, Any]:
             "drift", baseline=baseline, reason="shape_drift", notes=[f"missing keys: {', '.join(missing)}"]
         )
 
-    card, card_warnings = parser.parse_card_product(raw_product, requested_id=plu, canonical_url=url, tier="cdp")
+    try:
+        card, card_warnings = parser.parse_card_product(raw_product, requested_id=plu, canonical_url=url, tier="cdp")
+    except ValueError as exc:
+        return R.selfcheck_entry("drift", baseline=baseline, reason="parse_smoke_failed", notes=[str(exc)])
     if reason := R.price_gate(1, 1 if card.price_rub is not None else 0):
         return R.selfcheck_entry(
             "drift", baseline=baseline, reason=reason, priced=0, notes=["card has no everyday price"]
         )
 
     card_dict = card.model_dump(by_alias=True, exclude={"meta"})
-    blocking = [w for w in [*R.validate_offer(card_dict), *card_warnings] if not w.startswith("info:")]
+    blocking = [w for w in [*R.validate_offer(_validation_row(card_dict)), *card_warnings] if not w.startswith("info:")]
     if blocking:
         return R.selfcheck_entry("drift", baseline=baseline, reason="parse_smoke_failed", priced=1, notes=blocking[:4])
 

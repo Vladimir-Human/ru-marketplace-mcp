@@ -60,6 +60,7 @@ def _wrap_card_payload(
 @pytest.fixture(autouse=True)
 def _clean_state(monkeypatch: pytest.MonkeyPatch) -> None:
     server._cache._data.clear()
+    server._pacer.reset()
     monkeypatch.setattr(server, "_min_gap", 0.0)
 
 
@@ -137,8 +138,10 @@ async def test_search_all_oos_page_does_not_false_alarm_no_prices_on_page(monkey
 
     res = await server.pyaterochka_search("молоко")
     assert res.count == 4
+    assert res.meta.healthy is True
     assert all(it.price_rub is None and it.is_available is False for it in res.items)
     assert not any("no_prices_on_page" in w for w in res.meta.warnings)
+    assert any(w.startswith("info:all_out_of_stock:") for w in res.meta.warnings)
 
 
 @pytest.mark.parametrize(
@@ -247,7 +250,14 @@ async def test_card_rejects_offhost_or_zero_plu_before_cdp(monkeypatch: pytest.M
         return {}
 
     monkeypatch.setattr(server, "_cdp_render", boom)
-    for bad in ("0", "https://evil.com/product/--4333821/", "https://5ka.ru/api/orders/v3/orders/4333821"):
+    for bad in (
+        "0",
+        "https://evil.com/product/--4333821/",
+        "https://5ka.ru/api/orders/v3/orders/4333821",
+        "https://5d.5ka.ru/api/catalog/v2/stores/35XY/products/4282139",
+        "https://5ka.ru./product/--4333821/",
+        "https://5ka.ru:8443/product/--4333821/",
+    ):
         with pytest.raises(ToolError) as exc_info:
             await server.pyaterochka_card(bad)
         assert json.loads(str(exc_info.value))["error"] == "bad_request"
@@ -353,3 +363,97 @@ async def test_mcp_surface_exposes_two_readonly_tools_without_selfcheck() -> Non
     async with Client(server.mcp) as client:
         listed = await client.list_tools()
         assert {t.name for t in listed} == {"pyaterochka_search", "pyaterochka_card"}
+
+
+@pytest.mark.req("R-PYATEROCHKA-CONNECTOR.drift-and-selfcheck", "R-PYATEROCHKA-CONNECTOR.cache")
+async def test_card_wrong_plu_raises_parser_drift_and_never_caches(monkeypatch: pytest.MonkeyPatch) -> None:
+    wrong = copy.deepcopy(_load("card_milk.json"))
+    wrong["plu"] = 9999999
+    seen = _patch_render(monkeypatch, _wrap_card_payload(wrong))
+    with pytest.raises(ToolError) as exc_info:
+        await server.pyaterochka_card("4333821")
+    assert json.loads(str(exc_info.value))["error"] == "parser_drift"
+    assert len(seen) == 1
+    assert not server._cache._data
+
+
+@pytest.mark.req("R-PYATEROCHKA-CONNECTOR.prices", "R-PYATEROCHKA-CONNECTOR.cache")
+async def test_conditional_only_card_and_search_stay_healthy_and_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    club_card = {
+        "plu": 123456,
+        "name": "Кофе только по карте Х5 Клуб",
+        "uom": "шт",
+        "is_available": True,
+        "prices": [{"value": "299.99", "price_signature": "по карте Х5 Клуб", "placement_type": "promotional_primary"}],
+    }
+    seen_card = _patch_render(monkeypatch, _wrap_card_payload(club_card, url="https://5ka.ru/product/kofe--123456/"))
+    res_card = await server.pyaterochka_card("123456")
+    assert res_card.price_rub is None
+    assert res_card.card_price_rub == 299.99
+    assert res_card.meta.healthy is True
+    assert any(w.startswith("info:card_price_only:") for w in res_card.meta.warnings)
+    res_card2 = await server.pyaterochka_card("123456")
+    assert res_card2.tier_used == "cache"
+    assert len(seen_card) == 1
+
+    club_search = {
+        "products": [
+            {
+                "plu": 123456,
+                "name": "Кофе только по карте Х5 Клуб",
+                "uom": "шт",
+                "is_available": True,
+                "prices": {"regular": None, "discount": None, "cpd_promo_price": "299.99"},
+                "cpd_labels": [{"label": "Х5 Клуб"}],
+            }
+        ]
+    }
+    seen_search = _patch_render(monkeypatch, _wrap_search_payload(club_search))
+    res_s = await server.pyaterochka_search("кофе клуб")
+    assert res_s.items[0].price_rub is None
+    assert res_s.items[0].card_price_rub == 299.99
+    assert res_s.meta.healthy is True
+    assert any(w.startswith("info:card_price_only:") for w in res_s.meta.warnings)
+    res_s2 = await server.pyaterochka_search("кофе клуб")
+    assert res_s2.tier_used == "cache"
+    assert len(seen_search) == 1
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+async def test_429_host_cooldown_fast_fails_before_cdp_and_pacer_recovers(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+
+    async def fake_429(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        nonlocal calls
+        calls += 1
+        raise NavBlocked(429, "https://5ka.ru/search/?text=test")
+
+    monkeypatch.setattr(server, "_cdp_render", fake_429)
+    with pytest.raises(ToolError) as exc1:
+        await server.pyaterochka_search("молоко")
+    assert json.loads(str(exc1.value))["error"] == "rate_limited"
+    assert calls == 1
+    assert server._pacer.consecutive_refusals == 1
+
+    # Second call during cooldown must fast-fail WITHOUT touching _cdp_render!
+    with pytest.raises(ToolError) as exc2:
+        await server.pyaterochka_search("кофе")
+    assert json.loads(str(exc2.value))["error"] == "rate_limited"
+    assert calls == 1
+
+    # After cooldown clears and a healthy call returns, pacer resets refusals to 0.
+    server.host_cooldowns().reset()
+    _patch_render(monkeypatch, _wrap_search_payload(_load("search_milk.json")))
+    ok = await server.pyaterochka_search("сыр")
+    assert ok.meta.healthy is True
+    assert server._pacer.consecutive_refusals == 0
+
+
+@pytest.mark.req("R-PYATEROCHKA-CONNECTOR.drift-and-selfcheck")
+def test_validate_search_items_bounds_warnings_to_ten(monkeypatch: pytest.MonkeyPatch) -> None:
+    raw = _load("search_milk.json")
+    items = server.parser.parse_search_products(raw)
+    monkeypatch.setattr(server.R, "validate_items", lambda *a, **kw: [f"warn_{i}: detail" for i in range(12)])
+    bounded = server._validate_search_items(items, raw)
+    assert len(bounded) == 10
+    assert any("truncated" in w for w in bounded)

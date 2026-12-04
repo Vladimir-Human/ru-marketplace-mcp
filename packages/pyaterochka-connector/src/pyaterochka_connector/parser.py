@@ -32,7 +32,7 @@ Live observations captured 2026-12-04 (5ka.ru / 5d.5ka.ru via Chrome CDP):
 # LINKS: M-PYATEROCHKA; M-PYATEROCHKA-PARSER; M-KIT; M-RESILIENCE; R-PYATEROCHKA-CONNECTOR; R-NO-FABRICATION; R-INPUT-TRUST.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# extract_product_id: Validate positive 2..12-digit PLU or host-checked 5ka.ru / 5d.5ka.ru product URL.
+# extract_product_id: Validate positive 2..12-digit PLU or PAGE_HOSTS 5ka.ru product URL.
 # build_search_url: Build canonical https://5ka.ru/search/?text=... URL.
 # build_card_url: Rebuild safe canonical https://5ka.ru/product/--<plu>/ navigation URL from validated digits.
 # NEXT_DATA_EXTRACT_JS: Browser JS reading #__NEXT_DATA__ stores and positive ServicePipe wall markers.
@@ -69,7 +69,6 @@ _PLU_DIGITS = r"[1-9]\d{1,11}"
 _SAFE_SLUG = r"(?:[A-Za-z0-9_-]{1,200})?"
 _BARE_PLU_RE = re.compile(rf"^{_PLU_DIGITS}$")
 _PAGE_PRODUCT_RE = re.compile(rf"^/product/{_SAFE_SLUG}--({_PLU_DIGITS})/?$", re.I)
-_API_PRODUCT_RE = re.compile(rf"^/api/catalog/v[12]/stores/[A-Za-z0-9]{{2,12}}/products/({_PLU_DIGITS})/?$", re.I)
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 _CONDITIONAL_SIG_RE = re.compile(
@@ -88,13 +87,13 @@ _SERVICEPIPE_QUERY_RE = re.compile(r"[?&]oirutpsp(?:ca|sc|id)=", re.I)
 
 
 # START_CONTRACT: extract_product_id
-# PURPOSE: Validate a bare positive PLU code or host-checked 5ka.ru/5d.5ka.ru product URL.
+# PURPOSE: Validate a bare positive PLU code or PAGE_HOSTS-checked 5ka.ru product URL.
 # INPUTS: Caller-supplied raw string (digits or URL/path).
-# OUTPUTS: Validated positive digit string (2..12 digits, no leading zero), or None on malformed/off-host/traversal input.
+# OUTPUTS: Validated positive digit string (2..12 digits, no leading zero), or None on malformed/off-host/fetch-only/bad-port input.
 # SIDE_EFFECTS: None.
 # END_CONTRACT: extract_product_id
 def extract_product_id(raw: str) -> str | None:
-    """Pull a validated positive numeric PLU from a bare code or allowed-host 5ka URL."""
+    """Pull a validated positive numeric PLU from a bare code or PAGE_HOSTS 5ka URL."""
     if not isinstance(raw, str):
         return None
     text = raw.strip()
@@ -110,19 +109,25 @@ def extract_product_id(raw: str) -> str | None:
         return None
     if text.startswith("/") and not text.startswith("//"):
         path = parts.path
-        host = ""
-    elif url_on_hosts(text, ALLOWED_HOSTS, allow_schemeless=True):
+    elif url_on_hosts(text, PAGE_HOSTS, allow_schemeless=True):
         parsed = parts if parts.scheme else urllib.parse.urlsplit("https://" + text)
         if parsed.username or parsed.password:
             return None
         host = (parsed.hostname or "").lower()
-        if not host or host.startswith(".") or ".." in host:
+        if not host or host.startswith(".") or host.endswith(".") or ".." in host:
+            return None
+        try:
+            port = parsed.port
+        except ValueError:
+            return None
+        scheme = parsed.scheme.lower()
+        if port is not None and not ((scheme == "https" and port == 443) or (scheme == "http" and port == 80)):
             return None
         path = parsed.path
     else:
         return None
 
-    match = _API_PRODUCT_RE.fullmatch(path) if host == "5d.5ka.ru" else _PAGE_PRODUCT_RE.fullmatch(path)
+    match = _PAGE_PRODUCT_RE.fullmatch(path)
     return match.group(1) if match else None
 
 
@@ -331,7 +336,8 @@ def is_servicepipe_wall(payload: dict[str, Any]) -> bool:
         return True
     if isinstance(page_url, str) and _SERVICEPIPE_QUERY_RE.search(page_url):
         return True
-    title = str(payload.get("page_title") or "").lower()
+    raw_title = payload.get("page_title")
+    title = raw_title.lower() if isinstance(raw_title, str) else ""
     return "доступ ограничен" in title or "servicepipe" in title
 
 
@@ -681,7 +687,14 @@ def parse_card_product(
     tier: str,
 ) -> tuple[PyaterochkaCardResponse, list[str]]:
     """Map one v2 product card dict into ``PyaterochkaCardResponse`` plus warnings."""
-    plu = _safe_plu(product.get("plu")) or requested_id
+    raw_plu = product.get("plu")
+    if raw_plu is not None:
+        parsed_plu = _safe_plu(raw_plu)
+        if parsed_plu is None or parsed_plu != requested_id:
+            raise ValueError(f"Pyaterochka card PLU mismatch: expected {requested_id!r}, got {raw_plu!r}")
+        plu = parsed_plu
+    else:
+        plu = requested_id
     title = _clean_text(product.get("name"), max_len=300)
     avail = _is_available(product)
     price_rub, old_price_rub, card_price_rub, promo_condition = resolve_card_prices(product, is_available=avail)
@@ -725,7 +738,7 @@ def parse_card_product(
     if avail is not False and price_rub is None:
         if card_price_rub is not None:
             warnings.append(
-                "card_price_only: card exposes only a conditional X5 Club/promo price without an everyday "
+                "info:card_price_only: card exposes only a conditional X5 Club/promo price without an everyday "
                 "single-unit price; price_rub kept null"
             )
         elif avail is True:
