@@ -1,0 +1,24 @@
+{
+  "url": "https://28bit.ru/protsessor-amd-ryzen-7-9700x-oem-100-000001404/",
+  "captured_at": "2026-12-03",
+  "sha256": "7c16758577d1a59aef235061ead1435812bbaf0d2e32794000d99728834a0ff5",
+  "method": "real SSR product card captured live 2026-12-03 via plain httpx GET, trimmed to #js-product-form, #product-tab-features, #product-tab-user-block-4 (payment), and schema.org Product block preserving exact DOM nesting",
+  "ground_truth": {
+    "product_id": "27177",
+    "sku": "29128",
+    "title": "Процессор AMD Ryzen 7 9700X OEM 100-000001404",
+    "brand": "AMD",
+    "mpn": "100-000001404",
+    "price_rub": 20990.0,
+    "price_old_rub": 25820.0,
+    "price_kind": "cash",
+    "pickup_discount_rub": 100.0,
+    "bonus_points": 70,
+    "in_stock": true,
+    "availability_text": "В наличии",
+    "delivery_text": "сегодня",
+    "rating": 5.0,
+    "review_count": 3
+  },
+  "redaction_note": "2026-12-03: schema.org Review author names replaced with \"Покупатель\"; store contact phone/email masked if present"
+}

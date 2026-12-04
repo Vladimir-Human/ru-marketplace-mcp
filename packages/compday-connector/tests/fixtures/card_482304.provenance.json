@@ -1,0 +1,15 @@
+{
+  "url": "https://www.compday.ru/komplektuyuszie/protsessory/482304.htm",
+  "captured_at": "2026-12-03",
+  "sha256": "f14fb7b014a09223f625596b3dc5be47f10f60893983824b353edc948e12492b",
+  "method": "real SSR product card captured live 2026-12-03 via plain httpx GET, trimmed to JSON-LD + #pageProductCard + first 2 spec groups preserving exact DOM nesting",
+  "ground_truth": {
+    "product_id": "482304",
+    "title": "AMD Ryzen 7 9700X OEM",
+    "price_rub": 23881.0,
+    "price_cash_rub": 20490.0,
+    "availability_text": "Сегодня",
+    "in_stock": true
+  },
+  "redaction_note": "2026-12-03: store contact phone/email masked if present; product markup preserved verbatim"
+}

@@ -1,0 +1,18 @@
+{
+  "url": "https://www.compday.ru/search/?q=Ryzen%207%209700X",
+  "captured_at": "2026-12-03",
+  "sha256": "a99552455526eac58581b71b10280269dacb49972bcc40f14bc619cf7ac8d312",
+  "method": "real SSR page captured live 2026-12-03 via plain httpx GET, trimmed from 52 items to 3 real items (2 class=\"item active\" + 1 class=\"item \") preserving exact DOM nesting",
+  "ground_truth": {
+    "query": "Ryzen 7 9700X",
+    "total_available": 52,
+    "trimmed_items": 3,
+    "first_item": {
+      "product_id": "482304",
+      "title": "Процессор AMD Ryzen 7 9700X OEM",
+      "price_cash_rub": 20490.0,
+      "price_rub": null
+    },
+    "note": "CompDay search displays only the cash-payment discounted price (b.actual.price == card b.actual.cash.price); regular non-cash/card price is only on the product card."
+  }
+}

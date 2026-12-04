@@ -1,0 +1,15 @@
+{
+  "url": "https://28bit.ru/search/?query=RTX%203060",
+  "captured_at": "2026-12-03",
+  "sha256": "23eb1b02a55d52e14fad8e5353a3aa64964399e51563bb22dd20c7bde6426d9c",
+  "method": "real SSR search page captured live 2026-12-03 via plain httpx GET, trimmed to 1 in-stock + 1 out-of-stock tile + real pagination block",
+  "ground_truth": {
+    "query": "RTX 3060",
+    "oos_tile": {
+      "product_id": "29306",
+      "in_stock": false,
+      "price_rub": null,
+      "availability_text": "Нет в наличии"
+    }
+  }
+}

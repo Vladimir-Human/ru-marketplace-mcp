@@ -1,0 +1,27 @@
+{
+  "url": "https://28bit.ru/search/?query=Ryzen%207%209700X",
+  "captured_at": "2026-12-03",
+  "sha256": "bb10a8765aa2a8ada1b3444208ff1252badf34d45f65b792b1f4c141dc4f32ac",
+  "method": "real SSR search page captured live 2026-12-03 via plain httpx GET, trimmed from 16 items to 3 real tiles (including a tile with \"0 ₽\" compare price and bonus tooltip decoys)",
+  "ground_truth": {
+    "query": "Ryzen 7 9700X",
+    "total_available": 16,
+    "trimmed_items": 3,
+    "first_item": {
+      "product_id": "27177",
+      "sku": "29128",
+      "price_rub": 20990.0,
+      "price_old_rub": 25820.0,
+      "in_stock": true,
+      "rating": 5.0,
+      "review_count": 3,
+      "bonus_points": 70
+    },
+    "third_item": {
+      "product_id": "46818",
+      "price_rub": 275000.0,
+      "price_old_rub": null,
+      "raw_compare": "0 ₽"
+    }
+  }
+}
