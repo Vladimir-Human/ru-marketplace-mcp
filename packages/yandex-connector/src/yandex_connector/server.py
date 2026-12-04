@@ -107,6 +107,7 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import detect_rate_limit_html
 from mcp_core.errors import (
     BadRequestError,
     NotFoundError,
@@ -220,6 +221,8 @@ async def _fetch_html(url: str, label: str, ctx: Context | None) -> str:
             raise_tool_error(
                 TransportDownError(f"{label}: upstream HTTP {status}", provider="yandex", status_code=status)
             )
+        if detect_rate_limit_html(html):
+            raise_tool_error(RateLimitedError("yandex"))
         return html
 
     return await _cache.get_or_fetch(url, fetch, cache_if=lambda html: _cacheable_html(html, url, label))

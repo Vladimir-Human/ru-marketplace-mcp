@@ -64,6 +64,7 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_non_json_response
 from mcp_core.errors import (
     BadRequestError,
     NotFoundError,
@@ -208,6 +209,8 @@ async def _fetch_json(url: str, label: str, ctx: Context | None) -> Any:
         try:
             return json.loads(text)
         except json.JSONDecodeError as exc:
+            if err := classify_non_json_response(text, provider="detmir", what=label):
+                raise_tool_error(err)
             raise_tool_error(ParserDriftError(f"{label}: response was not valid JSON ({exc})", provider="detmir"))
             raise AssertionError("unreachable") from exc  # pragma: no cover
 

@@ -49,6 +49,7 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_nav_blocked, detect_challenge_page_payload
 from mcp_core.dom import JS_HELPERS
 from mcp_core.errors import (
     BadRequestError,
@@ -448,9 +449,21 @@ async def _render_search(url: str, ctx: Context | None) -> dict[str, Any]:
 
 def _is_qrator_wall(data: dict[str, Any]) -> bool:
     """Require positive wall evidence; a missing title can be parser drift."""
-    title_field = "page_title" if "page_title" in data else "title"
-    title = str(data.get(title_field) or "").lower()
-    return "доступ ограничен" in title or "qrator" in title or data.get("qrator_wall") is True
+    return detect_challenge_page_payload(data, default_type="qrator") is not None
+
+
+def _reject_challenge_wall(payload: dict[str, Any], url: str) -> None:
+    """Reject Qrator or any other positive anti-bot challenge before catalog mapping."""
+    if match := detect_challenge_page_payload(payload, default_type="qrator"):
+        _cache.invalidate(url)
+        raise_tool_error(
+            ChallengeRequiredError(
+                f"DNS requires user action ({match.reason}). Open dns-shop.ru in the scraping-profile Chrome, "
+                "pass the check, then retry.",
+                provider="dns",
+                challenge_type=match.challenge_type,
+            )
+        )
 
 
 @mcp.tool(
@@ -474,15 +487,7 @@ async def dns_search(
         url = f"{SEARCH_URL}?q={urllib.parse.quote(query.strip())}"
 
         def _build_search(payload: dict[str, Any], tier: str) -> DnsSearchResponse:
-            if _is_qrator_wall(payload):
-                _cache.invalidate(url)
-                raise_tool_error(
-                    ChallengeRequiredError(
-                        "DNS requires user action. Open dns-shop.ru in the scraping-profile Chrome, pass the Qrator check, then retry.",
-                        provider="dns",
-                        challenge_type="qrator",
-                    )
-                )
+            _reject_challenge_wall(payload, url)
             items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
             if not items_raw:
                 raise_tool_error(
@@ -512,11 +517,15 @@ async def dns_search(
             try:
                 payload = await _render_search(url, ctx)
             except NavBlocked as exc:
+                if err := classify_nav_blocked(exc, provider="dns", allow_rate_limit=False):
+                    raise_tool_error(err)
                 raise_tool_error(
                     TransportDownError(
                         f"DNS navigation blocked (HTTP {exc.status}). "
                         "If the Qrator check does not clear on its own within about 10 s, "
-                        "open dns-shop.ru in the scraping-profile Chrome, pass the check, then retry."
+                        "open dns-shop.ru in the scraping-profile Chrome, pass the check, then retry.",
+                        provider="dns",
+                        status_code=exc.status,
                     )
                 )
             result = _build_search(payload, "cdp")
@@ -573,15 +582,7 @@ async def dns_card(
         url = f"{SITE_BASE}/product/{product_id}/"
 
         def _build_card(payload: dict[str, Any], tier: str) -> DnsCardResponse:
-            if _is_qrator_wall(payload):
-                _cache.invalidate(url)
-                raise_tool_error(
-                    ChallengeRequiredError(
-                        "DNS requires user action. Open dns-shop.ru in the scraping-profile Chrome, pass the Qrator check, then retry.",
-                        provider="dns",
-                        challenge_type="qrator",
-                    )
-                )
+            _reject_challenge_wall(payload, url)
             title = R.flatten_text(payload.get("title"))
             price = R.price_from_texts(payload.get("price_text"), payload.get("price_rub"))
             old_price = R.price_from_texts(payload.get("old_price_text"), payload.get("old_price_rub"))
@@ -622,7 +623,15 @@ async def dns_card(
             try:
                 payload = await _cdp_render(url, _CARD_EXTRACT_JS, wait_ms=8000, ctx=ctx)
             except NavBlocked as exc:
-                raise_tool_error(TransportDownError(f"DNS navigation blocked (HTTP {exc.status})."))
+                if err := classify_nav_blocked(exc, provider="dns", allow_rate_limit=False):
+                    raise_tool_error(err)
+                raise_tool_error(
+                    TransportDownError(
+                        f"DNS navigation blocked (HTTP {exc.status}).",
+                        provider="dns",
+                        status_code=exc.status,
+                    )
+                )
             result = _build_card(payload, "cdp")
             if result.meta.healthy:
                 _cache.set(url, payload)

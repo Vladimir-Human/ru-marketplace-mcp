@@ -7,7 +7,7 @@ context manager alive; resuming never searches for tabs or navigates again.
 # PURPOSE: Retain and resume exact client-owned browser challenge pages.
 # SCOPE: Bounded process-local leases, immutable lifetime, idle expiry and snapshots.
 # DEPENDS: mcp_core.errors,transport.chrome_cdp; stdlib asyncio,hashlib,json,time.
-# LINKS: M-BROWSER-HANDOFF; M-CHROME-CDP; M-ERRORS; M-RUNTIME; R-NAV-HOSTS.invariant.
+# LINKS: M-BROWSER-HANDOFF; M-CHROME-CDP; M-ERRORS; M-RUNTIME; R-NAV-HOSTS.invariant; R-EARLY-BLOCK-HANDOFF.handoff.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # HandoffBusyError: Distinguish concurrent reads from a full retention registry.
@@ -149,6 +149,8 @@ class _Lease:
     last_used: float | None = None
     last_digest: str | None = None
     reads: int = 0
+    challenge_type: str | None = None
+    revealed: bool = False
 
 
 def _payload_digest(payload: dict[str, Any]) -> str:
@@ -183,6 +185,8 @@ def _resume_note(lease: _Lease, response: Result, *, resumed: bool, url: str) ->
         "reads": lease.reads,
         "challenge": "still_required" if still_challenged else "cleared",
         "challenge_cleared": not still_challenged,
+        "challenge_type": lease.challenge_type,
+        "revealed": lease.revealed,
         "data_changed": changed,
         "summary": _resume_summary(resumed=resumed, cleared=not still_challenged, changed=changed),
     }
@@ -290,9 +294,11 @@ async def _run(key: Key, lease: _Lease, url: str, wait_ms: int) -> None:
                             continue
                         blocked = current.challenge(payload)
                         if not blocked:
+                            lease.challenge_type = None
                             current.result.set_result((payload, None))
                             return
-                        await chrome_cdp.reveal_owned_page(page)
+                        lease.challenge_type = blocked
+                        lease.revealed = bool(await chrome_cdp.reveal_owned_page(page))
                         lease.busy = False
                         # Refresh idle before publishing the result and scheduling
                         # the next wait; the immutable lifetime is never extended.
@@ -401,6 +407,9 @@ def handoff_diagnostics() -> dict[str, Any]:
                 "cleaning": lease.cleaning,
                 "expired": _expired(lease, now),
                 "queued_requests": lease.requests.qsize(),
+                "reads": lease.reads,
+                "challenge_type": lease.challenge_type,
+                "revealed": lease.revealed,
                 "handoff_id": lease.handoff_id,
             }
         )
@@ -494,8 +503,9 @@ async def read_with_handoff(
     lease = _leases.get(key)
     if lease is not None and lease.busy:
         raise HandoffBusyError(reason="busy", retry_after_s=5.0)
-    if lease is not None and _expired(lease, loop.time()):
-        # Mark busy until cleanup completes: a concurrent retry must not open a duplicate.
+    if lease is not None and (lease.cleaning or _expired(lease, loop.time())):
+        # Mark busy until cleanup completes: a concurrent retry must not open a
+        # duplicate or enqueue a request onto a lease that already entered cleanup.
         lease.busy = True
         await _stop(lease)
         lease = None

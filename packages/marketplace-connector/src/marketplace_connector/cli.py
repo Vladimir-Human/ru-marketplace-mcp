@@ -83,7 +83,7 @@ from mcp_core.redact import redact_error_text
 from mcp_core.source_selection import canonical
 from mcp_core.sources import CONFIG_SERVERS, DRIFT_PROBE_SOURCES, LOGIN_UNBLOCK_SOURCES, SELFCHECKS
 
-from marketplace_connector import __version__
+from marketplace_connector import __version__, unblock
 from marketplace_connector.capabilities import CAPABILITIES, browser_backed
 from marketplace_connector.unblock import UNBLOCK_PAGES
 
@@ -1665,6 +1665,9 @@ def cmd_unblock(argv: list[str]) -> int:
             print(f"\n  {cdp_note}")
             return _health_exit_code(blocked, drifted, failed)
         sources = _blocked_sources(discovery)
+        limited_note = unblock.format_rate_limited_note(unblock.rate_limited_sources(discovery))
+        if limited_note:
+            print(limited_note)
         if not sources:
             print("No browser source reports a wall right now; nothing to unblock.")
             return 0
@@ -1677,16 +1680,18 @@ def cmd_unblock(argv: list[str]) -> int:
         print("Dry run: nothing was opened and no selfcheck was run.")
         return 0
 
-    from mcp_core.transport.chrome_cdp import open_tabs, show_browser_window, start_browser
+    from mcp_core.transport.chrome_cdp import show_browser_window, start_browser
 
     started = asyncio.run(start_browser(visible=True))
     if not started.get("ok"):
         print(f"could not start the scraping Chrome: {started.get('reason', 'unknown reason')}", file=sys.stderr)
         return 1
 
-    opened = asyncio.run(open_tabs([url for _name, url in pages]))
-    if not opened.get("ok"):
-        print(f"could not open the unblock pages: {opened.get('reason')}", file=sys.stderr)
+    opened = asyncio.run(
+        unblock.open_or_reuse_unblock_tabs(pages, already_running=bool(started.get("already_running")))
+    )
+    if not opened.get("ok") or not opened.get("target_ids"):
+        print(f"could not open the unblock pages: {opened.get('reason') or 'no tab opened'}", file=sys.stderr)
         return 1
 
     shown = asyncio.run(show_browser_window(target_id=opened["target_ids"][0]))
@@ -1697,9 +1702,11 @@ def cmd_unblock(argv: list[str]) -> int:
         )
         return 1
 
+    reused_sources = set(opened.get("reused") or {})
     for name, url in pages:
         action = "log in by hand" if name in _LOGIN_UNBLOCK_SOURCES else "pass the site's check by hand, if it asks"
-        print(f"  {name:<14} {url}")
+        tab_note = " (reused existing tab)" if name in reused_sources else ""
+        print(f"  {name:<14} {url}{tab_note}")
         print(f"      {action}; this command does not touch the check.")
 
     if sys.stdin.isatty():

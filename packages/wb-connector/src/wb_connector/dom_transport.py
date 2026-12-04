@@ -60,6 +60,7 @@ import urllib.parse
 from typing import Any
 
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_nav_blocked, detect_challenge_page_payload, detect_challenge_url
 from mcp_core.errors import (
     ChallengeRequiredError,
     ParserDriftError,
@@ -761,6 +762,13 @@ async def _gap() -> None:
         await asyncio.sleep(wait)
 
 
+_WB_CHALLENGE_USER_ACTION = (
+    "Have the operator open wildberries.ru in the scraping-profile Chrome and pass the "
+    "captcha; run `marketplace-mcp browser show` if the window is off-screen. Then call "
+    "this tool again after the user confirms the challenge is done."
+)
+
+
 def _stop_blocked(url: str, probe: dict[str, Any]) -> None:
     log_event("wb_dom.blocked", url=url[:120], captcha=bool(probe.get("captcha")))
     if probe.get("captcha"):
@@ -770,11 +778,7 @@ def _stop_blocked(url: str, probe: dict[str, Any]) -> None:
                 "Not retrying: the operator decides whether to open wildberries.ru there and continue.",
                 provider="wb",
                 challenge_type="captcha",
-                user_action=(
-                    "Have the operator open wildberries.ru in the scraping-profile Chrome and pass the "
-                    "captcha; run `marketplace-mcp browser show` if the window is off-screen. Then call "
-                    "this tool again after the user confirms the challenge is done."
-                ),
+                user_action=_WB_CHALLENGE_USER_ACTION,
             )
         )
     raise_tool_error(
@@ -903,6 +907,15 @@ async def render(url: str, extract_js: str, want: str) -> dict[str, Any]:
             await _gap()
             try:
                 async with open_page(url, wait_ms=_settings.dom_settle_ms, allowed_hosts=ALLOWED_HOSTS) as page:
+                    if match := detect_challenge_url(getattr(page, "url", "")):
+                        raise_tool_error(
+                            ChallengeRequiredError(
+                                f"WB page landed on a {match.challenge_type} challenge ({match.reason}).",
+                                provider="wb",
+                                challenge_type=match.challenge_type,
+                                user_action=_WB_CHALLENGE_USER_ACTION,
+                            )
+                        )
                     probe = await _wait_ready(page, want, url)
                     raw = await asyncio.wait_for(page.evaluate(extract_js), timeout=30.0)
             except PlaywrightError as exc:
@@ -916,6 +929,8 @@ async def render(url: str, extract_js: str, want: str) -> dict[str, Any]:
                 continue
             except NavBlocked as exc:
                 log_event("wb_dom.nav_blocked", status=exc.status)
+                if err := classify_nav_blocked(exc, provider="wb", user_action=_WB_CHALLENGE_USER_ACTION):
+                    raise_tool_error(err)
                 raise_tool_error(
                     TransportDownError(
                         f"WB refused the page (HTTP {exc.status}) in the scraping-profile Chrome",
@@ -927,6 +942,20 @@ async def render(url: str, extract_js: str, want: str) -> dict[str, Any]:
                 raise_tool_error(TransportDownError("WB page did not answer the extractor in time", provider="wb"))
             finally:
                 _last_nav = time.monotonic()
+            if isinstance(raw, str):
+                try:
+                    extracted = json.loads(raw)
+                except json.JSONDecodeError:
+                    extracted = None
+                if isinstance(extracted, dict) and (match := detect_challenge_page_payload(extracted)):
+                    raise_tool_error(
+                        ChallengeRequiredError(
+                            f"WB rendered a {match.challenge_type} challenge page ({match.reason}).",
+                            provider="wb",
+                            challenge_type=match.challenge_type,
+                            user_action=_WB_CHALLENGE_USER_ACTION,
+                        )
+                    )
             if not reopened and want == "search" and _search_grid_is_empty(probe):
                 # The grid had not rendered yet: read the same search page once
                 # more, paced like any other navigation.

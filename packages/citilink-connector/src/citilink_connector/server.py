@@ -50,6 +50,7 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_nav_blocked, detect_challenge_page_payload
 from mcp_core.dom import JS_HELPERS, prices_from_tile, title_from_tile
 from mcp_core.errors import (
     BadRequestError,
@@ -410,22 +411,19 @@ _UNFILLED_MSG = (
 
 def _is_qrator_wall(data: dict[str, Any]) -> bool:
     """Require positive challenge evidence, never an empty document title."""
-    # Cards keep the product title separate. Even a blank page_title is authoritative;
-    # search and legacy payloads store the document title under title instead.
-    title = str(data.get("page_title" if "page_title" in data else "title") or "").lower()
-    return "доступ ограничен" in title or "qrator" in title or data.get("qrator_wall") is True
+    return detect_challenge_page_payload(data, default_type="qrator") is not None
 
 
 def _reject_qrator_wall(payload: dict[str, Any], url: str) -> None:
     """Guard fresh and legacy cached payloads before any catalog mapping."""
-    if _is_qrator_wall(payload):
+    if match := detect_challenge_page_payload(payload, default_type="qrator"):
         _cache.invalidate(url)
         raise_tool_error(
             ChallengeRequiredError(
-                "Citilink requires user action: open citilink.ru in the scraping-profile Chrome, "
-                "pass the Qrator check, then retry.",
+                f"Citilink requires user action ({match.reason}): open citilink.ru in the scraping-profile Chrome, "
+                "pass the check, then retry.",
                 provider="citilink",
-                challenge_type="qrator",
+                challenge_type=match.challenge_type,
             )
         )
 
@@ -487,9 +485,13 @@ async def citilink_search(
             try:
                 payload = await _cdp_render(url, _SEARCH_EXTRACT_JS, wait_ms=8000, ctx=ctx)
             except NavBlocked as exc:
+                if err := classify_nav_blocked(exc, provider="citilink", retry_after_s=600.0):
+                    raise_tool_error(err)
                 raise_tool_error(
                     TransportDownError(
-                        f"Citilink navigation blocked (HTTP {exc.status}). The Qrator challenge must pass in the scraping-profile Chrome — open citilink.ru there once, then retry."
+                        f"Citilink navigation blocked (HTTP {exc.status}). The Qrator challenge must pass in the scraping-profile Chrome — open citilink.ru there once, then retry.",
+                        provider="citilink",
+                        status_code=exc.status,
                     )
                 )
             result = _build_search(payload, "cdp")
@@ -585,7 +587,15 @@ async def citilink_card(
             try:
                 payload = await _cdp_render(url, _CARD_EXTRACT_JS, wait_ms=8000, ctx=ctx)
             except NavBlocked as exc:
-                raise_tool_error(TransportDownError(f"Citilink navigation blocked (HTTP {exc.status})."))
+                if err := classify_nav_blocked(exc, provider="citilink", retry_after_s=600.0):
+                    raise_tool_error(err)
+                raise_tool_error(
+                    TransportDownError(
+                        f"Citilink navigation blocked (HTTP {exc.status}).",
+                        provider="citilink",
+                        status_code=exc.status,
+                    )
+                )
             result = _build_card(payload, "cdp")
             if result.meta.healthy:
                 _cache.set(url, payload)

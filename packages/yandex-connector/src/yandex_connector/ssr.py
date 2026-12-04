@@ -73,6 +73,7 @@ import re
 from collections.abc import Iterator
 from typing import Any
 
+from mcp_core.challenge import detect_challenge_html
 from mcp_core.kit import page_link
 from mcp_core.resilience import coerce_price, flatten_text
 from mcp_core.sources import BY_NAME
@@ -159,8 +160,8 @@ class ParseStatus:
 
 
 def looks_like_captcha(html: str) -> bool:
-    """True when the page is an actual captcha challenge, not a normal page."""
-    return any(marker in html for marker in _CAPTCHA_MARKERS)
+    """True when the page is an actual captcha/challenge wall, not a normal page."""
+    return any(marker in html for marker in _CAPTCHA_MARKERS) or detect_challenge_html(html) is not None
 
 
 def _iter_patches(html: str):

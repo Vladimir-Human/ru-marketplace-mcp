@@ -59,16 +59,18 @@ from fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_non_json_response, detect_challenge_page_payload, detect_challenge_url
 from mcp_core.errors import (
     BadRequestError,
     ChallengeRequiredError,
     NotFoundError,
     ParserDriftError,
+    RateLimitedError,
     TransportDownError,
     raise_tool_error,
     raise_tool_error_from,
 )
-from mcp_core.kit import blocked_error, bounded_attempt, on_bot_check_page, polite_wait, url_on_hosts
+from mcp_core.kit import blocked_error, bounded_attempt, polite_wait, url_on_hosts
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.pacing import Pacer
@@ -265,7 +267,7 @@ async def _cdp_post_json(json_query: dict[str, Any], ctx: Context | None) -> tup
 
     async def _attempt() -> tuple[int, str]:
         async with _cdp_lock, open_page(f"{SITE_BASE}/", wait_ms=2500, allowed_hosts=ALLOWED_HOSTS) as page:
-            if on_bot_check_page(page.url):
+            if detect_challenge_url(getattr(page, "url", "")):
                 return 0, _BOT_CHECK
             args = {"url": SEARCH_API, "body": {"jsonQuery": json_query}, "cap": MAX_BODY_BYTES}
             raw = await page.evaluate(_JS_POST, args)
@@ -283,6 +285,8 @@ async def _cdp_page_config(url: str, ctx: Context | None) -> tuple[int, str]:
 
     async def _attempt() -> tuple[int, str]:
         async with _cdp_lock, open_page(url, wait_ms=2500, allowed_hosts=ALLOWED_HOSTS) as page:
+            if detect_challenge_url(getattr(page, "url", "")):
+                return 200, json.dumps({"kind": "no_config", "title": "", "url": page.url})
             raw = await page.evaluate(_JS_CARD_CONFIG, {"key": CARD_CONFIG_KEY, "cap": MAX_BODY_BYTES})
         return 200, raw if isinstance(raw, str) else json.dumps(raw)
 
@@ -297,63 +301,40 @@ def _looks_like_json(body: str) -> bool:
     return head in ("{", "[")
 
 
-async def _fetch_search(json_query: dict[str, Any], ctx: Context | None) -> tuple[int, str, str]:
-    """Run one search query over CDP. Returns (status, body, tier).
-
-    The public search tool commits cache entries only after its envelope,
-    offer parsing and output validation pass.
-    """
-    key = "search:" + json.dumps(json_query, sort_keys=True, ensure_ascii=False)
+async def _cached_cdp_fetch(key: str, fetch: Any, *, require_card_ok: bool = False) -> tuple[int, str, str]:
+    """Run one paced, cache-checked CDP fetch; callers commit cache entries after validation."""
     cached = _cache.get(key)
     if cached is not None:
-        status, body = cached
-        return status, body, "cache"
-
+        return cached[0], cached[1], "cache"
     await _polite_wait()
     try:
-        status, body = await _cdp_post_json(json_query, ctx)
+        status, body = await fetch()
     except NavBlocked as exc:
+        if detect_challenge_url(exc.final_url):
+            return 0, _BOT_CHECK, "cdp_blocked"
         _pacer.record_refusal()
         return exc.status or 0, str(exc), "cdp_blocked"
     except ToolError:
-        # R-CDP-HOST-PAUSE: keep the mapped host-pause error and its
-        # retry_after_s, instead of relabelling it a generic CDP failure.
+        # R-CDP-HOST-PAUSE: keep the mapped host-pause error and its retry_after_s.
         raise
     except Exception as exc:
         return 0, _redact(str(exc)), "cdp_failed"
-    if status == 200 and _looks_like_json(body):
+    if status == 200 and _looks_like_json(body) and (not require_card_ok or _CARD_OK_RE.search(body[:80])):
         _pacer.record_success()
     return status, body, "cdp"
+
+
+async def _fetch_search(json_query: dict[str, Any], ctx: Context | None) -> tuple[int, str, str]:
+    """Run one search query over CDP. Returns (status, body, tier)."""
+    key = "search:" + json.dumps(json_query, sort_keys=True, ensure_ascii=False)
+    return await _cached_cdp_fetch(key, lambda: _cdp_post_json(json_query, ctx))
 
 
 async def _fetch_card(offer_id: int, ctx: Context | None) -> tuple[int, str, str]:
-    """Read one offer's card state over CDP. Returns (status, body, tier).
-
-    The page is requested under ``/sale/flat/``: Cian redirects a rent or
-    non-flat id to its real deal/type URL (verified live), so one URL shape
-    serves every category and the connector never has to guess the type.
-    """
-    key = f"card:{offer_id}"
-    cached = _cache.get(key)
-    if cached is not None:
-        status, body = cached
-        return status, body, "cache"
-
-    await _polite_wait()
-    try:
-        status, body = await _cdp_page_config(f"{SITE_BASE}/sale/flat/{offer_id}/", ctx)
-    except NavBlocked as exc:
-        _pacer.record_refusal()
-        return exc.status or 0, str(exc), "cdp_blocked"
-    except ToolError:
-        # R-CDP-HOST-PAUSE: keep the mapped host-pause error and its
-        # retry_after_s, instead of relabelling it a generic CDP failure.
-        raise
-    except Exception as exc:
-        return 0, _redact(str(exc)), "cdp_failed"
-    if status == 200 and _looks_like_json(body) and _CARD_OK_RE.search(body[:80]):
-        _pacer.record_success()
-    return status, body, "cdp"
+    """Read one offer's card state over CDP under /sale/flat/ (Cian redirects non-flat IDs)."""
+    return await _cached_cdp_fetch(
+        f"card:{offer_id}", lambda: _cdp_page_config(f"{SITE_BASE}/sale/flat/{offer_id}/", ctx), require_card_ok=True
+    )
 
 
 def _blocked_error(tier: str, detail: str = "") -> TransportDownError:
@@ -378,16 +359,22 @@ def _captcha_required(body: str) -> bool:
     return isinstance(errors, list) and any(isinstance(e, dict) and e.get("code") == _CAPTCHA_CODE for e in errors)
 
 
+def _challenge_err(message: str, challenge_type: str = "captcha") -> ChallengeRequiredError:
+    return ChallengeRequiredError(message, provider="cian", challenge_type=challenge_type)
+
+
 def _raise_for_fetch_failure(status: int, body: str, tier: str, what: str) -> None:
     """Map a failed fetch to the shared error taxonomy."""
     if body == _BOT_CHECK:  # R-CIAN-SEARCH-BOT-CHECK: a human step like the captcha demand, so no refusal.
-        message = f"Cian sent the {what} tab to its bot check (a picture slider) via {tier}."
-        raise_tool_error(ChallengeRequiredError(message, provider="cian"))
-    if _captcha_required(body):
-        # A human passes it (R-CIAN-CAPTCHA): no refusal, so the call after the check goes out.
-        message = f"Cian's {what} API answered with a captcha demand (captchaRequired) via {tier}."
-        raise_tool_error(ChallengeRequiredError(message, provider="cian"))
-    if status in (401, 403, 429) or _WAF_MARKER in body[:2000]:
+        msg = f"Cian sent the {what} tab to its bot check (a picture slider) via {tier}."
+        raise_tool_error(_challenge_err(msg, "bot_check"))
+    if _captcha_required(body):  # R-CIAN-CAPTCHA: no refusal, so the call after the check goes out.
+        msg = f"Cian's {what} API answered with a captcha demand (captchaRequired) via {tier}."
+        raise_tool_error(_challenge_err(msg))
+    if status == 429:
+        _pacer.record_refusal()
+        raise_tool_error(RateLimitedError("cian"))
+    if status in (401, 403) or _WAF_MARKER in body[:2000]:
         _pacer.record_refusal()
         raise_tool_error(_blocked_error(tier, body))
     if status == 404:
@@ -864,6 +851,8 @@ async def cian_search(
         try:
             payload = json.loads(body)
         except json.JSONDecodeError:
+            if err := classify_non_json_response(body, provider="cian", what="search", tier=tier):
+                raise_tool_error(err)
             raise_tool_error(ParserDriftError(f"non-JSON search body via {tier}; preview: {body[:200]}"))
         try:
             rows, total = _parse_offers(payload)
@@ -962,15 +951,9 @@ async def cian_card(
             raise_tool_error(ParserDriftError("card state is not a JSON object"))
         kind = envelope.get("kind")
         title = _s(envelope.get("title")) or ""
-        if kind != "ok" and on_bot_check_page(envelope.get("url")):
-            # The offer page sent the browser to Cian's bot check; no card state
-            # exists there, so this is a human step, not parser drift.
-            raise_tool_error(
-                ChallengeRequiredError(
-                    f"Cian sent offer {offer_id} to its bot check (a picture slider).",
-                    provider="cian",
-                )
-            )
+        if kind != "ok" and (match := detect_challenge_page_payload(envelope)):
+            msg = f"Cian sent offer {offer_id} to a challenge ({match.reason})."
+            raise_tool_error(_challenge_err(msg, match.challenge_type))
         if kind == "not_found":
             raise_tool_error(NotFoundError(f"Cian reports offer {offer_id} as removed: {title[:80]}"))
         if kind == "too_big":
@@ -1080,22 +1063,33 @@ async def _cian_selfcheck_impl(ctx: Context | None) -> CianSelfcheckResponse:
                 exc, baseline=baseline, notes=[f"raised {type(exc).__name__}: {str(exc)[:120]}"]
             )
             return None
-        if status != 200 or _WAF_MARKER in body[:2000]:
+        if status != 200 or _WAF_MARKER in body[:2000] or _captcha_required(body) or body == _BOT_CHECK:
             reason = "rate_limited" if status == 429 else ("blocked" if status in (401, 403, 407) else "transport_down")
             if _WAF_MARKER in body[:2000]:
                 reason = "blocked"
-            reason = "challenge_required" if body == _BOT_CHECK else reason
+            if body == _BOT_CHECK or _captcha_required(body):
+                reason = "challenge_required"
             checks[name] = R.selfcheck_entry(
                 "inconclusive", baseline=baseline, reason=reason, notes=[f"http {status} via {tier}"], code=status
             )
             return None
         try:
-            return json.loads(body)
+            parsed = json.loads(body)
         except json.JSONDecodeError:
+            err = classify_non_json_response(body, provider="cian", what=name)
             checks[name] = R.selfcheck_entry(
-                "inconclusive", baseline=baseline, reason="transport_down", notes=["body not JSON (block page?)"]
+                "inconclusive",
+                baseline=baseline,
+                reason=err.code.value if err else "transport_down",
+                notes=[str(err)[:160] if err else "body not JSON (block page?)"],
             )
             return None
+        if isinstance(parsed, dict) and parsed.get("kind") != "ok" and (match := detect_challenge_page_payload(parsed)):
+            checks[name] = R.selfcheck_entry(
+                "inconclusive", baseline=baseline, reason="challenge_required", notes=[f"{match.reason} via {tier}"]
+            )
+            return None
+        return parsed
 
     def _record(name: str, baseline: str, smoke: Any, payload: Any) -> Any:
         try:

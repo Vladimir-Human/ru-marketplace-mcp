@@ -26,8 +26,8 @@ a connector test that patches its module's ``cffi.get`` on the seam it knows.
 # START_MODULE_CONTRACT
 # PURPOSE: Provide the shared connector assembly — pacing, refusal errors, capped reads and paced CDP extraction.
 # SCOPE: Mechanism only; per-source state stays in each connector, curl_cffi arrives as an argument and chrome_cdp imports lazily.
-# DEPENDS: mcp_core.pacing,errors; M-ATTEMPT-DEADLINE; stdlib asyncio,json,re,urllib.parse; the caller's curl_cffi get; M-CHROME-CDP inside render_json.
-# LINKS: M-KIT; M-PACING; M-ERRORS; M-ATTEMPT-DEADLINE; M-CHROME-CDP; R-TRANSPORT; R-INPUT-TRUST; R-CDP-NAV-TIMEOUT.dom-parsed; R-CDP-QUEUE-CREDIT; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs; R-OUTPUT-PAGE-URLS.
+# DEPENDS: mcp_core.challenge,pacing,errors; M-ATTEMPT-DEADLINE; stdlib asyncio,json,re,urllib.parse; the caller's curl_cffi get; M-CHROME-CDP inside render_json.
+# LINKS: M-KIT; M-CHALLENGE; M-PACING; M-ERRORS; M-ATTEMPT-DEADLINE; M-CHROME-CDP; R-TRANSPORT; R-INPUT-TRUST; R-CDP-NAV-TIMEOUT.dom-parsed; R-CDP-QUEUE-CREDIT; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs; R-OUTPUT-PAGE-URLS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # polite_wait: Enforce this source's pacing gap, reading the connector's live min_gap.
@@ -50,14 +50,17 @@ import urllib.parse
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from typing import Any
 
+from mcp_core.challenge import BOT_CHECK_PATH, on_bot_check_page
 from mcp_core.errors import ParserDriftError, TransportDownError, raise_tool_error
 from mcp_core.pacing import Pacer
 from mcp_core.transport.attempt_deadline import bounded_attempt
 
 __all__ = [
+    "BOT_CHECK_PATH",
     "blocked_error",
     "bounded_attempt",
     "host_checked_id",
+    "on_bot_check_page",
     "page_link",
     "polite_wait",
     "render_json",
@@ -91,24 +94,6 @@ def blocked_error(message: str, *, pacer: Pacer, detail: str = "", status_code: 
     if detail:
         message += f" Detail: {detail[:160]}"
     return TransportDownError(message, status_code=status_code)
-
-
-# Lamoda, Megamarket and Cian put their anti-bot check (a picture slider a human
-# passes) under this path and keep the wanted page in `back_location`. Seen live on
-# all three; on Cian and Megamarket on 2026-11-16 (P0-2).
-BOT_CHECK_PATH = "/xpvnsulc/"
-
-
-def on_bot_check_page(url: object) -> bool:
-    """Whether ``url`` is the shared anti-bot check page rather than the page asked for.
-
-    Path-based on purpose: the wanted URL rides along percent-encoded in the
-    query, so only the path says where the browser actually is. Each source
-    navigates its own hosts only, so the host is the caller's concern.
-    """
-    if not isinstance(url, str) or not url:
-        return False
-    return urllib.parse.urlsplit(url).path.startswith(BOT_CHECK_PATH)
 
 
 # START_BLOCK_HOST_POLICY
