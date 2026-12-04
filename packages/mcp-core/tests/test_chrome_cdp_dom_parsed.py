@@ -352,5 +352,7 @@ def test_parsed_dom_predicate_accepts_a_next_data_block_while_loading(ready_stat
         f"getElementById: (id) => ({json.dumps(next_data)} && id === '__NEXT_DATA__') ? {{}} : null}};"
     )
     script = f"{stub} process.stdout.write(String(Boolean({chrome_cdp._DOM_PARSED_JS})));"
-    out = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, check=True).stdout
+    out = subprocess.run(
+        [node, "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=30, check=True
+    ).stdout
     assert out == ("true" if parsed else "false")

@@ -324,7 +324,14 @@ def test_eda_card_fetch_js_returns_json_string_and_enforces_utf8_byte_cap_in_nod
         process.stdout.write(JSON.stringify({{ p1, p2, p3 }}));
     }})().catch(e => {{ console.error(e); process.exit(1); }});
     """
-    proc = subprocess.run([node_bin, "-e", harness], capture_output=True, text=True, timeout=15, check=False)
+    proc = subprocess.run(
+        [node_bin, "-e", harness],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=15,
+        check=False,
+    )
     assert proc.returncode == 0, f"node failed: {proc.stderr}"
     res = json.loads(proc.stdout)
     assert res["p1"]["ok"] is True and res["p1"]["status"] == 200 and res["p1"]["bytes"] == 8
