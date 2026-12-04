@@ -1,19 +1,19 @@
 {
   "version": 1,
   "ceilings": {
-    "compare-mcp": 3420,
-    "decision-mcp": 3680,
-    "marketplace-mcp": 22500
+    "compare-mcp": 4020,
+    "decision-mcp": 4300,
+    "marketplace-mcp": 22900
   },
   "profiles": {
     "compare-mcp": {
       "script": "compare-mcp",
-      "tool_count": 8,
-      "wire_tokens": 3331,
-      "model_tokens": 2588,
+      "tool_count": 9,
+      "wire_tokens": 3862,
+      "model_tokens": 3039,
       "instructions_tokens": 36,
-      "latency_ms": 4297.0,
-      "schema_sha256": "527fa71875ade9132489f7cf23f8205255ef521b126f572811a2fe479131e81d",
+      "latency_ms": 4078.0,
+      "schema_sha256": "beb161ec546ef5294bcecd10a6cef6ed13dcfdb7153ca116291144da454072ee",
       "tools": [
         {
           "name": "compare_basket",
@@ -54,17 +54,22 @@
           "name": "compare_verify_offer",
           "tokens": 499,
           "model_tokens": 449
+        },
+        {
+          "name": "compare_watchlist",
+          "tokens": 531,
+          "model_tokens": 451
         }
       ]
     },
     "decision-mcp": {
       "script": "decision-mcp",
-      "tool_count": 9,
-      "wire_tokens": 3592,
-      "model_tokens": 2795,
+      "tool_count": 10,
+      "wire_tokens": 4123,
+      "model_tokens": 3246,
       "instructions_tokens": 36,
-      "latency_ms": 4562.0,
-      "schema_sha256": "b6af30a599f3f0ecb476f655ed42521a9ec4e150fd4fe6cd105ed8ed8b5b9164",
+      "latency_ms": 3437.0,
+      "schema_sha256": "4dfa49ff6876865671f42c204f87552ce59f95c551fc605832f32835e098c4fb",
       "tools": [
         {
           "name": "compare_basket",
@@ -105,6 +110,11 @@
           "name": "compare_verify_offer",
           "tokens": 499,
           "model_tokens": 449
+        },
+        {
+          "name": "compare_watchlist",
+          "tokens": 531,
+          "model_tokens": 451
         },
         {
           "name": "decision_inspect",
@@ -115,12 +125,12 @@
     },
     "marketplace-mcp": {
       "script": "marketplace-mcp",
-      "tool_count": 63,
-      "wire_tokens": 21886,
-      "model_tokens": 15961,
+      "tool_count": 64,
+      "wire_tokens": 22417,
+      "model_tokens": 16412,
       "instructions_tokens": 134,
-      "latency_ms": 4453.0,
-      "schema_sha256": "659507a7c58e892275c6720b60c24d853b36808c22870cca9341cdc55ec18ef0",
+      "latency_ms": 3422.0,
+      "schema_sha256": "f3b2a0fdbce3c7eca7697e7b7019d5d9d1e5ba44803f56f52987d12426e8ab0e",
       "tools": [
         {
           "name": "aliexpress_card",
@@ -216,6 +226,11 @@
           "name": "compare_verify_offer",
           "tokens": 499,
           "model_tokens": 449
+        },
+        {
+          "name": "compare_watchlist",
+          "tokens": 531,
+          "model_tokens": 451
         },
         {
           "name": "compday_card",

@@ -1,33 +1,9 @@
-"""Cross-marketplace price comparison.
+"""Cross-marketplace price comparison MCP server.
 
-The other connectors each answer "what does this cost on X". This one answers the
-question people actually ask — "where is this cheapest right now" — by querying
-every selected installed marketplace concurrently and normalising the answers
-into one ranked list.
-
-Three design decisions worth stating, because they are what make the output
-trustworthy:
-
-**Partial results beat no results.** Russian marketplaces fail independently and
-often: Ozon rejects datacenter IPs, Yandex occasionally answers 302, Detsky Mir
-emits sporadic 502s. One source failing must never sink the comparison, so every
-source is queried in parallel and its outcome reported per-source. A caller can
-always see which marketplaces answered and which did not.
-
-**Conditional prices are never silently compared against everyday prices.**
-Yandex Market leads with a Yandex Pay (earlier Plus) price below the everyday one.
-Ranking that against a Wildberries price would fabricate a bargain. Comparison
-uses everyday prices; conditional prices ride along in a separate field.
-
-**Sources are optional at import time.** Ozon pulls in curl_cffi and Playwright,
-which many users do not want. Each connector is imported defensively, and the
-comparison runs with whatever is present.
-
-**The decision lives in its own module.** This file queries the marketplaces and
-hands the gathered results to :mod:`compare_connector.decide`, where the
-ranking, the warnings and the winners are pure functions over those results.
-
-NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
+Queries every selected installed marketplace concurrently (partial results beat
+no results), ranks everyday RUB prices without mixing conditional/foreign
+prices (decision logic lives in :mod:`compare_connector.decide`), and imports
+source connectors defensively. NEVER write to stdout in a stdio MCP server.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Compare marketplace offers, multi-item baskets and verify shortlisted source-native cards (R-COMPARE-FOREIGN-DETAIL).
@@ -77,6 +53,7 @@ from mcp_core import resilience as R
 from mcp_core.errors import BadRequestError, ConnectorError, ErrorCode, NotFoundError, raise_tool_error
 from mcp_core.fx_cbr import resolve_eur_rub_rate as resolve_eur_rub_rate_with_cbr
 from mcp_core.logging import log_event
+from mcp_core.mcp_prompts import register_prompts
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.price_history import (
     PriceHistoryResponse,
@@ -146,6 +123,7 @@ from compare_connector.adapters import (  # noqa: F401
 )
 from compare_connector.adapters import _SEARCH_IMPLS as _DEFAULT_SEARCH_IMPLS
 from compare_connector.basket import BasketResponse, run_compare_basket, validate_basket_items
+from compare_connector.code_lookup import detect_product_code
 from compare_connector.customs import resolve_eur_rub_rate
 from compare_connector.decide import (  # noqa: F401
     ResponseOptions,
@@ -166,8 +144,15 @@ from compare_connector.decide import (  # noqa: F401
     pick_card_candidate,
 )
 from compare_connector.identity import ProductIdentity, identity_from_mapping, match_product_identity
+from compare_connector.intel_hooks import (  # noqa: F401
+    WatchlistResponse,
+    enrich_compare_response,
+    render_compare_export,
+    run_watchlist_action,
+)
 from compare_connector.isolation import gather_sources, parse_optional_timeout, run_isolated_source
 from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
+from compare_connector.query_norm import analyze_query
 from compare_connector.review_signals import ReviewSignalsReport, analyze_review_signals
 from compare_connector.source_error import _source_error  # noqa: F401
 from compare_connector.url_compare import UrlCompareResponse
@@ -384,6 +369,9 @@ async def _compare_prices_core(
     text = (query or "").strip()
     if len(text) < 2:
         raise_tool_error(BadRequestError("query must be at least 2 characters"))
+    query_analysis = analyze_query(text)
+    search_text = query_analysis.normalized or text
+    detected_code = detect_product_code(search_text)
     if sort_by not in ("price", "unit_price"):
         raise_tool_error(BadRequestError("sort_by must be 'price' or 'unit_price'"))
     fx = await resolve_eur_rub_rate_with_cbr(eur_rub_rate, env_raw=os.environ.get("COMPARE_EUR_RUB_RATE"))
@@ -393,12 +381,14 @@ async def _compare_prices_core(
     as_of = _CUSTOMS_AS_OF.get() or _today_utc()
     chosen = selected()
     active, missing = _resolve_compare_sources(sources, chosen)
-    log_event("compare_prices.start", query=text, sources=active, limit=per_source_limit, in_stock_only=in_stock_only)
+    log_event(
+        "compare_prices.start", query=search_text, sources=active, limit=per_source_limit, in_stock_only=in_stock_only
+    )
     stock_token, rate_token = _IN_STOCK_ONLY.set(in_stock_only), _EUR_RUB_RATE.set(rate)
     try:
         results = await gather_sources(
             active,
-            lambda name: _run_source(name, text, per_source_limit),
+            lambda name: _run_source(name, search_text, per_source_limit),
             overall_timeout_s=OVERALL_TIMEOUT_S,
         )
     finally:
@@ -415,7 +405,10 @@ async def _compare_prices_core(
         sort_by=sort_by,
         fit_answer=fit_answer,
     )
-    response = build_response(text, results, options)
+    response = build_response(search_text, results, options)
+    response = enrich_compare_response(
+        response, query_analysis, detected_code, in_stock_only=in_stock_only, fit_answer=fit_answer
+    )
     observed_by_source = {so.source: so.observed_at for so in response.source_outcomes}
     try_record_observations(
         [
@@ -731,6 +724,66 @@ def compare_review_signals(
     Full field list and error codes: `guide://compare/compare_review_signals`.
     """
     return analyze_review_signals(reviews)
+
+
+@mcp.tool(
+    name="compare_watchlist",
+    annotations=ToolAnnotations(
+        title="Manage Local Price Watchlist",
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=False,
+        open_world_hint=False,
+    ),
+)
+def compare_watchlist(
+    action: Annotated[
+        Literal["list", "add", "remove", "evaluate"],
+        Field(default="list", description="Action: list/add/remove/evaluate."),
+    ] = "list",
+    query: Annotated[str | None, Field(default=None, max_length=200, description="Product query.")] = None,
+    target_price_rub: Annotated[
+        float | None, Field(default=None, gt=0, allow_inf_nan=False, description="Target RUB price.")
+    ] = None,
+    sources: Annotated[list[str] | None, Field(default=None, description="Optional source list.")] = None,
+    sort_by: Annotated[Literal["price", "unit_price"], Field(default="price", description="Sort basis.")] = "price",
+    product_link: Annotated[
+        str | None, Field(default=None, max_length=1000, description="Public HTTPS ref link.")
+    ] = None,
+    note: Annotated[str, Field(default="", max_length=300, description="Optional note.")] = "",
+    watch_id: Annotated[int | None, Field(default=None, ge=1, description="Watch id.")] = None,
+    current_best_rub: Annotated[
+        float | None, Field(default=None, gt=0, allow_inf_nan=False, description="Current best RUB.")
+    ] = None,
+    current_source: Annotated[str, Field(default="", max_length=60, description="Current source.")] = "",
+    current_title: Annotated[str, Field(default="", max_length=300, description="Current title.")] = "",
+    current_link: Annotated[str, Field(default="", max_length=1000, description="Current HTTPS link.")] = "",
+    historical_min_rub: Annotated[
+        float | None, Field(default=None, gt=0, allow_inf_nan=False, description="Historical min RUB.")
+    ] = None,
+) -> WatchlistResponse:
+    """Manage opt-in local SQLite price-drop watches (list/add/remove/evaluate; zero writes when unset).
+
+    Full field list and error codes: `guide://compare/compare_watchlist`.
+    """
+    try:
+        return run_watchlist_action(
+            action,
+            query=query,
+            target_price_rub=target_price_rub,
+            sources=sources,
+            sort_by=sort_by,
+            product_link=product_link,
+            note=note,
+            watch_id=watch_id,
+            current_best_rub=current_best_rub,
+            current_source=current_source,
+            current_title=current_title,
+            current_link=current_link,
+            historical_min_rub=historical_min_rub,
+        )
+    except ConnectorError as exc:
+        raise_tool_error(exc)
 
 
 async def _call_card_tool(name: str, product_id_or_url: str, *, include_reviews: bool = False) -> tuple[Any, str]:
@@ -1121,6 +1174,7 @@ apply_compact_output_schemas(mcp)
 # (guide://<source>/<tool>) and the error taxonomy as marketplace://errors, so
 # the agent pays for them when it reads them instead of on every request.
 register_reference_resources(mcp)
+register_prompts(mcp)
 
 
 if __name__ == "__main__":

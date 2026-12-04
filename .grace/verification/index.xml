@@ -548,6 +548,35 @@
     <test file="packages/mcp-core/tests/test_chrome_cdp_start.py" name="test_the_connector_autostart_reports_the_same_reason" requirements="R-CLI-BROWSER-START.unbound-reason" title="The autostart shares the reason, so a remembered failure says what Chrome did too." />
     <test file="packages/mcp-core/tests/test_chrome_cdp_start.py" name="test_visible_launch_has_no_off_screen_arguments" requirements="R-CLI-BROWSER-START" />
   </requirement>
+  <requirement id="R-CLI-CLIENT-CONFIG" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_cli_config_renders_valid_json" requirements="R-CLI-CLIENT-CONFIG.schemas" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_aliases_runners_profiles_and_to_dict_supported" requirements="R-CLI-CLIENT-CONFIG.schemas" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_category_preset_normalizes_hyphens_and_accepts_books" requirements="R-CLI-CLIENT-CONFIG.schemas" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_claude_code_renders_cli_add_command" requirements="R-CLI-CLIENT-CONFIG.schemas" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_client_config_module_has_zero_os_environ_access" requirements="R-CLI-CLIENT-CONFIG.no-live-secrets" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_codex_renders_valid_toml_with_env_and_http" requirements="R-CLI-CLIENT-CONFIG.schemas" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_docker_http_binds_container_all_interfaces_with_loopback_publish_and_tenant" requirements="R-CLI-CLIENT-CONFIG.schemas" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_http_client_renders_serve_cors_and_bearer_placeholders" requirements="R-CLI-CLIENT-CONFIG.schemas" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_http_launch_args_validate_against_runtime_cli_for_all_profiles" requirements="R-CLI-CLIENT-CONFIG.schemas" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_mcp_servers_json_clients_valid_schema" requirements="R-CLI-CLIENT-CONFIG.schemas" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_never_reads_or_leaks_live_secrets_from_os_environ" requirements="R-CLI-CLIENT-CONFIG.no-live-secrets" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_rejects_invalid_inputs_loudly" requirements="R-CLI-CLIENT-CONFIG.validation" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_supported_clients_exact_catalog" requirements="R-CLI-CLIENT-CONFIG.schemas" />
+    <test file="packages/mcp-core/tests/test_client_config.py" name="test_vscode_uses_servers_schema_and_stdio_or_http_type" requirements="R-CLI-CLIENT-CONFIG.schemas" />
+  </requirement>
+  <requirement id="R-CLI-DOCTOR" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_cli_doctor_local_json_returns_dynamic_inventory" requirements="R-CLI-DOCTOR.inventory,R-CLI-DOCTOR.no-secrets-no-stdout" />
+    <test file="packages/mcp-core/tests/test_doctor.py" name="test_cdp_explicit_port_and_held_conflict_and_probe_exception" requirements="R-CLI-DOCTOR.cdp-safe" />
+    <test file="packages/mcp-core/tests/test_doctor.py" name="test_cdp_reuses_persisted_ready_port_from_cdp_port_json" requirements="R-CLI-DOCTOR.cdp-safe" />
+    <test file="packages/mcp-core/tests/test_doctor.py" name="test_cdp_unreachable_when_chrome_closed_never_crashes" requirements="R-CLI-DOCTOR.cdp-safe" />
+    <test file="packages/mcp-core/tests/test_doctor.py" name="test_doctor_module_has_no_print_or_stdout_writes" requirements="R-CLI-DOCTOR.no-secrets-no-stdout" />
+    <test file="packages/mcp-core/tests/test_doctor.py" name="test_feature_flags_boolean_only_and_zero_secret_or_path_leakage" requirements="R-CLI-DOCTOR.no-secrets-no-stdout" />
+    <test file="packages/mcp-core/tests/test_doctor.py" name="test_inventory_dynamically_tracks_added_sources_and_categories" requirements="R-CLI-DOCTOR.inventory" />
+    <test file="packages/mcp-core/tests/test_doctor.py" name="test_inventory_reads_sources_registry_dynamically" requirements="R-CLI-DOCTOR.inventory" />
+    <test file="packages/mcp-core/tests/test_doctor.py" name="test_live_probe_and_browser_version_scrub_env_secrets_and_control_chars" requirements="R-CLI-DOCTOR.no-secrets-no-stdout" />
+    <test file="packages/mcp-core/tests/test_doctor.py" name="test_live_probe_handles_cyclic_and_deeply_nested_structures_safely" requirements="R-CLI-DOCTOR.no-secrets-no-stdout" />
+    <test file="packages/mcp-core/tests/test_doctor.py" name="test_price_history_zero_override_and_partial_official_api_flags" requirements="R-CLI-DOCTOR.no-secrets-no-stdout" />
+  </requirement>
   <requirement id="R-CLI-HELP" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_cli.py" name="test_an_unknown_verb_prints_the_usage_and_exits_two" requirements="R-CLI-HELP" />
     <test file="packages/marketplace-connector/tests/test_cli.py" name="test_help_prints_a_short_usage_screen" requirements="R-CLI-HELP" />
@@ -648,6 +677,18 @@
   <requirement id="R-COMPARE-BUNDLE-NOUN-PHRASES" kind="requirement" state="tested" gaps="G-COMPARE-BUNDLE-NOUN-PHRASES-LIVE">
     <test file="packages/compare-connector/tests/test_bundle_noun_phrases.py" name="test_compare_mcp_bundle_noun_phrases" requirements="R-COMPARE-BUNDLE-NOUN-PHRASES" title="R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-RELEVANCE-BOUNDARIES." />
   </requirement>
+  <requirement id="R-COMPARE-CODE-LOOKUP" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_code_lookup.py" name="test_adversarial_redos_and_chaos_inputs" requirements="R-COMPARE-CODE-LOOKUP.detect,R-COMPARE-CODE-LOOKUP.extract" title="5000+ char adversarial inputs with zero-width/bidi chars complete under 50ms without crashes." />
+    <test file="packages/compare-connector/tests/test_code_lookup.py" name="test_check_digit_validators_valid_and_invalid" requirements="R-COMPARE-CODE-LOOKUP.check-digits" title="Real mathematical check digits accept valid codes and reject tampered, all-zero, float and bool values." />
+    <test file="packages/compare-connector/tests/test_code_lookup.py" name="test_classify_code_matches_exact_mismatch_unverified" requirements="R-COMPARE-CODE-LOOKUP.classify" title="Tag exact (including ISBN-10 &lt;-&gt; ISBN-13), mismatch (conflicting same kind) and unverified offers." />
+    <test file="packages/compare-connector/tests/test_code_lookup.py" name="test_classify_mpn_revisions_and_unverified_only_warning" requirements="R-COMPARE-CODE-LOOKUP.classify" title="MPN revision conflict emits mismatch; all-unverified results warn about title-only fuzzy matches." />
+    <test file="packages/compare-connector/tests/test_code_lookup.py" name="test_detect_product_code_positive" requirements="R-COMPARE-CODE-LOOKUP.detect" title="Detect barcodes and vendor MPNs accurately with canonical normalization." />
+    <test file="packages/compare-connector/tests/test_code_lookup.py" name="test_detect_product_code_rejects_false_positives" requirements="R-COMPARE-CODE-LOOKUP.detect" title="Ordinary Russian queries, dates, prices, weights, capacities, consumer tiers and invalid barcodes yield None." />
+    <test file="packages/compare-connector/tests/test_code_lookup.py" name="test_extract_offer_codes_from_fields_and_title" requirements="R-COMPARE-CODE-LOOKUP.extract" title="Extract normalized codes from MarketOffer, dict and extra_fields without fabricating invalid ones." />
+    <test file="packages/compare-connector/tests/test_code_lookup.py" name="test_isbn10_to_isbn13_conversion" requirements="R-COMPARE-CODE-LOOKUP.check-digits" title="Valid ISBN-10 (including trailing X) converts to valid 978-prefixed ISBN-13; invalid input returns None." />
+    <test file="packages/compare-connector/tests/test_code_lookup.py" name="test_rejects_spec_ratios_camelcase_and_space_glued_specs" requirements="R-COMPARE-CODE-LOOKUP.classify,R-COMPARE-CODE-LOOKUP.detect,R-COMPARE-CODE-LOOKUP.extract" title="RAM/storage ratios, memory specs, CamelCase names and 4300+ digit ints never pass as MPNs/barcodes." />
+    <test file="packages/compare-connector/tests/test_code_lookup.py" name="test_upca_ean13_cross_match_and_marketplace_numeric_id_guard" requirements="R-COMPARE-CODE-LOOKUP.classify,R-COMPARE-CODE-LOOKUP.extract" title="UPC-A matches 0-prefixed EAN-13; bare 8/10-digit marketplace product_ids do not fabricate barcodes." />
+  </requirement>
   <requirement id="R-COMPARE-COMPARABLE-OUTLIER" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_a_cheap_true_match_or_a_thin_set_is_kept" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_compare_prices_names_the_skipped_outlier_which_stays_cheapest" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
@@ -686,6 +727,14 @@
     <test file="packages/compare-connector/tests/test_ozon_card_read.py" name="test_the_card_read_goes_to_the_cheapest_tile_that_could_be_the_product" requirements="R-COMPARE-CONDITIONAL-PRICE,R-COMPARE-CONDITIONAL-PRICE.ozon-card" />
     <test file="packages/ozon-connector/tests/test_search_parser_live.py" name="test_only_a_card_price_tile_is_marked_as_a_card_price" requirements="R-COMPARE-CONDITIONAL-PRICE.adapters" title="R-COMPARE-CONDITIONAL-PRICE.adapters: the card price is named, other styles are not." />
   </requirement>
+  <requirement id="R-COMPARE-CONDITIONAL-SUMMARY" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_conditional_summary.py" name="test_customs_duty_and_aggregator_min_never_fabricated_as_discounts" requirements="R-COMPARE-CONDITIONAL-SUMMARY.safety,R-COMPARE-CONDITIONAL-SUMMARY.summary" title="Customs duty pre-duty checkout prices, aggregator_min, foreign and unknown kinds never fabricate discounts." />
+    <test file="packages/compare-connector/tests/test_conditional_summary.py" name="test_price_native_below_price_rub_without_explicit_kind" requirements="R-COMPARE-CONDITIONAL-SUMMARY.summary" title="Detect conditional saving when price_native &lt; price_rub even if price_kind is unset or regular." />
+    <test file="packages/compare-connector/tests/test_conditional_summary.py" name="test_safety_filters_oos_fx_nan_inf_bool_and_none" requirements="R-COMPARE-CONDITIONAL-SUMMARY.safety" title="Exclude OOS, foreign currencies (CNY/USD), NaN, +/-inf, &lt;=0, None and bool without crashing." />
+    <test file="packages/compare-connector/tests/test_conditional_summary.py" name="test_savings_strictly_positive_and_no_everyday_baseline" requirements="R-COMPARE-CONDITIONAL-SUMMARY.summary" title="Conditional offers &gt;= everyday price yield no savings; conditional-only lists never fabricate savings." />
+    <test file="packages/compare-connector/tests/test_conditional_summary.py" name="test_strictly_complementary_no_mutation" requirements="R-COMPARE-CONDITIONAL-SUMMARY.no-rank-mutation" title="summarize_conditional_savings never alters input list ordering or offer price_rub fields." />
+    <test file="packages/compare-connector/tests/test_conditional_summary.py" name="test_summarize_conditional_savings_all_kinds" requirements="R-COMPARE-CONDITIONAL-SUMMARY.summary" title="Find cheapest conditional offer across wallet/card/club/wholesale/bonus/subscription with exact positive savings." />
+  </requirement>
   <requirement id="R-COMPARE-DEEP-TRAPS" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_4x_hyphen_storage_ranges_and_slash_ram_rom_mismatches_never_win_cheapest_comparable" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.lists-and-tokens" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_aliexpress_ram_rom_and_range_size_lists_are_detected" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.lists-and-tokens" />
@@ -704,6 +753,16 @@
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_ozon_single_card_read_skips_mismatched_model_size_list_and_invalid_prices" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.ozon-candidate" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_purpose_for_clause_in_query_does_not_disable_accessory_for_model_guard" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.lists-and-tokens" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_verify_offer_fast_fails_cny_expected_price_and_tmall_offers" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.price-and-verify-guards" />
+  </requirement>
+  <requirement id="R-COMPARE-EXPORT" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_export.py" name="test_basket_exporters_format_items_totals_unit_prices_and_none_safely" requirements="R-COMPARE-EXPORT.basket-formats" />
+    <test file="packages/compare-connector/tests/test_export.py" name="test_compare_exporters_accept_pydantic_and_dict_and_never_render_none_as_zero" requirements="R-COMPARE-EXPORT.compare-formats" />
+    <test file="packages/compare-connector/tests/test_export.py" name="test_csv_formula_injection_neutralized_for_all_dangerous_prefixes" requirements="R-COMPARE-EXPORT.security-escaping" />
+    <test file="packages/compare-connector/tests/test_export.py" name="test_export_module_is_100_percent_pure" requirements="R-COMPARE-EXPORT.security-escaping" />
+    <test file="packages/compare-connector/tests/test_export.py" name="test_markdown_escaping_neutralizes_pipes_newlines_html_bidi_and_unsafe_urls" requirements="R-COMPARE-EXPORT.security-escaping" />
+    <test file="packages/compare-connector/tests/test_export.py" name="test_non_finite_bool_zero_prices_render_em_dash_while_zero_duty_is_preserved" requirements="R-COMPARE-EXPORT.compare-formats" />
+    <test file="packages/compare-connector/tests/test_export.py" name="test_overflow_int_prices_never_crash_and_zero_spread_or_savings_stay_distinguishable" requirements="R-COMPARE-EXPORT.compare-formats" />
+    <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_cli_compare_from_json_exports_all_formats" requirements="R-COMPARE-EXPORT.compare-formats,R-COMPARE-EXPORT.security-escaping" />
   </requirement>
   <requirement id="R-COMPARE-FOREIGN-DETAIL" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_server.py" name="test_foreign_source_detail_counts_native_prices_without_changing_ranking" requirements="R-COMPARE-FOREIGN-DETAIL" title="R-COMPARE-FOREIGN-DETAIL: 20 CNY prices are visible, never ranked as RUB." />
@@ -784,6 +843,13 @@
     <test file="packages/compare-connector/tests/test_price_context.py" name="test_receipt_time_and_failed_source_context" requirements="R-COMPARE-PRICE-CONTEXT" />
     <test file="packages/compare-connector/tests/test_price_context.py" name="test_timeout_has_no_observation_context" requirements="R-COMPARE-PRICE-CONTEXT" />
     <test file="packages/compare-connector/tests/test_price_context.py" name="test_unknown_fixture_regions_stay_empty" requirements="R-COMPARE-PRICE-CONTEXT" />
+  </requirement>
+  <requirement id="R-COMPARE-QUERY-NORM" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_query_norm.py" name="test_adversarial_10kb_and_bidi_zero_width" requirements="R-COMPARE-QUERY-NORM.adversarial" title="10KB adversarial payloads and zero-width/bidi injection run in &lt;50ms without corruption." />
+    <test file="packages/compare-connector/tests/test_query_norm.py" name="test_analyze_query_brand_translit_and_preposition_guard" requirements="R-COMPARE-QUERY-NORM.analyze" title="Top brands suggest Latin alternates while Russian prepositions like 'про' are never mistranslated." />
+    <test file="packages/compare-connector/tests/test_query_norm.py" name="test_fix_mixed_script_preserves_genuine_russian_words" requirements="R-COMPARE-QUERY-NORM.mixed-script" title="Genuine Russian words and phrases are never corrupted into Latin." />
+    <test file="packages/compare-connector/tests/test_query_norm.py" name="test_fix_mixed_script_repairs_tech_and_homoglyphs" requirements="R-COMPARE-QUERY-NORM.mixed-script" title="Accidental homoglyphs and unambiguous tech acronyms are repaired deterministically." />
+    <test file="packages/compare-connector/tests/test_query_norm.py" name="test_normalize_decimal_units_detects_comma_dot_and_spacing" requirements="R-COMPARE-QUERY-NORM.decimal-units" title="Detect Russian comma/dot decimals and glued units while ignoring dates, versions and lists." />
   </requirement>
   <requirement id="R-COMPARE-RELEVANCE-BOUNDARIES" kind="requirement" state="tested" gaps="G-COMPARE-BUNDLE-NOUN-PHRASES-LIVE,G-COMPARE-RELEVANCE-GATES">
     <test file="packages/compare-connector/tests/test_bundle_noun_phrases.py" name="test_compare_mcp_bundle_noun_phrases" requirements="R-COMPARE-RELEVANCE-BOUNDARIES" title="R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-RELEVANCE-BOUNDARIES." />
@@ -1347,6 +1413,14 @@
     <test file="packages/marketplace-connector/tests/conformance/test_schema_descriptions.py" name="test_every_marketplace_discount_field_states_its_provenance" requirements="R-MARKETPLACE-PRICE-WORDING.shared" title="R-MARKETPLACE-PRICE-WORDING: every source's shown discounts are not verified history." />
   </requirement>
   <requirement id="R-MARKETPLACES" kind="requirement" state="gap" gaps="G-MARKETPLACES-UNTESTED" />
+  <requirement id="R-MCP-PROMPTS" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_all_profiles_advertise_exact_six_unique_prompts" requirements="R-MCP-PROMPTS.fastmcp-register" />
+    <test file="packages/mcp-core/tests/test_mcp_prompts.py" name="test_all_prompts_strip_control_chars_and_enforce_untrusted_data_boundary" requirements="R-MCP-PROMPTS.safety-boundaries" />
+    <test file="packages/mcp-core/tests/test_mcp_prompts.py" name="test_mcp_prompts_module_is_100_percent_pure" requirements="R-MCP-PROMPTS.safety-boundaries" />
+    <test file="packages/mcp-core/tests/test_mcp_prompts.py" name="test_pharmacy_prompt_explicitly_forbids_medical_advice" requirements="R-MCP-PROMPTS.safety-boundaries" />
+    <test file="packages/mcp-core/tests/test_mcp_prompts.py" name="test_prompt_specs_exact_six_and_pure_rendering" requirements="R-MCP-PROMPTS.catalog" />
+    <test file="packages/mcp-core/tests/test_mcp_prompts.py" name="test_register_prompts_end_to_end_on_fastmcp_server_and_client" requirements="R-MCP-PROMPTS.fastmcp-register" />
+  </requirement>
   <requirement id="R-MCPB-BUNDLE" kind="requirement" state="tested">
     <test file="scripts/test_build_mcpb.py" name="test_the_bundle_pins_the_published_package_at_this_version" requirements="R-MCPB-BUNDLE" />
     <test file="scripts/test_build_mcpb.py" name="test_the_entry_point_starts_the_compare_profile_server" requirements="R-MCPB-BUNDLE" />
@@ -1763,6 +1837,18 @@
     <test file="packages/mcp-core/tests/test_price_history.py" name="TestSqliteStorageRetentionAndSafety::test_corrupted_sqlite_file_returns_clean_redacted_warning_instead_of_crashing" requirements="R-PRICE-HISTORY.opt-in-storage" />
     <test file="packages/mcp-core/tests/test_price_history.py" name="TestSqliteStorageRetentionAndSafety::test_parameterized_sql_zero_pii_and_round_trip" requirements="R-PRICE-HISTORY.opt-in-storage" />
     <test file="packages/mcp-core/tests/test_price_history.py" name="TestSqliteStorageRetentionAndSafety::test_same_second_fractional_timestamps_sort_chronologically_in_sqlite" requirements="R-PRICE-HISTORY.opt-in-storage" />
+  </requirement>
+  <requirement id="R-PRICE-WATCHLIST" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_cli_watchlist_opt_in_and_crud" requirements="R-PRICE-WATCHLIST.crud-and-coexist,R-PRICE-WATCHLIST.opt-in" />
+    <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_compare_watchlist_tool_list_crud_and_evaluate" requirements="R-PRICE-WATCHLIST.crud-and-coexist,R-PRICE-WATCHLIST.evaluate,R-PRICE-WATCHLIST.opt-in" />
+    <test file="packages/mcp-core/tests/test_watchlist.py" name="test_corrupt_db_redacts_os_paths_and_never_crashes" requirements="R-PRICE-WATCHLIST.corrupt-safe" title="Corrupt SQLite files return structured warnings stripping OS paths and secret material." />
+    <test file="packages/mcp-core/tests/test_watchlist.py" name="test_crud_wal_coexistence_and_microsecond_iso" requirements="R-PRICE-WATCHLIST.crud-and-coexist" title="price_watchlist coexists cleanly with price_observations in WAL mode using microsecond UTC timestamps." />
+    <test file="packages/mcp-core/tests/test_watchlist.py" name="test_env_var_opt_in_enables_db" requirements="R-PRICE-WATCHLIST.opt-in" title="Setting MARKETPLACE_PRICE_HISTORY_DB or MCP_PRICE_HISTORY_DB enables persistence when db_path=None." />
+    <test file="packages/mcp-core/tests/test_watchlist.py" name="test_evaluate_watch_alerts_and_edge_cases" requirements="R-PRICE-WATCHLIST.evaluate" title="evaluate_watch computes triggered, reasons, delta_to_target_rub and drop_from_history_pct accurately." />
+    <test file="packages/mcp-core/tests/test_watchlist.py" name="test_opt_in_zero_disk_writes_by_default" requirements="R-PRICE-WATCHLIST.opt-in" title="Unset db_path and MARKETPLACE_PRICE_HISTORY_DB perform zero disk writes; nonexistent DB reads create nothing." />
+    <test file="packages/mcp-core/tests/test_watchlist.py" name="test_strict_validation_rejects_bad_sources_query_sort_and_watch_id" requirements="R-PRICE-WATCHLIST.validation" title="Unknown sources, bare string sources, invalid sort_by, blank queries and bad watch_id raise ValueError." />
+    <test file="packages/mcp-core/tests/test_watchlist.py" name="test_strict_validation_rejects_bad_target_prices" requirements="R-PRICE-WATCHLIST.validation" title="Negative, zero, NaN, inf, bool, overflow and non-numeric target prices raise ValueError before touching disk." />
+    <test file="packages/mcp-core/tests/test_watchlist.py" name="test_strict_validation_rejects_invalid_urls" requirements="R-PRICE-WATCHLIST.validation" title="Non-HTTP(S), credentialed, loopback/octal/internal, non-default port, trailing-dot and invisible URLs fail." />
   </requirement>
   <requirement id="R-PRICERU-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/priceru-connector/tests/test_parser.py" name="test_parse_search_distinguishes_model_range_from_single_shop_offer" requirements="R-PRICERU-CONNECTOR,R-PRICERU-CONNECTOR.aggregator-truth" />

@@ -1006,6 +1006,151 @@
       "type": "object"
     }
   },
+  "compare_watchlist": {
+    "output": {
+      "properties": {
+        "action": {},
+        "alert": {},
+        "enabled": {},
+        "ok": {},
+        "removed": {},
+        "warning": {},
+        "watch": {},
+        "watches": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "default": "list",
+          "enum": [
+            "list",
+            "add",
+            "remove",
+            "evaluate"
+          ],
+          "type": "string"
+        },
+        "current_best_rub": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "current_link": {
+          "default": "",
+          "maxLength": 1000,
+          "type": "string"
+        },
+        "current_source": {
+          "default": "",
+          "maxLength": 60,
+          "type": "string"
+        },
+        "current_title": {
+          "default": "",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "historical_min_rub": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "note": {
+          "default": "",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "product_link": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sort_by": {
+          "default": "price",
+          "enum": [
+            "price",
+            "unit_price"
+          ],
+          "type": "string"
+        },
+        "sources": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "target_price_rub": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "watch_id": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "type": "object"
+    }
+  },
   "compday_card": {
     "output": {
       "properties": {

@@ -60,6 +60,7 @@ async def test_registered_tools_are_stable():
         "compare_from_url",
         "compare_price_history",
         "compare_review_signals",
+        "compare_watchlist",
         "compare_sources",
         "compare_verify_offer",
         "compare_browser_snapshot",

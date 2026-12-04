@@ -274,5 +274,19 @@ and negation-guarded recurring defect counts (7 topics). Exposes raw counts/rati
 ## Error Format
 
 Validation error if `reviews` exceeds 1000 items or has invalid schema.""",
+    "compare_watchlist": """## Return Format
+
+WatchlistResponse; serialized fields are generated below.
+Opt-in local SQLite price-drop watchlist (`price_watchlist` table, coexisting with
+`price_observations` in WAL mode). Performs ZERO disk writes unless
+`MCP_PRICE_HISTORY_DB` or `MARKETPLACE_PRICE_HISTORY_DB` is set; 100% read-only toward marketplaces.
+`action='evaluate'` returns `alert` (`triggered`, `reasons`, `delta_to_target_rub`,
+`drop_from_history_pct`) without mutating everyday `compare_prices` ranking.
+
+## Error Format
+
+ToolError: BadRequestError on missing required arguments, non-positive/NaN/inf/bool target prices,
+unknown marketplace sources, invalid `sort_by`, unknown `watch_id`, or non-public/credentialed/IP links.
+Corrupt or unreadable SQLite files never crash and return a redacted `warning` with OS paths stripped.""",
 }
 # END_BLOCK_GUIDES_EXTRA

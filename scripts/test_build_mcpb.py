@@ -157,6 +157,7 @@ def test_the_unpacked_bundle_declares_non_package_uv_and_starts_cleanly_offline(
         "compare_from_url",
         "compare_price_history",
         "compare_review_signals",
+        "compare_watchlist",
         "compare_verify_offer",
         "compare_sources",
         "compare_browser_snapshot",

@@ -152,8 +152,8 @@ def test_feature_flags_boolean_only_and_zero_secret_or_path_leakage(tmp_path: Pa
         "AVITO_CLIENT_SECRET": "SUPER_SECRET_AVITO_SEC_666777",
         "COMPARE_AUTO_CBR_FX": "1",
         "MCP_PRICE_HISTORY": "1",
-        "MCP_PRICE_HISTORY_DB": r"C:\Users\secret_owner\private\prices.sqlite3",
-        "CHROME_SCRAPING_PROFILE": r"C:\Users\secret_owner\AppData\Local\Chrome-Scraping",
+        "MCP_PRICE_HISTORY_DB": "/var/private/secret_owner/prices.sqlite3",
+        "CHROME_SCRAPING_PROFILE": "/var/private/secret_owner/Chrome-Scraping",
         "MCP_HTTP_CORS": "true",
         "MCP_HTTP_AUTH_TOKEN": "SUPER_SECRET_BEARER_888999",
     }

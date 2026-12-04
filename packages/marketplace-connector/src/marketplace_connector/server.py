@@ -56,6 +56,7 @@ from typing import Any
 from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core.logging import log_event
+from mcp_core.mcp_prompts import register_prompts
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.redact import redact_error_text
 from mcp_core.resources import mount_child, register_reference_resources
@@ -400,3 +401,5 @@ apply_compact_output_schemas(mcp)
 # (guide://<source>/<tool>) and the error taxonomy as marketplace://errors, so
 # the agent pays for them when it reads them instead of on every request.
 register_reference_resources(mcp)
+if "compare" not in _MOUNTED:
+    register_prompts(mcp)

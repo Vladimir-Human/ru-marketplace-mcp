@@ -16,20 +16,20 @@ a Cyrillic character as 1/3 token and any other character as 1/4.
 
 | Profile | Console script | Tools | `tools/list` bytes | Tokens (≈) |
 | --- | --- | ---: | ---: | ---: |
-| compare | `compare-mcp` | 8 | 13385 | ≈3.3k |
-| decision | `decision-mcp` | 9 | 14431 | ≈3.6k |
-| full | `marketplace-mcp` | 63 | 88144 | ≈21.9k |
+| compare | `compare-mcp` | 9 | 15510 | ≈3.9k |
+| decision | `decision-mcp` | 10 | 16556 | ≈4.1k |
+| full | `marketplace-mcp` | 64 | 90269 | ≈22.4k |
 
 ## compare — `compare-mcp`
 
-8 tools, 13385 `tools/list` bytes (≈3.3k tokens).
+9 tools, 15510 `tools/list` bytes (≈3.9k tokens).
 
-Resources (9): `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_from_url`, `guide://compare/compare_price_history`, `guide://compare/compare_prices`, `guide://compare/compare_review_signals`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `marketplace://errors`.
+Resources (10): `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_from_url`, `guide://compare/compare_price_history`, `guide://compare/compare_prices`, `guide://compare/compare_review_signals`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compare/compare_watchlist`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
 and the error mapping that used to sit in the description; `marketplace://errors` lists
 every error code.
 
-### compare — `compare_*` (8 tools)
+### compare — `compare_*` (9 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -41,17 +41,18 @@ every error code.
 | `compare_review_signals` | `reviews: array[object]` | Compute pure statistical review anomalies (date bursts, duplicates, short 5-star share, skew, defect counts). |
 | `compare_sources` | `—` | Report which marketplaces this installation can actually query. |
 | `compare_verify_offer` | `source: string, product_id_or_url: string, expected_price_rub: number = null, expected_identity: object = null, expected_variant_id: string = null` | Verify one compared offer through its marketplace card tool. |
+| `compare_watchlist` | `action: string (one of "list", "add", "remove", "evaluate") = "list", query: string = null, target_price_rub: number = null, sources: array[string] = null, sort_by: string (one of "price", "unit_price") = "price", product_link: string = null, note: string = "", watch_id: integer = null, current_best_rub: number = null, current_source: string = "", current_title: string = "", current_link: string = "", historical_min_rub: number = null` | Manage opt-in local SQLite price-drop watches (list/add/remove/evaluate; zero writes when unset). |
 
 ## decision — `decision-mcp`
 
-9 tools, 14431 `tools/list` bytes (≈3.6k tokens).
+10 tools, 16556 `tools/list` bytes (≈4.1k tokens).
 
-Resources (10): `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_from_url`, `guide://compare/compare_price_history`, `guide://compare/compare_prices`, `guide://compare/compare_review_signals`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://decision/decision_inspect`, `marketplace://errors`.
+Resources (11): `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_from_url`, `guide://compare/compare_price_history`, `guide://compare/compare_prices`, `guide://compare/compare_review_signals`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compare/compare_watchlist`, `guide://decision/decision_inspect`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
 and the error mapping that used to sit in the description; `marketplace://errors` lists
 every error code.
 
-### compare — `compare_*` (8 tools)
+### compare — `compare_*` (9 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -63,6 +64,7 @@ every error code.
 | `compare_review_signals` | `reviews: array[object]` | Compute pure statistical review anomalies (date bursts, duplicates, short 5-star share, skew, defect counts). |
 | `compare_sources` | `—` | Report which marketplaces this installation can actually query. |
 | `compare_verify_offer` | `source: string, product_id_or_url: string, expected_price_rub: number = null, expected_identity: object = null, expected_variant_id: string = null` | Verify one compared offer through its marketplace card tool. |
+| `compare_watchlist` | `action: string (one of "list", "add", "remove", "evaluate") = "list", query: string = null, target_price_rub: number = null, sources: array[string] = null, sort_by: string (one of "price", "unit_price") = "price", product_link: string = null, note: string = "", watch_id: integer = null, current_best_rub: number = null, current_source: string = "", current_title: string = "", current_link: string = "", historical_min_rub: number = null` | Manage opt-in local SQLite price-drop watches (list/add/remove/evaluate; zero writes when unset). |
 
 ### decision — `decision_*` (1 tool)
 
@@ -72,9 +74,9 @@ every error code.
 
 ## full — `marketplace-mcp`
 
-63 tools, 88144 `tools/list` bytes (≈21.9k tokens).
+64 tools, 90269 `tools/list` bytes (≈22.4k tokens).
 
-Resources (64): `guide://aliexpress/aliexpress_card`, `guide://aliexpress/aliexpress_search`, `guide://avito/avito_card`, `guide://avito/avito_search`, `guide://avito/avito_seller`, `guide://bit28/bit28_card`, `guide://bit28/bit28_search`, `guide://cian/cian_card`, `guide://cian/cian_search`, `guide://citilink/citilink_card`, `guide://citilink/citilink_search`, `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_from_url`, `guide://compare/compare_price_history`, `guide://compare/compare_prices`, `guide://compare/compare_review_signals`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compday/compday_card`, `guide://compday/compday_search`, `guide://detmir/detmir_card`, `guide://detmir/detmir_categories`, `guide://detmir/detmir_category`, `guide://dns/dns_card`, `guide://dns/dns_search`, `guide://eldorado/eldorado_card`, `guide://eldorado/eldorado_search`, `guide://kns/kns_card`, `guide://kns/kns_search`, `guide://lamoda/lamoda_card`, `guide://lamoda/lamoda_search`, `guide://marketplace/marketplace_health`, `guide://marketplace/marketplace_sources`, `guide://megamarket/megamarket_card`, `guide://megamarket/megamarket_search`, `guide://mvideo/mvideo_card`, `guide://mvideo/mvideo_search`, `guide://nix/nix_card`, `guide://nix/nix_search`, `guide://onlinetrade/onlinetrade_card`, `guide://onlinetrade/onlinetrade_search`, `guide://ozon/ozon_card`, `guide://ozon/ozon_reviews`, `guide://ozon/ozon_search`, `guide://priceru/priceru_card`, `guide://priceru/priceru_search`, `guide://regard/regard_card`, `guide://regard/regard_search`, `guide://taobao/taobao_card`, `guide://taobao/taobao_search`, `guide://wb/wb_card`, `guide://wb/wb_categories`, `guide://wb/wb_category_products`, `guide://wb/wb_questions`, `guide://wb/wb_reviews`, `guide://wb/wb_root_info`, `guide://wb/wb_search`, `guide://wb/wb_seller`, `guide://yandex/yandex_card`, `guide://yandex/yandex_search`, `guide://youla/youla_card`, `guide://youla/youla_search`, `marketplace://errors`.
+Resources (65): `guide://aliexpress/aliexpress_card`, `guide://aliexpress/aliexpress_search`, `guide://avito/avito_card`, `guide://avito/avito_search`, `guide://avito/avito_seller`, `guide://bit28/bit28_card`, `guide://bit28/bit28_search`, `guide://cian/cian_card`, `guide://cian/cian_search`, `guide://citilink/citilink_card`, `guide://citilink/citilink_search`, `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_from_url`, `guide://compare/compare_price_history`, `guide://compare/compare_prices`, `guide://compare/compare_review_signals`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compare/compare_watchlist`, `guide://compday/compday_card`, `guide://compday/compday_search`, `guide://detmir/detmir_card`, `guide://detmir/detmir_categories`, `guide://detmir/detmir_category`, `guide://dns/dns_card`, `guide://dns/dns_search`, `guide://eldorado/eldorado_card`, `guide://eldorado/eldorado_search`, `guide://kns/kns_card`, `guide://kns/kns_search`, `guide://lamoda/lamoda_card`, `guide://lamoda/lamoda_search`, `guide://marketplace/marketplace_health`, `guide://marketplace/marketplace_sources`, `guide://megamarket/megamarket_card`, `guide://megamarket/megamarket_search`, `guide://mvideo/mvideo_card`, `guide://mvideo/mvideo_search`, `guide://nix/nix_card`, `guide://nix/nix_search`, `guide://onlinetrade/onlinetrade_card`, `guide://onlinetrade/onlinetrade_search`, `guide://ozon/ozon_card`, `guide://ozon/ozon_reviews`, `guide://ozon/ozon_search`, `guide://priceru/priceru_card`, `guide://priceru/priceru_search`, `guide://regard/regard_card`, `guide://regard/regard_search`, `guide://taobao/taobao_card`, `guide://taobao/taobao_search`, `guide://wb/wb_card`, `guide://wb/wb_categories`, `guide://wb/wb_category_products`, `guide://wb/wb_questions`, `guide://wb/wb_reviews`, `guide://wb/wb_root_info`, `guide://wb/wb_search`, `guide://wb/wb_seller`, `guide://yandex/yandex_card`, `guide://yandex/yandex_search`, `guide://youla/youla_card`, `guide://youla/youla_search`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
 and the error mapping that used to sit in the description; `marketplace://errors` lists
 every error code.
@@ -115,7 +117,7 @@ every error code.
 | `citilink_card` | `product_url: string` | Fetch one Citilink product card. |
 | `citilink_search` | `query: string` | Search Citilink, rendered in the operator's Chrome. |
 
-### compare — `compare_*` (8 tools)
+### compare — `compare_*` (9 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -127,6 +129,7 @@ every error code.
 | `compare_review_signals` | `reviews: array[object]` | Compute pure statistical review anomalies (date bursts, duplicates, short 5-star share, skew, defect counts). |
 | `compare_sources` | `—` | Report which marketplaces this installation can actually query. |
 | `compare_verify_offer` | `source: string, product_id_or_url: string, expected_price_rub: number = null, expected_identity: object = null, expected_variant_id: string = null` | Verify one compared offer through its marketplace card tool. |
+| `compare_watchlist` | `action: string (one of "list", "add", "remove", "evaluate") = "list", query: string = null, target_price_rub: number = null, sources: array[string] = null, sort_by: string (one of "price", "unit_price") = "price", product_link: string = null, note: string = "", watch_id: integer = null, current_best_rub: number = null, current_source: string = "", current_title: string = "", current_link: string = "", historical_min_rub: number = null` | Manage opt-in local SQLite price-drop watches (list/add/remove/evaluate; zero writes when unset). |
 
 ### compday — `compday_*` (2 tools)
 

@@ -52,6 +52,15 @@ CALLS = {
     "compare_price_history": {"source": "ozon", "product_id": "1234", "current_price_rub": 1234},
     "compare_prices": {"query": "laptop", "sources": ["wildberries"]},
     "compare_review_signals": {"reviews": [{"rating": 5, "text": "Отличный товар, без брака", "date": "2026-11-01"}]},
+    "compare_watchlist": {
+        "action": "evaluate",
+        "query": "Demo laptop",
+        "target_price_rub": 1500,
+        "current_best_rub": 1234,
+        "current_source": "ozon",
+        "current_title": "Demo laptop",
+        "current_link": "https://www.ozon.ru/product/demo-laptop-1234/",
+    },
     "compare_sources": {},
     "compare_verify_offer": {
         "source": "ozon",
@@ -617,6 +626,10 @@ async def test_each_guide_matches_public_tool_answer(monkeypatch, tool_name):
     if tool_name == "compare_review_signals":
         assert answer["sample_size"] == 1
         assert answer["defect_topic_counts"]["defect_brak"] == 0
+    if tool_name == "compare_watchlist":
+        assert answer["action"] == "evaluate"
+        assert answer["alert"]["triggered"] is True
+        assert "below_target" in answer["alert"]["reasons"]
     if tool_name == "ozon_search":
         # R-OZON-SEARCH-NUMERIC: JSON numbers/null, not localized display strings.
         assert answer["count"] == 3

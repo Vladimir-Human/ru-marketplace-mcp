@@ -452,6 +452,11 @@ BUDGETS: dict[str, Budget] = {
         "",
         "Pure summary statistics over at most 1,000 review records with capped cluster samples (compare-connector tests/test_review_signals.py).",
     ),
+    "compare_watchlist": Budget(
+        None,
+        "",
+        "Local opt-in SQLite price-drop watchlist and alert evaluator (mcp-core tests/test_watchlist.py).",
+    ),
     "compare_verify_offer": Budget(
         5410,
         "card_9700x.html",
