@@ -652,7 +652,7 @@ def _install_nix(module: Any, monkeypatch: pytest.MonkeyPatch, search_payload: A
     async def fake_get_bytes(*args: Any, **kwargs: Any) -> tuple[int, bytes, str, str]:
         return 200, card_bytes, "windows-1251", ""
 
-    monkeypatch.setattr(module, "_ensure_session_id", fake_ssid)
+    monkeypatch.setattr(module, "_ensure_anon_cookie", fake_ssid)
     monkeypatch.setattr(module, "_post_fast_search", fake_post)
     monkeypatch.setattr(module, "_get_bytes_with_retries", fake_get_bytes)
     monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)

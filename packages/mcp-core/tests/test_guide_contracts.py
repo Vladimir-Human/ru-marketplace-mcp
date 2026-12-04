@@ -536,7 +536,7 @@ def _prepare(monkeypatch, tool_name, mode="normal"):
     elif prefix == "nix":
         monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
         card_bytes = _fixture("nix", "card_i5_14600k.html").encode("cp1251", errors="replace")
-        _stub(monkeypatch, module, "_ensure_session_id", "fixture-ssid")
+        _stub(monkeypatch, module, "_ensure_anon_cookie", "fixture-cookie")
         _stub(monkeypatch, module, "_post_fast_search", (200, _fixture("nix", "search_i5_14600k.json")))
         _stub(monkeypatch, module, "_get_bytes_with_retries", (200, card_bytes, "windows-1251", ""))
     elif prefix == "onlinetrade":
