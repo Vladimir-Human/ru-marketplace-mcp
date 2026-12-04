@@ -1,0 +1,405 @@
+{
+  "retval": 0,
+  "retdesc": "",
+  "product": {
+    "id": 4758641,
+    "id_prev": 0,
+    "id_next": 0,
+    "name": "Cyberpunk 2077 STEAM GIFT МИР КРОМЕ РУ И РБ + ВЫБОР ИЗДАНИЯ",
+    "price": 9.65,
+    "currency": "USD",
+    "url": "",
+    "card_url": "https://plati.market/itm/4758641",
+    "info": "АВТОМАТИЧЕСКАЯ ДОСТАВКА 24/7, УКАЖИТЕ ВЕРНУЮ ССЫЛКУ НА ВАШ ПРОФИЛЬ STEAM<br /><br />Инструкция где найти ссылку на профиль - https://telegra.ph/POLUCHENIE-SSYLKI-NA-PROFIL-STEAM-11-29<br /><br />ИГРА НЕ ОТПРАВЛЯЕТСЯ НА РОССИЮ И БЕЛАРУСЬ<br /><br />Возможна отправка на следующие регионы:<br /><br />- Украина<br />- Казахстан<br />- СНГ (Азербайджан, Армения, Киргизия, Молдова, Таджикистан, Туркменистан, Узбекистан)<br />- Турция<br />- Аргентина<br /><br />Как проходит заказ?:<br /><br />- Перед оплатой Вам нужно указать верную ссылку на Ваш профиль Steam и регион аккаунта<br />- После оплаты наш бот автоматически вышлет вам заявку в друзья<br />- Вам нужно принять заявку<br />- Далее Вам высылается игра, Вам остается только принять ее<br /><br />Проверить ваш регион Вашего аккаунта можно здесь - https://store.steampowered.com/account<br /><br />Инструкция по активации Steam Gift:<br /><br />1. Скачайте и установите клиент Steam - http://store.steampowered.com/about/<br />2. Зарегистрируйте новый аккаунт или войдите в существующий.<br />3. Скопируйте ссылку на ваш профиль и введите в поле на сайте после оплаты.<br />4. Дождитесь приглашения в друзья от бота и подтвердите его.<br />5. Активируйте подарок от бота в библиотеку.<br />6. После активации игры в библиотеку дождитесь полной загрузки файлов.",
+    "add_info": "<delivery><attention><br />❗️ Если Вы уже получили игру, мы не сможем сделать возврат. Так же любой возврат по вашей ошибке будет осуществляется с комиссией 20%. Если возврат по нашей причине, то вы получите полную сумму, которую Вы оплатили<br /><br />🕐 Время работы нашей поддержки: 10:00 - 22:00 по МСК<br /></attention></delivery>",
+    "release_date": "",
+    "agency_fee": 0.0,
+    "agency_sum": 0.0,
+    "agency_id": 0,
+    "collection": "pins",
+    "propertygood": 2,
+    "is_available": 1,
+    "show_rest": 0,
+    "num_in_lock": 0,
+    "owner": 1,
+    "section_id": 27793,
+    "pwyw": 0,
+    "label": "",
+    "no_cart": 0,
+    "prices": {
+      "initial": {
+        "RUB": 799.0,
+        "USD": 9.65,
+        "EUR": 8.88,
+        "UAH": 436.11,
+        "mBTC": 0.22,
+        "mLTC": 324.34
+      },
+      "default": {
+        "RUB": 799.0,
+        "USD": 9.65,
+        "EUR": 8.88,
+        "UAH": 436.11,
+        "mBTC": 0.32,
+        "mLTC": 324.64
+      }
+    },
+    "payment_methods": [
+      {
+        "name": "API",
+        "code": "api",
+        "hide": 0,
+        "currencies": [
+          {
+            "currency": "RUB",
+            "code": "API",
+            "price": 799.0
+          }
+        ]
+      },
+      {
+        "name": "Карта",
+        "code": "credit-card",
+        "hide": 0,
+        "currencies": [
+          {
+            "currency": "RUB",
+            "code": "CL1",
+            "price": 928.0,
+            "limit": {
+              "min": 10.0,
+              "max": 24500.0,
+              "currency": "RUB"
+            }
+          },
+          {
+            "currency": "USD",
+            "code": "PS1",
+            "price": 0.85
+          },
+          {
+            "currency": "EUR",
+            "code": "PS2",
+            "price": 0.78
+          },
+          {
+            "currency": "UZS",
+            "code": "QSP",
+            "price": 124264.22,
+            "limit": {
+              "min": 500.0,
+              "max": 1000000.0,
+              "currency": "UZS"
+            }
+          }
+        ]
+      },
+      {
+        "name": "СБП",
+        "code": "sbp",
+        "hide": 0,
+        "currencies": [
+          {
+            "currency": "RUB",
+            "code": "ATM",
+            "price": 919.12,
+            "limit": {
+              "min": 100.0,
+              "max": 24500.0,
+              "currency": "RUB"
+            }
+          }
+        ]
+      }
+    ],
+    "unique_code_verification": {
+      "automatic": 1,
+      "deliver_url": "https://giftdev.io/legitmarket/plati",
+      "has_params": 0
+    },
+    "preview_imgs": [
+      {
+        "id": 10539190,
+        "url": "https://digiseller.mycdn.ink/imgwebp.ashx?idp=10539190",
+        "width": 1500,
+        "height": 1500
+      },
+      {
+        "id": 10525938,
+        "url": "https://digiseller.mycdn.ink/imgwebp.ashx?idp=10525938",
+        "width": 1500,
+        "height": 1500
+      },
+      {
+        "id": 9091324,
+        "url": "https://digiseller.mycdn.ink/imgwebp.ashx?idp=9091324",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "id": 7244528,
+        "url": "https://digiseller.mycdn.ink/imgwebp.ashx?idp=7244528",
+        "width": 1920,
+        "height": 1080
+      },
+      {
+        "id": 7244531,
+        "url": "https://digiseller.mycdn.ink/imgwebp.ashx?idp=7244531",
+        "width": 1920,
+        "height": 1080
+      },
+      {
+        "id": 7244530,
+        "url": "https://digiseller.mycdn.ink/imgwebp.ashx?idp=7244530",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "type_good": 1,
+    "type": "text",
+    "text": {
+      "date": "04.12.2026 02:02:46",
+      "size": 16
+    },
+    "category_id": 0,
+    "breadcrumbs": [],
+    "options": [
+      {
+        "id": 6555746,
+        "name": "option_radio_6555746",
+        "label": "Выберите регион",
+        "comment": "",
+        "type": "radio",
+        "separate_content": 0,
+        "required": 1,
+        "modifier_visible": 1,
+        "variants": [
+          {
+            "value": 33861347,
+            "text": "Cyberpunk 2077 СНГ",
+            "default": 0,
+            "modify": "",
+            "modify_value": 0.0,
+            "modify_value_default": 0.0,
+            "modify_type": "",
+            "visible": 1
+          },
+          {
+            "value": 33861348,
+            "text": "Cyberpunk 2077 Китай",
+            "default": 0,
+            "modify": "",
+            "modify_value": 0.0,
+            "modify_value_default": 0.0,
+            "modify_type": "",
+            "visible": 1
+          },
+          {
+            "value": 33861349,
+            "text": "Cyberpunk 2077 Европа",
+            "default": 0,
+            "modify": "",
+            "modify_value": 0.0,
+            "modify_value_default": 0.0,
+            "modify_type": "",
+            "visible": 1
+          },
+          {
+            "value": 33861350,
+            "text": "Cyberpunk 2077 Индия",
+            "default": 0,
+            "modify": "",
+            "modify_value": 0.0,
+            "modify_value_default": 0.0,
+            "modify_type": "",
+            "visible": 1
+          },
+          {
+            "value": 33861351,
+            "text": "Cyberpunk 2077 Казахстан",
+            "default": 0,
+            "modify": "",
+            "modify_value": 0.0,
+            "modify_value_default": 0.0,
+            "modify_type": "",
+            "visible": 1
+          },
+          {
+            "value": 33861352,
+            "text": "Cyberpunk 2077 Филиппины",
+            "default": 0,
+            "modify": "",
+            "modify_value": 0.0,
+            "modify_value_default": 0.0,
+            "modify_type": "",
+            "visible": 1
+          },
+          {
+            "value": 33861353,
+            "text": "Cyberpunk 2077 Турция",
+            "default": 0,
+            "modify": "",
+            "modify_value": 0.0,
+            "modify_value_default": 0.0,
+            "modify_type": "",
+            "visible": 1
+          },
+          {
+            "value": 33861354,
+            "text": "Cyberpunk 2077 Украина",
+            "default": 1,
+            "modify": "",
+            "modify_value": 0.0,
+            "modify_value_default": 0.0,
+            "modify_type": "",
+            "visible": 1
+          },
+          {
+            "value": 33861355,
+            "text": "Cyberpunk 2077 США",
+            "default": 0,
+            "modify": "",
+            "modify_value": 0.0,
+            "modify_value_default": 0.0,
+            "modify_type": "",
+            "visible": 1
+          },
+          {
+            "value": 33861356,
+            "text": "Cyberpunk 2077 Аргентина",
+            "default": 0,
+            "modify": "",
+            "modify_value": 0.0,
+            "modify_value_default": 0.0,
+            "modify_type": "",
+            "visible": 1
+          },
+          {
+            "value": 33861357,
+            "text": "Cyberpunk 2077: Ultimate Edition СНГ",
+            "default": 0,
+            "modify": "+787,63 RUB",
+            "modify_value": 787.63,
+            "modify_value_default": 787.63,
+            "modify_type": "RUB",
+            "visible": 1
+          },
+          {
+            "value": 33861358,
+            "text": "Cyberpunk 2077: Ultimate Edition Китай",
+            "default": 0,
+            "modify": "+1262,43 RUB",
+            "modify_value": 1262.43,
+            "modify_value_default": 1262.43,
+            "modify_type": "RUB",
+            "visible": 1
+          },
+          {
+            "value": 33861359,
+            "text": "Cyberpunk 2077: Ultimate Edition Европа",
+            "default": 0,
+            "modify": "+2216,82 RUB",
+            "modify_value": 2216.82,
+            "modify_value_default": 2216.82,
+            "modify_type": "RUB",
+            "visible": 1
+          },
+          {
+            "value": 33861360,
+            "text": "Cyberpunk 2077: Ultimate Edition Индия",
+            "default": 0,
+            "modify": "+787,63 RUB",
+            "modify_value": 787.63,
+            "modify_value_default": 787.63,
+            "modify_type": "RUB",
+            "visible": 1
+          },
+          {
+            "value": 33861361,
+            "text": "Cyberpunk 2077: Ultimate Edition Казахстан",
+            "default": 0,
+            "modify": "+1008,96 RUB",
+            "modify_value": 1008.96,
+            "modify_value_default": 1008.96,
+            "modify_type": "RUB",
+            "visible": 1
+          },
+          {
+            "value": 33861362,
+            "text": "Cyberpunk 2077: Ultimate Edition Филиппины",
+            "default": 0,
+            "modify": "+1091,15 RUB",
+            "modify_value": 1091.15,
+            "modify_value_default": 1091.15,
+            "modify_type": "RUB",
+            "visible": 1
+          },
+          {
+            "value": 33861363,
+            "text": "Cyberpunk 2077: Ultimate Edition Турция",
+            "default": 0,
+            "modify": "+1276,80 RUB",
+            "modify_value": 1276.8,
+            "modify_value_default": 1276.8,
+            "modify_type": "RUB",
+            "visible": 1
+          },
+          {
+            "value": 33861364,
+            "text": "Cyberpunk 2077: Ultimate Edition Украина",
+            "default": 0,
+            "modify": "+688,44 RUB",
+            "modify_value": 688.44,
+            "modify_value_default": 688.44,
+            "modify_type": "RUB",
+            "visible": 1
+          },
+          {
+            "value": 33861365,
+            "text": "Cyberpunk 2077: Ultimate Edition США",
+            "default": 0,
+            "modify": "+1972,20 RUB",
+            "modify_value": 1972.2,
+            "modify_value_default": 1972.2,
+            "modify_type": "RUB",
+            "visible": 1
+          },
+          {
+            "value": 33861366,
+            "text": "Cyberpunk 2077: Ultimate Edition Аргентина",
+            "default": 0,
+            "modify": "+1276,80 RUB",
+            "modify_value": 1276.8,
+            "modify_value_default": 1276.8,
+            "modify_type": "RUB",
+            "visible": 1
+          }
+        ]
+      },
+      {
+        "id": 2511584,
+        "name": "option_text_2511584",
+        "label": "Ссылка на профиль/Быстрое приглашение Steam",
+        "comment": "",
+        "type": "text",
+        "separate_content": 0,
+        "required": 1
+      }
+    ],
+    "options_check": 0,
+    "statistics": {
+      "sales": 900,
+      "sales_hidden": 0,
+      "refunds": 0,
+      "refunds_hidden": 0,
+      "good_reviews": 49,
+      "good_reviews_hidden": 0,
+      "bad_reviews": 0,
+      "bad_reviews_hidden": 0
+    },
+    "seller": {
+      "id": 1261486,
+      "name": "LegitMarket"
+    }
+  }
+}

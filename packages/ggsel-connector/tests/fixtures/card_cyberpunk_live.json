@@ -1,0 +1,278 @@
+{
+  "data": {
+    "id_goods": 3992406,
+    "name": "Cyberpunk 2077 +ВЫБОР ИЗДАНИЯ · STEAM GIFT · АВТО",
+    "url": "cyberpunk-2077-vybor-izdaniia-steam-gift-avto-3992406",
+    "localized_urls": {
+      "ru": "cyberpunk-2077-vybor-izdaniia-steam-gift-avto-3992406",
+      "en": "cyberpunk-2077-select-edition-steam-gift-auto-3992406"
+    },
+    "info": "<p>🚀АВТОМАТИЧЕСКАЯ ДОСТАВКА 24/7</p>\n\n<p>✅Ссылку на профиль указывать на сайте после оплаты!\n<br />⏱️После оплаты начнется процесс активации товара на ваш аккаунт, в среднем это занимает не более 2 минут.\n<br />ㅤВ очень редких случаях доставка может быть задержана.\n<br />💳При выборе метода оплаты СБП комиссия составит 0%! </p>\n\n<p>📌ИНФОРМАЦИЯ О ПОКУПКЕ\n<br />🔑Данный товар не содержит ключей или пин-кодов. Игра отправляется в качестве гифта (подарка).\n<br />🌏Обратите внимание, что цены для разных регионов могут отличаться. Пожалуйста внимательнее смотрите список стран и возможные доплаты в меню выбора региона при покупке. \n<br />ㅤПроверить ваш регион аккаунта можно здесь - <span>https://store.steampowered.com/account</span>\n<br />⚠️Сохранить в инвентарь или передать игру нельзя. Если хотите купить игру в подарок - укажите ссылку на профиль получателя. Помните, что для доставки игры нужно принять приглашение бота.\n<br />🔒Все товары куплены официально через платформу Steam. На все купленные товары распространяется пожизненная гарантия. Если у вас возникли какие-то трудности с активацией или получением купленного товара незамедлительно обращайтесь на любой из контактов указанных в профиле, либо через чат на сайте продажи.</p>\n\n<p>⭐️Инструкция по активации\n<br />1. Скачать и установить клиент Steam - <span>http://store.steampowered.com/about/</span>\n<br />2. Зарегистрировать новую учетную запись или зайти под существующей.\n<br />3. Скопировать ссылку на свой Steam-профиль в указанное поле при покупке игры.\n<br />4. Дождаться приглашения в друзья от продавца и принять его.\n<br />5. При получение уведомления об отправлении вам подарка принять его.\n<br />6. После добавления в библиотеку запустить скачивание файлов игры и дождаться полной загрузки.\n<br />7. Enjoy the game!</p>\n\n<p>📌Просьба не оставлять негативный отзыв до связи с продавцом через раздел 'Переписка с продавцом'.\n<br />📌В случае возникновения у Вас каких-то проблем, либо вопросов, обязательно свяжитесь с нами для консультации.\n<br />📌Примерное время работы 11:00-23:00 МСК</p>\n\n<p>Условия возврата:\n<br />✅Если вы успешно получили товар - Возврат невозможен.\n<br />⛔Если вы не получили товар:\n<br />ㅤПо моей вине - Полный возврат.\n<br />ㅤВ случае изменения цены товара - Полный возврат.\n<br />ㅤПо вашей вине - Возврат с 20% комиссией.</p>",
+    "add_info": null,
+    "agency_fee": null,
+    "price": 0,
+    "price_brl": 851,
+    "price_wmr": 851,
+    "price_wmz": 10.2731,
+    "price_wme": 9.463,
+    "prices": {
+      "RUB": {
+        "old_price": 0,
+        "price": 0,
+        "discount": 0,
+        "basic_price": 851
+      },
+      "USD": {
+        "old_price": 0,
+        "price": 0,
+        "discount": 0,
+        "basic_price": 10.2731
+      },
+      "EUR": {
+        "old_price": 0,
+        "price": 0,
+        "discount": 0,
+        "basic_price": 9.463
+      }
+    },
+    "rating": 4.9,
+    "cnt_sell": 16152,
+    "cnt_goodresponses": 4428,
+    "cnt_badresponses": null,
+    "cnt_digi_responses": null,
+    "images": "https://img.ggsel.net/3992406/original/250x250/7651050_imgwebp.webp",
+    "options": [
+      {
+        "id": 7403670,
+        "name": "option_radio_7403670",
+        "label": "Выберите издание",
+        "type": "radio",
+        "required": 1,
+        "modifier_visible": 1,
+        "variants": [
+          {
+            "value": 52734558,
+            "text": "Cyberpunk 2077",
+            "default": true,
+            "modify": "+0.0 RUB",
+            "modify_value": "0.0",
+            "modify_value_default": "0.0",
+            "modify_type": "RUB",
+            "num_in_stock": null,
+            "disabled": null
+          },
+          {
+            "value": 52734559,
+            "text": "Cyberpunk 2077 Ultimate",
+            "default": false,
+            "modify": "+715.0 RUB",
+            "modify_value": "715.0",
+            "modify_value_default": "715.0",
+            "modify_type": "RUB",
+            "num_in_stock": null,
+            "disabled": null
+          }
+        ]
+      },
+      {
+        "id": 7403671,
+        "name": "option_radio_7403671",
+        "label": "Выберите регион аккаунта",
+        "type": "radio",
+        "required": 1,
+        "modifier_visible": 1,
+        "variants": [
+          {
+            "value": 52734560,
+            "text": "Казахстан",
+            "default": true,
+            "modify": "+0.0 RUB",
+            "modify_value": "0.0",
+            "modify_value_default": "0.0",
+            "modify_type": "RUB",
+            "num_in_stock": null,
+            "disabled": null
+          },
+          {
+            "value": 52734561,
+            "text": "Укр. UA",
+            "default": false,
+            "modify": "+5.0 %",
+            "modify_value": "5.0",
+            "modify_value_default": "5.0",
+            "modify_type": "%",
+            "num_in_stock": null,
+            "disabled": null
+          },
+          {
+            "value": 52734562,
+            "text": "СНГ (БЕЗ РФ И РБ)",
+            "default": false,
+            "modify": "+5.0 %",
+            "modify_value": "5.0",
+            "modify_value_default": "5.0",
+            "modify_type": "%",
+            "num_in_stock": null,
+            "disabled": null
+          },
+          {
+            "value": 52734563,
+            "text": "Турция",
+            "default": false,
+            "modify": "+5.0 %",
+            "modify_value": "5.0",
+            "modify_value_default": "5.0",
+            "modify_type": "%",
+            "num_in_stock": null,
+            "disabled": null
+          },
+          {
+            "value": 52734564,
+            "text": "Аргентина",
+            "default": false,
+            "modify": "+5.0 %",
+            "modify_value": "5.0",
+            "modify_value_default": "5.0",
+            "modify_type": "%",
+            "num_in_stock": null,
+            "disabled": null
+          },
+          {
+            "value": 52734565,
+            "text": "Индия",
+            "default": false,
+            "modify": "+7.0 %",
+            "modify_value": "7.0",
+            "modify_value_default": "7.0",
+            "modify_type": "%",
+            "num_in_stock": null,
+            "disabled": null
+          },
+          {
+            "value": 52734566,
+            "text": "Бразилия",
+            "default": false,
+            "modify": "+7.0 %",
+            "modify_value": "7.0",
+            "modify_value_default": "7.0",
+            "modify_type": "%",
+            "num_in_stock": null,
+            "disabled": null
+          },
+          {
+            "value": 52734567,
+            "text": "Китай",
+            "default": false,
+            "modify": "+7.0 %",
+            "modify_value": "7.0",
+            "modify_value_default": "7.0",
+            "modify_type": "%",
+            "num_in_stock": null,
+            "disabled": null
+          },
+          {
+            "value": 52734568,
+            "text": "Филиппины",
+            "default": false,
+            "modify": "+7.0 %",
+            "modify_value": "7.0",
+            "modify_value_default": "7.0",
+            "modify_type": "%",
+            "num_in_stock": null,
+            "disabled": null
+          },
+          {
+            "value": 52734569,
+            "text": "Европа",
+            "default": false,
+            "modify": "+10.0 %",
+            "modify_value": "10.0",
+            "modify_value_default": "10.0",
+            "modify_type": "%",
+            "num_in_stock": null,
+            "disabled": null
+          },
+          {
+            "value": 52734570,
+            "text": "Любой другой регион (БЕЗ BY RU)",
+            "default": false,
+            "modify": "+15.0 %",
+            "modify_value": "15.0",
+            "modify_value_default": "15.0",
+            "modify_type": "%",
+            "num_in_stock": null,
+            "disabled": null
+          }
+        ]
+      }
+    ],
+    "discounts": null,
+    "sale": [],
+    "payment_methods": [
+      "СБП",
+      "Card (EUR)",
+      "ERIP (USD)"
+    ],
+    "old_price": null,
+    "prices_unit": null,
+    "is_preorder": false,
+    "options_check": null,
+    "payment_code": null,
+    "payment_name": null,
+    "autoselling": false,
+    "category": {
+      "url": "cyberpunk-2077-1991",
+      "content_type_id": 48,
+      "title": "Купить ключ Cyberpunk для Steam",
+      "breadcrumbs_title": "Standard Edition",
+      "max_cnt_sell": null,
+      "discount": 3770,
+      "forbidden_type": 0,
+      "parent": {
+        "url": "cyberpunk-2077-keys-and-gifts-steam",
+        "title": "{section} – {sub_section} для {platform}",
+        "breadcrumbs_title": "Steam",
+        "parent": {
+          "url": "cyberpunk-2077-keys",
+          "title": "Ключи Cyberpunk 2077",
+          "breadcrumbs_title": "Ключи и гифты",
+          "parent": {
+            "url": "cyberpunk-2077",
+            "title": "Cyberpunk 2077",
+            "breadcrumbs_title": "Cyberpunk 2077",
+            "parent": {
+              "url": "igry-po-nazvaniyu",
+              "title": "Купить игры дешево и с гарантией",
+              "breadcrumbs_title": "Игры",
+              "parent": null
+            }
+          }
+        }
+      }
+    },
+    "instruction": null,
+    "seller": {
+      "id_seller": 1063966,
+      "name_seller": "KEYBD",
+      "date_registration": "2023-03-19 00:00:00+03",
+      "attestat": "Персональный аттестат",
+      "rating": 4.9,
+      "attestat_type": "Персональный аттестат",
+      "cnt_sell": 1886841,
+      "statistics": {
+        "rating": 4.9,
+        "count_sell": 1886841,
+        "count_goods": 1527,
+        "count_bad_responses": 232,
+        "count_good_responses": 91514
+      }
+    },
+    "is_active": true,
+    "is_noindex": false,
+    "in_favorites": false,
+    "promo_code_banner": null
+  },
+  "success": true,
+  "is_region_unavailable": false,
+  "is_russian_ip": true
+}

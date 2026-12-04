@@ -1,0 +1,16 @@
+{
+  "retval": 0,
+  "retdesc": null,
+  "errors": null,
+  "content": {
+    "page": 1,
+    "count": 5,
+    "has_next_page": false,
+    "has_previous_page": false,
+    "total_count": 0,
+    "total_pages": 0,
+    "items": [],
+    "aggregation_attributes": null,
+    "prices_threasholds": null
+  }
+}

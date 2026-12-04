@@ -1,0 +1,15 @@
+{
+  "url": "https://wmcentre.su/products/cyberpunk-2077",
+  "captured_at": "2026-12-04",
+  "sha256": "1fdb9750933e037b939d77b101def5992da3c97e4ec6744663dcfca057ac7812",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET (301 from /search?searchstr=Cyberpunk+2077); trimmed to <main> with first 8 live product rows + live pager, exact DOM nesting preserved",
+  "ground_truth": {
+    "query": "Cyberpunk 2077",
+    "total_available": 94,
+    "trimmed_items": 8,
+    "has_next_page": true,
+    "first_id": "3564688",
+    "first_price_rub": 650.0,
+    "first_seller": "MegaGame"
+  }
+}

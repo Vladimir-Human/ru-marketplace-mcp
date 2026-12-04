@@ -1,0 +1,15 @@
+{
+  "url": "https://wmcentre.su/item/bastion-offlayn-akkaunt-steam-navsegda-6482767",
+  "captured_at": "2026-12-04",
+  "sha256": "6660cf4e4a2a0409844302ff500a934ae0eeb70bac7c6e2da5fcc119247a0304",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET; trimmed to <article class='node'> plus one sibling recommend row to verify price/title isolation",
+  "ground_truth": {
+    "product_id": "6482767",
+    "title": "Bastion — оффлайн-аккаунт Steam навсегда",
+    "price_rub": 180.0,
+    "currency": "RUB",
+    "in_stock": true,
+    "delivery_type": "offline_activation",
+    "seller_name": "TonySoprano"
+  }
+}

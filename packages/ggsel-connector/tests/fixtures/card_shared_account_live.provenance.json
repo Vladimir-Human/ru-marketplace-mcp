@@ -1,0 +1,14 @@
+{
+  "url": "https://api.ggsel.com/goods/104192897?lang=ru",
+  "captured_at": "2026-12-04",
+  "sha256": "4d803e58cbbc28f6ce798edf7ca98b26e795241b1df2b7d1ff5f00bb208c12bc",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET to api.ggsel.com/goods/104192897; emails scrubbed if any",
+  "ground_truth": {
+    "product_id": "104192897",
+    "price_rub": 90.0,
+    "in_stock": true,
+    "delivery_type": "shared_account",
+    "rating": 4.9,
+    "sales_count": 3
+  }
+}

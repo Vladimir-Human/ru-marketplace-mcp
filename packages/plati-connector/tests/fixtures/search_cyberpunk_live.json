@@ -1,0 +1,227 @@
+{
+  "retval": 0,
+  "retdesc": null,
+  "errors": null,
+  "content": {
+    "page": 1,
+    "count": 5,
+    "has_next_page": true,
+    "has_previous_page": false,
+    "total_count": 668,
+    "total_pages": 134,
+    "items": [
+      {
+        "product_id": 4758641,
+        "name": [
+          {
+            "locale": "ru-RU",
+            "value": "Cyberpunk 2077 STEAM GIFT МИР КРОМЕ РУ И РБ + ВЫБОР ИЗДАНИЯ"
+          },
+          {
+            "locale": "en-US",
+            "value": "Cyberpunk 2077 STEAM WORLD EXCEPT RU/RB + EDITION CHOICE"
+          }
+        ],
+        "name_url": "cyberpunk-2077-steam-world-except-ru-rb-edition-choice",
+        "images_count": 6,
+        "video_count": 0,
+        "price": 799.0,
+        "currency": "RUB",
+        "month_sales": 206,
+        "month_sales_exceeded": false,
+        "three_month_sales_exceeded": false,
+        "half_year_sales_exceeded": false,
+        "three_month_sales": 608,
+        "total_sales": 900,
+        "hide_total_sales": null,
+        "seller_rating": 15292.3088,
+        "half_year_sales": 652,
+        "seller_id": 1261486,
+        "seller_name": "LegitMarket",
+        "owner_id": 1,
+        "owner_section_id": 27793,
+        "hide_agent": true,
+        "percent": 0.0,
+        "fee": 0.0,
+        "individual_percent": null,
+        "individual_fee": null,
+        "price_before_discount": 0.0,
+        "discount_percent": null,
+        "added_in_category": null,
+        "added_in_store": null,
+        "ticks_last_change": 849664966,
+        "Score": 27.202238
+      },
+      {
+        "product_id": 3992372,
+        "name": [
+          {
+            "locale": "ru-RU",
+            "value": "Cyberpunk 2077 +ВЫБОР ИЗДАНИЯ · STEAM GIFT · АВТО"
+          },
+          {
+            "locale": "en-US",
+            "value": "Cyberpunk 2077 +SELECT EDITION · STEAM GIFT · AUTO"
+          }
+        ],
+        "name_url": "cyberpunk-2077-select-edition-steam-gift-auto",
+        "images_count": 1,
+        "video_count": 0,
+        "price": 836.0,
+        "currency": "RUB",
+        "month_sales": 759,
+        "month_sales_exceeded": false,
+        "three_month_sales_exceeded": false,
+        "half_year_sales_exceeded": false,
+        "three_month_sales": 2556,
+        "total_sales": 7900,
+        "hide_total_sales": null,
+        "seller_rating": 22971.9067,
+        "half_year_sales": 3103,
+        "seller_id": 1063966,
+        "seller_name": "KEYBD",
+        "owner_id": 1,
+        "owner_section_id": 27793,
+        "hide_agent": false,
+        "percent": 0.0,
+        "fee": 0.0,
+        "individual_percent": null,
+        "individual_fee": null,
+        "price_before_discount": 0.0,
+        "discount_percent": null,
+        "added_in_category": null,
+        "added_in_store": null,
+        "ticks_last_change": 849449641,
+        "Score": 31.843454
+      },
+      {
+        "product_id": 4066894,
+        "name": [
+          {
+            "locale": "ru-RU",
+            "value": "CYBERPUNK 2077: ULTIMATE + Phantom Liberty DLC GOG/RU КЛЮЧ +бонус"
+          },
+          {
+            "locale": "en-US",
+            "value": "CYBERPUNK 2077: ULTIMATE + Phantom Liberty DLC GOG KEY +BONUS"
+          }
+        ],
+        "name_url": "cyberpunk-2077-ultimate-phantom-liberty-dlc-gog-key-bonus",
+        "images_count": 3,
+        "video_count": 0,
+        "price": 2999.0,
+        "currency": "RUB",
+        "month_sales": 211,
+        "month_sales_exceeded": false,
+        "three_month_sales_exceeded": false,
+        "half_year_sales_exceeded": false,
+        "three_month_sales": 532,
+        "total_sales": 1547,
+        "hide_total_sales": null,
+        "seller_rating": 4999.624,
+        "half_year_sales": 891,
+        "seller_id": 917076,
+        "seller_name": "HOLY KEYS",
+        "owner_id": 1,
+        "owner_section_id": 27793,
+        "hide_agent": true,
+        "percent": 0.0,
+        "fee": 0.0,
+        "individual_percent": null,
+        "individual_fee": null,
+        "price_before_discount": 0.0,
+        "discount_percent": null,
+        "added_in_category": null,
+        "added_in_store": null,
+        "ticks_last_change": 849648868,
+        "Score": 27.202238
+      },
+      {
+        "product_id": 4758715,
+        "name": [
+          {
+            "locale": "ru-RU",
+            "value": "Cyberpunk 2077 Призрачная свобода DLC Steam GIFT МИР"
+          },
+          {
+            "locale": "en-US",
+            "value": "Cyberpunk 2077 Phantom Freedom DLC Steam GIFT WORLD"
+          }
+        ],
+        "name_url": "cyberpunk-2077-phantom-freedom-dlc-steam-gift-world",
+        "images_count": 6,
+        "video_count": 0,
+        "price": 799.0,
+        "currency": "RUB",
+        "month_sales": 174,
+        "month_sales_exceeded": false,
+        "three_month_sales_exceeded": false,
+        "half_year_sales_exceeded": false,
+        "three_month_sales": 355,
+        "total_sales": 934,
+        "hide_total_sales": null,
+        "seller_rating": 15292.3088,
+        "half_year_sales": 438,
+        "seller_id": 1261486,
+        "seller_name": "LegitMarket",
+        "owner_id": 1,
+        "owner_section_id": 27793,
+        "hide_agent": false,
+        "percent": 1.0,
+        "fee": 7.99,
+        "individual_percent": null,
+        "individual_fee": null,
+        "price_before_discount": 0.0,
+        "discount_percent": null,
+        "added_in_category": null,
+        "added_in_store": null,
+        "ticks_last_change": 849665024,
+        "Score": 29.575027
+      },
+      {
+        "product_id": 6425901,
+        "name": [
+          {
+            "locale": "ru-RU",
+            "value": "Cyberpunk 2077 Ultimate Edition (РФ/СНГ/GLOBAL) GOG КЛЮЧ"
+          },
+          {
+            "locale": "en-US",
+            "value": "Cyberpunk 2077 Ultimate Edition"
+          }
+        ],
+        "name_url": "cyberpunk-2077-ultimate-edition",
+        "images_count": 1,
+        "video_count": 0,
+        "price": 2799.0,
+        "currency": "RUB",
+        "month_sales": 19,
+        "month_sales_exceeded": false,
+        "three_month_sales_exceeded": false,
+        "half_year_sales_exceeded": false,
+        "three_month_sales": 19,
+        "total_sales": 19,
+        "hide_total_sales": null,
+        "seller_rating": 153.665,
+        "half_year_sales": 19,
+        "seller_id": 786325,
+        "seller_name": "Вселенная_игр",
+        "owner_id": 1,
+        "owner_section_id": 27793,
+        "hide_agent": false,
+        "percent": 1.0,
+        "fee": 27.99,
+        "individual_percent": null,
+        "individual_fee": null,
+        "price_before_discount": 0.0,
+        "discount_percent": null,
+        "added_in_category": null,
+        "added_in_store": null,
+        "ticks_last_change": 848842071,
+        "Score": 28.43577
+      }
+    ],
+    "aggregation_attributes": [],
+    "prices_threasholds": null
+  }
+}

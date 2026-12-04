@@ -1,0 +1,14 @@
+{
+  "url": "https://api.digiseller.com/api/products/3961593/data?currency=RUB&lang=ru-RU",
+  "captured_at": "2026-12-04",
+  "sha256": "839aeda45836045947bf89b9993d81b199be3aeeb09ec8dc859c155da39dcbdb",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET; payment_methods trimmed to 3 entries (demonstrates string-typed id/price/is_available on unit-priced top-up)",
+  "ground_truth": {
+    "product_id": "3961593",
+    "price_rub": 21.4,
+    "currency": "RUB",
+    "in_stock": true,
+    "delivery_type": "topup",
+    "seller_name": "Igromagaz"
+  }
+}

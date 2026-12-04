@@ -1,0 +1,13 @@
+{
+  "url": "https://api.digiseller.com/api/cataloguer/front/products?ownerId=plati&productName=Cyberpunk+2077&currency=RUB&page=1&count=10&sortBy=price-asc&getProductsRecursive=true&includeAggregations=false&fuzzy=false&lang=ru-RU",
+  "captured_at": "2026-12-04",
+  "sha256": "d871db4180df1dbfc6adb40db68eb8d5110c8ba99634a8fc43e9d3c996af6501",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET (sortBy=price-asc, currency=RUB); trimmed to first 5 items showcasing rental/account traps",
+  "ground_truth": {
+    "query": "Cyberpunk 2077",
+    "sort": "price-asc",
+    "first_id": 5961222,
+    "first_price_rub": 16.0,
+    "note": "Cheapest listings are Steam account rentals (16-28.59 RUB), not standalone game keys."
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "url": "https://api.digiseller.com/api/products/999999999/data?currency=RUB&lang=ru-RU",
+  "captured_at": "2026-12-04",
+  "sha256": "80b303e6e194d6376c4bf291c11f8cd741ec8f542b7216e82f2c9cb4ba500e59",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET for nonexistent id 999999999; kept verbatim",
+  "ground_truth": {
+    "retval": 2,
+    "status": "not_found"
+  }
+}

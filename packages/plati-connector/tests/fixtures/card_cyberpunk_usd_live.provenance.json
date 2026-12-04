@@ -1,0 +1,14 @@
+{
+  "url": "https://api.digiseller.com/api/products/4758641/data?currency=USD&lang=ru-RU",
+  "captured_at": "2026-12-04",
+  "sha256": "8710ca524ebd89984376a4e025ea140c566fd0333879652e2ca281d4c1a4447f",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET with currency=USD; payment_methods trimmed to 3 entries",
+  "ground_truth": {
+    "product_id": "4758641",
+    "price_rub": null,
+    "price_native": 9.65,
+    "currency": "USD",
+    "in_stock": true,
+    "note": "Non-RUB USD quote must populate price_native=9.65 and currency='USD', leaving price_rub=None."
+  }
+}
