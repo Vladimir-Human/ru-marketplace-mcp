@@ -299,6 +299,12 @@ def test_docker_probe_derives_expected_surface_from_sources_registry(tmp_path: P
         encoding="utf-8",
     )
     assert e2e_stdio_check_docker.expected_surface(tmp_path) == (12, 2)
+    # Split sources_*.py modules are counted alongside sources.py.
+    (sources_py.parent / "sources_grocery.py").write_text(
+        "GROCERY = (SourceSpec(name='vkusvill', mount='vkusvill', tools=2),)\n",
+        encoding="utf-8",
+    )
+    assert e2e_stdio_check_docker.expected_surface(tmp_path) == (12, 3)
     # Missing sources.py (standalone copy) falls back cleanly without crashing.
     fallback_tools, fallback_mounts = e2e_stdio_check_docker.expected_surface(tmp_path / "absent")
     assert fallback_tools > 0 and fallback_mounts > 0

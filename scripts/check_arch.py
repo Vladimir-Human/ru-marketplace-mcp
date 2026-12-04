@@ -157,6 +157,74 @@ def _purity_violations(tree: ast.AST, path: str) -> list[tuple[str, str, str]]:
     return found
 
 
+def _collect_registry_mounts(root: Path) -> str | None:
+    """Resolve (mount, module) pairs in unified SOURCES order across sources.py and sibling sources_*.py."""
+    registry_path = root / "packages/mcp-core/src/mcp_core/sources.py"
+    if not registry_path.exists():
+        return None
+    tree = ast.parse(registry_path.read_text(encoding="utf-8"))
+    imported_consts: dict[str, tuple[Path, str]] = {}
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and node.module:
+            mod = node.module.split(".")[-1]
+            if mod.startswith("sources_"):
+                sibling = registry_path.with_name(f"{mod}.py")
+                if sibling.is_file():
+                    for alias in node.names:
+                        imported_consts[alias.asname or alias.name] = (sibling, alias.name)
+
+    sibling_cache: dict[Path, dict[str, list[tuple[str, str]]]] = {}
+
+    def _sibling_pairs(path: Path, name: str) -> list[tuple[str, str]]:
+        if path not in sibling_cache:
+            sib_tree = ast.parse(path.read_text(encoding="utf-8"))
+            mapping: dict[str, list[tuple[str, str]]] = {}
+            for item in sib_tree.body:
+                target_id: str | None = None
+                value: ast.expr | None = None
+                if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+                    target_id, value = item.target.id, item.value
+                elif isinstance(item, ast.Assign) and len(item.targets) == 1 and isinstance(item.targets[0], ast.Name):
+                    target_id, value = item.targets[0].id, item.value
+                if target_id and isinstance(value, (ast.Tuple, ast.List)):
+                    mapping[target_id] = [
+                        pair
+                        for elt in value.elts
+                        if isinstance(elt, ast.Call)
+                        and ast.unparse(elt.func) == "SourceSpec"
+                        and (pair := _source_mount_pair(elt)) is not None
+                    ]
+            sibling_cache[path] = mapping
+        return sibling_cache[path].get(name, [])
+
+    sources_value: ast.expr | None = None
+    for item in tree.body:
+        if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name) and item.target.id == "SOURCES":
+            sources_value = item.value
+            break
+        if isinstance(item, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "SOURCES" for t in item.targets):
+            sources_value = item.value
+            break
+
+    pairs: list[tuple[str, str]] = []
+    if isinstance(sources_value, (ast.Tuple, ast.List)):
+        for elt in sources_value.elts:
+            if isinstance(elt, ast.Starred) and isinstance(elt.value, ast.Name) and elt.value.id in imported_consts:
+                sib_path, sib_name = imported_consts[elt.value.id]
+                pairs.extend(_sibling_pairs(sib_path, sib_name))
+            elif (
+                isinstance(elt, ast.Call)
+                and ast.unparse(elt.func) == "SourceSpec"
+                and (pair := _source_mount_pair(elt)) is not None
+            ):
+                pairs.append(pair)
+    else:
+        rows = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func) == "SourceSpec"]
+        pairs = [pair for n in rows if (pair := _source_mount_pair(n)) is not None]
+    registry = tuple(pairs)
+    return ast.dump(ast.parse(repr(registry), mode="eval").body) if registry else None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
@@ -165,11 +233,7 @@ def main():
     root = (args := parser.parse_args()).root.resolve()
     baseline = json.loads((root / "scripts/arch_baseline.json").read_text(encoding="utf-8"))
     files, functions, failures = {}, {}, []
-    registry_path = root / "packages/mcp-core/src/mcp_core/sources.py"
-    registry_nodes = ast.walk(ast.parse(registry_path.read_text(encoding="utf-8"))) if registry_path.exists() else []
-    rows = [n for n in registry_nodes if isinstance(n, ast.Call) and ast.unparse(n.func) == "SourceSpec"]
-    registry = tuple(pair for n in rows if (pair := _source_mount_pair(n)) is not None)
-    registry = ast.dump(ast.parse(repr(registry), mode="eval").body) if registry else None
+    registry = _collect_registry_mounts(root)
     for source in sorted(root.glob("packages/*/src/**/*.py")):
         path = source.relative_to(root).as_posix()
         tree = ast.parse(text := source.read_text(encoding="utf-8"), filename=path)

@@ -28,27 +28,29 @@ _FALLBACK_MOUNTS = 13
 
 
 def expected_surface(root: Path = REPO_ROOT) -> tuple[int, int]:
-    """Derive (marketplace tools, mounted source count) from sources.py using stdlib AST only."""
+    """Derive (marketplace tools, mounted source count) from sources*.py using stdlib AST only."""
     sources_path = root / "packages" / "mcp-core" / "src" / "mcp_core" / "sources.py"
     if not sources_path.is_file():
         return _FALLBACK_TOOLS, _FALLBACK_MOUNTS
-    tree = ast.parse(sources_path.read_text(encoding="utf-8"), filename=str(sources_path))
+    paths = [sources_path, *sorted(sources_path.parent.glob("sources_*.py"))]
     tools: int | None = None
     mounts = 0
-    for node in ast.walk(tree):
-        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "SourceSpec"):
-            continue
-        fields: dict[str, object] = {}
-        for kw in node.keywords:
-            if kw.arg in {"name", "mount", "tools"}:
-                try:
-                    fields[kw.arg] = ast.literal_eval(kw.value)
-                except (TypeError, ValueError):
-                    pass
-        if isinstance(fields.get("mount"), str) and fields["mount"]:
-            mounts += 1
-        if fields.get("name") == "marketplace" and isinstance(fields.get("tools"), int):
-            tools = fields["tools"]
+    for path in paths:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "SourceSpec"):
+                continue
+            fields: dict[str, object] = {}
+            for kw in node.keywords:
+                if kw.arg in {"name", "mount", "tools"}:
+                    try:
+                        fields[kw.arg] = ast.literal_eval(kw.value)
+                    except (TypeError, ValueError):
+                        pass
+            if isinstance(fields.get("mount"), str) and fields["mount"]:
+                mounts += 1
+            if fields.get("name") == "marketplace" and isinstance(fields.get("tools"), int):
+                tools = fields["tools"]
     if tools is None or mounts == 0:
         return _FALLBACK_TOOLS, _FALLBACK_MOUNTS
     return tools, mounts

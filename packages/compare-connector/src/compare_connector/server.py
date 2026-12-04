@@ -155,6 +155,7 @@ from compare_connector.models_output import CompareResponse, MarketOffer, Source
 from compare_connector.query_norm import analyze_query
 from compare_connector.review_signals import ReviewSignalsReport, analyze_review_signals
 from compare_connector.source_error import _source_error  # noqa: F401
+from compare_connector.source_meta import CARD_ARG_NAMES, build_source_notes
 from compare_connector.url_compare import UrlCompareResponse
 from compare_connector.url_compare import compare_from_url as _compare_from_url_impl
 from compare_connector.vision_policy import client_vision_hint, resolve_image_delivery
@@ -817,26 +818,7 @@ async def _call_card_tool(name: str, product_id_or_url: str, *, include_reviews:
         requested_numeric_id = str(_numeric_card_id(name, product_id_or_url))
         result = await tool(product_id=int(requested_numeric_id))
     else:
-        argument = {
-            "ozon": "sku_or_path",
-            "avito": "item_id_or_url",
-            "taobao": "item_id_or_url",
-            "megamarket": "item_id_or_url",
-            "lamoda": "sku_or_url",
-            "dns": "product_url",
-            "citilink": "product_url",
-            "aliexpress": "item_id_or_url",
-            "regard": "product_id_or_url",
-            "compday": "product_id_or_url",
-            "bit28": "product_id_or_url",
-            "mvideo": "product_url",
-            "eldorado": "product_url",
-            "priceru": "item_id_or_url",
-            "youla": "item_id_or_url",
-            "kns": "slug_or_url",
-            "nix": "good_id_or_url",
-            "onlinetrade": "product_id_or_url",
-        }[name]
+        argument = CARD_ARG_NAMES[name]
         result = await tool(**{argument: product_id_or_url})
     # by_alias=False keeps the nested card's metadata under "meta", as it has
     # always been here, now that card models serialize "_meta" by alias.
@@ -1021,36 +1003,7 @@ async def compare_sources(ctx: Context | None = None) -> dict[str, Any]:
             f"@{category}": [name for name in members if name in searchable]
             for category, members in CATEGORY_PRESETS.items()
         },
-        "notes": {
-            "detsky_mir": (
-                "installed for direct card/category lookups but excluded from text comparison — "
-                "its API has no working text search"
-            )
-            if "detsky_mir" in installed
-            else ("deselected by MARKETPLACE_SOURCES" if "detsky_mir" in deselected else "not installed"),
-            "ozon": ("requires curl_cffi and, when Cloudflare challenges, a logged-in Chrome on the CDP port"),
-            "yandex_market": "reports both an everyday price and a conditional Yandex Pay (earlier Plus) price",
-            "taobao": "reports yuan prices and is never ranked against rubles",
-            "megamarket": "reachable only through the operator's Chrome (ServicePipe)",
-            "lamoda": "search through the operator's Chrome; cards via anonymous GraphQL",
-            "dns": "reachable only through the operator's Chrome (Qrator)",
-            "citilink": "reachable only through the operator's Chrome (Qrator)",
-            "aliexpress": (
-                "reachable only through the operator's Chrome (x5sec); a challenged session "
-                "surfaces as a transport error, and coupon prices are reported as warnings, "
-                "never ranked as plain rubles"
-            ),
-            "regard": "anonymous HTTP — Moscow PC hardware & electronics specialist",
-            "compday": "anonymous HTTP — Moscow PC hardware; search shows cash price, one card read ranks everyday card price",
-            "bit28": "anonymous HTTP — Moscow PC hardware; individual checkout is cash-only (never ranked against everyday prices)",
-            "mvideo": "anonymous HTTP BFF (Moscow default region; regular price only, M.Club bonuses excluded)",
-            "eldorado": "anonymous HTTP single-fetch data (regular price only, M.Club bonuses excluded)",
-            "priceru": "anonymous HTTP — Russian price aggregator (/v4/ JSON API; multi-shop ranges stay unranked until verified via priceru_card)",
-            "youla": "anonymous HTTP — Russian classifieds (condition_on_card=True prevents silent used wins)",
-            "kns": "anonymous HTTP — Moscow PC hardware discounter (everyday price ranks; club price stays conditional)",
-            "nix": "anonymous HTTP — Moscow PC hardware supermarket (everyday Moscow retail price ranks; superprice stays conditional)",
-            "onlinetrade": "needs your Chrome — ServicePipe (cp1251 search; ON-club prices kept conditional)",
-        },
+        "notes": build_source_notes(installed, deselected),
         "source_timeout_s": SOURCE_TIMEOUT_S,
         "server_version": SERVER_VERSION,
         "server_started_at": SERVER_STARTED_AT,

@@ -519,4 +519,43 @@ def test_sources_registry_with_symbolic_non_mount_fields_and_new_package_passes(
     _assert_failure(_cli(tmp_path), bad, "boundary", 1)
 
 
+@pytest.mark.req("R-ARCH-GATE", "R-ARCH-GATE.boundary")
+def test_split_sources_registry_modules_resolve_in_unified_order(tmp_path):
+    """Splitting SourceSpec tuples into sources_*.py siblings preserves exact unified mount-order validation."""
+    _plant(
+        tmp_path,
+        "mcp_core",
+        "from mcp_core.source_spec import SourceSpec\n"
+        "CORE = (SourceSpec(name='wb', mount='wb', module='wb_connector.server'),)\n",
+        filename="sources_core.py",
+    )
+    _plant(
+        tmp_path,
+        "mcp_core",
+        "from mcp_core.source_spec import SourceSpec\n"
+        "GROC = (SourceSpec(name='vv', mount='vv', module='vv_connector.server'),)\n",
+        filename="sources_grocery.py",
+    )
+    _plant(
+        tmp_path,
+        "mcp_core",
+        "from mcp_core.sources_core import CORE\nfrom mcp_core.sources_grocery import GROC\nSOURCES = (*CORE, *GROC)\n",
+        filename="sources.py",
+    )
+    _plant(tmp_path, "wb_connector", "import mcp_core\n")
+    _plant(tmp_path, "vv_connector", "import mcp_core\n")
+    _plant(
+        tmp_path,
+        "marketplace_connector",
+        "import importlib\n"
+        "MOUNTS = (('wb', 'wb_connector.server'), ('vv', 'vv_connector.server'))\n"
+        "def load():\n"
+        "    for _name, mod in MOUNTS:\n"
+        "        importlib.import_module(mod)\n",
+    )
+    _baseline(tmp_path)
+    result = _cli(tmp_path)
+    assert result.returncode == 0, _output(result)
+
+
 # END_BLOCK_LOADER_REGRESSIONS

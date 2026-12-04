@@ -10,7 +10,7 @@ writing to ``stdout``.
 # START_MODULE_CONTRACT
 # PURPOSE: Run local read-only fleet diagnostics and format structured JSON/text reports without stdout writes or secret leakage.
 # SCOPE: Runtime versions, dynamic registry tier/category counts, safe CDP probe, boolean-only opt-in feature flags, next-step hints.
-# DEPENDS: pydantic; mcp_core.__version__, redact, sources, transport.cdp_port, transport.cdp_probe; stdlib collections.abc, importlib.metadata, os, pathlib, re, sys, typing.
+# DEPENDS: pydantic; mcp_core.__version__, redact, sources, transport.cdp_port, transport.cdp_probe; stdlib collections.abc, os, pathlib, re, sys, typing.
 # LINKS: M-DOCTOR; M-SOURCES; M-CDP-PORT; M-CDP-PROBE; M-REDACT; R-CLI-DOCTOR.inventory; R-CLI-DOCTOR.cdp-safe; R-CLI-DOCTOR.no-secrets-no-stdout; R-STDOUT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -25,7 +25,6 @@ writing to ``stdout``.
 
 from __future__ import annotations
 
-import importlib.metadata
 import os
 import re
 import sys
@@ -139,10 +138,7 @@ class DoctorReport(BaseModel):
 
 
 def _package_version() -> str:
-    try:
-        return importlib.metadata.version("ru-marketplace-mcp")
-    except importlib.metadata.PackageNotFoundError:
-        return MCP_CORE_VERSION
+    return MCP_CORE_VERSION
 
 
 def _collect_source_inventory() -> SourceInventory:
