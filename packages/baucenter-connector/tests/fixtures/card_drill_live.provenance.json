@@ -1,0 +1,11 @@
+{
+  "url": "https://baucenter.ru/product/shurupovert-akkumulyatornyy-besshchetochnyy-dorn-pro-dpcdbl-16-8-2-2kh2-0-ach-16-8-v-ctg-29290-29342-29356-706000602/",
+  "captured_at": "2026-12-04",
+  "sha256": "58b5f0dce0157c002d5fd9379bc11bb0fc225d39915364c5e135f5b5eb5a7b8b",
+  "method": "captured live on 2026-12-04 via anonymous Tier-1 GET; trimmed to __NEXT_DATA__ initialState['product']['currentProductData']",
+  "ground_truth": {
+    "article": "706000602",
+    "brand": "DORN PRO",
+    "note": "SSR card carries price=0; live price 6590.0 RUB/шт. comes from search/?query=706000602"
+  }
+}

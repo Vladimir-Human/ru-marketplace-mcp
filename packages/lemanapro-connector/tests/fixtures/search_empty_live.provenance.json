@@ -1,0 +1,11 @@
+{
+  "url": "https://lemanapro.ru/search/?q=zzzznonexistent99999xyz",
+  "captured_at": "2026-12-04",
+  "sha256": "d9a38cb7a8335eab0b515c3f536d628c249b69a83bc64527d318fdd98abd7d4d",
+  "method": "captured live on 2026-12-04 via Tier-2 Chrome CDP; trimmed to empty window.INITIAL_STATE['plp'] (productsCount=0)",
+  "ground_truth": {
+    "query": "zzzznonexistent99999xyz",
+    "productsCount": 0,
+    "items": 0
+  }
+}

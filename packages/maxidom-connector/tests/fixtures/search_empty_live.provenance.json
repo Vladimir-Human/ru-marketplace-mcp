@@ -1,0 +1,11 @@
+{
+  "url": "https://www.maxidom.ru/search/catalog/?q=zzzznonexistent99999xyz",
+  "captured_at": "2026-12-04",
+  "sha256": "e073a14aba4dc209c813b265809bfeef333373216fab59d927ecb3307a5ab486",
+  "method": "captured live on 2026-12-04 via anonymous Tier-1 GET; trimmed to empty-search header and zero-results notice",
+  "ground_truth": {
+    "query": "zzzznonexistent99999xyz",
+    "total": 0,
+    "items": 0
+  }
+}

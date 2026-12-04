@@ -1,0 +1,12 @@
+{
+  "url": "https://baucenter.ru/search/?query=706000602",
+  "captured_at": "2026-12-04",
+  "sha256": "97d9ea85b402a81091e34e81a57afe843cb76a257930c7d1d06086d7a68cd6b5",
+  "method": "captured live on 2026-12-04 via anonymous Tier-1 GET; trimmed to exact article match 706000602",
+  "ground_truth": {
+    "article": "706000602",
+    "price_rub": 6590.0,
+    "price_unit": "шт.",
+    "in_stock": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "url": "https://new.domlenta.ru/api/v1/catalog/offers:search/",
+  "captured_at": "2026-12-04",
+  "sha256": "8bc04685803a0e82e559fd607a2eff4fedc1b230afc8c25504a8d3d57186918d",
+  "method": "captured live on 2026-12-04 via anonymous Tier-1 POST /api/v1/catalog/offers:search/ (filter.product_id=[5859], filter.region_id=1); verbatim",
+  "ground_truth": {
+    "product_id": "5859",
+    "title": "Шуруповерт аккумуляторная Worx wx242 4В 1*1,5Ач",
+    "price_rub": 4499.0,
+    "old_price_rub": 4799.0,
+    "in_stock": true
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "data": [
+    {
+      "id": 8533,
+      "product_id": 5859,
+      "external_id": "814050",
+      "is_active": true,
+      "main_image": "https://media.domlenta.ru/catalog/8/a/3/5/8a35fea992a3c1cc32cbf4b761c50e4bc358a3a4.jpg",
+      "category_ids": [
+        2516
+      ],
+      "brand_id": 307,
+      "code": "shurupovert-akkumulyatornaya-worx-wx242-4v-1-1-5ach-5859",
+      "name": "Шуруповерт аккумуляторная Worx wx242 4В 1*1,5Ач",
+      "description": "<p></p>",
+      "type": 1,
+      "vendor_code": "814050",
+      "barcode": "6925387194774",
+      "weight": 0,
+      "weight_gross": 0.9,
+      "length": 242,
+      "height": 62,
+      "width": 125,
+      "is_adult": false,
+      "is_favorite": false,
+      "price": 449900,
+      "info_price": null,
+      "cost": 479900,
+      "qty": 35,
+      "gluing_name": null,
+      "gluing_is_main": null,
+      "gluing_is_active": null,
+      "uom": "ST",
+      "alternative_uom": null,
+      "store_offers": [
+        {
+          "store_id": 7,
+          "stock_qty": 31,
+          "price": 449900,
+          "info_price": null,
+          "cost": 479900,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 2,
+          "stock_qty": 4,
+          "price": 449900,
+          "info_price": null,
+          "cost": 479900,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 6,
+          "stock_qty": 0,
+          "price": 449900,
+          "info_price": null,
+          "cost": 479900,
+          "cashback": null,
+          "has_stock": false,
+          "is_available": false
+        },
+        {
+          "store_id": 5,
+          "stock_qty": 0,
+          "price": 449900,
+          "info_price": null,
+          "cost": 479900,
+          "cashback": null,
+          "has_stock": false,
+          "is_available": false
+        },
+        {
+          "store_id": 4,
+          "stock_qty": 0,
+          "price": 449900,
+          "info_price": null,
+          "cost": 479900,
+          "cashback": null,
+          "has_stock": false,
+          "is_available": false
+        },
+        {
+          "store_id": 3,
+          "stock_qty": 0,
+          "price": 449900,
+          "info_price": null,
+          "cost": 479900,
+          "cashback": null,
+          "has_stock": false,
+          "is_available": false
+        },
+        {
+          "store_id": 1,
+          "stock_qty": 0,
+          "price": 449900,
+          "info_price": null,
+          "cost": 479900,
+          "cashback": null,
+          "has_stock": false,
+          "is_available": false
+        }
+      ],
+      "categories": [
+        {
+          "id": 2516,
+          "name": "Дрели-шуруповерты аккумуляторные",
+          "code": "220003327",
+          "parent_id": 1738
+        }
+      ],
+      "categories_path": [
+        {
+          "id": 16,
+          "code": "instrument",
+          "name": "Инструмент"
+        },
+        {
+          "id": 234,
+          "code": "elektroinstrumenty",
+          "name": "Электроинструменты"
+        },
+        {
+          "id": 1738,
+          "code": "dreli-shurupoverty",
+          "name": "Дрели-шуруповерты"
+        },
+        {
+          "id": 2516,
+          "code": "dreli-shurupoverty-akkumulyatornye",
+          "name": "Дрели-шуруповерты аккумуляторные"
+        }
+      ],
+      "brand": {
+        "id": 307,
+        "name": "WORX",
+        "code": "worx",
+        "description": "",
+        "logo_file": null
+      },
+      "images": [
+        {
+          "id": 69127,
+          "sort": 0,
+          "name": "8a35fea992a3c1cc32cbf4b761c50e4bc358a3a4.jpg",
+          "url": "https://media.domlenta.ru/catalog/8/a/3/5/8a35fea992a3c1cc32cbf4b761c50e4bc358a3a4.jpg"
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "limit": 1,
+      "offset": 0,
+      "total": 1,
+      "type": "offset"
+    }
+  }
+}

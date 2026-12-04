@@ -1,0 +1,14 @@
+{
+  "url": "https://lemanapro.ru/product/drel-shurupovert-akkumulyatornaya-besshchetochnaya-neolaser-ncdb-63-89348554/",
+  "captured_at": "2026-12-04",
+  "sha256": "229396bb8d10df5528f40e0e49235f4daa27fab17b0e2858bbbd547a8c2daf45",
+  "method": "captured live on 2026-12-04 via Tier-2 Chrome CDP; trimmed to window.INITIAL_STATE['pdp'] product.info + aggregate rating; cookies/userAgent/stores/opinions/gallery scrubbed",
+  "ground_truth": {
+    "product_id": "89348554",
+    "price_rub": 11968.0,
+    "price_unit": "шт.",
+    "rating": 4.7,
+    "review_count": 130,
+    "in_stock": true
+  }
+}

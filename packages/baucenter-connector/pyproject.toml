@@ -1,0 +1,27 @@
+[project]
+name = "baucenter-connector"
+version = "2.12.0"
+description = "Baucenter (baucenter.ru) MCP connector — anonymous Next.js __NEXT_DATA__ DIY & building materials search and product cards"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Vladimir-Human", email = "39053957+Vladimir-Human@users.noreply.github.com" }]
+dependencies = [
+    "mcp-core==2.12.0",
+    "fastmcp>=4.2.1,<5",
+    "httpx>=0.27",
+    "pydantic>=2.12",
+    "pydantic-settings>=2.2",
+]
+
+[project.scripts]
+baucenter-mcp = "baucenter_connector.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/baucenter_connector"]
+
+[tool.uv.sources]
+mcp-core = { workspace = true }

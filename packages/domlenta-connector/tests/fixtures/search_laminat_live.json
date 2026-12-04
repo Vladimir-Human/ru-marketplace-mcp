@@ -1,0 +1,538 @@
+{
+  "data": [
+    {
+      "id": 14371,
+      "product_id": 36220,
+      "external_id": "838569",
+      "is_active": true,
+      "main_image": "https://media.domlenta.ru/catalog/3/8/8/f/388ff7fed4958b77e92cdbe31d92a6bfb1380662.jpg",
+      "category_ids": [
+        2334,
+        3236,
+        2802,
+        2760,
+        3714
+      ],
+      "brand_id": 108,
+      "code": "laminat-egger-home-dub-toskolano-tabak-33-klass-10-mm-1-745-m2-36220",
+      "name": "Ламинат ЭГГЕР ХОУМ Дуб Тосколано Табак 10мм 33 класс с фаской 1,745м2",
+      "description": "<p>EGGER HOME Дуб Тосколано - стильный ламинат 33 класса для отделки жилых и коммерческих помещений с высокой проходимостью.</p>\n<p>Ламели с четырехсторонней фаской обеспечивают эффект дощатого пола из дуба. Благодаря натуральному дизайну и естественному коричневому оттенку покрытие идеально подходит для большинства интерьерных стилей: рустик, шале, хай-тек, фьюжн и др.</p>\n<h3>Преимущества</h3>\n<ul>\n<li>Половицы стандартного формата подходят для укладки в помещениях любой площади.</li>\n<li>Ламинат обладает антистатическими свойствами, не впитывает загрязнения и влагу.</li>\n<li>Сверхпрочный верхний слой устойчив к появлению царапин, выдерживает давление тяжелых предметов.</li>\n<li>Материал на основе натуральных древесных волокон является экологичным и гипоаллергенным.</li>\n<li>Современная замковая система UNI fit обеспечивает быструю укладку без использования клея и инструментов.</li>\n</ul>\n<p>EGGER - европейский производитель качественных и долговечных напольных покрытий на основе HDF-плит высокой прочности.",
+      "type": 1,
+      "vendor_code": "838569",
+      "barcode": "9007022415530",
+      "weight": 0,
+      "weight_gross": 16.32,
+      "length": 1292,
+      "height": 10,
+      "width": 193,
+      "is_adult": false,
+      "is_favorite": false,
+      "price": 195266,
+      "info_price": null,
+      "cost": 216206,
+      "qty": 858,
+      "gluing_name": null,
+      "gluing_is_main": null,
+      "gluing_is_active": null,
+      "uom": "ST",
+      "alternative_uom": null,
+      "store_offers": [
+        {
+          "store_id": 4,
+          "stock_qty": 214,
+          "price": 195266,
+          "info_price": null,
+          "cost": 216206,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 2,
+          "stock_qty": 201,
+          "price": 195266,
+          "info_price": null,
+          "cost": 216206,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 5,
+          "stock_qty": 183,
+          "price": 195266,
+          "info_price": null,
+          "cost": 216206,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 6,
+          "stock_qty": 110,
+          "price": 195266,
+          "info_price": null,
+          "cost": 216206,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 7,
+          "stock_qty": 85,
+          "price": 195266,
+          "info_price": null,
+          "cost": 216206,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 1,
+          "stock_qty": 59,
+          "price": 195266,
+          "info_price": null,
+          "cost": 216206,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 3,
+          "stock_qty": 6,
+          "price": 195266,
+          "info_price": null,
+          "cost": 216206,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 26,
+          "stock_qty": 0,
+          "price": 195266,
+          "info_price": null,
+          "cost": 216206,
+          "cashback": null,
+          "has_stock": false,
+          "is_available": false
+        }
+      ],
+      "categories": [
+        {
+          "id": 2334,
+          "name": "Ламинат Дуб",
+          "code": "220003237",
+          "parent_id": 1551
+        },
+        {
+          "id": 3236,
+          "name": "Ламинат с фаской",
+          "code": "220003238",
+          "parent_id": 1551
+        },
+        {
+          "id": 2802,
+          "name": "Ламинат 33 класса",
+          "code": "220003241",
+          "parent_id": 1551
+        },
+        {
+          "id": 2760,
+          "name": "Ламинат для теплого пола",
+          "code": "220003243",
+          "parent_id": 1551
+        },
+        {
+          "id": 3714,
+          "name": "Ламинат влагостойкий",
+          "code": "220003244",
+          "parent_id": 1551
+        }
+      ],
+      "categories_path": [
+        {
+          "id": 13,
+          "code": "napolnye-pokrytiya",
+          "name": "Напольные покрытия"
+        },
+        {
+          "id": 197,
+          "code": "otdelochnye-materialy",
+          "name": "Отделочные материалы"
+        },
+        {
+          "id": 1551,
+          "code": "laminat",
+          "name": "Ламинат"
+        },
+        {
+          "id": 2334,
+          "code": "laminat-dub",
+          "name": "Ламинат Дуб"
+        }
+      ],
+      "brand": {
+        "id": 108,
+        "name": "ЭГГЕР",
+        "code": "egger",
+        "description": "",
+        "logo_file": null
+      },
+      "images": [
+        {
+          "id": 618357,
+          "sort": 3,
+          "name": "9a751e490dc08c7e38a8191d2d809d9affda9c60.jpg",
+          "url": "https://media.domlenta.ru/catalog/9/a/7/5/9a751e490dc08c7e38a8191d2d809d9affda9c60.jpg"
+        },
+        {
+          "id": 118728,
+          "sort": 0,
+          "name": "388ff7fed4958b77e92cdbe31d92a6bfb1380662.jpg",
+          "url": "https://media.domlenta.ru/catalog/3/8/8/f/388ff7fed4958b77e92cdbe31d92a6bfb1380662.jpg"
+        },
+        {
+          "id": 118729,
+          "sort": 1,
+          "name": "e23e87e30661abdd5a157e7603066e315ba6300f.jpg",
+          "url": "https://media.domlenta.ru/catalog/e/2/3/e/e23e87e30661abdd5a157e7603066e315ba6300f.jpg"
+        },
+        {
+          "id": 118730,
+          "sort": 2,
+          "name": "9a5561639db7825f0ce77d5e8d4de0bcf74e7d11.jpg",
+          "url": "https://media.domlenta.ru/catalog/9/a/5/5/9a5561639db7825f0ce77d5e8d4de0bcf74e7d11.jpg"
+        }
+      ]
+    },
+    {
+      "id": 88286,
+      "product_id": 77838,
+      "external_id": "839344",
+      "is_active": true,
+      "main_image": "https://media.domlenta.ru/catalog/4/2/6/0/4260449d22d1c7a9ba2bb1ba5d7fe9057047a828.jpg",
+      "category_ids": [
+        3236,
+        2473,
+        3714
+      ],
+      "brand_id": 439,
+      "code": "laminat-norland-elegant-strong-oreh-kipr-34-klass-12-mm-1-691-m2-77838",
+      "name": "Ламинат NORLAND ELEGANT STRONG ОРЕХ КИПР 34 класс 12 мм 1,691 м²",
+      "description": "<h1>Ламинат LF302-19 , 1220х198 мм, 1,69 кв.м.</h1> <p> Ламинат Norland Орех Кипр LF302-19 - это покрытие толщиной 12 мм, порода дерева - орех, фаска с 4-х сторон. Брашированная поверхность ламината имеет тёмный оттенок и матовый блеск.. </p> <ul> <li><strong>Размеры:</strong> 1220х198 мм</li> <li><strong>Площадь в упаковке:</strong>1,69 кв.м (7 штук)</li> <li><strong>Поверхность:</strong> с рисунком под дерево</li> <li><strong>Цвет:</strong> Коричневый</li> <li><strong>Применение:</strong> Предназначен для квартир и загородных домов (ванные комнаты, туалеты, прихожие, гостиные, закрытые балконы), а также коммерческих помещений (магазины, кафе)</li> <li><strong>",
+      "type": 1,
+      "vendor_code": "839344",
+      "barcode": "4631176773311",
+      "weight": 0,
+      "weight_gross": 17.7,
+      "length": 100,
+      "height": 1250,
+      "width": 205,
+      "is_adult": false,
+      "is_favorite": false,
+      "price": 253481,
+      "info_price": null,
+      "cost": 387070,
+      "qty": 23,
+      "gluing_name": null,
+      "gluing_is_main": null,
+      "gluing_is_active": null,
+      "uom": "ST",
+      "alternative_uom": null,
+      "store_offers": [
+        {
+          "store_id": 3,
+          "stock_qty": 10,
+          "price": 253481,
+          "info_price": null,
+          "cost": 387070,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 4,
+          "stock_qty": 8,
+          "price": 253481,
+          "info_price": null,
+          "cost": 387070,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 1,
+          "stock_qty": 5,
+          "price": 253481,
+          "info_price": null,
+          "cost": 387070,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 7,
+          "stock_qty": 0,
+          "price": 253481,
+          "info_price": null,
+          "cost": 387070,
+          "cashback": null,
+          "has_stock": false,
+          "is_available": false
+        },
+        {
+          "store_id": 6,
+          "stock_qty": 0,
+          "price": 253481,
+          "info_price": null,
+          "cost": 387070,
+          "cashback": null,
+          "has_stock": false,
+          "is_available": false
+        },
+        {
+          "store_id": 5,
+          "stock_qty": 0,
+          "price": 253481,
+          "info_price": null,
+          "cost": 387070,
+          "cashback": null,
+          "has_stock": false,
+          "is_available": false
+        },
+        {
+          "store_id": 2,
+          "stock_qty": 0,
+          "price": 253481,
+          "info_price": null,
+          "cost": 387070,
+          "cashback": null,
+          "has_stock": false,
+          "is_available": false
+        }
+      ],
+      "categories": [
+        {
+          "id": 3236,
+          "name": "Ламинат с фаской",
+          "code": "220003238",
+          "parent_id": 1551
+        },
+        {
+          "id": 2473,
+          "name": "Ламинат 34 класса",
+          "code": "220003242",
+          "parent_id": 1551
+        },
+        {
+          "id": 3714,
+          "name": "Ламинат влагостойкий",
+          "code": "220003244",
+          "parent_id": 1551
+        }
+      ],
+      "categories_path": [
+        {
+          "id": 13,
+          "code": "napolnye-pokrytiya",
+          "name": "Напольные покрытия"
+        },
+        {
+          "id": 197,
+          "code": "otdelochnye-materialy",
+          "name": "Отделочные материалы"
+        },
+        {
+          "id": 1551,
+          "code": "laminat",
+          "name": "Ламинат"
+        },
+        {
+          "id": 3236,
+          "code": "laminat-s-faskoy",
+          "name": "Ламинат с фаской"
+        }
+      ],
+      "brand": {
+        "id": 439,
+        "name": "NORLAND",
+        "code": "norland",
+        "description": "",
+        "logo_file": null
+      },
+      "images": [
+        {
+          "id": 341654,
+          "sort": 1,
+          "name": "13f0d15d4d3d259d21cc574dcc71103f52b99741.jpg",
+          "url": "https://media.domlenta.ru/catalog/1/3/f/0/13f0d15d4d3d259d21cc574dcc71103f52b99741.jpg"
+        },
+        {
+          "id": 341656,
+          "sort": 2,
+          "name": "198bf1f1fe94e5c5c8a0f1a497ff6de3eff697e4.jpg",
+          "url": "https://media.domlenta.ru/catalog/1/9/8/b/198bf1f1fe94e5c5c8a0f1a497ff6de3eff697e4.jpg"
+        },
+        {
+          "id": 341653,
+          "sort": 0,
+          "name": "4260449d22d1c7a9ba2bb1ba5d7fe9057047a828.jpg",
+          "url": "https://media.domlenta.ru/catalog/4/2/6/0/4260449d22d1c7a9ba2bb1ba5d7fe9057047a828.jpg"
+        },
+        {
+          "id": 341655,
+          "sort": 3,
+          "name": "43416099245a63b905608b92203469d4a12283d7.jpg",
+          "url": "https://media.domlenta.ru/catalog/4/3/4/1/43416099245a63b905608b92203469d4a12283d7.jpg"
+        }
+      ]
+    },
+    {
+      "id": 28062,
+      "product_id": 2479,
+      "external_id": "832077",
+      "is_active": true,
+      "main_image": "https://media.domlenta.ru/catalog/7/f/9/5/7f955a1f3b570dd63bb83b411f962c7751a8bb05.jpg",
+      "category_ids": [],
+      "brand_id": 98,
+      "code": "laminat-ultradecor-fiorentino-dub-kanln-belyy-8mm-32-klass-s-faskoy-2-22m2-2479",
+      "name": "Ламинат ULTRADECOR FIORENTINO Дуб Каньлн Белый 8мм 32 класс с фаской 2,22м2",
+      "description": "Ламинат Fiorentino  — это ламинат бренда Kronospan. Материал оптимален для укладки в таких помещениях, как спальня, гостиная, детская, прихожая. Однополосный ламинат с фаской 4V, страна производства — Россия. Материал имеет толщину 8 мм. Благодаря замковой системе Twin Click срок его эксплуатации увеличивается до 20 лет.  Kronospan — один из крупнейших мировых холдингов, основанный в Австрии в 1897 году. Компания использует передовые технологии и качественное сырье. Это позволяет получить прочную продукцию, устойчивую к повреждениям и влаге.",
+      "type": 1,
+      "vendor_code": "832077",
+      "barcode": "4607113365642",
+      "weight": 0,
+      "weight_gross": 20.4,
+      "length": 1300,
+      "height": 90,
+      "width": 200,
+      "is_adult": false,
+      "is_favorite": false,
+      "price": 208458,
+      "info_price": null,
+      "cost": 230658,
+      "qty": 339,
+      "gluing_name": null,
+      "gluing_is_main": null,
+      "gluing_is_active": null,
+      "uom": "ST",
+      "alternative_uom": null,
+      "store_offers": [
+        {
+          "store_id": 2,
+          "stock_qty": 90,
+          "price": 208458,
+          "info_price": null,
+          "cost": 230658,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 5,
+          "stock_qty": 82,
+          "price": 208458,
+          "info_price": null,
+          "cost": 230658,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 1,
+          "stock_qty": 67,
+          "price": 208458,
+          "info_price": null,
+          "cost": 230658,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 7,
+          "stock_qty": 42,
+          "price": 208458,
+          "info_price": null,
+          "cost": 230658,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 4,
+          "stock_qty": 39,
+          "price": 208458,
+          "info_price": null,
+          "cost": 230658,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 3,
+          "stock_qty": 19,
+          "price": 208458,
+          "info_price": null,
+          "cost": 230658,
+          "cashback": null,
+          "has_stock": true,
+          "is_available": true
+        },
+        {
+          "store_id": 6,
+          "stock_qty": 0,
+          "price": 208458,
+          "info_price": null,
+          "cost": 230658,
+          "cashback": null,
+          "has_stock": false,
+          "is_available": false
+        }
+      ],
+      "categories": [],
+      "categories_path": [],
+      "brand": {
+        "id": 98,
+        "name": "ULTRADECOR",
+        "code": "ultradecor",
+        "description": "",
+        "logo_file": null
+      },
+      "images": [
+        {
+          "id": 105801,
+          "sort": 0,
+          "name": "7f955a1f3b570dd63bb83b411f962c7751a8bb05.jpg",
+          "url": "https://media.domlenta.ru/catalog/7/f/9/5/7f955a1f3b570dd63bb83b411f962c7751a8bb05.jpg"
+        },
+        {
+          "id": 105802,
+          "sort": 1,
+          "name": "c2d3950fa7d5fb7935baff52803f7bb7420b2c79.jpg",
+          "url": "https://media.domlenta.ru/catalog/c/2/d/3/c2d3950fa7d5fb7935baff52803f7bb7420b2c79.jpg"
+        },
+        {
+          "id": 105803,
+          "sort": 2,
+          "name": "9f97c1f963f7e7120079ba28c6fbb3cc7efa7aba.jpg",
+          "url": "https://media.domlenta.ru/catalog/9/f/9/7/9f97c1f963f7e7120079ba28c6fbb3cc7efa7aba.jpg"
+        },
+        {
+          "id": 105804,
+          "sort": 3,
+          "name": "df98fc53787a0f965a59813e085a8e9d423ffcd5.jpg",
+          "url": "https://media.domlenta.ru/catalog/d/f/9/8/df98fc53787a0f965a59813e085a8e9d423ffcd5.jpg"
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "limit": 12,
+      "offset": 0,
+      "total": 222,
+      "type": "offset"
+    }
+  }
+}

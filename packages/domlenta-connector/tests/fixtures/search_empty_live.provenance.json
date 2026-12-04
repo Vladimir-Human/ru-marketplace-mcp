@@ -1,0 +1,11 @@
+{
+  "url": "https://new.domlenta.ru/api/v1/catalog/offers:search/",
+  "captured_at": "2026-12-04",
+  "sha256": "8252872e971e331312239e8d256ae42deca43cce92d16b7ef5285e98edae987b",
+  "method": "captured live on 2026-12-04 via anonymous Tier-1 POST /api/v1/catalog/offers:search/ (filter.query='zzzznonexistent99999xyz'); verbatim",
+  "ground_truth": {
+    "query": "zzzznonexistent99999xyz",
+    "total": 0,
+    "items": 0
+  }
+}
