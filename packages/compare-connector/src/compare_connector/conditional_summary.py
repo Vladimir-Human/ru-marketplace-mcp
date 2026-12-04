@@ -41,6 +41,25 @@ __all__ = [
 ]
 
 _REGULAR_KINDS: frozenset[str] = frozenset({"", "regular", "everyday"})
+_CONDITIONAL_KINDS: frozenset[str] = frozenset(
+    {
+        "wallet",
+        "wb_wallet",
+        "card",
+        "ozon_card",
+        "club",
+        "loyalty",
+        "subscription",
+        "yandex_pay",
+        "wholesale",
+        "bonus",
+        "cash",
+        "superprice",
+        "prepayment",
+        "coupon",
+        "conditional",
+    }
+)
 
 # START_BLOCK_DATA_MODELS
 
@@ -130,20 +149,22 @@ def format_condition_label(source: str, price_kind: str) -> str:
     """Turn ``(source, price_kind)`` into an explicit buyer-facing condition label."""
     src = (source or "").strip().lower()
     kind = (price_kind or "").strip().lower()
-    if kind == "wallet":
-        return "WB Wallet" if src == "wildberries" else "marketplace wallet"
-    if kind == "card":
-        return "Ozon Card" if src == "ozon" else "marketplace card"
-    if kind == "club":
+    if kind in {"wallet", "wb_wallet"}:
+        return "WB Wallet" if (src == "wildberries" or kind == "wb_wallet") else "marketplace wallet"
+    if kind in {"card", "ozon_card"}:
+        return "Ozon Card" if (src == "ozon" or kind == "ozon_card") else "marketplace card"
+    if kind in {"club", "loyalty"}:
         if src == "onlinetrade":
             return "ON-club"
         if src == "kns":
             return "KNS Club"
         if src in {"mvideo", "eldorado"}:
             return "M.Club"
-        return "club membership"
-    if kind == "subscription":
-        return "Yandex Pay" if src == "yandex_market" else "paid subscription"
+        return "loyalty program" if kind == "loyalty" else "club membership"
+    if kind in {"subscription", "yandex_pay"}:
+        return "Yandex Pay" if (src == "yandex_market" or kind == "yandex_pay") else "paid subscription"
+    if kind == "prepayment":
+        return "NIX prepayment" if src == "nix" else "prepayment"
     if kind == "wholesale":
         return "wholesale / bulk order"
     if kind == "bonus":
@@ -206,6 +227,14 @@ def _resolve_everyday_baseline(
     return best
 
 
+def _has_customs_context(offer: Any) -> bool:
+    """True when the offer carries cross-border customs fields so price_native is pre-duty, not a discount."""
+    if _get_field(offer, "customs_duty_rub") is not None or _get_field(offer, "landed_price_rub") is not None:
+        return True
+    regime = _get_field(offer, "customs_regime")
+    return isinstance(regime, str) and bool(regime.strip())
+
+
 def _extract_offer_conditional_candidates(offer: Any) -> tuple[list[tuple[float, str]], int]:
     """Return ``([(conditional_price, price_kind), ...], invalid_count)`` for one RUB in-stock offer."""
     candidates: list[tuple[float, str]] = []
@@ -219,15 +248,19 @@ def _extract_offer_conditional_candidates(offer: Any) -> tuple[list[tuple[float,
     native = _valid_positive_price(raw_native)
     sub = _valid_positive_price(raw_sub)
 
-    if kind not in _REGULAR_KINDS:
+    if kind in _CONDITIONAL_KINDS:
         if native is not None:
             candidates.append((native, kind))
         else:
             invalid += 1
-    elif native is not None and everyday is not None and native < everyday:
-        candidates.append((native, "conditional"))
-    elif raw_native is not None and native is None:
-        invalid += 1
+    elif kind in _REGULAR_KINDS:
+        if not _has_customs_context(offer) and native is not None and everyday is not None and native < everyday:
+            candidates.append((native, "conditional"))
+        elif raw_native is not None and native is None:
+            invalid += 1
+    else:
+        # Non-conditional price kinds (e.g. aggregator_min, foreign, range_min) are never discounts.
+        return [], 0
 
     if raw_sub is not None:
         if sub is None:

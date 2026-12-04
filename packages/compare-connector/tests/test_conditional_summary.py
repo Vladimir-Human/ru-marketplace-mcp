@@ -383,4 +383,78 @@ def test_strictly_complementary_no_mutation():
     assert strict_stock.skipped_oos == 1
 
 
+@pytest.mark.req("R-COMPARE-CONDITIONAL-SUMMARY.safety", "R-COMPARE-CONDITIONAL-SUMMARY.summary")
+def test_customs_duty_and_aggregator_min_never_fabricated_as_discounts():
+    """Customs duty pre-duty checkout prices, aggregator_min, foreign and unknown kinds never fabricate discounts."""
+    offers = [
+        # Real cross-border MarketOffer: price_rub=62000 includes 7000 RUB customs duty; price_native=55000 is pre-duty!
+        MarketOffer(
+            source="ozon",
+            product_id="cb1",
+            title="GPU Global",
+            price_rub=62_000.0,
+            price_native=55_000.0,
+            price_kind="regular",
+            customs_duty_rub=7_000.0,
+            landed_price_rub=62_000.0,
+            customs_regime="ozon_estimate",
+            currency="rub",
+            in_stock=True,
+        ),
+        # Real Price.ru offer: aggregator_min ("от X ₽") is NOT a conditional loyalty discount!
+        {
+            "source": "priceru",
+            "product_id": "p1",
+            "title": "GPU",
+            "price_rub": None,
+            "price_native": 24_990.0,
+            "price_kind": "aggregator_min",
+            "currency": "rub",
+            "in_stock": True,
+        },
+        # Unknown/foreign price_kind with omitted currency must NOT fabricate a 50 RUB discount!
+        {
+            "source": "taobao",
+            "product_id": "t1",
+            "title": "GPU",
+            "price_rub": None,
+            "price_native": 50.0,
+            "price_kind": "foreign",
+        },
+        {
+            "source": "dns",
+            "product_id": "d1",
+            "title": "GPU",
+            "price_rub": 65_000.0,
+            "currency": "rub",
+            "in_stock": True,
+        },
+    ]
+    summary = summarize_conditional_savings(offers)
+    assert summary.everyday_cheapest is not None
+    assert summary.everyday_cheapest.price_rub == 62_000.0
+    assert summary.conditional_cheapest is None
+    assert summary.all_conditional_offers == ()
+
+    # Explicit NIX prepayment condition label works cleanly.
+    assert format_condition_label("nix", "prepayment") == "NIX prepayment"
+    nix_summary = summarize_conditional_savings(
+        [
+            {"source": "dns", "product_id": "1", "title": "RAM", "price_rub": 12_000.0, "currency": "rub"},
+            {
+                "source": "nix",
+                "product_id": "2",
+                "title": "RAM",
+                "price_rub": None,
+                "price_native": 11_200.0,
+                "price_kind": "prepayment",
+                "currency": "rub",
+            },
+        ]
+    )
+    assert nix_summary.conditional_cheapest is not None
+    assert nix_summary.conditional_cheapest.condition_label == "NIX prepayment"
+    assert nix_summary.conditional_cheapest.savings_vs_everyday_rub == 800.0
+
+
 # END_BLOCK_SAFETY_TESTS

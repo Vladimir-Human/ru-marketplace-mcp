@@ -46,6 +46,7 @@ from mcp_core.sources import SOURCES
 
 __all__ = [
     "ENV_WATCHLIST_DB",
+    "ENV_WATCHLIST_DB_ALIASES",
     "VALID_SORT_BY",
     "VALID_SOURCES",
     "WatchAlert",
@@ -62,7 +63,8 @@ __all__ = [
 
 # START_BLOCK_CONSTANTS_AND_SCHEMA
 ENV_WATCHLIST_DB = "MARKETPLACE_PRICE_HISTORY_DB"
-VALID_SORT_BY: frozenset[str] = frozenset({"price", "rating", "popular", "relevance"})
+ENV_WATCHLIST_DB_ALIASES: tuple[str, ...] = ("MARKETPLACE_PRICE_HISTORY_DB", "MCP_PRICE_HISTORY_DB")
+VALID_SORT_BY: frozenset[str] = frozenset({"price", "unit_price", "rating", "popular", "relevance"})
 VALID_SOURCES: frozenset[str] = frozenset(spec.name for spec in SOURCES if spec.kind == "marketplace")
 
 _MAX_PRICE_RUB = 1e12
@@ -75,6 +77,20 @@ _BUSY_TIMEOUT_MS = 5000
 _SECRET_QUERY_KEY_RE = re.compile(
     r"^(?:token|key|access_token|api_key|apikey|client_secret|auth|password|passwd|secret|sig|signature)$",
     re.IGNORECASE,
+)
+_INVISIBLE_URL_RE = re.compile(
+    r"[\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff\U000e0100-\U000e01ef]"
+)
+_NUMERIC_LABEL_RE = re.compile(r"^(?:0[xX][0-9a-fA-F]+|0[0-7]+|[0-9]+)$", re.ASCII)
+_INTERNAL_TLDS: tuple[str, ...] = (
+    ".local",
+    ".internal",
+    ".lan",
+    ".home",
+    ".arpa",
+    ".localdomain",
+    ".intranet",
+    ".localhost",
 )
 _WIN_PATH_RE = re.compile(r"[A-Za-z]:[\\/][^\s'\"<>|,:;]+")
 _UNC_PATH_RE = re.compile(r"\\\\[^\s'\"<>|,:;]+")
@@ -227,25 +243,33 @@ def _validate_sort_by(sort_by: Any) -> str:
 def _is_public_http_url(raw: str) -> bool:
     if not raw or len(raw) > _MAX_URL_LEN:
         return False
-    if any(ch.isspace() or ord(ch) < 32 or ch == "\\" for ch in raw):
+    if any(ch.isspace() or ord(ch) < 32 or ch == "\\" for ch in raw) or _INVISIBLE_URL_RE.search(raw):
         return False
     try:
         parts = urlsplit(raw)
-        _ = parts.port
+        port = parts.port
     except ValueError:
         return False
-    if parts.scheme.lower() not in {"http", "https"}:
+    scheme = parts.scheme.lower()
+    if scheme not in {"http", "https"}:
+        return False
+    if port is not None and port != (443 if scheme == "https" else 80):
         return False
     if parts.username is not None or parts.password is not None:
         return False
-    host = (parts.hostname or "").rstrip(".").lower()
-    if not host or "." not in host or host == "localhost" or host.endswith(".localhost"):
+    host = (parts.hostname or "").lower()
+    if not host or "." not in host or host.startswith(".") or host.endswith(".") or ".." in host:
+        return False
+    if host == "localhost" or host.endswith(_INTERNAL_TLDS):
         return False
     try:
         ipaddress.ip_address(host)
         return False
     except ValueError:
         pass
+    labels = host.split(".")
+    if _NUMERIC_LABEL_RE.fullmatch(labels[-1]) or all(_NUMERIC_LABEL_RE.fullmatch(lbl) for lbl in labels):
+        return False
     return all(not _SECRET_QUERY_KEY_RE.fullmatch(key) for key, _ in parse_qsl(parts.query, keep_blank_values=True))
 
 
@@ -291,12 +315,14 @@ def resolve_watchlist_db_path(db_path: str | Path | None = None) -> Path | None:
             raise ValueError("db_path must be a persistent filesystem path, not ':memory:'")
         return Path(raw)
 
-    env_val = os.environ.get(ENV_WATCHLIST_DB, "").strip()
-    if not env_val:
-        return None
-    if "\x00" in env_val:
-        raise ValueError(f"{ENV_WATCHLIST_DB} must not contain NUL bytes")
-    return Path(env_val)
+    for env_name in ENV_WATCHLIST_DB_ALIASES:
+        env_val = os.environ.get(env_name, "").strip()
+        if not env_val:
+            continue
+        if "\x00" in env_val:
+            raise ValueError(f"{env_name} must not contain NUL bytes")
+        return Path(env_val)
+    return None
 
 
 def _redact_db_error(exc: BaseException, db_path: Path) -> str:

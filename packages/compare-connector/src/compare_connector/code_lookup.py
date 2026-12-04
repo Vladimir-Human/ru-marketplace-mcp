@@ -71,7 +71,10 @@ _DATE_SHAPE_RE = re.compile(
     re.ASCII,
 )
 _MPN_TOKEN_RE = re.compile(r"(?<![0-9A-Za-zА-Яа-яЁё])[A-Za-z0-9]+(?:[-/.][A-Za-z0-9]+)*(?![0-9A-Za-zА-Яа-яЁё])")
-_MPN_COMPOUND_SUFFIX_RE = re.compile(r"^[A-Za-z0-9]{1,8}-[A-Za-z0-9]{1,8}$", re.ASCII)
+_MPN_COMPOUND_SUFFIX_RE = re.compile(r"^[A-Za-z0-9]{1,5}-[A-Za-z0-9]{1,5}$", re.ASCII)
+_MIXED_LOWER_RUN_RE = re.compile(r"[a-z]{2,}", re.ASCII)
+_SPEC_UNITS = r"(?:gb|tb|mb|kb|hz|khz|mhz|ghz|w|kw|mah|wh|v|a|mm|cm|m|g|kg|ml|l|db|rpm|dpi|fps|bit|px)"
+_SPEC_SLASH_RE = re.compile(rf"^\d+(?:\.\d+)?{_SPEC_UNITS}?/\d+(?:\.\d+)?{_SPEC_UNITS}?$", re.IGNORECASE | re.ASCII)
 _UNIT_OR_CURRENCY_TOKEN_RE = re.compile(
     r"^\d+(?:\.\d+)?(?:gb|tb|mb|kb|kg|gr|mg|ml|mm|cm|hz|khz|mhz|ghz|mah|wh|kw|"
     r"rub|usd|eur|cny|fps|dpi|rpm|db|inch|px)$",
@@ -81,8 +84,10 @@ _CONSUMER_MODEL_RE = re.compile(
     r"^(?:(?:rtx|gtx|rx|arc|core|i[3579]|r[3579]|ryzen|intel|amd|nvidia|geforce|radeon|"
     r"iphone|ipad|galaxy|pixel|redmi|poco|xiaomi|lga|am|sata|nvme|atx|sfx|gen|rev|mk|ver|v)"
     r"[-.]?\d{1,5}(?:ti|tisuper|super|xt|xtx|gre|x3d|kf|ks|pro|max|plus|ultra|mini|se|fe|[a-z]{0,2})?|"
-    r"(?:ddr|gddr|lpddr)[3-7]x?(?:-\d{3,5})?|"
-    r"(?:pcie|usb|hdmi|dp|wifi|wi-fi|bt)[-.]?\d(?:\.\d)?[a-z]?|"
+    r"(?:ddr|gddr|lpddr)[3-7]x?(?:-\d{3,5}(?:mhz|mt)?)?|"
+    r"(?:amd|arm|x86|win|windows|mac|ios)[-_]?\d{1,3}[-_]?(?:bit|pro|home|lts)|"
+    r"(?:galaxy|macbook|iphone|ipad|redmi|poco|xiaomi|s\d{2})[a-z0-9]{0,4}(?:ultra|pro|max|plus|mini|air|lite)|"
+    r"(?:type[-_]?[abc]|usb[-_]?[abc]?|pcie|hdmi|dp|wifi|wi-fi|bt)[-.]?\d(?:\.\d+)?[a-z]?|"
     r"\d{4,5}(?:x3d|xtx|xt|ti|kf|ks|super|gre|k|f|t|h|hx|hs|u))$",
     re.IGNORECASE | re.ASCII,
 )
@@ -134,7 +139,8 @@ def _clean_code_text(value: Any) -> str:
     if isinstance(value, bool):
         return ""
     if isinstance(value, int):
-        return str(value) if value > 0 else ""
+        # Guard against >4300-digit int->str ValueError; valid numeric codes are at most 13 digits.
+        return str(value) if 0 < value <= 9_999_999_999_999 else ""
     if not isinstance(value, str):
         return ""
     return _INVISIBLE_RE.sub("", value).strip()
@@ -265,7 +271,14 @@ def _is_valid_mpn(token: str) -> bool:
     n_digit = sum(ch.isdigit() for ch in alnum)
     if n_alpha < 2 or n_digit < 2:
         return False
-    if _UNIT_OR_CURRENCY_TOKEN_RE.fullmatch(token) or _CONSUMER_MODEL_RE.fullmatch(token):
+    if (
+        _SPEC_SLASH_RE.fullmatch(token)
+        or _UNIT_OR_CURRENCY_TOKEN_RE.fullmatch(token)
+        or _CONSUMER_MODEL_RE.fullmatch(token)
+    ):
+        return False
+    # Reject CamelCase consumer names (GalaxyS24Ultra, MacBook14Pro, Win11Pro, Type-C2.0, AMD64-bit).
+    if any(ch.isupper() for ch in token) and _MIXED_LOWER_RUN_RE.search(token):
         return False
     if any(sep in token for sep in ("-", "/", ".", " ")):
         parts = [p for p in re.split(r"[-/. ]+", token) if p]
@@ -330,12 +343,16 @@ def _scan_text_codes(text: str, *, field: str = "") -> list[DetectedCode]:
         if not norm:
             idx += 1
             continue
-        if "-" in raw and idx + 1 < len(tokens):
+        if raw.upper().startswith("GV-") and idx + 1 < len(tokens):
             nxt = tokens[idx + 1]
             if scrubbed[match.end() : nxt.start()] == " ":
                 nxt_raw = nxt.group(0)
                 if (
-                    _MPN_COMPOUND_SUFFIX_RE.fullmatch(nxt_raw)
+                    len(nxt_raw) <= 8
+                    and _MPN_COMPOUND_SUFFIX_RE.fullmatch(nxt_raw)
+                    and not _cached_mpn_norm(nxt_raw)
+                    and not (any(c.isupper() for c in nxt_raw) and _MIXED_LOWER_RUN_RE.search(nxt_raw))
+                    and not _CONSUMER_MODEL_RE.fullmatch(nxt_raw)
                     and any(c.isdigit() for c in nxt_raw)
                     and any(c.isalpha() for c in nxt_raw)
                 ):
@@ -449,13 +466,12 @@ def extract_offer_codes(
         if not val:
             continue
         extracted = _extract_from_value(val, field=attr, strict_mpn=(attr in {"variant_id", "product_id"}))
-        if attr == "product_id":
+        if attr in {"product_id", "variant_id"}:
             raw_id = _clean_code_text(val)
-            # Bare 8- or 10-digit numeric marketplace IDs (WB nm_id, Ozon SKU) collide with
-            # EAN-8 / ISBN-10 check digits ~9-10% of the time; require 12-13 digit barcodes,
-            # explicit formatting (hyphens / trailing X), or alphanumeric MPNs on product_id.
-            if raw_id.isascii() and raw_id.isdigit() and len(raw_id) in (8, 10):
-                extracted = [c for c in extracted if c.kind not in {"ean8", "isbn10"}]
+            # Bare 8/10/12-digit numeric store SKUs (WB nm_id, Ozon SKU, Yandex variant) collide with
+            # EAN-8 / ISBN-10 / UPC-A check digits ~9-10% of the time; keep explicit GTINs, 13-digit EANs or MPNs.
+            if raw_id.isascii() and raw_id.isdigit() and len(raw_id) in (8, 10, 12):
+                extracted = [c for c in extracted if c.kind not in {"ean8", "isbn10", "upca"}]
         candidates.extend(extracted)
 
     deduped: list[DetectedCode] = []

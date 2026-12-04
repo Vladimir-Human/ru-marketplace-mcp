@@ -323,6 +323,65 @@ def test_upca_ean13_cross_match_and_marketplace_numeric_id_guard():
     assert isbn_report.unverified_count == 2
     assert [m.status for m in isbn_report.matches] == ["unverified", "unverified"]
 
+    # Bare 12-digit numeric product_id / variant_id (internal store SKU) must NOT trigger false UPC-A mismatch.
+    ean_report = classify_code_matches(
+        "4548736132566",
+        [
+            {"source": "ozon", "product_id": "036000291452", "title": "Sony WH-1000XM5"},
+            {"source": "yandex_market", "product_id": "99", "variant_id": "036000291452", "title": "Sony WH-1000XM5"},
+        ],
+    )
+    assert ean_report.mismatch_count == 0
+    assert ean_report.unverified_count == 2
+
+
+@pytest.mark.req("R-COMPARE-CODE-LOOKUP.detect", "R-COMPARE-CODE-LOOKUP.extract", "R-COMPARE-CODE-LOOKUP.classify")
+def test_rejects_spec_ratios_camelcase_and_space_glued_specs():
+    """RAM/storage ratios, memory specs, CamelCase names and 4300+ digit ints never pass as MPNs/barcodes."""
+    for false_mpn in (
+        "12/256GB",
+        "16GB/512GB",
+        "256GB/512GB",
+        "120Hz/144Hz",
+        "100W/65W",
+        "DDR5-6000MHz",
+        "AMD64-bit",
+        "Type-C2.0",
+        "GalaxyS24Ultra",
+        "MacBook14Pro",
+        "Win11Pro",
+        "S24Ultra",
+    ):
+        assert detect_product_code(false_mpn) is None, f"false-positive MPN: {false_mpn!r}"
+
+    # Real S24 Ultra with 12/256GB in title is unverified against SM-S928B, NOT mismatch!
+    s24_report = classify_code_matches(
+        "SM-S928B",
+        [{"source": "ozon", "product_id": "1", "title": "Смартфон Samsung Galaxy S24 Ultra 12/256GB титановый"}],
+    )
+    assert s24_report.matches[0].status == "unverified"
+    assert s24_report.mismatch_count == 0
+
+    # Space-glued spec after motherboard MPN must NOT corrupt B650M-PLUS!
+    mobo_codes = extract_offer_codes(
+        {"source": "dns", "product_id": "1", "title": "Материнская плата ASUS TUF B650M-PLUS DDR5-6000MHz"}
+    )
+    assert [(c.kind, c.normalized) for c in mobo_codes] == [("mpn", "B650MPLUS")]
+    mobo_report = classify_code_matches(
+        "B650M-PLUS",
+        [{"source": "dns", "product_id": "1", "title": "Материнская плата ASUS TUF B650M-PLUS DDR5-6000MHz"}],
+    )
+    assert mobo_report.exact_count == 1
+
+    # 4300+ digit int must never raise ValueError (int_max_str_digits).
+    huge = 10**5000
+    assert validate_ean13(huge) is False
+    assert validate_ean8(huge) is False
+    assert validate_upca(huge) is False
+    assert validate_isbn10(huge) is False
+    assert validate_isbn13(huge) is False
+    assert isbn10_to_isbn13(huge) is None
+
 
 # END_BLOCK_EXTRACT_AND_CLASSIFY_TESTS
 

@@ -39,6 +39,7 @@ _MICROSECOND_UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$
 def test_opt_in_zero_disk_writes_by_default(monkeypatch, tmp_path):
     """Unset db_path and MARKETPLACE_PRICE_HISTORY_DB perform zero disk writes; nonexistent DB reads create nothing."""
     monkeypatch.delenv(ENV_WATCHLIST_DB, raising=False)
+    monkeypatch.delenv("MCP_PRICE_HISTORY_DB", raising=False)
     assert resolve_watchlist_db_path(None) is None
 
     listed = list_watches(None)
@@ -66,8 +67,9 @@ def test_opt_in_zero_disk_writes_by_default(monkeypatch, tmp_path):
 
 @pytest.mark.req("R-PRICE-WATCHLIST.opt-in")
 def test_env_var_opt_in_enables_db(monkeypatch, tmp_path):
-    """Setting MARKETPLACE_PRICE_HISTORY_DB enables persistence when db_path=None."""
+    """Setting MARKETPLACE_PRICE_HISTORY_DB or MCP_PRICE_HISTORY_DB enables persistence when db_path=None."""
     db_file = tmp_path / "history.sqlite"
+    monkeypatch.delenv("MCP_PRICE_HISTORY_DB", raising=False)
     monkeypatch.setenv(ENV_WATCHLIST_DB, str(db_file))
     assert resolve_watchlist_db_path(None) == db_file
 
@@ -81,6 +83,16 @@ def test_env_var_opt_in_enables_db(monkeypatch, tmp_path):
     assert listed.ok is True
     assert len(listed.watches) == 1
     assert listed.watches[0].watch_id == res.watch.watch_id
+
+    # MCP_PRICE_HISTORY_DB alias (aligned with price_history.py) also enables persistence!
+    alt_db = tmp_path / "mcp_history.sqlite"
+    monkeypatch.delenv(ENV_WATCHLIST_DB, raising=False)
+    monkeypatch.setenv("MCP_PRICE_HISTORY_DB", str(alt_db))
+    assert resolve_watchlist_db_path(None) == alt_db
+    alt_res = add_watch(None, query="Молоко 3.2%", target_price_rub=95.0, sort_by="unit_price")
+    assert alt_res.ok is True and alt_res.watch is not None
+    assert alt_res.watch.sort_by == "unit_price"
+    assert alt_db.exists()
 
 
 # END_BLOCK_OPT_IN_TESTS
@@ -184,14 +196,47 @@ def test_strict_validation_rejects_bad_target_prices(tmp_path, bad_price):
         "not-a-url",
         "https://ozon.ru/bad\nheader",
         "https://nodot/item",
+        "https://0177.0.0.1/x",
+        "https://0x7f.0.0.1/x",
+        "https://foo.local/x",
+        "https://foo.internal/x",
+        "https://router.lan/x",
+        "https://ozon.ru./product/123",
+        "https://ozon.ru:22/product/123",
+        "https://ozon.ru:8443/product/123",
+        "http://ozon.ru:8080/product/123",
+        "https://ozon.ru/p\u200b1",
+        "https://ozon.ru/p\ufeff1",
+        "https://ozon.ru/p\ufe0f1",
     ],
 )
 def test_strict_validation_rejects_invalid_urls(tmp_path, bad_url):
-    """Non-HTTP(S), credentialed, loopback/IP, secret-query and malformed URLs are rejected."""
+    """Non-HTTP(S), credentialed, loopback/octal/internal, non-default port, trailing-dot and invisible URLs fail."""
     db_file = tmp_path / "never_created.sqlite"
     with pytest.raises(ValueError):
         add_watch(db_file, query="RTX 5070", target_price_rub=60_000.0, url=bad_url)
     assert not db_file.exists()
+
+    # evaluate_watch also sanitizes all bypass URLs to empty string.
+    watch = WatchItem(
+        watch_id=1,
+        query="RTX 5070",
+        target_price_rub=60_000.0,
+        sources=None,
+        sort_by="price",
+        url=None,
+        note="",
+        created_at_utc="2026-12-04T00:00:00.000000Z",
+        updated_at_utc="2026-12-04T00:00:00.000000Z",
+    )
+    alert = evaluate_watch(
+        watch,
+        current_best_rub=55_000.0,
+        current_source="ozon",
+        current_title="RTX 5070",
+        current_url=bad_url,
+    )
+    assert alert.current_url == ""
 
 
 @pytest.mark.req("R-PRICE-WATCHLIST.validation")
