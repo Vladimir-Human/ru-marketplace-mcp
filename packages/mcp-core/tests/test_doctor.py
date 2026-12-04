@@ -267,6 +267,33 @@ def test_live_probe_and_browser_version_scrub_env_secrets_and_control_chars(tmp_
 
 
 @pytest.mark.req("R-CLI-DOCTOR.no-secrets-no-stdout")
+def test_live_probe_handles_cyclic_and_deeply_nested_structures_safely(tmp_path: Path) -> None:
+    env = {"WB_API_KEY": "secret_cycle_token_999888"}
+    cyclic_dict: dict[str, object] = {"summary": "ok secret_cycle_token_999888"}
+    cyclic_dict["self"] = cyclic_dict
+    cyclic_list: list[object] = ["secret_cycle_token_999888"]
+    cyclic_list.append(cyclic_list)
+    cyclic_dict["loop_list"] = cyclic_list
+
+    deep: dict[str, object] = {"leaf": "secret_cycle_token_999888"}
+    for _ in range(60):
+        deep = {"child": deep}
+    cyclic_dict["deep"] = deep
+
+    report = run_doctor(
+        check_cdp=False,
+        probe_live=True,
+        env=env,
+        profile_dir=tmp_path,
+        live_probe_fn=lambda: cyclic_dict,
+    )
+    assert report.live_probe.status == "ok"
+    assert report.live_probe.details["self"] == "<cycle>"
+    combined = report.model_dump_json() + format_doctor_text(report)
+    assert "secret_cycle_token_999888" not in combined
+
+
+@pytest.mark.req("R-CLI-DOCTOR.no-secrets-no-stdout")
 def test_doctor_module_has_no_print_or_stdout_writes() -> None:
     src = Path(__file__).resolve().parents[1] / "src" / "mcp_core" / "doctor.py"
     tree = ast.parse(src.read_text(encoding="utf-8"))

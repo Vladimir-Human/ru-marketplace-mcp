@@ -85,6 +85,7 @@ _FALLBACK_CATEGORY_PRESETS: frozenset[str] = frozenset(
     {
         "aggregator",
         "beauty",
+        "books",
         "classifieds",
         "cross_border",
         "diy",
@@ -202,9 +203,10 @@ def _normalize_sources(sources: Sequence[str] | str | None) -> str | None:
         if not token:
             continue
         if token.startswith("@"):
-            if not _CATEGORY_TOKEN_RE.match(token) or token[1:] not in categories:
+            normalized_cat = "@" + token[1:].replace("-", "_")
+            if not _CATEGORY_TOKEN_RE.match(normalized_cat) or normalized_cat[1:] not in categories:
                 raise ValueError(f"unknown source category preset {raw!r}")
-            resolved = token
+            resolved = normalized_cat
         else:
             if not _SOURCE_TOKEN_RE.match(token):
                 raise ValueError(f"invalid source name {raw!r}")
@@ -289,6 +291,19 @@ def _http_endpoint(port: int) -> str:
     return f"http://127.0.0.1:{port}/mcp"
 
 
+def _http_serve_args(script: str, port: int, *, cors: bool, docker: bool = False) -> list[str]:
+    base = ["serve"] if script == "marketplace-mcp" else ["--transport", "http"]
+    flags = [*base, *(["--host", "0.0.0.0"] if docker else []), "--port", str(port)]
+    if cors:
+        flags.append("--cors")
+    return flags
+
+
+def _http_launch_hint(spec: _RenderSpec, port: int) -> str:
+    args = " ".join(_http_serve_args(spec.script, port, cors=spec.cors))
+    return f"{spec.script} {args}"
+
+
 def _placeholder_notes(env: Mapping[str, str]) -> list[str]:
     notes: list[str] = []
     if any(k in env for k, _ in _OFFICIAL_API_PLACEHOLDERS):
@@ -312,8 +327,7 @@ def _render_json_client(client: str, spec: _RenderSpec) -> RenderedConfig:
         }
         if client == "vscode":
             entry = {"type": "http", **entry}
-        cors_flag = " --cors" if spec.cors else ""
-        notes.append(f"Start the HTTP server first: `marketplace-mcp serve --port {spec.http_port}{cors_flag}`.")
+        notes.append(f"Start the HTTP server first: `{_http_launch_hint(spec, spec.http_port)}`.")
         notes.append(f"Replace {_BEARER_PLACEHOLDER} with the token passed in MCP_HTTP_AUTH_TOKEN.")
         notes.extend(_placeholder_notes(spec.env))
     else:
@@ -338,8 +352,7 @@ def _render_codex_toml(spec: _RenderSpec) -> RenderedConfig:
     if spec.http_port is not None:
         lines.append(f"url = {_toml_string(_http_endpoint(spec.http_port))}")
         lines.append('bearer_token_env_var = "MCP_HTTP_AUTH_TOKEN"')
-        cors_flag = " --cors" if spec.cors else ""
-        notes.append(f"Start the HTTP server with `marketplace-mcp serve --port {spec.http_port}{cors_flag}`.")
+        notes.append(f"Start the HTTP server with `{_http_launch_hint(spec, spec.http_port)}`.")
         notes.append(f"Export MCP_HTTP_AUTH_TOKEN={_BEARER_PLACEHOLDER} in your shell before launching Codex.")
         notes.extend(_placeholder_notes(spec.env))
     else:
@@ -367,8 +380,7 @@ def _render_claude_code(spec: _RenderSpec) -> RenderedConfig:
             "--header",
             f"Authorization: Bearer {_BEARER_PLACEHOLDER}",
         ]
-        cors_flag = " --cors" if spec.cors else ""
-        notes.append(f"Start the HTTP server first: `marketplace-mcp serve --port {spec.http_port}{cors_flag}`.")
+        notes.append(f"Start the HTTP server first: `{_http_launch_hint(spec, spec.http_port)}`.")
         notes.extend(_placeholder_notes(spec.env))
     else:
         cmd, args = _runner_command(spec)
@@ -384,12 +396,17 @@ def _render_claude_code(spec: _RenderSpec) -> RenderedConfig:
 
 def _render_http_snippet(spec: _RenderSpec) -> RenderedConfig:
     port = _DEFAULT_HTTP_PORT if spec.http_port is None else spec.http_port
+    tenant_line = (
+        f'export MCP_HTTP_TENANT_ID="{_TENANT_PLACEHOLDER}"'
+        if spec.runner == "docker"
+        else f'# Non-loopback binds also require: export MCP_HTTP_TENANT_ID="{_TENANT_PLACEHOLDER}"'
+    )
     lines = [
         f'export MCP_HTTP_AUTH_TOKEN="{_BEARER_PLACEHOLDER}"',
-        f'# Non-loopback binds also require: export MCP_HTTP_TENANT_ID="{_TENANT_PLACEHOLDER}"',
+        tenant_line,
         *(f'export {k}="{v}"' for k, v in spec.env.items()),
     ]
-    serve_flags = ["serve", "--port", str(port), *(["--cors"] if spec.cors else [])]
+    serve_flags = _http_serve_args(spec.script, port, cors=spec.cors, docker=(spec.runner == "docker"))
     if spec.runner == "uvx":
         launch = ["uvx", "--from", _PACKAGE_NAME, spec.script, *serve_flags]
     elif spec.runner == "uv":
@@ -405,6 +422,8 @@ def _render_http_snippet(spec: _RenderSpec) -> RenderedConfig:
             f"127.0.0.1:{port}:{port}",
             "-e",
             "MCP_HTTP_AUTH_TOKEN",
+            "-e",
+            "MCP_HTTP_TENANT_ID",
             *(a for k in spec.env for a in ("-e", k)),
             _DOCKER_IMAGE,
             spec.script,
@@ -417,8 +436,13 @@ def _render_http_snippet(spec: _RenderSpec) -> RenderedConfig:
             f"# Client header:            Authorization: Bearer {_BEARER_PLACEHOLDER}",
         ]
     )
+    bind_note = (
+        f"Container binds 0.0.0.0:{port} with auth+tenant while Docker publishes loopback-only 127.0.0.1:{port}:{port}."
+        if spec.runner == "docker"
+        else f"Server binds to loopback 127.0.0.1:{port} by default; set MCP_HTTP_HOST only behind TLS with auth+tenant."
+    )
     notes = (
-        f"Server binds to loopback 127.0.0.1:{port} by default; set MCP_HTTP_HOST only behind TLS with auth+tenant.",
+        bind_note,
         (
             "CORS is enabled with loopback-only default origins; pass --cors-origins for explicit remote origins."
             if spec.cors

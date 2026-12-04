@@ -107,7 +107,7 @@ def _clean_arg(raw: str, *, fallback: str = "", max_len: int = 500) -> str:
 
 
 def _normalize_category_token(category: str) -> str:
-    cleaned = _clean_arg(category, fallback="all", max_len=40).lower().lstrip("@")
+    cleaned = _clean_arg(category, fallback="all", max_len=40).lower().lstrip("@").replace("-", "_")
     if cleaned in {"", "all"}:
         return "all"
     return f"@{cleaned}" if _CATEGORY_SLUG_RE.match(cleaned) else "all"
@@ -133,7 +133,7 @@ def best_price_hunt(query: str, category: str = "all", budget_rub: str = "") -> 
         f"- Target scope: {source_hint}\n"
         f"{budget_line}"
         "\nWorkflow:\n"
-        f'1. Run `compare_prices` for "{clean_query}" (pass `sources="{scope}"` when scoped). '
+        f'1. Run `compare_prices` for "{clean_query}" (pass `sources=["{scope}"]` when scoped). '
         "Check `complete` and `source_outcomes` so blocked or timed-out stores are stated explicitly.\n"
         "2. Compare using `cheapest_comparable` rather than raw `cheapest` so accessories, used/open-box "
         "listings, wrong storage/RAM capacities, and wrong model variants are excluded.\n"
@@ -158,7 +158,7 @@ def weekly_grocery_basket(items: str, mode: str = "unit_price") -> str:
         f'- Ranking mode: `sort_by="{sort_by}"`\n\n'
         "Workflow:\n"
         f"1. Split the requested list into clean item queries and call `compare_basket` with "
-        f'`sources="@grocery"` and `sort_by="{sort_by}"`.\n'
+        f'`sources=["@grocery"]` and `sort_by="{sort_by}"`.\n'
         "2. Expose shrinkflation by reporting normalized unit prices (`₽/кг`, `₽/л`, `₽/шт`) alongside "
         "package sizes (e.g., 0.85 л vs 1 л, 800 г vs 1 кг, per-100g deli vs per-kg labels).\n"
         "3. Separate everyday `price_rub` from loyalty-club, subscription, or multi-buy (`от 2 шт`) card "
@@ -199,7 +199,7 @@ def pc_build_compare(parts: str) -> str:
         f'Price-compare a PC build across Russian hardware retailers for: "{clean_parts}"\n\n'
         "Workflow:\n"
         "1. Parse each component into an exact query preserving model number, memory capacity, and exact "
-        'suffixes, then call `compare_basket` with `sources="@hardware"` (and general marketplaces if '
+        'suffixes, then call `compare_basket` with `sources=["@hardware"]` (and general marketplaces if '
         "useful for comparison).\n"
         "2. Strictly separate hardware variants and packaging: never confuse `K`/`KF`/`KS`/`F`, "
         "`X`/`XT`/`XTX`/`X3D`/`G`, `Ti`/`Super` vs base models, or `OEM`/`Tray`/`MPK` vs `BOX` editions.\n"
@@ -224,7 +224,7 @@ def pharmacy_price_check(medicine: str) -> str:
         "- If the user asks about indications, dosage, interactions, or substitutes, refer them to a "
         "licensed doctor or pharmacist.\n\n"
         "Workflow:\n"
-        f'1. Query `@pharmacy` sources (`compare_prices` with `sources="@pharmacy"`) for "{clean_medicine}".\n'
+        f'1. Query `@pharmacy` sources (`compare_prices` with `sources=["@pharmacy"]`) for "{clean_medicine}".\n'
         "2. Match exact dosage (`мг`/`%`/`мл`), pharmaceutical form (tablets, capsules, solution, etc.), "
         "and pack size (`№10`, `№20`, `№30`) — never equate different dosages or pack counts.\n"
         "3. Report everyday `price_rub` separately from club/booking/personal prices; show out-of-stock "
@@ -240,7 +240,7 @@ def diy_materials_estimate(items: str) -> str:
     return (
         f'Build a DIY & construction materials cost estimate for: "{clean_items}"\n\n'
         "Workflow:\n"
-        '1. Call `compare_basket` with `sources="@diy"` across the requested materials list.\n'
+        '1. Call `compare_basket` with `sources=["@diy"]` across the requested materials list.\n'
         "2. Strictly verify selling unit and pack coverage (`₽/м²`, `₽/м.п.`, `₽/уп.`, `₽/шт`, `₽/л`, "
         "`₽/кг`) so a per-`м²` tile/laminate price is never confused with a whole-pack price.\n"
         "3. Separate everyday retail `price_rub` from pro/club loyalty prices and note out-of-stock or "

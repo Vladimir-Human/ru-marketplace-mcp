@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+import shlex
 import tomllib
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from mcp_core.client_config import (
     list_supported_clients,
     render_client_config,
 )
+from mcp_core.runtime_cli import parse_server_args
 
 _FAKE_SECRETS = {
     "WB_API_KEY": "wb_live_secret_987654321_DO_NOT_LEAK",
@@ -256,3 +258,71 @@ def test_rejects_invalid_inputs_loudly() -> None:
         render_client_config("cursor", sources="")
     with pytest.raises(ValueError, match="empty"):
         render_client_config("cursor", sources=["  "])
+
+
+@pytest.mark.req("R-CLI-CLIENT-CONFIG.schemas")
+@pytest.mark.parametrize("profile", ("full", "compare", "decision"))
+@pytest.mark.parametrize("cors", (False, True))
+def test_http_launch_args_validate_against_runtime_cli_for_all_profiles(profile: str, cors: bool) -> None:
+    rendered = render_client_config("http", runner="uv", profile=profile, http_port=8123, cors=cors)
+    launch_line = next(line for line in rendered.content.splitlines() if line.startswith("uv run "))
+    tokens = shlex.split(launch_line)
+    script = tokens[2]
+    cli_args = tokens[3:]
+    if profile == "full":
+        assert script == "marketplace-mcp"
+        assert cli_args[0] == "serve"
+        parsed = parse_server_args(cli_args[1:], prog="marketplace-mcp serve", default_http=True)
+    else:
+        assert script == ("compare-mcp" if profile == "compare" else "decision-mcp")
+        assert "serve" not in cli_args
+        parsed = parse_server_args(cli_args, prog=script, default_http=False)
+    assert parsed.error is None, f"Invalid CLI args for {profile}: {parsed.error} ({launch_line})"
+    assert parsed.config is not None
+    assert parsed.config.transport == "http"
+    assert parsed.config.port == 8123
+    assert parsed.config.cors.enabled is cors
+
+    # Non-http clients with http_port also emit the matching server hint for compare/decision.
+    for host in ("cursor", "codex", "claude-code"):
+        cfg = render_client_config(host, profile=profile, http_port=8123, cors=cors)
+        joined_notes = "\n".join(cfg.notes)
+        assert script in joined_notes
+        if profile != "full":
+            assert f"{script} serve" not in joined_notes
+            assert "--transport http" in joined_notes
+
+
+@pytest.mark.req("R-CLI-CLIENT-CONFIG.schemas")
+def test_docker_http_binds_container_all_interfaces_with_loopback_publish_and_tenant() -> None:
+    for profile in ("full", "compare", "decision"):
+        rendered = render_client_config("http", runner="docker", profile=profile, http_port=8200, cors=True)
+        lines = rendered.content.splitlines()
+        assert 'export MCP_HTTP_AUTH_TOKEN="<YOUR_MCP_HTTP_AUTH_TOKEN>"' in lines
+        assert 'export MCP_HTTP_TENANT_ID="<YOUR_MCP_HTTP_TENANT_ID>"' in lines
+        docker_line = next(line for line in lines if line.startswith("docker run "))
+        tokens = shlex.split(docker_line)
+        assert "-p" in tokens and "127.0.0.1:8200:8200" in tokens
+        assert "-e" in tokens and "MCP_HTTP_TENANT_ID" in tokens
+        assert "--host" in tokens and "0.0.0.0" in tokens
+        script = "marketplace-mcp" if profile == "full" else f"{profile}-mcp"
+        idx = tokens.index(script)
+        cli_args = tokens[idx + 1 :]
+        if profile == "full":
+            assert cli_args[0] == "serve"
+            parsed = parse_server_args(cli_args[1:], prog="marketplace-mcp serve", default_http=True)
+        else:
+            assert "serve" not in cli_args
+            parsed = parse_server_args(cli_args, prog=script, default_http=False)
+        assert parsed.error is None
+        assert parsed.config is not None
+        assert parsed.config.host == "0.0.0.0"
+        assert parsed.config.port == 8200
+        assert parsed.config.cors.enabled is True
+
+
+@pytest.mark.req("R-CLI-CLIENT-CONFIG.schemas")
+def test_category_preset_normalizes_hyphens_and_accepts_books() -> None:
+    rendered = render_client_config("cursor", sources="@cross-border, @real-estate, @books")
+    doc = json.loads(rendered.content)
+    assert doc["mcpServers"]["ru-marketplace"]["env"]["MARKETPLACE_SOURCES"] == "@cross_border,@real_estate,@books"

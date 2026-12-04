@@ -356,6 +356,52 @@ def test_non_finite_bool_zero_prices_render_em_dash_while_zero_duty_is_preserved
     assert "Basket" in format_basket_table({"items": []})
 
 
+@pytest.mark.req("R-COMPARE-EXPORT.compare-formats")
+def test_overflow_int_prices_never_crash_and_zero_spread_or_savings_stay_distinguishable() -> None:
+    huge = 10**400
+    compare_payload = {
+        "query": "overflow and zero spread",
+        "price_spread_rub": 0.0,
+        "offers": [
+            {
+                "source": "ozon",
+                "title": "Huge int",
+                "price_rub": huge,
+                "unit_price_rub": huge,
+                "customs_duty_rub": huge,
+                "landed_price_rub": huge,
+            },
+            {"source": "wb", "title": "Zero price stays em-dash", "price_rub": 0.0},
+        ],
+    }
+    md = format_compare_markdown(compare_payload)
+    assert "Spread: 0 ₽" in md
+    tbl = format_compare_table(compare_payload)
+    assert "spread 0 ₽" in tbl
+    rows = list(csv.DictReader(io.StringIO(format_compare_csv(compare_payload))))
+    assert rows[0]["price_rub"] == "—"
+    assert rows[0]["unit_price"] == "—"
+    assert rows[0]["customs_duty_rub"] == "—"
+    assert rows[1]["price_rub"] == "—"
+
+    basket_payload = {
+        "sort_by": "price",
+        "best_single_store": "ozon",
+        "best_single_store_total_rub": 500.0,
+        "split_basket_total_rub": 500.0,
+        "split_savings_rub": 0.0,
+        "items": [],
+        "single_store_totals": [],
+    }
+    assert "Savings: 0 ₽" in format_basket_markdown(basket_payload)
+    assert "savings=0 ₽" in format_basket_table(basket_payload)
+    # Missing/negative savings still render em-dash.
+    basket_none = {**basket_payload, "split_savings_rub": None, "best_single_store_total_rub": 0.0}
+    bmd = format_basket_markdown(basket_none)
+    assert "Savings: —" in bmd
+    assert "ozon (—)" in bmd
+
+
 @pytest.mark.req("R-COMPARE-EXPORT.security-escaping")
 @pytest.mark.parametrize(
     "payload",
@@ -374,6 +420,13 @@ def test_non_finite_bool_zero_prices_render_em_dash_while_zero_duty_is_preserved
         "\u202e=1+1",
         "\x1b[31m+CMD()",
         "\x00=HYPERLINK()",
+        "\ufeff=CMD|' /C calc'!A0",
+        "\u200b=1+1",
+        "\u2060+2+2",
+        "\u00ad-3+3",
+        "\ufe0f@SUM(1)",
+        "\u200d=1+1",
+        "\U000e0100=1+1",
     ),
 )
 def test_csv_formula_injection_neutralized_for_all_dangerous_prefixes(payload: str) -> None:

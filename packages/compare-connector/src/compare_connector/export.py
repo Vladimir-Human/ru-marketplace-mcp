@@ -42,7 +42,9 @@ EM_DASH = "—"
 
 _CSV_FORMULA_PREFIXES = frozenset({"=", "+", "-", "@", "\t", "\r"})
 _ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
-_CONTROL_AND_BIDI_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+_CONTROL_AND_BIDI_RE = re.compile(
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u00ad\u034f\u180b-\u180d\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufe00-\ufe0f\U000e0100-\U000e01ef]"
+)
 _LINEBREAK_RE = re.compile(r"[\r\n]+")
 _MULTI_SPACE_RE = re.compile(r" {2,}")
 
@@ -121,7 +123,7 @@ def _safe_http_url(raw: object) -> str | None:
     if not isinstance(raw, str):
         return None
     text = raw.strip()
-    if not text or any(ord(ch) < 0x21 or ord(ch) == 0x7F for ch in text):
+    if not text or any(ord(ch) < 0x21 or ord(ch) == 0x7F for ch in text) or _CONTROL_AND_BIDI_RE.search(text):
         return None
     try:
         parts = urlsplit(text)
@@ -145,7 +147,10 @@ def _markdown_link(raw_url: object, label: str = "link") -> str:
 def _finite_float(value: object, *, allow_zero: bool = False) -> float | None:
     if value is None or isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    num = float(value)
+    try:
+        num = float(value)
+    except OverflowError:
+        return None
     if not math.isfinite(num):
         return None
     return num if (num >= 0 if allow_zero else num > 0) else None
@@ -158,8 +163,8 @@ def _fmt_num(num: float, *, spaced: bool) -> str:
     return f"{rounded:,.2f}".replace(",", " ") if spaced else f"{rounded:.2f}"
 
 
-def _fmt_rub(value: object, *, spaced: bool = True) -> str:
-    num = _finite_float(value)
+def _fmt_rub(value: object, *, spaced: bool = True, allow_zero: bool = False) -> str:
+    num = _finite_float(value, allow_zero=allow_zero)
     if num is None:
         return EM_DASH
     return f"{_fmt_num(num, spaced=True)} ₽" if spaced else _fmt_num(num, spaced=False)
@@ -263,7 +268,7 @@ def format_compare_markdown(response: Any) -> str:
     status = "complete" if data.get("complete") else "partial"
     lines = [
         f"## Price Comparison: {escape_markdown_cell(data.get('query') or '')}",
-        f"- Coverage: {status} | Offers: {len(offers)} | Spread: {_fmt_rub(data.get('price_spread_rub'))}",
+        f"- Coverage: {status} | Offers: {len(offers)} | Spread: {_fmt_rub(data.get('price_spread_rub'), allow_zero=True)}",
     ]
     if data.get("cheapest_comparable"):
         best = _as_dict(data["cheapest_comparable"])
@@ -348,7 +353,7 @@ def format_compare_table(response: Any, *, max_title_len: int = 48) -> str:
     ]
     query = _clean_plain_text(data.get("query")) or EM_DASH
     status = "complete" if data.get("complete") else "partial"
-    head = f"Compare: {query} [{status}, {len(offers)} offers, spread {_fmt_rub(data.get('price_spread_rub'))}]"
+    head = f"Compare: {query} [{status}, {len(offers)} offers, spread {_fmt_rub(data.get('price_spread_rub'), allow_zero=True)}]"
     return head + "\n" + _render_aligned_table(("#", "Source", "Title", "Price", "Unit Price", "Landed", "Stock"), rows)
 
 
@@ -367,7 +372,7 @@ def format_basket_markdown(response: Any) -> str:
             f" | Best single store: {escape_markdown_cell(data.get('best_single_store'))}"
             f" ({_fmt_rub(data.get('best_single_store_total_rub'))})"
             f" | Split total: {_fmt_rub(data.get('split_basket_total_rub'))}"
-            f" | Savings: {_fmt_rub(data.get('split_savings_rub'))}"
+            f" | Savings: {_fmt_rub(data.get('split_savings_rub'), allow_zero=True)}"
         ),
         "",
         "### Items",
@@ -468,7 +473,7 @@ def format_basket_table(response: Any, *, max_title_len: int = 44) -> str:
         f"single={_clean_plain_text(data.get('best_single_store')) or EM_DASH} "
         f"({_fmt_rub(data.get('best_single_store_total_rub'))}) | "
         f"split={_fmt_rub(data.get('split_basket_total_rub'))} | "
-        f"savings={_fmt_rub(data.get('split_savings_rub'))}"
+        f"savings={_fmt_rub(data.get('split_savings_rub'), allow_zero=True)}"
     )
     parts = [head, _render_aligned_table(("Item", "Store", "Offer", "Price", "Unit Price", "Complete"), item_rows)]
     totals = [_as_dict(t) for t in (data.get("single_store_totals") or ())]

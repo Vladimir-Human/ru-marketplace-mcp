@@ -71,6 +71,15 @@ def test_prompt_specs_exact_six_and_pure_rendering() -> None:
     fallback_grocery = weekly_grocery_basket("хлеб", mode="unknown_sort")
     assert 'sort_by="unit_price"' in fallback_grocery
 
+    # All 5 source-scoped prompts instruct list-typed `sources=["@..."]` (never string `sources="@..."`).
+    assert 'sources=["@hardware"]' in p1 and 'sources="@hardware"' not in p1
+    assert 'sources=["@grocery"]' in p2 and 'sources="@grocery"' not in p2
+    assert 'sources=["@hardware"]' in p4 and 'sources="@hardware"' not in p4
+    assert 'sources=["@pharmacy"]' in p5 and 'sources="@pharmacy"' not in p5
+    assert 'sources=["@diy"]' in p6 and 'sources="@diy"' not in p6
+    hyphen_hunt = best_price_hunt("earbuds", category="cross-border")
+    assert 'sources=["@cross_border"]' in hyphen_hunt
+
 
 @pytest.mark.req("R-MCP-PROMPTS.safety-boundaries")
 def test_pharmacy_prompt_explicitly_forbids_medical_advice() -> None:

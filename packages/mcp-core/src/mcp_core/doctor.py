@@ -268,15 +268,32 @@ def _scrub_text(text: str, env: Mapping[str, str]) -> str:
     return redact_error_text(cleaned)
 
 
-def _scrub_value(value: Any, env: Mapping[str, str]) -> Any:
+_MAX_SCRUB_DEPTH = 40
+
+
+def _scrub_value(
+    value: Any,
+    env: Mapping[str, str],
+    *,
+    _seen: set[int] | None = None,
+    _depth: int = 0,
+) -> Any:
     if isinstance(value, str):
         return _scrub_text(value, env)
-    if isinstance(value, Mapping):
-        return {str(k): _scrub_value(v, env) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_scrub_value(item, env) for item in value]
-    if isinstance(value, tuple):
-        return [_scrub_value(item, env) for item in value]
+    if _depth >= _MAX_SCRUB_DEPTH:
+        return "<truncated>"
+    if isinstance(value, (Mapping, list, tuple)):
+        seen = set() if _seen is None else _seen
+        obj_id = id(value)
+        if obj_id in seen:
+            return "<cycle>"
+        seen.add(obj_id)
+        try:
+            if isinstance(value, Mapping):
+                return {str(k): _scrub_value(v, env, _seen=seen, _depth=_depth + 1) for k, v in value.items()}
+            return [_scrub_value(item, env, _seen=seen, _depth=_depth + 1) for item in value]
+        finally:
+            seen.discard(obj_id)
     return redact_value(value)
 
 
