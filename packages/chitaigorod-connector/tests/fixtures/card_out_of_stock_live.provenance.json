@@ -1,0 +1,17 @@
+{
+  "url": "https://web-agr.chitai-gorod.ru/web/api/v1/products/slug/book-2885923",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET web-agr.chitai-gorod.ru/web/api/v1/products/slug/book-2885923; kept verbatim",
+  "ground_truth": {
+    "product_id": "2885923",
+    "title": "Гарри Поттер. Рождение легенды (дополненное издание)",
+    "isbn": [
+      "978-5-353-09892-8"
+    ],
+    "status": "canSubscribe",
+    "in_stock": false,
+    "price_rub": null,
+    "note": "Out of stock ('Нет в наличии в магазинах сети', availability=0, offline=false); JSON keeps stale historical price=3496 which must never be quoted as an active price."
+  },
+  "sha256": "8c2465797039eb31873eaa378b4b5590709252f7bf0782b48abfb14a73e8ac3a"
+}

@@ -1,0 +1,25 @@
+{
+  "url": "https://web-agr.chitai-gorod.ru/web/api/v2/search/product?customerCityId=213&products[page]=1&products[per-page]=5&phrase=%D0%BC%D0%B0%D1%81%D1%82%D0%B5%D1%80+%D0%B8+%D0%BC%D0%B0%D1%80%D0%B3%D0%B0%D1%80%D0%B8%D1%82%D0%B0",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET web-agr.chitai-gorod.ru/web/api/v2/search/product with guest Bearer cookie from HEAD www.chitai-gorod.ru/; kept verbatim",
+  "ground_truth": {
+    "query": "мастер и маргарита",
+    "total": 306,
+    "displayed_items": [
+      {
+        "id": 2926100,
+        "title": "Мастер и Маргарита: роман",
+        "author": "Михаил Афанасьевич Булгаков",
+        "publisher": "АСТ",
+        "binding": "Мягкий переплёт",
+        "price_rub": 319.0,
+        "old_price_rub": 389.0,
+        "in_stock": true,
+        "rating": 4.74,
+        "review_count": 1522
+      }
+    ],
+    "note": "Observed live on www.chitai-gorod.ru: id 2926100 displayed '319 ₽' (struck '389 ₽'), 'Начислим до 47 бонусов', offline stores 'от 359 ₽'."
+  },
+  "sha256": "9bd1fb17b2ca76f1181d2b7b3fa1b411be493f31c160645e4a348f85ef0b2fc1"
+}

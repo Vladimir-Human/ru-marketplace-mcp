@@ -1,0 +1,26 @@
+{
+  "url": "https://web-agr.chitai-gorod.ru/web/api/v1/products/slug/master-i-margarita-roman-2926100",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET web-agr.chitai-gorod.ru/web/api/v1/products/slug/master-i-margarita-roman-2926100; kept verbatim",
+  "ground_truth": {
+    "product_id": "2926100",
+    "title": "Мастер и Маргарита: роман",
+    "isbn": [
+      "978-5-17-149175-8"
+    ],
+    "authors": [
+      "Михаил Афанасьевич Булгаков"
+    ],
+    "publisher": "АСТ",
+    "binding": "Мягкий переплёт",
+    "pages": 512,
+    "price_rub": 319.0,
+    "old_price_rub": 389.0,
+    "bonus_points": 47,
+    "offline_min_price_rub": 359.0,
+    "offline_shop_count": 78,
+    "in_stock": true,
+    "note": "Verified against rendered SSR card HTML: '319 ₽' current price, '389 ₽' struck old price, 'Начислим до 47 бонусов', 'В наличии в магазинах г. Москва от 359 ₽'."
+  },
+  "sha256": "cc91f96797cd60f9558c52ed77d3a8d528acb02f30ba7afd0808f27f2e96d674"
+}

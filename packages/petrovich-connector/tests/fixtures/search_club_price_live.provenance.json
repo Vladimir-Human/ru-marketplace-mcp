@@ -1,0 +1,27 @@
+{
+  "url": "https://api.petrovich.ru/catalog/v5/search-d?q=%D1%86%D0%B5%D0%BC%D0%B5%D0%BD%D1%82+%D0%BC500&limit=8&offset=0&sort=natural_desc&city_code=msk&client_id=pet_site",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via read-only Chrome CDP in-page fetch on moscow.petrovich.ru; kept first 4 products verbatim (trimmed filters/assoc_bundles)",
+  "ground_truth": {
+    "query": "цемент м500",
+    "displayed_items": [
+      {
+        "code": 149143,
+        "price_rub": 639.0,
+        "card_price_rub": null
+      },
+      {
+        "code": 903264,
+        "price_rub": 603.0,
+        "card_price_rub": 589.0
+      },
+      {
+        "code": 1130647,
+        "price_rub": 583.0,
+        "card_price_rub": 565.0
+      }
+    ],
+    "note": "Proves regular retail price (price.retail) stays strictly separate from conditional 'Карта Петрович' club price (price.gold)."
+  },
+  "sha256": "a3d3823313b15d180c8f7a0621d2bf41c00cce527471e2975e2b979da620315a"
+}

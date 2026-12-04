@@ -1,0 +1,20 @@
+{
+  "url": "https://web-agr.chitai-gorod.ru/web/api/v1/products/slug/book-2485570",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET web-agr.chitai-gorod.ru/web/api/v1/products/slug/book-2485570; kept verbatim",
+  "ground_truth": {
+    "product_id": "2485570",
+    "title": "Гарри Поттер. Фантастические существа",
+    "isbn": [
+      "978-5-353-07345-1"
+    ],
+    "status": "offline",
+    "in_stock": true,
+    "offline_only": true,
+    "price_rub": 4699.0,
+    "offline_min_price_rub": 4699.0,
+    "offline_shop_count": 1,
+    "note": "Available only for in-store reserve (availability=0 online, offline=true, totalShops=1, minRetailPrice=4699)."
+  },
+  "sha256": "cf539bcdcdcd34b71ae43a4933ee219392e3b86108e6f7c673ee1a4906f511c5"
+}

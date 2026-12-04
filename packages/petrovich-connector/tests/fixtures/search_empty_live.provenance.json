@@ -1,0 +1,11 @@
+{
+  "url": "https://api.petrovich.ru/catalog/v5/search-d?q=zzzzzxq9918273notexist&limit=5&offset=0&sort=natural_desc&city_code=msk&client_id=pet_site",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via read-only Chrome CDP in-page fetch on moscow.petrovich.ru for nonsense query; kept verbatim (products: null)",
+  "ground_truth": {
+    "query": "zzzzzxq9918273notexist",
+    "products": null,
+    "note": "Honest zero-match search proving genuine upstream text filtering."
+  },
+  "sha256": "a8fabde16f1b37df28c530141613b64ad579f62a8a28f3089f27cae992e9bc4a"
+}

@@ -1,0 +1,15 @@
+{
+  "url": "https://web-agr.chitai-gorod.ru/web/api/v2/search/product?customerCityId=213&products[page]=1&products[per-page]=20&phrase=%D0%B3%D0%B0%D1%80%D1%80%D0%B8+%D0%BF%D0%BE%D1%82%D1%82%D0%B5%D1%80+%D1%80%D0%BE%D1%81%D0%BC%D1%8D%D0%BD",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET web-agr.chitai-gorod.ru/web/api/v2/search/product; kept verbatim (contains canBuy, offline, and canSubscribe items)",
+  "ground_truth": {
+    "query": "гарри поттер росмэн",
+    "statuses_observed": [
+      "canBuy",
+      "offline",
+      "canSubscribe"
+    ],
+    "note": "canBuy items (2558081, 2558082, 3103454) are in stock; offline items (2485570, 3132462, 2558080) are brick-and-mortar only; canSubscribe items (2885923, 2343902, 2260935, 3087083) are out of stock and must yield price_rub=null despite stale JSON price."
+  },
+  "sha256": "799b99ff1166fb5082d6ddbe09f1908e0f9b0153edc776e547979780e00f4753"
+}

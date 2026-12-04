@@ -1,0 +1,29 @@
+{
+  "url": "https://api.petrovich.ru/catalog/v5/search-d?q=%D1%88%D1%83%D1%80%D1%83%D0%BF%D0%BE%D0%B2%D0%B5%D1%80%D1%82+makita&limit=5&offset=0&sort=natural_desc&city_code=msk&client_id=pet_site",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via read-only Chrome CDP in-page fetch on moscow.petrovich.ru; trimmed filters/section_tree/assoc_bundles/extra subdivisions while preserving exact product schema and all 5 items",
+  "ground_truth": {
+    "query": "шуруповерт makita",
+    "total": 33,
+    "displayed_items": [
+      {
+        "code": 612668,
+        "price_rub": 9590.0,
+        "card_price_rub": null,
+        "old_price_rub": null,
+        "in_stock": true,
+        "unit": "шт"
+      },
+      {
+        "code": 940403,
+        "price_rub": 8600.0,
+        "card_price_rub": null,
+        "old_price_rub": 13990.0,
+        "in_stock": true,
+        "unit": "шт"
+      }
+    ],
+    "note": "Observed live on moscow.petrovich.ru: 612668 displayed '9 590 ₽' with 'В корзину'; 940403 has active promo discount from previous_price_retail=13990 to retail=8600."
+  },
+  "sha256": "b7b8be09518ddd27c9ce153a2707361a68869046153475948966bfb187537700"
+}

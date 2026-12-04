@@ -1,0 +1,1718 @@
+{
+  "state": {
+    "code": 20001,
+    "title": "ОК"
+  },
+  "data": {
+    "product": {
+      "product_guid": "cb4c5dd8-fa0f-11e8-80c2-00155dfe2b51",
+      "code": 612668,
+      "summary_description": null,
+      "images": [
+        "//cs.p-static.ru/image/6936733/original.jpg",
+        "//cs.p-static.ru/image/6936882/original.jpg"
+      ],
+      "panoramas": null,
+      "title": "Шуруповерт аккумуляторный Makita LXT DDF083Z 18 В без АКБ и ЗУ",
+      "section": {
+        "mobile_redirect": null,
+        "redirect_app_link": {
+          "type": "catalog_section",
+          "web_url": "https://moscow.petrovich.ru/catalog/9576141/",
+          "path_params": {
+            "section_code": 9576141
+          }
+        },
+        "section_guid": "5ad0f395-2aa5-11ed-a2ba-00155dfcf00f",
+        "code": 9576141,
+        "title": "Шуруповерты",
+        "cover_image": "//cs.p-static.ru/image/21816487/original.jpg",
+        "seo_link": null,
+        "product_qty": 0,
+        "image_top": null,
+        "view_types": [
+          "products"
+        ],
+        "is_rent": false,
+        "is_show_on_header_top": false,
+        "is_show_on_mobile_main_catalog": false,
+        "is_ecosystem_service": false,
+        "is_friends_club_prize": false
+      },
+      "cover_image": "//cs.p-static.ru/image/6936733/original.jpg",
+      "breadcrumbs": [
+        {
+          "mobile_redirect": null,
+          "redirect_app_link": {
+            "type": "catalog_section",
+            "web_url": "https://moscow.petrovich.ru/catalog/1313/",
+            "path_params": {
+              "section_code": 1313
+            }
+          },
+          "section_guid": "e9e4a802-e397-11e6-95f7-00259036a192",
+          "code": 1313,
+          "title": "Инструмент",
+          "cover_image": "//cs.p-static.ru/image/1221806/original.jpg",
+          "seo_link": null,
+          "product_qty": 0,
+          "image_top": "https://cs.p-static.ru/content/images/622/____________________.png",
+          "view_types": [
+            "products"
+          ],
+          "is_rent": false,
+          "is_show_on_header_top": true,
+          "is_show_on_mobile_main_catalog": true,
+          "is_ecosystem_service": false,
+          "is_friends_club_prize": false
+        },
+        {
+          "mobile_redirect": null,
+          "redirect_app_link": {
+            "type": "catalog_section",
+            "web_url": "https://moscow.petrovich.ru/catalog/18978/",
+            "path_params": {
+              "section_code": 18978
+            }
+          },
+          "section_guid": "e9e4aa5b-e397-11e6-95f7-00259036a192",
+          "code": 18978,
+          "title": "Электроинструмент",
+          "cover_image": "//cs.p-static.ru/image/67246594/original.png",
+          "seo_link": null,
+          "product_qty": 0,
+          "image_top": null,
+          "view_types": [
+            "products"
+          ],
+          "is_rent": false,
+          "is_show_on_header_top": false,
+          "is_show_on_mobile_main_catalog": false,
+          "is_ecosystem_service": false,
+          "is_friends_club_prize": false
+        },
+        {
+          "mobile_redirect": null,
+          "redirect_app_link": {
+            "type": "catalog_section",
+            "web_url": "https://moscow.petrovich.ru/catalog/245805260/",
+            "path_params": {
+              "section_code": 245805260
+            }
+          },
+          "section_guid": "8c3c08e1-1758-11ea-80c7-00155dfc0c4f",
+          "code": 245805260,
+          "title": "Дрели и шуруповерты",
+          "cover_image": "//cs.p-static.ru/image/82230148/original.png",
+          "seo_link": null,
+          "product_qty": 0,
+          "image_top": null,
+          "view_types": [
+            "products"
+          ],
+          "is_rent": false,
+          "is_show_on_header_top": false,
+          "is_show_on_mobile_main_catalog": false,
+          "is_ecosystem_service": false,
+          "is_friends_club_prize": false
+        },
+        {
+          "mobile_redirect": null,
+          "redirect_app_link": {
+            "type": "catalog_section",
+            "web_url": "https://moscow.petrovich.ru/catalog/9576141/",
+            "path_params": {
+              "section_code": 9576141
+            }
+          },
+          "section_guid": "5ad0f395-2aa5-11ed-a2ba-00155dfcf00f",
+          "code": 9576141,
+          "title": "Шуруповерты",
+          "cover_image": "//cs.p-static.ru/image/21816487/original.jpg",
+          "seo_link": null,
+          "product_qty": 0,
+          "image_top": null,
+          "view_types": [
+            "products"
+          ],
+          "is_rent": false,
+          "is_show_on_header_top": false,
+          "is_show_on_mobile_main_catalog": false,
+          "is_ecosystem_service": false,
+          "is_friends_club_prize": false
+        },
+        {
+          "mobile_redirect": null,
+          "redirect_app_link": {
+            "type": "catalog_section",
+            "web_url": "https://moscow.petrovich.ru/catalog/0/",
+            "path_params": {
+              "section_code": 0
+            }
+          },
+          "section_guid": "00000000-0000-0000-0000-000000000000",
+          "code": 0,
+          "title": "Шуруповерты Makita",
+          "cover_image": "",
+          "seo_link": "/catalog/9576141/shurupoverty-makita/",
+          "product_qty": 0,
+          "image_top": null,
+          "view_types": [],
+          "is_rent": false,
+          "is_show_on_header_top": false,
+          "is_show_on_mobile_main_catalog": false,
+          "is_ecosystem_service": false,
+          "is_friends_club_prize": false
+        }
+      ],
+      "checkout_type": "regular",
+      "type": "regular",
+      "planned_receipt_date_ts": null,
+      "has_alt_unit": false,
+      "is_service": false,
+      "is_wait_supply": false,
+      "is_active": true,
+      "is_calc": false,
+      "is_digital": false,
+      "is_can_buy": true,
+      "purchase_flow": "buy",
+      "is_city_defined": true,
+      "is_in_wizart": false,
+      "is_marked": false,
+      "is_limit_ten_meters": false,
+      "is_available_pickup_point": true,
+      "has_assoc_services": false,
+      "services": null,
+      "services_data": [],
+      "special_terms": null,
+      "unit_title": "шт",
+      "unit_title_alt": "шт",
+      "unit_title_full": {
+        "tvorit": "штуками",
+        "vinit": "штуку",
+        "imenit": "штука"
+      },
+      "unit_time_title": null,
+      "unit_time_title_full": null,
+      "unit_ratio": 1,
+      "unit_ratio_alt": 1,
+      "weight": 0.9,
+      "properties": [
+        {
+          "key": "tip_tovara",
+          "slug": "tip_tovara",
+          "title": "Тип товара",
+          "value": [
+            {
+              "slug": "shurupovert",
+              "title": "Шуруповерт",
+              "link": "/catalog/9576141/shurupoverty/"
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "tip_pitaniya",
+          "slug": "tip_pitaniya",
+          "title": "Тип питания",
+          "value": [
+            {
+              "slug": "akkumulyatornyi",
+              "title": "Аккумуляторный",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "maksd_krutyaschii_moment|n_m",
+          "slug": "maksd_krutyaschii_moment",
+          "title": "Макс. крутящий момент",
+          "value": [
+            {
+              "slug": "40",
+              "title": "40",
+              "link": null
+            }
+          ],
+          "unit": "Н.м",
+          "unit_data": {
+            "title": "Н.м",
+            "slug": "n_m"
+          },
+          "unit_slug": "n_m",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "napryajenie_akkumulyatora|v",
+          "slug": "napryajenie_akkumulyatora",
+          "title": "Напряжение аккумулятора",
+          "value": [
+            {
+              "slug": "18",
+              "title": "18",
+              "link": null
+            }
+          ],
+          "unit": "В",
+          "unit_data": {
+            "title": "В",
+            "slug": "v"
+          },
+          "unit_slug": "v",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "ustroistvo_akkumulyatora",
+          "slug": "ustroistvo_akkumulyatora",
+          "title": "Устройство аккумулятора",
+          "value": [
+            {
+              "slug": "slaider",
+              "title": "Слайдер",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "tip_dvigatelya",
+          "slug": "tip_dvigatelya",
+          "title": "Тип двигателя",
+          "value": [
+            {
+              "slug": "besschetochnyi",
+              "title": "Бесщеточный",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "tip_patrona",
+          "slug": "tip_patrona",
+          "title": "Тип патрона",
+          "value": [
+            {
+              "slug": "bystrozajimnoi",
+              "title": "Быстрозажимной",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "chislo_stupenei_krutyaschego_momenta",
+          "slug": "chislo_stupenei_krutyaschego_momenta",
+          "title": "Число ступеней крутящего момента",
+          "value": [
+            {
+              "slug": "20p1",
+              "title": "20+1",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "maksd_diametr_zajima|mm",
+          "slug": "maksd_diametr_zajima",
+          "title": "Макс. диаметр зажима",
+          "value": [
+            {
+              "slug": "6.35",
+              "title": "6,35",
+              "link": null
+            }
+          ],
+          "unit": "мм",
+          "unit_data": {
+            "title": "мм",
+            "slug": "mm"
+          },
+          "unit_slug": "mm",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "kolichestvo_skorostei",
+          "slug": "kolichestvo_skorostei",
+          "title": "Количество скоростей",
+          "value": [
+            {
+              "slug": "2",
+              "title": "2",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "maksd_oboroty|ob_min",
+          "slug": "maksd_oboroty",
+          "title": "Макс. обороты",
+          "value": [
+            {
+              "slug": "1700",
+              "title": "1700",
+              "link": null
+            }
+          ],
+          "unit": "об/мин",
+          "unit_data": {
+            "title": "об/мин",
+            "slug": "ob_min"
+          },
+          "unit_slug": "ob_min",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "rejim_raboty",
+          "slug": "rejim_raboty",
+          "title": "Режим работы",
+          "value": [
+            {
+              "slug": "zakruchivanie",
+              "title": "Закручивание",
+              "link": null
+            },
+            {
+              "slug": "sverlenie",
+              "title": "Сверление",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "maksd_diametr_sverleniya_derevo|mm",
+          "slug": "maksd_diametr_sverleniya_derevo",
+          "title": "Макс. диаметр сверления (дерево)",
+          "value": [
+            {
+              "slug": "36",
+              "title": "36",
+              "link": null
+            }
+          ],
+          "unit": "мм",
+          "unit_data": {
+            "title": "мм",
+            "slug": "mm"
+          },
+          "unit_slug": "mm",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "maksd_diametr_sverleniya_metall|mm",
+          "slug": "maksd_diametr_sverleniya_metall",
+          "title": "Макс. диаметр сверления (металл)",
+          "value": [
+            {
+              "slug": "13",
+              "title": "13",
+              "link": null
+            }
+          ],
+          "unit": "мм",
+          "unit_data": {
+            "title": "мм",
+            "slug": "mm"
+          },
+          "unit_slug": "mm",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "ves_instrumenta|kg",
+          "slug": "ves_instrumenta",
+          "title": "Вес инструмента",
+          "value": [
+            {
+              "slug": "0.9",
+              "title": "0,9",
+              "link": null
+            }
+          ],
+          "unit": "кг",
+          "unit_data": {
+            "title": "кг",
+            "slug": "kg"
+          },
+          "unit_slug": "kg",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "artikul",
+          "slug": "artikul",
+          "title": "Артикул",
+          "value": [
+            {
+              "slug": "ddf083z",
+              "title": "DDF083Z",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": false,
+          "is_description": true
+        },
+        {
+          "key": "model",
+          "slug": "model",
+          "title": "Модель",
+          "value": [
+            {
+              "slug": "ddf083z",
+              "title": "DDF083Z",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "brend",
+          "slug": "brend",
+          "title": "Бренд",
+          "value": [
+            {
+              "slug": "makita",
+              "title": "Makita",
+              "link": "/catalog/9576141/shurupoverty-makita/"
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "dopolnitelnye_opcii",
+          "slug": "dopolnitelnye_opcii",
+          "title": "Дополнительные опции",
+          "value": [
+            {
+              "slug": "plavnyi_pusk",
+              "title": "Плавный пуск",
+              "link": null
+            },
+            {
+              "slug": "revers",
+              "title": "Реверс",
+              "link": null
+            },
+            {
+              "slug": "elektronnaya_regulirovka_chisla_oborotov",
+              "title": "Электронная регулировка числа оборотов",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "osobennosti",
+          "slug": "osobennosti",
+          "title": "Особенности",
+          "value": [
+            {
+              "slug": "podsvetka",
+              "title": "Подсветка",
+              "link": null
+            },
+            {
+              "slug": "prorezinennaya_rukoyat",
+              "title": "Прорезиненная рукоять",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "upakovka",
+          "slug": "upakovka",
+          "title": "Упаковка",
+          "value": [
+            {
+              "slug": "korobka",
+              "title": "Коробка",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "dopolnitelnaya_komplektaciya",
+          "slug": "dopolnitelnaya_komplektaciya",
+          "title": "Дополнительная комплектация",
+          "value": [
+            {
+              "slug": "bez_zu_i_akb",
+              "title": "Без ЗУ и АКБ",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "garantiya",
+          "slug": "garantiya",
+          "title": "Гарантия",
+          "value": [
+            {
+              "slug": "1_god",
+              "title": "1 год",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "strana_brenda",
+          "slug": "strana_brenda",
+          "title": "Страна бренда",
+          "value": [
+            {
+              "slug": "yaponiya",
+              "title": "Япония",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "key": "stranamproizvoditel",
+          "slug": "stranamproizvoditel",
+          "title": "Страна-производитель",
+          "value": [
+            {
+              "slug": "kitai",
+              "title": "Китай",
+              "link": null
+            }
+          ],
+          "unit": "",
+          "unit_data": {
+            "title": "",
+            "slug": ""
+          },
+          "unit_slug": "",
+          "is_compare": true,
+          "is_description": true
+        },
+        {
+          "slug": "ves",
+          "title": "Вес",
+          "value": [
+            {
+              "slug": "0_9_kg",
+              "title": "0,9",
+              "link": null
+            }
+          ],
+          "unit": "кг",
+          "is_compare": true,
+          "is_description": true
+        }
+      ],
+      "height": 150,
+      "length": 210,
+      "width": 100,
+      "increment_step": 1,
+      "remains": {
+        "scheme": "default",
+        "isT1": false,
+        "is_t1": false,
+        "availability": "not_in_stock",
+        "accessibility": "now",
+        "title": "Доступно сегодня",
+        "listing_title": "Доступно сегодня",
+        "page_title": "Доступно сегодня",
+        "description": null,
+        "icon": "await",
+        "is_needed_choose_rf_city": false,
+        "supply_ways": [
+          {
+            "supply_way_type": "in_stock",
+            "title": "Доступно со склада самовывоза",
+            "total": 11,
+            "delivery_type": null,
+            "request_date": null,
+            "supply_date": null,
+            "is_show_remains_amount": true,
+            "subdivision_list": [
+              {
+                "code": "msk_newrg",
+                "is_few": false,
+                "remains_amount": 3,
+                "supply_amount": 0,
+                "total_amount": 3,
+                "subdivision_title": "Новая Рига",
+                "is_show_on_map": true,
+                "is_own_pickup_point": false,
+                "is_around_the_clock": true
+              },
+              {
+                "code": "msk_dmtr",
+                "is_few": false,
+                "remains_amount": 3,
+                "supply_amount": 0,
+                "total_amount": 3,
+                "subdivision_title": "Дмитровское ш.",
+                "is_show_on_map": true,
+                "is_own_pickup_point": false,
+                "is_around_the_clock": true
+              },
+              {
+                "code": "msk_nvraz",
+                "is_few": false,
+                "remains_amount": 3,
+                "supply_amount": 0,
+                "total_amount": 3,
+                "subdivision_title": "Новорязанское ш.",
+                "is_show_on_map": true,
+                "is_own_pickup_point": false,
+                "is_around_the_clock": true
+              },
+              {
+                "code": "msk_smfp",
+                "is_few": false,
+                "remains_amount": 2,
+                "supply_amount": 0,
+                "total_amount": 2,
+                "subdivision_title": "Симферопольское ш.",
+                "is_show_on_map": true,
+                "is_own_pickup_point": false,
+                "is_around_the_clock": true
+              }
+            ]
+          }
+        ],
+        "supply_to_stock": {
+          "title": "Привезем в магазины",
+          "list": [
+            {
+              "delivery_type": "date",
+              "request_date": 1796415240,
+              "request_date_title": "при заказе до 04/12 до 23:15",
+              "supply_date": 1796454000,
+              "supply_date_title": "05/12 в 10:00",
+              "total": 3,
+              "is_show_remains_amount": false,
+              "subdivision_list": [
+                {
+                  "code": "msk_gorsh",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 3,
+                  "total_amount": 3,
+                  "subdivision_title": "Горьковское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                }
+              ]
+            },
+            {
+              "delivery_type": "date",
+              "request_date": 1796393700,
+              "request_date_title": "при заказе до 04/12 до 17:15",
+              "supply_date": 1796459400,
+              "supply_date_title": "05/12 в 11:30",
+              "total": 8,
+              "is_show_remains_amount": false,
+              "subdivision_list": [
+                {
+                  "code": "msk_pvz_par",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 3,
+                  "total_amount": 3,
+                  "subdivision_title": "Петрович Рядом Щелковская",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                },
+                {
+                  "code": "msk_pvz_an",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 2,
+                  "total_amount": 2,
+                  "subdivision_title": "Петрович Рядом Аннино",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                },
+                {
+                  "code": "msk_vern",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 2,
+                  "total_amount": 2,
+                  "subdivision_title": "Петрович Рядом Вернадского",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                },
+                {
+                  "code": "msk_mir",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 3,
+                  "total_amount": 3,
+                  "subdivision_title": "Петрович Рядом проспект Мира",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                },
+                {
+                  "code": "msk_pvz_sok",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 3,
+                  "total_amount": 3,
+                  "subdivision_title": "Петрович Рядом Сокол",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                },
+                {
+                  "code": "msk_pvz_pshk",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 3,
+                  "total_amount": 3,
+                  "subdivision_title": "Петрович Рядом Пушкино",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                }
+              ]
+            },
+            {
+              "delivery_type": "date",
+              "request_date": 1796415300,
+              "request_date_title": "при заказе до 04/12 до 23:15",
+              "supply_date": 1796470200,
+              "supply_date_title": "05/12 в 14:30",
+              "total": 3,
+              "is_show_remains_amount": false,
+              "subdivision_list": [
+                {
+                  "code": "msk_pvz_novorisz",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 3,
+                  "total_amount": 3,
+                  "subdivision_title": "Петрович Рядом Красногорск",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                }
+              ]
+            }
+          ]
+        },
+        "supply_to_own_pickup_point": {
+          "title": "Привезем в мини-магазины Петрович.Рядом",
+          "list": [
+            {
+              "delivery_type": "date",
+              "request_date": 1796393700,
+              "request_date_title": "при заказе до 04/12 до 17:15",
+              "supply_date": 1796459400,
+              "supply_date_title": "05/12 в 11:30",
+              "total": 8,
+              "is_show_remains_amount": false,
+              "subdivision_list": [
+                {
+                  "code": "msk_pvz_par",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 3,
+                  "total_amount": 3,
+                  "subdivision_title": "Петрович Рядом Щелковская",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                },
+                {
+                  "code": "msk_pvz_an",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 2,
+                  "total_amount": 2,
+                  "subdivision_title": "Петрович Рядом Аннино",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                },
+                {
+                  "code": "msk_vern",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 2,
+                  "total_amount": 2,
+                  "subdivision_title": "Петрович Рядом Вернадского",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                },
+                {
+                  "code": "msk_mir",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 3,
+                  "total_amount": 3,
+                  "subdivision_title": "Петрович Рядом проспект Мира",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                },
+                {
+                  "code": "msk_pvz_sok",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 3,
+                  "total_amount": 3,
+                  "subdivision_title": "Петрович Рядом Сокол",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                },
+                {
+                  "code": "msk_pvz_pshk",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 3,
+                  "total_amount": 3,
+                  "subdivision_title": "Петрович Рядом Пушкино",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                }
+              ]
+            },
+            {
+              "delivery_type": "date",
+              "request_date": 1796415300,
+              "request_date_title": "при заказе до 04/12 до 23:15",
+              "supply_date": 1796470200,
+              "supply_date_title": "05/12 в 14:30",
+              "total": 3,
+              "is_show_remains_amount": false,
+              "subdivision_list": [
+                {
+                  "code": "msk_pvz_novorisz",
+                  "is_few": null,
+                  "remains_amount": 0,
+                  "supply_amount": 3,
+                  "total_amount": 3,
+                  "subdivision_title": "Петрович Рядом Красногорск",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": true,
+                  "is_around_the_clock": false
+                }
+              ]
+            }
+          ]
+        },
+        "supply_to_pickup_point": {
+          "title": "Привезем в партнерские пункты выдачи",
+          "total": 3,
+          "condition": {
+            "title": "1 ₽ при заказе от 1 000 ₽",
+            "tooltip": "Действительно для физических лиц"
+          },
+          "request_date": 1796371200,
+          "request_date_title": "при заказе до 04/12 до 11:00",
+          "supply_date": 1796454000,
+          "supply_date_title": "05/12",
+          "is_from_central_warehouse": false
+        },
+        "delivery": {
+          "title": "Доставка",
+          "list": [
+            {
+              "type": "today",
+              "title": "Сегодня",
+              "description": "Сегодня, 11 шт",
+              "total": 11,
+              "request_date": null,
+              "request_date_title": null,
+              "supply_date": 1796331600
+            }
+          ],
+          "condition": {
+            "title": "Опоздаем — доставка бесплатно"
+          }
+        },
+        "is_have_one_subdivision": false,
+        "self_delivery": {
+          "in_stock": {
+            "title_structure": [
+              {
+                "title_part": "Сегодня из 4 магазинов",
+                "is_clickable": false
+              }
+            ],
+            "total": 11,
+            "subdivision_list": [
+              {
+                "code": "msk_newrg",
+                "is_few": false,
+                "remains_amount": 3,
+                "supply_amount": 0,
+                "total_amount": 3,
+                "subdivision_title": "Новая Рига",
+                "is_show_on_map": true,
+                "is_own_pickup_point": false,
+                "is_around_the_clock": true
+              },
+              {
+                "code": "msk_dmtr",
+                "is_few": false,
+                "remains_amount": 3,
+                "supply_amount": 0,
+                "total_amount": 3,
+                "subdivision_title": "Дмитровское ш.",
+                "is_show_on_map": true,
+                "is_own_pickup_point": false,
+                "is_around_the_clock": true
+              },
+              {
+                "code": "msk_nvraz",
+                "is_few": false,
+                "remains_amount": 3,
+                "supply_amount": 0,
+                "total_amount": 3,
+                "subdivision_title": "Новорязанское ш.",
+                "is_show_on_map": true,
+                "is_own_pickup_point": false,
+                "is_around_the_clock": true
+              },
+              {
+                "code": "msk_smfp",
+                "is_few": false,
+                "remains_amount": 2,
+                "supply_amount": 0,
+                "total_amount": 2,
+                "subdivision_title": "Симферопольское ш.",
+                "is_show_on_map": true,
+                "is_own_pickup_point": false,
+                "is_around_the_clock": true
+              }
+            ],
+            "condition": {
+              "title": "Бесплатно"
+            }
+          },
+          "supply_to_stock": [
+            {
+              "title_structure": [
+                {
+                  "title_part": "Завтра из 8 магазинов",
+                  "is_clickable": false
+                }
+              ],
+              "total": 11,
+              "list": [
+                {
+                  "title_structure": [
+                    {
+                      "title_part": "В 10:00 при заказе сегодня до 23:14",
+                      "is_clickable": false
+                    }
+                  ],
+                  "request_date": 1796415240,
+                  "supply_date": 1796454000,
+                  "subdivision_list": [
+                    {
+                      "code": "msk_gorsh",
+                      "is_few": false,
+                      "remains_amount": 0,
+                      "supply_amount": 3,
+                      "total_amount": 3,
+                      "subdivision_title": "Горьковское ш.",
+                      "is_show_on_map": true,
+                      "is_own_pickup_point": false,
+                      "is_around_the_clock": true
+                    }
+                  ]
+                },
+                {
+                  "title_structure": [
+                    {
+                      "title_part": "В 11:30 при заказе сегодня до 17:15",
+                      "is_clickable": false
+                    }
+                  ],
+                  "request_date": 1796393700,
+                  "supply_date": 1796459400,
+                  "subdivision_list": [
+                    {
+                      "code": "msk_pvz_par",
+                      "is_few": false,
+                      "remains_amount": 0,
+                      "supply_amount": 3,
+                      "total_amount": 3,
+                      "subdivision_title": "Петрович Рядом Щелковская",
+                      "is_show_on_map": true,
+                      "is_own_pickup_point": true,
+                      "is_around_the_clock": false
+                    },
+                    {
+                      "code": "msk_pvz_an",
+                      "is_few": false,
+                      "remains_amount": 0,
+                      "supply_amount": 2,
+                      "total_amount": 2,
+                      "subdivision_title": "Петрович Рядом Аннино",
+                      "is_show_on_map": true,
+                      "is_own_pickup_point": true,
+                      "is_around_the_clock": false
+                    },
+                    {
+                      "code": "msk_vern",
+                      "is_few": false,
+                      "remains_amount": 0,
+                      "supply_amount": 2,
+                      "total_amount": 2,
+                      "subdivision_title": "Петрович Рядом Вернадского",
+                      "is_show_on_map": true,
+                      "is_own_pickup_point": true,
+                      "is_around_the_clock": false
+                    },
+                    {
+                      "code": "msk_mir",
+                      "is_few": false,
+                      "remains_amount": 0,
+                      "supply_amount": 3,
+                      "total_amount": 3,
+                      "subdivision_title": "Петрович Рядом проспект Мира",
+                      "is_show_on_map": true,
+                      "is_own_pickup_point": true,
+                      "is_around_the_clock": false
+                    },
+                    {
+                      "code": "msk_pvz_sok",
+                      "is_few": false,
+                      "remains_amount": 0,
+                      "supply_amount": 3,
+                      "total_amount": 3,
+                      "subdivision_title": "Петрович Рядом Сокол",
+                      "is_show_on_map": true,
+                      "is_own_pickup_point": true,
+                      "is_around_the_clock": false
+                    },
+                    {
+                      "code": "msk_pvz_pshk",
+                      "is_few": false,
+                      "remains_amount": 0,
+                      "supply_amount": 3,
+                      "total_amount": 3,
+                      "subdivision_title": "Петрович Рядом Пушкино",
+                      "is_show_on_map": true,
+                      "is_own_pickup_point": true,
+                      "is_around_the_clock": false
+                    }
+                  ]
+                },
+                {
+                  "title_structure": [
+                    {
+                      "title_part": "В 14:30 при заказе сегодня до 23:15",
+                      "is_clickable": false
+                    }
+                  ],
+                  "request_date": 1796415300,
+                  "supply_date": 1796470200,
+                  "subdivision_list": [
+                    {
+                      "code": "msk_pvz_novorisz",
+                      "is_few": false,
+                      "remains_amount": 0,
+                      "supply_amount": 3,
+                      "total_amount": 3,
+                      "subdivision_title": "Петрович Рядом Красногорск",
+                      "is_show_on_map": true,
+                      "is_own_pickup_point": true,
+                      "is_around_the_clock": false
+                    }
+                  ]
+                }
+              ],
+              "condition": {
+                "title": "Бесплатно"
+              }
+            }
+          ],
+          "supply_to_pickup_point": {
+            "title_structure": [
+              {
+                "title_part": "Завтра из",
+                "is_clickable": false
+              },
+              {
+                "title_part": "2818 пунктов выдачи",
+                "is_clickable": true
+              }
+            ],
+            "total": 3,
+            "pickup_points_amount": 2818,
+            "condition": {
+              "title": "1 ₽ при заказе от 1 000 ₽",
+              "tooltip": "Действительно для физических лиц"
+            },
+            "request_date": 1796371200,
+            "supply_date": 1796454000,
+            "is_from_central_warehouse": false
+          },
+          "summary_subdivisions": [
+            {
+              "code": "msk_newrg",
+              "remains_amount": 3,
+              "supply_amount": 0,
+              "icon": "check-circle",
+              "list_title": "На складе 3 шт",
+              "map_title": "3 шт",
+              "pin_color": "#05AD20",
+              "sales_floor_amount": 1,
+              "has_samples": false,
+              "list_subtitle": "В торговом зале 1 шт."
+            },
+            {
+              "code": "msk_dmtr",
+              "remains_amount": 3,
+              "supply_amount": 0,
+              "icon": "check-circle",
+              "list_title": "На складе 3 шт",
+              "map_title": "3 шт",
+              "pin_color": "#05AD20",
+              "sales_floor_amount": 4,
+              "has_samples": false,
+              "list_subtitle": "В торговом зале 4 шт."
+            },
+            {
+              "code": "msk_nvraz",
+              "remains_amount": 3,
+              "supply_amount": 0,
+              "icon": "check-circle",
+              "list_title": "На складе 3 шт",
+              "map_title": "3 шт",
+              "pin_color": "#05AD20",
+              "sales_floor_amount": 0,
+              "has_samples": false
+            },
+            {
+              "code": "msk_smfp",
+              "remains_amount": 2,
+              "supply_amount": 0,
+              "icon": "check-circle",
+              "list_title": "На складе 2 шт",
+              "map_title": "2 шт",
+              "pin_color": "#05AD20",
+              "sales_floor_amount": 2,
+              "has_samples": false,
+              "list_subtitle": "В торговом зале 2 шт."
+            },
+            {
+              "code": "msk_gorsh",
+              "remains_amount": 0,
+              "supply_amount": 3,
+              "icon": "clock",
+              "list_title": "Привезем 3 шт завтра при заказе сегодня до 23:14",
+              "map_title": "Привезем",
+              "pin_color": "#FF8640",
+              "request_date": 1796415240,
+              "supply_date": 1796454000,
+              "sales_floor_amount": 0,
+              "has_samples": false
+            },
+            {
+              "code": "msk_pvz_par",
+              "remains_amount": 0,
+              "supply_amount": 3,
+              "icon": "clock",
+              "list_title": "Привезем 3 шт завтра при заказе сегодня до 17:15",
+              "map_title": "Привезем",
+              "pin_color": "#FF8640",
+              "request_date": 1796393700,
+              "supply_date": 1796459400,
+              "sales_floor_amount": 0,
+              "has_samples": false
+            },
+            {
+              "code": "msk_pvz_an",
+              "remains_amount": 0,
+              "supply_amount": 2,
+              "icon": "clock",
+              "list_title": "Привезем 2 шт завтра при заказе сегодня до 17:15",
+              "map_title": "Привезем",
+              "pin_color": "#FF8640",
+              "request_date": 1796393700,
+              "supply_date": 1796459400,
+              "sales_floor_amount": 0,
+              "has_samples": false
+            },
+            {
+              "code": "msk_vern",
+              "remains_amount": 0,
+              "supply_amount": 2,
+              "icon": "clock",
+              "list_title": "Привезем 2 шт завтра при заказе сегодня до 17:15",
+              "map_title": "Привезем",
+              "pin_color": "#FF8640",
+              "request_date": 1796393700,
+              "supply_date": 1796459400,
+              "sales_floor_amount": 0,
+              "has_samples": false
+            },
+            {
+              "code": "msk_mir",
+              "remains_amount": 0,
+              "supply_amount": 3,
+              "icon": "clock",
+              "list_title": "Привезем 3 шт завтра при заказе сегодня до 17:15",
+              "map_title": "Привезем",
+              "pin_color": "#FF8640",
+              "request_date": 1796393700,
+              "supply_date": 1796459400,
+              "sales_floor_amount": 0,
+              "has_samples": false
+            },
+            {
+              "code": "msk_pvz_sok",
+              "remains_amount": 0,
+              "supply_amount": 3,
+              "icon": "clock",
+              "list_title": "Привезем 3 шт завтра при заказе сегодня до 17:15",
+              "map_title": "Привезем",
+              "pin_color": "#FF8640",
+              "request_date": 1796393700,
+              "supply_date": 1796459400,
+              "sales_floor_amount": 0,
+              "has_samples": false
+            },
+            {
+              "code": "msk_pvz_pshk",
+              "remains_amount": 0,
+              "supply_amount": 3,
+              "icon": "clock",
+              "list_title": "Привезем 3 шт завтра при заказе сегодня до 17:15",
+              "map_title": "Привезем",
+              "pin_color": "#FF8640",
+              "request_date": 1796393700,
+              "supply_date": 1796459400,
+              "sales_floor_amount": 0,
+              "has_samples": false
+            },
+            {
+              "code": "msk_pvz_novorisz",
+              "remains_amount": 0,
+              "supply_amount": 3,
+              "icon": "clock",
+              "list_title": "Привезем 3 шт завтра при заказе сегодня до 23:15",
+              "map_title": "Привезем",
+              "pin_color": "#FF8640",
+              "request_date": 1796415300,
+              "supply_date": 1796470200,
+              "sales_floor_amount": 0,
+              "has_samples": false
+            }
+          ],
+          "sales_floors": {
+            "total": 7,
+            "subdivision_list": [
+              {
+                "code": "msk_dmtr",
+                "subdivision_title": "Дмитровское ш.",
+                "cells": [
+                  "01.22-01-03",
+                  "01.22-04-01",
+                  "2МК-04-05"
+                ],
+                "sales_floor_amount": 4
+              },
+              {
+                "code": "msk_newrg",
+                "subdivision_title": "Новая Рига",
+                "cells": [
+                  "005-02-04"
+                ],
+                "sales_floor_amount": 1
+              },
+              {
+                "code": "msk_smfp",
+                "subdivision_title": "Симферопольское ш.",
+                "cells": [
+                  "01.18-03-03",
+                  "01.18-05-04"
+                ],
+                "sales_floor_amount": 2
+              }
+            ],
+            "condition": "можно посмотреть и купить.",
+            "title": "Количество указано ориентировочно. Наличие в зале может отличаться."
+          },
+          "samples": {
+            "subdivision_list": null,
+            "title": "Не для продажи, можно посмотреть в зале."
+          }
+        },
+        "condition": null
+      },
+      "links": {
+        "calculation": "https://shopexpert.petrovich.ru/"
+      },
+      "rating": 4.95,
+      "review_count": 26,
+      "is_show_alt_unit_first": false,
+      "rent": {
+        "is_rent": false,
+        "rent_compliance_product_code": null,
+        "rent_days_limit": 999,
+        "rent_kits": []
+      },
+      "kit": {
+        "components": []
+      },
+      "has_analogues": true,
+      "badges": [],
+      "is_booster": false,
+      "is_age_restricted": false,
+      "price": {
+        "gold": 9590,
+        "retail": 9590,
+        "points": null,
+        "individual": null,
+        "previous_price_retail": null,
+        "previous_price_rent": null,
+        "price_rent": null,
+        "price_rent_deposit": null,
+        "price_rent_unreturn": null
+      },
+      "price_alt": {
+        "gold": null,
+        "retail": null,
+        "individual": null,
+        "previous_price_retail": null,
+        "price_rent": null,
+        "price_rent_deposit": null,
+        "price_rent_unreturn": null
+      },
+      "bonus": 0,
+      "attributes": null,
+      "is_not_in_stock": true,
+      "is_infinite_shelf": false,
+      "is_solitary_shipping": false,
+      "is_in_showroom": false,
+      "is_gift_certificate": false,
+      "gift": null,
+      "promos": null,
+      "supply_days": 4,
+      "description": "<p class=\"product-description-text\">Аккумуляторный шуруповерт Makita DDF083Z предназначен для установки крепежа. </p><p class=\"product-description-title\">Режим работы</p><p class=\"product-description-text\">6-8 часов в день. 60 мин работы/10-15 минут отдых.</p><p class=\"product-description-title\">Комплектация</p><p class=\"product-description-text\">шуруповерт, коробка. Поставляется без аккумуляторов, зарядного устройства, кейса.</p><p class=\"product-description-title\">Гарантия</p><p class=\"product-description-text\">12 месяцев.</p>",
+      "description_no_html": {
+        "description": "Аккумуляторный шуруповерт Makita DDF083Z предназначен для установки крепежа. ",
+        "properties": [
+          {
+            "key": "Режим работы",
+            "value": "6-8 часов в день. 60 мин работы/10-15 минут отдых.",
+            "values": []
+          },
+          {
+            "key": "Комплектация",
+            "value": "шуруповерт, коробка. Поставляется без аккумуляторов, зарядного устройства, кейса.",
+            "values": []
+          },
+          {
+            "key": "Гарантия",
+            "value": "12 месяцев.",
+            "values": []
+          }
+        ]
+      },
+      "extended_description": "<p class=\"product-description-title\">Подсветка</p><p class=\"product-description-text\">Благодаря встроенной подсветке, можно работать даже при плохом освещении.</p><p class=\"product-description-title\">Редуктор</p><p class=\"product-description-text\">Двухскоростной редуктор с металлическими шестернями.</p><p class=\"product-description-title\">Две рабочие скорости</p><p class=\"product-description-text\">Дрель имеет две рабочих скорости, переключение между которыми осуществляется с помощью двухпозиционного тумблера сверху на корпусе.</p><p class=\"product-description-title\">Регулятор крутящего момента</p><p class=\"product-description-text\">16 ступеней крутящего момента позволяют подстроиться под конкретный тип материала.</p><p class=\"product-description-title\">Контроллер</p><p class=\"product-description-text\">Контроллер двигателя обеспечивает защиту инструмента от перегрузки и перегрева. </p><p class=\"product-description-title\">Патрон</p><ul class=\"product-description-list\"><li>Патрон выполнен в виде шестигранника 1/4\" для крепления бит. </li><li>Это позволило уменьшить габариты и массу инструмента, получив легкий и компактный шуруповерт.</li></ul><p class=\"product-description-title\">Режим работы инструмента</p><p class=\"product-description-text\">Профессиональный. Режим работы 6-8 часов в день. 60 мин работы/10-15 минут отдых.</p><p class=\"product-description-title\">Гарантия</p><p class=\"product-description-text\">Информация о гарантийных обязательствах, гарантийном сроке и сроке службе товара находится на сайте www.makita.ru в разделе «Поддержка»  – «Гарантия».</p>",
+      "extended_description_no_html": [
+        {
+          "key": "Подсветка",
+          "value": "Благодаря встроенной подсветке, можно работать даже при плохом освещении.",
+          "values": []
+        },
+        {
+          "key": "Редуктор",
+          "value": "Двухскоростной редуктор с металлическими шестернями.",
+          "values": []
+        },
+        {
+          "key": "Две рабочие скорости",
+          "value": "Дрель имеет две рабочих скорости, переключение между которыми осуществляется с помощью двухпозиционного тумблера сверху на корпусе.",
+          "values": []
+        },
+        {
+          "key": "Регулятор крутящего момента",
+          "value": "16 ступеней крутящего момента позволяют подстроиться под конкретный тип материала.",
+          "values": []
+        },
+        {
+          "key": "Контроллер",
+          "value": "Контроллер двигателя обеспечивает защиту инструмента от перегрузки и перегрева. ",
+          "values": []
+        },
+        {
+          "key": "Патрон",
+          "value": "",
+          "values": [
+            "Патрон выполнен в виде шестигранника 1/4\" для крепления бит. ",
+            "Это позволило уменьшить габариты и массу инструмента, получив легкий и компактный шуруповерт."
+          ]
+        },
+        {
+          "key": "Режим работы инструмента",
+          "value": "Профессиональный. Режим работы 6-8 часов в день. 60 мин работы/10-15 минут отдых.",
+          "values": []
+        },
+        {
+          "key": "Гарантия",
+          "value": "Информация о гарантийных обязательствах, гарантийном сроке и сроке службе товара находится на сайте www.makita.ru в разделе «Поддержка»  – «Гарантия».",
+          "values": []
+        }
+      ],
+      "certificates": [
+        {
+          "type": "Сертификат соответствия",
+          "files": [
+            {
+              "url": "//cs.p-static.ru/certificates/85402920.pdf",
+              "ext": "pdf"
+            },
+            {
+              "url": "//cs.p-static.ru/certificates/51123435.pdf",
+              "ext": "pdf"
+            }
+          ]
+        }
+      ],
+      "certificates_detailed": [
+        {
+          "guid": "a53b362c-b733-11f1-a2c6-00155d52213f",
+          "type": "Сертификат соответствия",
+          "code": "О00298538",
+          "registry_link": null,
+          "files": [
+            {
+              "url": "//cs.p-static.ru/certificates/85402920.pdf",
+              "ext": "pdf"
+            }
+          ]
+        },
+        {
+          "guid": "e8c81a96-9bae-11f1-a2c6-00155d52213f",
+          "type": "Сертификат соответствия",
+          "code": "О00282018",
+          "registry_link": null,
+          "files": [
+            {
+              "url": "//cs.p-static.ru/certificates/51123435.pdf",
+              "ext": "pdf"
+            }
+          ]
+        }
+      ],
+      "instructions": [
+        "//cs.p-static.ru/instructions/6283177.pdf",
+        "//cs.p-static.ru/instructions/1750649.pdf"
+      ],
+      "instructions_additional": [],
+      "videos": null,
+      "volume_ratio": 1,
+      "calculator_components": null,
+      "barcode": null,
+      "link": "https://moscow.petrovich.ru/product/612668/?from=share_app",
+      "fast_links": [
+        {
+          "url": "/catalog/9576141/?brend=makita",
+          "type": "brand_section",
+          "image": "//cs.p-static.ru/image/37005714/original.svg",
+          "title": "Шуруповерты Makita",
+          "description": "Инструмент / Электроинструмент / Дрели и шуруповерты / Шуруповерты / Шуруповерты Makita",
+          "navigation": {
+            "section_code": 9576141,
+            "brand_slug": "makita",
+            "filters": []
+          }
+        },
+        {
+          "url": "/catalog/9576141/",
+          "type": "section",
+          "image": "//cs.p-static.ru/image/21816487/original.jpg",
+          "title": "Шуруповерты",
+          "description": "Инструмент",
+          "navigation": {
+            "section_code": 9576141,
+            "brand_slug": null,
+            "filters": []
+          }
+        },
+        {
+          "url": "/brands/makita/",
+          "type": "brand",
+          "image": "//cs.p-static.ru/image/37005714/original.svg",
+          "title": "Makita",
+          "description": "Бренд",
+          "navigation": {
+            "section_code": null,
+            "brand_slug": "makita",
+            "filters": []
+          }
+        }
+      ],
+      "has_product_kits_without_activity": false,
+      "has_program_of_delivery_on_time": true,
+      "is_running": false,
+      "lifting_tariff_guid": "7a64c7ef-9ea7-11e2-99f1-00259036a114",
+      "external_id": 535105,
+      "compression_ratio": 1,
+      "supplier": null,
+      "last_price_date_ts": 1773446400,
+      "price_formatter": {
+        "title": "Цена",
+        "note": null,
+        "show_card_button": false,
+        "is_promo": false,
+        "currency": "rub",
+        "unit_note": null,
+        "price_text": null,
+        "price": {
+          "main": 9590,
+          "second": null,
+          "crossed": null,
+          "diff": null
+        },
+        "price_alt": null,
+        "details": []
+      }
+    },
+    "product_group": null,
+    "kit": null
+  }
+}
