@@ -1,0 +1,18 @@
+{
+  "url": "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html",
+  "captured_at": "2026-12-03",
+  "method": "Real HTTPS GET (windows-1251 decoded to UTF-8) trimmed to head metadata, schema.org/Product, #goods_prices, superprice offer block, and first rows of #PriceTable",
+  "ground_truth": {
+    "good_id": "756942",
+    "title": "Процессор Intel Core i5 14600K OEM (CM8071504821015)",
+    "brand": "Intel",
+    "sku": "CM8071504821015",
+    "price_rub": 28509.0,
+    "superprice_rub": 27655.0,
+    "corporate_price_rub": 29363.0,
+    "credit_decoy_rub_per_month": 1031,
+    "in_stock": true
+  },
+  "redaction_note": "Removed navigation, scripts, city dropdown, and remaining offer/spec rows; product/price/spec markup preserved verbatim",
+  "sha256": "bf29b34c584f8a1d8ea5681b63d6cd2091fdb3e4ba133cd772cafcfd4649ae16"
+}

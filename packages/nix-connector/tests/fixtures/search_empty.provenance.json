@@ -1,0 +1,12 @@
+{
+  "url": "https://www.nix.ru/scripts/action.php/FastSearch/goods (keywords=zzxxqq998877, store=msk-0_1721_1, page=1)",
+  "captured_at": "2026-12-03",
+  "method": "Real POST FastSearch/goods zero-result JSON capture",
+  "ground_truth": {
+    "total": 0,
+    "expected_items": 0,
+    "banner": "По Вашему запросу ничего не найдено."
+  },
+  "redaction_note": "Kept exact empty-result banner HTML verbatim",
+  "sha256": "e0fca1be3e0cf3521f8aedc62708963e1bb599fadf5145f1031c6c3fa353f083"
+}

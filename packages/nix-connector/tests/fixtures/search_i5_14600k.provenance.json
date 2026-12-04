@@ -1,0 +1,30 @@
+{
+  "url": "https://www.nix.ru/scripts/action.php/FastSearch/goods (keywords=i5-14600K, store=msk-0_1721_1, page=1)",
+  "captured_at": "2026-12-03",
+  "method": "Real POST FastSearch/goods JSON response trimmed to header + 3 real search-result-row entries (rows 0, 2, 3)",
+  "ground_truth": {
+    "total": 35,
+    "rows_in_fixture": 3,
+    "row_0": {
+      "good_id": "756942",
+      "title": "Процессор Intel Core i5 14600K OEM 5.3 GHz / 14cores / 6PC+8EC / 24Mb / Intel UHD Graphics 770 / 181W / 16 GT / s Socket LGA1700",
+      "price_rub": 28509.0,
+      "superprice_rub": 27655.0,
+      "availability": "08.12",
+      "in_stock": true
+    },
+    "row_1_single_price": {
+      "good_id": "1039904",
+      "price_rub": 162145.0,
+      "superprice_rub": null,
+      "note": "Cross-verified live against card 1039904: single cell-half-price column is the everyday retail price (meta_price=162145, superprice=None)."
+    },
+    "row_2_box": {
+      "good_id": "756941",
+      "price_rub": 33361.0,
+      "superprice_rub": 32362.0
+    }
+  },
+  "redaction_note": "Dropped unrelated navigation/extra metadata; kept exact table HTML and row markup verbatim",
+  "sha256": "00687525e0bee2e8c1af2e761a87b5602bf59110e5537ae1c9912765b954a70e"
+}

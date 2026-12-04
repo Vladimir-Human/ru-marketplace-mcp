@@ -1,0 +1,15 @@
+{
+  "url": "https://www.kns.ru/product/materinskaya-plata-msi-b850m-gaming-plus-wifi6e/",
+  "captured_at": "2026-12-03",
+  "method": "Real HTTPS GET trimmed to main schema.org/Product container",
+  "ground_truth": {
+    "slug": "materinskaya-plata-msi-b850m-gaming-plus-wifi6e",
+    "price_rub": 19377.0,
+    "old_price_rub": 22089.0,
+    "discount_percent": 12.28,
+    "in_stock": false,
+    "availability": "Ожидается"
+  },
+  "redaction_note": "Removed header/footer/analytics scripts (including yaParams ipaddress)",
+  "sha256": "4b9eecf82a308f4a94de6f4041da89c148d21bfab9b1b573f7843650375505d4"
+}
