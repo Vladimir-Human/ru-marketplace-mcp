@@ -35,6 +35,7 @@ import datetime
 import logging
 import os
 import urllib.parse
+from contextvars import ContextVar
 from typing import Annotated, Any
 
 import httpx
@@ -116,6 +117,7 @@ mcp = FastMCP(
 
 _limiter = RateLimiter(min_gap_s=_settings.min_gap)
 _cache: TTLCache[str] = TTLCache(ttl_s=_settings.cache_ttl, max_entries=64)
+_bypass_cache: ContextVar[bool] = ContextVar("bit28_bypass_cache", default=False)
 
 
 # START_BLOCK_HTTP_TRANSPORT
@@ -124,15 +126,33 @@ def _proxy() -> str | None:
 
 
 def _cacheable_html(html: str, url: str) -> bool:
-    """Validate HTML with the real parser before caching (R-CACHE-VALIDATED)."""
+    """Validate HTML with the real parser before caching (R-CACHE-VALIDATED).
+
+    Honest empty searches, all-OOS searches and honest OOS cards stay cacheable;
+    priceless in-stock listings/cards and unparseable price strings are rejected
+    so a healthy upstream recovery is never masked by a stale cache entry.
+    """
     try:
         path = urllib.parse.urlsplit(url).path
         if path.startswith("/search"):
             parsed = parser.parse_search(html)
-            return parsed["status"] in (parser.ParseStatus.OK, parser.ParseStatus.EMPTY_RESULTS)
+            if parsed["status"] == parser.ParseStatus.EMPTY_RESULTS:
+                return True
+            if parsed["status"] != parser.ParseStatus.OK:
+                return False
+            items = parsed.get("items") or []
+            if not items or any(item.get("price_raw") for item in items):
+                return False
+            return any(item.get("price_rub") is not None for item in items) or all(
+                item.get("in_stock") is False for item in items
+            )
         slug = path.strip("/")
         parsed = parser.parse_card(html, slug=slug, url=url)
-        return parsed["status"] == parser.ParseStatus.OK and bool(parsed.get("title"))
+        if parsed["status"] != parser.ParseStatus.OK or not parsed.get("title"):
+            return False
+        if parsed.get("price_raw"):
+            return False
+        return parsed.get("price_rub") is not None or parsed.get("in_stock") is False
     except Exception:
         return False
 
@@ -184,6 +204,8 @@ async def _fetch_html(url: str, label: str, ctx: Context | None = None) -> str:
             )
         return html
 
+    if _bypass_cache.get():
+        return await fetch()
     return await _cache.get_or_fetch(url, fetch, cache_if=lambda html: _cacheable_html(html, url))
 
 
@@ -448,63 +470,67 @@ async def bit28_selfcheck(ctx: Context | None = None) -> Bit28SelfcheckResponse:
 
     checks: dict[str, Bit28SelfcheckEntry] = {}
     probe_target: str | None = None
+    bypass_token = _bypass_cache.set(True)
 
-    # 1) Search probe — also supplies a live slug for the chained card probe.
     try:
-        search = await bit28_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
-        priced = [item for item in search.items if item.price_rub is not None]
-        reason = R.price_gate(len(search.items), len(priced))
-        healthy = bool(search.items) and bool(priced)
-        notes = [] if healthy else ["search parsed but produced no priced items"]
-        checks["search"] = Bit28SelfcheckEntry.model_validate(
-            R.selfcheck_entry(
-                "healthy" if healthy else "drift",
-                baseline=_settings.selfcheck_query,
-                reason=reason or (None if healthy else "empty_results"),
-                notes=notes,
-                detail=f"returned={search.returned} total={search.total_available} priced={len(priced)}",
-                priced=len(priced),
-            )
-        )
-        # Prefer a priced in-stock item for the chained card probe.
-        candidate = next((item for item in search.items if item.price_rub is not None), None)
-        if candidate is None and search.items:
-            candidate = search.items[0]
-        if candidate is not None:
-            probe_target = candidate.url or candidate.slug or None
-    except Exception as exc:
-        entry = R.selfcheck_error_entry(exc, baseline=_settings.selfcheck_query)
-        entry["detail"] = _redact(str(exc))[:200]
-        checks["search"] = Bit28SelfcheckEntry.model_validate(entry)
-
-    # 2) Card probe chained from search.
-    if probe_target:
+        # 1) Search probe — also supplies a live slug for the chained card probe.
         try:
-            card = await bit28_card(product_id_or_url=probe_target, include_reviews=True, ctx=None)
-            healthy = bool(card.title) and (card.price_rub is not None or card.in_stock is False)
-            notes = [] if healthy else ["card parsed without title or readable buy-panel price"]
-            checks["card"] = Bit28SelfcheckEntry.model_validate(
+            search = await bit28_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
+            priced = [item for item in search.items if item.price_rub is not None]
+            reason = R.price_gate(len(search.items), len(priced))
+            healthy = bool(search.items) and bool(priced) and search.meta.healthy
+            notes = [] if healthy else ["search parsed but produced no priced items"]
+            checks["search"] = Bit28SelfcheckEntry.model_validate(
                 R.selfcheck_entry(
                     "healthy" if healthy else "drift",
-                    baseline=probe_target,
-                    reason=None if healthy else "no_prices",
+                    baseline=_settings.selfcheck_query,
+                    reason=reason or (None if healthy else "empty_results"),
                     notes=notes,
-                    detail=f"title={card.title[:30]!r} price={card.price_rub} stock={card.in_stock}",
+                    detail=f"returned={search.returned} total={search.total_available} priced={len(priced)}",
+                    priced=len(priced),
                 )
             )
+            # Prefer a priced in-stock item for the chained card probe.
+            candidate = next((item for item in search.items if item.price_rub is not None), None)
+            if candidate is None and search.items:
+                candidate = search.items[0]
+            if candidate is not None:
+                probe_target = candidate.url or candidate.slug or None
         except Exception as exc:
-            entry = R.selfcheck_error_entry(exc, baseline=probe_target)
+            entry = R.selfcheck_error_entry(exc, baseline=_settings.selfcheck_query)
             entry["detail"] = _redact(str(exc))[:200]
-            checks["card"] = Bit28SelfcheckEntry.model_validate(entry)
-    else:
-        checks["card"] = Bit28SelfcheckEntry.model_validate(
-            R.selfcheck_entry(
-                "inconclusive",
-                reason="skipped",
-                notes=["card probe depends on a live item from search"],
-                detail="skipped: search returned no product target to probe",
+            checks["search"] = Bit28SelfcheckEntry.model_validate(entry)
+
+        # 2) Card probe chained from search.
+        if probe_target:
+            try:
+                card = await bit28_card(product_id_or_url=probe_target, include_reviews=True, ctx=None)
+                healthy = bool(card.title) and (card.price_rub is not None or card.in_stock is False)
+                notes = [] if healthy else ["card parsed without title or readable buy-panel price"]
+                checks["card"] = Bit28SelfcheckEntry.model_validate(
+                    R.selfcheck_entry(
+                        "healthy" if healthy else "drift",
+                        baseline=probe_target,
+                        reason=None if healthy else "no_prices",
+                        notes=notes,
+                        detail=f"title={card.title[:30]!r} price={card.price_rub} stock={card.in_stock}",
+                    )
+                )
+            except Exception as exc:
+                entry = R.selfcheck_error_entry(exc, baseline=probe_target)
+                entry["detail"] = _redact(str(exc))[:200]
+                checks["card"] = Bit28SelfcheckEntry.model_validate(entry)
+        else:
+            checks["card"] = Bit28SelfcheckEntry.model_validate(
+                R.selfcheck_entry(
+                    "inconclusive",
+                    reason="skipped",
+                    notes=["card probe depends on a live item from search"],
+                    detail="skipped: search returned no product target to probe",
+                )
             )
-        )
+    finally:
+        _bypass_cache.reset(bypass_token)
 
     states = {entry.state for entry in checks.values()}
     if "drift" in states:

@@ -37,6 +37,7 @@ import logging
 import math
 import os
 import urllib.parse
+from contextvars import ContextVar
 from typing import Annotated, Any
 
 import httpx
@@ -117,6 +118,7 @@ mcp = FastMCP(
 
 _limiter = RateLimiter(min_gap_s=_settings.min_gap)
 _cache: TTLCache[str] = TTLCache(ttl_s=_settings.cache_ttl, max_entries=64)
+_bypass_cache: ContextVar[bool] = ContextVar("compday_bypass_cache", default=False)
 
 
 # START_BLOCK_HTTP_TRANSPORT
@@ -125,14 +127,32 @@ def _proxy() -> str | None:
 
 
 def _cacheable_html(html: str, url: str) -> bool:
-    """Validate HTML with the real parser before caching (R-CACHE-VALIDATED)."""
+    """Validate HTML with the real parser before caching (R-CACHE-VALIDATED).
+
+    Honest empty searches stay cacheable; priceless listings, priceless cards and
+    unparseable price strings are rejected so a healthy upstream recovery is
+    never masked by a stale cache entry.
+    """
     try:
         path = urllib.parse.urlsplit(url).path
         if path.startswith("/search"):
             parsed = parser.parse_search(html)
-            return parsed["status"] in (parser.ParseStatus.OK, parser.ParseStatus.EMPTY_RESULTS)
+            if parsed["status"] == parser.ParseStatus.EMPTY_RESULTS:
+                return True
+            if parsed["status"] != parser.ParseStatus.OK:
+                return False
+            items = parsed.get("items") or []
+            return (
+                bool(items)
+                and any(item.get("price_cash_rub") is not None for item in items)
+                and not any(item.get("price_cash_raw") for item in items)
+            )
         parsed = parser.parse_card(html, fallback_url=url)
-        return parsed["status"] == parser.ParseStatus.OK and bool(parsed.get("title"))
+        if parsed["status"] != parser.ParseStatus.OK or not parsed.get("title"):
+            return False
+        if parsed.get("price_raw") or parsed.get("price_cash_raw"):
+            return False
+        return parsed.get("price_rub") is not None or parsed.get("price_cash_rub") is not None
     except Exception:
         return False
 
@@ -184,6 +204,8 @@ async def _fetch_html(url: str, label: str, ctx: Context | None = None) -> str:
             )
         return html
 
+    if _bypass_cache.get():
+        return await fetch()
     return await _cache.get_or_fetch(url, fetch, cache_if=lambda html: _cacheable_html(html, url))
 
 
@@ -419,60 +441,64 @@ async def compday_selfcheck(ctx: Context | None = None) -> CompdaySelfcheckRespo
 
     checks: dict[str, CompdaySelfcheckEntry] = {}
     probe_target: str | None = None
+    bypass_token = _bypass_cache.set(True)
 
-    # 1) Search probe — also supplies a live product URL for the chained card probe.
     try:
-        search = await compday_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
-        priced = [item for item in search.items if item.price_cash_rub is not None or item.price_rub is not None]
-        reason = R.price_gate(len(search.items), len(priced))
-        healthy = bool(search.items) and bool(priced)
-        notes = [] if healthy else ["search parsed but produced no priced items"]
-        checks["search"] = CompdaySelfcheckEntry.model_validate(
-            R.selfcheck_entry(
-                "healthy" if healthy else "drift",
-                baseline=_settings.selfcheck_query,
-                reason=reason or (None if healthy else "empty_results"),
-                notes=notes,
-                detail=f"returned={search.returned} total={search.total_available} priced={len(priced)}",
-                priced=len(priced),
-            )
-        )
-        if search.items:
-            probe_target = search.items[0].url or search.items[0].product_id or None
-    except Exception as exc:
-        entry = R.selfcheck_error_entry(exc, baseline=_settings.selfcheck_query)
-        entry["detail"] = _redact(str(exc))[:200]
-        checks["search"] = CompdaySelfcheckEntry.model_validate(entry)
-
-    # 2) Card probe chained from search.
-    if probe_target:
+        # 1) Search probe — also supplies a live product URL for the chained card probe.
         try:
-            card = await compday_card(product_id_or_url=probe_target, ctx=None)
-            has_price = card.price_rub is not None or card.price_cash_rub is not None
-            healthy = bool(card.title) and has_price
-            notes = [] if healthy else ["card parsed without title or readable price"]
-            checks["card"] = CompdaySelfcheckEntry.model_validate(
+            search = await compday_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
+            priced = [item for item in search.items if item.price_cash_rub is not None or item.price_rub is not None]
+            reason = R.price_gate(len(search.items), len(priced))
+            healthy = bool(search.items) and bool(priced) and search.meta.healthy
+            notes = [] if healthy else ["search parsed but produced no priced items"]
+            checks["search"] = CompdaySelfcheckEntry.model_validate(
                 R.selfcheck_entry(
                     "healthy" if healthy else "drift",
-                    baseline=probe_target,
-                    reason=None if healthy else "no_prices",
+                    baseline=_settings.selfcheck_query,
+                    reason=reason or (None if healthy else "empty_results"),
                     notes=notes,
-                    detail=f"title={card.title[:30]!r} card={card.price_rub} cash={card.price_cash_rub}",
+                    detail=f"returned={search.returned} total={search.total_available} priced={len(priced)}",
+                    priced=len(priced),
                 )
             )
+            if search.items:
+                probe_target = search.items[0].url or search.items[0].product_id or None
         except Exception as exc:
-            entry = R.selfcheck_error_entry(exc, baseline=probe_target)
+            entry = R.selfcheck_error_entry(exc, baseline=_settings.selfcheck_query)
             entry["detail"] = _redact(str(exc))[:200]
-            checks["card"] = CompdaySelfcheckEntry.model_validate(entry)
-    else:
-        checks["card"] = CompdaySelfcheckEntry.model_validate(
-            R.selfcheck_entry(
-                "inconclusive",
-                reason="skipped",
-                notes=["card probe depends on a live item from search"],
-                detail="skipped: search returned no product target to probe",
+            checks["search"] = CompdaySelfcheckEntry.model_validate(entry)
+
+        # 2) Card probe chained from search.
+        if probe_target:
+            try:
+                card = await compday_card(product_id_or_url=probe_target, ctx=None)
+                has_price = card.price_rub is not None or card.price_cash_rub is not None
+                healthy = bool(card.title) and has_price
+                notes = [] if healthy else ["card parsed without title or readable price"]
+                checks["card"] = CompdaySelfcheckEntry.model_validate(
+                    R.selfcheck_entry(
+                        "healthy" if healthy else "drift",
+                        baseline=probe_target,
+                        reason=None if healthy else "no_prices",
+                        notes=notes,
+                        detail=f"title={card.title[:30]!r} card={card.price_rub} cash={card.price_cash_rub}",
+                    )
+                )
+            except Exception as exc:
+                entry = R.selfcheck_error_entry(exc, baseline=probe_target)
+                entry["detail"] = _redact(str(exc))[:200]
+                checks["card"] = CompdaySelfcheckEntry.model_validate(entry)
+        else:
+            checks["card"] = CompdaySelfcheckEntry.model_validate(
+                R.selfcheck_entry(
+                    "inconclusive",
+                    reason="skipped",
+                    notes=["card probe depends on a live item from search"],
+                    detail="skipped: search returned no product target to probe",
+                )
             )
-        )
+    finally:
+        _bypass_cache.reset(bypass_token)
 
     states = {entry.state for entry in checks.values()}
     if "drift" in states:

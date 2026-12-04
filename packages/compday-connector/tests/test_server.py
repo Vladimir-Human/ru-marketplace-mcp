@@ -386,3 +386,48 @@ async def test_transport_error_redacts_proxy_credentials_and_caps_body(monkeypat
     with pytest.raises(ToolError) as big_err:
         await server.compday_search("Ryzen 7 9700X")
     assert error_payload(big_err.value)["error"] == "transport_down"
+
+
+@pytest.mark.req("R-CACHE-VALIDATED", "R-SELFCHECK-GATES-PRICE", "R-COMPDAY-CONNECTOR")
+async def test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    healthy_search = load("search_9700x.html")
+    priceless_search = re.sub(r'(<b class="actual price"[^>]*>)[^<]*(</b>)', r"\1no-price\2", healthy_search)
+    healthy_card = load("card_482304.html")
+    priceless_card = healthy_card.replace("23 881", "no-price").replace("20 490", "no-price")
+
+    # 1) Priceless search and priceless card must NOT enter _cache; next healthy call recovers within TTL.
+    queue = [priceless_search, healthy_search, priceless_card, healthy_card]
+
+    async def fake_send(self: httpx.AsyncClient, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        return httpx.Response(200, text=queue.pop(0), request=request)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", fake_send)
+
+    bad_s = await server.compday_search("Ryzen 7 9700X")
+    assert bad_s.meta.healthy is False
+    ok_s = await server.compday_search("Ryzen 7 9700X")
+    assert ok_s.meta.healthy is True
+    assert ok_s.items[0].price_cash_rub == 20490.0
+
+    bad_c = await server.compday_card("/komplektuyuszie/protsessory/482304.htm")
+    assert bad_c.meta.healthy is False
+    ok_c = await server.compday_card("/komplektuyuszie/protsessory/482304.htm")
+    assert ok_c.meta.healthy is True
+    assert ok_c.price_rub == 23881.0
+
+    # 2) Even with warm _cache, consecutive selfchecks (healthy -> priceless -> healthy) bypass _cache.
+    sc_queue = [healthy_search, healthy_card, priceless_search, healthy_card, healthy_search, healthy_card]
+
+    async def sc_send(self: httpx.AsyncClient, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        return httpx.Response(200, text=sc_queue.pop(0), request=request)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", sc_send)
+    first = await server.compday_selfcheck()
+    second = await server.compday_selfcheck()
+    third = await server.compday_selfcheck()
+    assert first.status == "success"
+    assert second.status == "drift_detected"
+    assert second.checks["search"].model_dump().get("reason") == "no_prices"
+    assert third.status == "success"
