@@ -1,0 +1,36 @@
+{
+  "sha256": "7ed5e194a082cd70346a07ee09f99dde3386ab716bb04c4587a4c2ae8c8bf022",
+  "raw_xml_sha256": "e3fef1bca7a428c4b4ee9405693e1cdb741b02bf152ff4d6a14604ba7ff8e9fe",
+  "url": "https://www.cbr.ru/scripts/XML_daily.asp",
+  "captured_at": "2026-12-04T04:48:15.537615+00:00",
+  "method": "Single polite anonymous HTTPS GET (httpx, follow_redirects=False, Chrome UA, Accept-Language: ru-RU); full verbatim windows-1251 XML preserved in xml + xml_bytes_b64",
+  "ground_truth": {
+    "cbr_date": "04.12.2026",
+    "valute_count": 54,
+    "USD": {
+      "nominal": 1,
+      "value_rub": 82.838,
+      "rate_rub": 82.838
+    },
+    "EUR": {
+      "nominal": 1,
+      "value_rub": 89.9289,
+      "rate_rub": 89.9289
+    },
+    "KZT": {
+      "nominal": 100,
+      "value_rub": 18.2266,
+      "rate_rub": 0.182266
+    },
+    "CNY": {
+      "nominal": 1,
+      "value_rub": 12.4213,
+      "rate_rub": 12.4213
+    },
+    "JPY": {
+      "nominal": 100,
+      "value_rub": 51.5162,
+      "rate_rub": 0.515162
+    }
+  }
+}
