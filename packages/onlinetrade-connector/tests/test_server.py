@@ -356,6 +356,62 @@ async def test_card_handles_not_found_and_404_without_caching(monkeypatch: pytes
     assert json.loads(str(caught2.value))["error"] == "not_found"
     assert len(server._cache) == 0
 
+    # Python backstop: even if JS missed not_found, a 404 heading with no price/availability raises not_found.
+    _patch_render(
+        monkeypatch,
+        {
+            **CARD_EXTRACTED,
+            "title": "Страница не найдена",
+            "page_title": "Страница не найдена — Онлайн Трейд",
+            "price_meta": None,
+            "price_text": None,
+            "old_price_text": None,
+            "club_price_text": None,
+            "price_texts": {"attached": [], "other": []},
+            "is_available": None,
+            "not_found": False,
+        },
+    )
+    with pytest.raises(ToolError) as caught3:
+        await server.onlinetrade_card("9999997")
+    assert json.loads(str(caught3.value))["error"] == "not_found"
+    assert len(server._cache) == 0
+
+
+@pytest.mark.parametrize(
+    ("club_price_text", "expected_club", "expected_prefix"),
+    [
+        (None, None, "no_card_price:"),
+        ("22 000 ₽", 22000.0, "club_price_only:"),
+    ],
+)
+@pytest.mark.req("R-ONLINETRADE-CONNECTOR")
+async def test_card_unknown_availability_without_regular_price_is_unhealthy_and_not_cached(
+    monkeypatch: pytest.MonkeyPatch,
+    club_price_text: str | None,
+    expected_club: float | None,
+    expected_prefix: str,
+) -> None:
+    drifted = {
+        **CARD_EXTRACTED,
+        "title": "Some CPU",
+        "price_meta": None,
+        "price_text": None,
+        "old_price_text": None,
+        "club_price_text": club_price_text,
+        "price_texts": {"attached": [], "other": []},
+        "is_available": None,
+    }
+    _patch_render(monkeypatch, drifted)
+
+    card = await server.onlinetrade_card("3954067")
+    assert card.price_rub is None
+    assert card.club_price_rub == expected_club
+    assert card.is_available is None
+    assert card.meta.healthy is False
+    assert any(w.startswith(expected_prefix) for w in card.meta.warnings)
+    assert len(server._cache) == 0
+
 
 @pytest.mark.req("R-ONLINETRADE-CONNECTOR")
 async def test_card_in_stock_missing_price_warns_and_never_poisons_cache(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -521,6 +577,33 @@ async def test_selfcheck_distinguishes_wall_empty_drift_and_transport(monkeypatc
     td = await server.onlinetrade_selfcheck()
     assert td.status == "inconclusive"
     assert td.checks["search"].reason == "transport_down"
+
+
+@pytest.mark.parametrize(
+    ("http_status", "expected_reason"),
+    [
+        (429, "rate_limited"),
+        (403, "blocked"),
+        (401, "blocked"),
+        (407, "blocked"),
+        (503, "blocked"),
+        (404, "baseline_gone"),
+        (500, "transport_down"),
+    ],
+)
+@pytest.mark.req("R-ONLINETRADE-CONNECTOR")
+async def test_selfcheck_classifies_nav_blocked_http_statuses(
+    monkeypatch: pytest.MonkeyPatch, http_status: int, expected_reason: str
+) -> None:
+    async def nav_blocked(*_args, **_kwargs):
+        raise NavBlocked(http_status, server.SEARCH_URL)
+
+    monkeypatch.setattr(server, "_cdp_render", nav_blocked)
+    result = await server.onlinetrade_selfcheck()
+    assert result.status == "inconclusive"
+    assert result.healthy is None
+    assert result.checks["search"].state == "inconclusive"
+    assert result.checks["search"].reason == expected_reason
 
 
 # ------------------------------------------------ MCP contract, settings, skills ----

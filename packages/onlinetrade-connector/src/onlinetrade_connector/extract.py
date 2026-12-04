@@ -38,6 +38,7 @@ Live observations captured 2026-12-04 (www.onlinetrade.ru):
 # SEARCH_EXTRACT_JS: Shared-helper JS extractor for OnlineTrade search grids and ServicePipe wall markers.
 # CARD_EXTRACT_JS: Scoped buy-block JS extractor for OnlineTrade product cards, excluding bonus/club/recommendation traps.
 # is_servicepipe_wall: Detect positive ServicePipe /xpvnsulc/ or JS-loader wall evidence without false positives.
+# is_card_not_found: Detect explicit 404 card pages (JS flag or 404 H1/title with no price/stock).
 # parse_rating_text: Parse star rating strings (0..5) via coerce_rating, refusing counts and out-of-range values.
 # parse_mpn: Normalize manufacturer part number text or return None.
 # tile_prices: Separate regular, old and conditional club prices using prices_from_tile and coerce_price.
@@ -299,7 +300,7 @@ _CARD_EXTRACT_TEMPLATE = """
         return false;
     };
 
-    const title = rawH1 && !inRail(rawH1) && !servicepipeWall ? cleanText(rawH1) : null;
+    const rawTitle = rawH1 && !inRail(rawH1) && !servicepipeWall ? cleanText(rawH1) : null;
 
     const rawBuyBlock = document.querySelector(
         '#goods_content [itemprop="offers"], #goods_content .productPage__offer, .productPage__offer, [itemprop="offers"]'
@@ -407,8 +408,13 @@ _CARD_EXTRACT_TEMPLATE = """
     const ratingText = ratingMeta ? (ratingMeta.getAttribute('content') || null) : null;
     const reviewCountText = countMeta ? (countMeta.getAttribute('content') || null) : null;
 
-    const notFound = !servicepipeWall && !buyBlock && !title
-        && /страница не найдена|товар не найден|ошибка 404/i.test(mainText);
+    const notFoundRe = /страница не найдена|товар не найден|ошибка 404/i;
+    const notFound = !servicepipeWall && !buyBlock && (
+        notFoundRe.test(h1Text)
+        || notFoundRe.test(document.title || '')
+        || notFoundRe.test(mainText)
+    );
+    const title = notFound ? null : rawTitle;
 
     return JSON.stringify({
         product_id: productId,
@@ -447,6 +453,24 @@ def is_servicepipe_wall(data: dict[str, Any]) -> bool:
     title_key = "page_title" if "page_title" in data else "title"
     title = str(data.get(title_key) or "").lower()
     return "доступ ограничен" in title or "servicepipe" in title
+
+
+_NOT_FOUND_RE = re.compile(r"страница не найдена|товар не найден|ошибка 404", re.IGNORECASE)
+
+
+def is_card_not_found(payload: dict[str, Any]) -> bool:
+    """Detect explicit 404 / not-found card pages, including 404 H1/title fallbacks."""
+    if payload.get("not_found") is True:
+        return True
+    price, _old, club_price = tile_prices(payload)
+    avail = payload.get("is_available")
+    is_available = avail if isinstance(avail, bool) else None
+    if price is None and club_price is None and is_available is None:
+        for key in ("title", "page_title"):
+            value = payload.get(key)
+            if isinstance(value, str) and _NOT_FOUND_RE.search(value):
+                return True
+    return False
 
 
 def parse_rating_text(raw: Any) -> float | None:
@@ -562,15 +586,20 @@ def card_from_payload(
     )
 
     warnings: list[str] = []
-    if is_available and price is None:
+    if is_available is not False and price is None:
         if club_price is not None:
             warnings.append(
                 "club_price_only: card shows only a conditional club price without an everyday regular price; "
                 "price_rub kept null"
             )
-        else:
+        elif is_available is True:
             warnings.append(
                 "in_stock_no_price: card is available but no regular price block matched — "
+                "the buy-block layout may have moved; verify manually"
+            )
+        else:
+            warnings.append(
+                "no_card_price: card has no readable regular price and availability could not be verified — "
                 "the buy-block layout may have moved; verify manually"
             )
 

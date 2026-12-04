@@ -335,7 +335,8 @@ async def onlinetrade_card(
             tier = "cdp"
 
         _reject_servicepipe_wall(payload, url)
-        if payload.get("not_found") is True:
+        if extract.is_card_not_found(payload):
+            _cache.invalidate(url)
             raise_tool_error(NotFoundError(f"OnlineTrade product {product_id} was not found."))
 
         result, card_warnings = extract.card_from_payload(payload, requested_id=product_id, fallback_url=url, tier=tier)
@@ -401,6 +402,21 @@ async def _onlinetrade_selfcheck_impl(ctx: Context | None) -> OnlinetradeSelfche
     except TimeoutError:
         checks["search"] = R.selfcheck_entry(
             "inconclusive", baseline=baseline, reason="timeout", notes=["render exceeded 90s"]
+        )
+    except NavBlocked as exc:
+        if exc.status == 429:
+            nav_reason = "rate_limited"
+        elif exc.status in (401, 403, 407, 503):
+            nav_reason = "blocked"
+        elif exc.status == 404:
+            nav_reason = "baseline_gone"
+        else:
+            nav_reason = "transport_down"
+        checks["search"] = R.selfcheck_entry(
+            "inconclusive",
+            baseline=baseline,
+            reason=nav_reason,
+            notes=[f"HTTP {exc.status} navigating search baseline"],
         )
     except Exception as exc:
         checks["search"] = R.selfcheck_error_entry(exc, baseline=baseline)

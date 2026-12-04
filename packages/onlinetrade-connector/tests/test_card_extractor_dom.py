@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 
 import pytest
+from fastmcp.exceptions import ToolError
 from mcp_core.domtest import JsdomUnavailable, run_extractor
 from onlinetrade_connector import extract, server
 
@@ -208,3 +209,54 @@ def test_card_extractor_ignores_wall_words_in_product_name() -> None:
     assert payload["title"] == "Книга ServicePipe Доступ ограничен"
     assert payload["servicepipe_wall"] is False
     assert server._is_servicepipe_wall(payload) is False
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<head><title>Онлайн Трейд</title></head><body><div id="main_area"><h1>Страница не найдена</h1></div></body>',
+        '<head><title>Ошибка 404 — Онлайн Трейд</title></head><body><div id="main_area"><h1>404</h1></div></body>',
+        '<head><title>Онлайн Трейд</title></head><body><div id="main_area"><h1>Товар не найден</h1></div></body>',
+    ],
+)
+@pytest.mark.req("R-ONLINETRADE-CONNECTOR")
+async def test_card_404_h1_sets_not_found_clears_title_and_never_caches(
+    monkeypatch: pytest.MonkeyPatch, html: str
+) -> None:
+    payload = _extract_inline(html, page_url="https://www.onlinetrade.ru/catalogue/p-9999999.html")
+    assert payload["servicepipe_wall"] is False
+    assert payload["not_found"] is True
+    assert payload["title"] is None
+
+    async def render(url: str, extract_js: str, wait_ms: int, ctx) -> dict:
+        return dict(payload)
+
+    monkeypatch.setattr(server, "_cdp_render", render)
+    with pytest.raises(ToolError) as caught:
+        await server.onlinetrade_card("9999999")
+    assert json.loads(str(caught.value))["error"] == "not_found"
+    assert len(server._cache) == 0
+
+
+@pytest.mark.req("R-ONLINETRADE-CONNECTOR")
+def test_card_with_buy_block_and_404_words_in_title_is_not_treated_as_not_found() -> None:
+    html = """
+    <head><title>Книга Страница не найдена</title></head>
+    <body>
+      <div class="productPage" id="goods_content">
+        <h1 itemprop="name">Книга Страница не найдена</h1>
+        <div class="productPage__offer" itemprop="offers">
+          <div class="catalog__displayedItem__actualPrice">
+            <span class="js__actualPrice"><span itemprop="price" content="990">990</span> ₽</span>
+          </div>
+          <link itemprop="availability" href="http://schema.org/InStock">
+        </div>
+      </div>
+    </body>
+    """
+    payload = _extract_inline(html)
+    assert payload["not_found"] is False
+    assert payload["title"] == "Книга Страница не найдена"
+    card, warnings = extract.card_from_payload(payload, requested_id="7777777", fallback_url=PRODUCT_URL, tier="cdp")
+    assert card.price_rub == 990.0
+    assert warnings == []
