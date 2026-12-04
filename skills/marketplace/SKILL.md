@@ -8,10 +8,10 @@ description: Use this skill when the operator wants the full marketplace mount, 
 One server mounting every installed connector as a namespaced toolset:
 `wb_*`, `ozon_*`, `yandex_*`, `detmir_*`, `avito_*`, `taobao_*`, `megamarket_*`,
 `lamoda_*`, `dns_*`, `citilink_*`, `aliexpress_*`, `cian_*` plus
-`compare_prices` / `compare_basket` / `compare_sources` and its own
+`compare_prices` / `compare_basket` / `compare_from_url` / `compare_price_history` / `compare_review_signals` / `compare_sources` and its own
 `marketplace_sources` and `marketplace_health`. Tool names keep their prefixes,
 so habits and configs carry over — but the operator wires a single `marketplace`
-entry instead of per-source entries. The server exposes 60 tools.
+entry instead of per-source entries. The server exposes 63 tools.
 
 ## When to use
 - "Where is X cheapest" — compare_prices fans out across all searchable sources
@@ -94,10 +94,11 @@ entry instead of per-source entries. The server exposes 60 tools.
 ## DSH activation
 
 In DeepSeek Harness the default profile mounts `compare-mcp`, which exposes
-exactly 5 tools: `compare_prices`, `compare_basket`, `compare_sources`,
+exactly 8 tools: `compare_prices`, `compare_basket`, `compare_from_url`,
+`compare_price_history`, `compare_review_signals`, `compare_sources`,
 `compare_verify_offer` and `compare_browser_snapshot`.
 
-The middle `decision-mcp` profile adds `decision_inspect` (6 tools). This
+The middle `decision-mcp` profile adds `decision_inspect` (9 tools). This
 skill's own tools — `marketplace_sources` and `marketplace_health` — and every
 per-marketplace tool need `RU_MARKETPLACE_MCP_FULL=1` and a profile restart;
 do not call them in the default mode.

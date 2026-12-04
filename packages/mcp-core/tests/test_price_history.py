@@ -28,6 +28,7 @@ def _iso(base: datetime, days_offset: int) -> str:
     return (base + timedelta(days=days_offset)).astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
+@pytest.mark.req("R-PRICE-HISTORY.opt-in-storage")
 class TestOptInZeroDiskWrites:
     def test_unset_env_performs_strictly_zero_disk_writes(self, tmp_path: Path) -> None:
         assert resolve_history_db_path(env={}) is None
@@ -69,6 +70,7 @@ class TestOptInZeroDiskWrites:
         assert not missing_db.parent.exists()
 
 
+@pytest.mark.req("R-PRICE-HISTORY.opt-in-storage")
 class TestSqliteStorageRetentionAndSafety:
     def test_parameterized_sql_zero_pii_and_round_trip(self, tmp_path: Path) -> None:
         db_path = tmp_path / "hist.sqlite3"
@@ -225,6 +227,7 @@ class TestSqliteStorageRetentionAndSafety:
         assert str(tmp_path) not in " ".join(res.warnings)
 
 
+@pytest.mark.req("R-PRICE-HISTORY.analysis")
 class TestAnalyzePriceHistory:
     def test_computes_exact_stats_deltas_and_trends(self) -> None:
         t0 = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)

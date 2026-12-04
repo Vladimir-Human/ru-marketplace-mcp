@@ -704,6 +704,21 @@
     <test file="packages/compare-connector/tests/test_server.py" name="test_foreign_source_detail_handles_missing_and_mixed_native_prices" requirements="R-COMPARE-FOREIGN-DETAIL" title="R-COMPARE-FOREIGN-DETAIL: count present native prices and sort their codes." />
     <test file="packages/compare-connector/tests/test_server.py" name="test_rouble_source_detail_still_counts_only_rouble_prices" requirements="R-COMPARE-FOREIGN-DETAIL" title="R-COMPARE-FOREIGN-DETAIL: missing RUB prices do not change the old detail." />
   </requirement>
+  <requirement id="R-COMPARE-FROM-URL" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestCompareFromUrl::test_bad_url_fails_before_invoking_card_fetcher" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestCompareFromUrl::test_exclude_source_store_and_more_expensive_alternative_report_no_negative_savings" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestCompareFromUrl::test_exclude_source_store_respects_marketplace_sources_env" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestCompareFromUrl::test_finds_cheaper_comparable_alternatives_and_filters_traps" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestCompareFromUrl::test_foreign_currency_source_card_does_not_fabricate_rub_savings" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestExtractCanonicalQuery::test_never_invents_mpn_or_gtin_from_seller_sku_or_title" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestExtractCanonicalQuery::test_preserves_title_dosage_with_brand_model_and_native_old_price_keys" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestExtractCanonicalQuery::test_raises_bad_request_when_card_has_no_identifying_fields" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestExtractCanonicalQuery::test_strips_seller_promo_spam_and_preserves_variants" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestExtractCanonicalQuery::test_unwraps_wb_and_detmir_envelopes_and_respects_conditional_prices" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestExtractCanonicalQuery::test_uses_typed_brand_model_mpn_gtin_and_dosage_variants" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestResolveProductUrl::test_rejects_ssrf_off_host_api_only_and_unsupported_urls" requirements="R-COMPARE-FROM-URL.host-guard" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestResolveProductUrl::test_resolves_supported_marketplace_urls" requirements="R-COMPARE-FROM-URL.host-guard" />
+  </requirement>
   <requirement id="R-COMPARE-HARDWARE-VARIANTS" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_hardware_variants.py" name="test_cheaper_wrong_hardware_suffix_never_wins_cheapest_comparable" requirements="R-COMPARE-HARDWARE-VARIANTS,R-COMPARE-HARDWARE-VARIANTS.suffixes" />
     <test file="packages/compare-connector/tests/test_hardware_variants.py" name="test_color_extraction_maps_canonical_buckets_without_false_positives" requirements="R-COMPARE-HARDWARE-VARIANTS,R-COMPARE-HARDWARE-VARIANTS.colors" />
@@ -1080,6 +1095,27 @@
   </requirement>
   <requirement id="R-FIXTURES" kind="rule" state="tested">
     <test file="packages/lamoda-connector/tests/test_fixture_url_sanitization.py" name="test_retained_html_fixture_urls_have_no_signed_advertising_tracking" requirements="R-FIXTURES" title="R-LAMODA-FIXTURE-URL-HYGIENE: scan all captures without exposing tokens." />
+  </requirement>
+  <requirement id="R-FX-CBR" kind="requirement" state="tested">
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrFetchTransportAndCache::test_12h_ttl_cache_coalesces_misses_and_never_caches_failures" requirements="R-FX-CBR.transport-and-cache" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrFetchTransportAndCache::test_catches_timeout_before_transport_error" requirements="R-FX-CBR.transport-and-cache" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrFetchTransportAndCache::test_classifies_429_404_and_5xx" requirements="R-FX-CBR.transport-and-cache" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrFetchTransportAndCache::test_date_req_parameter_formats_cbr_query" requirements="R-FX-CBR.transport-and-cache" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrFetchTransportAndCache::test_enforces_streaming_body_cap" requirements="R-FX-CBR.transport-and-cache" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrFetchTransportAndCache::test_get_cbr_rate_rejects_bad_currency_and_missing_code" requirements="R-FX-CBR.transport-and-cache" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrFetchTransportAndCache::test_refuses_redirects_instead_of_following" requirements="R-FX-CBR.transport-and-cache" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrFetchTransportAndCache::test_single_flight_coalesces_concurrent_misses" requirements="R-FX-CBR.transport-and-cache" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrFetchTransportAndCache::test_strict_host_guard_rejects_before_network" requirements="R-FX-CBR.transport-and-cache" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrXmlParsing::test_nominal_aware_division_preserves_decimal_precision" requirements="R-FX-CBR.parse-and-security" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrXmlParsing::test_parses_real_captured_bytes_and_str_matching_ground_truth" requirements="R-FX-CBR.parse-and-security" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrXmlParsing::test_refuses_deeply_nested_xml_and_oversized_payload" requirements="R-FX-CBR.parse-and-security" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrXmlParsing::test_refuses_dtd_and_entity_declarations" requirements="R-FX-CBR.parse-and-security" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrXmlParsing::test_refuses_utf16_encoded_dtd_via_expat_handler" requirements="R-FX-CBR.parse-and-security" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestCbrXmlParsing::test_rejects_empty_malformed_or_invalid_xml" requirements="R-FX-CBR.parse-and-security" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestFxResolutionHelpers::test_convert_cny_to_rub_indicative_success_and_honest_failure" requirements="R-FX-CBR.opt-in-no-fabrication" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestFxResolutionHelpers::test_helpers_forward_isolated_cooldowns_without_touching_global_state" requirements="R-FX-CBR.opt-in-no-fabrication" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestFxResolutionHelpers::test_resolve_eur_rub_never_fabricates_on_cbr_failure" requirements="R-FX-CBR.opt-in-no-fabrication" />
+    <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestFxResolutionHelpers::test_resolve_eur_rub_never_overrides_explicit_and_respects_opt_in" requirements="R-FX-CBR.opt-in-no-fabrication" />
   </requirement>
   <requirement id="R-GRACE" kind="rule" state="gap" gaps="G-GRACE-UNTESTED" />
   <requirement id="R-GRACE-INDEX" kind="requirement" state="tested">
@@ -1703,6 +1739,21 @@
     <test file="packages/ozon-connector/tests/test_search_parser_live.py" name="test_search_returns_numeric_issue_fields_from_a_captured_tile" requirements="R-OZON-SEARCH-NUMERIC.fields" title="R-OZON-SEARCH-NUMERIC: localized display values become RUB/score/count numbers." />
     <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_live_composer_normalization_matches_shape_golden" requirements="R-OZON-SEARCH-NUMERIC.wire" />
   </requirement>
+  <requirement id="R-PRICE-HISTORY" kind="requirement" state="tested">
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestAnalyzePriceHistory::test_analyze_price_history_excludes_conditional_and_foreign_currency_rows" requirements="R-PRICE-HISTORY.analysis" />
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestAnalyzePriceHistory::test_compare_price_history_rejects_invalid_inputs" requirements="R-PRICE-HISTORY.analysis" />
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestAnalyzePriceHistory::test_computes_exact_stats_deltas_and_trends" requirements="R-PRICE-HISTORY.analysis" />
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestAnalyzePriceHistory::test_flags_discounted_price_still_above_30d_median_and_pre_sale_spike" requirements="R-PRICE-HISTORY.analysis" />
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestAnalyzePriceHistory::test_flags_inflated_old_price_above_historical_max" requirements="R-PRICE-HISTORY.analysis" />
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestAnalyzePriceHistory::test_handles_empty_thin_and_corrupted_observations_honestly" requirements="R-PRICE-HISTORY.analysis" />
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestOptInZeroDiskWrites::test_read_only_query_on_missing_db_creates_no_file_or_directory" requirements="R-PRICE-HISTORY.opt-in-storage" />
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestOptInZeroDiskWrites::test_unset_env_performs_strictly_zero_disk_writes" requirements="R-PRICE-HISTORY.opt-in-storage" />
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestSqliteStorageRetentionAndSafety::test_bounded_retention_prunes_by_age_and_max_rows" requirements="R-PRICE-HISTORY.opt-in-storage" />
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestSqliteStorageRetentionAndSafety::test_concurrent_writers_and_readers_are_safe" requirements="R-PRICE-HISTORY.opt-in-storage" />
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestSqliteStorageRetentionAndSafety::test_corrupted_sqlite_file_returns_clean_redacted_warning_instead_of_crashing" requirements="R-PRICE-HISTORY.opt-in-storage" />
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestSqliteStorageRetentionAndSafety::test_parameterized_sql_zero_pii_and_round_trip" requirements="R-PRICE-HISTORY.opt-in-storage" />
+    <test file="packages/mcp-core/tests/test_price_history.py" name="TestSqliteStorageRetentionAndSafety::test_same_second_fractional_timestamps_sort_chronologically_in_sqlite" requirements="R-PRICE-HISTORY.opt-in-storage" />
+  </requirement>
   <requirement id="R-PRICERU-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/priceru-connector/tests/test_parser.py" name="test_parse_search_distinguishes_model_range_from_single_shop_offer" requirements="R-PRICERU-CONNECTOR,R-PRICERU-CONNECTOR.aggregator-truth" />
   </requirement>
@@ -1794,6 +1845,20 @@
     <test file="scripts/test_bump_version.py" name="test_the_shared_site_table_is_what_both_scripts_use" requirements="R-RELEASE-BUMP" />
   </requirement>
   <requirement id="R-REPO-EOL" kind="requirement" state="gap" gaps="G-REPO-EOL-UNTESTED" />
+  <requirement id="R-REVIEW-SIGNALS" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_review_signals.py" name="TestDateBurstAnomalies::test_detects_concentrated_date_burst_against_baseline" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_signals.py" name="TestDateBurstAnomalies::test_even_distribution_triggers_no_date_burst" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_signals.py" name="TestDefectTopicsAndAdversarialInputs::test_adversarial_ratings_unicode_and_prompt_injection_never_crash" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_signals.py" name="TestDefectTopicsAndAdversarialInputs::test_counts_all_seven_recurring_defect_topics_and_respects_negations" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_signals.py" name="TestDefectTopicsAndAdversarialInputs::test_negation_handles_hyphenated_modifiers_coordinated_nouns_and_post_negation" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_signals.py" name="TestNearDuplicateShingles::test_clusters_exact_and_near_duplicate_reviews_while_ignoring_ultra_short" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_signals.py" name="TestNearDuplicateShingles::test_respects_max_compared_reviews_bound" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_signals.py" name="TestNearDuplicateShingles::test_scrubs_contact_pii_from_duplicate_sample_preview" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_signals.py" name="TestReviewSignalsPurityAndPii::test_accepts_connector_models_strips_pii_and_is_deterministic" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_signals.py" name="TestReviewSignalsPurityAndPii::test_empty_input_returns_honest_zeros_and_no_fabricated_score" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_signals.py" name="TestShortFiveStarAndRatingSkew::test_detects_bimodal_one_star_spike_and_five_star_saturation" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_signals.py" name="TestShortFiveStarAndRatingSkew::test_detects_zero_text_and_ultra_short_five_star_inflation" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+  </requirement>
   <requirement id="R-SCHEMA-LIMITS" kind="requirement" state="tested">
     <test file="packages/cian-connector/tests/test_input_schema.py" name="test_the_advertised_schema_states_the_room_enum" requirements="R-SCHEMA-LIMITS" title="The closed set of room counts is an enum in the schema." />
     <test file="packages/wb-connector/tests/test_batch_schema.py" name="test_the_advertised_schema_states_the_batch_limits" requirements="R-SCHEMA-LIMITS" title="The limits are machine-readable, not prose in the description." />

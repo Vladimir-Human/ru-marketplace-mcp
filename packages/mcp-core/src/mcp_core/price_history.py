@@ -12,7 +12,7 @@ explicit numeric evidence and factual flags without fabricating prices or scores
 # START_MODULE_CONTRACT
 # PURPOSE: Persist opt-in local catalog price observations safely in SQLite and analyze history for factual discount anomalies.
 # SCOPE: Strict opt-in env gating (zero disk I/O when unset), parameterized SQL, bounded retention, pure statistics and read-only query helper.
-# DEPENDS: pydantic; mcp_core.errors,logging,redact,source_selection; stdlib contextlib,datetime,math,os,pathlib,re,sqlite3,statistics,sys,threading,typing.
+# DEPENDS: pydantic; mcp_core.errors,logging,redact,source_selection,sources; stdlib contextlib,datetime,math,os,pathlib,re,sqlite3,statistics,sys,threading,typing.
 # LINKS: M-PRICE-HISTORY; M-CORE; M-ERRORS; M-SOURCE-SELECTION; R-PRICE-HISTORY; R-NO-FABRICATION; R-NO-PERSONAL-DATA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -50,6 +50,7 @@ from mcp_core.errors import BadRequestError
 from mcp_core.logging import log_event
 from mcp_core.redact import redact_error_text
 from mcp_core.source_selection import canonical
+from mcp_core.sources import MARKETPLACE_PRICE_WORDING
 
 __all__ = [
     "DEFAULT_MAX_AGE_DAYS",
@@ -120,7 +121,10 @@ class PriceObservation(BaseModel):
     title: str = Field(default="", description="Sanitized product title (truncated, no PII).")
     currency: str = Field(default="rub", description="Lowercase ISO currency code.")
     price_rub: float = Field(description="Everyday regular price in RUB.")
-    old_price_rub: float | None = Field(default=None, description="Optional seller struck/reference price in RUB.")
+    old_price_rub: float | None = Field(
+        default=None,
+        description=f"Optional seller struck/reference price in RUB, {MARKETPLACE_PRICE_WORDING}.",
+    )
     price_kind: str = Field(default="regular", description="Price kind ('regular' only for history storage).")
     in_stock: bool | None = Field(default=None, description="Stock availability at observation time, if reported.")
     observed_at: str = Field(default="", description="UTC ISO-8601 timestamp ending with Z.")

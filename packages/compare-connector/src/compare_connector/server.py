@@ -32,10 +32,10 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # START_MODULE_CONTRACT
 # PURPOSE: Compare marketplace offers, multi-item baskets and verify shortlisted source-native cards (R-COMPARE-FOREIGN-DETAIL).
 # SCOPE: Read-only sources; everyday RUB and unit-price ranking; @category presets; basket totals; Unicode relevance with bounded bundle-prefix modifiers/suffix phrases and direct negation; identity.
-# REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-UNIT-PRICE; R-COMPARE-BASKET; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT; R-CACHE-AND-FAULT-ISOLATION.
-# DEPENDS: FastMCP; mcp_core runtime/source_selection/sources (registry-driven descriptions); basket (multi-item aggregation + bounded concurrency); customs (RF duty math); decide (the ranking decision); isolation (pre-flight cooldown fast-fail and isolated task gather); source_error (a failed source's error fields); identity; models_output; unit_price; vision_policy; source servers.
+# REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-UNIT-PRICE; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT; R-CACHE-AND-FAULT-ISOLATION.
+# DEPENDS: FastMCP; mcp_core runtime/source_selection/sources/fx_cbr/price_history; basket (multi-item aggregation + bounded concurrency); customs (RF duty math); decide (the ranking decision); isolation (pre-flight cooldown fast-fail and isolated task gather); review_signals; source_error; url_compare; identity; models_output; unit_price; vision_policy; source servers.
 # SCHEMA: R-COMPARE-SOURCE-SELECTION.descriptions names only registry sources supporting comparison text search.
-# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-BASKET; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; M-COMPARE; M-COMPARE-BASKET; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-COMPARE-ISOLATION; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
+# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; M-COMPARE; M-COMPARE-BASKET; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-COMPARE-ISOLATION; M-FX-CBR; M-PRICE-HISTORY; M-URL-COMPARE; M-REVIEW-SIGNALS; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _available_sources: Apply selection before defensive imports; report unavailable connectors.
@@ -47,6 +47,9 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # _call_card_tool: Dispatch validated source-native card arguments.
 # compare_prices: Validate the query, gather the sources and hand the results to the decision module.
 # compare_basket: Compare 2..15 items with bounded concurrency into single-store totals and optimal split basket.
+# compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
+# compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
+# compare_review_signals: Compute pure statistical review authenticity and recurring defect signals.
 # compare_verify_offer: Re-read a card and compare price, identity and stock evidence.
 # compare_sources: Report searchable/installed/deselected source capabilities, categories and @category presets.
 # compare_browser_snapshot: Deliver a controlled browser snapshot using vision policy.
@@ -72,8 +75,17 @@ from fastmcp.tools import ToolResult
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.errors import BadRequestError, ConnectorError, ErrorCode, NotFoundError, raise_tool_error
+from mcp_core.fx_cbr import resolve_eur_rub_rate as resolve_eur_rub_rate_with_cbr
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
+from mcp_core.price_history import (
+    PriceHistoryResponse,
+    PriceObservation,
+    try_record_observations,
+)
+from mcp_core.price_history import (
+    compare_price_history as _compare_price_history_impl,
+)
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.runtime import browser_handoff_lifespan, current_client_scope
@@ -156,7 +168,10 @@ from compare_connector.decide import (  # noqa: F401
 from compare_connector.identity import ProductIdentity, identity_from_mapping, match_product_identity
 from compare_connector.isolation import gather_sources, parse_optional_timeout, run_isolated_source
 from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
+from compare_connector.review_signals import ReviewSignalsReport, analyze_review_signals
 from compare_connector.source_error import _source_error  # noqa: F401
+from compare_connector.url_compare import UrlCompareResponse
+from compare_connector.url_compare import compare_from_url as _compare_from_url_impl
 from compare_connector.vision_policy import client_vision_hint, resolve_image_delivery
 
 SERVER_VERSION = "2.12.0"
@@ -371,9 +386,10 @@ async def _compare_prices_core(
         raise_tool_error(BadRequestError("query must be at least 2 characters"))
     if sort_by not in ("price", "unit_price"):
         raise_tool_error(BadRequestError("sort_by must be 'price' or 'unit_price'"))
-    rate, rate_error, rate_warning = resolve_eur_rub_rate(eur_rub_rate, os.environ.get("COMPARE_EUR_RUB_RATE"))
-    if rate_error:
-        raise_tool_error(BadRequestError(rate_error))
+    fx = await resolve_eur_rub_rate_with_cbr(eur_rub_rate, env_raw=os.environ.get("COMPARE_EUR_RUB_RATE"))
+    if fx.error:
+        raise_tool_error(BadRequestError(fx.error))
+    rate, rate_warning = fx.rate, fx.warning
     as_of = _CUSTOMS_AS_OF.get() or _today_utc()
     chosen = selected()
     active, missing = _resolve_compare_sources(sources, chosen)
@@ -399,7 +415,26 @@ async def _compare_prices_core(
         sort_by=sort_by,
         fit_answer=fit_answer,
     )
-    return build_response(text, results, options)
+    response = build_response(text, results, options)
+    observed_by_source = {so.source: so.observed_at for so in response.source_outcomes}
+    try_record_observations(
+        [
+            PriceObservation(
+                source=o.source,
+                product_id=o.product_id,
+                variant_id=o.variant_id,
+                title=o.title,
+                currency=o.currency,
+                price_rub=o.price_rub,
+                price_kind=o.price_kind or "regular",
+                in_stock=o.in_stock,
+                observed_at=observed_by_source.get(o.source, ""),
+            )
+            for o in response.offers
+            if o.currency == "rub" and o.price_rub is not None and o.price_kind in (None, "", "regular")
+        ]
+    )
+    return response
 
 
 @mcp.tool(
@@ -591,6 +626,111 @@ async def compare_basket(
         sort_by=sort_by,
         server_version=SERVER_VERSION,
     )
+
+
+@mcp.tool(
+    name="compare_from_url",
+    annotations=ToolAnnotations(
+        title="Compare Product From URL",
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=True,
+    ),
+)
+async def compare_from_url(
+    url: Annotated[
+        str, Field(min_length=10, max_length=2048, description="Direct product URL from a supported marketplace.")
+    ],
+    sources: Annotated[
+        list[str] | None,
+        Field(default=None, description="Target marketplaces or @category presets (e.g. '@hardware'). Omit for all."),
+    ] = None,
+    per_source_limit: Annotated[int, Field(default=10, ge=1, le=20, description="Max offers per store.")] = 10,
+    in_stock_only: Annotated[bool, Field(default=False, description="Rank only explicitly in-stock offers.")] = False,
+    eur_rub_rate: Annotated[
+        float | None,
+        Field(default=None, gt=0, allow_inf_nan=False, description="Optional EUR/RUB rate for pre-2027 customs duty."),
+    ] = None,
+) -> UrlCompareResponse:
+    """Inspect a marketplace product URL and find cheaper comparable offers across other stores.
+
+    Full field list and error codes: `guide://compare/compare_from_url`.
+    """
+    try:
+        return await _compare_from_url_impl(
+            url,
+            sources=sources,
+            per_source_limit=per_source_limit,
+            in_stock_only=in_stock_only,
+            eur_rub_rate=eur_rub_rate,
+        )
+    except ConnectorError as exc:
+        raise_tool_error(exc)
+
+
+@mcp.tool(
+    name="compare_price_history",
+    annotations=ToolAnnotations(
+        title="Query Local Price History",
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
+    ),
+)
+def compare_price_history(
+    source: Annotated[
+        str, Field(min_length=1, max_length=60, description="Marketplace source name (e.g. ozon, wildberries).")
+    ],
+    product_id: Annotated[str, Field(min_length=1, max_length=200, description="Marketplace-native product id.")],
+    variant_id: Annotated[str, Field(default="", max_length=120, description="Optional sellable variant id.")] = "",
+    current_price_rub: Annotated[
+        float | None,
+        Field(default=None, gt=0, allow_inf_nan=False, description="Current RUB price to evaluate against history."),
+    ] = None,
+    claimed_old_price_rub: Annotated[
+        float | None,
+        Field(default=None, gt=0, allow_inf_nan=False, description="Seller claimed old RUB price for discount checks."),
+    ] = None,
+) -> PriceHistoryResponse:
+    """Read opt-in local SQLite price history and flag factual fake-discount anomalies.
+
+    Full field list and error codes: `guide://compare/compare_price_history`.
+    """
+    try:
+        return _compare_price_history_impl(
+            source,
+            product_id,
+            variant_id=variant_id,
+            current_price_rub=current_price_rub,
+            claimed_old_price_rub=claimed_old_price_rub,
+        )
+    except ConnectorError as exc:
+        raise_tool_error(exc)
+
+
+@mcp.tool(
+    name="compare_review_signals",
+    annotations=ToolAnnotations(
+        title="Analyze Review Signals",
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
+    ),
+)
+def compare_review_signals(
+    reviews: Annotated[
+        list[dict[str, Any]],
+        Field(max_length=1000, description="Review records (rating/score, text/comment/pros/cons, date)."),
+    ],
+) -> ReviewSignalsReport:
+    """Compute pure statistical review anomalies (date bursts, duplicates, short 5-star share, skew, defect counts).
+
+    Full field list and error codes: `guide://compare/compare_review_signals`.
+    """
+    return analyze_review_signals(reviews)
 
 
 async def _call_card_tool(name: str, product_id_or_url: str, *, include_reviews: bool = False) -> tuple[Any, str]:

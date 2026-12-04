@@ -54,6 +54,7 @@ def _raw_cbr_bytes() -> bytes:
     return base64.b64decode(fixture["xml_bytes_b64"])
 
 
+@pytest.mark.req("R-FX-CBR.parse-and-security")
 class TestCbrXmlParsing:
     def test_parses_real_captured_bytes_and_str_matching_ground_truth(self) -> None:
         fixture, provenance = _load_fixture()
@@ -146,6 +147,7 @@ class TestCbrXmlParsing:
             parse_cbr_daily_xml(bad_xml)
 
 
+@pytest.mark.req("R-FX-CBR.transport-and-cache")
 class TestCbrFetchTransportAndCache:
     @pytest.mark.parametrize(
         "bad_url",
@@ -327,6 +329,7 @@ class TestCbrFetchTransportAndCache:
                 await get_cbr_rate("ZZZ", client=client, use_cache=False)
 
 
+@pytest.mark.req("R-FX-CBR.opt-in-no-fabrication")
 class TestFxResolutionHelpers:
     async def test_resolve_eur_rub_never_overrides_explicit_and_respects_opt_in(self) -> None:
         calls = 0

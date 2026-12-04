@@ -57,6 +57,9 @@ async def test_registered_tools_are_stable():
     assert names == {
         "compare_prices",
         "compare_basket",
+        "compare_from_url",
+        "compare_price_history",
+        "compare_review_signals",
         "compare_sources",
         "compare_verify_offer",
         "compare_browser_snapshot",

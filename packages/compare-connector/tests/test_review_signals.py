@@ -25,6 +25,7 @@ class _SampleConnectorReview(BaseModel):
     author: str = "Иван Петров +79991112233 ivan@example.com"
 
 
+@pytest.mark.req("R-REVIEW-SIGNALS.pure-transparent")
 class TestReviewSignalsPurityAndPii:
     def test_empty_input_returns_honest_zeros_and_no_fabricated_score(self) -> None:
         report = analyze_review_signals([])
@@ -82,6 +83,7 @@ class TestReviewSignalsPurityAndPii:
             assert pii not in raw_json
 
 
+@pytest.mark.req("R-REVIEW-SIGNALS.pure-transparent")
 class TestDateBurstAnomalies:
     def test_detects_concentrated_date_burst_against_baseline(self) -> None:
         base = date(2026, 9, 1)
@@ -126,6 +128,7 @@ class TestDateBurstAnomalies:
         assert report.date_bursts.anomalous_windows == []
 
 
+@pytest.mark.req("R-REVIEW-SIGNALS.pure-transparent")
 class TestNearDuplicateShingles:
     def test_clusters_exact_and_near_duplicate_reviews_while_ignoring_ultra_short(self) -> None:
         reviews = [
@@ -169,6 +172,7 @@ class TestNearDuplicateShingles:
             assert leaked not in dumped
 
 
+@pytest.mark.req("R-REVIEW-SIGNALS.pure-transparent")
 class TestShortFiveStarAndRatingSkew:
     def test_detects_zero_text_and_ultra_short_five_star_inflation(self) -> None:
         reviews = [
@@ -210,6 +214,7 @@ class TestShortFiveStarAndRatingSkew:
         assert saturated.rating_skew.bimodal is False
 
 
+@pytest.mark.req("R-REVIEW-SIGNALS.pure-transparent")
 class TestDefectTopicsAndAdversarialInputs:
     def test_counts_all_seven_recurring_defect_topics_and_respects_negations(self) -> None:
         reviews = [

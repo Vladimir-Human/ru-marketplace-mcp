@@ -53,10 +53,11 @@ def _cases():
         for tool in registered_tools(module.mcp):
             for parameter in _url_parameters(tool):
                 if spec.kind == "profile":
-                    # compare_verify_offer routes its URL into each source's real card tool.
+                    # compare_verify_offer takes source=..., while compare_from_url resolves source from url.
+                    has_source = "source" in tool.parameters.get("properties", {})
                     for target in SOURCES:
                         if target.card_tool:
-                            yield module, tool, parameter, target, {"source": target.name}
+                            yield module, tool, parameter, target, ({"source": target.name} if has_source else {})
                 else:
                     yield module, tool, parameter, spec, {}
 
@@ -114,7 +115,11 @@ async def test_foreign_url_arguments_never_reach_transport(case, transport_spies
     _module, tool, parameter, spec, args = case
     # On the old registry use its existing landing URL, so the red run does not
     # fail merely because SourceSpec.hosts has not been implemented yet.
-    host = (getattr(spec, "hosts", ()) or (spec.unblock_page or "https://www.wildberries.ru").split("/")[2:3])[0]
+    host = (
+        getattr(spec, "page_hosts", ())
+        or getattr(spec, "hosts", ())
+        or (spec.unblock_page or "https://www.wildberries.ru").split("/")[2:3]
+    )[0]
     host = host.lstrip(".")
     cross_host = "wildberries.ru" if spec.name == "ozon" else "ozon.ru"
     foreign = [
@@ -165,14 +170,24 @@ async def test_foreign_url_arguments_never_reach_transport(case, transport_spies
 async def test_valid_source_input_can_reach_the_transport(case, transport_spies):
     """A reject-everything implementation must fail the same conformance suite."""
     _module, tool, parameter, spec, args = case
-    host = (getattr(spec, "hosts", ()) or (spec.unblock_page or "https://www.wildberries.ru").split("/")[2:3])[0]
+    host = (
+        getattr(spec, "page_hosts", ())
+        or getattr(spec, "hosts", ())
+        or (spec.unblock_page or "https://www.wildberries.ru").split("/")[2:3]
+    )[0]
     paths = (
         "/product/123456789/",
+        "/products/12345678",
         "/p/mp002xm0vy5m/",
+        "/p69ee08d398da3b020102cd9d",
         "/item/1005010003103368.html?id=123456789012",
         "/sale/flat/123456789/",
         "/brands/abc123",
         "/catalog/123456789/detail.aspx",
+        "/catalogue/p-123456.html",
+        "/autocatalog/processors/item_123456.html",
+        "/komplektuyuszie/protsessory/482304.htm",
+        "/protsessor-amd-ryzen-7-9700x/",
         "/product/index/id/123456789/",
     )
     candidates = [f"https://{host.lstrip('.')}{path}" for path in paths] + [

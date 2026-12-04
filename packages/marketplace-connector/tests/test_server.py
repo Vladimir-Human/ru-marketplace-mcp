@@ -60,13 +60,13 @@ def test_tool_names_keep_their_source_prefixes():
 def test_the_mounted_count_matches_the_imported_sources():
     tools = asyncio.run(server.mcp.list_tools())
     names = {t.name for t in tools}
-    # 58 mounted tools across 23 servers, plus marketplace_sources and
+    # 61 mounted tools across 23 servers, plus marketplace_sources and
     # marketplace_health, which this server owns rather than mounts.
     # Operator-only *_selfcheck diagnostics are not MCP tools.
     own = {"marketplace_sources", "marketplace_health"}
     assert own <= names
-    assert len(tools) == 60, f"expected 58 mounted tools + 2 own, got {len(tools)}"
-    assert len(names - own) == 58
+    assert len(tools) == 63, f"expected 61 mounted tools + 2 own, got {len(tools)}"
+    assert len(names - own) == 61
 
 
 def test_marketplace_sources_reports_what_mounted():

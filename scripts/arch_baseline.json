@@ -21,6 +21,7 @@
   "pure": [
     "packages/bit28-connector/src/bit28_connector/parser.py",
     "packages/compare-connector/src/compare_connector/decide.py",
+    "packages/compare-connector/src/compare_connector/review_signals.py",
     "packages/compare-connector/src/compare_connector/unit_price.py",
     "packages/compday-connector/src/compday_connector/parser.py",
     "packages/eldorado-connector/src/eldorado_connector/parser.py",

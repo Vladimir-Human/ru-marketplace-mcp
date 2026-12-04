@@ -243,5 +243,36 @@ queries, names an unknown source or unknown `@category` preset, requests a
 source deselected by `MARKETPLACE_SOURCES`, or passes invalid `sort_by` or
 `eur_rub_rate`. Per-source runtime failures do not raise — they appear in
 per-item `sources_failed` and top-level `complete=false` / `partial:` warnings.""",
+    "compare_from_url": """## Return Format
+
+UrlCompareResponse; serialized fields are generated below.
+Validates `url` against `mcp_core.sources` `page_hosts` before any network call, reads the source card,
+strips seller promo spam without inventing MPN/GTIN, and compares comparable everyday RUB offers across other stores.
+`savings_rub` and `savings_pct` appear only when the source card carries an everyday RUB price and another store is strictly cheaper.
+
+## Error Format
+
+ToolError: BadRequestError on off-host, SSRF, userinfo, non-standard port, homepage, API-only or unsupported source URLs,
+unknown `@category` presets, or cards lacking identifying fields; upstream card/search ConnectorErrors propagate with their structured error codes.""",
+    "compare_price_history": """## Return Format
+
+PriceHistoryResponse; serialized fields are generated below.
+Strictly opt-in via `MCP_PRICE_HISTORY=1` or `MCP_PRICE_HISTORY_DB` (zero disk writes or directory creation when unset).
+Reports min/max/median/trend and factual fake-discount flags (`claimed_old_price_above_historical_max`,
+`discounted_price_above_window_median`, `pre_discount_price_spike`, `claimed_old_price_not_above_current`) with exact numeric evidence.
+
+## Error Format
+
+ToolError: BadRequestError on empty `source`/`product_id` or non-positive/non-finite price inputs.""",
+    "compare_review_signals": """## Return Format
+
+ReviewSignalsReport; serialized fields are generated below.
+100% pure offline statistical diagnostics: date-burst windows, near-duplicate shingle clusters,
+zero-text/ultra-short 5-star share, star-distribution skew (bimodal / 5-star saturation / 1-star spike),
+and negation-guarded recurring defect counts (7 topics). Exposes raw counts/ratios only — never a fabricated fake score or reviewer PII.
+
+## Error Format
+
+Validation error if `reviews` exceeds 1000 items or has invalid schema.""",
 }
 # END_BLOCK_GUIDES_EXTRA

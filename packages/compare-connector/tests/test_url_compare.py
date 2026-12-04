@@ -21,6 +21,7 @@ from compare_connector.url_compare import (
 from mcp_core.errors import BadRequestError
 
 
+@pytest.mark.req("R-COMPARE-FROM-URL.host-guard")
 class TestResolveProductUrl:
     @pytest.mark.parametrize(
         ("url", "expected_source", "expected_card_tool"),
@@ -89,6 +90,7 @@ class TestResolveProductUrl:
             resolve_product_url(bad_url)
 
 
+@pytest.mark.req("R-COMPARE-FROM-URL.canonical-and-compare")
 class TestExtractCanonicalQuery:
     def test_strips_seller_promo_spam_and_preserves_variants(self) -> None:
         card = {
@@ -208,6 +210,7 @@ class TestExtractCanonicalQuery:
             extract_canonical_query({"price_rub": 1000.0}, source="ozon")
 
 
+@pytest.mark.req("R-COMPARE-FROM-URL.canonical-and-compare")
 class TestCompareFromUrl:
     async def test_bad_url_fails_before_invoking_card_fetcher(self) -> None:
         fetched = 0

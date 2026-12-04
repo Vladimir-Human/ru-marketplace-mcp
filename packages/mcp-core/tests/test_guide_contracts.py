@@ -48,7 +48,10 @@ CALLS = {
     "citilink_search": {"query": "laptop"},
     "compare_basket": {"items": ["Demo laptop", "laptop"], "sources": ["wildberries"]},
     "compare_browser_snapshot": {"handoff_id": "synthetic_handle_123", "include_image": True},
+    "compare_from_url": {"url": "https://www.ozon.ru/product/demo-laptop-1234/", "sources": ["wildberries"]},
+    "compare_price_history": {"source": "ozon", "product_id": "1234", "current_price_rub": 1234},
     "compare_prices": {"query": "laptop", "sources": ["wildberries"]},
+    "compare_review_signals": {"reviews": [{"rating": 5, "text": "Отличный товар, без брака", "date": "2026-11-01"}]},
     "compare_sources": {},
     "compare_verify_offer": {
         "source": "ozon",
@@ -604,6 +607,16 @@ async def test_each_guide_matches_public_tool_answer(monkeypatch, tool_name):
         assert answer["best_single_store_total_rub"] == 2468
         assert answer["split_basket_total_rub"] == 2468
         assert answer["split_savings_rub"] == 0
+    if tool_name == "compare_from_url":
+        assert answer["resolved_source"] == "ozon"
+        assert answer["source_price_rub"] == 1234
+        assert answer["best_alternative"]["source"] == "wildberries"
+    if tool_name == "compare_price_history":
+        assert answer["source"] == "ozon"
+        assert answer["product_id"] == "1234"
+    if tool_name == "compare_review_signals":
+        assert answer["sample_size"] == 1
+        assert answer["defect_topic_counts"]["defect_brak"] == 0
     if tool_name == "ozon_search":
         # R-OZON-SEARCH-NUMERIC: JSON numbers/null, not localized display strings.
         assert answer["count"] == 3

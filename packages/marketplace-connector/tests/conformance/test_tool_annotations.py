@@ -27,7 +27,15 @@ SERVER_MODULES: tuple[str, ...] = tuple(
     sorted({spec.module for spec in SOURCES} | {"compare_connector.decision_server", "marketplace_connector.server"})
 )
 NON_IDEMPOTENT_TOOLS = frozenset({"compare_browser_snapshot"})
-LOCAL_ONLY_TOOLS = frozenset({"compare_sources", "marketplace_sources", "marketplace_health"})
+LOCAL_ONLY_TOOLS = frozenset(
+    {
+        "compare_price_history",
+        "compare_review_signals",
+        "compare_sources",
+        "marketplace_sources",
+        "marketplace_health",
+    }
+)
 # END_BLOCK_SERVER_INVENTORY
 
 

@@ -20,9 +20,9 @@ from each server's `tools/list` by `scripts/gen_tools_doc.py` (the estimate
 | Mode | Cost while mounted | Model-facing tools |
 |---|---|---|
 | Skills only (default) | 24 skill catalog entries; no MCP schemas | 0 |
-| `compare-mcp` (recommended) | ~2.4k tokens per request | 5 |
-| `decision-mcp` (shortlist inspection) | ~2.6k tokens per request | 6 |
-| `marketplace-mcp` (full) | ~20.9k tokens per request | 60 |
+| `compare-mcp` (recommended) | ~3.3k tokens per request | 8 |
+| `decision-mcp` (shortlist inspection) | ~3.6k tokens per request | 9 |
+| `marketplace-mcp` (full) | ~21.9k tokens per request | 63 |
 <!-- tools-cost-dsh:end -->
 
 The per-source `*_selfcheck` probes are CLI-only (`marketplace-mcp doctor`);

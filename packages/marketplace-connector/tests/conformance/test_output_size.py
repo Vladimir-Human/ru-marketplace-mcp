@@ -437,6 +437,21 @@ BUDGETS: dict[str, Budget] = {
         "",
         "Multi-item fan-out across 2..15 queries over compare_prices; bounded to 40,000 characters by fit_basket_response (compare-connector tests/test_basket.py).",
     ),
+    "compare_from_url": Budget(
+        None,
+        "",
+        "Delegates to one native card read plus compare_prices (bounded to 40,000 characters by _fit_answer; compare-connector tests/test_url_compare.py).",
+    ),
+    "compare_price_history": Budget(
+        None,
+        "",
+        "Local opt-in SQLite history query bounded by retention and limit (mcp-core tests/test_price_history.py).",
+    ),
+    "compare_review_signals": Budget(
+        None,
+        "",
+        "Pure summary statistics over at most 1,000 review records with capped cluster samples (compare-connector tests/test_review_signals.py).",
+    ),
     "compare_verify_offer": Budget(
         5410,
         "card_9700x.html",

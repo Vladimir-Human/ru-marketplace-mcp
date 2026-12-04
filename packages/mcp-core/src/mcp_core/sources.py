@@ -715,7 +715,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         tool_prefix="compare_",
         mount="compare",
         config_key="compare-prices",
-        tools=5,
+        tools=8,
         note="fans out across all of the above",
     ),
     # The project's own faces: no marketplace of their own, not selectable by
@@ -729,7 +729,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         module="marketplace_connector.server",
         console_script="marketplace-mcp",
         tool_prefix="",
-        tools=60,
+        tools=63,
     ),
 )
 

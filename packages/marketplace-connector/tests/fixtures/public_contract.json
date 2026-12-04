@@ -651,6 +651,147 @@
       "type": "object"
     }
   },
+  "compare_from_url": {
+    "output": {
+      "properties": {
+        "best_alternative": {},
+        "canonical_query": {},
+        "card_tool": {},
+        "cheaper_comparable_offers": {},
+        "comparison": {},
+        "extracted_identity": {},
+        "extracted_variants": {},
+        "resolved_source": {},
+        "savings_pct": {},
+        "savings_rub": {},
+        "source_currency": {},
+        "source_in_stock": {},
+        "source_price_kind": {},
+        "source_price_native": {},
+        "source_price_rub": {},
+        "source_title": {},
+        "source_url": {},
+        "stripped_spam_tokens": {},
+        "warnings": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "eur_rub_rate": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "in_stock_only": {
+          "default": false,
+          "type": "boolean"
+        },
+        "per_source_limit": {
+          "default": 10,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "sources": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "url": {
+          "maxLength": 2048,
+          "minLength": 10,
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    }
+  },
+  "compare_price_history": {
+    "output": {
+      "properties": {
+        "analysis": {},
+        "db_exists": {},
+        "enabled": {},
+        "observation_count": {},
+        "observations": {},
+        "product_id": {},
+        "source": {},
+        "variant_id": {},
+        "warnings": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "claimed_old_price_rub": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "current_price_rub": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "product_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        },
+        "variant_id": {
+          "default": "",
+          "maxLength": 120,
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "product_id"
+      ],
+      "type": "object"
+    }
+  },
   "compare_prices": {
     "output": {
       "properties": {
@@ -724,6 +865,42 @@
       },
       "required": [
         "query"
+      ],
+      "type": "object"
+    }
+  },
+  "compare_review_signals": {
+    "output": {
+      "properties": {
+        "date_bursts": {},
+        "dated_reviews": {},
+        "defect_topic_counts": {},
+        "defect_topics": {},
+        "duplicates": {},
+        "notes": {},
+        "rated_reviews": {},
+        "rating_skew": {},
+        "reviews_with_text": {},
+        "sample_size": {},
+        "short_five_star": {},
+        "unparsed_date_reviews": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "reviews": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "maxItems": 1000,
+          "type": "array"
+        }
+      },
+      "required": [
+        "reviews"
       ],
       "type": "object"
     }

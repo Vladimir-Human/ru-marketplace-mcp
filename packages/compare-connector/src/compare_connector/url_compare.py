@@ -35,7 +35,7 @@ from mcp_core import resilience as R
 from mcp_core.errors import BadRequestError
 from mcp_core.kit import url_on_hosts
 from mcp_core.logging import log_event
-from mcp_core.source_selection import canonical, selected
+from mcp_core.source_selection import SourceSelectionError, canonical, resolve_tokens, selected
 from mcp_core.sources import BY_NAME, COMPARE_SOURCES, SOURCES
 from pydantic import BaseModel, Field
 
@@ -527,7 +527,18 @@ def _resolve_target_sources(
     exclude_source_store: bool,
 ) -> list[str] | None:
     if sources is not None:
-        normalized = list(dict.fromkeys(canonical(name) for name in sources if name and name.strip()))
+        raw_tokens = [name.strip() for name in sources if name and name.strip()]
+        if any(token.startswith("@") for token in raw_tokens):
+            try:
+                resolved = resolve_tokens(raw_tokens)
+            except SourceSelectionError as exc:
+                raise BadRequestError(str(exc)) from exc
+            explicit = set(resolved.explicit)
+            normalized = [
+                name for name in resolved.ordered if name in explicit or (name in BY_NAME and BY_NAME[name].text_search)
+            ]
+        else:
+            normalized = list(dict.fromkeys(canonical(name) for name in raw_tokens))
         if exclude_source_store:
             normalized = [name for name in normalized if name != resolved_source]
         if not normalized:
