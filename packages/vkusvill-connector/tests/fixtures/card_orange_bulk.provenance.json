@@ -1,0 +1,24 @@
+{
+  "url": "https://vkusvill.ru/goods/syr-khrustyashchaya-motsarella-92177/",
+  "captured_at": "2026-12-03",
+  "method": "Real HTTPS GET (UTF-8) trimmed to JSON-LD and Product__col--content",
+  "ground_truth": {
+    "product_id": "92177",
+    "slug": "syr-khrustyashchaya-motsarella-92177",
+    "title": "Сыр \"Хрустящая Моцарелла\", 20 г",
+    "price_rub": 82.0,
+    "wholesale_price_rub": 72.0,
+    "wholesale_condition": "При покупке от 2 шт по 06.12",
+    "old_price_rub": null,
+    "price_unit": "шт",
+    "weight_text": "20 г",
+    "weight_g": 20.0,
+    "unit_price_rub": 4100.0,
+    "unit_price_unit": "кг",
+    "in_stock": true,
+    "rating": 4.7,
+    "review_count": 5941
+  },
+  "redaction_note": "Removed JSON-LD 'review' array (R-FIXTURE-PERSONAL-DATA), page chrome, scripts, and SVG paths",
+  "sha256": "38d80c37c918f43c8903218af5253ddfe0921be5faf6334e9b8e623df1ab7bd2"
+}

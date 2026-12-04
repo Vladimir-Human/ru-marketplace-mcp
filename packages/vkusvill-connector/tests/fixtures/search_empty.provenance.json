@@ -1,0 +1,12 @@
+{
+  "url": "https://vkusvill.ru/search/?q=zzzxxyy99887766qqq",
+  "captured_at": "2026-12-03",
+  "method": "Real HTTPS GET (UTF-8) trimmed to VV23_SearchPageEmptyBlock",
+  "ground_truth": {
+    "status": "empty",
+    "total_available": 0,
+    "items": 0
+  },
+  "redaction_note": "Removed page chrome/scripts/SVG paths; empty-search banner preserved verbatim",
+  "sha256": "5e9a501a339d2b07d9411ecd1b3dbe9b89af7c51e985bbf25a9757978638c539"
+}

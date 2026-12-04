@@ -1,0 +1,22 @@
+{
+  "url": "https://vkusvill.ru/goods/syr-la-paulina-goyya-40-tverdyy-vesovoy-115309/",
+  "captured_at": "2026-12-03",
+  "method": "Real HTTPS GET (UTF-8) trimmed to JSON-LD and Product__col--content",
+  "ground_truth": {
+    "product_id": "115309",
+    "slug": "syr-la-paulina-goyya-40-tverdyy-vesovoy-115309",
+    "title": "Сыр La Paulina Гойя 40% твердый весовой, ~100 г",
+    "price_rub": 340.9,
+    "price_unit": "шт",
+    "unit_price_rub": 3409.0,
+    "unit_price_unit": "кг",
+    "weight_text": "~100 г",
+    "weight_g": 100.0,
+    "is_weighted": true,
+    "in_stock": true,
+    "rating": 4.9,
+    "review_count": 397
+  },
+  "redaction_note": "Removed JSON-LD 'review' array (R-FIXTURE-PERSONAL-DATA), page chrome, scripts, and SVG paths",
+  "sha256": "f637226916e9aad1b5b31bbd9682ed92dee1000ac78c7e13318f840984607c26"
+}
