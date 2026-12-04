@@ -71,6 +71,7 @@ from mcp_core.errors import (
     raise_tool_error,
     raise_tool_error_from,
 )
+from mcp_core.http import parse_retry_after
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.pacing import host_cooldowns
@@ -206,8 +207,10 @@ async def _bootstrap_guest_token() -> str:
             raise AssertionError("unreachable") from exc  # pragma: no cover
 
     if response.status_code == 429:
-        host_cooldowns().record("www.chitai-gorod.ru", 60.0, reason="rate_limited", status_code=429)
-        raise_tool_error(RateLimitedError("chitaigorod", retry_after_s=60.0))
+        parsed_delay = parse_retry_after(response.headers.get("retry-after"))
+        delay = parsed_delay if (parsed_delay is not None and parsed_delay > 0) else 60.0
+        host_cooldowns().record("www.chitai-gorod.ru", delay, reason="rate_limited", status_code=429)
+        raise_tool_error(RateLimitedError("chitaigorod", retry_after_s=delay))
 
     raw_cookie = urllib.parse.unquote(response.cookies.get("access-token") or "").strip()
     if not raw_cookie:

@@ -61,10 +61,11 @@ from mcp_core.errors import (
     raise_tool_error,
     raise_tool_error_from,
 )
+from mcp_core.http import parse_retry_after
 from mcp_core.kit import bounded_attempt, polite_wait
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
-from mcp_core.pacing import Pacer
+from mcp_core.pacing import Pacer, host_cooldowns
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from pydantic import Field
@@ -101,10 +102,12 @@ _SORT_PARAMS: dict[str, str] = {
     "price_desc": "price_desc",
 }
 
+_API_HOST = "api.petrovich.ru"
+
 _INPAGE_FETCH_JS = """async ([apiUrl, maxBytes, sessionWaitMs]) => {
     const html = (document.documentElement ? document.documentElement.innerHTML : '').slice(0, 12000).toLowerCase();
     if (html.includes('/__qrator/') || html.includes('qauth.js')) {
-        return JSON.stringify({status: 401, body: '<script src="/__qrator/qauth.js"></script>'});
+        return JSON.stringify({status: 401, body: '<script src="/__qrator/qauth.js"></script>', retryAfter: null});
     }
     const deadline = Date.now() + sessionWaitMs;
     while (Date.now() < deadline) {
@@ -118,10 +121,11 @@ _INPAGE_FETCH_JS = """async ([apiUrl, maxBytes, sessionWaitMs]) => {
         headers: {'Accept': 'application/json, text/plain, */*'}
     });
     const text = await resp.text();
-    if (text.length > maxBytes) {
-        return JSON.stringify({status: 599, body: 'response body exceeded byte cap'});
+    const byteLen = new TextEncoder().encode(text).length;
+    if (byteLen > maxBytes) {
+        return JSON.stringify({status: 599, body: 'response body exceeded byte cap', retryAfter: null});
     }
-    return JSON.stringify({status: resp.status, body: text});
+    return JSON.stringify({status: resp.status, body: text, retryAfter: resp.headers.get('retry-after')});
 }"""
 
 mcp = FastMCP(
@@ -155,10 +159,17 @@ async def _polite_wait() -> None:
 async def _cdp_fetch_json(api_url: str, label: str, ctx: Context | None = None) -> tuple[int, str]:
     """Run one paced in-page JSON ``fetch()`` from a loaded ``moscow.petrovich.ru`` tab over CDP."""
     _ = ctx
+    active_cd = host_cooldowns().active(_API_HOST)
+    if active_cd is not None:
+        raise_tool_error(RateLimitedError("petrovich", retry_after_s=active_cd.remaining_s))
+
     # Lazy import keeps cold-start free of Playwright until a CDP call actually runs.
     from mcp_core.transport import chrome_cdp
 
     async with _cdp_lock:
+        active_cd = host_cooldowns().active(_API_HOST)
+        if active_cd is not None:
+            raise_tool_error(RateLimitedError("petrovich", retry_after_s=active_cd.remaining_s))
         await _polite_wait()
         log_event(f"{label}.cdp", url=api_url, level=logging.DEBUG, logger_name=__name__)
 
@@ -181,6 +192,7 @@ async def _cdp_fetch_json(api_url: str, label: str, ctx: Context | None = None) 
         except chrome_cdp.NavBlocked as exc:
             _pacer.record_refusal()
             if exc.status == 429:
+                host_cooldowns().record(_API_HOST, 60.0, reason="rate_limited", status_code=429)
                 raise_tool_error(RateLimitedError("petrovich", retry_after_s=60.0))
             if exc.status in (401, 403):
                 raise_tool_error(
@@ -223,6 +235,13 @@ async def _cdp_fetch_json(api_url: str, label: str, ctx: Context | None = None) 
         raise AssertionError("unreachable") from exc  # pragma: no cover
     status = int(envelope.get("status", 0))
     body = str(envelope.get("body", ""))
+    raw_retry_after = envelope.get("retryAfter")
+    if status == 429:
+        parsed_delay = parse_retry_after(raw_retry_after if isinstance(raw_retry_after, str) else None)
+        delay = parsed_delay if (parsed_delay is not None and parsed_delay > 0) else 60.0
+        _pacer.record_refusal()
+        host_cooldowns().record(_API_HOST, delay, reason="rate_limited", status_code=429)
+        raise_tool_error(RateLimitedError("petrovich", retry_after_s=delay))
     if status == 599:
         raise_tool_error(TransportDownError(f"{label}: {body}", provider="petrovich"))
     return status, body
@@ -232,6 +251,7 @@ def _classify_status_and_decode(status: int, text: str, label: str) -> Any:
     """Classify HTTP status + body into decoded JSON or a typed ToolError."""
     if status == 429:
         _pacer.record_refusal()
+        host_cooldowns().record(_API_HOST, 60.0, reason="rate_limited", status_code=429)
         raise_tool_error(RateLimitedError("petrovich", retry_after_s=60.0))
     if status == 404:
         raise_tool_error(NotFoundError(f"{label}: product not found on Petrovich (HTTP 404)", provider="petrovich"))
@@ -265,10 +285,13 @@ def _classify_status_and_decode(status: int, text: str, label: str) -> Any:
     if not text.strip():
         raise_tool_error(TransportDownError(f"{label}: empty response body", provider="petrovich", status_code=status))
     try:
-        return json.loads(text)
+        decoded = json.loads(text)
     except json.JSONDecodeError as exc:
         raise_tool_error(ParserDriftError(f"{label}: response was not valid JSON ({exc})", provider="petrovich"))
         raise AssertionError("unreachable") from exc  # pragma: no cover
+    _pacer.record_success()
+    host_cooldowns().clear(_API_HOST)
+    return decoded
 
 
 # END_BLOCK_CDP_TRANSPORT

@@ -69,8 +69,12 @@ readable prices). Do not call it over MCP.
   than written reviews). Do not claim to have read individual buyer reviews.
 - **Zero publication year means unspecified.** Upstream sends `yearPublishing: 0`
   on many editions; the connector normalizes this to `year_publishing: null`.
-- **Moscow default city.** `CHITAIGOROD_CITY_ID` defaults to `213` (Moscow);
-  offline store counts and regional availability reflect the configured city.
+- **Moscow default city and card scope.** `CHITAIGOROD_CITY_ID` defaults to
+  `213` (Moscow) and scopes `chitaigorod_search` via `customerCityId`.
+  Upstream's product card endpoint (`/web/api/v1/products/slug/{slug}`) ignores
+  city query parameters and always reports brick-and-mortar store counts and
+  reserve pricing (`offline_shop_count`, `offline_min_price_rub`) for the
+  anonymous session's default Moscow region.
 - **Zero matches is not an error.** An empty search returns `returned: 0`,
   `meta.healthy: true`, and `info:no_results`.
 

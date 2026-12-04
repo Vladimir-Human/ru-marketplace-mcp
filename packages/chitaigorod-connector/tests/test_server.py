@@ -67,7 +67,7 @@ def stub_get(
 # ----------------------------------------------------------- contract / wire --
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 def test_version_and_mcp_contract() -> None:
     pyproject = tomllib.loads((PACKAGE_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert pyproject["project"]["version"] == server.SERVER_VERSION == "2.12.0"
@@ -90,7 +90,7 @@ def test_version_and_mcp_contract() -> None:
 # --------------------------------------------------------------- search tool --
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 async def test_search_returns_parsed_books_and_caches_healthy(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[dict[str, Any]] = []
     stub_get(monkeypatch, 200, load_text("search_master_live.json"), captured=calls)
@@ -112,7 +112,7 @@ async def test_search_returns_parsed_books_and_caches_healthy(monkeypatch: pytes
     assert len(calls) == 1
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 async def test_search_empty_result_is_healthy_not_error(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_get(monkeypatch, 200, load_text("search_empty_live.json"))
     res = await server.chitaigorod_search(query="zzzzzxq9918273notexist")
@@ -122,7 +122,7 @@ async def test_search_empty_result_is_healthy_not_error(monkeypatch: pytest.Monk
     assert any("info:no_results" in w for w in res.meta.warnings)
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 async def test_search_validates_query_and_sort(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[dict[str, Any]] = []
     stub_get(monkeypatch, 200, load_text("search_master_live.json"), captured=calls)
@@ -140,7 +140,7 @@ async def test_search_validates_query_and_sort(monkeypatch: pytest.MonkeyPatch) 
 # ----------------------------------------------------------------- card tool --
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 async def test_card_accepts_numeric_id_and_url(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[dict[str, Any]] = []
     stub_get(monkeypatch, 200, load_text("card_master_live.json"), captured=calls)
@@ -184,7 +184,7 @@ async def test_card_out_of_stock_returns_none_price_and_healthy(monkeypatch: pyt
     assert any("info:out_of_stock" in w for w in res.meta.warnings)
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 async def test_card_404_raises_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_get(monkeypatch, 404, load_text("card_not_found_live.json"))
     with pytest.raises(ToolError) as exc:
@@ -195,7 +195,7 @@ async def test_card_404_raises_not_found(monkeypatch: pytest.MonkeyPatch) -> Non
 # ----------------------------------------- transport errors & token refresh --
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 async def test_timeout_maps_to_timeout_before_transport_down(monkeypatch: pytest.MonkeyPatch) -> None:
     async def raise_timeout(client: Any, url: str, **kwargs: Any) -> tuple[int, str]:
         raise httpx.ReadTimeout("timed out")
@@ -206,7 +206,7 @@ async def test_timeout_maps_to_timeout_before_transport_down(monkeypatch: pytest
     assert error_payload(exc.value)["error"] == "timeout"
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 @pytest.mark.parametrize(
     ("exc_factory", "expected_code"),
     [
@@ -226,7 +226,7 @@ async def test_transport_faults_classify_cleanly(
     assert error_payload(exc.value)["error"] == expected_code
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 async def test_401_refreshes_anonymous_guest_token_once(monkeypatch: pytest.MonkeyPatch) -> None:
     bootstraps = 0
     attempts = 0
@@ -253,7 +253,7 @@ async def test_401_refreshes_anonymous_guest_token_once(monkeypatch: pytest.Monk
     assert attempts == 2
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 async def test_429_and_waf_html_and_bad_json_classify_apart(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_get(monkeypatch, 429, "Too Many Requests")
     with pytest.raises(ToolError) as exc_429:
@@ -368,7 +368,7 @@ async def test_priceless_card_is_never_cached(monkeypatch: pytest.MonkeyPatch) -
     assert calls == 2
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 async def test_bootstrap_guest_token_reads_cookie_and_classifies_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     host_cooldowns().clear("www.chitai-gorod.ru")
 
@@ -400,7 +400,7 @@ async def test_bootstrap_guest_token_reads_cookie_and_classifies_errors(monkeypa
     assert error_payload(exc_mc.value)["error"] == "transport_down"
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 async def test_mcp_client_end_to_end_call(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_get(monkeypatch, 200, load_text("search_master_live.json"))
     async with Client(server.mcp) as client:
@@ -408,3 +408,35 @@ async def test_mcp_client_end_to_end_call(monkeypatch: pytest.MonkeyPatch) -> No
     assert res.structured_content is not None
     assert res.structured_content["returned"] == 5
     assert res.structured_content["items"][0]["price_rub"] == 319.0
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+async def test_bootstrap_guest_token_honors_retry_after_on_429(monkeypatch: pytest.MonkeyPatch) -> None:
+    host_cooldowns().clear("www.chitai-gorod.ru")
+
+    async def head_429(self: Any, url: str, **kwargs: Any) -> httpx.Response:
+        return httpx.Response(429, headers={"retry-after": "17"}, request=httpx.Request("HEAD", url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "head", head_429)
+    with pytest.raises(ToolError) as exc:
+        await server._bootstrap_guest_token()
+    payload = error_payload(exc.value)
+    assert payload["error"] == "rate_limited"
+    assert payload["retry_after_s"] == 17.0
+    cd = host_cooldowns().active("www.chitai-gorod.ru")
+    assert cd is not None
+    assert 10.0 <= cd.remaining_s <= 17.5
+    host_cooldowns().clear("www.chitai-gorod.ru")
+
+
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
+def test_card_city_scope_documented_honestly() -> None:
+    from chitaigorod_connector.settings import ChitaigorodSettings
+
+    city_desc = (ChitaigorodSettings.model_fields["city_id"].description or "").lower()
+    assert "search" in city_desc
+    assert "card" in city_desc or "moscow" in city_desc
+
+    shop_desc = (server.ChitaigorodCardResponse.model_fields["offline_shop_count"].description or "").lower()
+    assert "moscow" in shop_desc
+    assert "configured city" not in shop_desc

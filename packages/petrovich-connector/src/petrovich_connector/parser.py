@@ -227,7 +227,7 @@ def resolve_prices(raw: Mapping[str, Any], *, in_stock: bool | None) -> dict[str
     if _is_nonempty_unparsed(raw_prev, prev):
         warnings.append(f"price_unparseable: raw previous_price_retail {raw_prev!r} refused")
 
-    card_price = gold if (retail is not None and gold is not None and gold < retail) else None
+    card_price = gold if (gold is not None and (retail is None or gold < retail)) else None
     old_price = prev if (retail is not None and prev is not None and prev > retail) else None
     discount_percent: int | None = None
     if retail is not None and old_price is not None and old_price > retail:
@@ -240,7 +240,7 @@ def resolve_prices(raw: Mapping[str, Any], *, in_stock: bool | None) -> dict[str
         alt_obj = raw["price_alt"]
         alt_retail = R.coerce_price(alt_obj.get("retail"))
         alt_gold = R.coerce_price(alt_obj.get("gold"))
-        if alt_retail is not None and alt_gold is not None and alt_gold < alt_retail:
+        if alt_gold is not None and (alt_retail is None or alt_gold < alt_retail):
             alt_card = alt_gold
 
     return {

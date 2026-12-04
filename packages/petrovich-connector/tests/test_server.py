@@ -18,6 +18,7 @@ import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 from mcp_core.output_schema import registered_tools
+from mcp_core.pacing import host_cooldowns
 from mcp_core.sources import MARKETPLACE_PRICE_WORDING
 from mcp_core.transport import chrome_cdp
 from petrovich_connector import server
@@ -41,9 +42,13 @@ def error_payload(err: ToolError) -> dict[str, Any]:
 @pytest.fixture(autouse=True)
 def reset_state(monkeypatch: pytest.MonkeyPatch):
     server._cache.clear()
+    host_cooldowns().clear("api.petrovich.ru")
+    server._pacer.record_success()
     monkeypatch.setattr(server, "_min_gap", 0.0)
     yield
     server._cache.clear()
+    host_cooldowns().clear("api.petrovich.ru")
+    server._pacer.record_success()
 
 
 def stub_cdp(
@@ -64,7 +69,7 @@ def stub_cdp(
 # ----------------------------------------------------------- contract / wire --
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 def test_version_and_mcp_contract() -> None:
     pyproject = tomllib.loads((PACKAGE_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert pyproject["project"]["version"] == server.SERVER_VERSION == "2.12.0"
@@ -87,7 +92,7 @@ def test_version_and_mcp_contract() -> None:
 # --------------------------------------------------------------- search tool --
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 async def test_search_returns_parsed_products_and_caches_healthy(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
     stub_cdp(monkeypatch, 200, load_text("search_makita_live.json"), captured=calls)
@@ -129,7 +134,7 @@ async def test_search_preserves_club_and_alt_unit_prices_separately(monkeypatch:
     assert t.alt_unit_card_price_rub == 1040.0
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 async def test_search_empty_result_is_healthy_not_error(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_cdp(monkeypatch, 200, load_text("search_empty_live.json"))
     res = await server.petrovich_search(query="zzzzzxq9918273notexist")
@@ -139,7 +144,7 @@ async def test_search_empty_result_is_healthy_not_error(monkeypatch: pytest.Monk
     assert any("info:no_results" in w for w in res.meta.warnings)
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 async def test_search_validates_query_and_sort(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
     stub_cdp(monkeypatch, 200, load_text("search_makita_live.json"), captured=calls)
@@ -157,7 +162,7 @@ async def test_search_validates_query_and_sort(monkeypatch: pytest.MonkeyPatch) 
 # ----------------------------------------------------------------- card tool --
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 async def test_card_accepts_code_and_url(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
     stub_cdp(monkeypatch, 200, load_text("card_makita_live.json"), captured=calls)
@@ -187,7 +192,7 @@ async def test_card_rejects_foreign_and_fetch_only_hosts_before_transport(monkey
     assert calls == []
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 async def test_card_404_raises_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_cdp(monkeypatch, 404, load_text("card_not_found_live.json"))
     with pytest.raises(ToolError) as exc:
@@ -198,7 +203,7 @@ async def test_card_404_raises_not_found(monkeypatch: pytest.MonkeyPatch) -> Non
 # ------------------------------------------------ transport & block statuses --
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 async def test_status_classification_separates_429_406_qrator_and_drift(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_cdp(monkeypatch, 429, "Too Many Requests")
     with pytest.raises(ToolError) as exc_429:
@@ -316,7 +321,7 @@ async def test_priceless_card_is_never_cached(monkeypatch: pytest.MonkeyPatch) -
     assert calls == 2
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 async def test_cdp_fetch_json_enforces_hosts_and_maps_nav_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     seen_hosts: list[Any] = []
 
@@ -354,6 +359,8 @@ async def test_cdp_fetch_json_enforces_hosts_and_maps_nav_errors(monkeypatch: py
     with pytest.raises(ToolError) as exc_429:
         await server._cdp_fetch_json("https://api.petrovich.ru/catalog/v5/search-d?q=a", "petrovich_search")
     assert error_payload(exc_429.value)["error"] == "rate_limited"
+    assert host_cooldowns().active("api.petrovich.ru") is not None
+    host_cooldowns().clear("api.petrovich.ru")
 
     @asynccontextmanager
     async def nav_timeout(url: str, **kwargs: Any):
@@ -366,7 +373,7 @@ async def test_cdp_fetch_json_enforces_hosts_and_maps_nav_errors(monkeypatch: py
     assert error_payload(exc_to.value)["error"] == "timeout"
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 async def test_mcp_client_end_to_end_call(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_cdp(monkeypatch, 200, load_text("search_makita_live.json"))
     async with Client(server.mcp) as client:
@@ -374,3 +381,53 @@ async def test_mcp_client_end_to_end_call(monkeypatch: pytest.MonkeyPatch) -> No
     assert res.structured_content is not None
     assert res.structured_content["returned"] == 5
     assert res.structured_content["items"][0]["price_rub"] == 9590.0
+
+
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
+async def test_pacer_resets_consecutive_refusals_after_http_200(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_cdp(monkeypatch, 406, '{"state":{"code":10001,"title":"Session is not started"}}')
+    with pytest.raises(ToolError):
+        await server.petrovich_search("цемент")
+    assert server._pacer.consecutive_refusals >= 1
+
+    stub_cdp(monkeypatch, 200, load_text("search_makita_live.json"))
+    res = await server.petrovich_search("шуруповерт makita", limit=5)
+    assert res.meta.healthy is True
+    assert server._pacer.consecutive_refusals == 0
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+async def test_429_records_host_cooldown_and_fast_fails_before_opening_chrome(monkeypatch: pytest.MonkeyPatch) -> None:
+    open_calls = 0
+
+    class Fake429Page:
+        async def evaluate(self, js: str, arg: Any = None) -> str:
+            return json.dumps({"status": 429, "body": "Too Many Requests", "retryAfter": "23"})
+
+    @asynccontextmanager
+    async def spy_open_page(url: str, **kwargs: Any):
+        nonlocal open_calls
+        open_calls += 1
+        yield Fake429Page()
+
+    monkeypatch.setattr(chrome_cdp, "open_page", spy_open_page)
+
+    with pytest.raises(ToolError) as first_exc:
+        await server.petrovich_search("цемент")
+    first_payload = error_payload(first_exc.value)
+    assert first_payload["error"] == "rate_limited"
+    assert first_payload["retry_after_s"] == 23.0
+    assert open_calls == 1
+    assert host_cooldowns().active("api.petrovich.ru") is not None
+
+    # Second call MUST fast-fail from host_cooldowns() WITHOUT opening Chrome again.
+    with pytest.raises(ToolError) as second_exc:
+        await server.petrovich_search("цемент")
+    assert error_payload(second_exc.value)["error"] == "rate_limited"
+    assert open_calls == 1
+
+
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
+def test_inpage_fetch_js_caps_utf8_bytes_not_utf16_length() -> None:
+    assert "TextEncoder" in server._INPAGE_FETCH_JS
+    assert "text.length > maxBytes" not in server._INPAGE_FETCH_JS

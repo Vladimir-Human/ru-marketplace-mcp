@@ -74,7 +74,7 @@ def test_extract_product_slug_rejects_foreign_and_malformed_inputs(bad: str) -> 
 # ----------------------------------------------------------- search captures --
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 def test_parse_search_master_live_fixture() -> None:
     payload = load_json("search_master_live.json")
     parsed = parser.parse_search_payload(payload)
@@ -104,7 +104,7 @@ def test_parse_search_master_live_fixture() -> None:
     assert first["image"].startswith("https://content.img-gorod.ru/")
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 def test_parse_search_empty_live_fixture() -> None:
     payload = load_json("search_empty_live.json")
     parsed = parser.parse_search_payload(payload)
@@ -144,7 +144,7 @@ def test_parse_search_mixed_stock_blanks_stale_oos_prices() -> None:
     assert oos["discount_percent"] is None
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 def test_parse_search_price_asc_live_fixture() -> None:
     payload = load_json("search_price_asc_live.json")
     parsed = parser.parse_search_payload(payload)
@@ -156,7 +156,7 @@ def test_parse_search_price_asc_live_fixture() -> None:
 # ------------------------------------------------------------- card captures --
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 def test_parse_card_master_live_fixture() -> None:
     payload = load_json("card_master_live.json")
     parsed = parser.parse_card_payload(payload, expected_id="2926100")
@@ -212,7 +212,7 @@ def test_parse_card_out_of_stock_live_fixture_blanks_stale_price() -> None:
     assert parsed["offline_shop_count"] is None
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 def test_parse_card_offline_live_fixture() -> None:
     payload = load_json("card_offline_live.json")
     parsed = parser.parse_card_payload(payload, expected_id="2485570")
@@ -239,6 +239,19 @@ def test_bonus_price_kept_separate_never_replaces_price_rub() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+def test_bonus_only_price_preserved_without_promoting_to_price_rub() -> None:
+    price_rub, old_price, discount_pct, bonus_price, warnings = parser.resolve_prices(
+        {"price": 0, "bonusPrice": 250},
+        in_stock=True,
+    )
+    assert price_rub is None
+    assert old_price is None
+    assert discount_pct is None
+    assert bonus_price == 250.0
+    assert warnings == []
+
+
+@pytest.mark.req("R-NO-FABRICATION")
 @pytest.mark.parametrize("bad_price", [0, -100, False, True, None, "", "0 ₽", "бесплатно", float("nan")])
 def test_invalid_prices_never_become_zero(bad_price: Any) -> None:
     payload = copy.deepcopy(load_json("card_master_live.json"))
@@ -259,7 +272,7 @@ def test_unrated_book_returns_none_rating() -> None:
     assert parsed["vote_count"] == 0
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 def test_card_id_mismatch_and_drift_raise_value_error() -> None:
     payload = load_json("card_master_live.json")
     with pytest.raises(ValueError, match="mismatch"):
@@ -272,7 +285,7 @@ def test_card_id_mismatch_and_drift_raise_value_error() -> None:
         parser.parse_card_payload({"data": {"id": 2926100}}, expected_id="2926100")
 
 
-@pytest.mark.req("R-CHITAIGOROD-CONNECTOR")
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 def test_challenge_detector_identifies_ddos_guard_and_ignores_json() -> None:
     assert parser.looks_like_challenge("<html><title>DDoS-Guard</title>Checking your browser</html>") is True
     assert parser.looks_like_challenge('{"data": {}}') is False

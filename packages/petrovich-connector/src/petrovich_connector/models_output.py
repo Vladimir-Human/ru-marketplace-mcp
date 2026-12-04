@@ -68,8 +68,8 @@ class PetrovichProduct(BaseModel):
     card_price_rub: float | None = Field(
         default=None,
         description=(
-            "Conditional 'Карта Петрович' / Клуб Друзей club price (price.gold) when strictly below price_rub; "
-            "None when equal to regular price or absent."
+            "Conditional 'Карта Петрович' / Клуб Друзей club price (price.gold) when strictly below price_rub "
+            "or when regular price_rub is absent; never replaces price_rub."
         ),
     )
     old_price_rub: float | None = Field(
@@ -91,7 +91,10 @@ class PetrovichProduct(BaseModel):
     )
     alt_unit_card_price_rub: float | None = Field(
         default=None,
-        description="Conditional 'Карта Петрович' price per alt_unit (price_alt.gold) when strictly below alt_unit_price_rub.",
+        description=(
+            "Conditional 'Карта Петрович' price per alt_unit (price_alt.gold) when strictly below "
+            "alt_unit_price_rub or when alt_unit_price_rub is absent."
+        ),
     )
     in_stock: bool | None = Field(
         default=None,
@@ -153,8 +156,8 @@ class PetrovichCardResponse(BaseModel):
     card_price_rub: float | None = Field(
         default=None,
         description=(
-            "Conditional 'Карта Петрович' / Клуб Друзей club price (price.gold) when strictly below price_rub; "
-            "None when equal to regular price or absent."
+            "Conditional 'Карта Петрович' / Клуб Друзей club price (price.gold) when strictly below price_rub "
+            "or when regular price_rub is absent; never replaces price_rub."
         ),
     )
     old_price_rub: float | None = Field(
@@ -173,7 +176,10 @@ class PetrovichCardResponse(BaseModel):
     )
     alt_unit_card_price_rub: float | None = Field(
         default=None,
-        description="Conditional 'Карта Петрович' price per alt_unit (price_alt.gold) when strictly below alt_unit_price_rub.",
+        description=(
+            "Conditional 'Карта Петрович' price per alt_unit (price_alt.gold) when strictly below "
+            "alt_unit_price_rub or when alt_unit_price_rub is absent."
+        ),
     )
     in_stock: bool | None = Field(
         default=None,

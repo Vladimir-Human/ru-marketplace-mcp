@@ -63,7 +63,7 @@ def test_extract_product_id_rejects_foreign_and_malformed_inputs(bad: str) -> No
 # ----------------------------------------------------------- search captures --
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 def test_parse_search_makita_live_fixture() -> None:
     payload = load_json("search_makita_live.json")
     parsed = parser.parse_search_payload(payload)
@@ -132,7 +132,7 @@ def test_parse_search_separates_primary_pack_unit_and_alt_sqm_unit() -> None:
     assert tile["alt_unit_card_price_rub"] == 1040.0
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 def test_parse_search_empty_live_fixture_handles_null_products() -> None:
     payload = load_json("search_empty_live.json")
     parsed = parser.parse_search_payload(payload)
@@ -145,7 +145,7 @@ def test_parse_search_empty_live_fixture_handles_null_products() -> None:
 # ------------------------------------------------------------- card captures --
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 def test_parse_card_makita_live_fixture() -> None:
     payload = load_json("card_makita_live.json")
     parsed = parser.parse_card_payload(payload, requested_id="612668")
@@ -209,7 +209,7 @@ def test_unrated_product_returns_none_rating() -> None:
     assert parsed["review_count"] == 0
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 def test_card_id_mismatch_and_drift_raise_value_error() -> None:
     payload = load_json("card_makita_live.json")
     with pytest.raises(ValueError, match="mismatch"):
@@ -222,7 +222,23 @@ def test_card_id_mismatch_and_drift_raise_value_error() -> None:
         parser.parse_card_payload({"data": {"product": {"code": 612668}}}, requested_id="612668")
 
 
-@pytest.mark.req("R-PETROVICH-CONNECTOR")
+@pytest.mark.req("R-NO-FABRICATION")
+def test_club_only_price_preserved_without_promoting_to_price_rub() -> None:
+    prices = parser.resolve_prices(
+        {
+            "price": {"retail": None, "gold": 589},
+            "has_alt_unit": True,
+            "price_alt": {"retail": 0, "gold": 1040},
+        },
+        in_stock=True,
+    )
+    assert prices["price_rub"] is None
+    assert prices["card_price_rub"] == 589.0
+    assert prices["alt_unit_price_rub"] is None
+    assert prices["alt_unit_card_price_rub"] == 1040.0
+
+
+@pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 def test_challenge_detector_identifies_qrator_and_ignores_json() -> None:
     assert parser.looks_like_challenge('<script src="/__qrator/qauth.js"></script>') is True
     assert parser.looks_like_challenge('{"state":{"code":20001}}') is False

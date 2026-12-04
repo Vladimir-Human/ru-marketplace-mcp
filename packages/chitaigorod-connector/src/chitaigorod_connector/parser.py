@@ -273,7 +273,7 @@ def resolve_prices(
 
     bonus_price_rub = (
         bonus_candidate
-        if (price_rub is not None and bonus_candidate is not None and bonus_candidate < price_rub)
+        if (bonus_candidate is not None and (price_rub is None or bonus_candidate < price_rub))
         else None
     )
     return price_rub, old_price_rub, discount_percent, bonus_price_rub, warnings

@@ -173,7 +173,10 @@ class ChitaigorodCardResponse(BaseModel):
     )
     bonus_price_rub: float | None = Field(
         default=None,
-        description="Conditional bonus/promo reduced price when upstream sends a positive bonusPrice below price_rub; never replaces price_rub.",
+        description=(
+            "Conditional bonus/promo reduced price when upstream sends a positive bonusPrice below price_rub "
+            "or when regular price_rub is absent; never replaces price_rub."
+        ),
     )
     bonus_points: int | None = Field(
         default=None,
@@ -181,11 +184,17 @@ class ChitaigorodCardResponse(BaseModel):
     )
     offline_min_price_rub: float | None = Field(
         default=None,
-        description="Minimum brick-and-mortar retail store reserve price (reserve.minRetailPrice) when available in shops.",
+        description=(
+            "Minimum brick-and-mortar retail store reserve price (reserve.minRetailPrice) in the anonymous "
+            "session's default Moscow region (upstream card API ignores city query parameters)."
+        ),
     )
     offline_shop_count: int | None = Field(
         default=None,
-        description="Number of brick-and-mortar shops in the configured city with stock for reservation.",
+        description=(
+            "Number of brick-and-mortar shops with stock for reservation in the anonymous session's default "
+            "Moscow region (upstream card API ignores city query parameters)."
+        ),
     )
     availability_status: str = Field(
         default="",

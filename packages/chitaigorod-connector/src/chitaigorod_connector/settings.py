@@ -68,7 +68,10 @@ class ChitaigorodSettings(BaseSettings):
     city_id: int = Field(
         default=213,
         gt=0,
-        description="Upstream customerCityId (213 = Moscow by default).",
+        description=(
+            "Upstream customerCityId for chitaigorod_search (213 = Moscow by default). "
+            "Note: upstream's product card endpoint (/slug/{slug}) ignores city query params and reports Moscow defaults."
+        ),
     )
     proxy: SecretStr = Field(
         default=SecretStr(""),

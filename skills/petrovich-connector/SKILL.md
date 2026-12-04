@@ -43,8 +43,8 @@ readable prices). Do not call it over MCP.
 - **Regular retail vs «Карта Петрович» club price:** `price_rub` ALWAYS carries
   the regular single-unit retail price (`price.retail`) available to every
   buyer. Conditional club-card pricing (`price.gold`) stays separate in
-  `card_price_rub` (populated only when strictly below `price_rub`) and NEVER
-  replaces `price_rub`.
+  `card_price_rub` (populated when strictly below `price_rub` or when regular
+  `price_rub` is absent) and NEVER replaces `price_rub`.
 - **Primary sellable unit vs alternate unit:** Building materials such as tile
   or drywall sell by pack (`unit: "упак"`) or sheet (`unit: "л."`) while also
   quoting a per-square-meter reference (`alt_unit: "м2"`). `price_rub` always
