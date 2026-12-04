@@ -78,7 +78,7 @@ def measured_costs(audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
 @pytest.mark.req("R-LIVE-AUDIT.plans")
 @pytest.mark.parametrize(
-    ("phase", "run"), [(p, n) for p, count in (("A", 3), ("B", 3), ("C", 8)) for n in range(1, count + 1)]
+    ("phase", "run"), [(p, n) for p, count in (("A", 4), ("B", 3), ("C", 8)) for n in range(1, count + 1)]
 )
 def test_each_run_fits_measured_costs(
     audit: Any, measured_costs: dict[tuple[str, str], int], phase: str, run: int
@@ -99,9 +99,9 @@ def test_each_run_fits_measured_costs(
 @pytest.mark.req("R-LIVE-AUDIT.plans")
 def test_wb_uses_longest_cost_guarded_prefix(audit: Any, measured_costs: dict[tuple[str, str], int]) -> None:
     cases, ids = inputs(audit)
-    plans = [audit.plan_run(cases, ids, measured_costs, "A", n) for n in (1, 2, 3)]
+    plans = [audit.plan_run(cases, ids, measured_costs, "A", n) for n in range(1, audit.PHASE_A_RUNS + 1)]
     wb = [[call for call in plan if call["source"] == "wildberries"] for plan in plans[:2]]
-    assert not [call for call in plans[2] if call["source"] == "wildberries"]
+    assert all(not [call for call in plan if call["source"] == "wildberries"] for plan in plans[2:])
     spent = [sum(call["costs"]["wildberries"] for call in chunk) for chunk in wb]
     assert all(cost <= 7 for cost in spent)
     assert spent[0] + wb[1][0]["costs"]["wildberries"] > 7
@@ -117,7 +117,7 @@ def test_wb_uses_longest_cost_guarded_prefix(audit: Any, measured_costs: dict[tu
 
 @pytest.mark.req("R-LIVE-AUDIT.plans")
 @pytest.mark.parametrize("costly", [False, True])
-@pytest.mark.parametrize(("phase", "runs"), [("A", 3), ("B", 3), ("C", 8)])
+@pytest.mark.parametrize(("phase", "runs"), [("A", 4), ("B", 3), ("C", 8)])
 def test_all_run_plans_fit_and_never_repeat(audit: Any, costly: bool, phase: str, runs: int) -> None:
     cases, ids = inputs(audit)
     costs = {("ozon", "listing"): 3}
@@ -153,11 +153,15 @@ def test_phase_a_registry_coverage_and_wb_split(audit: Any, measured_costs: dict
     }
     from mcp_core.sources import BY_NAME
 
-    plans = [audit.plan_run(cases, ids, measured_costs, "A", n) for n in (1, 2, 3)]
+    plans = [audit.plan_run(cases, ids, measured_costs, "A", n) for n in range(1, audit.PHASE_A_RUNS + 1)]
     names = [call["tool"] for plan in plans for call in plan]
     assert len(expected) == len(names) == sum(BY_NAME[s].tools for s in cases["fixed_queries"])
     assert set(names) == expected
-    assert [sum(call["source"] == "wildberries" for call in plan) for plan in plans] == [3, 5, 0]
+    assert [sum(call["source"] == "wildberries" for call in plan) for plan in plans] == [
+        3,
+        5,
+        *([0] * (audit.PHASE_A_RUNS - 2)),
+    ]
     assert all(
         call["args"] == cases["fixed_queries"][call["source"]]["listing"]["kwargs"]
         for plan in plans
@@ -185,7 +189,7 @@ def test_card_args_use_native_types_and_paths(audit: Any) -> None:
 @pytest.mark.req("R-LIVE-AUDIT.plans")
 def test_invalid_runs_and_later_phase_a_refused(audit: Any) -> None:
     cases, ids = inputs(audit)
-    for phase, run, cycle in [("A", 4, 1), ("B", 0, 1), ("C", 9, 1), ("A", 1, 2), ("C", 1, 999)]:
+    for phase, run, cycle in [("A", audit.PHASE_A_RUNS + 1, 1), ("B", 0, 1), ("C", 9, 1), ("A", 1, 2), ("C", 1, 999)]:
         with pytest.raises(ValueError):
             audit.plan_run(cases, ids, {}, phase, run, cycle=cycle)
 
@@ -218,7 +222,13 @@ def test_compare_uses_text_search_sources_only(audit: Any) -> None:
     from mcp_core.sources import BY_NAME, COMPARE_SOURCES
 
     cases, ids = inputs(audit)
-    expected = {s for s in COMPARE_SOURCES if BY_NAME[s].text_search}
+    allowed_categories = set(cases.get("compare_categories") or ())
+    expected = {
+        s
+        for s in COMPARE_SOURCES
+        if BY_NAME[s].text_search
+        and (not allowed_categories or bool(allowed_categories.intersection(BY_NAME[s].categories)))
+    }
     for n in range(1, 9):
         for call in audit.plan_run(cases, ids, {}, "C", n):
             if call["kind"] == "compare":
@@ -654,7 +664,7 @@ async def test_phase_a_runs_keep_their_split_when_run_one_measures_other_costs(
 ) -> None:
     """History says WB search and card cost 3; the fake books 1. Run 2 must still take exactly the rest."""
     cases, _ = inputs(audit)
-    keys = await _run_phase_a(audit, tmp_path, monkeypatch, [1, 2, 3])
+    keys = await _run_phase_a(audit, tmp_path, monkeypatch, list(range(1, audit.PHASE_A_RUNS + 1)))
     inventory = ["A:" + spec["tool"] for tools in cases["phase_a_tools"].values() for spec in tools]
     assert sorted(keys) == sorted(inventory)
 

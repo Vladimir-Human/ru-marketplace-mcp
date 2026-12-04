@@ -44,7 +44,7 @@ IMAGES = {
 
 # START_BLOCK_IMAGE_TESTS
 def _fixture(source: str, name: str) -> Path:
-    return PACKAGES / f"{source}-connector" / "tests" / "fixtures" / name
+    return PACKAGES / f"{source.replace('_', '-')}-connector" / "tests" / "fixtures" / name
 
 
 def _ozon_tile() -> dict:
@@ -116,6 +116,54 @@ def _native_response(source: str):
         payload = json.loads(_fixture(package, "search_i5_14600k.json").read_text(encoding="utf-8"))
         items = native.parser.parse_search_payload(payload)["items"]
         return "nix_search", models.NixSearchResponse(items=items[:1])
+    if source == "vkusvill":
+        html = _fixture(package, "search_milk.html").read_text(encoding="utf-8")
+        items = native.parser.parse_search(html)["items"]
+        return "vkusvill_search", models.VkusvillSearchResponse(items=items[:1])
+    if source == "globus":
+        html = _fixture(package, "search_milk_live.html").read_text(encoding="utf-8")
+        items = native.parser.parse_search_html(html)[0]
+        return "globus_search", models.GlobusSearchResponse(items=items[:1])
+    if source == "magnit":
+        payload = json.loads(_fixture(package, "search_milk.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search(payload, store_code="992301")["items"]
+        return "magnit_search", models.MagnitSearchResponse(items=items[:1])
+    if source == "lenta":
+        payload = json.loads(_fixture(package, "search_milk.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search(payload)["items"]
+        return "lenta_search", models.LentaSearchResponse(items=items[:1])
+    if source == "auchan":
+        payload = json.loads(_fixture(package, "search_milk_live.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search_payload(payload)["items"]
+        return "auchan_search", models.AuchanSearchResponse(items=items[:1])
+    if source == "metro":
+        payload = json.loads(_fixture(package, "search_milk_live.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search_payload(payload)["items"]
+        return "metro_search", models.MetroSearchResponse(items=items[:1])
+    if source == "pyaterochka":
+        payload = json.loads(_fixture(package, "search_milk.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search_products(payload, limit=5)
+        return "pyaterochka_search", models.PyaterochkaSearchResponse(items=items[:1])
+    if source == "perekrestok":
+        payload = json.loads(_fixture(package, "search_coffee.json").read_text(encoding="utf-8"))
+        items, _ = native.parser.parse_search_feed(payload, limit=5)
+        return "perekrestok_search", models.PerekrestokSearchResponse(items=items[:1])
+    if source == "av":
+        payload = json.loads(_fixture(package, "search_milk.json").read_text(encoding="utf-8"))
+        resp, _ = native.parser.parse_search_payload(payload, query="молоко", page=1, sort="relevance", tier="cdp")
+        return "av_search", resp.model_copy(update={"items": resp.items[:1]})
+    if source == "dixy":
+        payload = json.loads(_fixture(package, "search_milk.json").read_text(encoding="utf-8"))
+        resp, _ = native.parser.parse_search_payload(payload, query="молоко", page=1, tier="cdp")
+        return "dixy_search", resp.model_copy(update={"items": resp.items[:1]})
+    if source == "lavka":
+        payload = json.loads(_fixture(package, "search_milk.json").read_text(encoding="utf-8"))
+        items, _, _ = native.parser.parse_search_response(payload, limit=5)
+        return "lavka_search", models.LavkaSearchResponse(items=items[:1])
+    if source == "yandex_eda":
+        payload = json.loads(_fixture(package, "search_milk.json").read_text(encoding="utf-8"))
+        items, *_ = native.parser.parse_fts_search_response(payload, limit=5)
+        return "yandex_eda_search", models.YandexEdaSearchResponse(items=items[:1])
     filename = "search_grid_live.html" if source in {"lamoda", "taobao"} else "search_grid.html"
     page_url = {
         "dns": "https://www.dns-shop.ru/search/?q=ноутбук",

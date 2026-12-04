@@ -10,7 +10,7 @@ DEPENDS: pytest; mcp_core.sources; mcp_core.source_selection.
 LINKS: M-SOURCES; M-SOURCE-SELECTION; R-SOURCE-CATEGORY-PRESETS.
 END_MODULE_CONTRACT
 START_MODULE_MAP
-  test_every_marketplace_declares_valid_categories: Verify categories on all 22 marketplace SourceSpecs.
+  test_every_marketplace_declares_valid_categories: Verify categories on every marketplace SourceSpec.
   test_category_presets_derive_from_registry_and_include_grocery: Verify derived preset map.
   test_marketplace_sources_expands_category_presets: Verify @hardware, @electronics,ozon, @grocery in env.
   test_unknown_preset_raises_listing_valid_presets: Verify loud failure with valid preset names.
@@ -41,7 +41,8 @@ def test_every_marketplace_declares_valid_categories() -> None:
     assert expected_categories <= set(sources.KNOWN_CATEGORIES)
 
     marketplaces = [spec for spec in sources.SOURCES if spec.kind == "marketplace"]
-    assert len(marketplaces) == 22
+    assert len(marketplaces) >= 34
+    assert len(marketplaces) == len(sources.SOURCE_CATEGORIES)
     for spec in marketplaces:
         assert isinstance(spec.categories, tuple)
         assert spec.categories, f"{spec.name} must declare at least one category"
@@ -76,6 +77,20 @@ def test_category_presets_derive_from_registry_and_include_grocery() -> None:
     assert set(presets["cross_border"]) == {"taobao", "aliexpress"}
     assert presets["aggregator"] == ("priceru",)
     assert isinstance(presets["grocery"], tuple)
+    assert {
+        "vkusvill",
+        "globus",
+        "magnit",
+        "lenta",
+        "auchan",
+        "metro",
+        "pyaterochka",
+        "perekrestok",
+        "av",
+        "dixy",
+        "lavka",
+        "yandex_eda",
+    } <= set(presets["grocery"])
 
 
 @pytest.mark.req("R-SOURCE-CATEGORY-PRESETS", "R-SOURCE-CATEGORY-PRESETS.selection")

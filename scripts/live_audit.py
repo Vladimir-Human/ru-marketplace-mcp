@@ -50,7 +50,7 @@ import live_matrix
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GUARD = (live_matrix.PLAN_LIMIT, live_matrix.SOURCE_LIMIT)
-PHASE_A_RUNS = 3
+PHASE_A_RUNS = 4
 
 # START_BLOCK_PURE_PLANS
 
@@ -60,7 +60,13 @@ def load_cases() -> dict[str, Any]:
     fixed = live_matrix.load_cases()
     if cases.get("fixed_queries") != fixed or set(cases.get("phase_a_tools", {})) != set(fixed):
         raise ValueError("invalid audit cases")
-    from mcp_core.sources import BY_NAME
+    from mcp_core.sources import BY_NAME, KNOWN_CATEGORIES
+
+    categories = cases.get("compare_categories")
+    if categories is not None and (
+        not isinstance(categories, list) or not categories or not set(categories) <= set(KNOWN_CATEGORIES)
+    ):
+        raise ValueError("invalid audit compare categories")
 
     for source in fixed:
         tools = cases["phase_a_tools"][source]
@@ -205,8 +211,16 @@ def _phase_c(
     queries = cases.get("compare_queries", {}).get(str(cycle))
     if not isinstance(queries, list) or len(queries) != 8:
         raise ValueError("missing eight compare queries for cycle")
-    # compare_prices searches only the text-search sources by default (Detsky Mir is card-only).
-    sources = [s for s in COMPARE_SOURCES if BY_NAME[s].text_search]
+    # compare_prices searches only text-search sources (Detsky Mir is card-only),
+    # scoped to the audit's configured compare_categories when set so each Phase C
+    # benchmark call stays within the 36-request guard as vertical stores expand.
+    allowed_categories = set(cases.get("compare_categories") or ())
+    sources = [
+        s
+        for s in COMPARE_SOURCES
+        if BY_NAME[s].text_search
+        and (not allowed_categories or bool(allowed_categories.intersection(BY_NAME[s].categories)))
+    ]
     query_costs = {
         _group(cases, s): costs.get((s, "listing"), live_matrix.SEED_COSTS.get((s, "listing"), 1)) for s in sources
     }

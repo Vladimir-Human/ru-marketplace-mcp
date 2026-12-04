@@ -355,8 +355,189 @@
       },
       "item_id_field": "product_id",
       "card_id_field": "product_id"
+    },
+    "vkusvill": {
+      "module": "vkusvill_connector.server",
+      "listing": {
+        "tool": "vkusvill_search",
+        "kwargs": {
+          "query": "молоко"
+        }
+      },
+      "card": {
+        "tool": "vkusvill_card",
+        "id_argument": "slug_or_url"
+      },
+      "item_id_field": "slug",
+      "card_id_field": "slug"
+    },
+    "globus": {
+      "module": "globus_connector.server",
+      "listing": {
+        "tool": "globus_search",
+        "kwargs": {
+          "query": "молоко"
+        }
+      },
+      "card": {
+        "tool": "globus_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "magnit": {
+      "module": "magnit_connector.server",
+      "listing": {
+        "tool": "magnit_search",
+        "kwargs": {
+          "query": "молоко"
+        }
+      },
+      "card": {
+        "tool": "magnit_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "lenta": {
+      "module": "lenta_connector.server",
+      "listing": {
+        "tool": "lenta_search",
+        "kwargs": {
+          "query": "молоко"
+        }
+      },
+      "card": {
+        "tool": "lenta_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "auchan": {
+      "module": "auchan_connector.server",
+      "listing": {
+        "tool": "auchan_search",
+        "kwargs": {
+          "query": "молоко"
+        }
+      },
+      "card": {
+        "tool": "auchan_card",
+        "id_argument": "slug_or_url"
+      },
+      "item_id_field": "code",
+      "card_id_field": "code"
+    },
+    "metro": {
+      "module": "metro_connector.server",
+      "listing": {
+        "tool": "metro_search",
+        "kwargs": {
+          "query": "молоко"
+        }
+      },
+      "card": {
+        "tool": "metro_card",
+        "id_argument": "item_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "pyaterochka": {
+      "module": "pyaterochka_connector.server",
+      "listing": {
+        "tool": "pyaterochka_search",
+        "kwargs": {
+          "query": "молоко"
+        }
+      },
+      "card": {
+        "tool": "pyaterochka_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "perekrestok": {
+      "module": "perekrestok_connector.server",
+      "listing": {
+        "tool": "perekrestok_search",
+        "kwargs": {
+          "query": "молоко"
+        }
+      },
+      "card": {
+        "tool": "perekrestok_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "av": {
+      "module": "av_connector.server",
+      "listing": {
+        "tool": "av_search",
+        "kwargs": {
+          "query": "молоко"
+        }
+      },
+      "card": {
+        "tool": "av_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "dixy": {
+      "module": "dixy_connector.server",
+      "listing": {
+        "tool": "dixy_search",
+        "kwargs": {
+          "query": "молоко"
+        }
+      },
+      "card": {
+        "tool": "dixy_card",
+        "id_argument": "product_slug_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "lavka": {
+      "module": "lavka_connector.server",
+      "listing": {
+        "tool": "lavka_search",
+        "kwargs": {
+          "query": "молоко"
+        }
+      },
+      "card": {
+        "tool": "lavka_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "yandex_eda": {
+      "module": "yandex_eda_connector.server",
+      "listing": {
+        "tool": "yandex_eda_search",
+        "kwargs": {
+          "query": "молоко"
+        }
+      },
+      "card": {
+        "tool": "yandex_eda_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
     }
   },
+  "compare_categories": ["general", "hardware", "electronics", "fashion", "classifieds", "cross_border", "aggregator"],
   "compare_queries": {
     "1": [
       "наушники sony wh-1000xm5",
@@ -402,7 +583,19 @@
     "youla": ["youla.ru"],
     "kns": ["kns.ru"],
     "nix": ["nix.ru"],
-    "onlinetrade": ["onlinetrade.ru"]
+    "onlinetrade": ["onlinetrade.ru"],
+    "vkusvill": ["vkusvill.ru"],
+    "globus": ["globus.ru"],
+    "magnit": ["magnit.ru"],
+    "lenta": ["lenta.com"],
+    "auchan": ["auchan.ru"],
+    "metro": ["metro-cc.ru"],
+    "pyaterochka": ["5ka.ru"],
+    "perekrestok": ["perekrestok.ru"],
+    "av": ["av.ru"],
+    "dixy": ["dixy.ru"],
+    "lavka": ["lavka.yandex.ru"],
+    "yandex_eda": ["eda.yandex.ru"]
   },
   "card_url_templates": {
     "dns": "https://www.dns-shop.ru/product/{id}/",
@@ -443,6 +636,18 @@
     "youla": [{"tool": "youla_search", "kind": "listing"}, {"tool": "youla_card", "kind": "card"}],
     "kns": [{"tool": "kns_search", "kind": "listing"}, {"tool": "kns_card", "kind": "card"}],
     "nix": [{"tool": "nix_search", "kind": "listing"}, {"tool": "nix_card", "kind": "card"}],
-    "onlinetrade": [{"tool": "onlinetrade_search", "kind": "listing"}, {"tool": "onlinetrade_card", "kind": "card"}]
+    "onlinetrade": [{"tool": "onlinetrade_search", "kind": "listing"}, {"tool": "onlinetrade_card", "kind": "card"}],
+    "vkusvill": [{"tool": "vkusvill_search", "kind": "listing"}, {"tool": "vkusvill_card", "kind": "card"}],
+    "globus": [{"tool": "globus_search", "kind": "listing"}, {"tool": "globus_card", "kind": "card"}],
+    "magnit": [{"tool": "magnit_search", "kind": "listing"}, {"tool": "magnit_card", "kind": "card"}],
+    "lenta": [{"tool": "lenta_search", "kind": "listing"}, {"tool": "lenta_card", "kind": "card"}],
+    "auchan": [{"tool": "auchan_search", "kind": "listing"}, {"tool": "auchan_card", "kind": "card"}],
+    "metro": [{"tool": "metro_search", "kind": "listing"}, {"tool": "metro_card", "kind": "card"}],
+    "pyaterochka": [{"tool": "pyaterochka_search", "kind": "listing"}, {"tool": "pyaterochka_card", "kind": "card"}],
+    "perekrestok": [{"tool": "perekrestok_search", "kind": "listing"}, {"tool": "perekrestok_card", "kind": "card"}],
+    "av": [{"tool": "av_search", "kind": "listing"}, {"tool": "av_card", "kind": "card"}],
+    "dixy": [{"tool": "dixy_search", "kind": "listing"}, {"tool": "dixy_card", "kind": "card"}],
+    "lavka": [{"tool": "lavka_search", "kind": "listing"}, {"tool": "lavka_card", "kind": "card"}],
+    "yandex_eda": [{"tool": "yandex_eda_search", "kind": "listing"}, {"tool": "yandex_eda_card", "kind": "card"}]
   }
 }

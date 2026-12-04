@@ -97,6 +97,18 @@ NATIVE_ID_FIELDS = {
     "kns": "slug",
     "nix": "good_id",
     "onlinetrade": "product_id",
+    "vkusvill": "slug",
+    "globus": "product_id",
+    "magnit": "product_id",
+    "lenta": "product_id",
+    "auchan": "code",
+    "metro": "product_id",
+    "pyaterochka": "product_id",
+    "perekrestok": "product_id",
+    "av": "product_id",
+    "dixy": "product_id",
+    "lavka": "product_id",
+    "yandex_eda": "product_id",
 }
 LEAK = "PRIVATE_SENTINEL_Мария"
 PRIVATE_URL = "https://private.invalid/PRIVATE_SENTINEL_Мария"

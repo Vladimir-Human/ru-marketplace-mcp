@@ -81,6 +81,8 @@ LOCK_STALE_S = 60.0
 GROUPS: dict[str, tuple[str, ...]] = {
     "wildberries": ("wb.ru", "wildberries.ru", "wbbasket.ru", "wbcontent.net", "wbstatic.net"),
     "ozon": ("ozon.ru", "ozone.ru", "ozon.com"),
+    "lavka": ("lavka.yandex.ru",),
+    "yandex_eda": ("eda.yandex.ru",),
     "yandex": ("yandex.ru", "ya.ru", "yandex.net"),
     "detmir": ("detmir.ru",),
     "avito": ("avito.ru", "avito.st"),
@@ -101,6 +103,16 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "kns": ("kns.ru",),
     "nix": ("nix.ru",),
     "onlinetrade": ("onlinetrade.ru",),
+    "vkusvill": ("vkusvill.ru",),
+    "globus": ("globus.ru",),
+    "magnit": ("magnit.ru",),
+    "lenta": ("lenta.com",),
+    "auchan": ("auchan.ru",),
+    "metro": ("metro-cc.ru",),
+    "pyaterochka": ("5ka.ru",),
+    "perekrestok": ("perekrestok.ru",),
+    "av": ("av.ru",),
+    "dixy": ("dixy.ru",),
 }
 
 _MISSING = object()
