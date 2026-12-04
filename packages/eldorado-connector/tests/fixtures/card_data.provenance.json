@@ -1,0 +1,22 @@
+{
+  "sha256": "0078d6636c3df8f9cd5be426d61c09a28c6de1c69972829b7a0b3cd2f7736f53",
+  "url": "https://www.eldorado.ru/products/400451018.data",
+  "captured_at": "2026-12-03T19:17:00+00:00",
+  "method": "Plain anonymous HTTPS GET (httpx) to React Router single-fetch .data endpoint; reviewer author_name/authorName scrubbed to Покупатель and seller street address cleared under R-FIXTURE-PERSONAL-DATA",
+  "ground_truth": {
+    "product_id": "400451018",
+    "title": "Пылесос ручной Dyson V15 Detect Gold Absolute",
+    "brand": "Dyson",
+    "seller": "Электро Галактика",
+    "price_rub": 104086.0,
+    "old_price_rub": 147777.0,
+    "discount_percent": 30,
+    "bonus_rubles": 5204,
+    "is_available": true,
+    "stock_quantity": 1,
+    "rating": 4.4,
+    "review_count": 5,
+    "reviews_in_payload": 5,
+    "traps": "mpoints (5204) is M.Club bonus rubles and must stay separate from customer_price (104086); reviewer names must never be exposed in EldoradoReview outputs."
+  }
+}

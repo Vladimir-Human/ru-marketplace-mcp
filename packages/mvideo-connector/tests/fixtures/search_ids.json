@@ -1,0 +1,2345 @@
+{
+  "success": true,
+  "messages": [],
+  "body": {
+    "total": 33062,
+    "type": "plain",
+    "products": [
+      "400839571",
+      "402165412",
+      "401169208"
+    ],
+    "filters": [
+      {
+        "name": "Бренд",
+        "selected": false,
+        "translitName": "brand",
+        "type": "vendor",
+        "codes": [
+          -2
+        ],
+        "criterias": [
+          {
+            "name": "-",
+            "value": "-",
+            "count": 12077,
+            "translitName": "vendor",
+            "translitValue": "-",
+            "selected": false
+          },
+          {
+            "name": "0005",
+            "value": "0005",
+            "count": 1,
+            "translitName": "vendor",
+            "translitValue": "",
+            "selected": false
+          }
+        ]
+      }
+    ],
+    "categories": [
+      {
+        "id": "24",
+        "count": 21499,
+        "name": "Компьютерные аксессуары",
+        "children": [
+          {
+            "id": "27473",
+            "count": 16387,
+            "name": "Кабели и разветвители для ноутбуков",
+            "children": [
+              {
+                "id": "821",
+                "count": 8006,
+                "name": "Кабели для компьютера",
+                "children": [],
+                "translitName": "kabeli-dlya-komputera"
+              },
+              {
+                "id": "33069",
+                "count": 7807,
+                "name": "Сетевые кабели питания",
+                "children": [],
+                "translitName": "setevye-kabeli-pitaniya"
+              },
+              {
+                "id": "58252",
+                "count": 333,
+                "name": "Адаптеры-переходники для компьютера",
+                "children": [],
+                "translitName": "adaptery-perehodniki-dlya-komputera"
+              },
+              {
+                "id": "33070",
+                "count": 189,
+                "name": "Кабели LAN (RJ-45)",
+                "children": [],
+                "translitName": "kabeli-lan-rj-45"
+              },
+              {
+                "id": "59858",
+                "count": 27,
+                "name": "Переходники для компьютерных кабелей",
+                "children": [],
+                "translitName": "perehodniki-dlya-komputernyh-kabelei"
+              },
+              {
+                "id": "33808",
+                "count": 13,
+                "name": "KVM и USB переключатели",
+                "children": [],
+                "translitName": "kvm-i-usb-perekluchateli"
+              },
+              {
+                "id": "33072",
+                "count": 6,
+                "name": "USB B / LPT (для принтера)",
+                "children": [],
+                "translitName": "usb-b---lpt-dlya-printera"
+              },
+              {
+                "id": "59902",
+                "count": 4,
+                "name": "Розетки для интернета",
+                "children": [],
+                "translitName": "rozetki-dlya-interneta"
+              },
+              {
+                "id": "33076",
+                "count": 2,
+                "name": "Micro USB-B / USB (для внешних дисков)",
+                "children": [],
+                "translitName": "micro-usb-b---usb-dlya-vneshnih-diskov"
+              }
+            ],
+            "translitName": "kabeli-i-razvetviteli-dlya-noutbukov"
+          },
+          {
+            "id": "183",
+            "count": 2396,
+            "name": "Мыши",
+            "children": [
+              {
+                "id": "453",
+                "count": 2396,
+                "name": "Мыши",
+                "children": [],
+                "translitName": "myshi"
+              }
+            ],
+            "translitName": "myshi"
+          },
+          {
+            "id": "217",
+            "count": 1452,
+            "name": "Клавиатуры и комплекты",
+            "children": [
+              {
+                "id": "1114",
+                "count": 1384,
+                "name": "Клавиатуры",
+                "children": [],
+                "translitName": "klaviatury"
+              },
+              {
+                "id": "58669",
+                "count": 32,
+                "name": "Накладки на клавиатуры для ноутбуков",
+                "children": [],
+                "translitName": ""
+              },
+              {
+                "id": "3427",
+                "count": 29,
+                "name": "Игровые комплекты",
+                "children": [],
+                "translitName": "igrovye-komplekty"
+              },
+              {
+                "id": "757",
+                "count": 7,
+                "name": "Комплекты (клавиатура и мышь)",
+                "children": [],
+                "translitName": "komplekty-klaviatura-i-mysh"
+              }
+            ],
+            "translitName": "klaviatury-i-komplekty"
+          },
+          {
+            "id": "216",
+            "count": 544,
+            "name": "Сумки для ноутбуков",
+            "children": [
+              {
+                "id": "971",
+                "count": 529,
+                "name": "Кейсы для ноутбуков",
+                "children": [],
+                "translitName": "keisy-dlya-noutbukov"
+              },
+              {
+                "id": "56268",
+                "count": 10,
+                "name": "Защитные чехлы для компьютера",
+                "children": [],
+                "translitName": "zashhitnye-chehly-dlya-komputera"
+              },
+              {
+                "id": "998",
+                "count": 4,
+                "name": "Папки для ноутбуков",
+                "children": [],
+                "translitName": "papki-dlya-noutbukov"
+              },
+              {
+                "id": "6027",
+                "count": 1,
+                "name": "Наклейки для MacBook",
+                "children": [],
+                "translitName": "nakleiki-dlya-macbook"
+              }
+            ],
+            "translitName": "sumki-dlya-noutbukov"
+          },
+          {
+            "id": "2591",
+            "count": 330,
+            "name": "Сетевые адаптеры для ноутбуков",
+            "children": [
+              {
+                "id": "1000",
+                "count": 328,
+                "name": "Сетевые адаптеры для ноутбуков",
+                "children": [],
+                "translitName": "setevye-adaptery-dlya-noutbukov"
+              },
+              {
+                "id": "1621",
+                "count": 1,
+                "name": "Сетевой адаптер для MacBook",
+                "children": [],
+                "translitName": "setevoi-adapter-dlya-macbook"
+              },
+              {
+                "id": "56863",
+                "count": 1,
+                "name": "Адаптеры-переходники для ноутбуков",
+                "children": [],
+                "translitName": "adaptery-perehodniki-dlya-noutbukov"
+              }
+            ],
+            "translitName": "setevye-adaptery-dlya-noutbukov"
+          },
+          {
+            "id": "184",
+            "count": 197,
+            "name": "Внешние жёсткие диски и SSD",
+            "children": [
+              {
+                "id": "499",
+                "count": 155,
+                "name": "Внешние жёсткие диски 2.5\"",
+                "children": [],
+                "translitName": "vneshnie-zhestkie-diski-25"
+              },
+              {
+                "id": "1328",
+                "count": 41,
+                "name": "Внешние жёсткие диски и SSD",
+                "children": [],
+                "translitName": "vneshnie-zhestkie-diski-i-ssd"
+              },
+              {
+                "id": "57188",
+                "count": 1,
+                "name": "Радиаторы для SSD",
+                "children": [],
+                "translitName": "radiatory-dlya-ssd"
+              }
+            ],
+            "translitName": "vneshnie-zhestkie-diski-i-ssd"
+          },
+          {
+            "id": "218",
+            "count": 126,
+            "name": "Подставки для ноутбуков и компьютеров",
+            "children": [
+              {
+                "id": "972",
+                "count": 111,
+                "name": "Подставки и столики для ноутбуков",
+                "children": [],
+                "translitName": "podstavki-i-stoliki-dlya-noutbukov"
+              },
+              {
+                "id": "26514",
+                "count": 15,
+                "name": "Подставки под системные блоки",
+                "children": [],
+                "translitName": "podstavki-pod-sistemnye-bloki"
+              }
+            ],
+            "translitName": "podstavki-dlya-noutbukov-i-komputerov"
+          },
+          {
+            "id": "220",
+            "count": 35,
+            "name": "Прочие компьютерные аксессуары",
+            "children": [
+              {
+                "id": "57282",
+                "count": 16,
+                "name": "Защитные стекла для ноутбуков",
+                "children": [],
+                "translitName": "zashhitnye-stekla-dlya-noutbukov"
+              },
+              {
+                "id": "1659",
+                "count": 9,
+                "name": "Чистящие средства для цифровой техники",
+                "children": [],
+                "translitName": "chistyashhie-sredstva-dlya-cifrovoi-tehniki"
+              },
+              {
+                "id": "27477",
+                "count": 5,
+                "name": "Прочие аксессуары для ноутбуков",
+                "children": [],
+                "translitName": "prochie-aksessuary-dlya-noutbukov"
+              },
+              {
+                "id": "57525",
+                "count": 2,
+                "name": "Защитные пленки для ноутбуков",
+                "children": [],
+                "translitName": "zashhitnye-plenki-dlya-noutbukov"
+              },
+              {
+                "id": "30779",
+                "count": 1,
+                "name": "Аксессуары для мониторов",
+                "children": [],
+                "translitName": "aksessuary-dlya-monitorov"
+              },
+              {
+                "id": "56384",
+                "count": 1,
+                "name": "Сетевые кабели для монитора",
+                "children": [],
+                "translitName": "setevye-kabeli-dlya-monitora"
+              },
+              {
+                "id": "62032",
+                "count": 1,
+                "name": "Подсветка для ноутбука",
+                "children": [],
+                "translitName": "podsvetka-dlya-noutbuka"
+              }
+            ],
+            "translitName": "prochie-komputernye-aksessuary"
+          },
+          {
+            "id": "6927",
+            "count": 22,
+            "name": "Аккумуляторы для ноутбуков",
+            "children": [
+              {
+                "id": "24099",
+                "count": 22,
+                "name": "Аккумуляторы для ноутбуков",
+                "children": [],
+                "translitName": "akkumulyatory-dlya-noutbukov"
+              }
+            ],
+            "translitName": "akkumulyatory-dlya-noutbukov"
+          },
+          {
+            "id": "219",
+            "count": 3,
+            "name": "Компьютерные наушники",
+            "children": [
+              {
+                "id": "1115",
+                "count": 3,
+                "name": "Наушники игровые",
+                "children": [],
+                "translitName": "naushniki-igrovye"
+              }
+            ],
+            "translitName": "komputernye-naushniki"
+          },
+          {
+            "id": "208",
+            "count": 2,
+            "name": "Веб-камеры",
+            "children": [
+              {
+                "id": "973",
+                "count": 2,
+                "name": "Веб-камеры",
+                "children": [],
+                "translitName": "veb-kamery"
+              }
+            ],
+            "translitName": "veb-kamery"
+          },
+          {
+            "id": "354",
+            "count": 2,
+            "name": "Очки для компьютера",
+            "children": [
+              {
+                "id": "780",
+                "count": 2,
+                "name": "Компьютерные очки",
+                "children": [],
+                "translitName": "komputernye-ochki"
+              }
+            ],
+            "translitName": "ochki-dlya-komputera"
+          },
+          {
+            "id": "182",
+            "count": 1,
+            "name": "Колонки компьютерные",
+            "children": [
+              {
+                "id": "456",
+                "count": 1,
+                "name": "Колонки компьютерные",
+                "children": [],
+                "translitName": "kolonki-komputernye"
+              }
+            ],
+            "translitName": "kolonki-komputernye"
+          },
+          {
+            "id": "186",
+            "count": 1,
+            "name": "Роутеры и сетевое оборудование",
+            "children": [
+              {
+                "id": "509",
+                "count": 1,
+                "name": "Приемники Wi-Fi",
+                "children": [],
+                "translitName": "priemniki-wi-fi"
+              }
+            ],
+            "translitName": "routery-i-setevoe-oborudovanie"
+          },
+          {
+            "id": "57420",
+            "count": 1,
+            "name": "Док-станции",
+            "children": [
+              {
+                "id": "32864",
+                "count": 1,
+                "name": "Док-станции",
+                "children": [],
+                "translitName": "dok-stancii"
+              }
+            ],
+            "translitName": "dok-stancii"
+          }
+        ],
+        "translitName": "komputernye-aksessuary"
+      },
+      {
+        "id": "8",
+        "count": 5539,
+        "name": "Ноутбуки, планшеты, компьютеры",
+        "children": [
+          {
+            "id": "118",
+            "count": 4775,
+            "name": "Ноутбуки",
+            "children": [
+              {
+                "id": "987",
+                "count": 4775,
+                "name": "Ноутбуки",
+                "children": [],
+                "translitName": "noutbuki"
+              }
+            ],
+            "translitName": "noutbuki"
+          },
+          {
+            "id": "195",
+            "count": 764,
+            "name": "Планшеты",
+            "children": [
+              {
+                "id": "930",
+                "count": 764,
+                "name": "Планшеты",
+                "children": [],
+                "translitName": "planshety"
+              }
+            ],
+            "translitName": "planshety"
+          }
+        ],
+        "translitName": "noutbuki-planshety-komputery"
+      },
+      {
+        "id": "25",
+        "count": 3273,
+        "name": "Портативное аудио",
+        "children": [
+          {
+            "id": "202",
+            "count": 3273,
+            "name": "Портативная акустика",
+            "children": [
+              {
+                "id": "1232",
+                "count": 2690,
+                "name": "Беспроводная акустика",
+                "children": [],
+                "translitName": "besprovodnaya-akustika"
+              },
+              {
+                "id": "7487",
+                "count": 513,
+                "name": "Умные колонки",
+                "children": [],
+                "translitName": "umnye-kolonki"
+              },
+              {
+                "id": "56639",
+                "count": 33,
+                "name": "Магнитолы",
+                "children": [],
+                "translitName": "magnitoly"
+              },
+              {
+                "id": "57533",
+                "count": 25,
+                "name": "Чехлы для портативной акустики",
+                "children": [],
+                "translitName": "chehly-dlya-portativnoi-akustiki"
+              },
+              {
+                "id": "3048",
+                "count": 6,
+                "name": "Держатели для умных колонок",
+                "children": [],
+                "translitName": "derzhateli-dlya-umnyh-kolonok"
+              },
+              {
+                "id": "58128",
+                "count": 4,
+                "name": "Аккумуляторы для портативной акустики",
+                "children": [],
+                "translitName": "akkumulyatory-dlya-portativnoi-akustiki"
+              },
+              {
+                "id": "34784",
+                "count": 2,
+                "name": "Запчасти для портативной акустики",
+                "children": [],
+                "translitName": "zapchasti-dlya-portativnoi-akustiki"
+              }
+            ],
+            "translitName": "portativnaya-akustika"
+          }
+        ],
+        "translitName": "portativnoe-audio"
+      },
+      {
+        "id": "55394",
+        "count": 1245,
+        "name": "Аксессуары",
+        "children": [
+          {
+            "id": "55522",
+            "count": 1244,
+            "name": "Сумки, портфели, рюкзаки и чемоданы",
+            "children": [
+              {
+                "id": "9328",
+                "count": 1216,
+                "name": "Городские рюкзаки",
+                "children": [],
+                "translitName": "gorodskie-rukzaki"
+              },
+              {
+                "id": "34082",
+                "count": 17,
+                "name": "Сумки",
+                "children": [],
+                "translitName": "sumki"
+              },
+              {
+                "id": "61315",
+                "count": 8,
+                "name": "Портфели",
+                "children": [],
+                "translitName": "portfeli"
+              },
+              {
+                "id": "25184",
+                "count": 1,
+                "name": "Чемоданы",
+                "children": [],
+                "translitName": "chemodany"
+              },
+              {
+                "id": "34407",
+                "count": 1,
+                "name": "Дорожные и спортивные сумки",
+                "children": [],
+                "translitName": "dorozhnye-i-sportivnye-sumki"
+              },
+              {
+                "id": "62454",
+                "count": 1,
+                "name": "Ремни для чемоданов",
+                "children": [],
+                "translitName": "remni-dlya-chemodanov"
+              }
+            ],
+            "translitName": "sumki-portfeli-rukzaki-i-chemodany"
+          },
+          {
+            "id": "58277",
+            "count": 1,
+            "name": "Бижутерия",
+            "children": [
+              {
+                "id": "61870",
+                "count": 1,
+                "name": "Броши",
+                "children": [],
+                "translitName": "broshi"
+              }
+            ],
+            "translitName": "bizhuteriya"
+          }
+        ],
+        "translitName": "aksessuary"
+      },
+      {
+        "id": "58",
+        "count": 833,
+        "name": "Аксессуары для телефонов",
+        "children": [
+          {
+            "id": "1944",
+            "count": 376,
+            "name": "Внешние аккумуляторы для телефонов",
+            "children": [
+              {
+                "id": "1228",
+                "count": 371,
+                "name": "Внешние аккумуляторы",
+                "children": [],
+                "translitName": "vneshnie-akkumulyatory"
+              },
+              {
+                "id": "65437",
+                "count": 5,
+                "name": "Чехлы для внешних аккумуляторов",
+                "children": [],
+                "translitName": ""
+              }
+            ],
+            "translitName": "vneshnie-akkumulyatory-dlya-telefonov"
+          },
+          {
+            "id": "2587",
+            "count": 370,
+            "name": "Зарядные устройства",
+            "children": [
+              {
+                "id": "1008",
+                "count": 225,
+                "name": "Зарядные сетевые устройства",
+                "children": [],
+                "translitName": "zaryadnye-setevye-ustroistva"
+              },
+              {
+                "id": "55852",
+                "count": 143,
+                "name": "Зарядные устройства для радиотехники",
+                "children": [],
+                "translitName": "zaryadnye-ustroistva-dlya-radiotehniki"
+              },
+              {
+                "id": "5527",
+                "count": 1,
+                "name": "Автомобильные зарядные устройства",
+                "children": [],
+                "translitName": "avtomobilnye-zaryadnye-ustroistva"
+              },
+              {
+                "id": "7327",
+                "count": 1,
+                "name": "Беспроводные зарядные устройства",
+                "children": [],
+                "translitName": "besprovodnye-zaryadnye-ustroistva"
+              }
+            ],
+            "translitName": "zaryadnye-ustroistva"
+          },
+          {
+            "id": "2590",
+            "count": 49,
+            "name": "Карты памяти",
+            "children": [
+              {
+                "id": "1073",
+                "count": 49,
+                "name": "MicroSDHC / MicroSDXC",
+                "children": [],
+                "translitName": "microsdhc---microsdxc"
+              }
+            ],
+            "translitName": "karty-pamyati"
+          },
+          {
+            "id": "344",
+            "count": 35,
+            "name": "Кабели и переходники для смартфонов",
+            "children": [
+              {
+                "id": "57274",
+                "count": 35,
+                "name": "Кабели для смартфонов, телефонов",
+                "children": [],
+                "translitName": "kabeli-dlya-smartfonov-telefonov"
+              }
+            ],
+            "translitName": "kabeli-i-perehodniki-dlya-smartfonov"
+          },
+          {
+            "id": "343",
+            "count": 1,
+            "name": "Гарнитуры для телефонов",
+            "children": [
+              {
+                "id": "974",
+                "count": 1,
+                "name": "Bluetooth гарнитуры",
+                "children": [],
+                "translitName": "bluetooth-garnitury"
+              }
+            ],
+            "translitName": "garnitury-dlya-telefonov"
+          },
+          {
+            "id": "348",
+            "count": 1,
+            "name": "Прочие аксессуары для телефонов",
+            "children": [
+              {
+                "id": "55533",
+                "count": 1,
+                "name": "Кулеры для смартфонов",
+                "children": [],
+                "translitName": "kulery-dlya-smartfonov"
+              }
+            ],
+            "translitName": "prochie-aksessuary-dlya-telefonov"
+          },
+          {
+            "id": "7467",
+            "count": 1,
+            "name": "Подставки и держатели для смартфонов",
+            "children": [
+              {
+                "id": "7469",
+                "count": 1,
+                "name": "Подставки для телефонов",
+                "children": [],
+                "translitName": "podstavki-dlya-telefonov"
+              }
+            ],
+            "translitName": ""
+          }
+        ],
+        "translitName": "aksessuary-dlya-telefonov"
+      },
+      {
+        "id": "5427",
+        "count": 108,
+        "name": "Компьютерные комплектующие",
+        "children": [
+          {
+            "id": "5433",
+            "count": 100,
+            "name": "Оперативная память",
+            "children": [
+              {
+                "id": "5442",
+                "count": 100,
+                "name": "Оперативная память",
+                "children": [],
+                "translitName": "operativnaya-pamyat"
+              }
+            ],
+            "translitName": "operativnaya-pamyat"
+          },
+          {
+            "id": "34111",
+            "count": 5,
+            "name": "Устройства расширения и аксессуары",
+            "children": [
+              {
+                "id": "35956",
+                "count": 4,
+                "name": "Звуковые карты внешние для компьютера",
+                "children": [],
+                "translitName": "zvukovye-karty-vneshnie-dlya-komputera"
+              },
+              {
+                "id": "33223",
+                "count": 1,
+                "name": "Подсветка для компьютерных корпусов",
+                "children": [],
+                "translitName": "podsvetka-dlya-komputernyh-korpusov"
+              }
+            ],
+            "translitName": "ustroistva-rasshireniya-i-aksessuary"
+          },
+          {
+            "id": "5435",
+            "count": 3,
+            "name": "Блоки питания",
+            "children": [
+              {
+                "id": "5444",
+                "count": 3,
+                "name": "Блоки питания",
+                "children": [],
+                "translitName": "bloki-pitaniya"
+              }
+            ],
+            "translitName": "bloki-pitaniya"
+          }
+        ],
+        "translitName": "komputernye-komplektuushhie"
+      },
+      {
+        "id": "27763",
+        "count": 79,
+        "name": "Канцелярия",
+        "children": [
+          {
+            "id": "31083",
+            "count": 77,
+            "name": "Бумажные изделия для записей",
+            "children": [
+              {
+                "id": "34028",
+                "count": 77,
+                "name": "Бумага для заметок",
+                "children": [],
+                "translitName": "bumaga-dlya-zametok"
+              }
+            ],
+            "translitName": "bumazhnye-izdeliya-dlya-zapisei"
+          },
+          {
+            "id": "31081",
+            "count": 1,
+            "name": "Бумага для творчества",
+            "children": [
+              {
+                "id": "59530",
+                "count": 1,
+                "name": "Наклейка для творчества",
+                "children": [],
+                "translitName": "nakleika-dlya-tvorchestva"
+              }
+            ],
+            "translitName": "bumaga-dlya-tvorchestva"
+          },
+          {
+            "id": "34277",
+            "count": 1,
+            "name": "Подставки для книг",
+            "children": [
+              {
+                "id": "34278",
+                "count": 1,
+                "name": "Подставки для книг",
+                "children": [],
+                "translitName": "podstavki-dlya-knig"
+              }
+            ],
+            "translitName": "podstavki-dlya-knig"
+          }
+        ],
+        "translitName": "kancelyariya"
+      },
+      {
+        "id": "4107",
+        "count": 74,
+        "name": "Компьютерная техника",
+        "children": [
+          {
+            "id": "80",
+            "count": 55,
+            "name": "Системные блоки",
+            "children": [
+              {
+                "id": "1080",
+                "count": 55,
+                "name": "Системные блоки",
+                "children": [],
+                "translitName": "sistemnye-bloki"
+              }
+            ],
+            "translitName": "sistemnye-bloki"
+          },
+          {
+            "id": "101",
+            "count": 19,
+            "name": "Мониторы",
+            "children": [
+              {
+                "id": "1263",
+                "count": 14,
+                "name": "Мониторы",
+                "children": [],
+                "translitName": "monitory"
+              },
+              {
+                "id": "7167",
+                "count": 3,
+                "name": "Подставки для мониторов",
+                "children": [],
+                "translitName": "podstavki-dlya-monitorov"
+              },
+              {
+                "id": "5667",
+                "count": 2,
+                "name": "Кронштейны для мониторов",
+                "children": [],
+                "translitName": "kronshteiny-dlya-monitorov"
+              }
+            ],
+            "translitName": "monitory"
+          }
+        ],
+        "translitName": "komputernaya-tehnika"
+      },
+      {
+        "id": "54",
+        "count": 73,
+        "name": "Наушники",
+        "children": [
+          {
+            "id": "3967",
+            "count": 73,
+            "name": "Наушники",
+            "children": [
+              {
+                "id": "31607",
+                "count": 73,
+                "name": "Наушники",
+                "children": [],
+                "translitName": "naushniki"
+              }
+            ],
+            "translitName": "naushniki"
+          }
+        ],
+        "translitName": "naushniki"
+      },
+      {
+        "id": "36",
+        "count": 60,
+        "name": "Товары для ухода за детьми",
+        "children": [
+          {
+            "id": "9308",
+            "count": 60,
+            "name": "Рюкзаки и сумки",
+            "children": [
+              {
+                "id": "9309",
+                "count": 59,
+                "name": "Школьные рюкзаки",
+                "children": [],
+                "translitName": "shkolnye-rukzaki"
+              },
+              {
+                "id": "34105",
+                "count": 1,
+                "name": "Мешки и сумки для школьников",
+                "children": [],
+                "translitName": "meshki-i-sumki-dlya-shkolnikov"
+              }
+            ],
+            "translitName": "rukzaki-i-sumki"
+          }
+        ],
+        "translitName": "tovary-dlya-uhoda-za-detmi"
+      },
+      {
+        "id": "41",
+        "count": 46,
+        "name": "Аксессуары для телевизоров",
+        "children": [
+          {
+            "id": "35728",
+            "count": 41,
+            "name": "Блоки питания для телевизионного оборудования",
+            "children": [
+              {
+                "id": "35729",
+                "count": 41,
+                "name": "Блоки питания для телевизионного оборудования",
+                "children": [],
+                "translitName": "bloki-pitaniya-dlya-televizionnogo-oborudovaniya"
+              }
+            ],
+            "translitName": "bloki-pitaniya-dlya-televizionnogo-oborudovaniya"
+          },
+          {
+            "id": "253",
+            "count": 4,
+            "name": "Пульты для телевизора",
+            "children": [
+              {
+                "id": "1046",
+                "count": 4,
+                "name": "Пульты ДУ для ТВ",
+                "children": [],
+                "translitName": "pulty-du-dlya-tv"
+              }
+            ],
+            "translitName": "pulty-dlya-televizora"
+          },
+          {
+            "id": "34405",
+            "count": 1,
+            "name": "Подсветка для телевизоров",
+            "children": [
+              {
+                "id": "34406",
+                "count": 1,
+                "name": "Подсветка для телевизоров",
+                "children": [],
+                "translitName": "podsvetka-dlya-televizorov"
+              }
+            ],
+            "translitName": "podsvetka-dlya-televizorov"
+          }
+        ],
+        "translitName": "aksessuary-dlya-televizorov"
+      },
+      {
+        "id": "9",
+        "count": 40,
+        "name": "Аудиотехника и DJ оборудование",
+        "children": [
+          {
+            "id": "236",
+            "count": 37,
+            "name": "Микрофоны",
+            "children": [
+              {
+                "id": "496",
+                "count": 21,
+                "name": "Беспроводные микрофоны",
+                "children": [],
+                "translitName": "besprovodnye-mikrofony"
+              },
+              {
+                "id": "8587",
+                "count": 11,
+                "name": "Игровые микрофоны",
+                "children": [],
+                "translitName": "igrovye-mikrofony"
+              },
+              {
+                "id": "554",
+                "count": 2,
+                "name": "Проводные микрофоны",
+                "children": [],
+                "translitName": "provodnye-mikrofony"
+              },
+              {
+                "id": "752",
+                "count": 2,
+                "name": "Микрофоны для компьютеров",
+                "children": [],
+                "translitName": "mikrofony-dlya-komputerov"
+              },
+              {
+                "id": "56122",
+                "count": 1,
+                "name": "Микрофоны вокальные",
+                "children": [],
+                "translitName": "mikrofony-vokalnye"
+              }
+            ],
+            "translitName": "mikrofony"
+          },
+          {
+            "id": "2547",
+            "count": 2,
+            "name": "Саундбары",
+            "children": [
+              {
+                "id": "2548",
+                "count": 2,
+                "name": "Саундбары",
+                "children": [],
+                "translitName": "saundbary"
+              }
+            ],
+            "translitName": "saundbary"
+          },
+          {
+            "id": "68",
+            "count": 1,
+            "name": "Музыкальные центры",
+            "children": [
+              {
+                "id": "627",
+                "count": 1,
+                "name": "Караоке-системы",
+                "children": [],
+                "translitName": "karaoke-sistemy"
+              }
+            ],
+            "translitName": "muzykalnye-centry"
+          }
+        ],
+        "translitName": "audiotehnika-i-dj-oborudovanie"
+      },
+      {
+        "id": "37",
+        "count": 33,
+        "name": "Аксессуары для автомобилей",
+        "children": [
+          {
+            "id": "32064",
+            "count": 17,
+            "name": "Разветвители прикуривателя",
+            "children": [
+              {
+                "id": "32134",
+                "count": 17,
+                "name": "Авторазветвители прикуривателя",
+                "children": [],
+                "translitName": "avtorazvetviteli-prikurivatelya"
+              }
+            ],
+            "translitName": "razvetviteli-prikurivatelya"
+          },
+          {
+            "id": "32051",
+            "count": 9,
+            "name": "Аварийные принадлежности",
+            "children": [
+              {
+                "id": "33280",
+                "count": 8,
+                "name": "Аптечка автомобильная",
+                "children": [],
+                "translitName": "aptechka-avtomobilnaya"
+              },
+              {
+                "id": "61248",
+                "count": 1,
+                "name": "Дорожный знак",
+                "children": [],
+                "translitName": ""
+              }
+            ],
+            "translitName": "avariinye-prinadlezhnosti"
+          },
+          {
+            "id": "32061",
+            "count": 2,
+            "name": "Оплетки, чехлы и накидки автомобильные",
+            "children": [
+              {
+                "id": "59878",
+                "count": 2,
+                "name": "Чехлы для брелоков сигнализации",
+                "children": [],
+                "translitName": "chehly-dlya-brelokov-signalizacii"
+              }
+            ],
+            "translitName": "opletki-chehly-i-nakidki-avtomobilnye"
+          },
+          {
+            "id": "33628",
+            "count": 2,
+            "name": "Упоры капота и багажника",
+            "children": [
+              {
+                "id": "33629",
+                "count": 2,
+                "name": "Амортизаторы капота и багажника",
+                "children": [],
+                "translitName": "amortizatory-kapota-i-bagazhnika"
+              }
+            ],
+            "translitName": "upory-kapota-i-bagazhnika"
+          },
+          {
+            "id": "32053",
+            "count": 1,
+            "name": "Элементы кузова автомобиля",
+            "children": [
+              {
+                "id": "32100",
+                "count": 1,
+                "name": "Дверные ручки",
+                "children": [],
+                "translitName": "dvernye-ruchki"
+              }
+            ],
+            "translitName": "elementy-kuzova-avtomobilya"
+          },
+          {
+            "id": "32060",
+            "count": 1,
+            "name": "Коврики автомобильные",
+            "children": [
+              {
+                "id": "57283",
+                "count": 1,
+                "name": "Коврики в багажник",
+                "children": [],
+                "translitName": "kovriki-v-bagazhnik"
+              }
+            ],
+            "translitName": "kovriki-avtomobilnye"
+          },
+          {
+            "id": "32069",
+            "count": 1,
+            "name": "Щетки стеклоочистителя",
+            "children": [
+              {
+                "id": "32139",
+                "count": 1,
+                "name": "Щетки стеклоочистителя",
+                "children": [],
+                "translitName": "shhetki-stekloochistitelya"
+              }
+            ],
+            "translitName": "shhetki-stekloochistitelya"
+          }
+        ],
+        "translitName": "aksessuary-dlya-avtomobilei"
+      },
+      {
+        "id": "47",
+        "count": 27,
+        "name": "Аксессуары для планшетов",
+        "children": [
+          {
+            "id": "282",
+            "count": 19,
+            "name": "Адаптеры для устройств",
+            "children": [
+              {
+                "id": "64351",
+                "count": 18,
+                "name": "Сетевые зарядные устройства для планшетов",
+                "children": [],
+                "translitName": "setevye-zaryadnye-ustroistva-dlya-planshetov"
+              },
+              {
+                "id": "1112",
+                "count": 1,
+                "name": "Адаптеры-переходники для планшетов",
+                "children": [],
+                "translitName": "adaptery-perehodniki-dlya-planshetov"
+              }
+            ],
+            "translitName": "adaptery-dlya-ustroistv"
+          },
+          {
+            "id": "280",
+            "count": 4,
+            "name": "Чехлы и кейсы для планшетов",
+            "children": [
+              {
+                "id": "1422",
+                "count": 4,
+                "name": "Кейсы для планшетов",
+                "children": [],
+                "translitName": "keisy-dlya-planshetov"
+              }
+            ],
+            "translitName": "chehly-i-keisy-dlya-planshetov"
+          },
+          {
+            "id": "3007",
+            "count": 2,
+            "name": "Стилусы",
+            "children": [
+              {
+                "id": "26022",
+                "count": 2,
+                "name": "Чехлы для стилусов",
+                "children": [],
+                "translitName": "chehly-dlya-stilusov"
+              }
+            ],
+            "translitName": "stilusy"
+          },
+          {
+            "id": "24081",
+            "count": 1,
+            "name": "Держатели для планшетов",
+            "children": [
+              {
+                "id": "57449",
+                "count": 1,
+                "name": "Подставки для планшетов",
+                "children": [],
+                "translitName": "podstavki-dlya-planshetov"
+              }
+            ],
+            "translitName": "derzhateli-dlya-planshetov"
+          },
+          {
+            "id": "360",
+            "count": 1,
+            "name": "Клавиатуры для планшетов",
+            "children": [
+              {
+                "id": "1221",
+                "count": 1,
+                "name": "Клавиатуры для планшетных компьютеров",
+                "children": [],
+                "translitName": "klaviatury-dlya-planshetnyh-komputerov"
+              }
+            ],
+            "translitName": "klaviatury-dlya-planshetov"
+          }
+        ],
+        "translitName": "aksessuary-dlya-planshetov"
+      },
+      {
+        "id": "55882",
+        "count": 20,
+        "name": "Игровые консоли и игры",
+        "children": [
+          {
+            "id": "56687",
+            "count": 20,
+            "name": "Аксессуары для игровых консолей",
+            "children": [
+              {
+                "id": "58534",
+                "count": 18,
+                "name": "Игровые клавиатуры для консоли",
+                "children": [],
+                "translitName": "igrovye-klaviatury-dlya-konsoli"
+              },
+              {
+                "id": "1266",
+                "count": 1,
+                "name": "Аксессуары для геймпадов PS5",
+                "children": [],
+                "translitName": "aksessuary-dlya-geimpadov-ps5"
+              },
+              {
+                "id": "57492",
+                "count": 1,
+                "name": "Зарядные устройства для консолей",
+                "children": [],
+                "translitName": "zaryadnye-ustroistva-dlya-konsolei"
+              }
+            ],
+            "translitName": "aksessuary-dlya-igrovyh-konsolei"
+          }
+        ],
+        "translitName": "igrovye-konsoli-i-igry"
+      },
+      {
+        "id": "32328",
+        "count": 17,
+        "name": "Мебель",
+        "children": [
+          {
+            "id": "32331",
+            "count": 10,
+            "name": "Столы",
+            "children": [
+              {
+                "id": "56399",
+                "count": 6,
+                "name": "Столы",
+                "children": [],
+                "translitName": "stoly"
+              },
+              {
+                "id": "32481",
+                "count": 4,
+                "name": "Столы и столики для гостиной",
+                "children": [],
+                "translitName": "stoly-i-stoliki-dlya-gostinoi"
+              }
+            ],
+            "translitName": "stoly"
+          },
+          {
+            "id": "1781",
+            "count": 4,
+            "name": "Компьютерная мебель",
+            "children": [
+              {
+                "id": "1782",
+                "count": 4,
+                "name": "Компьютерные столы",
+                "children": [],
+                "translitName": "komputernye-stoly"
+              }
+            ],
+            "translitName": "komputernaya-mebel"
+          },
+          {
+            "id": "32475",
+            "count": 2,
+            "name": "Тумбы",
+            "children": [
+              {
+                "id": "36615",
+                "count": 2,
+                "name": "Тумбы для гостиной",
+                "children": [],
+                "translitName": "tumby-dlya-gostinoi"
+              }
+            ],
+            "translitName": "tumby"
+          },
+          {
+            "id": "32332",
+            "count": 1,
+            "name": "Кресла и стулья",
+            "children": [
+              {
+                "id": "36571",
+                "count": 1,
+                "name": "Барные стулья",
+                "children": [],
+                "translitName": "barnye-stulya"
+              }
+            ],
+            "translitName": "kresla-i-stulya"
+          }
+        ],
+        "translitName": "mebel"
+      },
+      {
+        "id": "6327",
+        "count": 13,
+        "name": "Автодиагностика и сервис",
+        "children": [
+          {
+            "id": "33810",
+            "count": 11,
+            "name": "Запчасти для авто",
+            "children": [
+              {
+                "id": "57084",
+                "count": 7,
+                "name": "Амортизаторы автомобильные",
+                "children": [],
+                "translitName": "amortizatory-avtomobilnye"
+              },
+              {
+                "id": "58461",
+                "count": 1,
+                "name": "Рычаги подвески",
+                "children": [],
+                "translitName": "rychagi-podveski"
+              },
+              {
+                "id": "58730",
+                "count": 1,
+                "name": "Форсунки омывателя",
+                "children": [],
+                "translitName": "forsunki-omyvatelya"
+              },
+              {
+                "id": "58734",
+                "count": 1,
+                "name": "Опоры амортизаторов",
+                "children": [],
+                "translitName": "opory-amortizatorov"
+              },
+              {
+                "id": "61729",
+                "count": 1,
+                "name": "Выключатели автомобильные",
+                "children": [],
+                "translitName": "vykluchateli-avtomobilnye"
+              }
+            ],
+            "translitName": "zapchasti-dlya-avto"
+          },
+          {
+            "id": "30304",
+            "count": 2,
+            "name": "Автодиагностика",
+            "children": [
+              {
+                "id": "65293",
+                "count": 2,
+                "name": "Диагностические кабели",
+                "children": [],
+                "translitName": ""
+              }
+            ],
+            "translitName": "avtodiagnostika"
+          }
+        ],
+        "translitName": "avtodiagnostika-i-servis"
+      },
+      {
+        "id": "25344",
+        "count": 9,
+        "name": "Электрика",
+        "children": [
+          {
+            "id": "30257",
+            "count": 7,
+            "name": "Розетки и рамки",
+            "children": [
+              {
+                "id": "31429",
+                "count": 7,
+                "name": "Розетки электрические",
+                "children": [],
+                "translitName": "rozetki-elektricheskie"
+              }
+            ],
+            "translitName": "rozetki-i-ramki"
+          },
+          {
+            "id": "2592",
+            "count": 1,
+            "name": "Источники бесперебойного питания",
+            "children": [
+              {
+                "id": "33027",
+                "count": 1,
+                "name": "Умные накопители электроэнергии",
+                "children": [],
+                "translitName": "umnye-nakopiteli-elektroenergii"
+              }
+            ],
+            "translitName": "istochniki-bespereboinogo-pitaniya"
+          },
+          {
+            "id": "58575",
+            "count": 1,
+            "name": "Расходники и оснастка для электрики",
+            "children": [
+              {
+                "id": "64659",
+                "count": 1,
+                "name": "Комплекты для ремонта кабеля",
+                "children": [],
+                "translitName": ""
+              }
+            ],
+            "translitName": "rashodniki-i-osnastka-dlya-elektriki"
+          }
+        ],
+        "translitName": "elektrika"
+      },
+      {
+        "id": "6247",
+        "count": 9,
+        "name": "Автомобильная электрика",
+        "children": [
+          {
+            "id": "32037",
+            "count": 6,
+            "name": "Провода электрики автомобильные",
+            "children": [
+              {
+                "id": "56542",
+                "count": 6,
+                "name": "Провода прикуривания",
+                "children": [],
+                "translitName": "provoda-prikurivaniya"
+              }
+            ],
+            "translitName": "provoda-elektriki-avtomobilnye"
+          },
+          {
+            "id": "32042",
+            "count": 2,
+            "name": "Аксессуары для электромобилей",
+            "children": [
+              {
+                "id": "57012",
+                "count": 2,
+                "name": "Зарядные станции для электромобилей",
+                "children": [],
+                "translitName": "zaryadnye-stancii-dlya-elektromobilei"
+              }
+            ],
+            "translitName": "aksessuary-dlya-elektromobilei"
+          },
+          {
+            "id": "32041",
+            "count": 1,
+            "name": "Автомобильные предохранители",
+            "children": [
+              {
+                "id": "32043",
+                "count": 1,
+                "name": "Автомобильные предохранители",
+                "children": [],
+                "translitName": "avtomobilnye-predohraniteli"
+              }
+            ],
+            "translitName": "avtomobilnye-predohraniteli"
+          }
+        ],
+        "translitName": "avtomobilnaya-elektrika"
+      },
+      {
+        "id": "64",
+        "count": 8,
+        "name": "Гаджеты",
+        "children": [
+          {
+            "id": "1421",
+            "count": 7,
+            "name": "Аксессуары для смарт-часов и фитнес-браслетов",
+            "children": [
+              {
+                "id": "30677",
+                "count": 7,
+                "name": "Зарядные устройства для смарт часов и браслетов",
+                "children": [],
+                "translitName": "zaryadnye-ustroistva-dlya-smart-chasov-i-brasletov"
+              }
+            ],
+            "translitName": "aksessuary-dlya-smart-chasov-i-fitnes-brasletov"
+          },
+          {
+            "id": "403",
+            "count": 1,
+            "name": "Фитнес-браслеты",
+            "children": [
+              {
+                "id": "1338",
+                "count": 1,
+                "name": "Фитнес-браслеты",
+                "children": [],
+                "translitName": "fitnes-braslety"
+              }
+            ],
+            "translitName": "fitnes-braslety"
+          }
+        ],
+        "translitName": "gadzhety"
+      },
+      {
+        "id": "19",
+        "count": 7,
+        "name": "PC игры и софт",
+        "children": [
+          {
+            "id": "173",
+            "count": 7,
+            "name": "Программы Office и Windows",
+            "children": [
+              {
+                "id": "57135",
+                "count": 7,
+                "name": "Программное обеспечение",
+                "children": [],
+                "translitName": "programmnoe-obespechenie"
+              }
+            ],
+            "translitName": "programmy-office-i-windows"
+          }
+        ],
+        "translitName": "pc-igry-i-soft"
+      },
+      {
+        "id": "42",
+        "count": 7,
+        "name": "Аксессуары для фото и видеотехники",
+        "children": [
+          {
+            "id": "264",
+            "count": 5,
+            "name": "Сумки  для фотоаппаратов и видеокамер",
+            "children": [
+              {
+                "id": "1239",
+                "count": 4,
+                "name": "Сумки для фотоаппаратов",
+                "children": [],
+                "translitName": "sumki-dlya-fotoapparatov"
+              },
+              {
+                "id": "1078",
+                "count": 1,
+                "name": "Рюкзаки для фотоаппаратов",
+                "children": [],
+                "translitName": "rukzaki-dlya-fotoapparatov"
+              }
+            ],
+            "translitName": "sumki--dlya-fotoapparatov-i-videokamer"
+          },
+          {
+            "id": "200",
+            "count": 1,
+            "name": "Фотовспышки",
+            "children": [
+              {
+                "id": "6467",
+                "count": 1,
+                "name": "Радиосинхронизаторы",
+                "children": [],
+                "translitName": "radiosinhronizatory"
+              }
+            ],
+            "translitName": "fotovspyshki"
+          },
+          {
+            "id": "30824",
+            "count": 1,
+            "name": "Аккумуляторы и зарядные устройства для фотоаппаратов",
+            "children": [
+              {
+                "id": "2747",
+                "count": 1,
+                "name": "Зарядные устройства для фотоаппаратов",
+                "children": [],
+                "translitName": "zaryadnye-ustroistva-dlya-fotoapparatov"
+              }
+            ],
+            "translitName": "akkumulyatory-i-zaryadnye-ustroistva-dlya-fotoapparatov"
+          }
+        ],
+        "translitName": "aksessuary-dlya-foto-i-videotehniki"
+      },
+      {
+        "id": "50",
+        "count": 5,
+        "name": "Аксессуары для дома",
+        "children": [
+          {
+            "id": "63158",
+            "count": 4,
+            "name": "Средства для уборки дома",
+            "children": [
+              {
+                "id": "33504",
+                "count": 4,
+                "name": "Универсальные чистящие средства",
+                "children": [],
+                "translitName": "universalnye-chistyashhie-sredstva"
+              }
+            ],
+            "translitName": "sredstva-dlya-uborki-doma"
+          },
+          {
+            "id": "298",
+            "count": 1,
+            "name": "Прочие хозяйственные товары",
+            "children": [
+              {
+                "id": "608",
+                "count": 1,
+                "name": "Салфетки",
+                "children": [],
+                "translitName": "salfetki"
+              }
+            ],
+            "translitName": "prochie-hozyaistvennye-tovary"
+          }
+        ],
+        "translitName": "aksessuary-dlya-doma"
+      },
+      {
+        "id": "2428",
+        "count": 4,
+        "name": "Пылесосы и аксессуары",
+        "children": [
+          {
+            "id": "2438",
+            "count": 4,
+            "name": "Пылесосы",
+            "children": [
+              {
+                "id": "3088",
+                "count": 4,
+                "name": "Пылесосы вертикальные",
+                "children": [],
+                "translitName": "pylesosy-vertikalnye"
+              }
+            ],
+            "translitName": "pylesosy"
+          }
+        ],
+        "translitName": "pylesosy-i-aksessuary"
+      },
+      {
+        "id": "53",
+        "count": 4,
+        "name": "Посуда",
+        "children": [
+          {
+            "id": "27020",
+            "count": 3,
+            "name": "Посуда столовая",
+            "children": [
+              {
+                "id": "29515",
+                "count": 3,
+                "name": "Чашки и кружки",
+                "children": [],
+                "translitName": "chashki-i-kruzhki"
+              }
+            ],
+            "translitName": "posuda-stolovaya"
+          },
+          {
+            "id": "31617",
+            "count": 1,
+            "name": "Посуда для сервировки",
+            "children": [
+              {
+                "id": "26378",
+                "count": 1,
+                "name": "Подносы и доски сервировочные",
+                "children": [],
+                "translitName": "podnosy-i-doski-servirovochnye"
+              }
+            ],
+            "translitName": "posuda-dlya-servirovki"
+          }
+        ],
+        "translitName": "posuda"
+      },
+      {
+        "id": "9375",
+        "count": 4,
+        "name": "Освещение",
+        "children": [
+          {
+            "id": "31182",
+            "count": 4,
+            "name": "Светильники настольные",
+            "children": [
+              {
+                "id": "31184",
+                "count": 4,
+                "name": "Светильники настольные",
+                "children": [],
+                "translitName": "svetilniki-nastolnye"
+              }
+            ],
+            "translitName": "svetilniki-nastolnye"
+          }
+        ],
+        "translitName": "osveshhenie"
+      },
+      {
+        "id": "9491",
+        "count": 4,
+        "name": "Строительные расходные материалы и оснастка",
+        "children": [
+          {
+            "id": "34031",
+            "count": 2,
+            "name": "Оснастка для столярно-слесарного инструмента",
+            "children": [
+              {
+                "id": "34032",
+                "count": 2,
+                "name": "Оснастка для трещоток",
+                "children": [],
+                "translitName": "osnastka-dlya-treshhotok"
+              }
+            ],
+            "translitName": "osnastka-dlya-stolyarno-slesarnogo-instrumenta"
+          },
+          {
+            "id": "25474",
+            "count": 1,
+            "name": "Оснастка для станков",
+            "children": [
+              {
+                "id": "65332",
+                "count": 1,
+                "name": "Магнитные сборщики",
+                "children": [],
+                "translitName": ""
+              }
+            ],
+            "translitName": "osnastka-dlya-stankov"
+          },
+          {
+            "id": "9518",
+            "count": 1,
+            "name": "Аккумуляторы для строительного инструмента",
+            "children": [
+              {
+                "id": "9520",
+                "count": 1,
+                "name": "Зарядные устройства для электроинструментов",
+                "children": [],
+                "translitName": "zaryadnye-ustroistva-dlya-elektroinstrumentov"
+              }
+            ],
+            "translitName": "akkumulyatory-dlya-stroitelnogo-instrumenta"
+          }
+        ],
+        "translitName": "stroitelnye-rashodnye-materialy-i-osnastka"
+      },
+      {
+        "id": "17",
+        "count": 2,
+        "name": "Навигаторы и автомобильная электроника",
+        "children": [
+          {
+            "id": "177",
+            "count": 2,
+            "name": "Аксессуары для автомобильной электроники",
+            "children": [
+              {
+                "id": "58070",
+                "count": 1,
+                "name": "Bluetooth-ресиверы",
+                "children": [],
+                "translitName": "bluetooth-resivery"
+              },
+              {
+                "id": "58614",
+                "count": 1,
+                "name": "Зарядные кабели",
+                "children": [],
+                "translitName": "zaryadnye-kabeli"
+              }
+            ],
+            "translitName": "aksessuary-dlya-avtomobilnoi-elektroniki"
+          }
+        ],
+        "translitName": "navigatory-i-avtomobilnaya-elektronika"
+      },
+      {
+        "id": "28",
+        "count": 2,
+        "name": "Хобби",
+        "children": [
+          {
+            "id": "26456",
+            "count": 2,
+            "name": "Книги",
+            "children": [
+              {
+                "id": "30723",
+                "count": 1,
+                "name": "Книги художественные",
+                "children": [],
+                "translitName": "knigi-hudozhestvennye"
+              },
+              {
+                "id": "59812",
+                "count": 1,
+                "name": "Букинистические книги",
+                "children": [],
+                "translitName": "bukinisticheskie-knigi"
+              }
+            ],
+            "translitName": "knigi"
+          }
+        ],
+        "translitName": "hobbi"
+      },
+      {
+        "id": "31713",
+        "count": 2,
+        "name": "Ручной инструмент и наборы",
+        "children": [
+          {
+            "id": "31743",
+            "count": 2,
+            "name": "Отвёртки",
+            "children": [
+              {
+                "id": "31744",
+                "count": 1,
+                "name": "Отвёртки",
+                "children": [],
+                "translitName": "otvertki"
+              },
+              {
+                "id": "31746",
+                "count": 1,
+                "name": "Наборы отвёрток",
+                "children": [],
+                "translitName": "nabory-otvertok"
+              }
+            ],
+            "translitName": "otvertki"
+          }
+        ],
+        "translitName": "ruchnoi-instrument-i-nabory"
+      },
+      {
+        "id": "35",
+        "count": 2,
+        "name": "Товары для здоровья",
+        "children": [
+          {
+            "id": "140",
+            "count": 2,
+            "name": "Весы",
+            "children": [
+              {
+                "id": "4911",
+                "count": 2,
+                "name": "Умные весы",
+                "children": [],
+                "translitName": "umnye-vesy"
+              }
+            ],
+            "translitName": "vesy"
+          }
+        ],
+        "translitName": "tovary-dlya-zdorovya"
+      },
+      {
+        "id": "7672",
+        "count": 2,
+        "name": "Устройства для \"Умного дома\"",
+        "children": [
+          {
+            "id": "30567",
+            "count": 1,
+            "name": "IP-камеры",
+            "children": [
+              {
+                "id": "1226",
+                "count": 1,
+                "name": "IP-видеокамеры",
+                "children": [],
+                "translitName": "ip-videokamery"
+              }
+            ],
+            "translitName": "ip-kamery"
+          },
+          {
+            "id": "30574",
+            "count": 1,
+            "name": "Управление \"Умным домом\"",
+            "children": [
+              {
+                "id": "31108",
+                "count": 1,
+                "name": "Умные пульты, выключатели и диммеры",
+                "children": [],
+                "translitName": "umnye-pulty-vykluchateli-i-dimmery"
+              }
+            ],
+            "translitName": "upravlenie-umnym-domom"
+          }
+        ],
+        "translitName": "ustroistva-dlya-umnogo-doma"
+      },
+      {
+        "id": "10",
+        "count": 1,
+        "name": "Смартфоны и связь",
+        "children": [
+          {
+            "id": "205",
+            "count": 1,
+            "name": "Смартфоны",
+            "children": [
+              {
+                "id": "761",
+                "count": 1,
+                "name": "Смартфоны",
+                "children": [],
+                "translitName": "smartfony"
+              }
+            ],
+            "translitName": "smartfony"
+          }
+        ],
+        "translitName": "smartfony-i-svyaz"
+      },
+      {
+        "id": "2",
+        "count": 1,
+        "name": "Товары для ухода за одеждой",
+        "children": [
+          {
+            "id": "134",
+            "count": 1,
+            "name": "Швейные машины",
+            "children": [
+              {
+                "id": "60694",
+                "count": 1,
+                "name": "Приставные столики для швейной машины",
+                "children": [],
+                "translitName": ""
+              }
+            ],
+            "translitName": "shveinye-mashiny"
+          }
+        ],
+        "translitName": "tovary-dlya-uhoda-za-odezhdoi"
+      },
+      {
+        "id": "20",
+        "count": 1,
+        "name": "Видеотехника",
+        "children": [
+          {
+            "id": "317",
+            "count": 1,
+            "name": "DVD, Blu-Ray и медиаплееры",
+            "children": [
+              {
+                "id": "4807",
+                "count": 1,
+                "name": "DVD плееры Blu-Ray",
+                "children": [],
+                "translitName": "dvd-pleery-blu-ray"
+              }
+            ],
+            "translitName": "dvd-blu-ray-i-mediapleery"
+          }
+        ],
+        "translitName": "videotehnika"
+      },
+      {
+        "id": "23",
+        "count": 1,
+        "name": "Периферийные устройства",
+        "children": [
+          {
+            "id": "7707",
+            "count": 1,
+            "name": "Запчасти и принадлежности для принтеров",
+            "children": [
+              {
+                "id": "65254",
+                "count": 1,
+                "name": "Подставка для оргтехники",
+                "children": [],
+                "translitName": ""
+              }
+            ],
+            "translitName": "zapchasti-i-prinadlezhnosti-dlya-printerov"
+          }
+        ],
+        "translitName": "periferiinye-ustroistva"
+      },
+      {
+        "id": "26087",
+        "count": 1,
+        "name": "Товары для дома",
+        "children": [
+          {
+            "id": "34790",
+            "count": 1,
+            "name": "Элементы декора",
+            "children": [
+              {
+                "id": "34796",
+                "count": 1,
+                "name": "Декоративные фигурки",
+                "children": [],
+                "translitName": "dekorativnye-figurki"
+              }
+            ],
+            "translitName": "elementy-dekora"
+          }
+        ],
+        "translitName": "tovary-dlya-doma"
+      },
+      {
+        "id": "28153",
+        "count": 1,
+        "name": "Силовая техника и строительное оборудование",
+        "children": [
+          {
+            "id": "55409",
+            "count": 1,
+            "name": "Электростанции",
+            "children": [
+              {
+                "id": "32234",
+                "count": 1,
+                "name": "Портативные электростанции",
+                "children": [],
+                "translitName": "portativnye-elektrostancii"
+              }
+            ],
+            "translitName": "elektrostancii"
+          }
+        ],
+        "translitName": "silovaya-tehnika-i-stroitelnoe-oborudovanie"
+      },
+      {
+        "id": "3",
+        "count": 1,
+        "name": "Мелкая кухонная техника",
+        "children": [
+          {
+            "id": "93",
+            "count": 1,
+            "name": "Прочие кухонные принадлежности",
+            "children": [
+              {
+                "id": "31317",
+                "count": 1,
+                "name": "Молочные сепараторы",
+                "children": [],
+                "translitName": "molochnye-separatory"
+              }
+            ],
+            "translitName": "prochie-kuhonnye-prinadlezhnosti"
+          }
+        ],
+        "translitName": "melkaya-kuhonnaya-tehnika"
+      },
+      {
+        "id": "34821",
+        "count": 1,
+        "name": "Аксессуары для домашней техники",
+        "children": [
+          {
+            "id": "381",
+            "count": 1,
+            "name": "Аксессуары для пылесосов",
+            "children": [
+              {
+                "id": "8148",
+                "count": 1,
+                "name": "Зарядные устройства для пылесосов",
+                "children": [],
+                "translitName": "zaryadnye-ustroistva-dlya-pylesosov"
+              }
+            ],
+            "translitName": "aksessuary-dlya-pylesosov"
+          }
+        ],
+        "translitName": "aksessuary-dlya-domashnei-tehniki"
+      },
+      {
+        "id": "36077",
+        "count": 1,
+        "name": "Установка и обслуживание",
+        "children": [
+          {
+            "id": "36127",
+            "count": 1,
+            "name": "Диагностика и обслуживание",
+            "children": [
+              {
+                "id": "36138",
+                "count": 1,
+                "name": "Настройка и обслуживание компьютера, планшета",
+                "children": [],
+                "translitName": "nastroika-i-obsluzhivanie-komputera-plansheta"
+              }
+            ],
+            "translitName": "diagnostika-i-obsluzhivanie"
+          }
+        ],
+        "translitName": "ustanovka-i-obsluzhivanie"
+      },
+      {
+        "id": "36546",
+        "count": 1,
+        "name": "Транспортные средства",
+        "children": [
+          {
+            "id": "35836",
+            "count": 1,
+            "name": "Прицепы",
+            "children": [
+              {
+                "id": "62176",
+                "count": 1,
+                "name": "Аксессуары для автоприцепа",
+                "children": [],
+                "translitName": "aksessuary-dlya-avtopricepa"
+              }
+            ],
+            "translitName": "pricepy"
+          }
+        ],
+        "translitName": "transportnye-sredstva"
+      },
+      {
+        "id": "7950",
+        "count": 1,
+        "name": "Электроинструменты",
+        "children": [
+          {
+            "id": "8650",
+            "count": 1,
+            "name": "Хранение инструментов",
+            "children": [
+              {
+                "id": "8651",
+                "count": 1,
+                "name": "Ящики для инструментов",
+                "children": [],
+                "translitName": "yashhiki-dlya-instrumentov"
+              }
+            ],
+            "translitName": "hranenie-instrumentov"
+          }
+        ],
+        "translitName": "elektroinstrumenty"
+      },
+      {
+        "id": "8410",
+        "count": 1,
+        "name": "Товары для спорта",
+        "children": [
+          {
+            "id": "31293",
+            "count": 1,
+            "name": "Бокс и единоборства",
+            "children": [
+              {
+                "id": "35536",
+                "count": 1,
+                "name": "Бинты боксёрские",
+                "children": [],
+                "translitName": "binty-bokserskie"
+              }
+            ],
+            "translitName": "boks-i-edinoborstva"
+          }
+        ],
+        "translitName": "tovary-dlya-sporta"
+      }
+    ],
+    "selected_categories_ids": [],
+    "context": "v2dzaG9wX2lkZFMwMDJhcW7QvdC+0YPRgtCx0YPQumxjYXRlZ29yeV9pZHOf//8=",
+    "stencils": {
+      "400839571": {
+        "adctx": "eyJpdiI6InVDT3liTFpvWTNyV0tTQk4iLCJjeXBoZXJlZF9kYXRhIjoicnJRaW9CYmNTSnVLem41d0hXVDRXdDRiOWFJRVRXNDBMY1NjTGNYVnNOK1ArdkhnaVZBVXRVb2E4VFdROFhuS056cDNSN045SmpFVmRtMExnUXRocEV5Y3M3bWVONzVFSHh0Sk9DYjk3cDIvQWRvRm13Umx1dDdlN1dzdE5obzNvdFM4SENoNkpUYWJCZVJnZ0JKa3JvQXBKaXM3b2IwVWx5NU1JL3Jiay9uWVU5RlBWRkdmUlJUdnBVQ2ZzMkhPVG8xOFpVN09RVnNibnlnNzBFOWtxby9TYXlvUmlCcnk5dTA4OXVLM25iZkpYRjBqVjhmc2ZtNzNzZy9NMTJVTnBHdHN6a21LRndkeFdyazlFNVJxZTNKQ3p3UVJlUm5mZkN4QzFNQTVOWmV1UnpHbUY4UkdTa1NRVXBMMkQ5YzlOTGY2d3pOZVlJcDl3VFExd21adTk0OGY1Q292YlpaMDFickhyUT09In0="
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "sha256": "09db4094d8b59602fd14184bca62e8be30ba2c11d4ec9425aaa199f6e60423b3",
+  "url": "https://www.mvideo.ru/bff/product-details?productId=400839571",
+  "captured_at": "2026-12-03T19:19:30+00:00",
+  "method": "Plain anonymous HTTPS GET (httpx) with Moscow anonymous region/guest cookies; properties.all trimmed to 1 group while preserving properties.key and all top-level fields",
+  "ground_truth": {
+    "product_id": "400839571",
+    "title": "Ноутбук H-book 14 IPK4 (T54E4WО)",
+    "brand": "Horizont",
+    "rating": 4.85,
+    "review_count": 39,
+    "is_available": true,
+    "is_showcase": false,
+    "paired_price_rub": 69999,
+    "paired_old_price_rub": 79999,
+    "paired_bonus_rubles": 3500
+  }
+}

@@ -1,0 +1,312 @@
+{
+  "success": true,
+  "messages": [],
+  "body": {
+    "products": [
+      {
+        "productId": "400839571",
+        "name": "Ноутбук H-book 14 IPK4 (T54E4WО)",
+        "nameTranslit": "noutbuk-h-book-14-ipk4-t54e4wo",
+        "productType": "ZCON",
+        "usedProductType": null,
+        "materialCisNumber": "400839571",
+        "materialSource": "ERP",
+        "modelName": "14 IPK4 (T54E4WО)",
+        "rating": {
+          "star": 4.85,
+          "count": 39,
+          "percent": null
+        },
+        "supplier": null,
+        "vendorCatalog": null,
+        "sublicense": false,
+        "saleLegal": true,
+        "isMprimeSubscription": false,
+        "isPreorder": false,
+        "weight": 1.7,
+        "image": "product-medias/photos/400839571/bf19626b-2e19-4255-b714-24a1966cdd34.jpg",
+        "brandId": "299",
+        "brandName": "Horizont",
+        "status": {
+          "showCase": false,
+          "availableOnlyInRetailStore": false,
+          "soldOut": false,
+          "isPrepayment": false,
+          "isCannotBeExchanged": false
+        },
+        "category": {
+          "id": "987",
+          "name": "Ноутбуки"
+        },
+        "properties": null,
+        "images": [
+          "product-medias/photos/400839571/bf19626b-2e19-4255-b714-24a1966cdd34.jpg",
+          "product-medias/photos/400839571/e2cfe89a-f729-4cd7-bfa3-44b1630860c1.jpg",
+          "product-medias/photos/400839571/f9e7048a-4bc9-4005-b006-52c7d33d5bf9.jpg",
+          "product-medias/photos/400839571/a3fffe48-4b50-48ed-af25-346b79070f73.jpg",
+          "product-medias/photos/400839571/92a977df-2010-40cf-bd23-2dfeef064f08.jpg",
+          "product-medias/photos/400839571/7f21ecbb-ccd3-43cc-88f5-5d902fec3432.jpg",
+          "product-medias/photos/400839571/66917726-e72f-41b8-8e0f-5c042b8635e7.jpg",
+          "product-medias/photos/400839571/d9a25364-de17-421b-ac9c-506dcdab92ac.jpg",
+          "product-medias/photos/400839571/6e0da739-fd2b-452e-8840-6b77c61cd1c6.jpg",
+          "product-medias/photos/400839571/ea9ab2d5-a002-4196-85d0-c56e68280ceb.jpg",
+          "product-medias/photos/400839571/ff6e256a-4c06-4f67-8214-e8f7be9710d4.jpg",
+          "product-medias/photos/400839571/bf5addb1-b337-4e48-b5b0-104e93588a0e.jpg",
+          "product-medias/photos/400839571/56de09e0-2d6e-48c6-9be2-f83f540b4706.jpg",
+          "product-medias/photos/400839571/82b5a1db-bd8c-410d-a312-4d376699a48a.jpg",
+          "product-medias/photos/400839571/36646035-5c0b-4203-9549-d51ff52c21db.jpg"
+        ],
+        "propertiesPortion": [
+          {
+            "id": 621,
+            "name": "Диагональ/разрешение",
+            "value": "14\"/1920x1200 пикс.",
+            "nameDescription": null,
+            "valueDescription": null,
+            "priority": 1,
+            "measure": null
+          },
+          {
+            "id": 30852930,
+            "name": "Процессор",
+            "value": "Intel Core i5 13500H 2.6 ГГц",
+            "nameDescription": null,
+            "valueDescription": null,
+            "priority": 2,
+            "measure": null
+          },
+          {
+            "id": 30852805,
+            "name": "Оперативная память (RAM)",
+            "value": "16",
+            "nameDescription": "Часть системной памяти, от которой зависят скорость выполнения всех операций и быстродействие девайса в целом.",
+            "valueDescription": null,
+            "priority": 3,
+            "measure": "ГБ"
+          },
+          {
+            "id": 30852878,
+            "name": "Максимальная оперативная память",
+            "value": "16",
+            "nameDescription": "Максимальный объём оперативного запоминающего устройства, который будет считываться материнской платой и процессором.",
+            "valueDescription": null,
+            "priority": 4,
+            "measure": "ГБ"
+          },
+          {
+            "id": 630510,
+            "name": "Общий объем накопителя",
+            "value": "SSD 512 ГБ",
+            "nameDescription": null,
+            "valueDescription": null,
+            "priority": 5,
+            "measure": null
+          }
+        ]
+      },
+      {
+        "productId": "402165412",
+        "name": "Ноутбук HONOR MagicBook 16 16\" IPS Intel Core Ultra 5 325 16Гб 512Гб SSD Intel Graphics DOS серый 5301ASVN",
+        "nameTranslit": "noutbuk-honor-magicbook-16-16-ips-intel-core-ultra-5-325-16gb-512gb-ssd-intel-graphics-dos-seryi-5301asvn",
+        "productType": "ZCON",
+        "usedProductType": null,
+        "materialCisNumber": "402165412",
+        "materialSource": "ERP",
+        "modelName": "MagicBook 16 16\" IPS Intel Core Ultra 5 325 16Гб 512Гб SSD Intel Graphics DOS серый 5301ASVN",
+        "rating": {
+          "star": 5,
+          "count": 13,
+          "percent": null
+        },
+        "supplier": null,
+        "vendorCatalog": null,
+        "sublicense": false,
+        "saleLegal": true,
+        "isMprimeSubscription": false,
+        "isPreorder": false,
+        "weight": 2.4,
+        "image": "product-medias/photos/402165412/a548c55c-450c-407a-b752-eddf5938b6ae.jpg",
+        "brandId": "1077",
+        "brandName": "HONOR",
+        "status": {
+          "showCase": false,
+          "availableOnlyInRetailStore": false,
+          "soldOut": false,
+          "isPrepayment": false,
+          "isCannotBeExchanged": false
+        },
+        "category": {
+          "id": "987",
+          "name": "Ноутбуки"
+        },
+        "properties": null,
+        "images": [
+          "product-medias/photos/402165412/a548c55c-450c-407a-b752-eddf5938b6ae.jpg",
+          "product-medias/photos/402165412/50310b61-1107-4f18-8dc7-cc4b27698db7.jpg",
+          "product-medias/photos/402165412/4a1b6378-8381-4861-9bd4-8a70683c0b82.jpg",
+          "product-medias/photos/402165412/f61eb3b3-07ab-4263-90b6-281d2b676b34.jpg",
+          "product-medias/photos/402165412/5fcc1be2-3be6-4f90-a7bd-38e2ae8bcd70.jpg",
+          "product-medias/photos/402165412/662a9a54-b5a1-4bc7-bb5b-bee3b4f205f4.jpg",
+          "product-medias/photos/402165412/e5d8281e-376c-41e1-9bb7-ea8c3e2b52a0.jpg",
+          "product-medias/photos/402165412/f387ddf9-ccef-48bb-b813-34970c983bb8.jpg",
+          "product-medias/photos/402165412/02fadbee-d409-40fa-96bc-b169310a0ca1.jpg",
+          "product-medias/photos/402165412/44bf5072-77e2-456f-bb31-d1818ebeabf0.jpg",
+          "product-medias/photos/402165412/f8e17732-8c80-4173-933f-1e9c9b19e9b7.jpg"
+        ],
+        "propertiesPortion": [
+          {
+            "id": 621,
+            "name": "Диагональ/разрешение",
+            "value": "16\"/1920x1200 пикс.",
+            "nameDescription": null,
+            "valueDescription": null,
+            "priority": 1,
+            "measure": null
+          },
+          {
+            "id": 30852930,
+            "name": "Процессор",
+            "value": "Intel Core Ultra 5 325 2.1 ГГц",
+            "nameDescription": null,
+            "valueDescription": null,
+            "priority": 2,
+            "measure": null
+          },
+          {
+            "id": 30852805,
+            "name": "Оперативная память (RAM)",
+            "value": "16",
+            "nameDescription": "Часть системной памяти, от которой зависят скорость выполнения всех операций и быстродействие девайса в целом.",
+            "valueDescription": null,
+            "priority": 3,
+            "measure": "ГБ"
+          },
+          {
+            "id": 30852878,
+            "name": "Максимальная оперативная память",
+            "value": "32",
+            "nameDescription": "Максимальный объём оперативного запоминающего устройства, который будет считываться материнской платой и процессором.",
+            "valueDescription": null,
+            "priority": 4,
+            "measure": "ГБ"
+          },
+          {
+            "id": 630510,
+            "name": "Общий объем накопителя",
+            "value": "SSD 512 ГБ",
+            "nameDescription": null,
+            "valueDescription": null,
+            "priority": 5,
+            "measure": null
+          }
+        ]
+      },
+      {
+        "productId": "401169208",
+        "name": "Ноутбук HUAWEI MateBook 14",
+        "nameTranslit": "noutbuk-huawei-matebook-14",
+        "productType": "ZCON",
+        "usedProductType": null,
+        "materialCisNumber": "401169208",
+        "materialSource": "shelf",
+        "modelName": "MateBook 14",
+        "rating": {
+          "star": 5,
+          "count": 1,
+          "percent": null
+        },
+        "supplier": {
+          "id": "K000068352",
+          "name": "ООО \"СОВРЕМЕННЫЕ УСТРОЙСТВА\"",
+          "marketingName": "MODERN DEVICE",
+          "address": "117342, Москва, улица Бутлерова, 17",
+          "workSchedule": "Режим работы: согласно режиму работы ООО \"МВМ\"",
+          "ogrn": "1217700328988",
+          "inn": "9728041471",
+          "phone": "+7 900 000-00-00"
+        },
+        "vendorCatalog": null,
+        "sublicense": false,
+        "saleLegal": false,
+        "isMprimeSubscription": false,
+        "isPreorder": false,
+        "weight": 2.05,
+        "image": "product-medias/photos/401169208/eb508755-a501-4727-a801-cd86634aa882.jpg",
+        "brandId": "1801",
+        "brandName": "HUAWEI",
+        "status": {
+          "showCase": false,
+          "availableOnlyInRetailStore": false,
+          "soldOut": false,
+          "isPrepayment": false,
+          "isCannotBeExchanged": false
+        },
+        "category": {
+          "id": "987",
+          "name": "Ноутбуки"
+        },
+        "properties": null,
+        "images": [
+          "product-medias/photos/401169208/eb508755-a501-4727-a801-cd86634aa882.jpg",
+          "product-medias/photos/401169208/da3ec000-ac88-42bc-b020-ef6932d263e6.jpg",
+          "product-medias/photos/401169208/49d84747-6370-4727-a175-af75350a4b11.jpg",
+          "product-medias/photos/401169208/4e2fce47-1b65-4700-87eb-f121362fc631.jpg",
+          "product-medias/photos/401169208/8623b848-292b-4fa3-a2aa-dd41b49671ff.jpg",
+          "product-medias/photos/401169208/86f401f7-0de2-4fb1-8791-85bc38bbebe4.jpg",
+          "product-medias/photos/401169208/407d4935-0305-44cb-b1c5-b15198eecfb3.jpg",
+          "product-medias/photos/401169208/08164f01-b49b-4e11-b5a4-7a5121300f92.jpg",
+          "product-medias/photos/401169208/1115c603-179a-4612-afc8-df1ec0cf1822.jpg",
+          "product-medias/photos/401169208/b2dff4bc-5e78-4f22-b340-59e79f4e740b.jpg",
+          "product-medias/photos/401169208/25301ff7-18aa-42d8-881c-94886b3028af.jpg"
+        ],
+        "propertiesPortion": [
+          {
+            "id": 621,
+            "name": "Диагональ/разрешение",
+            "value": "14.2\"/2880x1920 пикс.",
+            "nameDescription": null,
+            "valueDescription": null,
+            "priority": 1,
+            "measure": null
+          },
+          {
+            "id": 30852930,
+            "name": "Процессор",
+            "value": "Intel Core Ultra 7 155H 3.8 ГГц",
+            "nameDescription": null,
+            "valueDescription": null,
+            "priority": 2,
+            "measure": null
+          },
+          {
+            "id": 30852805,
+            "name": "Оперативная память (RAM)",
+            "value": "16",
+            "nameDescription": "Часть системной памяти, от которой зависят скорость выполнения всех операций и быстродействие девайса в целом.",
+            "valueDescription": null,
+            "priority": 3,
+            "measure": "ГБ"
+          },
+          {
+            "id": 30852878,
+            "name": "Максимальная оперативная память",
+            "value": "16",
+            "nameDescription": "Максимальный объём оперативного запоминающего устройства, который будет считываться материнской платой и процессором.",
+            "valueDescription": null,
+            "priority": 4,
+            "measure": "ГБ"
+          },
+          {
+            "id": 630510,
+            "name": "Общий объем накопителя",
+            "value": "SSD 1 ТБ",
+            "nameDescription": null,
+            "valueDescription": null,
+            "priority": 5,
+            "measure": null
+          }
+        ]
+      }
+    ]
+  }
+}
