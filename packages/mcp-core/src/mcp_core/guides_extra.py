@@ -1,0 +1,217 @@
+"""Additional per-tool reference guides split out of :mod:`mcp_core.guides`.
+
+Kept separate solely to stay under the module line budget; imported and merged
+into :data:`mcp_core.guides.GUIDES` so callers see one mapping.
+"""
+# START_MODULE_CONTRACT
+# PURPOSE: Hold the Wave S2 per-tool behavioral guide text merged into mcp_core.guides.GUIDES.
+# SCOPE: Static markdown guidance text for M.Video, Eldorado, Price.ru, Youla, KNS, NIX and OnlineTrade.
+# DEPENDS: none (pure string table).
+# LINKS: M-RESOURCES; R-TOOL-RESOURCES; R-GUIDE-CONTRACTS.
+# END_MODULE_CONTRACT
+# START_MODULE_MAP
+# GUIDES_EXTRA: Additional per-tool reference text keyed by tool name.
+# END_MODULE_MAP
+
+from __future__ import annotations
+
+# START_BLOCK_GUIDES_EXTRA
+GUIDES_EXTRA: dict[str, str] = {
+    "mvideo_search": """## Return Format
+
+MvideoSearchResponse; the serialized fields and aliases are generated below.
+price_rub is the regular ruble price (salePrice, or basePrice if salePrice is absent)
+and is None when absent — never 0. M.Club bonus rubles stay in bonus_rubles and are
+never subtracted from price_rub. Zero matches return items=[] with info:no_results.
+
+## Error Format
+
+ToolError: BadRequestError on empty/whitespace query; RateLimitedError on HTTP 429;
+TransportDownError on HTTP 4xx/5xx, transport errors or body cap; ParserDriftError
+when the BFF search or details-list shape cannot be parsed.""",
+    "mvideo_card": """## Return Format
+
+MvideoCardResponse; the serialized fields and aliases are generated below.
+price_rub is the regular ruble price and is None when absent — never 0; M.Club
+bonus rubles stay in bonus_rubles. Watch is_showcase, available_only_in_store,
+and used_product_type warnings before treating a listing as new retail stock.
+
+## Error Format
+
+ToolError: BadRequestError when no numeric SKU can be extracted or host is not mvideo.ru;
+NotFoundError on HTTP 404; RateLimitedError on HTTP 429; TransportDownError on HTTP 4xx/5xx
+or network failures; ParserDriftError on unreadable BFF card JSON.""",
+    "eldorado_search": """## Return Format
+
+EldoradoSearchResponse; the serialized fields and aliases are generated below.
+Returns up to 60 matches from the initial /search.data chunk (no multi-page cursor).
+price_rub is the regular customer price in rubles and is None when absent — never 0;
+M.Club bonus rubles stay in bonus_rubles. Unrated items have rating=None (never 0).
+
+## Error Format
+
+ToolError: BadRequestError on empty/whitespace query; RateLimitedError on HTTP 429;
+TransportDownError on HTTP 4xx/5xx, empty body or network failure; ParserDriftError
+when the turbo-stream payload lacks initialListingChunk.""",
+    "eldorado_card": """## Return Format
+
+EldoradoCardResponse; the serialized fields and aliases are generated below.
+price_rub is the regular customer price in rubles and is None when absent — never 0;
+M.Club bonus rubles (mpoints) stay in bonus_rubles. Embedded buyer reviews strip all
+reviewer names and author ids (R-NO-PERSONAL-DATA).
+
+## Error Format
+
+ToolError: BadRequestError on off-host, legacy /cat/detail/ or malformed input;
+NotFoundError on HTTP 404 / ErrorResponse(404); RateLimitedError on HTTP 429;
+TransportDownError on HTTP 4xx/5xx or network failure; ParserDriftError on unreadable data.""",
+    "priceru_search": """## Return Format
+
+PriceRuSearchResponse; the serialized fields and aliases are generated below.
+Multi-shop aggregated models (`item_type="model"`) populate `min_price_rub`/`max_price_rub`/`avg_price_rub`
+and `shop_count`/`offer_count`, leaving `price_rub=None` so an unverified "от X ₽" range is never mistaken
+for a concrete single-retailer SKU price. Standalone offers (`item_type="offer"`, handle `offer:<id>`)
+populate concrete `price_rub`, `shop_name` and `availability`. Missing prices are None, never 0.
+
+## Error Format
+
+ToolError: BadRequestError on empty query, unsupported sort or non-positive region_id;
+RateLimitedError on HTTP 429; TransportDownError on HTTP 403/418/5xx, HTML DDoS-Guard wall or network failure;
+UpstreamTimeoutError on timeout; ParserDriftError when /v4/search JSON changes shape.""",
+    "priceru_card": """## Return Format
+
+PriceRuCardResponse; the serialized fields and aliases are generated below.
+For catalog models, `offers` carries concrete retail store offers from `/v4/models/{id}/offers`;
+`price_rub` and `min_price_shop` come strictly from the cheapest concrete priced offer in `offers`
+(never copied from an unverified range when `offers` is empty). Ratings normalize 0..100 to 0..5.
+Reviewer personal author names are omitted (`R-NO-PERSONAL-DATA`). Missing prices are None, never 0.
+
+## Error Format
+
+ToolError: BadRequestError on foreign/malformed item_id_or_url or invalid region_id;
+NotFoundError when the model, offer or URL slug does not exist; RateLimitedError on HTTP 429;
+TransportDownError on HTTP 403/418/5xx or HTML wall; ParserDriftError when payload shape changes.""",
+    "youla_search": """## Return Format
+
+YoulaSearchResponse; the serialized fields and aliases are generated below.
+Prices convert upstream integer kopecks to RUB; free ("Бесплатно") and negotiable listings return
+`price_rub=None`, never 0. Search rows do not carry item condition (`condition_on_card=True`);
+call `youla_card` to verify new vs used. Pass `next_cursor` for pagination while `has_next_page=True`.
+
+## Error Format
+
+ToolError: BadRequestError on empty query, invalid 24-hex city_id or unsupported sort;
+RateLimitedError on HTTP 429; TransportDownError on HTTP 403/5xx, HTML wall or network failure;
+UpstreamTimeoutError on timeout; ParserDriftError on GraphQL errors or missing data.feed.items.""",
+    "youla_card": """## Return Format
+
+YoulaCardResponse; the serialized fields and aliases are generated below.
+`price_rub` is the buyer-payable price in RUB (after seller discount); `old_price_rub` and `discount_percent`
+appear only during a verified seller discount (conflicting discounts return `price_rub=None` with a warning).
+`availability` derives strictly from Youla boolean flags (`is_published`/`is_sold`/`is_archived`/`is_deleted`/`is_blocked`).
+`seller.shop_name` is populated only for commercial shops (`is_shop=true` / commercial type), never private persons.
+
+## Error Format
+
+ToolError: BadRequestError on foreign/malformed item_id_or_url; NotFoundError on HTTP 404;
+RateLimitedError on HTTP 429; TransportDownError on HTTP 403/5xx or HTML wall;
+ParserDriftError when v1 product JSON changes shape.""",
+    "kns_search": """## Return Format
+
+KnsSearchResponse; serialized fields are generated below.
+Prices are rubles: `price_rub` is the everyday retail price (including VAT as
+shown on KNS) and the only price to quote/rank; `club_price_rub` («Клубная цена»)
+is conditional and stays separate; `old_price_rub` is the struck-through reference.
+Missing prices are null, never 0. Exact-SKU queries may redirect once on kns.ru
+to a product card (`extraction="card_html"`, `info:redirected_to_product`). Zero
+results returns healthy empty items with `info:no_results` (promo `spec_offers` dropped).
+
+## Error Format
+
+ToolError: BadRequestError for queries shorter than 2 characters;
+RateLimitedError on HTTP 429 or bot challenge; UpstreamTimeoutError on HTTP
+timeouts; TransportDownError on HTTP 5xx, off-host redirect, or network errors;
+ParserDriftError when product markup disappears.""",
+    "kns_card": """## Return Format
+
+KnsCardResponse; serialized fields are generated below.
+`price_rub` is the everyday retail price (null when absent, never 0);
+`club_price_rub` and `old_price_rub` stay separate. Includes `vat_note`,
+`in_stock`, `availability`, `pickup_info`, `delivery_info`, `rating`, `review_count`.
+Written review texts live on separate `/otzyvy/` pages and are not fetched.
+
+## Error Format
+
+ToolError: BadRequestError when `slug_or_url` is not a valid KNS slug or
+`https://www.kns.ru/product/<slug>/` URL; NotFoundError on HTTP 404;
+RateLimitedError on HTTP 429 or bot challenge; UpstreamTimeoutError on HTTP
+timeouts; TransportDownError on HTTP 5xx or network errors; ParserDriftError
+when product card markup is absent.""",
+    "nix_search": """## Return Format
+
+NixSearchResponse; serialized fields are generated below.
+`price_rub` is the everyday Moscow retail price («ЦЕНА», right column in two-price
+rows, left column in single-price rows) — quote and rank this one. `superprice_rub`
+is the conditional prepayment/branch «СУПЕРЦЕНА» and stays separate.
+`in_stock_now=True` marks immediate shelf availability (`ЕСТЬ`) vs dated supply
+(`08.12`, `in_stock_now=False`). Missing prices are null, never 0.
+
+## Error Format
+
+ToolError: BadRequestError for queries shorter than 2 characters or invalid
+`NIX_STORE`; RateLimitedError on HTTP 429 or bot challenge; UpstreamTimeoutError
+on HTTP timeouts; TransportDownError on HTTP 5xx, session failure, or network
+errors; ParserDriftError when FastSearch JSON/table markup drifts.""",
+    "nix_card": """## Return Format
+
+NixCardResponse; serialized fields are generated below.
+Decodes NIX's `windows-1251` product page. Separates `price_rub` (everyday retail
+«ЦЕНА»), `superprice_rub` (prepayment/branch «СУПЕРЦЕНА»), and `corporate_price_rub`
+(«за б/н юрлицам»). Monthly credit figures (`#online_credit`) are excluded.
+`specs` contains up to 30 `#PriceTable` hardware rows.
+
+## Error Format
+
+ToolError: BadRequestError when `good_id_or_url` is not a positive numeric
+`good_id` or `https://www.nix.ru/autocatalog/..._<id>.html` URL; NotFoundError
+on HTTP 404 or `/goods.php` redirect to `/price/index.html`; RateLimitedError
+on HTTP 429 or bot challenge; UpstreamTimeoutError on HTTP timeouts;
+TransportDownError on HTTP 5xx or network errors; ParserDriftError when card
+markup is absent.""",
+    "onlinetrade_card": """## Return Format
+
+OnlinetradeCardResponse; serialized fields and aliases are generated below.
+price_rub is the regular everyday price in rubles and is None when absent or
+when only a conditional ON-club price is shown — never 0. old_price_rub is the
+displayed strikethrough price; club_price_rub holds any separately shown ON-club
+member price. ON-bonus cashback and accessory recommendation tiles are excluded.
+mpn carries Код производителя / schema.org sku; rating and review_count come
+from schema.org AggregateRating.
+
+## Error Format
+
+ToolError: BadRequestError when no positive 4..12-digit product code can be
+extracted or the URL host/path is outside onlinetrade.ru/catalogue;
+NotFoundError on HTTP 404 or explicit missing-product pages;
+ChallengeRequiredError (challenge_required) on ServicePipe /xpvnsulc/ or loader
+walls (never cached); RateLimitedError on HTTP 429; TransportDownError on CDP
+or blocked navigation failures; ParserDriftError when a rendered card has
+neither title nor price without challenge evidence.""",
+    "onlinetrade_search": """## Return Format
+
+OnlinetradeSearchResponse; serialized fields and aliases are generated below.
+Queries are encoded in windows-1251 as /sitesearch.html requires. price_rub is
+the regular everyday price in rubles and is None when absent or club-only —
+never 0. Separate ON-club prices appear in club_price_rub; ON-bonus cashback is
+excluded. An explicit empty-search page returns count=0 with an info:no_results
+note and healthy=true rather than parser_drift.
+
+## Error Format
+
+ToolError: BadRequestError on whitespace-only queries; ChallengeRequiredError
+(challenge_required) on ServicePipe /xpvnsulc/ or loader walls (never cached);
+RateLimitedError on HTTP 429; TransportDownError on CDP or blocked navigation
+failures; ParserDriftError when a rendered page yields zero product tiles
+without an empty-search notice or challenge evidence.""",
+}
+# END_BLOCK_GUIDES_EXTRA

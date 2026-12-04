@@ -248,6 +248,113 @@
       },
       "item_id_field": "product_id",
       "card_id_field": "product_id"
+    },
+    "mvideo": {
+      "module": "mvideo_connector.server",
+      "listing": {
+        "tool": "mvideo_search",
+        "kwargs": {
+          "query": "dyson v15"
+        }
+      },
+      "card": {
+        "tool": "mvideo_card",
+        "id_argument": "product_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "eldorado": {
+      "module": "eldorado_connector.server",
+      "listing": {
+        "tool": "eldorado_search",
+        "kwargs": {
+          "query": "dyson v15"
+        }
+      },
+      "card": {
+        "tool": "eldorado_card",
+        "id_argument": "product_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "priceru": {
+      "module": "priceru_connector.server",
+      "listing": {
+        "tool": "priceru_search",
+        "kwargs": {
+          "query": "dyson v15"
+        }
+      },
+      "card": {
+        "tool": "priceru_card",
+        "id_argument": "item_id_or_url"
+      },
+      "item_id_field": "item_id",
+      "card_id_field": "item_id",
+      "listing_price_field": "min_price_rub",
+      "card_price_field": "price_rub"
+    },
+    "youla": {
+      "module": "youla_connector.server",
+      "listing": {
+        "tool": "youla_search",
+        "kwargs": {
+          "query": "ноутбук"
+        }
+      },
+      "card": {
+        "tool": "youla_card",
+        "id_argument": "item_id_or_url"
+      },
+      "item_id_field": "item_id",
+      "card_id_field": "item_id"
+    },
+    "kns": {
+      "module": "kns_connector.server",
+      "listing": {
+        "tool": "kns_search",
+        "kwargs": {
+          "query": "i5-14600K"
+        }
+      },
+      "card": {
+        "tool": "kns_card",
+        "id_argument": "slug_or_url"
+      },
+      "item_id_field": "slug",
+      "card_id_field": "slug"
+    },
+    "nix": {
+      "module": "nix_connector.server",
+      "listing": {
+        "tool": "nix_search",
+        "kwargs": {
+          "query": "i5-14600K"
+        }
+      },
+      "card": {
+        "tool": "nix_card",
+        "id_argument": "good_id_or_url"
+      },
+      "item_id_field": "good_id",
+      "card_id_field": "good_id"
+    },
+    "onlinetrade": {
+      "module": "onlinetrade_connector.server",
+      "listing": {
+        "tool": "onlinetrade_search",
+        "kwargs": {
+          "query": "Intel Core i5-14600K"
+        }
+      },
+      "card": {
+        "tool": "onlinetrade_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
     }
   },
   "compare_queries": {
@@ -288,7 +395,14 @@
     "cian": ["cian.ru"],
     "regard": ["regard.ru"],
     "compday": ["compday.ru"],
-    "bit28": ["28bit.ru"]
+    "bit28": ["28bit.ru"],
+    "mvideo": ["mvideo.ru"],
+    "eldorado": ["eldorado.ru"],
+    "priceru": ["price.ru"],
+    "youla": ["youla.ru"],
+    "kns": ["kns.ru"],
+    "nix": ["nix.ru"],
+    "onlinetrade": ["onlinetrade.ru"]
   },
   "card_url_templates": {
     "dns": "https://www.dns-shop.ru/product/{id}/",
@@ -322,6 +436,13 @@
     "cian": [{"tool": "cian_search", "kind": "listing"}, {"tool": "cian_card", "kind": "card"}],
     "regard": [{"tool": "regard_search", "kind": "listing"}, {"tool": "regard_card", "kind": "card"}],
     "compday": [{"tool": "compday_search", "kind": "listing"}, {"tool": "compday_card", "kind": "card"}],
-    "bit28": [{"tool": "bit28_search", "kind": "listing"}, {"tool": "bit28_card", "kind": "card"}]
+    "bit28": [{"tool": "bit28_search", "kind": "listing"}, {"tool": "bit28_card", "kind": "card"}],
+    "mvideo": [{"tool": "mvideo_search", "kind": "listing"}, {"tool": "mvideo_card", "kind": "card"}],
+    "eldorado": [{"tool": "eldorado_search", "kind": "listing"}, {"tool": "eldorado_card", "kind": "card"}],
+    "priceru": [{"tool": "priceru_search", "kind": "listing"}, {"tool": "priceru_card", "kind": "card"}],
+    "youla": [{"tool": "youla_search", "kind": "listing"}, {"tool": "youla_card", "kind": "card"}],
+    "kns": [{"tool": "kns_search", "kind": "listing"}, {"tool": "kns_card", "kind": "card"}],
+    "nix": [{"tool": "nix_search", "kind": "listing"}, {"tool": "nix_card", "kind": "card"}],
+    "onlinetrade": [{"tool": "onlinetrade_search", "kind": "listing"}, {"tool": "onlinetrade_card", "kind": "card"}]
   }
 }

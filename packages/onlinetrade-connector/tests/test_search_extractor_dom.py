@@ -52,6 +52,7 @@ def _extract_inline(html: str, page_url: str = SEARCH_PAGE_URL) -> dict:
 
 
 @pytest.mark.req("R-ONLINETRADE-CONNECTOR")
+@pytest.mark.req("R-ONLINETRADE-CONNECTOR", "R-ONLINETRADE-CONNECTOR.prices")
 def test_search_fixture_parses_exact_ground_truth_in_jsdom() -> None:
     payload = _extract(server._SEARCH_EXTRACT_JS)
     assert payload["servicepipe_wall"] is False

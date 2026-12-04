@@ -33,6 +33,13 @@ def test_all_installed_sources_are_mounted():
         "regard_search",
         "compday_search",
         "bit28_search",
+        "mvideo_search",
+        "eldorado_search",
+        "priceru_search",
+        "youla_search",
+        "kns_search",
+        "nix_search",
+        "onlinetrade_search",
         "compare_prices",
     }
     missing = expected_markers - names
@@ -53,21 +60,20 @@ def test_tool_names_keep_their_source_prefixes():
 def test_the_mounted_count_matches_the_imported_sources():
     tools = asyncio.run(server.mcp.list_tools())
     names = {t.name for t in tools}
-    # 8 + 3 + 2 + 3 + 3 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 4 = 43 mounted tools across
-    # 16 servers, plus marketplace_sources and marketplace_health, which this
-    # server owns rather than mounts. Operator-only *_selfcheck diagnostics are
-    # not MCP tools.
+    # 57 mounted tools across 23 servers, plus marketplace_sources and
+    # marketplace_health, which this server owns rather than mounts.
+    # Operator-only *_selfcheck diagnostics are not MCP tools.
     own = {"marketplace_sources", "marketplace_health"}
     assert own <= names
-    assert len(tools) == 45, f"expected 43 mounted tools + 2 own, got {len(tools)}"
-    assert len(names - own) == 43
+    assert len(tools) == 59, f"expected 57 mounted tools + 2 own, got {len(tools)}"
+    assert len(names - own) == 57
 
 
 def test_marketplace_sources_reports_what_mounted():
     """A skipped source must be visible to the client, not just to stderr."""
     result = asyncio.run(server.marketplace_sources())
 
-    assert result.mounted_count == 16
+    assert result.mounted_count == 23
     assert result.skipped_count == 0
     assert "wildberries" in result.mounted
     assert "citilink" in result.mounted

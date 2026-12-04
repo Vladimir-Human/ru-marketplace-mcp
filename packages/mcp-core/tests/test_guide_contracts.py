@@ -63,15 +63,27 @@ CALLS = {
     "detmir_category": {"alias": "toys"},
     "dns_card": {"product_url": "b7a1667f9b19ed20"},
     "dns_search": {"query": "laptop"},
+    "eldorado_card": {"product_url": "400451018"},
+    "eldorado_search": {"query": "dyson v15"},
+    "kns_card": {"slug_or_url": "processor-intel-core-i5-14600kf-oem"},
+    "kns_search": {"query": "i5-14600K"},
     "lamoda_card": {"sku_or_url": "MP002XM1RMM3"},
     "lamoda_search": {"query": "laptop"},
     "marketplace_health": {},
     "marketplace_sources": {},
     "megamarket_card": {"item_id_or_url": "1234567"},
     "megamarket_search": {"query": "laptop"},
+    "mvideo_card": {"product_url": "400839571"},
+    "mvideo_search": {"query": "dyson v15"},
+    "nix_card": {"good_id_or_url": "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K_756942.html"},
+    "nix_search": {"query": "i5-14600K"},
+    "onlinetrade_card": {"product_id_or_url": "3954067"},
+    "onlinetrade_search": {"query": "Intel Core i5-14600K"},
     "ozon_card": {"sku_or_path": "1234"},
     "ozon_reviews": {"sku_or_path": "1234", "limit": 2},
     "ozon_search": {"query": "laptop"},
+    "priceru_card": {"item_id_or_url": "131846"},
+    "priceru_search": {"query": "dyson v15"},
     "regard_card": {"product_id_or_url": "702624"},
     "regard_search": {"query": "ryzen"},
     "taobao_card": {"item_id_or_url": "123456789012"},
@@ -86,6 +98,8 @@ CALLS = {
     "wb_seller": {"supplier_id": 1234},
     "yandex_card": {"product_id": "4315891968"},
     "yandex_search": {"query": "laptop"},
+    "youla_card": {"item_id_or_url": "69ee08d398da3b020102cd9d"},
+    "youla_search": {"query": "laptop"},
 }
 
 
@@ -403,6 +417,76 @@ def _prepare(monkeypatch, tool_name, mode="normal"):
     elif prefix == "bit28":
         filename = "card_9700x.html" if tool_name.endswith("card") else "search_9700x.html"
         _stub(monkeypatch, module, "_fetch_html", _fixture("bit28", filename))
+    elif prefix == "mvideo":
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+        search_ids = json.loads(_fixture("mvideo", "search_ids.json"))
+        details = json.loads(_fixture("mvideo", "details_list.json"))
+        prices = json.loads(_fixture("mvideo", "prices.json"))
+        card = json.loads(_fixture("mvideo", "card.json"))
+
+        async def mvideo_req(method, url, label, **kwargs):
+            if "/bff/products/v2/search" in url:
+                return copy.deepcopy(search_ids)
+            if "/bff/product-details/list" in url:
+                return copy.deepcopy(details)
+            if "/bff/products/prices" in url:
+                return copy.deepcopy(prices)
+            return copy.deepcopy(card)
+
+        monkeypatch.setattr(module, "_request_json", mvideo_req)
+    elif prefix == "eldorado":
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+        filename = "card_data.json" if tool_name.endswith("card") else "search_data.json"
+        _stub(monkeypatch, module, "_fetch_text", (200, _fixture("eldorado", filename)))
+    elif prefix == "priceru":
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+        search_txt = _fixture("priceru", "search_dyson_live.json")
+        model_txt = _fixture("priceru", "model_card_live.json")
+        offers_txt = _fixture("priceru", "model_offers_live.json")
+
+        async def priceru_raw(method, url, **kwargs):
+            if url.endswith("/v4/search"):
+                return 200, search_txt
+            if "/offers" in url:
+                return 200, offers_txt
+            return 200, model_txt
+
+        monkeypatch.setattr(module, "_request_raw", priceru_raw)
+    elif prefix == "youla":
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+        filename = "card_dyson_live.json" if tool_name.endswith("card") else "search_laptop_live.json"
+        _stub(monkeypatch, module, "_request_raw", (200, _fixture("youla", filename)))
+    elif prefix == "kns":
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+        _stub(monkeypatch, module, "_get_with_location", (200, _fixture("kns", "search_i5_14600k.html"), ""))
+        _stub(monkeypatch, module, "get_text_with_retries", (200, _fixture("kns", "card_i5_14600kf.html")))
+    elif prefix == "nix":
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+        card_bytes = _fixture("nix", "card_i5_14600k.html").encode("cp1251", errors="replace")
+        _stub(monkeypatch, module, "_ensure_session_id", "fixture-ssid")
+        _stub(monkeypatch, module, "_post_fast_search", (200, _fixture("nix", "search_i5_14600k.json")))
+        _stub(monkeypatch, module, "_get_bytes_with_retries", (200, card_bytes, "windows-1251", ""))
+    elif prefix == "onlinetrade":
+        monkeypatch.setattr(module, "_min_gap", 0.0)
+        item = {
+            "product_id": "3954067",
+            "title": "Процессор INTEL Core i5-14600KF LGA1700 OEM",
+            "price_meta": "23149",
+            "price_text": "23 149 ₽",
+            "old_price_text": "24 949 ₽",
+            "old_price_marked": True,
+            "club_price_text": None,
+            "price_texts": {"attached": ["23 149 ₽", "23 149"], "other": []},
+            "mpn": "CM8071504821014",
+            "rating_text": "5.0",
+            "review_count_text": "7",
+            "is_available": True,
+            "url": "https://www.onlinetrade.ru/catalogue/protsessory-c342/intel/protsessor_intel_core_i5_14600kf_lga1700_oem_cm8071504821014-3954067.html",
+            "canonical_url": "https://www.onlinetrade.ru/catalogue/protsessory-c342/intel/protsessor_intel_core_i5_14600kf_lga1700_oem_cm8071504821014-3954067.html",
+            "image_url": "",
+        }
+        payload = item if tool_name.endswith("card") else {"page_title": "Поиск", "items": [item]}
+        _stub(monkeypatch, module, "_cdp_render", payload)
     elif prefix == "marketplace":
         monkeypatch.setattr(
             chrome_cdp,

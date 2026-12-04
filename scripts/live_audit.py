@@ -50,6 +50,7 @@ import live_matrix
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GUARD = (live_matrix.PLAN_LIMIT, live_matrix.SOURCE_LIMIT)
+PHASE_A_RUNS = 3
 
 # START_BLOCK_PURE_PLANS
 
@@ -103,8 +104,8 @@ def _group(cases: dict[str, Any], source: str) -> str:
 def _phase_a(
     cases: dict[str, Any], ids: dict[str, Any], costs: dict[tuple[str, str], int], guard: tuple[int, int]
 ) -> list[list[dict[str, Any]]]:
-    bins: list[list[dict[str, Any]]] = [[], []]
-    spent: list[Counter[str]] = [Counter(), Counter()]
+    bins: list[list[dict[str, Any]]] = [[] for _ in range(PHASE_A_RUNS)]
+    spent: list[Counter[str]] = [Counter() for _ in range(PHASE_A_RUNS)]
     for source, tools in cases["phase_a_tools"].items():
         bundle = []
         for spec in tools:
@@ -129,7 +130,11 @@ def _phase_a(
         for i, chunk in enumerate(chunks):
             amount = sum(sum(c["costs"].values()) for c in chunk)
             # Keep other source bundles whole and WB chunks in their assigned runs.
-            candidates = [i] if source == "wildberries" else [min(range(2), key=lambda n: len(bins[n]))]
+            candidates = (
+                [i]
+                if source == "wildberries"
+                else sorted(range(PHASE_A_RUNS), key=lambda n: (spent[n].total(), len(bins[n])))
+            )
             selected = next(
                 (
                     n
@@ -139,7 +144,7 @@ def _phase_a(
                 None,
             )
             if selected is None:
-                raise ValueError("phase A inventory cannot fit two guarded runs")
+                raise ValueError("phase A inventory cannot fit guarded runs")
             bins[selected].extend(chunk)
             spent[selected][_group(cases, source)] += amount
     return bins
@@ -254,7 +259,7 @@ def plan_run(
     guard: tuple[int, int] = GUARD,
 ) -> list[dict[str, Any]]:
     """Pure plan; winner slots are resolved and source-guarded only after the answer."""
-    if phase not in {"A", "B", "C"} or not 1 <= run <= {"A": 2, "B": 3, "C": 8}[phase] or cycle < 1:
+    if phase not in {"A", "B", "C"} or not 1 <= run <= {"A": PHASE_A_RUNS, "B": 3, "C": 8}[phase] or cycle < 1:
         raise ValueError("invalid audit phase/run/cycle")
     if phase == "A":
         if cycle != 1:
@@ -1210,11 +1215,19 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
     plan_costs = _cost_table(cases, []) if args.phase == "A" else costs
     plan = plan_run(cases, ids, plan_costs, args.phase, args.run, cycle=args.cycle, guard=guard)
     if args.phase == "A":
-        done = {row["key"] for row in previous if str(row.get("key", "")).startswith("A:")}
-        keys = {call["key"] for call in plan}
-        whole = {call["key"] for n in (1, 2) for call in plan_run(cases, ids, plan_costs, "A", n, guard=guard)}
-        if done and (done & keys or done | keys != whole):
-            raise ValueError("phase A split changed since the other run; start a new cycle")
+        by_run = {
+            n: {call["key"] for call in plan_run(cases, ids, plan_costs, "A", n, guard=guard)}
+            for n in range(1, PHASE_A_RUNS + 1)
+        }
+        keys = by_run[args.run]
+        for other in range(1, PHASE_A_RUNS + 1):
+            if other == args.run:
+                continue
+            prev_path = REPO_ROOT / ".live-audit" / str(args.cycle) / f"A{other}" / "audit.json"
+            if prev_path.exists():
+                prev_keys = {row["key"] for row in _load(prev_path, {}).get("calls", [])}
+                if prev_keys != by_run[other] or (prev_keys & keys):
+                    raise ValueError("phase A split changed since the other run; start a new cycle")
     async with open_session(budget, directory, capture_dir=capture_dir) as session:
         rows = await execute_plan(
             plan,

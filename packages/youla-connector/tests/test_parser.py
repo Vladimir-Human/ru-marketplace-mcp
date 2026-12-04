@@ -72,6 +72,7 @@ def test_validate_city_id() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.req("R-YOULA-CONNECTOR", "R-YOULA-CONNECTOR.classifieds-truth")
 def test_parse_search_converts_kopecks_to_rub_and_preserves_cursor() -> None:
     payload = _load("search_laptop_live.json")
     items, has_next, cursor, is_empty_marker, warnings = parser.parse_search_payload(payload)

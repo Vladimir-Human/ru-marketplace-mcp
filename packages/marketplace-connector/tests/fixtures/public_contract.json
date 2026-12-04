@@ -978,6 +978,166 @@
       "type": "object"
     }
   },
+  "eldorado_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "bonus_rubles": {},
+        "brand": {},
+        "category": {},
+        "description": {},
+        "discount_percent": {},
+        "image_url": {},
+        "is_available": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "product_id": {},
+        "rating": {},
+        "rating_stars": {},
+        "review_count": {},
+        "reviews": {},
+        "seller": {},
+        "specs": {},
+        "status": {},
+        "stock_quantity": {},
+        "tier_used": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_url"
+      ],
+      "type": "object"
+    }
+  },
+  "eldorado_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "query": {},
+        "status": {},
+        "tier_used": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 24,
+          "maximum": 60,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "kns_card": {
+    "output": {
+      "properties": {
+        "availability": {},
+        "brand": {},
+        "club_price_rub": {},
+        "delivery_info": {},
+        "description": {},
+        "discount_percent": {},
+        "image": {},
+        "in_stock": {},
+        "meta": {},
+        "old_price_rub": {},
+        "pickup_info": {},
+        "price_rub": {},
+        "product_id": {},
+        "rating": {},
+        "review_count": {},
+        "slug": {},
+        "spec_summary": {},
+        "title": {},
+        "url": {},
+        "vat_note": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "slug_or_url": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "kns_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "page_count": {},
+        "query": {},
+        "resolved_url": {},
+        "returned": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 32,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "lamoda_card": {
     "output": {
       "properties": {
@@ -1133,6 +1293,230 @@
       "type": "object"
     }
   },
+  "mvideo_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "available_only_in_store": {},
+        "bonus_rubles": {},
+        "brand": {},
+        "category": {},
+        "description": {},
+        "discount_percent": {},
+        "image_url": {},
+        "is_available": {},
+        "is_prepayment": {},
+        "is_showcase": {},
+        "model_name": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "product_id": {},
+        "properties": {},
+        "rating": {},
+        "review_count": {},
+        "seller": {},
+        "status": {},
+        "tier_used": {},
+        "title": {},
+        "url": {},
+        "used_product_type": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_url"
+      ],
+      "type": "object"
+    }
+  },
+  "mvideo_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "offset": {},
+        "query": {},
+        "status": {},
+        "tier_used": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 24,
+          "maximum": 48,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 480,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "nix_card": {
+    "output": {
+      "properties": {
+        "availability": {},
+        "brand": {},
+        "corporate_price_rub": {},
+        "good_id": {},
+        "image": {},
+        "in_stock": {},
+        "meta": {},
+        "price_rub": {},
+        "sku": {},
+        "spec_summary": {},
+        "specs": {},
+        "superprice_rub": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "good_id_or_url": {
+          "maxLength": 350,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "good_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "nix_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "page_count": {},
+        "query": {},
+        "returned": {},
+        "store": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "onlinetrade_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "club_price_rub": {},
+        "is_available": {},
+        "mpn": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "product_id": {},
+        "rating": {},
+        "review_count": {},
+        "status": {},
+        "tier_used": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "onlinetrade_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "query": {},
+        "status": {},
+        "tier_used": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "ozon_card": {
     "output": {
       "properties": {
@@ -1234,6 +1618,131 @@
           "type": "integer"
         },
         "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "priceru_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "avg_price_rub": {},
+        "brand": {},
+        "category": {},
+        "condition": {},
+        "description": {},
+        "discount_percent": {},
+        "in_stock": {},
+        "item_id": {},
+        "item_type": {},
+        "max_price_rub": {},
+        "min_price_rub": {},
+        "min_price_shop": {},
+        "offer_count": {},
+        "offers": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "rating": {},
+        "region_id": {},
+        "review_count": {},
+        "reviews": {},
+        "shop_count": {},
+        "specs": {},
+        "status": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "include_reviews": {
+          "default": false,
+          "type": "boolean"
+        },
+        "item_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        },
+        "offers_limit": {
+          "default": 10,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "region_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "item_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "priceru_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "page": {},
+        "query": {},
+        "region_id": {},
+        "sort": {},
+        "status": {},
+        "total": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "region_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sort": {
+          "default": "popularity",
           "type": "string"
         }
       },
@@ -1770,6 +2279,106 @@
         "query": {
           "maxLength": 200,
           "minLength": 2,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "youla_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "availability": {},
+        "availability_evidence": {},
+        "city": {},
+        "condition": {},
+        "delivery_available": {},
+        "description": {},
+        "discount_percent": {},
+        "favorites": {},
+        "images": {},
+        "item_id": {},
+        "old_price_rub": {},
+        "params": {},
+        "payment_available": {},
+        "posted_at": {},
+        "price_rub": {},
+        "safe_deal": {},
+        "seller": {},
+        "status": {},
+        "title": {},
+        "updated_at": {},
+        "url": {},
+        "views": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "item_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "youla_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "city_id": {},
+        "count": {},
+        "has_next_page": {},
+        "items": {},
+        "next_cursor": {},
+        "query": {},
+        "sort": {},
+        "status": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "city_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cursor": {
+          "default": "",
+          "maxLength": 512,
+          "type": "string"
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sort": {
+          "default": "default",
           "type": "string"
         }
       },

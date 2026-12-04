@@ -50,6 +50,7 @@ def test_extract_product_id_accepts_valid_inputs(raw: str, expected: str) -> Non
         "//www.eldorado.ru/products/400451018",
     ],
 )
+@pytest.mark.req("R-ELDORADO-CONNECTOR", "R-ELDORADO-CONNECTOR.hosts")
 def test_extract_product_id_rejects_untrusted_or_malformed_inputs(raw: str) -> None:
     assert parser.extract_product_id(raw, hosts=HOSTS) is None
 
@@ -91,6 +92,7 @@ def test_real_captured_search_data_matches_ground_truth() -> None:
     assert first.image_url.startswith("https://mcdn.mvideo.ru/")
 
 
+@pytest.mark.req("R-ELDORADO-CONNECTOR", "R-ELDORADO-CONNECTOR.prices-and-pii")
 def test_real_captured_card_data_matches_ground_truth_and_strips_reviewer_pii() -> None:
     parsed = parser.parse_card_payload(_raw("card_data.json"), requested_id="400451018", site_base=SITE, hosts=HOSTS)
     assert parsed["status"] == "ok"

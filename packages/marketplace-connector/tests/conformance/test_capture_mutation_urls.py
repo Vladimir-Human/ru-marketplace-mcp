@@ -43,19 +43,25 @@ OUTPUT_EXTRA_PAGE_HOSTS = {"taobao": ("detail.tmall.com",)}
 
 
 def _schema_url_names(schema: Any) -> set[str]:
-    names = set()
+    names: set[str] = set()
     if isinstance(schema, dict):
-        for name, field in schema.get("properties", {}).items():
-            description = field.get("description", "")
-            # Mentioning a listing URL in an id/alias description does not make that field a URL.
-            if name not in URL_METADATA_FIELDS and (
-                URL_NAME.search(name)
-                or re.match(r"(?:HTTPS?\s+)?URLs?\b", description, re.I)
-                or field.get("format") == "uri"
-            ):
-                names.add(name)
-        for child in schema.values():
-            names.update(_schema_url_names(child))
+        props = schema.get("properties")
+        if isinstance(props, dict):
+            for name, field in props.items():
+                if not isinstance(field, dict):
+                    continue
+                description = field.get("description", "")
+                # Mentioning a listing URL in an id/alias description does not make that field a URL.
+                if name not in URL_METADATA_FIELDS and (
+                    URL_NAME.search(name)
+                    or re.match(r"(?:HTTPS?\s+)?URLs?\b", description, re.I)
+                    or field.get("format") == "uri"
+                ):
+                    names.add(name)
+                names.update(_schema_url_names(field))
+        for key, child in schema.items():
+            if key != "properties":
+                names.update(_schema_url_names(child))
     elif isinstance(schema, list):
         for child in schema:
             names.update(_schema_url_names(child))

@@ -68,6 +68,7 @@ def test_catalog_page_url_appends_or_replaces_page_segment() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-KNS-CONNECTOR", "R-KNS-CONNECTOR.prices")
 def test_parse_search_extracts_real_capture_prices_and_roles() -> None:
     parsed = parser.parse_search(load("search_i5_14600k.html"), page=1)
 
@@ -94,6 +95,7 @@ def test_parse_search_extracts_real_capture_prices_and_roles() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-KNS-CONNECTOR", "R-KNS-CONNECTOR.empty")
 def test_parse_search_rejects_spec_offers_on_real_empty_capture() -> None:
     """KNS renders unrelated spec_offers items inside #glist when nothing matched."""
     html = load("search_empty.html")

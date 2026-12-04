@@ -798,4 +798,8 @@ UpstreamTimeoutError on request timeout; ChallengeRequiredError on anti-bot
 walls; TransportDownError on network or 5xx failures; ParserDriftError when
 #js-product-form or title is absent.""",
 }
+
+from mcp_core.guides_extra import GUIDES_EXTRA  # noqa: E402
+
+GUIDES.update(GUIDES_EXTRA)
 # END_BLOCK_GUIDES

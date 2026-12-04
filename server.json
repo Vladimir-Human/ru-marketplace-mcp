@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Vladimir-Human/ru-marketplace-mcp",
-  "description": "Read-only MCP for 12 RU/CN marketplaces (WB, Ozon, Yandex, Avito, Ali): prices, stock, comparison",
+  "description": "Read-only MCP for 22 RU/CN marketplaces (WB, Ozon, Yandex, Avito, Ali): prices, stock, comparison",
   "title": "ru-marketplace-mcp",
   "version": "2.12.0",
   "websiteUrl": "https://github.com/Vladimir-Human/ru-marketplace-mcp",
@@ -11,15 +11,15 @@
   },
   "_meta": {
     "io.modelcontextprotocol.registry/publisher-provided": {
-      "note": "Fifteen stdio entry points share the mcp-core runtime (the fourteen per-package servers listed below plus decision-mcp in compare-connector), including comparison, shortlist inspection, and the unified marketplace server. Install from a uv source checkout, matching GitHub Release wheels, or the OCI package below. Individual workspace distributions are GitHub Release assets; the consolidated ru-marketplace-mcp bundle is the PyPI installation route after each release is published. See README for client configuration.",
+      "note": "25 stdio servers share mcp-core (24 below + decision-mcp in compare-connector). Install via uvx ru-marketplace-mcp, OCI, or GitHub Releases.",
       "install": "uv run --directory /path/to/ru-marketplace-mcp <script>",
+      "transport": "stdio",
       "servers": [
         {
           "id": "wildberries",
           "script": "wb-mcp",
           "package": "wb-connector",
           "subfolder": "packages/wb-connector",
-          "transport": "stdio",
           "toolPrefix": "wb_"
         },
         {
@@ -27,7 +27,6 @@
           "script": "ozon-mcp",
           "package": "ozon-connector",
           "subfolder": "packages/ozon-connector",
-          "transport": "stdio",
           "toolPrefix": "ozon_"
         },
         {
@@ -35,7 +34,6 @@
           "script": "yandex-mcp",
           "package": "yandex-connector",
           "subfolder": "packages/yandex-connector",
-          "transport": "stdio",
           "toolPrefix": "yandex_"
         },
         {
@@ -43,7 +41,6 @@
           "script": "detmir-mcp",
           "package": "detmir-connector",
           "subfolder": "packages/detmir-connector",
-          "transport": "stdio",
           "toolPrefix": "detmir_"
         },
         {
@@ -51,7 +48,6 @@
           "script": "compare-mcp",
           "package": "compare-connector",
           "subfolder": "packages/compare-connector",
-          "transport": "stdio",
           "toolPrefix": "compare_"
         },
         {
@@ -59,7 +55,6 @@
           "script": "avito-mcp",
           "package": "avito-connector",
           "subfolder": "packages/avito-connector",
-          "transport": "stdio",
           "toolPrefix": "avito_"
         },
         {
@@ -67,7 +62,6 @@
           "script": "taobao-mcp",
           "package": "taobao-connector",
           "subfolder": "packages/taobao-connector",
-          "transport": "stdio",
           "toolPrefix": "taobao_"
         },
         {
@@ -75,7 +69,6 @@
           "script": "megamarket-mcp",
           "package": "megamarket-connector",
           "subfolder": "packages/megamarket-connector",
-          "transport": "stdio",
           "toolPrefix": "megamarket_"
         },
         {
@@ -83,7 +76,6 @@
           "script": "lamoda-mcp",
           "package": "lamoda-connector",
           "subfolder": "packages/lamoda-connector",
-          "transport": "stdio",
           "toolPrefix": "lamoda_"
         },
         {
@@ -91,7 +83,6 @@
           "script": "dns-mcp",
           "package": "dns-connector",
           "subfolder": "packages/dns-connector",
-          "transport": "stdio",
           "toolPrefix": "dns_"
         },
         {
@@ -99,7 +90,6 @@
           "script": "citilink-mcp",
           "package": "citilink-connector",
           "subfolder": "packages/citilink-connector",
-          "transport": "stdio",
           "toolPrefix": "citilink_"
         },
         {
@@ -107,16 +97,13 @@
           "script": "aliexpress-mcp",
           "package": "aliexpress-connector",
           "subfolder": "packages/aliexpress-connector",
-          "transport": "stdio",
-          "toolPrefix": "aliexpress_",
-          "note": "CDP-only: reads run inside the operator's own Chrome (x5sec blocks anonymous access)."
+          "toolPrefix": "aliexpress_"
         },
         {
           "id": "cian",
           "script": "cian-mcp",
           "package": "cian-connector",
           "subfolder": "packages/cian-connector",
-          "transport": "stdio",
           "toolPrefix": "cian_"
         },
         {
@@ -124,7 +111,6 @@
           "script": "regard-mcp",
           "package": "regard-connector",
           "subfolder": "packages/regard-connector",
-          "transport": "stdio",
           "toolPrefix": "regard_"
         },
         {
@@ -132,7 +118,6 @@
           "script": "compday-mcp",
           "package": "compday-connector",
           "subfolder": "packages/compday-connector",
-          "transport": "stdio",
           "toolPrefix": "compday_"
         },
         {
@@ -140,15 +125,62 @@
           "script": "bit28-mcp",
           "package": "bit28-connector",
           "subfolder": "packages/bit28-connector",
-          "transport": "stdio",
           "toolPrefix": "bit28_"
+        },
+        {
+          "id": "mvideo",
+          "script": "mvideo-mcp",
+          "package": "mvideo-connector",
+          "subfolder": "packages/mvideo-connector",
+          "toolPrefix": "mvideo_"
+        },
+        {
+          "id": "eldorado",
+          "script": "eldorado-mcp",
+          "package": "eldorado-connector",
+          "subfolder": "packages/eldorado-connector",
+          "toolPrefix": "eldorado_"
+        },
+        {
+          "id": "priceru",
+          "script": "priceru-mcp",
+          "package": "priceru-connector",
+          "subfolder": "packages/priceru-connector",
+          "toolPrefix": "priceru_"
+        },
+        {
+          "id": "youla",
+          "script": "youla-mcp",
+          "package": "youla-connector",
+          "subfolder": "packages/youla-connector",
+          "toolPrefix": "youla_"
+        },
+        {
+          "id": "kns",
+          "script": "kns-mcp",
+          "package": "kns-connector",
+          "subfolder": "packages/kns-connector",
+          "toolPrefix": "kns_"
+        },
+        {
+          "id": "nix",
+          "script": "nix-mcp",
+          "package": "nix-connector",
+          "subfolder": "packages/nix-connector",
+          "toolPrefix": "nix_"
+        },
+        {
+          "id": "onlinetrade",
+          "script": "onlinetrade-mcp",
+          "package": "onlinetrade-connector",
+          "subfolder": "packages/onlinetrade-connector",
+          "toolPrefix": "onlinetrade_"
         },
         {
           "id": "marketplace",
           "script": "marketplace-mcp",
           "package": "marketplace-connector",
           "subfolder": "packages/marketplace-connector",
-          "transport": "stdio",
           "toolPrefix": ""
         }
       ]

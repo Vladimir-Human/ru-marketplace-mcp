@@ -186,6 +186,13 @@ def _mount_all() -> None:
         ("regard", "regard_connector.server"),
         ("compday", "compday_connector.server"),
         ("bit28", "bit28_connector.server"),
+        ("mvideo", "mvideo_connector.server"),
+        ("eldorado", "eldorado_connector.server"),
+        ("priceru", "priceru_connector.server"),
+        ("youla", "youla_connector.server"),
+        ("kns", "kns_connector.server"),
+        ("nix", "nix_connector.server"),
+        ("onlinetrade", "onlinetrade_connector.server"),
         ("compare", "compare_connector.server"),
     )
     chosen = selected()

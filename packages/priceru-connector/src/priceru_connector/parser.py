@@ -236,14 +236,14 @@ def _parse_discount(price_rub: float | None, raw_discount: Any) -> tuple[float |
     return None, None, None
 
 
-def _model_page_url(slug: Any, allowed_hosts: tuple[str, ...] = DEFAULT_ALLOWED_HOSTS) -> str:
+def _model_page_url(slug: Any, allowed_hosts: tuple[str, ...] = DEFAULT_ALLOWED_HOSTS) -> str | None:
     text = R.flatten_text(slug)
     if not text:
-        return ""
+        return None
     cleaned = text.strip("/")
     if not cleaned:
-        return ""
-    return page_link(f"/{cleaned}/", SITE_BASE, allowed_hosts)
+        return None
+    return page_link(f"/{cleaned}/", SITE_BASE, allowed_hosts) or None
 
 
 # END_BLOCK_NORMALIZERS
@@ -379,7 +379,7 @@ def _parse_search_offer(raw: Mapping[str, Any]) -> tuple[PriceRuSearchItemOut | 
             condition=offer.condition,
             rating=None,
             review_count=None,
-            url="",  # Standalone offers only have opaque /click?s=... ad redirects, not canonical page URLs.
+            url=None,  # Standalone offers only have opaque /click?s=... ad redirects, not canonical page URLs.
             image_url=_https_url_or_none(raw.get("image")),
         ),
         warnings,
@@ -598,7 +598,7 @@ def parse_single_offer_card(payload: Any, *, region_id: int = 1) -> tuple[PriceR
         offer_count=1,
         in_stock=offer.in_stock,
         condition=offer.condition,
-        url="",
+        url=None,
         offers=[offer],
         specs=specs,
     )

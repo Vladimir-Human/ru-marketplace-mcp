@@ -90,6 +90,13 @@ NATIVE_ID_FIELDS = {
     "regard": "product_id",
     "compday": "product_id",
     "bit28": "product_id",
+    "mvideo": "product_id",
+    "eldorado": "product_id",
+    "priceru": "item_id",
+    "youla": "item_id",
+    "kns": "slug",
+    "nix": "good_id",
+    "onlinetrade": "product_id",
 }
 LEAK = "PRIVATE_SENTINEL_Мария"
 PRIVATE_URL = "https://private.invalid/PRIVATE_SENTINEL_Мария"
@@ -109,6 +116,8 @@ def _native_listing(
         if source == "taobao"
         else "price_cash_rub"
         if source == "compday"
+        else "min_price_rub"
+        if source == "priceru"
         else "price_rub"
     )
     items = [
@@ -710,13 +719,14 @@ def test_stop_rule_drops_cards_by_highest_total_source_cost_until_plan_fits(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     edge = matrix_edges
-    # Baseline is 2*N + 2 (Ozon listing=3); add +3 Ozon +4 Avito +2 Lamoda -> +9 over baseline.
-    # Total-source ranking: Ozon 7, Avito 6, Lamoda 4.
+    # Run on a 15-source slice (containing ozon, avito, lamoda) whose baseline 2*15 + 2 = 32 fits <= 36;
+    # add +3 Ozon +4 Avito +2 Lamoda -> 41 over 36. Total-source ranking: Ozon 7, Avito 6, Lamoda 4.
     # Drop Ozon's card (2): 39 still exceeds 36; then Avito's card (5): 34.
     # Card-only ranking would incorrectly drop only Avito (5 -> 36) and retain Ozon.
-    costs = {source: (3, 1) if source == "ozon" else (1, 1) for source in SOURCE_NAMES}
+    subset = SOURCE_NAMES[:15]
+    costs = {source: (3, 1) if source == "ozon" else (1, 1) for source in subset}
     costs.update(ozon=(5, 2), avito=(1, 5), lamoda=(1, 3))
-    expected_planned = len(SOURCE_NAMES) * 2 + 2 + 9
+    expected_planned = len(subset) * 2 + 2 + 9
     assert sum(listing + card for listing, card in costs.values()) == expected_planned
     edge.seed_history(
         [
@@ -731,9 +741,9 @@ def test_stop_rule_drops_cards_by_highest_total_source_cost_until_plan_fits(
             for kind, cost in zip(("listing", "card"), pair, strict=True)
         }
     )
-    assert edge.run() == 0
-    current = edge.rows()[-len(SOURCE_NAMES) :]
-    assert {row["source"] for row in current} == set(SOURCE_NAMES)
+    assert edge.run("--only", ",".join(subset)) == 0
+    current = edge.rows()[-len(subset) :]
+    assert {row["source"] for row in current} == set(subset)
     assert {row["source"] for row in current if row["card"] is None} == {"ozon", "avito"}
     expected_spent = expected_planned - 2 - 5
     assert (
@@ -864,14 +874,20 @@ def test_first_three_ids_are_saved_without_erasing_unselected_sources(matrix_edg
 @pytest.mark.req("R-LIVE-MATRIX.probes")
 def test_all_fixed_probes_run_native_listing_and_first_card_offline(matrix_edges: MatrixEdges) -> None:
     edge = matrix_edges
-    assert edge.run() == 0
+    # Run in batches of at most 11 sources so each batch fits under PLAN_LIMIT=36
+    # with both listing and card probes intact for every registered marketplace.
+    batches = [SOURCE_NAMES[i : i + 11] for i in range(0, len(SOURCE_NAMES), 11)]
+    for batch in batches:
+        edge.seed_ledger([])
+        assert edge.run("--only", ",".join(batch)) == 0
+        expected_batch_requests = len(batch) * 2 + (2 if "ozon" in batch else 0)
+        assert len(live_budget.Ledger(edge.root / "ledger.json").load()) == expected_batch_requests
     assert len(edge.rows()) == len(SOURCE_NAMES)
     assert all(row["state"] == "healthy" for row in edge.rows())
-    assert edge.events.count("preflight") == 1
+    assert edge.events.count("preflight") == len(batches)
     assert [(source, kind) for source, kind, _ in edge.calls] == [
         (source, kind) for source in SOURCE_NAMES for kind in ("listing", "card")
     ]
-    assert len(live_budget.Ledger(edge.root / "ledger.json").load()) == len(SOURCE_NAMES) * 2 + 2
     for source, kind, kwargs in edge.calls:
         case = edge.cases[source]
         if kind == "listing":

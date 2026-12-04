@@ -336,7 +336,7 @@ dsh plugin --profile web add github:Vladimir-Human/ru-marketplace-mcp#path:/dsh
 <!-- tools-cost:start -->
 Так сделано потому, что смонтированный сервер платится в каждом запросе:
 рекомендуемый режим сравнения цен стоит ≈1.8k токенов, режим с инспекцией
-карточки — ≈2.0k, полный набор — ≈15.3k (оценка по `tools/list`;
+карточки — ≈2.0k, полный набор — ≈20.3k (оценка по `tools/list`;
 подробности в [docs/TOOLS.md](docs/TOOLS.md)).
 <!-- tools-cost:end -->
 Включение и полный режим описаны в [dsh/README.md](dsh/README.md).

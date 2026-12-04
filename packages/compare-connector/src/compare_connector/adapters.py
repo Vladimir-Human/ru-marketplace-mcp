@@ -547,6 +547,202 @@ async def _search_bit28(query: str, limit: int) -> list[MarketOffer]:
     return batch
 
 
+async def _search_mvideo(query: str, limit: int) -> list[MarketOffer]:
+    """Adapt ``mvideo_search`` results (anonymous HTTP BFF; regular price only, bonuses excluded)."""
+    server = _host().SOURCES["mvideo"]
+    response = await server.mvideo_search(query=query, limit=min(max(limit, 1), 48))
+    offers: list[MarketOffer] = []
+    for item in (getattr(response, "items", None) or [])[:limit]:
+        offers.append(
+            MarketOffer(
+                source="mvideo",
+                product_id=str(item.product_id or ""),
+                title=item.title or "",
+                brand=item.brand or "",
+                seller=item.seller or "",
+                price_rub=item.price_rub,
+                rating=item.rating,
+                rating_count=item.review_count,
+                in_stock=item.is_available,
+                url=item.url or "",
+                image_url=getattr(item, "image_url", ""),
+            )
+        )
+    return OfferBatch(offers, response)
+
+
+async def _search_eldorado(query: str, limit: int) -> list[MarketOffer]:
+    """Adapt ``eldorado_search`` results (anonymous HTTP single-fetch; regular price only, bonuses excluded)."""
+    server = _host().SOURCES["eldorado"]
+    response = await server.eldorado_search(query=query, limit=min(max(limit, 1), 60))
+    offers: list[MarketOffer] = []
+    for item in (getattr(response, "items", None) or [])[:limit]:
+        offers.append(
+            MarketOffer(
+                source="eldorado",
+                product_id=str(item.product_id or ""),
+                title=item.title or "",
+                brand="",
+                seller="",
+                price_rub=item.price_rub,
+                rating=item.rating,
+                rating_count=item.review_count,
+                in_stock=item.is_available,
+                url=item.url or "",
+                image_url=getattr(item, "image_url", ""),
+            )
+        )
+    return OfferBatch(offers, response)
+
+
+async def _search_priceru(query: str, limit: int) -> list[MarketOffer]:
+    """Adapt ``priceru_search`` results without ranking unverified multi-shop 'от X ₽' ranges."""
+    server = _host().SOURCES["priceru"]
+    response = await server.priceru_search(query=query, page=1, limit=limit)
+    batch = OfferBatch([], response, region=str(getattr(response, "region_id", "") or ""))
+    for item in (getattr(response, "items", None) or [])[:limit]:
+        is_concrete = item.item_type == "offer" and item.price_rub is not None
+        batch.append(
+            MarketOffer(
+                source="priceru",
+                product_id=item.item_id,
+                title=item.title or "",
+                brand=item.brand or "",
+                seller=item.shop_name or "",
+                price_rub=item.price_rub if is_concrete else None,
+                price_native=item.price_rub if is_concrete else item.min_price_rub,
+                price_kind="regular" if is_concrete else ("aggregator_min" if item.min_price_rub is not None else None),
+                rating=item.rating,
+                rating_count=item.review_count,
+                in_stock=item.in_stock,
+                url=item.url or "",
+                image_url=item.image_url or "",
+            )
+        )
+    return batch
+
+
+async def _search_youla(query: str, limit: int) -> list[MarketOffer]:
+    """Adapt ``youla_search`` results (classifieds: condition_on_card=True prevents silent used wins)."""
+    server = _host().SOURCES["youla"]
+    response = await server.youla_search(query=query, limit=limit)
+    offers: list[MarketOffer] = []
+    for item in (getattr(response, "items", None) or [])[:limit]:
+        offers.append(
+            MarketOffer(
+                source="youla",
+                product_id=item.item_id,
+                title=item.title or "",
+                brand="",
+                seller="",
+                price_rub=item.price_rub,
+                rating=None,
+                rating_count=None,
+                in_stock=None,
+                url=item.url or "",
+                image_url=item.image_url or "",
+            )
+        )
+    return OfferBatch(offers, response, region=getattr(response, "city_id", "") or "")
+
+
+async def _search_kns(query: str, limit: int) -> list[MarketOffer]:
+    """Adapt ``kns_search`` results (everyday price ranks; club price stays conditional)."""
+    server = _host().SOURCES["kns"]
+    response = await server.kns_search(query=query, page=1, limit=limit)
+    batch = OfferBatch([], response)
+    for item in (getattr(response, "items", None) or [])[:limit]:
+        pid = item.slug or item.product_id
+        decision = decide_conditional_price("kns", pid, item.price_rub, item.club_price_rub, "club")
+        batch.append(
+            MarketOffer(
+                source="kns",
+                product_id=pid,
+                title=item.title,
+                brand="",
+                seller="",
+                price_rub=decision.rank_price_rub,
+                price_native=item.price_rub if item.price_rub is not None else item.club_price_rub,
+                price_kind="regular"
+                if item.price_rub is not None
+                else ("club" if item.club_price_rub is not None else None),
+                rating=item.rating,
+                rating_count=item.review_count,
+                in_stock=item.in_stock,
+                url=item.url,
+                image_url=item.image,
+            )
+        )
+        if decision.note:
+            batch.warnings.append(decision.note)
+    return batch
+
+
+async def _search_nix(query: str, limit: int) -> list[MarketOffer]:
+    """Adapt ``nix_search`` results (everyday Moscow retail price ranks; superprice stays conditional)."""
+    server = _host().SOURCES["nix"]
+    response = await server.nix_search(query=query, page=1, limit=limit)
+    batch = OfferBatch([], response)
+    for item in (getattr(response, "items", None) or [])[:limit]:
+        decision = decide_conditional_price("nix", item.good_id, item.price_rub, item.superprice_rub, "prepayment")
+        batch.append(
+            MarketOffer(
+                source="nix",
+                product_id=item.good_id,
+                title=item.title,
+                brand="",
+                seller="",
+                price_rub=decision.rank_price_rub,
+                price_native=item.price_rub if item.price_rub is not None else item.superprice_rub,
+                price_kind="regular"
+                if item.price_rub is not None
+                else ("prepayment" if item.superprice_rub is not None else None),
+                rating=None,
+                rating_count=None,
+                in_stock=item.in_stock,
+                url=item.url,
+            )
+        )
+        if decision.note:
+            batch.warnings.append(decision.note)
+    return batch
+
+
+async def _search_onlinetrade(query: str, limit: int) -> list[MarketOffer]:
+    """Adapt ``onlinetrade_search`` results (CDP tier; ServicePipe-gated electronics/hardware)."""
+    server = _host().SOURCES["onlinetrade"]
+    response = await server.onlinetrade_search(query=query)
+    offers: list[MarketOffer] = []
+    notes: list[str] = []
+    for item in (getattr(response, "items", None) or [])[:limit]:
+        pid = str(item.product_id or "")
+        everyday = _as_price(item.price_rub)
+        club = _as_price(getattr(item, "club_price_rub", None))
+        decision = decide_conditional_price("onlinetrade", pid, everyday, club, "club")
+        if decision.note:
+            notes.append(decision.note)
+        offers.append(
+            MarketOffer(
+                source="onlinetrade",
+                product_id=pid,
+                title=item.title or "",
+                brand="",
+                seller="",
+                price_rub=decision.rank_price_rub,
+                price_native=club if (decision.rank_price_rub is None and club is not None) else None,
+                price_kind="club" if (decision.rank_price_rub is None and club is not None) else None,
+                rating=item.rating,
+                rating_count=item.review_count,
+                in_stock=item.is_available,
+                url=item.url or "",
+                image_url=getattr(item, "image_url", "") or "",
+            )
+        )
+    batch = OfferBatch(offers, response)
+    batch.warnings.extend(notes)
+    return batch
+
+
 _SEARCH_IMPLS: dict[str, SearchAdapter] = {
     "wildberries": _search_wildberries,
     "yandex_market": _search_yandex,
@@ -561,4 +757,11 @@ _SEARCH_IMPLS: dict[str, SearchAdapter] = {
     "regard": _search_regard,
     "compday": _search_compday,
     "bit28": _search_bit28,
+    "mvideo": _search_mvideo,
+    "eldorado": _search_eldorado,
+    "priceru": _search_priceru,
+    "youla": _search_youla,
+    "kns": _search_kns,
+    "nix": _search_nix,
+    "onlinetrade": _search_onlinetrade,
 }

@@ -23,6 +23,14 @@
     "packages/bit28-connector/src/bit28_connector/parser.py",
     "packages/compare-connector/src/compare_connector/decide.py",
     "packages/compday-connector/src/compday_connector/parser.py",
-    "packages/regard-connector/src/regard_connector/parser.py"
+    "packages/eldorado-connector/src/eldorado_connector/parser.py",
+    "packages/kns-connector/src/kns_connector/parser.py",
+    "packages/mvideo-connector/src/mvideo_connector/parser.py",
+    "packages/nix-connector/src/nix_connector/parser.py",
+    "packages/onlinetrade-connector/src/onlinetrade_connector/extract.py",
+    "packages/priceru-connector/src/priceru_connector/parser.py",
+    "packages/regard-connector/src/regard_connector/parser.py",
+    "packages/youla-connector/src/youla_connector/parser.py",
+    "packages/youla-connector/src/youla_connector/privacy.py"
   ]
 }

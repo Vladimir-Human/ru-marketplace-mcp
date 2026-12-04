@@ -143,6 +143,7 @@ def test_output_models_contain_no_sensitive_personal_field_names() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-KNS-CONNECTOR", "R-KNS-CONNECTOR.isolation")
 async def test_search_returns_parsed_items_from_real_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_transport(monkeypatch, loc_replies={"/search.aspx": (200, load("search_i5_14600k.html"), "")})
 

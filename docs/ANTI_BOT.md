@@ -49,6 +49,13 @@ network, OS or session.
 | DNS | ❌ 401 | Qrator JS proof-of-work | ✅ via your Chrome |
 | Citilink | ❌ 429 | Qrator rate block | ✅ via your Chrome |
 | AliExpress | ❌ x5sec challenge | x5sec; search works in a real Chrome | ✅ via your Chrome |
+| M.Video | ✅ works (anonymous HTTP BFF + 7 region/guest cookies) | none observed | ✅ |
+| Eldorado | ✅ works (anonymous HTTP single-fetch `.data`) | none observed | ✅ |
+| Price.ru | ✅ works | DDoS-Guard (dormant at polite pace) | ✅ |
+| Youla | ✅ works | none observed (GraphQL + v1 JSON) | ✅ |
+| KNS | ✅ works | none observed (anonymous HTML) | ✅ |
+| NIX | ✅ works | none observed (FastSearch JSON + cp1251 HTML) | ✅ |
+| OnlineTrade | ❌ ServicePipe wall | ServicePipe (`/xpvnsulc/` / `js-challenge-loader`) | ✅ via your Chrome |
 
 A second live run in July 2026 confirmed all four CDP sources on the maintainer's
 own machine — a Russian residential IP, a logged-in Chrome over CDP — and it

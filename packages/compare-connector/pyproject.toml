@@ -17,6 +17,12 @@ dependencies = [
     "regard-connector",
     "compday-connector",
     "bit28-connector",
+    "mvideo-connector",
+    "eldorado-connector",
+    "priceru-connector",
+    "youla-connector",
+    "kns-connector",
+    "nix-connector",
     "fastmcp>=4.2.1,<5",
     "pydantic>=2.12",
     "pydantic-settings>=2.2",
@@ -32,6 +38,7 @@ lamoda = ["lamoda-connector"]
 dns = ["dns-connector"]
 citilink = ["citilink-connector"]
 aliexpress = ["aliexpress-connector"]
+onlinetrade = ["onlinetrade-connector"]
 all = [
     "ozon-connector",
     "avito-connector",
@@ -41,6 +48,7 @@ all = [
     "dns-connector",
     "citilink-connector",
     "aliexpress-connector",
+    "onlinetrade-connector",
 ]
 
 [project.scripts]
@@ -70,3 +78,10 @@ aliexpress-connector = { workspace = true }
 regard-connector = { workspace = true }
 compday-connector = { workspace = true }
 bit28-connector = { workspace = true }
+mvideo-connector = { workspace = true }
+eldorado-connector = { workspace = true }
+priceru-connector = { workspace = true }
+youla-connector = { workspace = true }
+kns-connector = { workspace = true }
+nix-connector = { workspace = true }
+onlinetrade-connector = { workspace = true }

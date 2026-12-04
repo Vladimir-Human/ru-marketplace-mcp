@@ -91,6 +91,16 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "citilink": ("citilink.ru",),
     "aliexpress": ("aliexpress.ru", "aliexpress.com"),
     "cian": ("cian.ru",),
+    "regard": ("regard.ru",),
+    "compday": ("compday.ru",),
+    "bit28": ("28bit.ru",),
+    "mvideo": ("mvideo.ru",),
+    "eldorado": ("eldorado.ru",),
+    "priceru": ("price.ru",),
+    "youla": ("youla.ru",),
+    "kns": ("kns.ru",),
+    "nix": ("nix.ru",),
+    "onlinetrade": ("onlinetrade.ru",),
 }
 
 _MISSING = object()

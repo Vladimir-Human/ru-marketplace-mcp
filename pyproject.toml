@@ -58,6 +58,13 @@ dependencies = [
     "regard-connector",
     "compday-connector",
     "bit28-connector",
+    "mvideo-connector",
+    "eldorado-connector",
+    "priceru-connector",
+    "youla-connector",
+    "kns-connector",
+    "nix-connector",
+    "onlinetrade-connector",
     "marketplace-connector",
 ]
 
@@ -88,6 +95,13 @@ cian-connector = { workspace = true }
 regard-connector = { workspace = true }
 compday-connector = { workspace = true }
 bit28-connector = { workspace = true }
+mvideo-connector = { workspace = true }
+eldorado-connector = { workspace = true }
+priceru-connector = { workspace = true }
+youla-connector = { workspace = true }
+kns-connector = { workspace = true }
+nix-connector = { workspace = true }
+onlinetrade-connector = { workspace = true }
 marketplace-connector = { workspace = true }
 
 [dependency-groups]
@@ -170,6 +184,13 @@ testpaths = [
     "packages/regard-connector/tests",
     "packages/compday-connector/tests",
     "packages/bit28-connector/tests",
+    "packages/mvideo-connector/tests",
+    "packages/eldorado-connector/tests",
+    "packages/priceru-connector/tests",
+    "packages/youla-connector/tests",
+    "packages/kns-connector/tests",
+    "packages/nix-connector/tests",
+    "packages/onlinetrade-connector/tests",
     "packages/marketplace-connector/tests",
 ]
 asyncio_mode = "auto"
@@ -206,6 +227,13 @@ source = [
     "packages/regard-connector/src/regard_connector",
     "packages/compday-connector/src/compday_connector",
     "packages/bit28-connector/src/bit28_connector",
+    "packages/mvideo-connector/src/mvideo_connector",
+    "packages/eldorado-connector/src/eldorado_connector",
+    "packages/priceru-connector/src/priceru_connector",
+    "packages/youla-connector/src/youla_connector",
+    "packages/kns-connector/src/kns_connector",
+    "packages/nix-connector/src/nix_connector",
+    "packages/onlinetrade-connector/src/onlinetrade_connector",
     "packages/marketplace-connector/src/marketplace_connector",
 ]
 omit = [

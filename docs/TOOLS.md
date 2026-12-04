@@ -16,13 +16,13 @@ a Cyrillic character as 1/3 token and any other character as 1/4.
 
 | Profile | Console script | Tools | `tools/list` bytes | Tokens (≈) |
 | --- | --- | ---: | ---: | ---: |
-| compare | `compare-mcp` | 4 | 7103 | ≈1.8k |
-| decision | `decision-mcp` | 5 | 8149 | ≈2.0k |
-| full | `marketplace-mcp` | 45 | 61692 | ≈15.3k |
+| compare | `compare-mcp` | 4 | 7160 | ≈1.8k |
+| decision | `decision-mcp` | 5 | 8206 | ≈2.0k |
+| full | `marketplace-mcp` | 59 | 81919 | ≈20.3k |
 
 ## compare — `compare-mcp`
 
-4 tools, 7103 `tools/list` bytes (≈1.8k tokens).
+4 tools, 7160 `tools/list` bytes (≈1.8k tokens).
 
 Resources (5): `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
@@ -40,7 +40,7 @@ every error code.
 
 ## decision — `decision-mcp`
 
-5 tools, 8149 `tools/list` bytes (≈2.0k tokens).
+5 tools, 8206 `tools/list` bytes (≈2.0k tokens).
 
 Resources (6): `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://decision/decision_inspect`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
@@ -64,9 +64,9 @@ every error code.
 
 ## full — `marketplace-mcp`
 
-45 tools, 61692 `tools/list` bytes (≈15.3k tokens).
+59 tools, 81919 `tools/list` bytes (≈20.3k tokens).
 
-Resources (46): `guide://aliexpress/aliexpress_card`, `guide://aliexpress/aliexpress_search`, `guide://avito/avito_card`, `guide://avito/avito_search`, `guide://avito/avito_seller`, `guide://bit28/bit28_card`, `guide://bit28/bit28_search`, `guide://cian/cian_card`, `guide://cian/cian_search`, `guide://citilink/citilink_card`, `guide://citilink/citilink_search`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compday/compday_card`, `guide://compday/compday_search`, `guide://detmir/detmir_card`, `guide://detmir/detmir_categories`, `guide://detmir/detmir_category`, `guide://dns/dns_card`, `guide://dns/dns_search`, `guide://lamoda/lamoda_card`, `guide://lamoda/lamoda_search`, `guide://marketplace/marketplace_health`, `guide://marketplace/marketplace_sources`, `guide://megamarket/megamarket_card`, `guide://megamarket/megamarket_search`, `guide://ozon/ozon_card`, `guide://ozon/ozon_reviews`, `guide://ozon/ozon_search`, `guide://regard/regard_card`, `guide://regard/regard_search`, `guide://taobao/taobao_card`, `guide://taobao/taobao_search`, `guide://wb/wb_card`, `guide://wb/wb_categories`, `guide://wb/wb_category_products`, `guide://wb/wb_questions`, `guide://wb/wb_reviews`, `guide://wb/wb_root_info`, `guide://wb/wb_search`, `guide://wb/wb_seller`, `guide://yandex/yandex_card`, `guide://yandex/yandex_search`, `marketplace://errors`.
+Resources (60): `guide://aliexpress/aliexpress_card`, `guide://aliexpress/aliexpress_search`, `guide://avito/avito_card`, `guide://avito/avito_search`, `guide://avito/avito_seller`, `guide://bit28/bit28_card`, `guide://bit28/bit28_search`, `guide://cian/cian_card`, `guide://cian/cian_search`, `guide://citilink/citilink_card`, `guide://citilink/citilink_search`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compday/compday_card`, `guide://compday/compday_search`, `guide://detmir/detmir_card`, `guide://detmir/detmir_categories`, `guide://detmir/detmir_category`, `guide://dns/dns_card`, `guide://dns/dns_search`, `guide://eldorado/eldorado_card`, `guide://eldorado/eldorado_search`, `guide://kns/kns_card`, `guide://kns/kns_search`, `guide://lamoda/lamoda_card`, `guide://lamoda/lamoda_search`, `guide://marketplace/marketplace_health`, `guide://marketplace/marketplace_sources`, `guide://megamarket/megamarket_card`, `guide://megamarket/megamarket_search`, `guide://mvideo/mvideo_card`, `guide://mvideo/mvideo_search`, `guide://nix/nix_card`, `guide://nix/nix_search`, `guide://onlinetrade/onlinetrade_card`, `guide://onlinetrade/onlinetrade_search`, `guide://ozon/ozon_card`, `guide://ozon/ozon_reviews`, `guide://ozon/ozon_search`, `guide://priceru/priceru_card`, `guide://priceru/priceru_search`, `guide://regard/regard_card`, `guide://regard/regard_search`, `guide://taobao/taobao_card`, `guide://taobao/taobao_search`, `guide://wb/wb_card`, `guide://wb/wb_categories`, `guide://wb/wb_category_products`, `guide://wb/wb_questions`, `guide://wb/wb_reviews`, `guide://wb/wb_root_info`, `guide://wb/wb_search`, `guide://wb/wb_seller`, `guide://yandex/yandex_card`, `guide://yandex/yandex_search`, `guide://youla/youla_card`, `guide://youla/youla_search`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
 and the error mapping that used to sit in the description; `marketplace://errors` lists
 every error code.
@@ -138,6 +138,20 @@ every error code.
 | `dns_card` | `product_url: string` | Fetch one DNS-Shop product card. |
 | `dns_search` | `query: string` | Search DNS-Shop, rendered in the operator's Chrome. |
 
+### eldorado — `eldorado_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `eldorado_card` | `product_url: string` | Fetch one Eldorado product card with regular price, old price, bonus rubles, stock, specs and reviews. |
+| `eldorado_search` | `query: string, limit: integer = 24` | Search the Eldorado electronics catalog via its public single-fetch search endpoint. |
+
+### kns — `kns_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `kns_card` | `slug_or_url: string` | Fetch full detail for one KNS product: retail/club prices, VAT note, stock, delivery, ratings. |
+| `kns_search` | `query: string, page: integer = 1, limit: integer = 20` | Search KNS (kns.ru), a Moscow PC hardware and electronics discounter. |
+
 ### lamoda — `lamoda_*` (2 tools)
 
 | Tool | Parameters | Description |
@@ -159,6 +173,27 @@ every error code.
 | `megamarket_card` | `item_id_or_url: string` | Fetch one Megamarket product card. |
 | `megamarket_search` | `query: string` | Search the Megamarket catalog via the mobile API, inside the operator's Chrome. |
 
+### mvideo — `mvideo_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `mvideo_card` | `product_url: string` | Fetch one M.Video product card with regular price, old price, bonus rubles, stock flags and specs. |
+| `mvideo_search` | `query: string, limit: integer = 24, offset: integer = 0` | Search the M.Video electronics catalog via its public BFF JSON API. |
+
+### nix — `nix_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `nix_card` | `good_id_or_url: string` | Fetch full detail for one NIX product: retail/superprice/corporate prices, stock, and hardware specs. |
+| `nix_search` | `query: string, page: integer = 1, limit: integer = 20` | Search NIX (nix.ru), a Moscow PC hardware supermarket, via FastSearch. |
+
+### onlinetrade — `onlinetrade_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `onlinetrade_card` | `product_id_or_url: string` | Fetch one OnlineTrade.ru product card in the operator's Chrome over CDP. |
+| `onlinetrade_search` | `query: string` | Search OnlineTrade.ru, rendered in the operator's Chrome over CDP. |
+
 ### ozon — `ozon_*` (3 tools)
 
 | Tool | Parameters | Description |
@@ -166,6 +201,13 @@ every error code.
 | `ozon_card` | `sku_or_path: string` | Fetch Ozon product card data via composer-api.bx. |
 | `ozon_reviews` | `sku_or_path: string, limit: integer = 20, sort: string = "recent"` | Fetch Ozon product review texts + star distribution via composer-api.bx. |
 | `ozon_search` | `query: string, page: integer = 1` | Search Ozon catalog. Tier-1 curl_cffi → Tier-2 CDP fallback. |
+
+### priceru — `priceru_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `priceru_card` | `item_id_or_url: string, region_id: integer = null, offers_limit: integer = 10, include_reviews: boolean = false` | Read a Price.ru model card with concrete store offers or a standalone single-shop offer. |
+| `priceru_search` | `query: string, page: integer = 1, limit: integer = 20, region_id: integer = null, sort: string = "popularity"` | Search Price.ru for aggregated multi-shop models and standalone store offers. |
 
 ### regard — `regard_*` (2 tools)
 
@@ -200,3 +242,10 @@ every error code.
 | --- | --- | --- |
 | `yandex_card` | `product_id: string, include_reviews: boolean = true` | Fetch full detail for a Yandex Market product: prices, rating breakdown, reviews. |
 | `yandex_search` | `query: string, page: integer = 1, limit: integer = 12` | Search Yandex Market and return products with both prices, ratings and sellers. |
+
+### youla — `youla_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `youla_card` | `item_id_or_url: string` | Read one Youla.ru classifieds listing card with condition, availability and deal terms. |
+| `youla_search` | `query: string, city_id: string = null, cursor: string = "", sort: string = "default", limit: integer = 20` | Search Youla.ru classifieds listings via the public GraphQL catalog board. |

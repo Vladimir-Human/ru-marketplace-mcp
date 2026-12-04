@@ -3,17 +3,17 @@
   "ceilings": {
     "compare-mcp": 1860,
     "decision-mcp": 2109,
-    "marketplace-mcp": 16000
+    "marketplace-mcp": 21500
   },
   "profiles": {
     "compare-mcp": {
       "script": "compare-mcp",
       "tool_count": 4,
-      "wire_tokens": 1764,
-      "model_tokens": 1500,
+      "wire_tokens": 1778,
+      "model_tokens": 1514,
       "instructions_tokens": 36,
-      "latency_ms": 6265.0,
-      "schema_sha256": "92dcdef71ce09fd1adbebef88c5943ea7da6028c91240ec68a161cb5fa26ba06",
+      "latency_ms": 4453.0,
+      "schema_sha256": "6dab241d1ec3dd7b75521cd1fea78c5fe876ec1d47f4df34d947563bb8740c21",
       "tools": [
         {
           "name": "compare_browser_snapshot",
@@ -22,8 +22,8 @@
         },
         {
           "name": "compare_prices",
-          "tokens": 700,
-          "model_tokens": 589
+          "tokens": 714,
+          "model_tokens": 603
         },
         {
           "name": "compare_sources",
@@ -40,11 +40,11 @@
     "decision-mcp": {
       "script": "decision-mcp",
       "tool_count": 5,
-      "wire_tokens": 2025,
-      "model_tokens": 1707,
+      "wire_tokens": 2039,
+      "model_tokens": 1721,
       "instructions_tokens": 36,
-      "latency_ms": 17750.0,
-      "schema_sha256": "27e57c900a19acf5b5ca90fa866c124d7b46997adbcb6e2f8325024285a8638e",
+      "latency_ms": 4125.0,
+      "schema_sha256": "871a41d482ade94e83714ca947ee806a6829c6f575798e62c1314086b96b944f",
       "tools": [
         {
           "name": "compare_browser_snapshot",
@@ -53,8 +53,8 @@
         },
         {
           "name": "compare_prices",
-          "tokens": 700,
-          "model_tokens": 589
+          "tokens": 714,
+          "model_tokens": 603
         },
         {
           "name": "compare_sources",
@@ -75,12 +75,12 @@
     },
     "marketplace-mcp": {
       "script": "marketplace-mcp",
-      "tool_count": 45,
-      "wire_tokens": 15317,
-      "model_tokens": 11323,
+      "tool_count": 59,
+      "wire_tokens": 20333,
+      "model_tokens": 14887,
       "instructions_tokens": 134,
-      "latency_ms": 23437.0,
-      "schema_sha256": "dba37b8e291aa7cffa2e601a759762df4cf57cc861aaee4eb72516df664fc5b2",
+      "latency_ms": 4484.0,
+      "schema_sha256": "bc54b1bb9c5e217786db56a4bb606b6c006b480fc854696fbe875ea71fb3918a",
       "tools": [
         {
           "name": "aliexpress_card",
@@ -144,8 +144,8 @@
         },
         {
           "name": "compare_prices",
-          "tokens": 700,
-          "model_tokens": 589
+          "tokens": 714,
+          "model_tokens": 603
         },
         {
           "name": "compare_sources",
@@ -193,6 +193,26 @@
           "model_tokens": 105
         },
         {
+          "name": "eldorado_card",
+          "tokens": 314,
+          "model_tokens": 179
+        },
+        {
+          "name": "eldorado_search",
+          "tokens": 305,
+          "model_tokens": 230
+        },
+        {
+          "name": "kns_card",
+          "tokens": 330,
+          "model_tokens": 203
+        },
+        {
+          "name": "kns_search",
+          "tokens": 411,
+          "model_tokens": 326
+        },
+        {
           "name": "lamoda_card",
           "tokens": 188,
           "model_tokens": 100
@@ -223,6 +243,36 @@
           "model_tokens": 264
         },
         {
+          "name": "mvideo_card",
+          "tokens": 310,
+          "model_tokens": 161
+        },
+        {
+          "name": "mvideo_search",
+          "tokens": 320,
+          "model_tokens": 243
+        },
+        {
+          "name": "nix_card",
+          "tokens": 332,
+          "model_tokens": 231
+        },
+        {
+          "name": "nix_search",
+          "tokens": 427,
+          "model_tokens": 344
+        },
+        {
+          "name": "onlinetrade_card",
+          "tokens": 280,
+          "model_tokens": 180
+        },
+        {
+          "name": "onlinetrade_search",
+          "tokens": 255,
+          "model_tokens": 184
+        },
+        {
           "name": "ozon_card",
           "tokens": 299,
           "model_tokens": 193
@@ -236,6 +286,16 @@
           "name": "ozon_search",
           "tokens": 244,
           "model_tokens": 162
+        },
+        {
+          "name": "priceru_card",
+          "tokens": 495,
+          "model_tokens": 344
+        },
+        {
+          "name": "priceru_search",
+          "tokens": 441,
+          "model_tokens": 364
         },
         {
           "name": "regard_card",
@@ -306,6 +366,16 @@
           "name": "yandex_search",
           "tokens": 572,
           "model_tokens": 490
+        },
+        {
+          "name": "youla_card",
+          "tokens": 362,
+          "model_tokens": 221
+        },
+        {
+          "name": "youla_search",
+          "tokens": 420,
+          "model_tokens": 340
         }
       ]
     }

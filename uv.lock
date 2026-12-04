@@ -20,16 +20,23 @@ members = [
     "compday-connector",
     "detmir-connector",
     "dns-connector",
+    "eldorado-connector",
+    "kns-connector",
     "lamoda-connector",
     "marketplace-connector",
     "mcp-core",
     "megamarket-connector",
+    "mvideo-connector",
+    "nix-connector",
+    "onlinetrade-connector",
     "ozon-connector",
+    "priceru-connector",
     "regard-connector",
     "ru-marketplace-mcp",
     "taobao-connector",
     "wb-connector",
     "yandex-connector",
+    "youla-connector",
 ]
 
 [[package]]
@@ -435,13 +442,19 @@ dependencies = [
     { name = "bit28-connector" },
     { name = "compday-connector" },
     { name = "detmir-connector" },
+    { name = "eldorado-connector" },
     { name = "fastmcp" },
+    { name = "kns-connector" },
     { name = "mcp-core" },
+    { name = "mvideo-connector" },
+    { name = "nix-connector" },
+    { name = "priceru-connector" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "regard-connector" },
     { name = "wb-connector" },
     { name = "yandex-connector" },
+    { name = "youla-connector" },
 ]
 
 [package.optional-dependencies]
@@ -455,6 +468,7 @@ all = [
     { name = "dns-connector" },
     { name = "lamoda-connector" },
     { name = "megamarket-connector" },
+    { name = "onlinetrade-connector" },
     { name = "ozon-connector" },
     { name = "taobao-connector" },
 ]
@@ -472,6 +486,9 @@ lamoda = [
 ]
 megamarket = [
     { name = "megamarket-connector" },
+]
+onlinetrade = [
+    { name = "onlinetrade-connector" },
 ]
 ozon = [
     { name = "ozon-connector" },
@@ -493,14 +510,21 @@ requires-dist = [
     { name = "detmir-connector", editable = "packages/detmir-connector" },
     { name = "dns-connector", marker = "extra == 'all'", editable = "packages/dns-connector" },
     { name = "dns-connector", marker = "extra == 'dns'", editable = "packages/dns-connector" },
+    { name = "eldorado-connector", editable = "packages/eldorado-connector" },
     { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "kns-connector", editable = "packages/kns-connector" },
     { name = "lamoda-connector", marker = "extra == 'all'", editable = "packages/lamoda-connector" },
     { name = "lamoda-connector", marker = "extra == 'lamoda'", editable = "packages/lamoda-connector" },
     { name = "mcp-core", editable = "packages/mcp-core" },
     { name = "megamarket-connector", marker = "extra == 'all'", editable = "packages/megamarket-connector" },
     { name = "megamarket-connector", marker = "extra == 'megamarket'", editable = "packages/megamarket-connector" },
+    { name = "mvideo-connector", editable = "packages/mvideo-connector" },
+    { name = "nix-connector", editable = "packages/nix-connector" },
+    { name = "onlinetrade-connector", marker = "extra == 'all'", editable = "packages/onlinetrade-connector" },
+    { name = "onlinetrade-connector", marker = "extra == 'onlinetrade'", editable = "packages/onlinetrade-connector" },
     { name = "ozon-connector", marker = "extra == 'all'", editable = "packages/ozon-connector" },
     { name = "ozon-connector", marker = "extra == 'ozon'", editable = "packages/ozon-connector" },
+    { name = "priceru-connector", editable = "packages/priceru-connector" },
     { name = "pydantic", specifier = ">=2.12" },
     { name = "pydantic-settings", specifier = ">=2.2" },
     { name = "regard-connector", editable = "packages/regard-connector" },
@@ -508,8 +532,9 @@ requires-dist = [
     { name = "taobao-connector", marker = "extra == 'taobao'", editable = "packages/taobao-connector" },
     { name = "wb-connector", editable = "packages/wb-connector" },
     { name = "yandex-connector", editable = "packages/yandex-connector" },
+    { name = "youla-connector", editable = "packages/youla-connector" },
 ]
-provides-extras = ["ozon", "avito", "taobao", "megamarket", "lamoda", "dns", "citilink", "aliexpress", "all"]
+provides-extras = ["ozon", "avito", "taobao", "megamarket", "lamoda", "dns", "citilink", "aliexpress", "onlinetrade", "all"]
 
 [[package]]
 name = "compday-connector"
@@ -830,6 +855,27 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e0/4d/f332313098c1de1b2d2ff91cf2674415cc7cddab2ca1b01ae29774bd5fdf/docstring_parser-0.18.0.tar.gz", hash = "sha256:292510982205c12b1248696f44959db3cdd1740237a968ea1e2e7a900eeb2015", size = 29341, upload-time = "2026-04-14T04:09:19.867Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a7/5f/ed01f9a3cdffbd5a008556fc7b2a08ddb1cc6ace7effa7340604b1d16699/docstring_parser-0.18.0-py3-none-any.whl", hash = "sha256:b3fcbed555c47d8479be0796ef7e19c2670d428d72e96da63f3a40122860374b", size = 22484, upload-time = "2026-04-14T04:09:18.638Z" },
+]
+
+[[package]]
+name = "eldorado-connector"
+version = "2.12.0"
+source = { editable = "packages/eldorado-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
 ]
 
 [[package]]
@@ -1272,6 +1318,27 @@ wheels = [
 ]
 
 [[package]]
+name = "kns-connector"
+version = "2.12.0"
+source = { editable = "packages/kns-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
 name = "lamoda-connector"
 version = "2.12.0"
 source = { editable = "packages/lamoda-connector" }
@@ -1421,16 +1488,23 @@ dependencies = [
     { name = "compday-connector" },
     { name = "detmir-connector" },
     { name = "dns-connector" },
+    { name = "eldorado-connector" },
     { name = "fastmcp" },
+    { name = "kns-connector" },
     { name = "lamoda-connector" },
     { name = "mcp-core" },
     { name = "megamarket-connector" },
+    { name = "mvideo-connector" },
+    { name = "nix-connector" },
+    { name = "onlinetrade-connector" },
     { name = "ozon-connector" },
+    { name = "priceru-connector" },
     { name = "pydantic" },
     { name = "regard-connector" },
     { name = "taobao-connector" },
     { name = "wb-connector" },
     { name = "yandex-connector" },
+    { name = "youla-connector" },
 ]
 
 [package.metadata]
@@ -1444,16 +1518,23 @@ requires-dist = [
     { name = "compday-connector", editable = "packages/compday-connector" },
     { name = "detmir-connector", editable = "packages/detmir-connector" },
     { name = "dns-connector", editable = "packages/dns-connector" },
+    { name = "eldorado-connector", editable = "packages/eldorado-connector" },
     { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "kns-connector", editable = "packages/kns-connector" },
     { name = "lamoda-connector", editable = "packages/lamoda-connector" },
     { name = "mcp-core", editable = "packages/mcp-core" },
     { name = "megamarket-connector", editable = "packages/megamarket-connector" },
+    { name = "mvideo-connector", editable = "packages/mvideo-connector" },
+    { name = "nix-connector", editable = "packages/nix-connector" },
+    { name = "onlinetrade-connector", editable = "packages/onlinetrade-connector" },
     { name = "ozon-connector", editable = "packages/ozon-connector" },
+    { name = "priceru-connector", editable = "packages/priceru-connector" },
     { name = "pydantic", specifier = ">=2.12" },
     { name = "regard-connector", editable = "packages/regard-connector" },
     { name = "taobao-connector", editable = "packages/taobao-connector" },
     { name = "wb-connector", editable = "packages/wb-connector" },
     { name = "yandex-connector", editable = "packages/yandex-connector" },
+    { name = "youla-connector", editable = "packages/youla-connector" },
 ]
 
 [[package]]
@@ -1559,6 +1640,27 @@ requires-dist = [
 ]
 
 [[package]]
+name = "mvideo-connector"
+version = "2.12.0"
+source = { editable = "packages/mvideo-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
 name = "mypy"
 version = "2.4.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1622,12 +1724,54 @@ wheels = [
 ]
 
 [[package]]
+name = "nix-connector"
+version = "2.12.0"
+source = { editable = "packages/nix-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
 name = "nodeenv"
 version = "1.11.0"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/9a/8e/105de02c1322cfada6d9710d9146ef8026419d433c9d08359a2d35805811/nodeenv-1.11.0.tar.gz", hash = "sha256:3ce8fe5b71d16e8af7039ca65257354100bc772965d6bc549070649e53b1b146", size = 99301, upload-time = "2026-09-26T11:29:21.367Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/54/c8/12811c9b48fde162bb72b6f2e78fada9a247a09d7bb5be2050a5d099c77b/nodeenv-1.11.0-py2.py3-none-any.whl", hash = "sha256:edaa16e6c14d7cf395d75d4bbd5a26390f4dc06501a33b4e76282b02cc688a25", size = 34277, upload-time = "2026-09-26T11:29:19.933Z" },
+]
+
+[[package]]
+name = "onlinetrade-connector"
+version = "2.12.0"
+source = { editable = "packages/onlinetrade-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "mcp-core" },
+    { name = "playwright" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "playwright", specifier = ">=1.47" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
 ]
 
 [[package]]
@@ -1757,6 +1901,27 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/3a/c3/6965c2690ddce885ec75121572d065a5b94c5a5d8d3e657927ecda9fd715/pre_commit-4.7.0.tar.gz", hash = "sha256:1f3deee12b914c8fa184bd2b5953391c2e4f36763e403d4a23dc9983fa7c6e86", size = 198120, upload-time = "2026-10-12T20:45:40.32Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/eb/83/ce0a196e4f7b20b11ce3aa1fc72fb973f64b7628d51c1b8aebad37fb7f81/pre_commit-4.7.0-py2.py3-none-any.whl", hash = "sha256:2e229038ad3656081b70c27913157e4b636ef306f643f024a8a8e3f0f7b2f877", size = 226261, upload-time = "2026-10-12T20:45:38.858Z" },
+]
+
+[[package]]
+name = "priceru-connector"
+version = "2.12.0"
+source = { editable = "packages/priceru-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
 ]
 
 [[package]]
@@ -2287,15 +2452,22 @@ dependencies = [
     { name = "compday-connector" },
     { name = "detmir-connector" },
     { name = "dns-connector" },
+    { name = "eldorado-connector" },
+    { name = "kns-connector" },
     { name = "lamoda-connector" },
     { name = "marketplace-connector" },
     { name = "mcp-core" },
     { name = "megamarket-connector" },
+    { name = "mvideo-connector" },
+    { name = "nix-connector" },
+    { name = "onlinetrade-connector" },
     { name = "ozon-connector" },
+    { name = "priceru-connector" },
     { name = "regard-connector" },
     { name = "taobao-connector" },
     { name = "wb-connector" },
     { name = "yandex-connector" },
+    { name = "youla-connector" },
 ]
 
 [package.dev-dependencies]
@@ -2322,15 +2494,22 @@ requires-dist = [
     { name = "compday-connector", editable = "packages/compday-connector" },
     { name = "detmir-connector", editable = "packages/detmir-connector" },
     { name = "dns-connector", editable = "packages/dns-connector" },
+    { name = "eldorado-connector", editable = "packages/eldorado-connector" },
+    { name = "kns-connector", editable = "packages/kns-connector" },
     { name = "lamoda-connector", editable = "packages/lamoda-connector" },
     { name = "marketplace-connector", editable = "packages/marketplace-connector" },
     { name = "mcp-core", editable = "packages/mcp-core" },
     { name = "megamarket-connector", editable = "packages/megamarket-connector" },
+    { name = "mvideo-connector", editable = "packages/mvideo-connector" },
+    { name = "nix-connector", editable = "packages/nix-connector" },
+    { name = "onlinetrade-connector", editable = "packages/onlinetrade-connector" },
     { name = "ozon-connector", editable = "packages/ozon-connector" },
+    { name = "priceru-connector", editable = "packages/priceru-connector" },
     { name = "regard-connector", editable = "packages/regard-connector" },
     { name = "taobao-connector", editable = "packages/taobao-connector" },
     { name = "wb-connector", editable = "packages/wb-connector" },
     { name = "yandex-connector", editable = "packages/yandex-connector" },
+    { name = "youla-connector", editable = "packages/youla-connector" },
 ]
 
 [package.metadata.requires-dev]
@@ -2714,6 +2893,27 @@ wheels = [
 name = "yandex-connector"
 version = "2.12.0"
 source = { editable = "packages/yandex-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "youla-connector"
+version = "2.12.0"
+source = { editable = "packages/youla-connector" }
 dependencies = [
     { name = "fastmcp" },
     { name = "httpx" },

@@ -129,10 +129,15 @@
     <test file="packages/compday-connector/tests/test_server.py" name="test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/detmir-connector/tests/test_server.py" name="test_concurrent_card_misses_collapse_onto_one_upstream_fetch" requirements="R-CACHE-VALIDATED" title="Concurrent identical misses share one fetch; rejected payloads stay uncached." />
     <test file="packages/dns-connector/tests/test_analog_and_card_truth.py" name="test_unhealthy_search_and_card_do_not_enter_cache" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_priceless_search_and_instock_card_never_poison_cache" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_rejected_card_is_not_cached_and_recovered_card_is_cached" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_search_redirect_to_oos_vs_instock_priceless_card_cache_consistency" requirements="R-CACHE-VALIDATED" />
     <test file="packages/lamoda-connector/tests/test_server.py" name="test_search_nav_blocked_403_preserves_status_code_and_unhealthy_responses_skip_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/marketplace-connector/tests/conformance/test_cache_validated.py" name="test_every_response_cache_has_a_case" requirements="R-CACHE-VALIDATED" />
     <test file="packages/marketplace-connector/tests/conformance/test_cache_validated.py" name="test_rejected_response_is_not_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/mcp-core/tests/test_cache.py" name="test_get_or_fetch_stores_only_what_cache_if_accepts" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_priceless_search_and_instock_card_never_poison_cache" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_rejected_card_is_not_cached_and_recovered_card_is_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_unhealthy_search_and_card_responses_are_not_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/wb-connector/tests/test_helpers.py" name="test_cache_serves_a_repeated_validated_read" requirements="R-CACHE-VALIDATED" title="An agent walks the same SKU repeatedly; the second look must not re-hit WB." />
   </requirement>
@@ -877,6 +882,11 @@
     <test file="packages/ozon-connector/tests/test_server.py" name="test_ozon_tools_preserve_empty_widget_states_success" requirements="R-DRIFT" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_ozon_tools_require_widget_states_object" requirements="R-DRIFT" />
   </requirement>
+  <requirement id="R-ELDORADO-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/eldorado-connector/tests/test_parser.py" name="test_extract_product_id_rejects_untrusted_or_malformed_inputs" requirements="R-ELDORADO-CONNECTOR,R-ELDORADO-CONNECTOR.hosts" />
+    <test file="packages/eldorado-connector/tests/test_parser.py" name="test_real_captured_card_data_matches_ground_truth_and_strips_reviewer_pii" requirements="R-ELDORADO-CONNECTOR,R-ELDORADO-CONNECTOR.prices-and-pii" />
+    <test file="packages/eldorado-connector/tests/test_server.py" name="test_eldorado_selfcheck_tri_state" requirements="R-ELDORADO-CONNECTOR,R-ELDORADO-CONNECTOR.errors-cache-selfcheck" />
+  </requirement>
   <requirement id="R-EMPTY-NOT-SUCCESS" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
     <test file="packages/compare-connector/tests/test_source_warnings.py" name="test_a_zero_offer_answer_whose_own_diagnostics_failed_is_not_ok" requirements="R-EMPTY-NOT-SUCCESS" title="R-COMPARE-EMPTY-TRUST: an empty answer from a source that reports a" />
     <test file="packages/megamarket-connector/tests/test_server.py" name="test_search_warns_when_no_item_kept_a_price" requirements="R-EMPTY-NOT-SUCCESS" title="Every finalPrice/price/currentPrice alias dying at once is drift." />
@@ -1015,6 +1025,14 @@
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_photo_urls_come_from_the_captured_gallery" requirements="R-INPUT-TRUST" />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_photo_urls_skip_videos_foreign_hosts_and_duplicates" requirements="R-INPUT-TRUST" />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_sync_photo_get_disables_redirects_and_rechecks_host" requirements="R-INPUT-TRUST" />
+    <test file="packages/kns-connector/tests/test_parser.py" name="test_extract_slug_accepts_valid_kns_slugs_and_urls" requirements="R-INPUT-TRUST" />
+    <test file="packages/kns-connector/tests/test_parser.py" name="test_extract_slug_rejects_hostile_and_off_host_inputs" requirements="R-INPUT-TRUST" />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_card_rejects_hostile_input_before_network" requirements="R-INPUT-TRUST" />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_search_refuses_off_host_redirect" requirements="R-INPUT-TRUST" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_target_accepts_valid_inputs" requirements="R-INPUT-TRUST" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_target_rejects_hostile_and_off_host_inputs" requirements="R-INPUT-TRUST" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_refuses_off_host_and_unexpected_redirects_as_transport_down" requirements="R-INPUT-TRUST" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_hostile_input_before_network" requirements="R-INPUT-TRUST" />
   </requirement>
   <requirement id="R-INTERFACE-GUARDS" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_answer_size.py" name="test_a_big_answer_keeps_whole_offers_from_the_top_within_the_limit" requirements="R-INTERFACE-GUARDS.output-size" />
@@ -1044,6 +1062,11 @@
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_validate_offer_flags_a_blank_or_unparseable_price_string" requirements="R-ITEM-HONESTY" title="R-ITEM-HONESTY: a price field that is present but useless is drift." />
     <test file="packages/taobao-connector/tests/test_offer_invariants.py" name="test_search_flags_tiles_that_lost_their_prices_and_titles" requirements="R-ITEM-HONESTY" title="A page of titleless, priceless tiles is named drift the agent can read." />
     <test file="packages/yandex-connector/tests/test_server.py" name="test_search_warns_when_an_in_stock_item_lost_its_price" requirements="R-ITEM-HONESTY" title="_zone_items reports in_stock from the payload's own isAvailable, so an" />
+  </requirement>
+  <requirement id="R-KNS-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/kns-connector/tests/test_parser.py" name="test_parse_search_extracts_real_capture_prices_and_roles" requirements="R-KNS-CONNECTOR,R-KNS-CONNECTOR.prices" />
+    <test file="packages/kns-connector/tests/test_parser.py" name="test_parse_search_rejects_spec_offers_on_real_empty_capture" requirements="R-KNS-CONNECTOR,R-KNS-CONNECTOR.empty" title="KNS renders unrelated spec_offers items inside #glist when nothing matched." />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_search_returns_parsed_items_from_real_fixture" requirements="R-KNS-CONNECTOR,R-KNS-CONNECTOR.isolation" />
   </requirement>
   <requirement id="R-LAMODA-FIXTURE-URL-HYGIENE" kind="requirement" state="tested">
     <test file="packages/lamoda-connector/tests/test_fixture_url_sanitization.py" name="test_fixture_hygiene_detection_controls" requirements="R-LAMODA-FIXTURE-URL-HYGIENE" title="The data-only hygiene check detects poison and preserves ordinary URLs." />
@@ -1168,6 +1191,7 @@
   <requirement id="R-MARKETPLACE-PRICE-WORDING" kind="requirement" state="tested">
     <test file="packages/citilink-connector/tests/test_url_buyblock_and_models.py" name="test_card_in_stock_buyblock_beats_body_oos_text" requirements="R-MARKETPLACE-PRICE-WORDING" />
     <test file="packages/citilink-connector/tests/test_url_buyblock_and_models.py" name="test_models_output_descriptions_name_citilink_not_dns" requirements="R-MARKETPLACE-PRICE-WORDING" />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_discount_fields_include_shared_provenance_wording" requirements="R-MARKETPLACE-PRICE-WORDING" />
     <test file="packages/marketplace-connector/tests/conformance/test_schema_descriptions.py" name="test_every_marketplace_discount_field_states_its_provenance" requirements="R-MARKETPLACE-PRICE-WORDING.shared" title="R-MARKETPLACE-PRICE-WORDING: every source's shown discounts are not verified history." />
   </requirement>
   <requirement id="R-MARKETPLACES" kind="requirement" state="gap" gaps="G-MARKETPLACES-UNTESTED" />
@@ -1204,6 +1228,11 @@
     <test file="packages/marketplace-connector/tests/test_source_selection.py" name="test_removed_mpstats_keeps_other_sources_and_reports_official_server" requirements="R-MPSTATS-REMOVED" />
     <test file="packages/mcp-core/tests/test_sources.py" name="test_removed_mpstats_selection_keeps_sources_and_reports_once" requirements="R-MPSTATS-REMOVED" />
   </requirement>
+  <requirement id="R-MVIDEO-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/mvideo-connector/tests/test_parser.py" name="test_extract_product_id_rejects_untrusted_or_malformed_inputs" requirements="R-MVIDEO-CONNECTOR,R-MVIDEO-CONNECTOR.hosts" />
+    <test file="packages/mvideo-connector/tests/test_parser.py" name="test_real_captured_search_pipeline_matches_ground_truth" requirements="R-MVIDEO-CONNECTOR,R-MVIDEO-CONNECTOR.prices" title="Real captured fixtures: regular price, old price, separate M.Club bonus, seller, stock." />
+    <test file="packages/mvideo-connector/tests/test_server.py" name="test_mvideo_selfcheck_tri_state" requirements="R-MVIDEO-CONNECTOR,R-MVIDEO-CONNECTOR.errors-cache-selfcheck" />
+  </requirement>
   <requirement id="R-NAV-HOSTS" kind="requirement" state="tested" gaps="G-NAV-HOSTS-REDIRECT-LOADS">
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_card_popup_keeps_the_www_page_alias" requirements="R-NAV-HOSTS.kept-inputs" title="The leading-dot registry entry must work in the post-read redirect guard." />
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_playwright_punish_popup_raises_challenge_and_foreign_popup_is_not_evaluated" requirements="R-NAV-HOSTS.invariant" />
@@ -1238,6 +1267,11 @@
     <test file="packages/taobao-connector/tests/test_server.py" name="test_extract_item_id_refuses_off_host_input" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/wb-connector/tests/test_page_hosts.py" name="test_wb_dom_keeps_its_page_alias" requirements="R-NAV-HOSTS.kept-inputs" />
     <test file="packages/wb-connector/tests/test_page_hosts.py" name="test_wb_dom_refuses_fetch_only_redirects" requirements="R-NAV-HOSTS.invariant" />
+  </requirement>
+  <requirement id="R-NIX-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_decode_nix_html_decodes_real_windows_1251_bytes" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.encoding" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_payload_separates_two_price_and_single_price_rows" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.prices" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_search_returns_parsed_items_from_real_fixture" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.isolation" />
   </requirement>
   <requirement id="R-NO-FABRICATION" kind="rule" state="tested">
     <test file="packages/avito-connector/tests/test_item_closed.py" name="test_a_closed_state_of_another_item_is_not_this_ads" requirements="R-NO-FABRICATION" title="Another id's closed buyerItem and its banner are not attributed to the requested ad." />
@@ -1315,11 +1349,26 @@
     <test file="packages/detmir-connector/tests/test_server.py" name="test_parse_product_availability_checks_warehouse_codes_stores_and_explicit_booleans" requirements="R-NO-FABRICATION" />
     <test file="packages/detmir-connector/tests/test_server.py" name="test_parse_product_coerces_rating_on_five_point_scale" requirements="R-NO-FABRICATION" />
     <test file="packages/dns-connector/tests/test_analog_and_card_truth.py" name="test_card_without_product_card_top_ignores_aside_recommendation_price_and_stock" requirements="R-NO-FABRICATION" />
+    <test file="packages/kns-connector/tests/test_parser.py" name="test_parse_card_extracts_real_capture_and_ignores_related_outside_tile" requirements="R-NO-FABRICATION" />
+    <test file="packages/kns-connector/tests/test_parser.py" name="test_parse_card_sold_out_capture_reports_in_stock_false" requirements="R-NO-FABRICATION" />
+    <test file="packages/kns-connector/tests/test_parser.py" name="test_parse_search_extracts_real_capture_prices_and_roles" requirements="R-NO-FABRICATION" />
+    <test file="packages/kns-connector/tests/test_parser.py" name="test_parse_search_missing_zero_or_decoy_price_is_none_never_zero" requirements="R-NO-FABRICATION" />
+    <test file="packages/kns-connector/tests/test_parser.py" name="test_parse_search_rejects_spec_offers_on_real_empty_capture" requirements="R-NO-FABRICATION" title="KNS renders unrelated spec_offers items inside #glist when nothing matched." />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_card_parses_real_capture_and_sold_out_capture" requirements="R-NO-FABRICATION" />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_search_empty_fixture_is_healthy_and_drops_promo_items" requirements="R-NO-FABRICATION" />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_search_returns_parsed_items_from_real_fixture" requirements="R-NO-FABRICATION" />
     <test file="packages/lamoda-connector/tests/test_server.py" name="test_extract_sku_requires_at_least_one_digit" requirements="R-NO-FABRICATION" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_coerce_price_rejects_customs_delivery_and_leading_plus_deltas" requirements="R-NO-FABRICATION" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_free_shipping_and_duty_free_labels_keep_price_while_thresholds_and_currency_deltas_fail" requirements="R-NO-FABRICATION" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_validate_review_block_counts_negative_only_reviews_as_text" requirements="R-NO-FABRICATION" />
     <test file="packages/megamarket-connector/tests/test_server.py" name="test_extract_item_id_reads_trailing_goods_id_not_model_digits_and_strips_merchant_suffix" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_extracts_all_three_price_tiers_and_ignores_credit_decoy" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_ignores_pc_component_used_added_button_when_price_absent" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_corrupted_right_column_never_falls_back_to_superprice" requirements="R-NO-FABRICATION" title="When the everyday column holds a zero/decoy/ambiguous token, never substitute the superprice." />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_missing_zero_or_decoy_price_is_none_never_zero" requirements="R-NO-FABRICATION" title="When both price cells are empty/zero/decoy, price_rub and superprice_rub stay None." />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_payload_separates_two_price_and_single_price_rows" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_resolves_numeric_id_and_decodes_cp1251_bytes" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_search_returns_parsed_items_from_real_fixture" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_card_oos_and_blank_query.py" name="test_websale_before_webprice_clears_oos_fallback_and_yields_to_webprice" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_card_extractor_preserves_range_separator_in_highlight_price" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_card_extractor_rejects_zhi_and_dual_glyph_tilde_ranges" requirements="R-NO-FABRICATION" />
@@ -1343,7 +1392,9 @@
     <test file="packages/cian-connector/tests/test_name_privacy.py" name="test_public_cian_names" requirements="R-NO-PERSONAL-DATA.cian" />
     <test file="packages/cian-connector/tests/test_name_privacy.py" name="test_publisher_name_rule" requirements="R-NO-PERSONAL-DATA.cian" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_output_schemas_contain_no_personal_fields" requirements="R-NO-PERSONAL-DATA" />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_output_models_contain_no_sensitive_personal_field_names" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/marketplace-connector/tests/conformance/test_no_personal_data.py" name="test_every_output_schema_excludes_personal_fields" requirements="R-NO-PERSONAL-DATA.conformance" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_output_models_contain_no_sensitive_personal_field_names" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_public_reviews_omit_author" requirements="R-NO-PERSONAL-DATA.removed" />
     <test file="packages/wb-connector/tests/test_name_privacy.py" name="test_public_wb_omits_user" requirements="R-NO-PERSONAL-DATA.removed" />
     <test file="packages/yandex-connector/tests/test_server.py" name="test_card_returns_prices_rating_breakdown_and_reviews" requirements="R-NO-PERSONAL-DATA.removed" />
@@ -1369,6 +1420,46 @@
     <test file="packages/mcp-core/tests/test_old_price_by_marker.py" name="test_missing_marked_old_price_stays_unknown" requirements="R-OLD-PRICE-BY-MARKER" />
     <test file="packages/mcp-core/tests/test_old_price_by_marker.py" name="test_unmarked_tile_keeps_rank_rule" requirements="R-OLD-PRICE-BY-MARKER" />
     <test file="packages/mcp-core/tests/test_old_price_by_marker.py" name="test_unreadable_marked_old_price_stays_unknown" requirements="R-OLD-PRICE-BY-MARKER" />
+  </requirement>
+  <requirement id="R-ONLINETRADE-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/onlinetrade-connector/tests/test_card_extractor_dom.py" name="test_card_404_h1_sets_not_found_clears_title_and_never_caches" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_card_extractor_dom.py" name="test_card_excludes_on_bonus_and_recommendation_rail_prices" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_card_extractor_dom.py" name="test_card_extractor_detects_servicepipe_walls_and_clears_title" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_card_extractor_dom.py" name="test_card_fallback_reads_actual_price_when_meta_and_actual_selector_disappear" requirements="R-ONLINETRADE-CONNECTOR" title="If itemprop='price' and .catalog__displayedItem__actualPrice both move," />
+    <test file="packages/onlinetrade-connector/tests/test_card_extractor_dom.py" name="test_card_fixture_parses_exact_ground_truth_in_jsdom" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_card_extractor_dom.py" name="test_card_separates_club_price_from_regular_price" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_card_extractor_dom.py" name="test_card_with_buy_block_and_404_words_in_title_is_not_treated_as_not_found" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_card_extractor_dom.py" name="test_card_with_club_price_only_keeps_regular_price_none" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_card_extractor_dom.py" name="test_out_of_stock_card_never_steals_recommendation_price_or_buy_button" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_search_extractor_dom.py" name="test_club_price_stays_separate_from_regular_price_in_dom" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_search_extractor_dom.py" name="test_empty_search_fixture_reports_positive_empty_notice" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_search_extractor_dom.py" name="test_encode_search_query_uses_windows_1251" requirements="R-ONLINETRADE-CONNECTOR" title="OnlineTrade serves windows-1251; UTF-8 Cyrillic causes mojibake and zero results." />
+    <test file="packages/onlinetrade-connector/tests/test_search_extractor_dom.py" name="test_on_bonus_discount_and_sku_traps_never_enter_prices" requirements="R-ONLINETRADE-CONNECTOR" title="ON-бонусов: 347 ₽ / 358 ₽, -7%, and Код товара must never leak into prices." />
+    <test file="packages/onlinetrade-connector/tests/test_search_extractor_dom.py" name="test_search_extractor_detects_servicepipe_walls" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_search_extractor_dom.py" name="test_search_fixture_parses_exact_ground_truth_in_jsdom" requirements="R-ONLINETRADE-CONNECTOR,R-ONLINETRADE-CONNECTOR.prices" />
+    <test file="packages/onlinetrade-connector/tests/test_search_extractor_dom.py" name="test_tile_prices_enforces_no_fabrication_and_club_separation" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_card_accepts_bare_id_and_full_url_and_navigates_rebuilt_url" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_card_handles_not_found_and_404_without_caching" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_card_in_stock_missing_price_warns_and_never_poisons_cache" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_card_out_of_stock_without_price_stays_healthy_and_cached" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_card_rejects_hostile_and_malformed_inputs_before_transport" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_card_rejects_servicepipe_wall_and_invalidates_legacy_cache" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_card_unknown_availability_without_regular_price_is_unhealthy_and_not_cached" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_mcp_surface_annotations_guides_and_discount_wording" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_search_maps_nav_blocked_429_and_403" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_search_parses_tiles_and_preserves_null_and_club_boundaries" requirements="R-ONLINETRADE-CONNECTOR,R-ONLINETRADE-CONNECTOR.hosts-cp1251,R-ONLINETRADE-CONNECTOR.walls-cache-selfcheck" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_search_positive_empty_notice_returns_zero_items_not_drift" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_search_rejects_servicepipe_wall_before_mapping_and_never_caches" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_search_rejects_whitespace_only_query_before_transport" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_search_shape_drift_warns_and_never_poisons_cache" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_search_unexplained_zero_tiles_is_parser_drift_and_never_cached" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_search_unhealthy_priceless_page_never_poisons_cache" requirements="R-ONLINETRADE-CONNECTOR" title="R-CACHE-VALIDATED: a degraded all-priceless search response must not enter _cache." />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_selfcheck_classifies_nav_blocked_http_statuses" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_selfcheck_distinguishes_wall_empty_drift_and_transport" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_selfcheck_gates_on_readable_prices" requirements="R-ONLINETRADE-CONNECTOR" title="R-SELFCHECK-GATES-PRICE: intact shape with unreadable prices is drift(no_prices)." />
+    <test file="packages/onlinetrade-connector/tests/test_server.py" name="test_selfcheck_healthy_and_bypasses_cache_across_runs" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_shape_reference.py" name="test_card_payload_shape_matches_the_capture" requirements="R-ONLINETRADE-CONNECTOR" />
+    <test file="packages/onlinetrade-connector/tests/test_shape_reference.py" name="test_search_payload_shape_matches_the_capture" requirements="R-ONLINETRADE-CONNECTOR" />
   </requirement>
   <requirement id="R-OUTPUT-PAGE-URLS" kind="requirement" state="tested">
     <test file="packages/avito-connector/tests/test_server.py" name="test_card_accepts_one_and_multi_segment_paths_and_normalizes_https_output_url" requirements="R-OUTPUT-PAGE-URLS" />
@@ -1436,6 +1527,9 @@
     <test file="packages/ozon-connector/tests/test_search_parser_live.py" name="test_search_rejects_unparseable_values_without_losing_warnings" requirements="R-OZON-SEARCH-NUMERIC.nulls" title="R-OZON-SEARCH-NUMERIC: refused values are null, with the existing drift warnings." />
     <test file="packages/ozon-connector/tests/test_search_parser_live.py" name="test_search_returns_numeric_issue_fields_from_a_captured_tile" requirements="R-OZON-SEARCH-NUMERIC.fields" title="R-OZON-SEARCH-NUMERIC: localized display values become RUB/score/count numbers." />
     <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_live_composer_normalization_matches_shape_golden" requirements="R-OZON-SEARCH-NUMERIC.wire" />
+  </requirement>
+  <requirement id="R-PRICERU-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/priceru-connector/tests/test_parser.py" name="test_parse_search_distinguishes_model_range_from_single_shop_offer" requirements="R-PRICERU-CONNECTOR,R-PRICERU-CONNECTOR.aggregator-truth" />
   </requirement>
   <requirement id="R-PROBE-CHILD-CLEANUP" kind="requirement" state="tested">
     <test file="scripts/test_stdio_probe.py" name="test_cleanup_stops_wrapper_and_its_child" requirements="R-PROBE-CHILD-CLEANUP.group" />
@@ -1561,10 +1655,14 @@
     <test file="packages/compday-connector/tests/test_server.py" name="test_no_card_price_is_neither_cached_nor_healthy_in_selfcheck" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cache" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_selfcheck_healthy_and_priceless_drift" requirements="R-SELFCHECK-GATES-PRICE" />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_selfcheck_empty_search_reports_empty_search_reason" requirements="R-SELFCHECK-GATES-PRICE" />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_selfcheck_tri_state_healthy_drift_and_inconclusive" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/marketplace-connector/tests/conformance/test_selfcheck_gates_price.py" name="test_a_priceless_listing_never_reads_healthy" requirements="R-SELFCHECK-GATES-PRICE" title="The captured listing with every price unreadable must not read healthy." />
     <test file="packages/marketplace-connector/tests/conformance/test_selfcheck_gates_price.py" name="test_every_selfcheck_source_is_covered" requirements="R-SELFCHECK-GATES-PRICE" title="The registry is the list: a source with a selfcheck needs a case or a stated gap." />
     <test file="packages/marketplace-connector/tests/conformance/test_selfcheck_gates_price.py" name="test_the_captured_listing_reads_healthy" requirements="R-SELFCHECK-GATES-PRICE" title="The untouched capture is the healthy baseline: the gate must not cry drift." />
     <test file="packages/mcp-core/tests/test_price_gate.py" name="test_price_gate" requirements="R-SELFCHECK-GATES-PRICE" title="The decision depends on having items, not on a three-item minimum." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_selfcheck_empty_search_reports_empty_search_reason" requirements="R-SELFCHECK-GATES-PRICE" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_selfcheck_tri_state_healthy_drift_and_inconclusive" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_ozon_selfcheck_includes_runtime_identity" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/wb-connector/tests/test_helpers.py" name="test_the_canary_counts_prices_the_way_the_search_tool_reads_them" requirements="R-SELFCHECK-GATES-PRICE" title="The captured v9 page keeps prices in sizes[].price; all three are priced." />
     <test file="packages/wb-connector/tests/test_helpers.py" name="test_the_canary_is_drift_when_identified_products_carry_no_price" requirements="R-SELFCHECK-GATES-PRICE" />
@@ -1663,9 +1761,11 @@
   </requirement>
   <requirement id="R-TOOL-SCHEMA" kind="rule" state="tested">
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_the_advertised_photos_argument_is_capped_at_three_and_off_by_default" requirements="R-TOOL-SCHEMA" title="Review #199: the cap is 3, not 5; the description is short and points to the guide." />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
     <test file="packages/marketplace-connector/tests/conformance/test_tool_annotations.py" name="test_every_advertised_tool_has_complete_deduplicated_annotations" requirements="R-TOOL-SCHEMA" />
     <test file="packages/mcp-core/tests/test_output_schema.py" name="test_apply_promotes_and_deduplicates_tool_annotations_title" requirements="R-TOOL-SCHEMA" />
     <test file="packages/mcp-core/tests/test_output_schema.py" name="test_compact_returns_fresh_empty_object_schema_copies" requirements="R-TOOL-SCHEMA" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
   </requirement>
   <requirement id="R-TRANSPORT" kind="rule" state="tested">
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_a_declared_oversized_photo_is_not_read" requirements="R-TRANSPORT" />
@@ -1820,5 +1920,8 @@
     <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_verify_offer_refuses_to_certify_a_plus_only_card" requirements="R-YANDEX-PRICE-ROLE" title="R02: a card with only the subscriber price certifies nothing." />
     <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_card_never_borrows_the_plus_price_as_the_everyday_price" requirements="R-YANDEX-PRICE-ROLE" title="R02: a card with only the subscriber price has no everyday price." />
     <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_native_preferred_discount_is_refused_without_reference_fallback" requirements="R-YANDEX-PRICE-ROLE" title="R-YANDEX-MONEY-PARSING/R-YANDEX-PRICE-ROLE (owner, 2026-11-03)." />
+  </requirement>
+  <requirement id="R-YOULA-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/youla-connector/tests/test_parser.py" name="test_parse_search_converts_kopecks_to_rub_and_preserves_cursor" requirements="R-YOULA-CONNECTOR,R-YOULA-CONNECTOR.classifieds-truth" />
   </requirement>
 </verification>

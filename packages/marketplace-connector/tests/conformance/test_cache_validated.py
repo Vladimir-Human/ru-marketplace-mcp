@@ -267,6 +267,69 @@ CASES = (
         ("title",),
         "Процессор AMD Ryzen 7 9700X OEM 100-000001404",
     ),
+    Case(
+        "mvideo",
+        "mvideo_card",
+        "_fetch_card_detail",
+        {"product_url": "400839571"},
+        "parser_drift",
+        ("title",),
+        "Ноутбук H-book 14 IPK4 (T54E4WО)",
+    ),
+    Case(
+        "eldorado",
+        "eldorado_card",
+        "_fetch_text",
+        {"product_url": "400451018"},
+        "parser_drift",
+        ("title",),
+        "Пылесос ручной Dyson V15 Detect Gold Absolute",
+    ),
+    Case(
+        "priceru",
+        "priceru_search",
+        "_request_raw",
+        {"query": "dyson v15"},
+        "parser_drift",
+        ("items", 0, "item_id"),
+        "4812596",
+    ),
+    Case(
+        "youla",
+        "youla_search",
+        "_request_raw",
+        {"query": "laptop"},
+        "parser_drift",
+        ("items", 0, "item_id"),
+        "6b11cace8f7ed4310e03b165",
+    ),
+    Case(
+        "kns",
+        "kns_card",
+        "get_text_with_retries",
+        {"slug_or_url": "processor-intel-core-i5-14600kf-oem"},
+        "parser_drift",
+        ("title",),
+        "Процессор Intel Core i5 14600KF OEM",
+    ),
+    Case(
+        "nix",
+        "nix_card",
+        "_get_bytes_with_retries",
+        {"good_id_or_url": "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K_756942.html"},
+        "parser_drift",
+        ("title",),
+        "Процессор Intel Core i5 14600K OEM (CM8071504821015)",
+    ),
+    Case(
+        "onlinetrade",
+        "onlinetrade_card",
+        "_cdp_render",
+        {"product_id_or_url": "3954067"},
+        "parser_drift",
+        ("title",),
+        "Процессор INTEL Core i5-14600KF LGA1700 OEM",
+    ),
 )
 
 # No caching connector is exempt: credentials, Chrome and multi-tier reads can
@@ -373,6 +436,40 @@ def responses(case: Case) -> tuple[Any, Any]:
         return (200, "<html><body>broken</body></html>"), (200, fixture("compday", "card_482304.html"))
     if case.source == "bit28":
         return (200, "<html><body>broken</body></html>"), (200, fixture("bit28", "card_9700x.html"))
+    if case.source == "mvideo":
+        return {}, json.loads(fixture("mvideo", "card.json"))
+    if case.source == "eldorado":
+        return (200, "not-json"), (200, fixture("eldorado", "card_data.json"))
+    if case.source == "priceru":
+        return (200, "{}"), (200, fixture("priceru", "search_dyson_live.json"))
+    if case.source == "youla":
+        return (200, '{"errors":[{"message":"boom"}]}'), (200, fixture("youla", "search_laptop_live.json"))
+    if case.source == "kns":
+        return (200, "<html><body>broken</body></html>"), (200, fixture("kns", "card_i5_14600kf.html"))
+    if case.source == "nix":
+        return (
+            (200, b"<html><body>broken</body></html>", "windows-1251", ""),
+            (200, fixture("nix", "card_i5_14600k.html").encode("cp1251", errors="replace"), "windows-1251", ""),
+        )
+    if case.source == "onlinetrade":
+        return (
+            {"title": None, "price_text": None, "price_texts": {"attached": [], "other": []}},
+            {
+                "product_id": "3954067",
+                "title": "Процессор INTEL Core i5-14600KF LGA1700 OEM",
+                "price_meta": "23149",
+                "price_text": "23 149 ₽",
+                "old_price_text": "24 949 ₽",
+                "old_price_marked": True,
+                "club_price_text": None,
+                "price_texts": {"attached": ["23 149 ₽", "23 149"], "other": []},
+                "mpn": "CM8071504821014",
+                "rating_text": "5.0",
+                "review_count_text": "7",
+                "is_available": True,
+                "canonical_url": "https://www.onlinetrade.ru/catalogue/protsessory-c342/intel/protsessor_intel_core_i5_14600kf_lga1700_oem_cm8071504821014-3954067.html",
+            },
+        )
     raise AssertionError(case.source)
 
 
@@ -395,6 +492,15 @@ async def test_rejected_response_is_not_cached(case: Case, monkeypatch: pytest.M
     monkeypatch.setattr(module, "_cache", TTLCache(ttl_s=300, max_entries=module._cache._max))
     if hasattr(module, "_min_gap"):
         monkeypatch.setattr(module, "_min_gap", 0.0)
+    if hasattr(module, "_limiter"):
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+    if case.source == "mvideo":
+        prices_payload = json.loads(fixture("mvideo", "prices.json"))
+
+        async def mvideo_prices(*args: Any, **kwargs: Any) -> Any:
+            return deepcopy(prices_payload)
+
+        monkeypatch.setattr(module, "_fetch_prices", mvideo_prices)
     bad, good = responses(case)
     calls: list[Any] = []
 

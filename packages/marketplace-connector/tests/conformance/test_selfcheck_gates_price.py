@@ -107,7 +107,7 @@ def _strip_tiles(payload: Any) -> Any:
     for tile in payload.get("items") or []:
         if not isinstance(tile, dict):
             continue
-        for key in ("price_text", "old_price_text", "price_meta"):
+        for key in ("price_text", "old_price_text", "price_meta", "club_price_text"):
             if isinstance(tile.get(key), str):
                 tile[key] = UNREADABLE
         if isinstance(tile.get("price_cny"), (int, float)) and not isinstance(tile.get("price_cny"), bool):
@@ -257,6 +257,73 @@ def _strip_bit28(html: str) -> str:
     )
 
 
+def _strip_mvideo(payload: Any) -> Any:
+    for entry in (payload.get("body") or {}).get("materialPrices") or []:
+        price = entry.get("price") if isinstance(entry, dict) else None
+        if isinstance(price, dict):
+            for key in ("salePrice", "basePrice"):
+                if key in price:
+                    price[key] = 0
+    return payload
+
+
+def _strip_eldorado(raw_text: str) -> str:
+    arr = json.loads(raw_text)
+    zero_idx = len(arr)
+    arr.append(0)
+    label_idx = len(arr)
+    arr.append(UNREADABLE)
+    num_keys = {f"_{i}" for i, v in enumerate(arr) if v in ("customerPrice", "price", "basePrice", "discountPercent")}
+    str_keys = {f"_{i}" for i, v in enumerate(arr) if v in ("priceLabel", "priceOldLabel")}
+    for node in arr:
+        if isinstance(node, dict):
+            for key in list(node):
+                if key in num_keys:
+                    node[key] = zero_idx
+                elif key in str_keys:
+                    node[key] = label_idx
+    return json.dumps(arr, ensure_ascii=False)
+
+
+def _strip_priceru(payload: Any) -> Any:
+    for item in payload.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        for key in ("price", "price_min", "price_max"):
+            if isinstance(item.get(key), (int, float)):
+                item[key] = 0
+        info = item.get("price_info")
+        if isinstance(info, dict):
+            for key in ("min", "max", "avg", "last_price"):
+                if isinstance(info.get(key), (int, float)):
+                    info[key] = 0
+    return payload
+
+
+def _strip_youla(payload: Any) -> Any:
+    for entry in ((payload.get("data") or {}).get("feed") or {}).get("items") or []:
+        prod = entry.get("product") if isinstance(entry, dict) else None
+        if isinstance(prod, dict) and isinstance(prod.get("price"), dict):
+            prod["price"] = {
+                "origPrice": {"price": 0},
+                "realPrice": {"price": 0},
+                "realPriceText": "Бесплатно",
+                "discount": 0,
+            }
+    return payload
+
+
+def _strip_kns(html: str) -> str:
+    return re.sub(r'(<span class="fs-24 fw-bold goods-price1">)[^<]+(</span>)', r"\1no-price\2", html)
+
+
+def _strip_nix(payload: Any) -> Any:
+    goods = payload.get("goods")
+    if isinstance(goods, dict) and isinstance(goods.get("html"), str):
+        goods["html"] = re.sub(r">(\d[\d&nbsp; ]{3,})<", ">no-price<", goods["html"])
+    return payload
+
+
 # ----------------------------------------------------------------- priced ----
 
 
@@ -314,6 +381,41 @@ def _priced_compday(module: Any, html: str) -> int:
 
 def _priced_bit28(module: Any, html: str) -> int:
     parsed = module.parser.parse_search(html)
+    return sum(1 for item in parsed["items"] if item.get("price_rub") is not None)
+
+
+def _priced_mvideo(module: Any, payload: Any) -> int:
+    ids = module.parser.parse_search_ids(_json_fixture("mvideo", "search_ids.json"))[1]
+    details = _json_fixture("mvideo", "details_list.json")
+    pmap = module.parser.parse_prices_map(payload)
+    items, _ = module.parser.parse_search_items(
+        ids, details, pmap, site_base=module.SITE_BASE, hosts=module.ALLOWED_HOSTS
+    )
+    return sum(1 for item in items if item.price_rub is not None)
+
+
+def _priced_eldorado(module: Any, raw_text: str) -> int:
+    parsed = module.parser.parse_search_payload(raw_text, site_base=module.SITE_BASE, hosts=module.ALLOWED_HOSTS)
+    return sum(1 for item in parsed["items"] if item.price_rub is not None)
+
+
+def _priced_priceru(module: Any, payload: Any) -> int:
+    items, _total, _warnings = module.parser.parse_search_payload(payload)
+    return sum(1 for item in items if item.price_rub is not None or item.min_price_rub is not None)
+
+
+def _priced_youla(module: Any, payload: Any) -> int:
+    items, *_ = module.parser.parse_search_payload(payload)
+    return sum(1 for item in items if item.price_rub is not None)
+
+
+def _priced_kns(module: Any, html: str) -> int:
+    parsed = module.parser.parse_search(html)
+    return sum(1 for item in parsed["items"] if item.get("price_rub") is not None)
+
+
+def _priced_nix(module: Any, payload: Any) -> int:
+    parsed = module.parser.parse_search_payload(payload)
     return sum(1 for item in parsed["items"] if item.get("price_rub") is not None)
 
 
@@ -464,6 +566,104 @@ def _install_bit28(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> N
         return html if "/search" in url else card_html
 
     monkeypatch.setattr(module, "_fetch_html", fake_fetch)
+
+
+def _install_mvideo(module: Any, monkeypatch: pytest.MonkeyPatch, prices_payload: Any) -> None:
+    search_ids = _json_fixture("mvideo", "search_ids.json")
+    details = _json_fixture("mvideo", "details_list.json")
+    card = _json_fixture("mvideo", "card.json")
+
+    async def fake_request(method: str, url: str, label: str, **kwargs: Any) -> Any:
+        if "/bff/products/v2/search" in url:
+            return search_ids
+        if "/bff/product-details/list" in url:
+            return details
+        if "/bff/products/prices" in url:
+            return prices_payload
+        return card
+
+    monkeypatch.setattr(module, "_request_json", fake_request)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_eldorado(module: Any, monkeypatch: pytest.MonkeyPatch, search_raw: Any) -> None:
+    card_raw = fixture_path("eldorado", "card_data.json").read_text(encoding="utf-8")
+    search_text = search_raw if isinstance(search_raw, str) else json.dumps(search_raw, ensure_ascii=False)
+
+    async def fake_fetch(url: str, label: str, **kwargs: Any) -> tuple[int, str]:
+        return (200, search_text) if "/search.data" in url else (200, card_raw)
+
+    monkeypatch.setattr(module, "_fetch_text", fake_fetch)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_priceru(module: Any, monkeypatch: pytest.MonkeyPatch, search_payload: Any) -> None:
+    model_text = fixture_path("priceru", "model_card_live.json").read_text(encoding="utf-8")
+    offers_text = fixture_path("priceru", "model_offers_live.json").read_text(encoding="utf-8")
+
+    async def fake_raw(method: str, url: str, **kwargs: Any) -> tuple[int, str]:
+        if url.endswith("/v4/search"):
+            return 200, json.dumps(search_payload)
+        if "/offers" in url:
+            return 200, offers_text
+        return 200, model_text
+
+    monkeypatch.setattr(module, "_request_raw", fake_raw)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_youla(module: Any, monkeypatch: pytest.MonkeyPatch, search_payload: Any) -> None:
+    card_text = fixture_path("youla", "card_dyson_live.json").read_text(encoding="utf-8")
+
+    async def fake_raw(method: str, url: str, **kwargs: Any) -> tuple[int, str]:
+        if url == module.GRAPHQL_URL:
+            return 200, json.dumps(search_payload)
+        return 200, card_text
+
+    monkeypatch.setattr(module, "_request_raw", fake_raw)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_kns(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> None:
+    card_html = fixture_path("kns", "card_i5_14600kf.html").read_text(encoding="utf-8")
+
+    async def fake_loc(client: Any, url: str) -> tuple[int, str, str]:
+        return 200, html, ""
+
+    async def fake_get(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        return 200, card_html
+
+    monkeypatch.setattr(module, "_get_with_location", fake_loc)
+    monkeypatch.setattr(module, "get_text_with_retries", fake_get)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_nix(module: Any, monkeypatch: pytest.MonkeyPatch, search_payload: Any) -> None:
+    card_bytes = (
+        fixture_path("nix", "card_i5_14600k.html").read_text(encoding="utf-8").encode("cp1251", errors="replace")
+    )
+
+    async def fake_ssid(client: Any, *, force_refresh: bool = False) -> str:
+        return "fixture-ssid"
+
+    async def fake_post(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        return 200, json.dumps(search_payload, ensure_ascii=False)
+
+    async def fake_get_bytes(*args: Any, **kwargs: Any) -> tuple[int, bytes, str, str]:
+        return 200, card_bytes, "windows-1251", ""
+
+    monkeypatch.setattr(module, "_ensure_session_id", fake_ssid)
+    monkeypatch.setattr(module, "_post_fast_search", fake_post)
+    monkeypatch.setattr(module, "_get_bytes_with_retries", fake_get_bytes)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_onlinetrade(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    async def fake_render(url: str, extract_js: str, wait_ms: int, ctx: Any = None) -> Any:
+        return payload
+
+    monkeypatch.setattr(module, "_cdp_render", fake_render)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
 
 
 # ---------------------------------------------------------------- adapters ----
@@ -619,6 +819,74 @@ ADAPTERS: tuple[Adapter, ...] = (
         strip=_strip_bit28,
         install=_install_bit28,
         priced=_priced_bit28,
+    ),
+    Adapter(
+        source="mvideo",
+        check="search",
+        fixture="prices.json",
+        load=lambda module: _json_fixture("mvideo", "prices.json"),
+        strip=_strip_mvideo,
+        install=_install_mvideo,
+        priced=_priced_mvideo,
+    ),
+    Adapter(
+        source="eldorado",
+        check="search",
+        fixture="search_data.json",
+        load=lambda module: fixture_path("eldorado", "search_data.json").read_text(encoding="utf-8"),
+        strip=_strip_eldorado,
+        install=_install_eldorado,
+        priced=_priced_eldorado,
+    ),
+    Adapter(
+        source="priceru",
+        check="search",
+        fixture="search_dyson_live.json",
+        load=lambda module: _json_fixture("priceru", "search_dyson_live.json"),
+        strip=_strip_priceru,
+        install=_install_priceru,
+        priced=_priced_priceru,
+    ),
+    Adapter(
+        source="youla",
+        check="search",
+        fixture="search_laptop_live.json",
+        load=lambda module: _json_fixture("youla", "search_laptop_live.json"),
+        strip=_strip_youla,
+        install=_install_youla,
+        priced=_priced_youla,
+    ),
+    Adapter(
+        source="kns",
+        check="search",
+        fixture="search_i5_14600k.html",
+        load=lambda module: fixture_path("kns", "search_i5_14600k.html").read_text(encoding="utf-8"),
+        strip=_strip_kns,
+        install=_install_kns,
+        priced=_priced_kns,
+    ),
+    Adapter(
+        source="nix",
+        check="search",
+        fixture="search_i5_14600k.json",
+        load=lambda module: _json_fixture("nix", "search_i5_14600k.json"),
+        strip=_strip_nix,
+        install=_install_nix,
+        priced=_priced_nix,
+    ),
+    Adapter(
+        source="onlinetrade",
+        check="search",
+        fixture="search_grid.html",
+        load=lambda module: _dom_listing(
+            module,
+            "onlinetrade",
+            "search_grid.html",
+            "https://www.onlinetrade.ru/sitesearch.html?query=Intel+Core+i5-14600K",
+        ),
+        strip=_strip_tiles,
+        install=_install_onlinetrade,
+        priced=_priced_tiles,
     ),
 )
 

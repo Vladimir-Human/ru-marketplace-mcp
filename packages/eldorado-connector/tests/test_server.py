@@ -329,6 +329,7 @@ async def test_fetch_text_classifies_http_statuses_without_retrying_429(monkeypa
 
 
 # START_BLOCK_SELFCHECK_TESTS
+@pytest.mark.req("R-ELDORADO-CONNECTOR", "R-ELDORADO-CONNECTOR.errors-cache-selfcheck")
 async def test_eldorado_selfcheck_tri_state(monkeypatch: pytest.MonkeyPatch) -> None:
     # 1. Healthy (chains first live search SKU 400444019 -> card)
     _stub_fetch_text(

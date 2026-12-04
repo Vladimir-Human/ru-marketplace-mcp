@@ -86,6 +86,36 @@ def _native_response(source: str):
         html = _fixture(package, "search_9700x.html").read_text(encoding="utf-8")
         items = native.parser.parse_search(html)["items"]
         return "bit28_search", models.Bit28SearchResponse(items=items[:1])
+    if source == "mvideo":
+        ids = native.parser.parse_search_ids(
+            json.loads(_fixture(package, "search_ids.json").read_text(encoding="utf-8"))
+        )[1]
+        details = json.loads(_fixture(package, "details_list.json").read_text(encoding="utf-8"))
+        pmap = native.parser.parse_prices_map(json.loads(_fixture(package, "prices.json").read_text(encoding="utf-8")))
+        items, _ = native.parser.parse_search_items(
+            ids, details, pmap, site_base=native.SITE_BASE, hosts=native.ALLOWED_HOSTS
+        )
+        return "mvideo_search", models.MvideoSearchResponse(items=items[:1])
+    if source == "eldorado":
+        raw = _fixture(package, "search_data.json").read_text(encoding="utf-8")
+        items = native.parser.parse_search_payload(raw, site_base=native.SITE_BASE, hosts=native.ALLOWED_HOSTS)["items"]
+        return "eldorado_search", models.EldoradoSearchResponse(items=items[:1])
+    if source == "priceru":
+        payload = json.loads(_fixture(package, "search_dyson_live.json").read_text(encoding="utf-8"))
+        items, _total, _warnings = native.parser.parse_search_payload(payload)
+        return "priceru_search", models.PriceRuSearchResponse(items=items[:1])
+    if source == "youla":
+        payload = json.loads(_fixture(package, "search_laptop_live.json").read_text(encoding="utf-8"))
+        items, *_ = native.parser.parse_search_payload(payload)
+        return "youla_search", models.YoulaSearchResponse(items=items[:1])
+    if source == "kns":
+        html = _fixture(package, "search_i5_14600k.html").read_text(encoding="utf-8")
+        items = native.parser.parse_search(html)["items"]
+        return "kns_search", models.KnsSearchResponse(items=items[:1])
+    if source == "nix":
+        payload = json.loads(_fixture(package, "search_i5_14600k.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search_payload(payload)["items"]
+        return "nix_search", models.NixSearchResponse(items=items[:1])
     filename = "search_grid_live.html" if source in {"lamoda", "taobao"} else "search_grid.html"
     page_url = {
         "dns": "https://www.dns-shop.ru/search/?q=ноутбук",
@@ -93,6 +123,7 @@ def _native_response(source: str):
         "aliexpress": "https://aliexpress.ru/wholesale?SearchText=realme%20watch",
         "lamoda": "https://www.lamoda.ru/catalogsearch/result/?q=кроссовки",
         "taobao": "https://s.taobao.com/search?q=连衣裙",
+        "onlinetrade": "https://www.onlinetrade.ru/sitesearch.html?query=Intel+Core+i5-14600K",
     }[source]
     try:
         payload = run_extractor(native._SEARCH_EXTRACT_JS, _fixture(package, filename), page_url=page_url)
@@ -105,6 +136,7 @@ def _native_response(source: str):
         "aliexpress": "AliSearchResponse",
         "lamoda": "LamodaSearchResponse",
         "taobao": "TaobaoSearchResponse",
+        "onlinetrade": "OnlinetradeSearchResponse",
     }[source]
     response_type = getattr(models, class_name)
     return f"{source}_search", response_type(items=[parser(payload["items"][0])])

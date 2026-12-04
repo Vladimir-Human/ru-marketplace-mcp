@@ -121,9 +121,9 @@ class PriceRuSearchItemOut(BaseModel):
         default=None,
         description="Written user review count on catalog models; None when absent.",
     )
-    url: str = Field(
-        default="",
-        description="Canonical https://price.ru/<slug>/ page URL for models; empty string for standalone offers.",
+    url: str | None = Field(
+        default=None,
+        description="Canonical https://price.ru/<slug>/ page URL for models; None for standalone offers.",
     )
     image_url: str | None = Field(default=None, description="Product thumbnail URL when provided.")
 
@@ -133,7 +133,9 @@ class PriceRuSearchResponse(BaseModel):
 
     status: str = Field(default="success", description="Response status: success or error.")
     query: str = Field(default="", description="Search query sent to Price.ru.")
-    region_id: int = Field(default=1, description="Price.ru region id queried (1 = Moscow, 2 = Saint Petersburg).")
+    region_id: int | None = Field(
+        default=None, description="Price.ru region id queried (1 = Moscow, 2 = Saint Petersburg)."
+    )
     page: int = Field(default=1, description="Result page number (1-based).")
     sort: str = Field(default="popularity", description="Sort order applied by Price.ru.")
     total: int | None = Field(default=None, description="Total matching catalog entries reported by Price.ru.")
@@ -264,8 +266,8 @@ class PriceRuCardResponse(BaseModel):
         default=None, description="Product rating on a 0..5 scale (converted from 0..100); None when unrated."
     )
     review_count: int | None = Field(default=None, description="Total user review count reported on the model.")
-    url: str = Field(
-        default="", description="Canonical https://price.ru/<slug>/ URL for models; empty for standalone offers."
+    url: str | None = Field(
+        default=None, description="Canonical https://price.ru/<slug>/ URL for models; None for standalone offers."
     )
     offers: list[PriceRuOfferOut] = Field(
         default_factory=list,

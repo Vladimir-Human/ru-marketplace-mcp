@@ -107,6 +107,7 @@ def _patch_render(monkeypatch: pytest.MonkeyPatch, payload: dict) -> list[str]:
 
 
 @pytest.mark.req("R-ONLINETRADE-CONNECTOR")
+@pytest.mark.req("R-ONLINETRADE-CONNECTOR.hosts-cp1251", "R-ONLINETRADE-CONNECTOR.walls-cache-selfcheck")
 async def test_search_parses_tiles_and_preserves_null_and_club_boundaries(monkeypatch: pytest.MonkeyPatch) -> None:
     seen = _patch_render(monkeypatch, SEARCH_EXTRACTED)
 

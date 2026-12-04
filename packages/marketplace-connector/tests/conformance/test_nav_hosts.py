@@ -175,7 +175,10 @@ async def test_valid_source_input_can_reach_the_transport(case, transport_spies)
         "/catalog/123456789/detail.aspx",
         "/product/index/id/123456789/",
     )
-    candidates = [f"https://{host.lstrip('.')}{path}" for path in paths] + ["123456789012"]
+    candidates = [f"https://{host.lstrip('.')}{path}" for path in paths] + [
+        "123456789012",
+        "69ee08d398da3b020102cd9d",
+    ]
     for value in candidates:
         transport_spies.clear()
         try:
@@ -211,6 +214,7 @@ PAGE_HOST_BASELINES = {
     "avito": ("www.avito.ru", "avito.ru"),
     "wildberries": ("www.wildberries.ru", "wildberries.ru"),
     "detsky_mir": ("www.detmir.ru", "detmir.ru"),
+    "youla": ("youla.ru", "www.youla.ru", "m.youla.ru"),
 }
 
 

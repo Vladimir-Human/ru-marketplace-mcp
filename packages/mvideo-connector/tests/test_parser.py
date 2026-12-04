@@ -52,6 +52,7 @@ def test_extract_product_id_accepts_valid_inputs(raw: str, expected: str) -> Non
         "https://www.mvideo.ru/personal/orders/400839571",
     ],
 )
+@pytest.mark.req("R-MVIDEO-CONNECTOR", "R-MVIDEO-CONNECTOR.hosts")
 def test_extract_product_id_rejects_untrusted_or_malformed_inputs(raw: str) -> None:
     assert parser.extract_product_id(raw, hosts=HOSTS) is None
 
@@ -71,6 +72,7 @@ def test_normalize_image_url_enforces_cdn_allowlist() -> None:
 
 
 # START_BLOCK_FIXTURE_PARSER_TESTS
+@pytest.mark.req("R-MVIDEO-CONNECTOR", "R-MVIDEO-CONNECTOR.prices")
 def test_real_captured_search_pipeline_matches_ground_truth() -> None:
     """Real captured fixtures: regular price, old price, separate M.Club bonus, seller, stock."""
     search_raw = _load("search_ids.json")

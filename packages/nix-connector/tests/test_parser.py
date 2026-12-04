@@ -23,6 +23,7 @@ def load_json(name: str) -> object:
 # ------------------------------------------------ cp1251 encoding & signing ----
 
 
+@pytest.mark.req("R-NIX-CONNECTOR", "R-NIX-CONNECTOR.encoding")
 def test_decode_nix_html_decodes_real_windows_1251_bytes() -> None:
     sample = '<html><head><meta charset="windows-1251"></head><body><h1>Процессор Intel Core i5 14600K OEM — 28 509 руб.</h1></body></html>'
     raw = sample.encode("cp1251")
@@ -126,6 +127,7 @@ def test_is_valid_card_redirect_rejects_price_index_and_off_host() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-NIX-CONNECTOR", "R-NIX-CONNECTOR.prices")
 def test_parse_search_payload_separates_two_price_and_single_price_rows() -> None:
     parsed = parser.parse_search_payload(load_json("search_i5_14600k.json"), page=1)
 

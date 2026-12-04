@@ -104,6 +104,13 @@ LISTING_FIXTURES = {
     "regard": ("search_ryzen_live.json", "search_i5_cost_live.json", "search_discount_live.json"),
     "compday": ("search_9700x.html",),
     "bit28": ("search_9700x.html", "search_rtx3060_oos.html"),
+    "mvideo": ("prices.json",),
+    "eldorado": ("search_data.json",),
+    "priceru": ("search_dyson_live.json",),
+    "youla": ("search_laptop_live.json",),
+    "kns": ("search_i5_14600k.html",),
+    "nix": ("search_i5_14600k.json", "search_b850.json"),
+    "onlinetrade": ("search_grid.html",),
 }
 
 
@@ -175,6 +182,25 @@ CARD_SAMPLES = (
         {"product_id_or_url": "https://28bit.ru/protsessor-amd-ryzen-7-9700x-oem-100-000001404/"},
         "card",
     ),
+    Sample("mvideo", "mvideo_card", "card.json", {"product_url": "400839571"}, "card"),
+    Sample("eldorado", "eldorado_card", "card_data.json", {"product_url": "400451018"}, "card"),
+    Sample("priceru", "priceru_card", "model_card_live.json", {"item_id_or_url": "131846"}, "card"),
+    Sample("youla", "youla_card", "card_dyson_live.json", {"item_id_or_url": "69ee08d398da3b020102cd9d"}, "card"),
+    Sample(
+        "kns",
+        "kns_card",
+        "card_i5_14600kf.html",
+        {"slug_or_url": "processor-intel-core-i5-14600kf-oem"},
+        "card",
+    ),
+    Sample(
+        "nix",
+        "nix_card",
+        "card_i5_14600k.html",
+        {"good_id_or_url": "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K_756942.html"},
+        "card",
+    ),
+    Sample("onlinetrade", "onlinetrade_card", "card.html", {"product_id_or_url": "3954067"}, "card"),
     *(Sample("cian", "cian_card", f"card_{deal}_live.json", {}, "card") for deal in ("sale", "rent", "daily")),
     *(
         Sample("avito", "avito_card", f"{stem}_{item_id}.html", {"item_id_or_url": str(item_id), "photos": 0}, "card")
@@ -330,11 +356,81 @@ BUDGETS: dict[str, Budget] = {
         "card_9700x.html",
         "Captured product card HTML with specs and 3 author-free reviews; no all-card length bound.",
     ),
+    "mvideo_search": Budget(
+        1917,
+        "prices.json",
+        "Captured BFF search/details/prices slice; limit=48 replays captured rows without padding.",
+    ),
+    "mvideo_card": Budget(
+        3332,
+        "card.json",
+        "Captured BFF product detail and prices JSON; no all-card property-length bound.",
+    ),
+    "eldorado_search": Budget(
+        3655,
+        "search_data.json",
+        "Captured /search.data single-fetch chunk; limit=60 replays captured rows without padding.",
+    ),
+    "eldorado_card": Budget(
+        3212,
+        "card_data.json",
+        "Captured /products/<id>.data card with specs and author-free reviews; no all-card bound.",
+    ),
+    "priceru_search": Budget(
+        2037,
+        "search_dyson_live.json",
+        "Captured /v4/search JSON; limit=50 replays captured rows without padding.",
+    ),
+    "priceru_card": Budget(
+        2815,
+        "model_card_live.json",
+        "Captured /v4/models card with concrete offers; no all-card offer/review length bound.",
+    ),
+    "youla_search": Budget(
+        1924,
+        "search_laptop_live.json",
+        "Captured GraphQL search page; limit=30 replays captured rows without padding.",
+    ),
+    "youla_card": Budget(
+        1211,
+        "card_dyson_live.json",
+        "Captured v1 product card JSON; no all-card description/param bound.",
+    ),
+    "kns_search": Budget(
+        1828,
+        "search_i5_14600k.html",
+        "Trimmed 3-item search HTML capture; limit=32 replays captured rows without padding.",
+    ),
+    "kns_card": Budget(
+        2110,
+        "card_i5_14600kf.html",
+        "Captured KNS product card HTML; no all-card description length bound.",
+    ),
+    "nix_search": Budget(
+        1472,
+        "search_b850.json",
+        "Captured FastSearch JSON page; limit=50 replays captured rows without padding.",
+    ),
+    "nix_card": Budget(
+        1393,
+        "card_i5_14600k.html",
+        "Captured NIX cp1251 product card HTML with specs; no all-card spec-length bound.",
+    ),
+    "onlinetrade_search": Budget(
+        1165,
+        "search_grid.html",
+        "Short captured search grid HTML; no full-page fixture.",
+    ),
+    "onlinetrade_card": Budget(
+        494,
+        "card.html",
+        "Captured OnlineTrade card HTML; no all-card length bound.",
+    ),
     "compare_prices": Budget(
-        39118,
-        "wildberries/search_v9_live.json + ozon/search_composer_live.json + yandex_market/search_washer.html + avito/js_items_live.json + taobao/search_grid_iphone15_live.html + megamarket/search_live.json + lamoda/search_grid_live.html + dns/search_grid.html + citilink/search_grid.html + aliexpress/search_grid.html + regard/search_discount_live.json + compday/search_9700x.html + bit28/search_9700x.html",
+        39469,
+        "wildberries/search_v9_live.json + ozon/search_composer_live.json + yandex_market/search_washer.html + avito/js_items_live.json + taobao/search_grid_iphone15_live.html + megamarket/search_live.json + lamoda/search_grid_live.html + dns/search_grid.html + citilink/search_grid.html + aliexpress/search_grid.html + regard/search_discount_live.json + compday/search_9700x.html + bit28/search_9700x.html + mvideo/prices.json + eldorado/search_data.json + priceru/search_dyson_live.json + youla/search_laptop_live.json + kns/search_i5_14600k.html + nix/search_b850.json + onlinetrade/search_grid.html",
         "per_source_limit=20, but short native fixtures cannot supply 20 offers each; only the largest-native-fixture combination is measured "
-        "(13 searchable sources, capped at 40,000 by _fit_answer; compare-connector tests/test_answer_size.py).",
+        "(20 searchable sources, capped at 40,000 by _fit_answer; compare-connector tests/test_answer_size.py).",
     ),
     "compare_verify_offer": Budget(
         5410,
@@ -368,6 +464,7 @@ DOM_SEARCH_URLS = {
     "dns": "https://www.dns-shop.ru/search/?q=fixture",
     "citilink": "https://www.citilink.ru/catalog/noutbuki/",
     "aliexpress": "https://aliexpress.ru/wholesale?SearchText=fixture",
+    "onlinetrade": "https://www.onlinetrade.ru/sitesearch.html?query=Intel+Core+i5-14600K",
 }
 
 
@@ -396,6 +493,8 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
     monkeypatch.setattr(module, "_cache", TTLCache(ttl_s=300, max_entries=64))
     if hasattr(module, "_min_gap"):
         monkeypatch.setattr(module, "_min_gap", 0.0)
+    if hasattr(module, "_limiter"):
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
     if sample.source == "wildberries":
         monkeypatch.setattr(module._settings, "transport", "api")
         # A page-1 fingerprint left by an earlier test would make the replayed
@@ -412,10 +511,12 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
     if sample.kind == "wb-api":
         args["nm_ids"] = [row["id"] for row in payload.get("products", payload.get("data", {}).get("products", []))]
         assert args["nm_ids"], "the captured batch must contain real ids, never duplicated padding"
-    if sample.source in {"taobao", "dns", "citilink", "aliexpress"}:
+    if sample.source in {"taobao", "dns", "citilink", "aliexpress", "onlinetrade"}:
         url = args.get("product_url") or (
             f"https://item.taobao.com/item.htm?id={args['item_id_or_url']}"
             if sample.source == "taobao"
+            else f"https://www.onlinetrade.ru/catalogue/p-{args['product_id_or_url']}.html"
+            if sample.source == "onlinetrade"
             else f"https://aliexpress.ru/item/{args['item_id_or_url']}.html"
         )
         payload = _extract(module, sample, url, "_CARD_EXTRACT_JS")
@@ -425,8 +526,10 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
             return 200, json.dumps(payload), None
         if sample.source == "avito":
             return 200, text, "cdp"
-        if sample.source == "regard":
+        if sample.source in {"regard", "eldorado", "youla", "kns"}:
             return 200, text
+        if sample.source == "nix":
+            return 200, text.encode("cp1251", errors="replace"), "windows-1251", ""
         return payload
 
     seam = {
@@ -442,8 +545,29 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
         "regard": "get_text_with_retries",
         "compday": "_fetch_html",
         "bit28": "_fetch_html",
+        "mvideo": "_request_json",
+        "eldorado": "_fetch_text",
+        "priceru": "_request_raw",
+        "youla": "_request_raw",
+        "kns": "get_text_with_retries",
+        "nix": "_get_bytes_with_retries",
+        "onlinetrade": "_cdp_render",
     }[sample.source]
-    if sample.source == "cian":
+    if sample.source == "mvideo":
+        prices_payload = json.loads(fixture_path("mvideo", "prices.json").read_text(encoding="utf-8"))
+
+        async def mvideo_card_reply(method: str, url: str, label: str, **kw: Any) -> Any:
+            return prices_payload if "/bff/products/prices" in url else payload
+
+        monkeypatch.setattr(module, seam, mvideo_card_reply)
+    elif sample.source == "priceru":
+        offers_text = fixture_path("priceru", "model_offers_live.json").read_text(encoding="utf-8")
+
+        async def priceru_card_reply(method: str, url: str, **kw: Any) -> tuple[int, str]:
+            return (200, offers_text) if "/offers" in url else (200, text)
+
+        monkeypatch.setattr(module, seam, priceru_card_reply)
+    elif sample.source == "cian":
         # As in test_cache_validated: the capture is offerData, while the browser
         # seam wraps it with kind=ok. No offer field is fabricated or changed.
         provenance = json.loads(

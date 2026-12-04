@@ -31,6 +31,13 @@ dependencies = [
     "regard-connector",
     "compday-connector",
     "bit28-connector",
+    "mvideo-connector",
+    "eldorado-connector",
+    "priceru-connector",
+    "youla-connector",
+    "kns-connector",
+    "nix-connector",
+    "onlinetrade-connector",
     "compare-connector",
 ]
 
@@ -61,4 +68,11 @@ cian-connector = { workspace = true }
 regard-connector = { workspace = true }
 compday-connector = { workspace = true }
 bit28-connector = { workspace = true }
+mvideo-connector = { workspace = true }
+eldorado-connector = { workspace = true }
+priceru-connector = { workspace = true }
+youla-connector = { workspace = true }
+kns-connector = { workspace = true }
+nix-connector = { workspace = true }
+onlinetrade-connector = { workspace = true }
 compare-connector = { workspace = true }

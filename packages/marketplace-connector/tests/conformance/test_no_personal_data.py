@@ -62,6 +62,14 @@ ALLOWLIST = {
     "YandexProduct.seller": "Shop of the default offer.",
     "WbCardItem.seller_inn": "Merchant taxpayer number WB publishes as consumer law requires; a sole trader's too.",
     "wb_seller.inn": "Merchant taxpayer number WB publishes as consumer law requires; a sole trader's too.",
+    "MvideoSearchItemOut.seller": "Registered marketplace seller entity on M.Video, including sole traders.",
+    "mvideo_card.seller": "Registered marketplace seller entity on M.Video, including sole traders.",
+    "mvideo_card.model_name": "Product model designation, not a person.",
+    "eldorado_card.seller": "Marketplace shop storefront name on Eldorado.",
+    "PriceRuSearchItemOut.shop_name": "Commercial retail store name on standalone Price.ru offers.",
+    "PriceRuOfferOut.shop_name": "Commercial retail store name on concrete Price.ru store offers.",
+    "YoulaSellerOut.shop_name": "Commercial shop/company only; pure privacy.py rule nulls private/unknown sellers.",
+    "youla_card.seller": "YoulaSellerOut: its shop_name follows the commercial-shop-only privacy rule.",
 }
 SENSITIVE = re.compile(
     r"user|author|name|phone|e_?mail|contact|reviewer|owner|^(?:seller|vendor|merchant|shop|agent|publisher)$|(?:^|_)inn$",

@@ -102,13 +102,20 @@ from compare_connector.adapters import (  # noqa: F401
     _search_citilink,
     _search_compday,
     _search_dns,
+    _search_eldorado,
+    _search_kns,
     _search_lamoda,
     _search_megamarket,
+    _search_mvideo,
+    _search_nix,
+    _search_onlinetrade,
     _search_ozon,
+    _search_priceru,
     _search_regard,
     _search_taobao,
     _search_wildberries,
     _search_yandex,
+    _search_youla,
 )
 from compare_connector.adapters import _SEARCH_IMPLS as _DEFAULT_SEARCH_IMPLS
 from compare_connector.customs import resolve_eur_rub_rate
@@ -236,6 +243,13 @@ SEARCHABLE = (
     "regard",
     "compday",
     "bit28",
+    "mvideo",
+    "eldorado",
+    "priceru",
+    "youla",
+    "kns",
+    "nix",
+    "onlinetrade",
 )
 # END_BLOCK_SOURCE_SELECTION
 
@@ -439,6 +453,13 @@ async def _call_card_tool(name: str, product_id_or_url: str, *, include_reviews:
             "regard": "product_id_or_url",
             "compday": "product_id_or_url",
             "bit28": "product_id_or_url",
+            "mvideo": "product_url",
+            "eldorado": "product_url",
+            "priceru": "item_id_or_url",
+            "youla": "item_id_or_url",
+            "kns": "slug_or_url",
+            "nix": "good_id_or_url",
+            "onlinetrade": "product_id_or_url",
         }[name]
         result = await tool(**{argument: product_id_or_url})
     # by_alias=False keeps the nested card's metadata under "meta", as it has
@@ -641,6 +662,13 @@ async def compare_sources(ctx: Context | None = None) -> dict[str, Any]:
             "regard": "anonymous HTTP — Moscow PC hardware & electronics specialist",
             "compday": "anonymous HTTP — Moscow PC hardware; search shows cash price, one card read ranks everyday card price",
             "bit28": "anonymous HTTP — Moscow PC hardware; individual checkout is cash-only (never ranked against everyday prices)",
+            "mvideo": "anonymous HTTP BFF (Moscow default region; regular price only, M.Club bonuses excluded)",
+            "eldorado": "anonymous HTTP single-fetch data (regular price only, M.Club bonuses excluded)",
+            "priceru": "anonymous HTTP — Russian price aggregator (/v4/ JSON API; multi-shop ranges stay unranked until verified via priceru_card)",
+            "youla": "anonymous HTTP — Russian classifieds (condition_on_card=True prevents silent used wins)",
+            "kns": "anonymous HTTP — Moscow PC hardware discounter (everyday price ranks; club price stays conditional)",
+            "nix": "anonymous HTTP — Moscow PC hardware supermarket (everyday Moscow retail price ranks; superprice stays conditional)",
+            "onlinetrade": "needs your Chrome — ServicePipe (cp1251 search; ON-club prices kept conditional)",
         },
         "source_timeout_s": SOURCE_TIMEOUT_S,
         "server_version": SERVER_VERSION,

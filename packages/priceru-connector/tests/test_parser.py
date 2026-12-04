@@ -74,6 +74,7 @@ def test_parse_item_input_rejects_foreign_and_malformed(bad: str) -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.req("R-PRICERU-CONNECTOR", "R-PRICERU-CONNECTOR.aggregator-truth")
 def test_parse_search_distinguishes_model_range_from_single_shop_offer() -> None:
     payload = _load("search_dyson_live.json")
     items, total, warnings = parser.parse_search_payload(payload)
@@ -94,7 +95,7 @@ def test_parse_search_distinguishes_model_range_from_single_shop_offer() -> None
     assert m0.offer_count == 23
     assert m0.shop_name is None
     assert m0.in_stock is None
-    assert m0.url.startswith("https://price.ru/")
+    assert m0.url is not None and m0.url.startswith("https://price.ru/")
 
     # Third is a concrete single-shop offer -> price_rub IS set, shop_name + availability present
     off = items[2]
@@ -109,7 +110,7 @@ def test_parse_search_distinguishes_model_range_from_single_shop_offer() -> None
     assert off.availability == "в наличии"
     assert off.in_stock is True
     assert off.condition == "новый"
-    assert off.url == ""  # Never leak /click?s=... tracking redirects as canonical page URLs
+    assert off.url is None  # Never leak /click?s=... tracking redirects as canonical page URLs
 
 
 def test_parse_search_empty_response_is_honest_empty() -> None:

@@ -309,6 +309,7 @@ async def test_request_json_classifies_http_statuses_without_retrying_429(monkey
 
 
 # START_BLOCK_SELFCHECK_TESTS
+@pytest.mark.req("R-MVIDEO-CONNECTOR", "R-MVIDEO-CONNECTOR.errors-cache-selfcheck")
 async def test_mvideo_selfcheck_tri_state(monkeypatch: pytest.MonkeyPatch) -> None:
     # 1. Healthy (chains live search SKU -> card)
     _stub_request_json(
