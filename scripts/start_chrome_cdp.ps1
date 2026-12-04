@@ -22,6 +22,10 @@
 # The window starts on-screen so a human can log in. Pass -Hidden for the old
 # off-screen launch (the connector's own autostart still uses that). -Visible is
 # still accepted for older commands; it changes nothing, visible is the default.
+# When -Port and CHROME_CDP_PORT are not explicitly set and port 9222 is held
+# by another program, the launcher reuses a READY persisted port in
+# <Profile>\.cdp-port.json or picks a free port in CHROME_CDP_PORT_RANGE
+# (default 9223-9232) and saves it to <Profile>\.cdp-port.json.
 
 param(
     [int]$Port = 9222,
@@ -30,6 +34,21 @@ param(
     [switch]$Visible,  # accepted for compatibility: the window is visible by default
     [switch]$Hidden
 )
+
+$portExplicit = $PSBoundParameters.ContainsKey('Port')
+if (-not $portExplicit -and $env:CHROME_CDP_PORT) {
+    $rawEnvPort = $env:CHROME_CDP_PORT.Trim()
+    if ($rawEnvPort -and $rawEnvPort.ToLowerInvariant() -ne 'auto') {
+        $parsedEnvPort = 0
+        if ([int]::TryParse($rawEnvPort, [ref]$parsedEnvPort) -and $parsedEnvPort -ge 1 -and $parsedEnvPort -le 65535) {
+            $Port = $parsedEnvPort
+            $portExplicit = $true
+        }
+    }
+}
+$fallbackEnv = if ($null -ne $env:CHROME_CDP_PORT_FALLBACK) { $env:CHROME_CDP_PORT_FALLBACK.Trim().ToLowerInvariant() } else { '1' }
+$fallbackEnabled = (-not $portExplicit) -and ($fallbackEnv -notin @('0', 'false', 'no', 'off'))
+$usedFallback = $false
 
 if (-not $Profile) {
     if ($AllowMainProfile) {
@@ -53,11 +72,12 @@ if (-not $Profile) {
 $Profile = $Profile.TrimEnd('\')
 
 function Get-CdpVersion {
+    param([int]$CheckPort = $Port)
     # A CDP endpoint answers /json/version with JSON naming Browser and
     # webSocketDebuggerUrl. Read and parse it with a 3-second timeout, the same
     # way in Windows PowerShell 5.1 and PowerShell 7.
     try {
-        $request = [System.Net.WebRequest]::Create("http://127.0.0.1:$Port/json/version")
+        $request = [System.Net.WebRequest]::Create("http://127.0.0.1:$CheckPort/json/version")
         $request.Timeout = 3000
         $response = $request.GetResponse()
         $reader = New-Object System.IO.StreamReader($response.GetResponseStream())
@@ -75,6 +95,126 @@ function Get-CdpVersion {
     }
 }
 
+function Test-LoopbackPortFree {
+    param([int]$CheckPort)
+    $sock = $null
+    try {
+        $sock = New-Object System.Net.Sockets.Socket(
+            [System.Net.Sockets.AddressFamily]::InterNetwork,
+            [System.Net.Sockets.SocketType]::Stream,
+            [System.Net.Sockets.ProtocolType]::Tcp
+        )
+        $sock.ExclusiveAddressUse = $true
+        $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Loopback, $CheckPort)
+        $sock.Bind($ep)
+        return $true
+    } catch {
+        return $false
+    } finally {
+        if ($null -ne $sock) { $sock.Dispose() }
+    }
+}
+
+function Get-FallbackCandidatePorts {
+    param([int]$ExcludePort)
+    $candidates = @()
+    $rawRange = if ($env:CHROME_CDP_PORT_RANGE) { $env:CHROME_CDP_PORT_RANGE.Trim() } else { '' }
+    if ($rawRange) {
+        $valid = $true
+        foreach ($chunk in ($rawRange -split ',')) {
+            $tok = $chunk.Trim()
+            if (-not $tok) { $valid = $false; break }
+            if ($tok -match '^(\d+)-(\d+)$') {
+                $s = [int]$Matches[1]
+                $e = [int]$Matches[2]
+                if ($s -lt 1 -or $e -gt 65535 -or $s -gt $e -or ($e - $s + 1) -gt 64) { $valid = $false; break }
+                for ($p = $s; $p -le $e; $p++) { $candidates += $p }
+            } elseif ($tok -match '^\d+$') {
+                $p = [int]$tok
+                if ($p -lt 1 -or $p -gt 65535) { $valid = $false; break }
+                $candidates += $p
+            } else {
+                $valid = $false; break
+            }
+            if ($candidates.Count -gt 64) { $valid = $false; break }
+        }
+        if (-not $valid) { $candidates = @() }
+    }
+    if ($candidates.Count -eq 0) {
+        $candidates = 9223..9232
+    }
+    $ordered = @()
+    foreach ($p in $candidates) {
+        if ($p -ne $ExcludePort -and ($ordered -notcontains $p)) {
+            $ordered += $p
+        }
+    }
+    return $ordered
+}
+
+function Get-FreeFallbackPort {
+    param([int]$ExcludePort)
+    foreach ($cand in (Get-FallbackCandidatePorts -ExcludePort $ExcludePort)) {
+        if (Test-LoopbackPortFree -CheckPort $cand) {
+            return $cand
+        }
+    }
+    $sock = $null
+    try {
+        $sock = New-Object System.Net.Sockets.Socket(
+            [System.Net.Sockets.AddressFamily]::InterNetwork,
+            [System.Net.Sockets.SocketType]::Stream,
+            [System.Net.Sockets.ProtocolType]::Tcp
+        )
+        $sock.ExclusiveAddressUse = $true
+        $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Loopback, 0)
+        $sock.Bind($ep)
+        return ([System.Net.IPEndPoint]$sock.LocalEndPoint).Port
+    } catch {
+        return $null
+    } finally {
+        if ($null -ne $sock) { $sock.Dispose() }
+    }
+}
+
+function Read-PersistedCdpPort {
+    param([string]$ProfileDir)
+    $portFile = Join-Path $ProfileDir ".cdp-port.json"
+    if (-not (Test-Path -LiteralPath $portFile -PathType Leaf)) { return $null }
+    try {
+        $item = Get-Item -LiteralPath $portFile -ErrorAction Stop
+        if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { return $null }
+        if ($item.Length -le 0 -or $item.Length -gt 4096) { return $null }
+        $data = (Get-Content -LiteralPath $portFile -Raw -Encoding UTF8) | ConvertFrom-Json
+        if ($null -eq $data -or $null -eq $data.port) { return $null }
+        if ($data.host -and ($data.host -notin @('127.0.0.1', 'localhost', '::1'))) { return $null }
+        $p = [int]$data.port
+        if ($p -ge 1 -and $p -le 65535) { return $p }
+    } catch {
+        return $null
+    }
+    return $null
+}
+
+function Write-PersistedCdpPort {
+    param([string]$ProfileDir, [int]$ActivePort)
+    $portFile = Join-Path $ProfileDir ".cdp-port.json"
+    try {
+        if (Test-Path -LiteralPath $portFile) {
+            $item = Get-Item -LiteralPath $portFile -ErrorAction Stop
+            if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { return }
+        }
+        $epoch = [Math]::Round(([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0), 3)
+        $payload = (@{ version = 1; host = '127.0.0.1'; port = $ActivePort; updated_at = $epoch; pid = $null } | ConvertTo-Json -Compress) + "`n"
+        $tmpFile = Join-Path $ProfileDir (".cdp-port." + $PID + "." + [Guid]::NewGuid().ToString("N") + ".tmp")
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($tmpFile, $payload, $utf8NoBom)
+        Move-Item -LiteralPath $tmpFile -Destination $portFile -Force
+    } catch {
+        return
+    }
+}
+
 # 1. A CDP endpoint that already answers means the browser is up. Starting a
 #    second Chrome for the same profile would only fail; say so and point at
 #    the command that brings the window back.
@@ -82,6 +222,33 @@ if (Get-CdpVersion) {
     Write-Host "Chrome with CDP is already running on port $Port - nothing to start."
     Write-Host "To bring its window on-screen: marketplace-mcp browser show"
     exit 0
+}
+
+if ($fallbackEnabled) {
+    $persistedPort = Read-PersistedCdpPort -ProfileDir $Profile
+    if ($persistedPort -and ($persistedPort -ne $Port) -and (Get-CdpVersion -CheckPort $persistedPort)) {
+        $Port = $persistedPort
+        Write-Host "Chrome with CDP is already running on port $Port - nothing to start."
+        Write-Host "To bring its window on-screen: marketplace-mcp browser show"
+        exit 0
+    }
+}
+
+if (-not (Test-LoopbackPortFree -CheckPort $Port)) {
+    if ($fallbackEnabled) {
+        $origPort = $Port
+        $fallbackPort = Get-FreeFallbackPort -ExcludePort $origPort
+        if (-not $fallbackPort) {
+            Write-Error "Port $origPort is held by another program and no free fallback CDP port was found. Pass -Port <free port> or stop the other listener."
+            exit 2
+        }
+        $Port = $fallbackPort
+        $usedFallback = $true
+        Write-Warning "[!] Port $origPort is held by another program; falling back to free CDP port $Port."
+    } else {
+        Write-Error "Port $Port is held by another program that does not answer as a CDP endpoint. Free the port or pass -Port <another port>."
+        exit 2
+    }
 }
 
 $chrome = $null
@@ -183,7 +350,25 @@ if (-not $ready) {
     Write-Error "Chrome was launched but CDP did not bind within about 12 s. Check for another Chrome using $Profile, or try another -Port."
     exit 1
 }
+if ($usedFallback) {
+    Write-PersistedCdpPort -ProfileDir $Profile -ActivePort $Port
+} elseif ($Port -eq 9222) {
+    $staleFile = Join-Path $Profile ".cdp-port.json"
+    if (Test-Path -LiteralPath $staleFile -PathType Leaf) {
+        try {
+            $staleItem = Get-Item -LiteralPath $staleFile -ErrorAction Stop
+            if (-not ($staleItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+                Remove-Item -LiteralPath $staleFile -Force -ErrorAction SilentlyContinue
+            }
+        } catch {
+            # ignore
+        }
+    }
+}
 Write-Host "CDP ready on 127.0.0.1:$Port"
+if ($usedFallback) {
+    Write-Host "Saved active fallback port $Port in the scraping profile so marketplace-mcp finds it automatically."
+}
 if ($Hidden) {
     Write-Host "The window is off-screen. To log in or pass a site check: marketplace-mcp browser show"
 }

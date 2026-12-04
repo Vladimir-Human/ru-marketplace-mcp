@@ -11,9 +11,9 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Drive owned tabs in the operator's authenticated Chrome over CDP.
-# SCOPE: Dedicated-profile autostart, Playwright/raw fallback, host policy, snapshots and opt-in Ozon OS identity.
-# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_probe,raw_targets; stdlib.
-# LINKS: M-CHROME-CDP; M-CDP-PROBE; R-CDP-PORT-OWNER; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4.
+# SCOPE: Dedicated-profile autostart, loopback fallback port reuse/selection, Playwright/raw fallback, host policy, snapshots and opt-in Ozon OS identity.
+# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,raw_targets; stdlib.
+# LINKS: M-CHROME-CDP; M-CDP-PORT; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # PageLike: Specify the evaluate/url surface shared by both page implementations.
@@ -72,6 +72,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -84,7 +85,7 @@ from playwright.async_api import TimeoutError as _PlaywrightTimeoutError
 
 from mcp_core.errors import ConnectorError, ErrorCode, TransportDownError, raise_tool_error
 from mcp_core.redact import redact_error_text
-from mcp_core.transport import nav_guard
+from mcp_core.transport import cdp_port, nav_guard
 from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_budget
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
 from mcp_core.transport.raw_targets import close_target
@@ -113,35 +114,11 @@ class PageLike(Protocol):
     async def evaluate(self, expression: str, arg: object = None) -> Any: ...
 
 
-def _port_from_env() -> int:
-    raw = os.environ.get("CHROME_CDP_PORT", "9222")
-    try:
-        port = int(raw)
-    except (TypeError, ValueError):
-        return 9222
-    return port if 1 <= port <= 65535 else 9222
-
-
-_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
-
-
-def _host_from_env() -> str:
-    """Resolve ``CHROME_CDP_HOST``, falling back to loopback on malformed values."""
-    raw = os.environ.get("CHROME_CDP_HOST", "127.0.0.1").strip()
-    if not raw or any(ch in raw for ch in ("/", "@", " ")):
-        return "127.0.0.1"
-    if ":" in raw:
-        if raw.startswith("[") and raw.endswith("]"):
-            raw = raw[1:-1]
-        if raw.count(":") > 1 and "[" not in raw and "]" not in raw:
-            return raw
-        return "127.0.0.1"
-    return raw
-
-
-def _url_host(host: str) -> str:
-    """The host as a URL needs it: an IPv6 literal goes in brackets."""
-    return f"[{host}]" if ":" in host else host
+_LOOPBACK_HOSTS = cdp_port.LOOPBACK_HOSTS
+_port_from_env = cdp_port.port_from_env
+_host_from_env = cdp_port.host_from_env
+_url_host = cdp_port.url_host
+_default_profile_dir = cdp_port.default_profile_dir
 
 
 def _ws_netloc(host: str | None = None, port: int | None = None) -> str:
@@ -153,19 +130,8 @@ CDP_PORT = _port_from_env()
 CDP_HOST = _host_from_env()
 CDP_URL = f"http://{_url_host(CDP_HOST)}:{CDP_PORT}"
 CDP_IS_LOOPBACK = CDP_HOST in _LOOPBACK_HOSTS
-
-
-def _default_profile_dir() -> Path:
-    """Platform-appropriate location for the dedicated scraping profile."""
-    if sys.platform == "win32":
-        base = Path(os.environ.get("LOCALAPPDATA", str(Path.home())))
-        return base / "Chrome-Scraping"
-    if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "Chrome-Scraping"
-    base = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local" / "share")))
-    return base / "chrome-scraping"
-
-
+_PORT_STATE_LOCK = threading.Lock()
+_active_fallback_port: int | None = None
 SCRAPING_PROFILE = os.environ.get("CHROME_SCRAPING_PROFILE", str(_default_profile_dir()))
 
 # Keep the scraping window out of the operator's way without going headless:
@@ -279,9 +245,40 @@ def _probe_cdp_port(*, timeout_s: float = 3.0) -> CdpProbe:  # a starting Chrome
     return probe_cdp_port(CDP_HOST, CDP_PORT, timeout_s=timeout_s)
 
 
+_DEFAULT_PROBE_CDP_PORT = _probe_cdp_port
+
+
+def _set_active_port(port: int, *, fallback: bool, expected_port: int | None = None) -> None:
+    global CDP_PORT, CDP_URL, _active_fallback_port
+    with _PORT_STATE_LOCK:
+        if expected_port is not None and expected_port != CDP_PORT:
+            return
+        CDP_PORT, CDP_URL = port, f"http://{_url_host(CDP_HOST)}:{port}"
+        _active_fallback_port = port if fallback else None
+
+
+def _probe_active_cdp(*, timeout_s: float | None = None) -> CdpProbe:
+    with _PORT_STATE_LOCK:
+        host, current_port, fallback_port = CDP_HOST, CDP_PORT, _active_fallback_port
+    probe_cur = _probe_cdp_port if timeout_s is None else (lambda: _probe_cdp_port(timeout_s=timeout_s))
+    resolved_port, probe, is_fallback = cdp_port.resolve_ready_port(
+        host,
+        current_port,
+        fallback_port,
+        CDP_IS_LOOPBACK,
+        SCRAPING_PROFILE,
+        probe_cur,
+        peer_timeout_s=3.0 if timeout_s is None else timeout_s,
+        allow_persisted_lookup=_probe_cdp_port is _DEFAULT_PROBE_CDP_PORT,
+    )
+    if resolved_port != current_port:
+        _set_active_port(resolved_port, fallback=is_fallback, expected_port=current_port)
+    return probe
+
+
 def cdp_port_conflict() -> str | None:
-    """Return recovery advice only when the configured port is held by non-CDP."""
-    return held_port_advice(CDP_HOST, CDP_PORT) if _probe_cdp_port().state is CdpPortState.HELD else None
+    """Return recovery advice only when the active port is held by non-CDP."""
+    return held_port_advice(CDP_HOST, CDP_PORT) if _probe_active_cdp().state is CdpPortState.HELD else None
 
 
 def _find_chrome() -> str | None:
@@ -409,31 +406,47 @@ def _unbound_reason(timeout_s: float) -> str:
     )
 
 
+async def _launch_and_wait(
+    state: CdpPortState, spawn_fn: Callable[[], tuple[bool, str]], timeout_s: float
+) -> tuple[bool, str, bool]:
+    """Resolve launch port (with loopback fallback), spawn Chrome, wait for READY, and persist."""
+    previous = (CDP_PORT, _active_fallback_port)
+    chosen, reason, is_held = await asyncio.to_thread(
+        cdp_port.prepare_launch_port, state, CDP_HOST, CDP_PORT, CDP_IS_LOOPBACK, _active_fallback_port
+    )
+    if reason is not None:
+        return False, reason, is_held
+    if chosen is not None:
+        _set_active_port(chosen, fallback=True)
+    ok, msg = await asyncio.to_thread(spawn_fn)
+    if not ok:
+        if previous[0] != CDP_PORT:
+            _set_active_port(previous[0], fallback=previous[1] is not None)
+        return False, msg, False
+    if await _wait_for_cdp_port(timeout_s) is CdpPortState.UNREACHABLE:
+        return False, _unbound_reason(timeout_s), False
+    used_fb = _active_fallback_port is not None and _active_fallback_port == CDP_PORT
+    pid = getattr(_last_spawn, "pid", None)
+    await asyncio.to_thread(cdp_port.sync_persisted_port, SCRAPING_PROFILE, CDP_PORT, CDP_HOST, used_fb, pid)
+    return True, msg, False
+
+
 async def _ensure_cdp_running(timeout_s: float = 12.0) -> tuple[bool, str]:
     """Ensure Chrome listens on loopback CDP, caching autostart failures briefly."""
     async with _AUTOSTART_LOCK:
-        state = (await asyncio.to_thread(_probe_cdp_port)).state
+        state = (await asyncio.to_thread(_probe_active_cdp)).state
         if state is CdpPortState.READY:
             _clear_autostart_failure()
             return True, "already running"
-        # A launch that just failed answers waiters first: its Chrome may still be starting on the port.
         remembered = _remembered_autostart_failure()
         if remembered is not None:
             return False, remembered
-        if state is CdpPortState.HELD:
-            raise TransportDownError(held_port_advice(CDP_HOST, CDP_PORT))
-        if not CDP_IS_LOOPBACK:
-            return False, f"Chrome not reachable on {CDP_HOST}:{CDP_PORT} (remote host — autostart is loopback-only)"
-
-        ok, msg = await asyncio.to_thread(_start_chrome_with_cdp)
+        ok, msg, is_held = await _launch_and_wait(state, _start_chrome_with_cdp, timeout_s)
         if not ok:
-            _remember_autostart_failure(msg)
-            return False, msg
-
-        state = await _wait_for_cdp_port(timeout_s)
-        if state is CdpPortState.UNREACHABLE:
-            msg = _unbound_reason(timeout_s)
-            _remember_autostart_failure(msg)
+            if is_held:
+                raise TransportDownError(msg)
+            if CDP_IS_LOOPBACK:
+                _remember_autostart_failure(msg)
             return False, msg
         if STEALTH and sys.platform == "win32":
             await asyncio.to_thread(_hide_chrome_windows)
@@ -445,7 +458,7 @@ async def start_browser(*, visible: bool = True) -> dict[str, Any]:
     """Start the scraping Chrome for a human, on-screen by default.
 
     A refused or failed start gets a report with ``reason`` set. A ready CDP
-    endpoint is reused; a held port is reported without launching another Chrome.
+    endpoint is reused; a held default loopback port falls back when allowed.
     """
     report: dict[str, Any] = {
         "ok": False,
@@ -459,36 +472,20 @@ async def start_browser(*, visible: bool = True) -> dict[str, Any]:
         "reason": None,
     }
     async with _AUTOSTART_LOCK:
-        state = (await asyncio.to_thread(_probe_cdp_port)).state
+        state = (await asyncio.to_thread(_probe_active_cdp)).state
+        report.update(host=CDP_HOST, port=CDP_PORT)
         if state is CdpPortState.READY:
             _clear_autostart_failure()
             report.update(ok=True, already_running=True)
             return report
-        if state is CdpPortState.HELD:
-            report["reason"] = held_port_advice(CDP_HOST, CDP_PORT)
-            return report
-        if not CDP_IS_LOOPBACK:
-            report["reason"] = (
-                f"Chrome not reachable on {CDP_HOST}:{CDP_PORT} (remote host — autostart is loopback-only)"
-            )
-            return report
-
-        # An explicit start ignores the remembered autostart failure on purpose:
-        # the operator asked for a real attempt, and only a success clears it.
-        # Hidden means exactly the connector's autostart: off-screen only while
-        # CHROME_STEALTH is on, so the two paths cannot disagree.
-        ok, msg = await asyncio.to_thread(_start_chrome_with_cdp, stealth=STEALTH and not visible)
+        # Explicit start ignores remembered autostart failures; hidden matches connector autostart.
+        ok, msg, _is_held = await _launch_and_wait(
+            state, lambda: _start_chrome_with_cdp(stealth=STEALTH and not visible), 12.0
+        )
+        report.update(host=CDP_HOST, port=CDP_PORT)
         if not ok:
             report["reason"] = msg
             return report
-
-        state = await _wait_for_cdp_port(12.0)
-        if state is CdpPortState.UNREACHABLE:
-            report["reason"] = _unbound_reason(12.0)
-            return report
-
-        # Only the Windows stealth launch parks the window; elsewhere --hidden
-        # changes nothing, and the report must not claim otherwise.
         off_screen = not visible and STEALTH and sys.platform == "win32"
         if off_screen:
             await asyncio.to_thread(_hide_chrome_windows)
@@ -646,7 +643,7 @@ class _CdpConnectTimeout(TransportDownError, RuntimeError):
 @asynccontextmanager
 async def get_browser() -> AsyncIterator[Browser]:
     """Connect to the operator's Chrome over CDP, auto-starting it if needed."""
-    state = (await asyncio.to_thread(_probe_cdp_port)).state
+    state = (await asyncio.to_thread(_probe_active_cdp)).state
     if state is not CdpPortState.READY:
         # A HELD answer may be a Chrome another call is starting now: _ensure_cdp_running
         # probes again under the autostart lock, after that launch, and refuses a real holder.
@@ -734,8 +731,8 @@ class NavBlocked(RuntimeError):
 
 async def probe_session(*, timeout_s: float = 15.0) -> dict[str, object]:
     """Health-check the CDP session for diagnostics without raising."""
+    state = (await asyncio.to_thread(_probe_active_cdp)).state
     result: dict[str, object] = {"host": CDP_HOST, "port": CDP_PORT, "is_loopback": CDP_IS_LOOPBACK}
-    state = (await asyncio.to_thread(_probe_cdp_port)).state
     if state is CdpPortState.HELD:
         return dict(result, reachable=False, port_conflict=True, reason=held_port_advice(CDP_HOST, CDP_PORT))
     if state is CdpPortState.UNREACHABLE:
@@ -1309,6 +1306,9 @@ async def _browser_cdp_channel() -> AsyncIterator[_RawCdpPage]:
         raise RuntimeError("the browser-level CDP commands need the 'websockets' package (cdp extra)")
     browser_ws = _browser_ws_url()
     if not browser_ws:
+        await asyncio.to_thread(_probe_active_cdp, timeout_s=3.0)
+        browser_ws = _browser_ws_url()
+    if not browser_ws:
         raise RuntimeError(f"CDP endpoint on {CDP_HOST}:{CDP_PORT} returned no websocket URL")
     async with _websockets.connect(
         browser_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S
@@ -1324,6 +1324,7 @@ def _cdp_unavailable_reason(probe: CdpProbe) -> str:
 
 def cdp_endpoint_status(*, timeout_s: float = 2.0) -> dict[str, Any]:
     """Read CDP version and tab count over HTTP, without attaching or autostarting."""
+    probe = _probe_active_cdp(timeout_s=timeout_s)
     report: dict[str, Any] = {
         "reachable": False,
         "host": CDP_HOST,
@@ -1332,7 +1333,6 @@ def cdp_endpoint_status(*, timeout_s: float = 2.0) -> dict[str, Any]:
         "page_targets": None,
         "reason": None,
     }
-    probe = _probe_cdp_port(timeout_s=timeout_s)
     if probe.state is not CdpPortState.READY:
         report["reason"] = _cdp_unavailable_reason(probe)
         return report
@@ -1345,6 +1345,7 @@ def cdp_endpoint_status(*, timeout_s: float = 2.0) -> dict[str, Any]:
 
 async def browser_status() -> dict[str, Any]:
     """Report CDP reachability, browser version, target count and window state."""
+    probe = await asyncio.to_thread(_probe_active_cdp, timeout_s=3.0)
     report: dict[str, Any] = {
         "reachable": False,
         "host": CDP_HOST,
@@ -1354,7 +1355,6 @@ async def browser_status() -> dict[str, Any]:
         "window": "unknown",
         "reason": None,
     }
-    probe = await asyncio.to_thread(_probe_cdp_port, timeout_s=3.0)
     if probe.state is not CdpPortState.READY:
         report.update(reason=_cdp_unavailable_reason(probe), port_conflict=probe.state is CdpPortState.HELD)
         return report
@@ -1425,7 +1425,7 @@ async def show_browser_window(target_id: str | None = None) -> dict[str, Any]:
     big enough to work in) and the target activated. No page is opened and no
     website is requested: only browser-level CDP commands are sent.
     """
-    probe = await asyncio.to_thread(_probe_cdp_port, timeout_s=3.0)
+    probe = await asyncio.to_thread(_probe_active_cdp, timeout_s=3.0)
     if probe.state is not CdpPortState.READY:
         held = probe.state is CdpPortState.HELD
         return {"ok": False, "reachable": False, "port_conflict": held, "reason": _cdp_unavailable_reason(probe)}
