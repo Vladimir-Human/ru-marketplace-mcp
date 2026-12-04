@@ -1,0 +1,10 @@
+{
+  "url": "https://funpay.com/chips/6/",
+  "captured_at": "2026-12-04",
+  "sha256": "58619e92e9e547ba0667decf31b16df8f0d89d5407035cfe99a395220def9182",
+  "method": "real anonymous HTTP GET /chips/6/ captured live 2026-12-04; trimmed to 3 real .tc-item rows and scrubbed",
+  "ground_truth": {
+    "note": "game='Aion (RU)', category='Кинары', unit_label='1кк', delivery_type='Игровая валюта', 3 items incl. 19342145-6-6-1415-4 (0.78 RUB per 1кк, server='Асгард', side='Элийцы', stock='4000 кк')."
+  },
+  "redaction_note": "2026-12-04: seller usernames replaced with 'Продавец', /users/<id>/ and avatar URLs scrubbed, CSRF token scrubbed (R-FIXTURE-PERSONAL-DATA)"
+}
