@@ -1,0 +1,53 @@
+{
+  "url": "https://www.auchan.ru/v1/search?merchantId=3&page=1&perPage=10",
+  "captured_at": "2026-12-03",
+  "method": "Real anonymous HTTPS POST JSON (query='молоко 3.2%', merchantId=3) trimmed to 6 representative products preserving exact upstream nesting",
+  "ground_truth": {
+    "products_counter": 160,
+    "items_in_fixture": 6,
+    "cases": {
+      "regular_item": {
+        "code": "moloko-m-ultrapasterizovannoe-3-2-950-g",
+        "price_rub": 119.99,
+        "volume_ml": 950
+      },
+      "loyalty_card_item": {
+        "code": "moloko-mu-u-ultrapasterizovannoe-3-2-925-ml",
+        "price_rub": 133.99,
+        "card_price_rub": 99.99,
+        "is_pl_discount": true
+      },
+      "open_promo_and_bulk": {
+        "code": "moloko-ultrapasterizovannoe-mu-u-2-5-925-ml",
+        "price_rub": 119.99,
+        "old_price_rub": 133.99,
+        "discount_percent": 10.0,
+        "progressive_discount_min_qty": 2,
+        "progressive_discount_percent": 29.0
+      },
+      "cashback_item": {
+        "code": "kp-syr-tofu-klassicheskiy-250g",
+        "price_rub": 129.99,
+        "cashback_percent": 5.0,
+        "weight_g": 250
+      },
+      "weight_kg_item": {
+        "code": "lakomo-syr-toplen-50-bzmzh-ves",
+        "price_rub": 749.99,
+        "price_unit": "per_kg",
+        "unit_price_rub": 749.99,
+        "basket_step": 0.25
+      },
+      "weight_100g_item": {
+        "code": "syr_toplenoe_molochko_45_radvkusa",
+        "price_rub": null,
+        "price_per_100g_rub": 89.99,
+        "unit_price_rub": 899.9,
+        "price_unit": "per_100g",
+        "basket_step": 0.25
+      }
+    }
+  },
+  "redaction_note": "Trimmed filters array and reduced products list from 160 to 6 representative items; product objects preserved verbatim; no personal data present",
+  "sha256": "0c3bfd7c8174a49fdd01a3a9f26d10fe15b52234de83811815d360e357f881df"
+}

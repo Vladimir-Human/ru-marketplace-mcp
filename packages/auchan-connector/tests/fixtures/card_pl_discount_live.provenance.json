@@ -1,0 +1,18 @@
+{
+  "url": "https://www.auchan.ru/v1/catalog/product-detail?code=moloko-mu-u-ultrapasterizovannoe-3-2-925-ml&merchantId=3",
+  "captured_at": "2026-12-03",
+  "method": "Real anonymous HTTPS GET JSON for an is_pl_discount=true (Auchan Card) product, trimmed on stock.shops",
+  "ground_truth": {
+    "code": "moloko-mu-u-ultrapasterizovannoe-3-2-925-ml",
+    "product_id": "5174",
+    "brand": "МУ-У",
+    "price_rub": 133.99,
+    "card_price_rub": 99.99,
+    "is_pl_discount": true,
+    "in_stock": true,
+    "rating": 4.8,
+    "review_count": 163
+  },
+  "redaction_note": "Trimmed stock.shops to 2 entries without addresses/contacts; all pricing, discount, and product fields preserved verbatim",
+  "sha256": "805a13ca5567d4305a6a147863451b1d697d3fa88da9dc70ed92533c3f6001b9"
+}

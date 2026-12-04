@@ -1,0 +1,349 @@
+{
+  "data": {
+    "search": {
+      "products": {
+        "total": 32,
+        "is_zero_tc": false,
+        "products": [
+          {
+            "id": 550556,
+            "article": 663925,
+            "name": "Молоко Эконива ультрапастеризованное 3.2%, 1л",
+            "slug": "ekoniva-ultrapasterizovannoe-32-1l-bzmzh",
+            "url": "/products/ekoniva-ultrapasterizovannoe-32-1l-bzmzh",
+            "rating": 4.92,
+            "instamart_weight": 1,
+            "images": [
+              "https://cdn.metro-cc.ru/ru/ru_pim_561457001001_01.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_561457001001_02.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_561457001001_03.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_561457001001_04.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_561457001001_05.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_561457001001_06.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_561457001001_07.png"
+            ],
+            "manufacturer": {
+              "id": 22323,
+              "name": "ЭКОНИВА"
+            },
+            "packing": {
+              "size": 1,
+              "type": "шт",
+              "pack_factors": {
+                "instamart": 1
+              }
+            },
+            "stocks": [
+              {
+                "store_id": 10,
+                "value": 12346,
+                "text": "Товара много",
+                "scale": 100,
+                "eshop_availability": true,
+                "cashback_percentage": null,
+                "vat": 10,
+                "prices": {
+                  "price": 119,
+                  "old_price": 129,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 8,
+                  "levels": null,
+                  "online_levels": null,
+                  "offline": {
+                    "price": 102,
+                    "old_price": 114,
+                    "type": null,
+                    "offline_discount": 11,
+                    "offline_promo": true
+                  }
+                },
+                "prices_per_unit": {
+                  "price": 119,
+                  "old_price": 129,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 8,
+                  "levels": null,
+                  "online_levels": null,
+                  "offline": {
+                    "price": 102,
+                    "old_price": 114,
+                    "type": null,
+                    "offline_discount": 11,
+                    "offline_promo": true
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": 596443,
+            "article": 116033,
+            "name": "Молоко Эконива Профессиональная линия ультрапастеризованное 3.2%, 1л",
+            "slug": "3-2-prof-line-ekoniva-bzmzh-1l",
+            "url": "/products/3-2-prof-line-ekoniva-bzmzh-1l",
+            "rating": 4.83,
+            "instamart_weight": 1,
+            "images": [
+              "https://cdn.metro-cc.ru/ru/ru_pim_103678001001_01.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_103678001001_02.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_103678001001_03.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_103678001001_04.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_103678001001_05.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_103678001001_06.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_103678001001_07.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_103678001001_08.png"
+            ],
+            "manufacturer": {
+              "id": 22323,
+              "name": "ЭКОНИВА"
+            },
+            "packing": {
+              "size": 1,
+              "type": "шт",
+              "pack_factors": {
+                "instamart": 1
+              }
+            },
+            "stocks": [
+              {
+                "store_id": 10,
+                "value": 19463,
+                "text": "Товара много",
+                "scale": 100,
+                "eshop_availability": true,
+                "cashback_percentage": null,
+                "vat": 10,
+                "prices": {
+                  "price": 119,
+                  "old_price": 129,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 8,
+                  "levels": [
+                    {
+                      "count": 3,
+                      "price": 109
+                    },
+                    {
+                      "count": 12,
+                      "price": 102
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 114,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                },
+                "prices_per_unit": {
+                  "price": 119,
+                  "old_price": 129,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 8,
+                  "levels": [
+                    {
+                      "count": 3,
+                      "price": 109
+                    },
+                    {
+                      "count": 12,
+                      "price": 102
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 114,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": 89763708,
+            "article": 142292,
+            "name": "Молоко Viola стерилизованное 3.2%, 973мл",
+            "slug": "973ml-moloko-32-viola-sterilizovannoe-bzmzh",
+            "url": "/products/973ml-moloko-32-viola-sterilizovannoe-bzmzh",
+            "rating": 4.57,
+            "instamart_weight": 0.973,
+            "images": [
+              "https://cdn.metro-cc.ru/ru/ru_pim_151944001001_01.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_151944001001_02.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_151944001001_03.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_151944001001_04.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_151944001001_05.png"
+            ],
+            "manufacturer": {
+              "id": 2817,
+              "name": "VIOLA"
+            },
+            "packing": {
+              "size": 1,
+              "type": "шт",
+              "pack_factors": {
+                "instamart": 1
+              }
+            },
+            "stocks": [
+              {
+                "store_id": 10,
+                "value": 223,
+                "text": "Заканчивается",
+                "scale": 25,
+                "eshop_availability": true,
+                "cashback_percentage": null,
+                "vat": 10,
+                "prices": {
+                  "price": 182,
+                  "old_price": 199,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 9,
+                  "levels": [
+                    {
+                      "count": 3,
+                      "price": 169
+                    },
+                    {
+                      "count": 12,
+                      "price": 159
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 179,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                },
+                "prices_per_unit": {
+                  "price": 182,
+                  "old_price": 199,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 9,
+                  "levels": [
+                    {
+                      "count": 3,
+                      "price": 169
+                    },
+                    {
+                      "count": 12,
+                      "price": 159
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 179,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": 656697,
+            "article": 129876,
+            "name": "Молоко Славянские кружева ультрапастеризованное 3.2%, 973мл",
+            "slug": "973ml-u-p-moloko-32-slavyanskie-kruzheva-bzmzh",
+            "url": "/products/973ml-u-p-moloko-32-slavyanskie-kruzheva-bzmzh",
+            "rating": 3.83,
+            "instamart_weight": 0.973,
+            "images": [
+              "https://cdn.metro-cc.ru/ru/ru_pim_128572001001_01.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_128572001001_02.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_128572001001_03.png"
+            ],
+            "manufacturer": {
+              "id": 29207,
+              "name": "СЛАВЯНСКИЕ КРУЖЕВА"
+            },
+            "packing": {
+              "size": 1,
+              "type": "шт",
+              "pack_factors": {
+                "instamart": 1
+              }
+            },
+            "stocks": [
+              {
+                "store_id": 10,
+                "value": 3788,
+                "text": "Товара много",
+                "scale": 100,
+                "eshop_availability": true,
+                "cashback_percentage": null,
+                "vat": 10,
+                "prices": {
+                  "price": 104,
+                  "old_price": 111,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 6,
+                  "levels": [
+                    {
+                      "count": 3,
+                      "price": 92.9
+                    },
+                    {
+                      "count": 12,
+                      "price": 86.9
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 99.9,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                },
+                "prices_per_unit": {
+                  "price": 104,
+                  "old_price": 111,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 6,
+                  "levels": [
+                    {
+                      "count": 3,
+                      "price": 92.9
+                    },
+                    {
+                      "count": 12,
+                      "price": 86.9
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 99.9,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

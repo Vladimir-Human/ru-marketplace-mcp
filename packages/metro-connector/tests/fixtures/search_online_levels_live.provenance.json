@@ -1,0 +1,31 @@
+{
+  "url": "https://supergraph.metro-cc.ru/graphql",
+  "captured_at": "2026-12-03",
+  "method": "Real anonymous HTTPS POST GraphQL search(text='молоко', storeId=10, priceLevelsOnline=true) trimmed to 2 products",
+  "ground_truth": {
+    "first_item": {
+      "article": "469749",
+      "price_rub": 242.0,
+      "offline_price_rub": 219.0,
+      "online_levels": [
+        {
+          "count": 3,
+          "price": 218.0,
+          "discount": 10
+        }
+      ],
+      "levels": [
+        {
+          "count": 3,
+          "price": 199.0
+        },
+        {
+          "count": 15,
+          "price": 174.0
+        }
+      ]
+    }
+  },
+  "redaction_note": "Trimmed products array to 2 verbatim objects; zero personal data present",
+  "sha256": "66573c89332c521ebab2cf98c176827a6fddd5634d9bc96d4404e8528d1d8206"
+}

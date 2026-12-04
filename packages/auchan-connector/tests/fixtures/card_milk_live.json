@@ -1,0 +1,258 @@
+{
+  "id": 100745,
+  "productId": 5170,
+  "code": "moloko-m-ultrapasterizovannoe-3-2-950-g",
+  "gluings": [],
+  "modifications": [],
+  "categoryCodes": [
+    {
+      "id": 472,
+      "name": "Молочные продукты, яйца",
+      "code": "moloko-syr-yayca"
+    },
+    {
+      "id": 476,
+      "name": "Молоко, сливки",
+      "code": "moloko-slivki-molochnye-kokteyli-i-sguschennoe-moloko"
+    },
+    {
+      "id": 837,
+      "name": "Молоко",
+      "code": "moloko"
+    }
+  ],
+  "title": "Молоко ультрапастеризованное питьевое «М» нормализованное стерилизованное 3,2% БЗМЖ, 950 г",
+  "price": {
+    "value": 119.99,
+    "currency": "RUB",
+    "per": "item"
+  },
+  "stock": {
+    "qty": 452,
+    "storeId": 1,
+    "not_available": false,
+    "shops": [
+      {
+        "id": 28,
+        "name": "Красногорск",
+        "qty": 1848,
+        "applied": false,
+        "working": "с 07:30 до 23:00"
+      },
+      {
+        "id": 18,
+        "name": "Марфино",
+        "qty": 1435,
+        "applied": false,
+        "working": "с 08:00 до 23:00"
+      }
+    ]
+  },
+  "basketStep": 1,
+  "saleActive": true,
+  "active": true,
+  "isAdult": false,
+  "is_b2b": true,
+  "is_new": false,
+  "oldPrice": null,
+  "discount": null,
+  "catalogImageId": 36216561,
+  "catalogImageUrl": "https://www.auchan.ru/files/original/36216561",
+  "media": [
+    36216561,
+    36216567,
+    36216576,
+    25003765
+  ],
+  "mediaUrls": [
+    "https://www.auchan.ru/files/original/36216561",
+    "https://www.auchan.ru/files/original/36216567",
+    "https://www.auchan.ru/files/original/36216576",
+    "https://www.auchan.ru/files/original/25003765"
+  ],
+  "image_titles": [
+    {
+      "image_id": 36216561,
+      "image_title": "date131020251622_37640_1"
+    },
+    {
+      "image_id": 36216567,
+      "image_title": "date131020251622_37640_2"
+    },
+    {
+      "image_id": 36216576,
+      "image_title": "date131020251622_37640_3"
+    },
+    {
+      "image_id": 25003765,
+      "image_title": "date261120211246_37640_4"
+    }
+  ],
+  "description": {
+    "content": "Молоко ультрапастеризованное М 3,2% жирности- натурального молоко с традиционным вкусом, без добавления консервантов и красителей.\nПри ультрапастеризация молоко нагревается до температуры 135 °С -140 °С за несколько секунд, выдерживается в таком состоянии 4 секунды, после чего быстро охлаждается до комнатной температуры. Ультрапастеризация позволяет сохранить вкус, состав и питательные свойства молока в течение нескольких месяцев."
+  },
+  "characteristics": [
+    {
+      "id": 1,
+      "title": "Вид упаковки",
+      "value": "Пюр-пак, Тетрапак с крышкой"
+    },
+    {
+      "id": 2,
+      "title": "Способ обработки",
+      "value": "Стерилизованное, Ультрапастеризованное"
+    },
+    {
+      "id": 3,
+      "title": "Вид продукта",
+      "value": "Молоко, Молоко нормализованное, Молоко стерилизованное, Молоко ультрапастеризованное"
+    },
+    {
+      "id": 4,
+      "title": "Тип молока",
+      "value": "Коровье"
+    },
+    {
+      "id": 5,
+      "title": "Особенности",
+      "value": "БЗМЖ"
+    },
+    {
+      "id": 6,
+      "title": "Тип товара",
+      "value": "Молочные продукты, Напитки"
+    },
+    {
+      "id": 7,
+      "title": "Жирность, %",
+      "value": "3.2"
+    },
+    {
+      "id": 8,
+      "title": "Вкус/добавки",
+      "value": "Без добавок"
+    },
+    {
+      "id": 9,
+      "title": "Способ производства",
+      "value": "Резервуарный"
+    },
+    {
+      "id": 10,
+      "title": "Теги",
+      "value": "для кулинарии, для выпечки, для блинов"
+    },
+    {
+      "id": 11,
+      "title": "Количество в фасовке поставщика, шт",
+      "value": "12"
+    },
+    {
+      "id": 12,
+      "title": "Масса нетто, кг",
+      "value": "0.95"
+    },
+    {
+      "id": 13,
+      "title": "Масса брутто, кг",
+      "value": "0.977"
+    },
+    {
+      "id": 14,
+      "title": "Состав",
+      "value": "Mолоко нормализованное"
+    },
+    {
+      "id": 15,
+      "title": "ДxШxВ, мм",
+      "value": "61x95x168"
+    },
+    {
+      "id": 16,
+      "title": "Производитель",
+      "value": "АО \"Вимм-Билль-Данн\""
+    },
+    {
+      "id": 17,
+      "title": "Страна производства",
+      "value": "Россия"
+    },
+    {
+      "id": 18,
+      "title": "Объем, л",
+      "value": "0.92"
+    },
+    {
+      "id": 19,
+      "title": "Срок хранения",
+      "value": "270 суток"
+    },
+    {
+      "id": 20,
+      "title": "Температурный режим",
+      "value": "от +2°С до +25°С"
+    },
+    {
+      "id": 21,
+      "title": "Калорийность",
+      "value": 59
+    },
+    {
+      "id": 22,
+      "title": "Белки на 100 г, г",
+      "value": 2.9
+    },
+    {
+      "id": 23,
+      "title": "Жиры на 100 г, г",
+      "value": 3.2
+    },
+    {
+      "id": 24,
+      "title": "Углеводы на 100 г, г",
+      "value": 4.7
+    }
+  ],
+  "energy_value": {
+    "calories": 59,
+    "proteins": 2.9,
+    "fats": 3.2,
+    "carbohydrates": 4.7
+  },
+  "brand": {
+    "name": "М",
+    "code": "m-2"
+  },
+  "gimaId": "37640",
+  "mainEan": "4600949010359",
+  "cashback": null,
+  "collectible": null,
+  "rate": {
+    "rating": 4.9,
+    "reviews_qnt": 238,
+    "rate5": 228,
+    "rate4": 8,
+    "rate3": 1,
+    "rate2": 0,
+    "rate1": 1
+  },
+  "reviewing_is_allowed": true,
+  "offline_price": null,
+  "offline_discount": null,
+  "favorite_product": false,
+  "regional_category": false,
+  "plus_one_promotion": null,
+  "in_waitlist": null,
+  "badges": [],
+  "title_url": "Молоко ультрапастеризованное питьевое «М» нормализованное стерилизованное 3,2% БЗМЖ, 950 г\nhttps://mlink.auchan.ru/product/moloko-m-ultrapasterizovannoe-3-2-950-g/?utm_campaign=productpage_link&utm_medium=share_button&utm_source=smm",
+  "in_combo": false,
+  "stickers": null,
+  "product_certificate": [
+    "https://pub.fsa.gov.ru/rds/declaration/view/18954798/common",
+    "https://pub.fsa.gov.ru/rds/declaration/view/19034889/common",
+    "https://pub.fsa.gov.ru/rds/declaration/view/18955030/common"
+  ],
+  "is_collectible_informer": false,
+  "is_delayed_informer": false,
+  "channel": "online"
+}

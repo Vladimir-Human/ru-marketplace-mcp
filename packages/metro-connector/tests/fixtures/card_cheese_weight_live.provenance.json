@@ -1,0 +1,25 @@
+{
+  "url": "https://supergraph.metro-cc.ru/graphql",
+  "captured_at": "2026-12-03",
+  "method": "Real anonymous HTTPS POST GraphQL card lookup (fieldFilters article='82834', storeId=10) verbatim",
+  "ground_truth": {
+    "article": "82834",
+    "slug": "400g-syr-maasdam-45-excelsior-bzmzh",
+    "brand": "EXCELSIOR",
+    "price_rub": 507.6,
+    "old_price_rub": 575.6,
+    "unit_price_rub": 1269.0,
+    "unit_price_basis": "per_kg",
+    "weight_g": 400,
+    "wholesale_tiers": [
+      {
+        "min_qty": 1.1,
+        "price_rub": 1199.0,
+        "price_unit": "per_kg"
+      }
+    ],
+    "in_stock": true
+  },
+  "redaction_note": "Verbatim GraphQL response; query deliberately omitted phone/user_name/partner_name fields from Reviews",
+  "sha256": "0f0f4d77b251679784d54bc7160d2fb9eb960b49b4400c74afaaa6f15ad7a4e1"
+}

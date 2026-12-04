@@ -1,0 +1,287 @@
+{
+  "id": 5834,
+  "productId": 5174,
+  "code": "moloko-mu-u-ultrapasterizovannoe-3-2-925-ml",
+  "gluings": [],
+  "modifications": [],
+  "categoryCodes": [
+    {
+      "id": 472,
+      "name": "Молочные продукты, яйца",
+      "code": "moloko-syr-yayca"
+    },
+    {
+      "id": 476,
+      "name": "Молоко, сливки",
+      "code": "moloko-slivki-molochnye-kokteyli-i-sguschennoe-moloko"
+    },
+    {
+      "id": 837,
+      "name": "Молоко",
+      "code": "moloko"
+    }
+  ],
+  "title": "Молоко ультрапастеризованное «МУ-У» стерилизованное 3,2% БЗМЖ, 925 мл",
+  "price": {
+    "value": 99.99,
+    "currency": "RUB",
+    "per": "item"
+  },
+  "stock": {
+    "qty": 265,
+    "storeId": 3,
+    "not_available": false,
+    "shops": [
+      {
+        "id": 37,
+        "name": "Зеленоград",
+        "qty": 1687,
+        "applied": false,
+        "working": "с 08:00 до 23:00"
+      },
+      {
+        "id": 21,
+        "name": "Авиапарк",
+        "qty": 1664,
+        "applied": false,
+        "working": "с 08:30 до 00:00"
+      }
+    ]
+  },
+  "basketStep": 1,
+  "saleActive": true,
+  "active": true,
+  "isAdult": false,
+  "is_b2b": true,
+  "is_new": false,
+  "oldPrice": {
+    "value": 133.99,
+    "currency": "RUB",
+    "per": "item"
+  },
+  "discount": {
+    "id": 5834,
+    "value": 34,
+    "value_type": 2,
+    "change": 34,
+    "size": 25,
+    "date_start": "2026-11-25",
+    "date_end": "2026-12-09",
+    "is_pl_discount": true
+  },
+  "catalogImageId": 34003092,
+  "catalogImageUrl": "https://www.auchan.ru/files/original/34003092",
+  "media": [
+    34003092,
+    34003095,
+    30625212
+  ],
+  "mediaUrls": [
+    "https://www.auchan.ru/files/original/34003092",
+    "https://www.auchan.ru/files/original/34003095",
+    "https://www.auchan.ru/files/original/30625212"
+  ],
+  "image_titles": [
+    {
+      "image_id": 34003092,
+      "image_title": "date111120241701_883651_1"
+    },
+    {
+      "image_id": 34003095,
+      "image_title": "date111120241701_883651_2"
+    },
+    {
+      "image_id": 30625212,
+      "image_title": "date190320241355_883651_3"
+    }
+  ],
+  "description": {
+    "content": "Подвергается бережной высокотемпературной обработке, при которой сохраняются витамины и микроэлементы, в том числе столь необходимые нашему организму кальций, фосфор и витамин D. Ультрапастеризации может быть подвергнуто свежее и натуральное молоко только высшего качества."
+  },
+  "characteristics": [
+    {
+      "id": 1,
+      "title": "Вид упаковки",
+      "value": "Пюр-пак, Тетрапак с крышкой"
+    },
+    {
+      "id": 2,
+      "title": "Способ обработки",
+      "value": "Стерилизованное, Ультрапастеризованное"
+    },
+    {
+      "id": 3,
+      "title": "Вид продукта",
+      "value": "Молоко, Молоко стерилизованное, Молоко ультрапастеризованное"
+    },
+    {
+      "id": 4,
+      "title": "Тип молока",
+      "value": "Коровье"
+    },
+    {
+      "id": 5,
+      "title": "Особенности",
+      "value": "БЗМЖ"
+    },
+    {
+      "id": 6,
+      "title": "Тип товара",
+      "value": "Молочные продукты, Напитки"
+    },
+    {
+      "id": 7,
+      "title": "Жирность, %",
+      "value": "3.2"
+    },
+    {
+      "id": 8,
+      "title": "Способ производства",
+      "value": "Резервуарный"
+    },
+    {
+      "id": 9,
+      "title": "Вкус/добавки",
+      "value": "Без добавок"
+    },
+    {
+      "id": 10,
+      "title": "Теги",
+      "value": "для кулинарии, для выпечки, для блинов"
+    },
+    {
+      "id": 11,
+      "title": "Количество в фасовке поставщика, шт",
+      "value": "12"
+    },
+    {
+      "id": 12,
+      "title": "Масса нетто, кг",
+      "value": "0.95"
+    },
+    {
+      "id": 13,
+      "title": "Масса брутто, кг",
+      "value": "1"
+    },
+    {
+      "id": 14,
+      "title": "Состав",
+      "value": "Молоко цельное, молоко обезжиренное"
+    },
+    {
+      "id": 15,
+      "title": "ДxШxВ, мм",
+      "value": "72x72x215"
+    },
+    {
+      "id": 16,
+      "title": "Производитель",
+      "value": "ООО АМК \"Рязанский\""
+    },
+    {
+      "id": 17,
+      "title": "Страна производства",
+      "value": "Россия"
+    },
+    {
+      "id": 18,
+      "title": "Объем, л",
+      "value": "0.92"
+    },
+    {
+      "id": 19,
+      "title": "Срок хранения",
+      "value": "365 суток"
+    },
+    {
+      "id": 20,
+      "title": "Температурный режим",
+      "value": "от 2 до 25"
+    },
+    {
+      "id": 21,
+      "title": "Калорийность",
+      "value": 60
+    },
+    {
+      "id": 22,
+      "title": "Белки на 100 г, г",
+      "value": 3
+    },
+    {
+      "id": 23,
+      "title": "Жиры на 100 г, г",
+      "value": 3.2
+    },
+    {
+      "id": 24,
+      "title": "Углеводы на 100 г, г",
+      "value": 4.7
+    }
+  ],
+  "energy_value": {
+    "calories": 60,
+    "proteins": 3,
+    "fats": 3.2,
+    "carbohydrates": 4.7
+  },
+  "brand": {
+    "name": "МУ-У",
+    "code": "mu-u"
+  },
+  "gimaId": "883651",
+  "mainEan": "4602048004093",
+  "cashback": null,
+  "collectible": null,
+  "rate": {
+    "rating": 4.8,
+    "reviews_qnt": 163,
+    "rate5": 150,
+    "rate4": 6,
+    "rate3": 3,
+    "rate2": 0,
+    "rate1": 4
+  },
+  "reviewing_is_allowed": true,
+  "offline_price": null,
+  "offline_discount": null,
+  "favorite_product": false,
+  "regional_category": false,
+  "plus_one_promotion": null,
+  "in_waitlist": null,
+  "badges": [
+    {
+      "id": 8,
+      "code": "discount",
+      "type": "promo",
+      "rang": 20,
+      "description": null,
+      "image_link": null,
+      "adaptive_image_link": null,
+      "mobile_image_link": null,
+      "value": 0,
+      "value_text": null,
+      "quantity": null,
+      "meta": {
+        "id": 5834,
+        "is_pl_discount": true,
+        "change": 34,
+        "size": 25,
+        "value": 34,
+        "value_type": 2,
+        "date_start": "2026-11-25",
+        "date_end": "2026-12-09"
+      }
+    }
+  ],
+  "title_url": "Молоко ультрапастеризованное «МУ-У» стерилизованное 3,2% БЗМЖ, 925 мл\nhttps://mlink.auchan.ru/product/moloko-mu-u-ultrapasterizovannoe-3-2-925-ml/?utm_campaign=productpage_link&utm_medium=share_button&utm_source=smm",
+  "in_combo": false,
+  "stickers": null,
+  "product_certificate": [
+    "https://pub.fsa.gov.ru/rds/declaration/view/20570419/common"
+  ],
+  "is_collectible_informer": false,
+  "is_delayed_informer": false,
+  "channel": "online"
+}

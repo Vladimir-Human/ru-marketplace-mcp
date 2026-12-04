@@ -1,0 +1,18 @@
+{
+  "url": "https://www.auchan.ru/v1/catalog/product-detail?code=syr_toplenoe_molochko_45_radvkusa&merchantId=1",
+  "captured_at": "2026-12-03",
+  "method": "Real anonymous HTTPS GET JSON for a weighed per-100g cheese product, trimmed on stock.shops",
+  "ground_truth": {
+    "code": "syr_toplenoe_molochko_45_radvkusa",
+    "product_id": "56911",
+    "brand": "Радость вкуса",
+    "price_rub": null,
+    "price_per_100g_rub": 89.99,
+    "unit_price_rub": 899.9,
+    "price_unit": "per_100g",
+    "basket_step": 0.25,
+    "in_stock": true
+  },
+  "redaction_note": "Trimmed stock.shops to 2 entries without addresses/contacts; all pricing and product fields preserved verbatim",
+  "sha256": "f1423aaeccad7efce030737e53169e49e38f87cdcf4d8be3cd7efe01417c6c20"
+}

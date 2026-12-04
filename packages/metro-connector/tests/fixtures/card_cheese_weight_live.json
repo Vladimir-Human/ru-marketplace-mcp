@@ -1,0 +1,228 @@
+{
+  "data": {
+    "search": {
+      "products": {
+        "total": 1,
+        "products": [
+          {
+            "id": 817032070,
+            "article": 82834,
+            "name": "Сыр Excelsior Маасдам 45%, ~400г",
+            "slug": "400g-syr-maasdam-45-excelsior-bzmzh",
+            "url": "/products/400g-syr-maasdam-45-excelsior-bzmzh",
+            "description": "Маасдам Excelsior - сыр швейцарского типа с крупным глазком и сладковато-ореховым вкусом. Сыр созревает 45 дней, имеет эластичную консистенцию и корочку.",
+            "barcodes": [
+              "2713350000009",
+              "4607088287499",
+              "14607088287496"
+            ],
+            "rating": 4,
+            "instamart_weight": 0.4,
+            "images": [
+              "https://cdn.metro-cc.ru/ru/ru_pim_565551001001_01.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_565551001001_02.png"
+            ],
+            "category": {
+              "id": 414757,
+              "name": "Полутвердые сыры",
+              "slug": "polutverdye-syry"
+            },
+            "manufacturer": {
+              "id": 42398,
+              "name": "EXCELSIOR"
+            },
+            "packing": {
+              "size": 0.4,
+              "type": "кг",
+              "pack_factors": {
+                "instamart": 1
+              }
+            },
+            "attributes": [
+              {
+                "name": "Бренд",
+                "text": "EXCELSIOR"
+              },
+              {
+                "name": "Страна-производитель",
+                "text": "Россия"
+              },
+              {
+                "name": "Тип",
+                "text": "Сыр"
+              },
+              {
+                "name": "Вес, объем",
+                "text": "1000"
+              },
+              {
+                "name": "Вид",
+                "text": "Полутвердый"
+              },
+              {
+                "name": "Без лактозы",
+                "text": "Нет"
+              },
+              {
+                "name": "Жирность, %",
+                "text": "45"
+              },
+              {
+                "name": "Углеводы, г",
+                "text": "0.0"
+              },
+              {
+                "name": "Белки, г",
+                "text": "26"
+              },
+              {
+                "name": "Жиры, г",
+                "text": "26.7"
+              },
+              {
+                "name": "Энергетическая ценность, ккал/100 г",
+                "text": "344"
+              },
+              {
+                "name": "Много белка",
+                "text": "Нет"
+              },
+              {
+                "name": "Сорт",
+                "text": "Маасдам"
+              },
+              {
+                "name": "Длина упаковки, см",
+                "text": "15.5"
+              },
+              {
+                "name": "Ширина упаковки, см",
+                "text": "14"
+              },
+              {
+                "name": "Высота упаковки, см",
+                "text": "4.2"
+              },
+              {
+                "name": "Стандарт производства",
+                "text": "СТО 00436246-015-2018"
+              },
+              {
+                "name": "Халяль",
+                "text": "Нет"
+              },
+              {
+                "name": "Срок годности, дн",
+                "text": "180"
+              },
+              {
+                "name": "Рекомендуемая температура хранения, °C",
+                "text": "От 0 до +6"
+              },
+              {
+                "name": "Количество штук в упаковке",
+                "text": "1"
+              },
+              {
+                "name": "Тип упаковки",
+                "text": "Пленка"
+              },
+              {
+                "name": "Фасовка",
+                "text": "Кусок"
+              },
+              {
+                "name": "Сырье",
+                "text": "Коровье молоко"
+              },
+              {
+                "name": "Особенности состава",
+                "text": "Без заменителя молочного жира"
+              },
+              {
+                "name": "Состав",
+                "text": "Молоко цельное, молоко обезжиренное, соль пищевая, молокосвертывающий ферментный препарат животного происхождения, смешанные закваски: пропионовокислых, мезофильных и термофильных молочнокислых микроорганизмов, ферментный препарат Лизоцим, краситель пищевой аннато. Сырная корка обработана консервантом Е235."
+              }
+            ],
+            "Reviews": {
+              "total": 2,
+              "totalReviews": 2,
+              "rating": {
+                "avg": 4
+              },
+              "reviews": [
+                {
+                  "id": 894689,
+                  "rating": 5,
+                  "review": "Отличный сыр.",
+                  "admin_answer": null,
+                  "created_at": "2026-10-18T14:23:17.000Z"
+                },
+                {
+                  "id": 868918,
+                  "rating": 3,
+                  "review": "Это не Маасдам..    Бледный, не эластичный, крошится, дыры не глубокие.  Одним словом ерунда, а не Маасдам.  Больше не куплю.",
+                  "admin_answer": null,
+                  "created_at": "2026-08-19T17:56:18.000Z"
+                }
+              ]
+            },
+            "stocks": [
+              {
+                "store_id": 10,
+                "value": 12.6,
+                "text": "Товара мало",
+                "scale": 50,
+                "eshop_availability": true,
+                "cashback_percentage": null,
+                "vat": 10,
+                "prices": {
+                  "price": 507.6,
+                  "old_price": 575.6,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 12,
+                  "levels": [
+                    {
+                      "count": 1.1,
+                      "price": 1199
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 1329,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                },
+                "prices_per_unit": {
+                  "price": 1269,
+                  "old_price": 1439,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 12,
+                  "levels": [
+                    {
+                      "count": 1.1,
+                      "price": 1199
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 1329,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
