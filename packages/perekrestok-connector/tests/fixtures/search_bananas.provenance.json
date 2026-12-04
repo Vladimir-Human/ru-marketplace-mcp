@@ -1,0 +1,34 @@
+{
+  "url": "https://www.perekrestok.ru/api/customer/1.4.1.0/catalog/product/feed",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine (POST feed for 'бананы', default public Moscow catalog); trimmed to 2 verbatim weighted per-kg items (unit=2, unitName='кг', quantum=500/300)",
+  "ground_truth": {
+    "query": "бананы",
+    "items": [
+      {
+        "product_id": "3757",
+        "title": "Бананы",
+        "price_rub": 159.99,
+        "old_price_rub": null,
+        "unit": "кг",
+        "is_weighted": true,
+        "quantum_g": 500,
+        "weight_g": null,
+        "rating": 4.92,
+        "is_available": true
+      },
+      {
+        "product_id": "4112219",
+        "title": "Бананы мини",
+        "price_rub": 249.99,
+        "old_price_rub": null,
+        "unit": "кг",
+        "is_weighted": true,
+        "quantum_g": 300,
+        "weight_g": null,
+        "is_available": true
+      }
+    ]
+  },
+  "sha256": "0f0a77fefbe0c64dc5b44922409fbebb99ebb36aaa5883c2810cb2d33bf55f25"
+}

@@ -1,0 +1,52 @@
+{
+  "url": "https://www.perekrestok.ru/api/customer/1.4.1.0/catalog/product/feed",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine (POST feed for 'кофе молотый', default public Moscow catalog, no personal address); trimmed to 3 verbatim items with advToken/bestReview nulled",
+  "ground_truth": {
+    "query": "кофе молотый",
+    "items": [
+      {
+        "product_id": "4332739",
+        "title": "Кофе Verle Mix натуральный жареный молотый в фильтр-пакетах, 66г",
+        "price_rub": 299.99,
+        "old_price_rub": 499.99,
+        "card_price_rub": null,
+        "unit": "шт",
+        "is_weighted": false,
+        "weight_g": 66,
+        "volume_ml": null,
+        "rating": 4.88,
+        "rating_count": 1360,
+        "review_count": 153,
+        "is_available": true
+      },
+      {
+        "product_id": "4295652",
+        "title": "Кофе Piazza Del Caffe Густо Форте жареный молотый, 250г",
+        "price_rub": 399.99,
+        "old_price_rub": 449.99,
+        "card_price_rub": null,
+        "unit": "шт",
+        "is_weighted": false,
+        "weight_g": 250,
+        "volume_ml": null,
+        "rating": 4.92,
+        "is_available": true
+      },
+      {
+        "product_id": "4295649",
+        "title": "Кофе Piazza del Caffe Crema Vellutata жареный молотый, 250г",
+        "price_rub": 399.99,
+        "old_price_rub": 449.99,
+        "card_price_rub": null,
+        "unit": "шт",
+        "is_weighted": false,
+        "weight_g": 250,
+        "volume_ml": null,
+        "rating": 4.89,
+        "is_available": true
+      }
+    ]
+  },
+  "sha256": "9110abe55ddb34cf6a0871b9ab3898a6b5b5132e0f334b709066be122ea87394"
+}

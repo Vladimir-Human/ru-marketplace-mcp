@@ -1,0 +1,182 @@
+{
+  "content": {
+    "items": [
+      {
+        "liked": false,
+        "recSysRecommendationRequestId": null,
+        "borderStyle": null,
+        "bestReview": null,
+        "advToken": null,
+        "id": 32227,
+        "masterData": {
+          "slug": "banany",
+          "plu": "3757",
+          "unit": 2,
+          "unitName": "кг",
+          "quantum": 500,
+          "quantumStep": 500,
+          "weight": null,
+          "volume": null,
+          "ui4code": "FR0907004",
+          "taxGroup": "HB",
+          "ownProduction": false,
+          "privateLabel": true,
+          "isMark": false,
+          "alcoSetUnits": null,
+          "activeNds": 22
+        },
+        "title": "Бананы",
+        "primaryCategory": {
+          "id": 367,
+          "title": "Фрукты, ягоды",
+          "slug": "frukty-agody",
+          "isAlcohol": false,
+          "isTobacco": false,
+          "isExciseAlcohol": false,
+          "isAdultContent": false,
+          "displayStyle": 2,
+          "catalogs": [
+            2,
+            3,
+            4
+          ]
+        },
+        "catalogPrimaryCategory": {
+          "id": 1729,
+          "title": "Праздничный стол",
+          "slug": "prazdnicnyj-stol",
+          "isAlcohol": false,
+          "isTobacco": false,
+          "isExciseAlcohol": false,
+          "isAdultContent": false,
+          "displayStyle": 2,
+          "catalogs": [
+            1
+          ]
+        },
+        "image": {
+          "id": 2594340,
+          "originName": "remote_upl_68e3d97ceef502.51626806",
+          "fileType": "image",
+          "fileSize": 52870,
+          "width": 800,
+          "height": 800,
+          "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/a3/b9/2e0bd511a949101a41116ca9b255.jpg",
+          "publicUrl": null,
+          "uuid": "9908e800-7a9f-4b30-8fe1-4cf756e35a82"
+        },
+        "rating": 492,
+        "medianPrice": 15999,
+        "labelCharacteristics": [],
+        "labels": [],
+        "reviewCount": 6440,
+        "ratingCount": 225679,
+        "priceTag": {
+          "price": 15999,
+          "discountMinimumAmount": 0,
+          "grossPrice": null,
+          "labels": [],
+          "pricePerQuantum": null,
+          "grossPricePerQuantum": null,
+          "potentialPointsForOrangeCard": null,
+          "unitPriceWithConditionalDiscount": null,
+          "discountCondition": null
+        },
+        "balanceState": "many"
+      },
+      {
+        "liked": false,
+        "recSysRecommendationRequestId": null,
+        "borderStyle": null,
+        "bestReview": null,
+        "advToken": null,
+        "id": 270220,
+        "masterData": {
+          "slug": "banany-mini",
+          "plu": "4112219",
+          "unit": 2,
+          "unitName": "кг",
+          "quantum": 300,
+          "quantumStep": 300,
+          "weight": null,
+          "volume": null,
+          "ui4code": "FR0907004",
+          "taxGroup": "HB",
+          "ownProduction": false,
+          "privateLabel": true,
+          "isMark": false,
+          "alcoSetUnits": null,
+          "activeNds": 22
+        },
+        "title": "Бананы мини",
+        "primaryCategory": {
+          "id": 367,
+          "title": "Фрукты, ягоды",
+          "slug": "frukty-agody",
+          "isAlcohol": false,
+          "isTobacco": false,
+          "isExciseAlcohol": false,
+          "isAdultContent": false,
+          "displayStyle": 2,
+          "catalogs": [
+            2,
+            3,
+            4
+          ]
+        },
+        "catalogPrimaryCategory": {
+          "id": 153,
+          "title": "Фрукты",
+          "slug": "frukty",
+          "isAlcohol": false,
+          "isTobacco": false,
+          "isExciseAlcohol": false,
+          "isAdultContent": false,
+          "displayStyle": 2,
+          "catalogs": [
+            1
+          ]
+        },
+        "image": {
+          "id": 2563560,
+          "originName": "remote_upl_68dc7d1ea7bcd7.43254656",
+          "fileType": "image",
+          "fileSize": 34191,
+          "width": 800,
+          "height": 800,
+          "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/78/c7/20e7d5139a6c6a9c8f2a7991c532.jpg",
+          "publicUrl": null,
+          "uuid": "2abf32ce-dd10-4a40-9983-9a37391764d0"
+        },
+        "rating": 486,
+        "medianPrice": 24999,
+        "labelCharacteristics": [],
+        "labels": [],
+        "reviewCount": 943,
+        "ratingCount": 16084,
+        "priceTag": {
+          "price": 24999,
+          "discountMinimumAmount": 0,
+          "grossPrice": null,
+          "labels": [],
+          "pricePerQuantum": null,
+          "grossPricePerQuantum": null,
+          "potentialPointsForOrangeCard": null,
+          "unitPriceWithConditionalDiscount": null,
+          "discountCondition": null
+        },
+        "balanceState": "many"
+      }
+    ],
+    "paginator": {
+      "step": 8,
+      "current": 1,
+      "nextPageExists": false
+    },
+    "currentSorting": {
+      "orderBy": "relevance",
+      "orderDirection": "desc"
+    },
+    "searchType": "strict"
+  }
+}

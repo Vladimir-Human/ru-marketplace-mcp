@@ -1,0 +1,280 @@
+{
+  "content": {
+    "items": [
+      {
+        "liked": false,
+        "recSysRecommendationRequestId": null,
+        "borderStyle": null,
+        "bestReview": null,
+        "advToken": null,
+        "id": 428572,
+        "masterData": {
+          "slug": "kofe-verle-mix-naturalnyj-zarenyj-molotyj-v-filtr-paketah-66g",
+          "plu": "4332739",
+          "unit": 1,
+          "unitName": "шт",
+          "quantum": 1000,
+          "quantumStep": 1000,
+          "weight": 66,
+          "volume": null,
+          "ui4code": "FD0209005",
+          "taxGroup": "HB",
+          "ownProduction": false,
+          "privateLabel": false,
+          "isMark": true,
+          "alcoSetUnits": null,
+          "activeNds": 22
+        },
+        "title": "Кофе Verle Mix натуральный жареный молотый в фильтр-пакетах, 66г",
+        "primaryCategory": {
+          "id": 1221,
+          "title": "Кофе, какао",
+          "slug": "kofe-kakao",
+          "isAlcohol": false,
+          "isTobacco": false,
+          "isExciseAlcohol": false,
+          "isAdultContent": false,
+          "displayStyle": 2,
+          "catalogs": [
+            2,
+            3,
+            4
+          ]
+        },
+        "catalogPrimaryCategory": {
+          "id": 80,
+          "title": "Кофе",
+          "slug": "kofe",
+          "isAlcohol": false,
+          "isTobacco": false,
+          "isExciseAlcohol": false,
+          "isAdultContent": false,
+          "displayStyle": 2,
+          "catalogs": [
+            1
+          ]
+        },
+        "image": {
+          "id": 2621736,
+          "originName": "remote_upl_68e70933297805.71587634",
+          "fileType": "image",
+          "fileSize": 33338,
+          "width": 800,
+          "height": 800,
+          "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/c2/6f/ae6115f743f40e37c4a096bc7a7b.jpg",
+          "publicUrl": null,
+          "uuid": "09596cf3-2677-4398-8417-6d83270a07e1"
+        },
+        "rating": 488,
+        "medianPrice": 29999,
+        "labelCharacteristics": [],
+        "labels": [],
+        "reviewCount": 153,
+        "ratingCount": 1360,
+        "priceTag": {
+          "price": 29999,
+          "discountMinimumAmount": 0,
+          "grossPrice": 49999,
+          "labels": [
+            {
+              "type": "yellow",
+              "text": "-40%"
+            }
+          ],
+          "pricePerQuantum": null,
+          "grossPricePerQuantum": null,
+          "potentialPointsForOrangeCard": null,
+          "unitPriceWithConditionalDiscount": null,
+          "discountCondition": null
+        },
+        "balanceState": "many"
+      },
+      {
+        "liked": false,
+        "recSysRecommendationRequestId": null,
+        "borderStyle": null,
+        "bestReview": null,
+        "advToken": null,
+        "id": 407051,
+        "masterData": {
+          "slug": "kofe-piazza-del-caffe-gusto-forte-zarenyj-molotyj-250g",
+          "plu": "4295652",
+          "unit": 1,
+          "unitName": "шт",
+          "quantum": 1000,
+          "quantumStep": 1000,
+          "weight": 250,
+          "volume": null,
+          "ui4code": "FD0209005",
+          "taxGroup": "HB",
+          "ownProduction": false,
+          "privateLabel": false,
+          "isMark": true,
+          "alcoSetUnits": null,
+          "activeNds": 22
+        },
+        "title": "Кофе Piazza Del Caffe Густо Форте жареный молотый, 250г",
+        "primaryCategory": {
+          "id": 1221,
+          "title": "Кофе, какао",
+          "slug": "kofe-kakao",
+          "isAlcohol": false,
+          "isTobacco": false,
+          "isExciseAlcohol": false,
+          "isAdultContent": false,
+          "displayStyle": 2,
+          "catalogs": [
+            2,
+            3,
+            4
+          ]
+        },
+        "catalogPrimaryCategory": {
+          "id": 80,
+          "title": "Кофе",
+          "slug": "kofe",
+          "isAlcohol": false,
+          "isTobacco": false,
+          "isExciseAlcohol": false,
+          "isAdultContent": false,
+          "displayStyle": 2,
+          "catalogs": [
+            1
+          ]
+        },
+        "image": {
+          "id": 2622073,
+          "originName": "remote_upl_68e709499801b4.11863694",
+          "fileType": "image",
+          "fileSize": 48173,
+          "width": 800,
+          "height": 800,
+          "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/07/f3/d3c070ea5c3f2315109c1912acde.jpg",
+          "publicUrl": null,
+          "uuid": "240ee5f9-9e42-4537-8a03-d7a37a06b6c3"
+        },
+        "rating": 489,
+        "medianPrice": 39999,
+        "labelCharacteristics": [],
+        "labels": [],
+        "reviewCount": 52,
+        "ratingCount": 557,
+        "priceTag": {
+          "price": 39999,
+          "discountMinimumAmount": 0,
+          "grossPrice": 44999,
+          "labels": [
+            {
+              "type": "yellow",
+              "text": "-11%"
+            }
+          ],
+          "pricePerQuantum": null,
+          "grossPricePerQuantum": null,
+          "potentialPointsForOrangeCard": null,
+          "unitPriceWithConditionalDiscount": null,
+          "discountCondition": null
+        },
+        "balanceState": "many"
+      },
+      {
+        "liked": false,
+        "recSysRecommendationRequestId": null,
+        "borderStyle": null,
+        "bestReview": null,
+        "advToken": null,
+        "id": 438353,
+        "masterData": {
+          "slug": "kofe-piazza-del-caffe-crema-vellutata-zarenyj-molotyj-250g",
+          "plu": "4295649",
+          "unit": 1,
+          "unitName": "шт",
+          "quantum": 1000,
+          "quantumStep": 1000,
+          "weight": 250,
+          "volume": null,
+          "ui4code": "FD0209005",
+          "taxGroup": "HB",
+          "ownProduction": false,
+          "privateLabel": false,
+          "isMark": true,
+          "alcoSetUnits": null,
+          "activeNds": 22
+        },
+        "title": "Кофе Piazza del Caffe Crema Vellutata жареный молотый, 250г",
+        "primaryCategory": {
+          "id": 1221,
+          "title": "Кофе, какао",
+          "slug": "kofe-kakao",
+          "isAlcohol": false,
+          "isTobacco": false,
+          "isExciseAlcohol": false,
+          "isAdultContent": false,
+          "displayStyle": 2,
+          "catalogs": [
+            2,
+            3,
+            4
+          ]
+        },
+        "catalogPrimaryCategory": {
+          "id": 80,
+          "title": "Кофе",
+          "slug": "kofe",
+          "isAlcohol": false,
+          "isTobacco": false,
+          "isExciseAlcohol": false,
+          "isAdultContent": false,
+          "displayStyle": 2,
+          "catalogs": [
+            1
+          ]
+        },
+        "image": {
+          "id": 2619420,
+          "originName": "remote_upl_68e6ecfd1d1fb3.05941950",
+          "fileType": "image",
+          "fileSize": 46021,
+          "width": 800,
+          "height": 800,
+          "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/a4/2c/ce27f1e97e40e7c43d345fc17941.jpg",
+          "publicUrl": null,
+          "uuid": "62461bb5-fedc-4601-aa6b-47ebe7338ffd"
+        },
+        "rating": 480,
+        "medianPrice": 39999,
+        "labelCharacteristics": [],
+        "labels": [],
+        "reviewCount": 97,
+        "ratingCount": 742,
+        "priceTag": {
+          "price": 39999,
+          "discountMinimumAmount": 0,
+          "grossPrice": 44999,
+          "labels": [
+            {
+              "type": "yellow",
+              "text": "-11%"
+            }
+          ],
+          "pricePerQuantum": null,
+          "grossPricePerQuantum": null,
+          "potentialPointsForOrangeCard": null,
+          "unitPriceWithConditionalDiscount": null,
+          "discountCondition": null
+        },
+        "balanceState": "many"
+      }
+    ],
+    "paginator": {
+      "step": 12,
+      "current": 1,
+      "nextPageExists": true
+    },
+    "currentSorting": {
+      "orderBy": "relevance",
+      "orderDirection": "desc"
+    },
+    "searchType": "strict"
+  }
+}

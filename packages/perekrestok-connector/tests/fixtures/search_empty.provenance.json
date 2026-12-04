@@ -1,0 +1,11 @@
+{
+  "url": "https://www.perekrestok.ru/api/customer/1.4.1.0/catalog/product/feed",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine (POST feed for 'zzzxxyy99887766qqq')",
+  "ground_truth": {
+    "query": "zzzxxyy99887766qqq",
+    "items": [],
+    "count": 0
+  },
+  "sha256": "d1ef309328f3572d2bf6c7e5170ee8cdae239c71cc8e4f500eeac204dc8cd51e"
+}

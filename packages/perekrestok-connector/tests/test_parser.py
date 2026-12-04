@@ -1,0 +1,339 @@
+"""Pure offline parser tests for Perekrestok (perekrestok.ru) on real captured fixtures."""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+from perekrestok_connector import parser
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _load(name: str) -> dict:
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------- ID / URL validation ----
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("2059346", "2059346"),
+        ("  3757  ", "3757"),
+        ("https://www.perekrestok.ru/product/moloko-domik-v-derevne-sterilizovannoe-3-2-950g--2059346", "2059346"),
+        ("https://perekrestok.ru/product/--3757", "3757"),
+        ("https://www.perekrestok.ru/cat/0/p/moloko-2059346", "2059346"),
+        ("https://www.perekrestok.ru/api/customer/1.4.1.0/catalog/product/plu2059346", "2059346"),
+        ("/product/banany--3757", "3757"),
+    ],
+)
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.hosts-and-ids")
+def test_extract_product_id_accepts_valid_plu_and_allowed_hosts(raw: str, expected: str) -> None:
+    assert parser.extract_product_id(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "",
+        "   ",
+        "0",
+        "003757",
+        "-3757",
+        "abc",
+        "9" * 20,
+        "https://evil.com/product/banany--3757",
+        "https://perekrestok.ru.evil.com/product/banany--3757",
+        "https://evil.com@www.perekrestok.ru/product/banany--3757",
+        "https://www.perekrestok.ru/product/../../api/orders--3757",
+        "https://www.perekrestok.ru/product/%2e%2e/banany--3757",
+        "https://www.perekrestok.ru/product/banany--3757\r\nX-Injected: 1",
+        "file:///etc/passwd--3757",
+        "https://www.perekrestok.ru/api/customer/1.4.1.0/user/profile/3757",
+        "https://api.perekrestok.ru/api/customer/1.4.1.0/catalog/product/plu2059346",
+        "https://api.perekrestok.ru/product/--2059346",
+        "https://www.perekrestok.ru./product/--2059346",
+        "https://www.perekrestok.ru:8443/product/--2059346",
+        "http://perekrestok.ru:8080/product/--2059346",
+        "http://perekrestok.ru:443/product/--2059346",
+    ],
+)
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.hosts-and-ids")
+def test_extract_product_id_rejects_malformed_offhost_and_traversal(bad: str) -> None:
+    assert parser.extract_product_id(bad) is None
+
+
+# ---------------------------------------------------------- Search fixture parsing ----
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices")
+def test_parse_search_coffee_fixture_converts_kopecks_ratings_and_weights() -> None:
+    data = _load("search_coffee.json")
+    items, has_next = parser.parse_search_feed(data)
+    assert len(items) == 3
+    assert has_next is True
+
+    c0 = items[0]
+    assert c0.product_id == "4332739"
+    assert c0.title == "Кофе Verle Mix натуральный жареный молотый в фильтр-пакетах, 66г"
+    assert c0.price_rub == 299.99
+    assert c0.old_price_rub == 499.99
+    assert c0.card_price_rub is None
+    assert c0.unit == "шт"
+    assert c0.is_weighted is False
+    assert c0.weight_g == 66
+    assert c0.volume_ml is None
+    assert c0.rating == 4.88
+    assert c0.rating_count == 1360
+    assert c0.review_count == 153
+    assert c0.is_available is True
+    assert (
+        c0.url
+        == "https://www.perekrestok.ru/product/kofe-verle-mix-naturalnyj-zarenyj-molotyj-v-filtr-paketah-66g--4332739"
+    )
+    assert c0.image_url and c0.image_url.startswith("https://tsx.x5static.net/i/400x400-fit/")
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.weighted")
+def test_parse_search_bananas_fixture_preserves_weighted_kg_and_quantum_step() -> None:
+    data = _load("search_bananas.json")
+    items, has_next = parser.parse_search_feed(data)
+    assert len(items) == 2
+    assert has_next is False
+
+    b0 = items[0]
+    assert b0.product_id == "3757"
+    assert b0.title == "Бананы"
+    assert b0.price_rub == 159.99
+    assert b0.old_price_rub is None
+    assert b0.unit == "кг"
+    assert b0.is_weighted is True
+    assert b0.weight_g is None
+    assert b0.package_text == "цена за 1 кг (шаг 500 г)"
+    assert b0.rating == 4.92
+    assert b0.is_available is True
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.empty")
+def test_parse_search_empty_fixture_returns_empty_list() -> None:
+    data = _load("search_empty.json")
+    items, has_next = parser.parse_search_feed(data)
+    assert items == []
+    assert has_next is False
+
+
+# ---------------------------------------------------------- Card fixture parsing ----
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices")
+def test_parse_card_milk_fixture_extracts_brand_weight_volume_and_features() -> None:
+    data = _load("card_milk.json")
+    card, warnings = parser.parse_card_payload(data, requested_id="2059346", tier="cdp")
+    assert warnings == []
+    assert card.product_id == "2059346"
+    assert card.title == "Молоко Домик в деревне стерилизованное 3.2% , 950г"
+    assert card.brand == "Домик в деревне"
+    assert card.price_rub == 99.99
+    assert card.old_price_rub == 129.99
+    assert card.card_price_rub is None
+    assert card.unit == "шт"
+    assert card.is_weighted is False
+    assert card.weight_g == 950
+    assert card.volume_ml == 925
+    assert card.rating == 4.94
+    assert card.rating_count == 25831
+    assert card.review_count == 535
+    assert card.is_available is True
+    assert card.category == "Молоко"
+    assert card.features.get("Страна") == "Россия"
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.weighted")
+def test_parse_card_bananas_fixture_preserves_weighted_kg_honestly() -> None:
+    data = _load("card_bananas.json")
+    card, warnings = parser.parse_card_payload(data, requested_id="3757", tier="cdp")
+    assert warnings == []
+    assert card.product_id == "3757"
+    assert card.title == "Бананы"
+    assert card.price_rub == 159.99
+    assert card.unit == "кг"
+    assert card.is_weighted is True
+    assert card.weight_g is None
+    assert card.package_text == "цена за 1 кг (шаг 500 г)"
+    assert card.image_url and card.image_url.startswith("https://tsx.x5static.net/i/800x800-fit/")
+
+
+# ---------------------------------------------------------- Edge / Adversarial tests ----
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices")
+def test_oos_clears_all_prices_on_search_and_card() -> None:
+    feed = copy.deepcopy(_load("search_coffee.json"))
+    feed["content"]["items"][0]["balanceState"] = "none"
+    items, _ = parser.parse_search_feed(feed)
+    assert items[0].is_available is False
+    assert items[0].price_rub is None
+    assert items[0].old_price_rub is None
+    assert items[0].card_price_rub is None
+
+    card_data = copy.deepcopy(_load("card_milk.json"))
+    card_data["content"]["balanceState"] = "empty"
+    card, warnings = parser.parse_card_payload(card_data, requested_id="2059346", tier="cdp")
+    assert card.is_available is False
+    assert card.price_rub is None
+    assert card.old_price_rub is None
+    assert card.card_price_rub is None
+    assert warnings == []
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices")
+def test_conditional_discount_and_loyalty_never_overwrite_price_rub() -> None:
+    # Case 1: regular price + separate unitPriceWithConditionalDiscount
+    feed_cond = {
+        "content": {
+            "items": [
+                {
+                    "masterData": {"plu": "555001", "slug": "tea", "unit": 1, "unitName": "шт", "weight": 100},
+                    "title": "Чай с условием",
+                    "balanceState": "many",
+                    "priceTag": {
+                        "price": 19900,
+                        "grossPrice": None,
+                        "discountMinimumAmount": 2,
+                        "unitPriceWithConditionalDiscount": 14900,
+                        "discountCondition": "от 2 шт",
+                        "potentialPointsForOrangeCard": 500,
+                    },
+                },
+                {
+                    "masterData": {"plu": "555002", "slug": "club-only", "unit": 1, "unitName": "шт", "weight": 100},
+                    "title": "Кофе только по карте Х5 Клуб",
+                    "balanceState": "many",
+                    "priceTag": {
+                        "price": 24900,
+                        "grossPrice": None,
+                        "discountMinimumAmount": 0,
+                        "unitPriceWithConditionalDiscount": None,
+                        "discountCondition": "по карте Х5 Клуб",
+                    },
+                },
+                {
+                    "masterData": {
+                        "plu": "555003",
+                        "slug": "multibuy-with-gross",
+                        "unit": 1,
+                        "unitName": "шт",
+                        "weight": 100,
+                    },
+                    "title": "Сок от 2 шт с обычной ценой в grossPrice",
+                    "balanceState": "many",
+                    "priceTag": {
+                        "price": 9900,
+                        "grossPrice": 13900,
+                        "discountMinimumAmount": 2,
+                        "unitPriceWithConditionalDiscount": None,
+                        "discountCondition": "от 2 шт",
+                    },
+                },
+            ]
+        }
+    }
+    items, _ = parser.parse_search_feed(feed_cond)
+    assert items[0].price_rub == 199.0
+    assert items[0].card_price_rub == 149.0
+    assert items[0].promo_condition == "от 2 шт"
+
+    assert items[1].price_rub is None
+    assert items[1].card_price_rub == 249.0
+    assert items[1].promo_condition == "по карте Х5 Клуб"
+
+    assert items[2].price_rub == 139.0
+    assert items[2].old_price_rub is None
+    assert items[2].card_price_rub == 99.0
+    assert items[2].promo_condition == "от 2 шт"
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices")
+def test_adversarial_kopeck_overflow_bool_nan_and_non_string_fields_stay_safe() -> None:
+    malformed = {
+        "content": {
+            "items": [
+                {
+                    "masterData": {"plu": "888001", "slug": "x", "unit": 1, "unitName": ["шт"], "weight": True},
+                    "title": ["bad", "title"],
+                    "rating": True,
+                    "ratingCount": 10**400,
+                    "reviewCount": -5,
+                    "balanceState": "many",
+                    "medianPrice": 12000,
+                    "priceTag": {
+                        "price": 10**400,
+                        "grossPrice": True,
+                        "unitPriceWithConditionalDiscount": -100,
+                    },
+                    "image": {"cropUrlTemplate": "http://evil.com/%s.jpg"},
+                },
+                {
+                    "masterData": {"plu": "888002", "slug": "zero", "unit": 1, "unitName": "шт"},
+                    "title": "Нулевая цена",
+                    "balanceState": "many",
+                    "medianPrice": 15000,
+                    "priceTag": {"price": 0, "grossPrice": 0},
+                },
+            ]
+        }
+    }
+    items, _ = parser.parse_search_feed(malformed)
+    assert len(items) == 2
+    assert items[0].title == "bad"
+    assert "[" not in (items[0].title or "")
+    assert items[0].price_rub is None
+    assert items[0].old_price_rub is None
+    assert items[0].card_price_rub is None
+    assert items[0].rating is None
+    assert items[0].rating_count is None
+    assert items[0].review_count is None
+    assert items[0].weight_g is None
+    assert items[0].image_url is None
+    # medianPrice MUST NOT be promoted into price_rub when priceTag.price is 0!
+    assert items[1].price_rub is None
+    assert items[1].price_rub != 0
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices")
+def test_conditional_only_card_emits_info_note_and_keeps_price_rub_none() -> None:
+    club_card = copy.deepcopy(_load("card_milk.json"))
+    club_card["content"]["priceTag"] = {
+        "price": 19900,
+        "grossPrice": None,
+        "discountMinimumAmount": 0,
+        "unitPriceWithConditionalDiscount": None,
+        "discountCondition": "по карте Х5 Клуб",
+    }
+    card, warnings = parser.parse_card_payload(club_card, requested_id="2059346", tier="cdp")
+    assert card.price_rub is None
+    assert card.card_price_rub == 199.0
+    assert any(w.startswith("info:card_price_only:") for w in warnings)
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.drift-and-selfcheck")
+def test_parse_card_rejects_wrong_or_corrupted_upstream_plu() -> None:
+    wrong = copy.deepcopy(_load("card_milk.json"))
+    wrong["content"]["plu"] = "9999999"
+    wrong["content"]["masterData"]["plu"] = "9999999"
+    with pytest.raises(ValueError, match="PLU mismatch"):
+        parser.parse_card_payload(wrong, requested_id="2059346", tier="cdp")
+
+    corrupted = copy.deepcopy(_load("card_milk.json"))
+    corrupted["content"]["plu"] = {"nested": "2059346"}
+    with pytest.raises(ValueError, match="PLU mismatch"):
+        parser.parse_card_payload(corrupted, requested_id="2059346", tier="cdp")
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.walls")
+def test_is_not_found_payload_ignores_non_string_error_code_containers() -> None:
+    assert parser.is_not_found_payload({"error": {"code": ["NOT_FOUND"]}}) is False

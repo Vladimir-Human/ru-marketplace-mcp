@@ -1,0 +1,187 @@
+{
+  "plu": 4282139,
+  "name": "Сыр Natura Сливочный полутвёрдый 45% БЗМЖ",
+  "image_links": {
+    "small": [
+      "https://catalog-images.x5static.net/product/1571563-main/320x320.jpeg"
+    ],
+    "normal": [
+      "https://catalog-images.x5static.net/product/1571563-main/800x800.jpeg"
+    ]
+  },
+  "uom": "кг",
+  "step": "1.0",
+  "rating": null,
+  "promo": null,
+  "prices": [
+    {
+      "value": "89.90",
+      "placement_type": "promotional_primary"
+    },
+    {
+      "value": "144.90",
+      "placement_type": "regular_secondary"
+    }
+  ],
+  "labels": [
+    {
+      "label": "-38%",
+      "bg_color": "#FFD700",
+      "text_color": "#302E33"
+    }
+  ],
+  "cpd_labels": null,
+  "property_clarification": "Цена за 100 г",
+  "price_unit_label": "100 г",
+  "package_quantity": null,
+  "has_age_restriction": false,
+  "stock_limit": "4.00",
+  "median_price": null,
+  "initial_weight_step": "1.0",
+  "min_weight": "1.0",
+  "max_qty_per_order": null,
+  "promo_progressive_labels": null,
+  "prices_cpd": null,
+  "price_piece_unit": null,
+  "description": "Сыр отличает особенный нежный сливочный  вкус натурального молока и легкая кислинка. Сливочный сыр универсален: он одинаково хорош как на хлебе, так и на сырной тарелке, как в составе горячих блюд, так и в качестве закуски.",
+  "description_md": "Сыр отличает особенный нежный сливочный  вкус натурального молока и легкая кислинка. Сливочный сыр универсален: он одинаково хорош как на хлебе, так и на сырной тарелке, как в составе горячих блюд, так и в качестве закуски.",
+  "description_html": "<p>Сыр отличает особенный нежный сливочный  вкус натурального молока и легкая кислинка. Сливочный сыр универсален: он одинаково хорош как на хлебе, так и на сырной тарелке, как в составе горячих блюд, так и в качестве закуски.</p>",
+  "nutrients": [
+    {
+      "value": "25.0",
+      "text": "белки"
+    },
+    {
+      "value": "26.0",
+      "text": "жиры"
+    },
+    {
+      "value": "0.0",
+      "text": "углеводы"
+    },
+    {
+      "value": "340.0",
+      "text": "ккал"
+    }
+  ],
+  "attributes": [
+    {
+      "name": "Вес",
+      "value": "1.0",
+      "uom": "кг"
+    },
+    {
+      "name": "Срок хранения",
+      "value": "9 месяцев",
+      "uom": null
+    },
+    {
+      "name": "Условия хранения",
+      "value": "при температуре от 0°С до +6°Си относительной влажности воздуха от 80% до 85%",
+      "uom": null
+    },
+    {
+      "name": "Бренд",
+      "value": "Natura",
+      "uom": null
+    },
+    {
+      "name": "Страна производства",
+      "value": "Россия",
+      "uom": null
+    },
+    {
+      "name": "Белки",
+      "value": "25.0",
+      "uom": "г"
+    },
+    {
+      "name": "Жиры",
+      "value": "26.0",
+      "uom": "г"
+    },
+    {
+      "name": "Углеводы",
+      "value": "0.0",
+      "uom": "г"
+    },
+    {
+      "name": "Энергетическая ценность",
+      "value": "340.0",
+      "uom": "ккал"
+    },
+    {
+      "name": "Сорт сыра",
+      "value": "Сливочный",
+      "uom": null
+    }
+  ],
+  "ingredients": "Молоко обезжиренное пастеризованное, сливки пастеризованные, соль поваренная пищевая, закваска мезофильных молочнокислых микроорганизмов, молокосвертывающий ферментный препарат микробного происхождения.",
+  "ingredients_html": null,
+  "is_available": true,
+  "is_various_manufacturers": true,
+  "is_marketplace": false,
+  "marketplace_informer": null,
+  "badges": [],
+  "badge_groups": null,
+  "orange_loyalty_points": null,
+  "can_view_reviews": false,
+  "features": null,
+  "pharmacy": null,
+  "stickers": null,
+  "markdown": null,
+  "social_proof": null,
+  "navigation_section": [
+    {
+      "id": "251C51940",
+      "name": "Молочные продукты, яйца",
+      "type": "category_lvl1",
+      "image_link": "https://catalog-images.x5static.net/category/251C51940-icon-fivedelivery_e359d498d5194786e0d4d29da8e46e3b/345x345.png",
+      "bg_color": "#FFFFFF"
+    },
+    {
+      "id": "251C51985",
+      "name": "Сыр",
+      "type": "category_lvl2",
+      "image_link": "https://catalog-images.x5static.net/category/251C51985-icon-fivedelivery_dfcfcf11f0896234df7ec658e731f505/345x345.png",
+      "bg_color": "#FFFFFF"
+    },
+    {
+      "id": "251C51986",
+      "name": "Твёрдый, полутвёрдый",
+      "type": "category_lvl3",
+      "image_link": null,
+      "bg_color": "#FFFFFF"
+    }
+  ],
+  "is_quality_mark": false,
+  "x5_packet_banner": null,
+  "allergens": null,
+  "main_v2_photo": null,
+  "service_options": null,
+  "media": {
+    "image_links": {
+      "small": [
+        "https://catalog-images.x5static.net/product/1571563-main/320x320.jpeg"
+      ],
+      "normal": [
+        "https://catalog-images.x5static.net/product/1571563-main/800x800.jpeg"
+      ]
+    },
+    "vertical_image_links": {
+      "product_card": null
+    },
+    "video_links": null
+  },
+  "is_from_rec": false,
+  "certification": {
+    "cert_required": true,
+    "cert_notice_text": "Документы качества",
+    "cert_urls": [
+      "https://pub.fsa.gov.ru/rds/declaration/view/18890132",
+      "https://pub.fsa.gov.ru/rds/declaration/view/20362180",
+      "https://pub.fsa.gov.ru/rds/declaration/view/21162274"
+    ]
+  },
+  "review_summary": null
+}
