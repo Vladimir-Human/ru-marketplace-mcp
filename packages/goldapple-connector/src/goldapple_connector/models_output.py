@@ -28,7 +28,7 @@ class MetaOut(MetaOutBase):
 
 
 class GoldappleSpecOut(BaseModel):
-    name: str = Field(description="Product attribute name (e.g. 'тип продукта', 'объём').")
+    label: str = Field(description="Product attribute label (e.g. 'тип продукта', 'объём').")
     value: str = Field(description="Product attribute value.")
 
 
@@ -64,7 +64,7 @@ class GoldappleSearchItemOut(BaseModel):
         default=None, description="Default parent/main variant itemId when present."
     )
     brand: str | None = Field(default=None, description="Brand name (e.g. 'VIVIENNE SABO', 'DIOR').")
-    name: str | None = Field(default=None, description="Product line or shade name.")
+    product_line: str | None = Field(default=None, description="Product line or shade label.")
     product_type: str | None = Field(default=None, description="Product category/type descriptor.")
     title: str | None = Field(default=None, description="Composed human-readable display title (brand + name + type).")
     price_rub: float | None = Field(
@@ -125,7 +125,7 @@ class GoldappleCardResponse(BaseModel):
     item_id: str | None = Field(default=None, description="Verified Gold Apple numeric SKU itemId.")
     main_variant_item_id: str | None = Field(default=None, description="Main variant itemId for configurable products.")
     brand: str | None = Field(default=None, description="Brand name.")
-    name: str | None = Field(default=None, description="Product name.")
+    product_line: str | None = Field(default=None, description="Product line designation.")
     product_type: str | None = Field(default=None, description="Product type descriptor.")
     title: str | None = Field(default=None, description="Composed product title (brand + name + type).")
     price_rub: float | None = Field(

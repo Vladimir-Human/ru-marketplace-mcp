@@ -89,14 +89,18 @@ _MAX_SPECS = 60
 _MAX_DESCRIPTION_CHARS = 2_000
 
 
-def _has_control_or_ws(value: str) -> bool:
+def _has_control_or_invisible(value: str) -> bool:
     for ch in value:
         cp = ord(ch)
-        if cp < 0x20 or cp == 0x7F or ch.isspace() or cp in (0xAD, 0xFEFF):
+        if cp < 0x20 or cp == 0x7F or cp in (0xAD, 0xFEFF):
             return True
         if 0x200B <= cp <= 0x200F or 0x202A <= cp <= 0x202E or 0x2060 <= cp <= 0x206F or 0xFE00 <= cp <= 0xFE0F:
             return True
     return False
+
+
+def _has_control_or_ws(value: str) -> bool:
+    return _has_control_or_invisible(value) or any(ch.isspace() for ch in value)
 
 
 def _safe_id_str(raw: Any) -> str | None:
@@ -152,9 +156,9 @@ def _strict_host_port_ok(raw_url: str, hosts: tuple[str, ...]) -> urllib.parse.S
 # END_CONTRACT: extract_product_id
 def extract_product_id(raw: str) -> str | None:
     """Pull the numeric URL offer ID out of a vseinstrumenti.ru product URL or bare ID."""
-    if not isinstance(raw, str):
+    if not isinstance(raw, str) or _has_control_or_invisible(raw):
         return None
-    cleaned = raw.strip()
+    cleaned = raw.strip(" ")
     if not cleaned or _has_control_or_ws(cleaned) or ".." in cleaned or "%2e" in cleaned.lower():
         return None
     if _BARE_ID_RE.fullmatch(cleaned):
@@ -552,20 +556,27 @@ def is_card_not_found(payload: dict[str, Any]) -> bool:
 
 
 def parse_rating_text(raw: Any) -> float | None:
-    """Parse a 0..5 star rating string (``'4.7'``, ``'4.7 (526 отзывов)'``), refusing counts."""
+    """Parse a positive 0..5 star rating string (``'4.7'``, ``'4.7 (526 отзывов)'``); unrated/0 -> None."""
     if raw is None or isinstance(raw, bool):
         return None
+    val: float | None
     if isinstance(raw, str):
         text = raw.strip()
         if not text:
             return None
-        direct = R.coerce_rating(text)
-        if direct is not None:
-            return direct
-        if head := _RATING_HEAD_RE.match(text):
-            return R.coerce_rating(head.group(1))
-        return None
-    return R.coerce_rating(raw)
+        val = R.coerce_rating(text)
+        if val is None and (head := _RATING_HEAD_RE.match(text)):
+            val = R.coerce_rating(head.group(1))
+    else:
+        val = R.coerce_rating(raw)
+    return val if (val is not None and val > 0.0) else None
+
+
+def _normalize_rating_pair(rating: float | None, review_count: int | None) -> tuple[float | None, int | None]:
+    """Ensure unrated / zero-review items never report a synthetic rating."""
+    if rating is not None and (rating <= 0.0 or review_count == 0):
+        rating = None
+    return rating, review_count
 
 
 def parse_review_count(raw: Any) -> int | None:
@@ -642,6 +653,10 @@ def search_item_from_tile(tile: dict[str, Any]) -> VseinstrumentiSearchItemOut:
     avail = tile.get("is_available")
     is_available = avail if isinstance(avail, bool) else None
     avail_text = R.flatten_text(tile.get("availability_text")) or None
+    rating, review_count = _normalize_rating_pair(
+        parse_rating_text(tile.get("rating_text")),
+        parse_review_count(tile.get("review_count_text")),
+    )
     return VseinstrumentiSearchItemOut(
         product_id=pid or None,
         sku_code=parse_sku_code(tile.get("sku_code")),
@@ -649,8 +664,8 @@ def search_item_from_tile(tile: dict[str, Any]) -> VseinstrumentiSearchItemOut:
         price_rub=price,
         old_price_rub=old_price,
         discount_percent=discount,
-        rating=parse_rating_text(tile.get("rating_text")),
-        review_count=parse_review_count(tile.get("review_count_text")),
+        rating=rating,
+        review_count=review_count,
         is_available=is_available,
         availability_text=avail_text,
         url=norm_url,
@@ -665,10 +680,10 @@ def _normalize_specs(raw_specs: Any) -> list[VseinstrumentiSpecOut]:
     for entry in raw_specs[:_MAX_SPECS]:
         if not isinstance(entry, dict):
             continue
-        name = R.flatten_text(entry.get("name"))
+        label = R.flatten_text(entry.get("name"))
         value = R.flatten_text(entry.get("value"))
-        if name and value:
-            out.append(VseinstrumentiSpecOut(name=name, value=value))
+        if label and value:
+            out.append(VseinstrumentiSpecOut(label=label, value=value))
     return out
 
 
@@ -719,6 +734,10 @@ def card_from_payload(
 
     raw_desc = R.flatten_text(payload.get("description"))
     description = raw_desc[:_MAX_DESCRIPTION_CHARS] if raw_desc else None
+    rating, review_count = _normalize_rating_pair(
+        parse_rating_text(payload.get("rating_text")),
+        parse_review_count(payload.get("review_count_text")),
+    )
     result = VseinstrumentiCardResponse(
         product_id=extracted_pid,
         sku_code=parse_sku_code(payload.get("sku_code")),
@@ -728,8 +747,8 @@ def card_from_payload(
         price_rub=price,
         old_price_rub=old_price,
         discount_percent=discount,
-        rating=parse_rating_text(payload.get("rating_text")),
-        review_count=parse_review_count(payload.get("review_count_text")),
+        rating=rating,
+        review_count=review_count,
         is_available=is_available,
         availability_text=R.flatten_text(payload.get("availability_text")) or None,
         description=description,

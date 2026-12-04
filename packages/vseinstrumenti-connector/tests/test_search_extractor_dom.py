@@ -238,7 +238,12 @@ def test_tile_prices_clears_oos_and_refuses_zero() -> None:
         ("https://www..vseinstrumenti.ru/product/x-1712/", None),
         ("https://www.vseinstrumenti.ru/product/..%2f1712/", None),
         ("https://www.vseinstrumenti.ru/product/%2e%2e-1712/", None),
-        ("1712\n", "1712"),  # stripped whitespace around valid bare ID
+        ("1712\n", None),
+        ("1712\r\n", None),
+        ("\t1712", None),
+        ("https://www.vseinstrumenti.ru/product/x-1712/\n", None),
+        ("https://www.vseinstrumenti.ru/product/x-1712/\r", None),
+        (" 1712 ", "1712"),
         ("1712\x00", None),
         ("https://www.vseinstrumenti.ru/product/x-1712/\x07", None),
         ("https://www.vseinstrumenti.ru/product/x-1712/?a=\u200b1", None),
@@ -250,3 +255,26 @@ def test_tile_prices_clears_oos_and_refuses_zero() -> None:
 def test_extract_product_id_strict_host_port_and_shape(raw: str, expected: str | None) -> None:
     assert extract.extract_product_id(raw) == expected
     assert extract._safe_id_str(10**5000) is None
+
+
+@pytest.mark.req("R-VSEINSTRUMENTI-CONNECTOR", "R-VSEINSTRUMENTI-CONNECTOR.prices-and-oos")
+def test_unrated_and_zero_review_items_return_none_rating() -> None:
+    assert extract.parse_rating_text("0") is None
+    assert extract.parse_rating_text("0.0") is None
+    tile = {
+        "product_id": "1712",
+        "title": "Перфоратор Bosch",
+        "price_text": "10 000 ₽",
+        "is_available": True,
+        "rating_text": "0",
+        "review_count_text": "0",
+        "url": "/product/bosch-1712/",
+    }
+    item = extract.search_item_from_tile(tile)
+    assert item.rating is None
+    assert item.review_count == 0
+
+    tile_nonzero_zero_reviews = {**tile, "rating_text": "5.0", "review_count_text": "0"}
+    item2 = extract.search_item_from_tile(tile_nonzero_zero_reviews)
+    assert item2.rating is None
+    assert item2.review_count == 0

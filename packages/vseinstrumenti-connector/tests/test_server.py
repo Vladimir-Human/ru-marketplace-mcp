@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -494,10 +495,39 @@ async def test_mcp_surface_annotations_resources_wording_and_zero_pii() -> None:
         assert "old_price_rub" in schema_str
         assert MARKETPLACE_PRICE_WORDING in schema_str
 
-    # Zero PII field names across output models
-    forbidden = {"phone", "email", "address", "cookie", "token", "author", "reviewer", "user_id", "ip"}
-    for model_cls in (server.VseinstrumentiSearchItemOut, server.VseinstrumentiCardResponse):
-        assert forbidden.isdisjoint(set(model_cls.model_fields))
+    # Zero PII field names across output models AND exact test_no_personal_data SENSITIVE walk
+    sensitive_re = re.compile(
+        r"user|author|name|phone|e_?mail|contact|reviewer|owner|^(?:seller|vendor|merchant|shop|agent|publisher)$|(?:^|_)inn$",
+        re.IGNORECASE,
+    )
+
+    def _walk_schema_fields(schema: Any, model: str = "$output") -> list[str]:
+        found: list[str] = []
+        if isinstance(schema, dict):
+            for prop in schema.get("properties", {}):
+                found.append(f"{model}.{prop}")
+            for k, v in schema.items():
+                if k in {"$defs", "definitions"}:
+                    for def_name, body in v.items():
+                        found.extend(_walk_schema_fields(body, def_name))
+                elif k == "properties":
+                    for prop, body in v.items():
+                        found.extend(_walk_schema_fields(body, f"{model}.{prop}"))
+                else:
+                    found.extend(_walk_schema_fields(v, model))
+        elif isinstance(schema, list):
+            for v in schema:
+                found.extend(_walk_schema_fields(v, model))
+        return found
+
+    for local_tool in registered_tools(server.mcp):
+        for schema in (Tool.from_function(local_tool.fn).output_schema, local_tool.output_schema):
+            hits = [
+                path
+                for path in _walk_schema_fields(schema, local_tool.name)
+                if sensitive_re.search(path.rsplit(".", 1)[-1])
+            ]
+            assert hits == [], f"Unallowlisted SENSITIVE schema fields: {hits}"
 
     # Byte-identical SKILL.md pair and shared error reference resource
     skill_main = (REPO_ROOT / "skills/vseinstrumenti-connector/SKILL.md").read_bytes()

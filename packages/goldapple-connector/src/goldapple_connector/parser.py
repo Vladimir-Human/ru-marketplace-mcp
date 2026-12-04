@@ -99,14 +99,18 @@ _MAX_VARIANTS = 50
 
 
 # START_BLOCK_HOSTS_AND_IDS
-def _has_control_or_ws(value: str) -> bool:
+def _has_control_or_invisible(value: str) -> bool:
     for ch in value:
         cp = ord(ch)
-        if cp < 0x20 or cp == 0x7F or ch.isspace() or cp in (0xAD, 0xFEFF):
+        if cp < 0x20 or cp == 0x7F or cp in (0xAD, 0xFEFF):
             return True
         if 0x200B <= cp <= 0x200F or 0x202A <= cp <= 0x202E or 0x2060 <= cp <= 0x206F or 0xFE00 <= cp <= 0xFE0F:
             return True
     return False
+
+
+def _has_control_or_ws(value: str) -> bool:
+    return _has_control_or_invisible(value) or any(ch.isspace() for ch in value)
 
 
 def _safe_id_str(raw: Any) -> str | None:
@@ -161,9 +165,9 @@ def _strict_host_port_ok(raw_url: str, hosts: tuple[str, ...]) -> urllib.parse.S
 # END_CONTRACT: extract_item_id
 def extract_item_id(raw: str) -> str | None:
     """Validate bare numeric Gold Apple itemId or host/port-checked goldapple.ru product URL."""
-    if not isinstance(raw, str):
+    if not isinstance(raw, str) or _has_control_or_invisible(raw):
         return None
-    cleaned = raw.strip()
+    cleaned = raw.strip(" ")
     if not cleaned or _has_control_or_ws(cleaned) or ".." in cleaned or "%2e" in cleaned.lower():
         return None
     if _BARE_ID_RE.fullmatch(cleaned):
@@ -367,7 +371,11 @@ def _extract_volume_or_shade(attrs: Any) -> str | None:
         return None
     parts: list[str] = []
     colors = attrs.get("colors")
-    if isinstance(colors, str) and colors.strip():
+    if isinstance(colors, Mapping):
+        color_name = R.flatten_text(colors.get("name"))
+        if color_name:
+            parts.append(color_name)
+    elif isinstance(colors, str) and colors.strip():
         parts.append(colors.strip())
     units = attrs.get("units")
     if isinstance(units, Mapping):
@@ -399,6 +407,8 @@ def _extract_reviews(raw_reviews: Any) -> tuple[float | None, int | None]:
     count = R.coerce_int(raw_reviews.get("reviewsCount"))
     if count is not None and count < 0:
         count = None
+    if rating is not None and (rating <= 0.0 or count == 0):
+        rating = None
     return rating, count
 
 
@@ -453,7 +463,7 @@ def parse_search_item(raw: Mapping[str, Any]) -> GoldappleSearchItemOut:
         item_id=item_id,
         main_variant_item_id=main_var or None,
         brand=brand,
-        name=name,
+        product_line=name,
         product_type=product_type,
         title=title,
         price_rub=price_rub,
@@ -532,9 +542,68 @@ def _parse_description_and_specs(raw_desc_list: Any) -> tuple[str | None, list[G
                 k = R.flatten_text(attr.get("key"))
                 v = R.flatten_text(attr.get("value"))
                 if k and v:
-                    specs.append(GoldappleSpecOut(name=k, value=v))
+                    specs.append(GoldappleSpecOut(label=k, value=v))
     desc = "\n\n".join(desc_parts)[:_MAX_DESCRIPTION_CHARS] if desc_parts else None
     return desc, specs
+
+
+def _select_card_variant(
+    raw_variants: list[Any],
+    *,
+    requested_id: str,
+    top_id: str,
+    top_attrs: Any,
+) -> tuple[Mapping[str, Any], list[GoldappleVariantOut]]:
+    """Scan all variants to verify ``requested_id`` strictly and cap serialized variants to ``_MAX_VARIANTS``."""
+    matched_variant: Mapping[str, Any] | None = None
+    matched_variant_out: GoldappleVariantOut | None = None
+    any_variant_has_id = False
+    variants_out: list[GoldappleVariantOut] = []
+    for var in raw_variants:
+        if not isinstance(var, Mapping):
+            continue
+        vid = _safe_id_str(var.get("itemId")) or ""
+        if not vid:
+            continue
+        any_variant_has_id = True
+        is_match = vid == requested_id
+        if not is_match and len(variants_out) >= _MAX_VARIANTS:
+            continue
+        v_stock = var.get("inStock") if isinstance(var.get("inStock"), bool) else None
+        v_price, v_old, v_card, v_disc = resolve_prices(var.get("price"), in_stock=v_stock)
+        v_out = GoldappleVariantOut(
+            item_id=vid,
+            shade_or_volume=_format_variant_attr(var.get("attributesValue"), top_attrs),
+            price_rub=v_price,
+            old_price_rub=v_old,
+            card_price_rub=v_card,
+            discount_percent=v_disc,
+            in_stock=v_stock,
+            url=page_link(var.get("url"), SITE_BASE, PAGE_HOSTS) or None,
+        )
+        if len(variants_out) < _MAX_VARIANTS:
+            variants_out.append(v_out)
+        if is_match:
+            matched_variant = var
+            matched_variant_out = v_out
+
+    if matched_variant_out is not None and not any(v.item_id == requested_id for v in variants_out):
+        if len(variants_out) >= _MAX_VARIANTS:
+            variants_out[-1] = matched_variant_out
+        else:
+            variants_out.append(matched_variant_out)
+
+    if any_variant_has_id:
+        if matched_variant is None:
+            raise ValueError(
+                f"card item_id mismatch: requested {requested_id!r} not found in variants (top itemId={top_id!r})"
+            )
+        return matched_variant, variants_out
+    if top_id != requested_id:
+        raise ValueError(f"card item_id mismatch: requested {requested_id!r}, got {top_id!r}")
+    if not isinstance(raw_variants[0], Mapping):
+        raise ValueError("goldapple card variant entry is malformed")
+    return raw_variants[0], variants_out
 
 
 # START_CONTRACT: parse_card_payload
@@ -559,43 +628,10 @@ def parse_card_payload(
     if not isinstance(raw_variants, list) or not raw_variants:
         raise ValueError("goldapple card payload missing non-empty 'data.variants' list")
 
-    matched_variant: Mapping[str, Any] | None = None
-    variants_out: list[GoldappleVariantOut] = []
     top_attrs = data.get("attributes")
-    for var in raw_variants[:_MAX_VARIANTS]:
-        if not isinstance(var, Mapping):
-            continue
-        vid = _safe_id_str(var.get("itemId")) or ""
-        if not vid:
-            continue
-        v_stock = var.get("inStock") if isinstance(var.get("inStock"), bool) else None
-        v_price, v_old, v_card, v_disc = resolve_prices(var.get("price"), in_stock=v_stock)
-        v_url = page_link(var.get("url"), SITE_BASE, PAGE_HOSTS) or None
-        v_label = _format_variant_attr(var.get("attributesValue"), top_attrs)
-        variants_out.append(
-            GoldappleVariantOut(
-                item_id=vid,
-                shade_or_volume=v_label,
-                price_rub=v_price,
-                old_price_rub=v_old,
-                card_price_rub=v_card,
-                discount_percent=v_disc,
-                in_stock=v_stock,
-                url=v_url,
-            )
-        )
-        if vid == requested_id:
-            matched_variant = var
-
-    # Strict identity check: requested_id MUST match top-level itemId or an explicit variant itemId.
-    if matched_variant is None and top_id != requested_id:
-        raise ValueError(f"card item_id mismatch: requested {requested_id!r}, got {top_id!r}")
-    selected_var = matched_variant if matched_variant is not None else raw_variants[0]
-    if not isinstance(selected_var, Mapping):
-        raise ValueError("goldapple card variant entry is malformed")
-    sel_id = _safe_id_str(selected_var.get("itemId")) or top_id
-    if sel_id != requested_id and top_id != requested_id:
-        raise ValueError(f"card item_id mismatch: requested {requested_id!r}, got {sel_id!r}")
+    selected_var, variants_out = _select_card_variant(
+        raw_variants, requested_id=requested_id, top_id=top_id, top_attrs=top_attrs
+    )
 
     brand = R.flatten_text(data.get("brand")) or None
     name = R.flatten_text(data.get("name")) or None
@@ -635,7 +671,7 @@ def parse_card_payload(
         item_id=requested_id,
         main_variant_item_id=main_var or None,
         brand=brand,
-        name=name,
+        product_line=name,
         product_type=product_type,
         title=title,
         price_rub=price_rub,

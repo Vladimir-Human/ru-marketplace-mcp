@@ -42,7 +42,8 @@ def test_search_vivienne_fixture_parses_exact_ground_truth() -> None:
     first = items[0]
     assert first.item_id == "3216800006"
     assert first.brand == "VIVIENNE SABO"
-    assert first.name == "Cabaret premiere"
+    assert first.product_line == "Cabaret premiere"
+    assert first.volume_or_shade == "05, Коричневый, 9 мл"
     assert first.price_rub == 339.0
     assert first.old_price_rub == 629.0
     assert first.card_price_rub is None
@@ -90,6 +91,7 @@ def test_card_sale_fixture_parses_shades_and_public_sale() -> None:
     assert warnings == []
     assert card.item_id == "3216800006"
     assert card.brand == "VIVIENNE SABO"
+    assert card.product_line == "Cabaret premiere"
     assert card.price_rub == 339.0
     assert card.old_price_rub == 629.0
     assert card.card_price_rub is None
@@ -190,6 +192,12 @@ def test_resolve_prices_separates_autocomplete_loyalty_oos_and_non_rub() -> None
         ("https://goldapple.ru/3216800006-..%2fbad", None),
         ("https://goldapple.ru/3216800006-%2e%2e", None),
         ("3216800006\x00", None),
+        ("3216800006\n", None),
+        ("3216800006\r\n", None),
+        ("\t3216800006", None),
+        ("https://goldapple.ru/3216800006-cabaret\n", None),
+        ("https://goldapple.ru/3216800006-cabaret\r", None),
+        (" 3216800006 ", "3216800006"),
         ("https://goldapple.ru/3216800006-cabaret?a=\u200b1", None),
         ("https://goldapple.ru/3216800006-cabaret?a=\ufeff1", None),
         ("//goldapple.ru/3216800006-cabaret", None),
@@ -214,6 +222,63 @@ def test_parse_card_payload_rejects_mismatched_item_id() -> None:
     env = copy.deepcopy(_load("card_sale.json"))
     with pytest.raises(ValueError, match="item_id mismatch"):
         parser.parse_card_payload(env, requested_id="9999999999", tier="cdp")
+
+
+@pytest.mark.req("R-GOLDAPPLE-CONNECTOR", "R-GOLDAPPLE-CONNECTOR.hosts-and-ids")
+def test_parse_card_payload_matches_variant_past_50_and_rejects_top_id_variant_mismatch() -> None:
+    # Repro A: requested shade is at index 55 (> _MAX_VARIANTS=50)
+    many_variants = [
+        {
+            "itemId": str(1000000 + i),
+            "inStock": True,
+            "price": {"regular": {"currency": "RUB", "amount": 1000 + i, "denominator": 1}},
+            "url": f"/{1000000 + i}-shade-{i}",
+            "attributesValue": {"colors": f"Shade {i}"},
+        }
+        for i in range(60)
+    ]
+    env_many = {
+        "data": {
+            "itemId": "1000000",
+            "brand": "BRAND",
+            "name": "Lipstick",
+            "productType": "Помада",
+            "variants": many_variants,
+        }
+    }
+    card, warnings = parser.parse_card_payload(env_many, requested_id="1000055", tier="cdp")
+    assert warnings == []
+    assert card.item_id == "1000055"
+    assert card.price_rub == 1055.0
+    assert card.volume_or_shade == "Shade 55"
+    assert len(card.variants) == 50
+    assert any(v.item_id == "1000055" for v in card.variants)
+
+    # Repro B: top itemId matches requested_id, but variants[] carry only a DIFFERENT itemId
+    env_mismatched_var = {
+        "data": {
+            "itemId": "1000000",
+            "brand": "BRAND",
+            "name": "Lipstick",
+            "variants": [
+                {
+                    "itemId": "2000001",
+                    "inStock": True,
+                    "price": {"regular": {"currency": "RUB", "amount": 999, "denominator": 1}},
+                }
+            ],
+        }
+    }
+    with pytest.raises(ValueError, match="item_id mismatch"):
+        parser.parse_card_payload(env_mismatched_var, requested_id="1000000", tier="cdp")
+
+
+@pytest.mark.req("R-GOLDAPPLE-CONNECTOR", "R-GOLDAPPLE-CONNECTOR.prices-and-loyalty")
+def test_unrated_and_zero_review_items_return_none_rating() -> None:
+    assert parser._extract_reviews({"rating": 0, "reviewsCount": 0}) == (None, 0)
+    assert parser._extract_reviews({"rating": 5, "reviewsCount": 0}) == (None, 0)
+    assert parser._extract_reviews({"rating": 0, "reviewsCount": 10}) == (None, 10)
+    assert parser._extract_reviews({"rating": 4.7, "reviewsCount": 12}) == (4.7, 12)
 
 
 # ------------------------------------------------------------ UTF-8 byte cap in _INPAGE_FETCH_JS ----

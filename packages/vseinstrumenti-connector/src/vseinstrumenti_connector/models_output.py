@@ -27,7 +27,7 @@ class MetaOut(MetaOutBase):
 
 
 class VseinstrumentiSpecOut(BaseModel):
-    name: str = Field(description="Specification attribute name.")
+    label: str = Field(description="Specification attribute label.")
     value: str = Field(description="Specification attribute value.")
 
 
