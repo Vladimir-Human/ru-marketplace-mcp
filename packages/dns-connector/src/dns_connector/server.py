@@ -248,12 +248,13 @@ _SEARCH_EXTRACT_TEMPLATE = """
             || nameEl.getAttribute('title')
             || null;
 
-        // Current price: the price node minus the strikethrough child and minus
-        // the instalment sub-line. `.product-buy__sub` is the "от N ₽/ мес." decoy.
-        const priceEl = tile.querySelector('.product-buy__price')
-            || tile.querySelector('[class*="product-buy__price"]');
-        const priceText = cleanTextWithout(priceEl, ['.product-buy__prev', '.product-buy__sub', '.product-buy__hint']);
-        const oldPriceText = cleanText(tile.querySelector('.product-buy__prev'));
+        // Current price: skip adjacent card/split siblings and drop the
+        // strikethrough child plus the "от N ₽/ мес." instalment sub-line.
+        const priceDrop = ['.product-buy__prev', '.product-buy__sub', '.product-buy__hint'];
+        const priceEl = selectRegularPriceEl(tile, '.product-buy__price', priceDrop)
+            || selectRegularPriceEl(tile, '[class*="product-buy__price"]', priceDrop);
+        const priceText = cleanPriceText(priceEl, priceDrop);
+        const oldPriceText = cleanPriceText(selectRegularPriceEl(tile, '.product-buy__prev'));
         const availText = cleanText(tile.querySelector('.available')) || cleanText(tile.querySelector('[class*="available"]'));
 
         out.push({
@@ -302,10 +303,32 @@ _CARD_EXTRACT_TEMPLATE = """
         }
         return null;
     };
-    const priceEl = pickScoped('.product-buy__price')
-        || pickScoped('[class*="product-buy__price"]');
-    const priceText = cleanTextWithout(priceEl, ['.product-buy__prev', '.product-buy__sub', '.product-buy__hint']);
-    const oldPriceText = cleanText(pickScoped('.product-buy__prev'));
+    const pickScopedPrice = (sel, dropSelectors) => {
+        let fallback = null;
+        for (const el of scope.querySelectorAll(sel)) {
+            if (!top) {
+                let inRail = false;
+                for (let n = el; n; n = n.parentElement) {
+                    if (n.matches && n.matches(railSel)) { inRail = true; break; }
+                }
+                if (inRail) continue;
+            }
+            if (isNonRegularPriceKind(el, scope)) continue;
+            const text = cleanPriceText(el, dropSelectors);
+            if (!text) continue;
+            if (isNonRegularPriceText(text)) {
+                if (!fallback) fallback = el;
+                continue;
+            }
+            return el;
+        }
+        return fallback;
+    };
+    const priceDrop = ['.product-buy__prev', '.product-buy__sub', '.product-buy__hint'];
+    const priceEl = pickScopedPrice('.product-buy__price', priceDrop)
+        || pickScopedPrice('[class*="product-buy__price"]', priceDrop);
+    const priceText = cleanPriceText(priceEl, priceDrop);
+    const oldPriceText = cleanPriceText(pickScopedPrice('.product-buy__prev'));
 
     const availEl = pickScoped('.order-avail-wrap .available')
         || pickScoped('.available');

@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import re
 import time
 import urllib.parse
@@ -262,9 +263,15 @@ def prices_in(text: str) -> list[float]:
             continue
         amount = re.sub(_SP, "", match.group(1)).replace(",", ".")
         value = float(amount)
-        if value > 0:
+        if math.isfinite(value) and value > 0:
             out.append(value)
     return out
+
+
+def _valid_rating(raw: str) -> float | None:
+    """Parse a WB star rating in [0.0, 5.0]; reject out-of-range or non-finite values."""
+    value = float(raw.replace(",", "."))
+    return value if math.isfinite(value) and 0.0 <= value <= 5.0 else None
 
 
 def _dedupe(values: list[float]) -> list[float]:
@@ -384,7 +391,9 @@ def parse_rating(lines: list[str]) -> tuple[float | None, int | None]:
             return None, 0
         match = _RATING_INLINE_RE.match(line) or _RATING_INLINE_DEC_RE.match(line)
         if match:
-            return float(match.group(1).replace(",", ".")), int(re.sub(r"\D", "", match.group(2)))
+            rating = _valid_rating(match.group(1))
+            if rating is not None:
+                return rating, int(re.sub(r"\D", "", match.group(2)))
         only = _RATING_ONLY_RE.match(line)
         if not only:
             continue
@@ -394,7 +403,9 @@ def parse_rating(lines: list[str]) -> tuple[float | None, int | None]:
         if j < len(lines):
             count = _COUNT_ONLY_RE.match(lines[j])
             if count:
-                return float(only.group(1).replace(",", ".")), int(re.sub(r"\D", "", count.group(1)))
+                rating = _valid_rating(only.group(1))
+                if rating is not None:
+                    return rating, int(re.sub(r"\D", "", count.group(1)))
     return None, None
 
 
@@ -514,7 +525,7 @@ def _store_from_buy_block(tail: list[str], delivery_index: int | None) -> tuple[
         return "", None
     rating = None
     if delivery_index + 2 < len(tail) and _STORE_RATING_ONLY_RE.match(tail[delivery_index + 2]):
-        rating = float(tail[delivery_index + 2].replace(",", "."))
+        rating = _valid_rating(tail[delivery_index + 2])
     return name, rating
 
 
@@ -523,7 +534,9 @@ def _store_from_seller_texts(texts: list[str]) -> tuple[str, float | None]:
     for text in texts:
         match = _STORE_WITH_RATING_RE.match(text.strip())
         if match and not _NOT_A_STORE.match(match.group(1)):
-            return match.group(1).strip(), float(match.group(2).replace(",", "."))
+            rating = _valid_rating(match.group(2))
+            if rating is not None:
+                return match.group(1).strip(), rating
     for text in texts:
         if text.strip() and not _NOT_A_STORE.match(text.strip()) and "₽" not in text:
             return text.strip(), None

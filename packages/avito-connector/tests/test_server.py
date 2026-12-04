@@ -974,3 +974,12 @@ async def test_search_and_card_nullify_non_unit_postfix_and_disabled_prices(monk
     _patch_item_page(monkeypatch, (200, rental_card_html, "cdp"))
     card_res = await server.avito_card("4612345678")
     assert card_res.price_rub is None
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_parse_search_items_rejects_boolean_total():
+    from avito_connector import parse as avito_parse
+
+    assert avito_parse._parse_search_items({"items": [], "totalCount": True}) == ([], None)
+    assert avito_parse._parse_search_items({"items": [], "totalCount": False}) == ([], None)
+    assert avito_parse._parse_search_items({"items": [], "totalCount": 0}) == ([], 0)

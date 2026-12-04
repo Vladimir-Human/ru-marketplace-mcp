@@ -30,24 +30,15 @@ TEXT_NODES = (
     r'data-type=["\']PartWrap-Text["\'][^>]*\btitle=["\'][^"\']*["\'][^>]*color:\s*rgb\(24,\s*24,\s*27\)',
     r"^<h1(?:\s|>)",
 )
-# Reviewer red cases; one first-seed regression per fixture/family.
+# Former G-CAPTURE-MUTATION-ADJACENT-PRICE red case; now passes alongside full seeded coverage.
 VIOLATIONS = (("search_grid.html", "m5", 0),)
-# A failing fixture/family is represented by its minimal red case, not seed-by-seed xfails.
-VIOLATION_FAMILIES = {(name, mutation) for name, mutation, _seed in VIOLATIONS}
 
 
 @pytest.mark.req(
     "R-CAPTURE-MUTATION.conditional-price", "R-CAPTURE-MUTATION.seller-text", "R-CAPTURE-MUTATION.split-payment"
 )
-@pytest.mark.parametrize(
-    "name,mutation",
-    [
-        (name, mutation)
-        for name in capture.CASES
-        for mutation in ("m5", "m6a", "m6e")
-        if (name, mutation) not in VIOLATION_FAMILIES
-    ],
-)
+@pytest.mark.parametrize("name", capture.CASES)
+@pytest.mark.parametrize("mutation", ("m5", "m6a", "m6e"))
 def test_capture_m5_m6_task_facts(name: str, mutation: str, tmp_path: Path) -> None:
     run_preserving_mutations(
         (capture.FIXTURES / name).read_text(encoding="utf-8"),
@@ -70,11 +61,6 @@ def test_capture_m5_m6_task_facts(name: str, mutation: str, tmp_path: Path) -> N
 
 @pytest.mark.req("R-CAPTURE-MUTATION.conditional-price", "R-CAPTURE-MUTATION.split-payment")
 @pytest.mark.parametrize("name,mutation,seed", VIOLATIONS)
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Reviewed adjacent conditional/split display changes the regular price (known gap G-CAPTURE-MUTATION-ADJACENT-PRICE)",
-)
 def test_adjacent_price_minimal_violation(name: str, mutation: str, seed: int, tmp_path: Path) -> None:
     raw = (capture.FIXTURES / name).read_text(encoding="utf-8")
     changed = preserving_case(raw, mutation, seed, kind="html", price_nodes=capture.PRICE_NODES)

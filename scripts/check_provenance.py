@@ -101,17 +101,27 @@ def _relative(path: pathlib.Path) -> str:
 
 def sidecars() -> list[pathlib.Path]:
     """Every provenance sidecar in the repository, in a stable order."""
-    return sorted(ROOT.glob(f"packages/*/tests/fixtures/*{SIDECAR_SUFFIX}"))
+    found = []
+    for fixtures_dir in sorted(ROOT.glob("packages/*/tests/fixtures")):
+        if not fixtures_dir.is_dir():
+            continue
+        for path in sorted(fixtures_dir.rglob("*")):
+            if path.is_file() and path.name.lower().endswith(SIDECAR_SUFFIX):
+                found.append(path)
+    return found
 
 
 def fixture_files() -> list[pathlib.Path]:
     """Every fixture file a sidecar could describe, in a stable order."""
     found = []
-    for path in sorted(ROOT.glob("packages/*/tests/fixtures/*")):
-        if not path.is_file() or path.name.endswith(SIDECAR_SUFFIX):
+    for fixtures_dir in sorted(ROOT.glob("packages/*/tests/fixtures")):
+        if not fixtures_dir.is_dir():
             continue
-        if path.suffix in FIXTURE_SUFFIXES:
-            found.append(path)
+        for path in sorted(fixtures_dir.rglob("*")):
+            if not path.is_file() or path.name.lower().endswith(SIDECAR_SUFFIX):
+                continue
+            if path.suffix.lower() in FIXTURE_SUFFIXES:
+                found.append(path)
     return found
 
 
@@ -123,12 +133,16 @@ def _sidecar_for(fixture: pathlib.Path) -> pathlib.Path:
 def _paired_fixtures(prov: pathlib.Path) -> list[pathlib.Path]:
     """The fixtures a sidecar could describe: its own stem with a fixture suffix."""
     stem = prov.name[: -len(SIDECAR_SUFFIX)]
-    paired = []
-    for suffix in FIXTURE_SUFFIXES:
-        candidate = prov.with_name(stem + suffix)
-        if candidate.exists():
-            paired.append(candidate)
-    return paired
+    if not prov.parent.is_dir():
+        return []
+    return sorted(
+        child
+        for child in prov.parent.iterdir()
+        if child.is_file()
+        and not child.name.lower().endswith(SIDECAR_SUFFIX)
+        and child.stem == stem
+        and child.suffix.lower() in FIXTURE_SUFFIXES
+    )
 
 
 def _is_sha256(value: str) -> bool:
@@ -245,12 +259,27 @@ def _pin_problems() -> list[str]:
     return problems
 
 
+def _dangling_allowlist_problems() -> list[str]:
+    """Every KNOWN_EXCEPTIONS or KNOWN_STALE entry whose target is absent from covered fixture trees."""
+    seen_sidecars = {_relative(path) for path in sidecars()}
+    seen_all = seen_sidecars | {_relative(path) for path in fixture_files()}
+    problems = []
+    for rel in sorted(KNOWN_EXCEPTIONS):
+        if rel not in seen_all:
+            problems.append(f"{rel}: the KNOWN_EXCEPTIONS entry points to no covered fixture or sidecar - delete it")
+    for rel in sorted(KNOWN_STALE):
+        if rel not in seen_sidecars:
+            problems.append(f"{rel}: the KNOWN_STALE entry points to no covered sidecar - delete it")
+    return problems
+
+
 def check() -> list[str]:
     """Every problem the gate found, one human-readable line each."""
     problems: list[str] = []
     problems.extend(_sidecar_problems())
     problems.extend(_fixture_problems())
     problems.extend(_pin_problems())
+    problems.extend(_dangling_allowlist_problems())
     problems.extend(_personal_data_problems())
     problems.extend(_private_material_problems())
     return problems

@@ -57,10 +57,11 @@ freshly navigated one, and is unavailable in DOM test harnesses.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _decoy_regex_literal: Generate escaped JavaScript markers for non-price numbers.
+# _conditional_price_regex_literal: Generate escaped JavaScript markers for conditional prices.
 # _price_glyph_literal: Generate the shared currency-glyph regex.
 # _glyph_remainder_literal: Recognize currency-only sibling remainders.
-# JS_HELPERS: Expose text cleaning, single-product tile and price-string helpers.
-# prices_from_tile: Select current/old prices without promoting weak candidates.
+# JS_HELPERS: Expose text cleaning, single-product tile and regular-price helpers.
+# prices_from_tile: Select current/old prices without promoting weak or conditional candidates.
 # title_from_tile: Flatten the extracted title or return None.
 # END_MODULE_MAP
 
@@ -69,14 +70,17 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from mcp_core.resilience import DECOY_MARKERS, coerce_price, flatten_text
+from mcp_core.resilience import (
+    CONDITIONAL_PRICE_MARKERS,
+    DECOY_MARKERS,
+    coerce_price,
+    flatten_text,
+    is_conditional_price_text,
+)
 
-# DECOY_MARKERS — the text markers for a node that holds a number which is NOT
-# the price (instalments, loyalty bonuses, discount badges, delivery-point
-# counts, ratings, sales counts) — lives in mcp_core.resilience, because
-# coerce_price's display-string guard shares it. The JavaScript regex below is
-# generated from that one list; writing the words twice is how the two quietly
-# stop agreeing. Adding a marker means adding it in resilience.py.
+# DECOY_MARKERS and CONDITIONAL_PRICE_MARKERS live in mcp_core.resilience,
+# where Python guards share them. The JavaScript regexes below are generated
+# from those two single lists so Python and JS cannot silently disagree.
 
 
 def _decoy_regex_literal() -> str:
@@ -86,6 +90,12 @@ def _decoy_regex_literal() -> str:
     the pattern's meaning.
     """
     escaped = "|".join(re.escape(marker) for marker in DECOY_MARKERS)
+    return f"/{escaped}/i"
+
+
+def _conditional_price_regex_literal() -> str:
+    """The CONDITIONAL_PRICE_MARKERS as a JavaScript regex literal."""
+    escaped = "|".join(re.escape(marker) for marker in CONDITIONAL_PRICE_MARKERS)
     return f"/{escaped}/i"
 
 
@@ -125,20 +135,22 @@ def _glyph_remainder_literal() -> str:
 JS_HELPERS = (
     """
     const DECOY_RE = __DECOY_RE__;
+    const CONDITIONAL_PRICE_RE = __CONDITIONAL_PRICE_RE__;
     const HAS_GLYPH = __HAS_GLYPH__;
     const GLYPHS_REMAINDER = /__GLYPHS_REMAINDER__/i;
 """.replace("__DECOY_RE__", _decoy_regex_literal())
+    .replace("__CONDITIONAL_PRICE_RE__", _conditional_price_regex_literal())
     .replace("__HAS_GLYPH__", _price_glyph_literal())
     .replace("__GLYPHS_REMAINDER__", _glyph_remainder_literal())
     + r"""
+
+    const NON_FEE_RE = /беспошлин\S*|без\s+(?:пошлин|таможенн)\S*|бесплатн\S*\s+доставк\S*(?!.*\d)|доставк\S*\s+бесплатн\S*(?!.*\d)/gi;
 
     const cleanText = (el) => {
         if (!el) return null;
         const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
         return t || null;
     };
-
-
 
     const cleanTextWithout = (el, dropSelectors) => {
         if (!el) return null;
@@ -148,6 +160,71 @@ JS_HELPERS = (
         }
         const t = (copy.textContent || '').replace(/\s+/g, ' ').trim();
         return t || null;
+    };
+
+    // Walk ancestors up to stopAt (no closest()) for a non-regular data-price-kind.
+    const isNonRegularPriceKind = (el, stopAt) => {
+        for (let cur = el; cur; cur = cur.parentElement) {
+            const kind = (cur.getAttribute && cur.getAttribute('data-price-kind') || '').trim().toLowerCase();
+            if (kind && kind !== 'regular') return true;
+            if (cur === stopAt) break;
+        }
+        return false;
+    };
+
+    const isNonRegularPriceText = (text) => {
+        if (!text) return false;
+        const norm = text.replace(/\s+/g, ' ').trim();
+        if (!norm) return false;
+        return DECOY_RE.test(norm.replace(NON_FEE_RE, ' ')) || CONDITIONAL_PRICE_RE.test(norm);
+    };
+
+    const cleanPriceText = (el, dropSelectors) => {
+        if (!el || isNonRegularPriceKind(el, null)) return null;
+        const copy = el.cloneNode(true);
+        for (const sel of (dropSelectors || [])) {
+            for (const node of copy.querySelectorAll(sel)) node.remove();
+        }
+        for (const node of Array.from(copy.querySelectorAll('[data-price-kind]'))) {
+            if (isNonRegularPriceKind(node, copy)) node.remove();
+        }
+        for (const node of Array.from(copy.querySelectorAll('*'))) {
+            if (!node.isConnected || node.children.length > 0) continue;
+            const raw = (node.textContent || '').replace(/\s+/g, ' ').trim();
+            if (raw && raw.length <= 40 && isNonRegularPriceText(raw)) node.remove();
+        }
+        const t = (copy.textContent || '').replace(/\s+/g, ' ').trim();
+        return t || null;
+    };
+
+    const selectRegularPriceEl = (root, selector, dropSelectors, attrName) => {
+        if (!root) return null;
+        let fallback = null;
+        for (const el of root.querySelectorAll(selector)) {
+            if (isNonRegularPriceKind(el, root)) continue;
+            const text = attrName ? (el.getAttribute(attrName) || '').trim() : cleanPriceText(el, dropSelectors);
+            if (!text) continue;
+            if (isNonRegularPriceText(text)) {
+                if (!fallback) fallback = el;
+                continue;
+            }
+            return el;
+        }
+        return fallback;
+    };
+
+    const selectRegularPriceRoot = (root, selector) => {
+        if (!root) return null;
+        let fallback = null;
+        for (const el of root.querySelectorAll(selector)) {
+            if (isNonRegularPriceKind(el, root)) continue;
+            if (el.children.length === 0 && isNonRegularPriceText(cleanText(el))) {
+                if (!fallback) fallback = el;
+                continue;
+            }
+            return el;
+        }
+        return fallback;
     };
 
     // The tile is the OUTERMOST ancestor that still covers exactly one product
@@ -178,10 +255,9 @@ JS_HELPERS = (
     // a currency glyph.
     //
     //   attached — the node's own text carries the glyph, OR its immediate parent
-    //              holds nothing but this text plus the glyph. That second case is
-    //              Citilink, which renders <span>59 990</span><span>₽</span>: the
-    //              digits and the glyph are siblings, so requiring them on one
-    //              text line (as the old filter did) matched nothing at all.
+    //              holds nothing but this text plus the glyph (ignoring adjacent
+    //              conditional/split-payment sibling nodes). That second case is
+    //              Citilink and Taobao, which render digits and glyph as siblings.
     //   other    — a price-shaped number with no glyph nearby. Usually the
     //              strikethrough, which DNS renders bare as "54 999", so it is
     //              kept as an old-price candidate but never chosen as THE price.
@@ -195,8 +271,8 @@ JS_HELPERS = (
         const other = [];
         const nodes = [root, ...root.querySelectorAll('*')];
 
-
         for (const el of nodes) {
+            if (isNonRegularPriceKind(el, root)) continue;
             // Leaf nodes only — a container repeats its children's digits and
             // produces an ambiguous multi-number blob. The exception is a
             // container that carries its OWN direct text beside the glyph
@@ -213,20 +289,28 @@ JS_HELPERS = (
             const raw = (el.textContent || '').replace(/\s+/g, ' ').trim();
             if (!raw || raw.length > 40) continue;
             if (!/\d/.test(raw)) continue;
-            const nonFee = raw.replace(/беспошлин\S*|без\s+(?:пошлин|таможенн)\S*|бесплатн\S*\s+доставк\S*(?!.*\d)|доставк\S*\s+бесплатн\S*(?!.*\d)/gi, ' ');
-            if (DECOY_RE.test(nonFee)) continue;
+            if (isNonRegularPriceText(raw)) continue;
 
             const ownGlyph = HAS_GLYPH.test(raw);
             let parentGlyph = false;
             const parent = el.parentElement;
             if (!ownGlyph && parent) {
-                const parentText = (parent.textContent || '').replace(/\s+/g, ' ').trim();
+                let parentText = '';
+                for (const child of parent.childNodes) {
+                    if (child.nodeType === 1) {
+                        if (isNonRegularPriceKind(child, parent)) continue;
+                        const childRaw = (child.textContent || '').replace(/\s+/g, ' ').trim();
+                        if (child !== el && (!child.contains || !child.contains(el)) && childRaw.length <= 40 && isNonRegularPriceText(childRaw)) continue;
+                        parentText += ' ' + childRaw;
+                    } else if (child.nodeType === 3) {
+                        parentText += ' ' + (child.textContent || '');
+                    }
+                }
+                parentText = parentText.replace(/\s+/g, ' ').trim();
                 // Strip this node's text once; whatever remains must be only the
                 // glyph for the pair to count as a single price.
                 const remainder = parentText.replace(raw, '').replace(/\s+/g, ' ').trim();
                 parentGlyph = HAS_GLYPH.test(parentText) && GLYPHS_REMAINDER.test(remainder);
-
-
             }
             const digits = (raw.match(/\d/g) || []).length;
             if (!ownGlyph && !parentGlyph && digits < 3) continue;
@@ -250,6 +334,11 @@ JS_HELPERS = (
 )
 
 
+def _regular_price(raw: Any) -> float | None:
+    """Coerce a regular-price candidate, refusing conditional-price wording."""
+    return None if is_conditional_price_text(raw) else coerce_price(raw)
+
+
 def prices_from_tile(tile: dict[str, Any]) -> tuple[float | None, float | None]:
     """Return ``(price, old_price)`` for one extracted tile.
 
@@ -270,17 +359,17 @@ def prices_from_tile(tile: dict[str, Any]) -> tuple[float | None, float | None]:
     # `price_meta` is a machine-readable numeric attribute the site publishes for
     # its own analytics (Citilink: data-meta-price="59990"). When present it needs
     # no parsing and cannot be confused with an instalment or a badge, so it wins.
-    price = coerce_price(tile.get("price_meta"))
+    price = _regular_price(tile.get("price_meta"))
     if price is None:
-        price = coerce_price(tile.get("price_text"))
+        price = _regular_price(tile.get("price_text"))
     if price is None:
-        price = coerce_price(tile.get("price_rub"))
+        price = _regular_price(tile.get("price_rub"))
 
     def _parsed(raw: Any) -> list[float]:
         out: list[float] = []
         if isinstance(raw, (list, tuple)):
             for candidate in raw:
-                parsed = coerce_price(candidate)
+                parsed = _regular_price(candidate)
                 if parsed is not None:
                     out.append(parsed)
         return out
@@ -301,9 +390,9 @@ def prices_from_tile(tile: dict[str, Any]) -> tuple[float | None, float | None]:
     if price is None and attached:
         price = attached[0]
 
-    old_price = coerce_price(tile.get("old_price_text"))
+    old_price = _regular_price(tile.get("old_price_text"))
     if old_price is None:
-        old_price = coerce_price(tile.get("old_price_rub"))
+        old_price = _regular_price(tile.get("old_price_rub"))
     if not tile.get("old_price_marked") and old_price is None and price is not None:
         above = [c for c in (*attached[1:], *other) if c > price]
         if above:

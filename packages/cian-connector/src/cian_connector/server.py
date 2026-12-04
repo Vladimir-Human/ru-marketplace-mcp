@@ -49,6 +49,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import json
+import math
 import re
 from collections.abc import Sequence
 from typing import Annotated, Any, Literal, get_args
@@ -414,18 +415,17 @@ def _d(value: Any) -> dict[str, Any]:
 
 
 def _as_float(value: Any) -> float | None:
-    """Areas and heights come as strings ('38.1'); a non-positive value is None."""
-    if isinstance(value, bool):
+    """Areas and heights come as strings ('38.1'); non-positive or non-finite is None."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
         return None
-    if isinstance(value, int | float):
-        return float(value) if value > 0 else None
-    if isinstance(value, str):
-        try:
-            number = float(value.replace(",", ".").replace(" ", "").replace(" ", ""))
-        except ValueError:
-            return None
-        return number if number > 0 else None
-    return None
+    raw: int | float | str = (
+        value.replace(",", ".").replace(" ", "").replace("\u00a0", "") if isinstance(value, str) else value
+    )
+    try:
+        number = float(raw)
+    except (ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) and number > 0 else None
 
 
 def _is_rur(node: dict[str, Any]) -> bool:
@@ -595,8 +595,6 @@ def _parse_offers(payload: Any) -> tuple[list[dict[str, Any]], int | None]:
         raise ValueError("search payload has no offersSerialized list")
     rows = [_offer_row(offer) for offer in offers if isinstance(offer, dict)]
     total = R.coerce_int(R.first_present(data, "aggregatedCount", "offerCount"))
-    if total is None and R.first_present(data, "aggregatedCount", "offerCount") == 0:
-        total = 0
     return rows, total
 
 

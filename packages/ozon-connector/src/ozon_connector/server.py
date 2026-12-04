@@ -1262,17 +1262,24 @@ def _parse_search_tile(item: Any) -> dict[str, Any]:
             entries = [
                 e for e in raw_price_entries if isinstance(e, dict) and isinstance(e.get("text"), str) and e.get("text")
             ]
-            # Tile price first, struck original second (tile-price styles vary); ORIGINAL_PRICE never moves up.
-            if struck := [e for e in entries if e.get("textStyle") == "ORIGINAL_PRICE"]:
-                entries = [*([e for e in entries if e.get("textStyle") != "ORIGINAL_PRICE"][:1] or [{}]), struck[0]]
-            if entries and not price_text:
-                price_text = entries[0].get("text")
-                # priceStyle.styleType names the price's condition; only CARD_PRICE is decided.
-                style = pv.get("priceStyle")
-                if price_text and isinstance(style, dict) and style.get("styleType") == "CARD_PRICE":
+            # Tile price first, struck original second; skip adjacent split/conditional siblings.
+            style = pv.get("priceStyle")
+            card_styled = isinstance(style, dict) and style.get("styleType") == "CARD_PRICE"
+            struck = [e for e in entries if e.get("textStyle") == "ORIGINAL_PRICE"]
+            skip = {"ORIGINAL_PRICE", "INSTALLMENT_PRICE", "SPLIT_PRICE", "CREDIT_PRICE"}
+            if not card_styled:
+                skip.add("CARD_PRICE")
+            non_orig = [e for e in entries if e.get("textStyle") not in skip]
+            is_cond, is_decoy = R.is_conditional_price_text, R.is_decoy_price_text
+            regular = [e for e in non_orig if not is_cond(e["text"]) and not is_decoy(e["text"])]
+            picked = regular or ([] if not card_styled and all(is_cond(e["text"]) for e in non_orig) else non_orig)
+            if picked and not price_text:
+                price_text = picked[0].get("text")
+                if price_text and card_styled:
                     out["price_kind"] = "card"
-            if len(entries) >= 2 and not price_original_text:
-                price_original_text = entries[1].get("text")
+            if not price_original_text:
+                fallback_orig = regular[1].get("text") if len(regular) >= 2 else None
+                price_original_text = struck[0].get("text") if struck else fallback_orig
         elif t == "labelList":
             ll = atom.get("labelList") or {}
             if not isinstance(ll, dict):

@@ -1324,3 +1324,10 @@ async def test_search_and_card_normalize_output_urls_via_page_link(monkeypatch):
     )
     card_res = await server.megamarket_card("1234567")
     assert card_res.url == "https://megamarket.ru/product/1234567"
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_parse_items_rejects_boolean_total():
+    assert server._parse_items({"items": [], "total": True}) == ([], None, True)
+    assert server._parse_items({"items": [], "total": False}) == ([], None, True)
+    assert server._parse_items({"items": [], "total": 0}) == ([], 0, True)
