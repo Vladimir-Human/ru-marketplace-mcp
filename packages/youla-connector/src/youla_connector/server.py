@@ -398,6 +398,8 @@ async def youla_search(
         if not items:
             if has_empty_marker:
                 warnings.append("info: Youla reported no listings matching this query")
+            elif clean_cursor and not has_next:
+                warnings.append("info: reached end of Youla cursor pagination")
             else:
                 raise_tool_error(
                     ParserDriftError(
@@ -425,7 +427,7 @@ async def youla_search(
         response.meta = meta
         return response
 
-    return await _cache.get_or_fetch(cache_key, _fetch_and_parse)
+    return await _cache.get_or_fetch(cache_key, _fetch_and_parse, cache_if=lambda resp: resp.meta.healthy)
 
 
 @mcp.tool(
@@ -483,7 +485,7 @@ async def youla_card(
         )
         return card
 
-    return await _cache.get_or_fetch(cache_key, _fetch_and_parse)
+    return await _cache.get_or_fetch(cache_key, _fetch_and_parse, cache_if=lambda resp: resp.meta.healthy)
 
 
 # END_BLOCK_MCP_TOOLS

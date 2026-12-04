@@ -324,9 +324,19 @@ async def priceru_search(
             raise_tool_error(ParserDriftError(f"priceru_search: {exc}", provider="priceru"))
             raise AssertionError("unreachable") from exc  # pragma: no cover
 
-        if not items and total == 0:
-            warnings.append("info: Price.ru reported 0 matches for this query")
-        elif items and all(item.min_price_rub is None and item.price_rub is None for item in items):
+        if not items:
+            if total == 0 or total is None:
+                warnings.append("info: Price.ru reported 0 matches for this query")
+            elif page > 1:
+                warnings.append(f"info: page {page} is past the end of results (total={total})")
+            else:
+                raise_tool_error(
+                    ParserDriftError(
+                        f"priceru_search: page 1 returned 0 items despite total={total}",
+                        provider="priceru",
+                    )
+                )
+        elif all(item.min_price_rub is None and item.price_rub is None for item in items):
             warnings.append("no_prices: Price.ru returned items with zero readable prices")
 
         meta = MetaOut(
@@ -345,7 +355,7 @@ async def priceru_search(
         response.meta = meta
         return response
 
-    return await _cache.get_or_fetch(cache_key, _fetch_and_parse)
+    return await _cache.get_or_fetch(cache_key, _fetch_and_parse, cache_if=lambda resp: resp.meta.healthy)
 
 
 @mcp.tool(
@@ -478,7 +488,7 @@ async def priceru_card(
         )
         return card
 
-    return await _cache.get_or_fetch(cache_key, _fetch_and_parse)
+    return await _cache.get_or_fetch(cache_key, _fetch_and_parse, cache_if=lambda resp: resp.meta.healthy)
 
 
 # END_BLOCK_MCP_TOOLS

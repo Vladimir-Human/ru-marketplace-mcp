@@ -168,6 +168,9 @@ def test_parse_model_card_with_concrete_offers_and_reviews() -> None:
     assert len(card.specs) >= 3
     assert len(card.reviews) == 3
     assert card.reviews[0].score == 5.0
+    assert card.reviews[0].date == "2022-03-26"
+    assert card.reviews[0].pros and "Надежная" in card.reviews[0].pros
+    assert card.reviews[0].text and "price.ru" in card.reviews[0].text
     assert not hasattr(card.reviews[0], "author")
     assert not warnings
 

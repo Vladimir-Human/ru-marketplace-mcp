@@ -254,6 +254,79 @@ async def test_rejected_response_never_poisons_cache(monkeypatch: pytest.MonkeyP
     assert calls == 2  # Positive control: validated result came from cache
 
 
+async def test_unhealthy_search_and_card_never_poison_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    good_search = _load("search_dyson_live.json")
+    priceless_search = copy.deepcopy(good_search)
+    for it in priceless_search["items"]:
+        if isinstance(it.get("price_info"), dict):
+            it["price_info"] = {"min": 0, "max": 0, "avg": 0, "last_price": None}
+        if "price" in it:
+            it["price"] = 0
+
+    search_calls = 0
+
+    async def fake_search(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        nonlocal search_calls
+        search_calls += 1
+        return 200, json.dumps(priceless_search if search_calls == 1 else good_search)
+
+    monkeypatch.setattr(server, "_request_raw", fake_search)
+    first = await server.priceru_search(query="dyson-unpriced")
+    assert first.meta.healthy is False
+    assert any(w.startswith("no_prices:") for w in first.meta.warnings)
+    assert len(server._cache) == 0
+
+    recovered = await server.priceru_search(query="dyson-unpriced")
+    assert recovered.meta.healthy is True
+    assert search_calls == 2
+    assert len(server._cache) == 1
+
+    # Card without concrete offers is unhealthy -> never cached; next call with offers recovers
+    model_fx = _load("model_card_live.json")
+    offers_fx = _load("model_offers_live.json")
+    empty_offers = {"page": 1, "per_page": 20, "total": 0, "list": [], "offer_count": 0}
+    card_offer_calls = 0
+
+    async def fake_card(method: str, url: str, **kwargs: Any) -> tuple[int, str]:
+        nonlocal card_offer_calls
+        if url.endswith("/models/131846"):
+            return 200, json.dumps(model_fx)
+        card_offer_calls += 1
+        return 200, json.dumps(empty_offers if card_offer_calls == 1 else offers_fx)
+
+    monkeypatch.setattr(server, "_cache", TTLCache(ttl_s=120.0, max_entries=64))
+    monkeypatch.setattr(server, "_request_raw", fake_card)
+    c1 = await server.priceru_card(item_id_or_url="131846")
+    assert c1.price_rub is None
+    assert c1.meta.healthy is False
+    assert len(server._cache) == 0
+
+    c2 = await server.priceru_card(item_id_or_url="131846")
+    assert c2.price_rub == 33157.0
+    assert c2.meta.healthy is True
+    assert card_offer_calls == 2
+    assert len(server._cache) == 1
+
+
+async def test_search_pagination_past_total_is_honest_empty_while_page1_is_drift(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    empty_with_total = {"categories": None, "items": [], "page": 5, "per_page": 10, "total": 9}
+
+    async def fake_raw(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        return 200, json.dumps(empty_with_total)
+
+    monkeypatch.setattr(server, "_request_raw", fake_raw)
+    res_p5 = await server.priceru_search(query="dyson", page=5)
+    assert res_p5.items == []
+    assert res_p5.meta.healthy is True
+    assert any(w.startswith("info:") for w in res_p5.meta.warnings)
+
+    with pytest.raises(ToolError) as caught:
+        await server.priceru_search(query="dyson", page=1)
+    assert json.loads(str(caught.value))["error"] == "parser_drift"
+
+
 # ---------------------------------------------------------------------------
 # Tri-state selfcheck & price gate (R-SELFCHECK-GATES-PRICE)
 # ---------------------------------------------------------------------------

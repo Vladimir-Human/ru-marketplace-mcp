@@ -227,6 +227,68 @@ async def test_rejected_response_never_poisons_cache(monkeypatch: pytest.MonkeyP
     assert calls == 2  # Positive control: validated result served from cache
 
 
+async def test_unhealthy_search_and_card_never_poison_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    good_search = _load("search_laptop_live.json")
+    free_search = _load("search_free_live.json")
+    search_calls = 0
+
+    async def fake_search(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        nonlocal search_calls
+        search_calls += 1
+        return 200, json.dumps(free_search if search_calls == 1 else good_search)
+
+    monkeypatch.setattr(server, "_request_raw", fake_search)
+    first = await server.youla_search(query="ноутбук-free")
+    assert first.meta.healthy is False
+    assert any(w.startswith("no_prices:") for w in first.meta.warnings)
+    assert len(server._cache) == 0
+
+    recovered = await server.youla_search(query="ноутбук-free")
+    assert recovered.meta.healthy is True
+    assert search_calls == 2
+    assert len(server._cache) == 1
+
+    # Card with conflicting discount is unhealthy -> never cached; next valid card recovers
+    good_card = _load("card_discounted_live.json")
+    bad_card = copy.deepcopy(good_card)
+    bad_card["data"]["price"] = 400000
+    bad_card["data"]["discounted_price"] = 500000
+    bad_card["data"]["discount"] = 10
+    card_calls = 0
+
+    async def fake_card(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        nonlocal card_calls
+        card_calls += 1
+        return 200, json.dumps(bad_card if card_calls == 1 else good_card)
+
+    monkeypatch.setattr(server, "_cache", TTLCache(ttl_s=120.0, max_entries=64))
+    monkeypatch.setattr(server, "_request_raw", fake_card)
+    c1 = await server.youla_card(item_id_or_url="6a295d93d18c7942350059e4")
+    assert c1.price_rub is None
+    assert c1.meta.healthy is False
+    assert len(server._cache) == 0
+
+    c2 = await server.youla_card(item_id_or_url="6a295d93d18c7942350059e4")
+    assert c2.price_rub == 4688.0
+    assert c2.meta.healthy is True
+    assert card_calls == 2
+    assert len(server._cache) == 1
+
+
+async def test_search_cursor_past_end_is_honest_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    exhausted = {"data": {"feed": {"items": [], "pageInfo": {"cursor": "", "hasNextPage": False}}}}
+
+    async def fake_raw(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        return 200, json.dumps(exhausted)
+
+    monkeypatch.setattr(server, "_request_raw", fake_raw)
+    res = await server.youla_search(query="ноутбук", cursor='{"page":99}')
+    assert res.items == []
+    assert res.has_next_page is False
+    assert res.meta.healthy is True
+    assert any(w.startswith("info:") for w in res.meta.warnings)
+
+
 # ---------------------------------------------------------------------------
 # Tri-state selfcheck & price gate (R-SELFCHECK-GATES-PRICE)
 # ---------------------------------------------------------------------------
