@@ -116,6 +116,11 @@ def _stub_citilink(monkeypatch: pytest.MonkeyPatch, rows: list[tuple[str, str, f
         ("RTX 4070 Ti", "Видеокарта ASUS GeForce RTX 4070 Ti Super 16GB", False),
         ("RTX 4070 Super", "Видеокарта ASUS GeForce RTX 4070 Ti Super 16GB", False),
         ("RTX 4070 Ti Super", "Видеокарта ASUS GeForce RTX 4070Ti Super 16GB", True),
+        ("RTX 4070 Ti Super", "Видеокарта ASUS GeForce RTX 4070-Ti-Super 16GB", True),
+        ("RTX 4070 Ti Super", "Видеокарта ASUS GeForce RTX 4070TiSuper 16GB", True),
+        ("RTX 4070 Ti Super", "Видеокарта ASUS GeForce RTX 4070 Ti 12GB", False),
+        ("RTX 4070 Ti Super", "Видеокарта ASUS GeForce RTX 4070 Super 12GB", False),
+        ("RTX 4070 Ti Super", "Видеокарта ASUS GeForce RTX 4070 12GB", False),
         ("RX 7900 XT", "Видеокарта Sapphire Radeon RX 7900XT 20GB", True),
         ("RX 7900 XT", "Видеокарта Sapphire Radeon RX 7900 XT 20GB", True),
         ("RX 7900 XT", "Видеокарта Sapphire Radeon RX 7900-XT 20GB", True),
@@ -167,6 +172,19 @@ async def test_cheaper_wrong_hardware_suffix_never_wins_cheapest_comparable(monk
 
     assert gpu_result.cheapest is not None and gpu_result.cheapest.product_id == "base"
     assert gpu_result.cheapest_comparable is not None and gpu_result.cheapest_comparable.product_id == "exact"
+
+    # Cheaper RTX 4070 Ti must never win cheapest_comparable for RTX 4070 Ti Super.
+    _stub_citilink(
+        monkeypatch,
+        [
+            ("ti", "Видеокарта Palit GeForce RTX 4070 Ti 12GB", 69000.0),
+            ("super", "Видеокарта Palit GeForce RTX 4070 Super 12GB", 62000.0),
+            ("exact", "Видеокарта Palit GeForce RTX 4070 Ti Super 16GB", 79000.0),
+        ],
+    )
+    ti_super_result = await server.compare_prices("RTX 4070 Ti Super", sources=["citilink"])
+    assert ti_super_result.cheapest is not None and ti_super_result.cheapest.product_id == "super"
+    assert ti_super_result.cheapest_comparable is not None and ti_super_result.cheapest_comparable.product_id == "exact"
 
 
 # END_BLOCK_HARDWARE_SUFFIX_TESTS
@@ -263,6 +281,32 @@ async def test_packaging_filter_excludes_conflicting_oem_or_box_and_abstains_whe
     assert [w for w in oem_res.warnings if w.startswith("identity_mismatch:")] == [
         "identity_mismatch: 1 offer states BOX, query asks OEM; not comparable"
     ]
+
+    # MPK query (3-digit model where has_code=False): matches OEM, abstains on unstated, excludes BOX.
+    assert model_mismatch("Core Ultra 7 265K MPK", "Процессор Intel Core Ultra 7 265K OEM") is None
+    assert model_mismatch("Core Ultra 7 265K MPK", "Процессор Intel Core Ultra 7 265K") is None
+    _stub_citilink(
+        monkeypatch,
+        [
+            ("box", "Процессор Intel Core Ultra 7 265K BOX", 29000.0),
+            ("oem", "Процессор Intel Core Ultra 7 265K OEM", 31000.0),
+        ],
+    )
+    mpk_oem = await server.compare_prices("Core Ultra 7 265K MPK", sources=["citilink"])
+    assert mpk_oem.cheapest_comparable is not None and mpk_oem.cheapest_comparable.product_id == "oem"
+    assert [w for w in mpk_oem.warnings if w.startswith("identity_mismatch:")] == [
+        "identity_mismatch: 1 offer states BOX, query asks OEM; not comparable"
+    ]
+
+    _stub_citilink(
+        monkeypatch,
+        [
+            ("box", "Процессор Intel Core Ultra 7 265K BOX", 29000.0),
+            ("unstated", "Процессор Intel Core Ultra 7 265K", 32000.0),
+        ],
+    )
+    mpk_abstain = await server.compare_prices("Core Ultra 7 265K MPK", sources=["citilink"])
+    assert mpk_abstain.cheapest_comparable is not None and mpk_abstain.cheapest_comparable.product_id == "unstated"
 
     # Query states no packaging: both OEM and BOX stay comparable.
     _stub_citilink(

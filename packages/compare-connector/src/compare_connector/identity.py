@@ -338,7 +338,7 @@ _VARIANT_EDGE = "0-9a-zа-яё"
 _NON_PACKAGING_BOX = re.compile(
     rf"(?<![{_VARIANT_EDGE}])(?:"
     r"(?:open|tv|mi|android|smart|set-top|music|lunch|gift|mystery|тв|ланч|подарочн[а-яё]*|мистери|органайзер)[\s-]+(?:box|бокс)"
-    rf"|бокс\s+(?:для|под))(?![{_VARIANT_EDGE}])",
+    rf"|бокс\s+(?:для|под)|akai[\s-]+mpk)(?![{_VARIANT_EDGE}])",
     re.IGNORECASE,
 )
 _PACKAGING_OEM = re.compile(rf"(?<![{_VARIANT_EDGE}])(?:oem|оем|tray|трей|mpk)(?![{_VARIANT_EDGE}])", re.IGNORECASE)
@@ -457,6 +457,7 @@ _ALIASES = (
     (re.compile(rf"(?<![{_WORD_EDGE}])(?:playstation|ps)[\s-]?5(?![{_WORD_EDGE}])"), "ps5"),
     (re.compile(rf"(?<=[0-9a-z])\+(?![{_WORD_EDGE}])"), " plus"),
     (re.compile(rf"(\d+)(?=(?:шт|л|мл|кг|г|м|см|мм)(?![{_WORD_EDGE}]))"), r"\1 "),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*ti[\s-]*super(?![{_WORD_EDGE}])"), r"\1tisuper"),
     (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*x[\s-]*3d(?![{_WORD_EDGE}])"), r"\1x3d"),
     (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]+(xtx|xt|kf|ks|gt|gre|ti|super|[kfg])(?![{_WORD_EDGE}])"), r"\1\2"),
     (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]+x(?![{_WORD_EDGE}])(?!\s+\d{{3,4}}(?![.,{_WORD_EDGE}]))"), r"\1x"),
@@ -466,7 +467,7 @@ _HARDWARE_K_BASE = re.compile(r"\d{3,}k$")
 _HARDWARE_X_BASE = re.compile(r"\d{3,}x$")
 _LATIN_VARIANT_STRIP = re.compile(
     rf"(?P<keep>{_NON_PACKAGING_BOX.pattern}|{_NON_COLOR_BRANDS.pattern})"
-    rf"|(?<![{_WORD_EDGE}])(?:oem|tray|box|white|black|silver|gr[ae]y|red|blue|green|gold|pink|purple|titanium)(?![{_WORD_EDGE}])",
+    rf"|(?<![{_WORD_EDGE}])(?:oem|tray|mpk|box|white|black|silver|gr[ae]y|red|blue|green|gold|pink|purple|titanium)(?![{_WORD_EDGE}])",
     re.IGNORECASE,
 )
 # Words that name the kind of goods or a sales claim, not the model: the DNS title of
