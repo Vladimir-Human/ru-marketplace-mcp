@@ -22,6 +22,7 @@ def _read_fixture(name: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.prices", "R-GLOBUS-CONNECTOR.units", "R-NO-FABRICATION")
 def test_parse_search_milk_separates_regular_card_and_bulk_prices() -> None:
     html = _read_fixture("search_milk_live.html")
     items, total, total_pages, store_id, warnings = parser.parse_search_html(html)
@@ -83,6 +84,7 @@ def test_parse_search_milk_separates_regular_card_and_bulk_prices() -> None:
     assert svit.unit_price_rub == 155.99
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.prices", "R-GLOBUS-CONNECTOR.units")
 def test_parse_search_coffee_distinguishes_online_sale_from_card_and_bulk() -> None:
     html = _read_fixture("search_coffee_live.html")
     items, total, total_pages, store_id, warnings = parser.parse_search_html(html)
@@ -124,6 +126,7 @@ def test_parse_search_coffee_distinguishes_online_sale_from_card_and_bulk() -> N
     assert jardin.unit_price_rub == 1999.96
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.units", "R-GLOBUS-CONNECTOR.prices", "R-NO-FABRICATION")
 def test_parse_search_cheese_preserves_per_100g_deli_and_normalizes_empty_piece_unit() -> None:
     html = _read_fixture("search_cheese_live.html")
     items, total, _total_pages, _store_id, warnings = parser.parse_search_html(html)
@@ -174,6 +177,7 @@ def test_parse_search_empty_fixture_returns_zero_items() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.prices", "R-GLOBUS-CONNECTOR.units")
 def test_parse_card_viola_extracts_card_vs_regular_nutrition_and_specs() -> None:
     html = _read_fixture("card_viola_live.html")
     card, warnings = parser.parse_card_html(html)
@@ -208,6 +212,7 @@ def test_parse_card_viola_extracts_card_vs_regular_nutrition_and_specs() -> None
     assert card.image_url == "https://image.globus.ru/web/20/67/3902067.jpg"
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.units", "R-GLOBUS-CONNECTOR.prices")
 def test_parse_card_apples_extracts_weighted_per_kg_and_card_price() -> None:
     html = _read_fixture("card_apples_live.html")
     card, warnings = parser.parse_card_html(html)
@@ -237,6 +242,7 @@ def test_parse_card_apples_extracts_weighted_per_kg_and_card_price() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.prices", "R-NO-FABRICATION")
 def test_card_only_promo_never_leaks_into_everyday_price_rub() -> None:
     raw = {
         "id": "000000000000713696_ST",
@@ -257,6 +263,7 @@ def test_card_only_promo_never_leaks_into_everyday_price_rub() -> None:
     assert any(w.startswith("card_only_price:") for w in warnings)
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.prices", "R-NO-FABRICATION")
 @pytest.mark.parametrize("bad_kopecks", [0, -100, True, False, float("nan"), float("inf"), 10**400, "1234", None])
 def test_invalid_zero_or_bool_kopecks_never_fabricates_price(bad_kopecks: Any) -> None:
     raw = {
@@ -274,6 +281,61 @@ def test_invalid_zero_or_bool_kopecks_never_fabricates_price(bad_kopecks: Any) -
     assert pricing.price_rub is None
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.prices", "R-NO-FABRICATION")
+def test_explicit_zero_or_invalid_price_representation_never_resurrects_raw_price() -> None:
+    # Explicit main_value=0 MUST NOT fall back to raw["price"]
+    p_zero, _ = parser.extract_pricing(
+        {
+            "id": "123_ST",
+            "price": 19999,
+            "cost": None,
+            "price_representation": {"style": "regular", "main_value": 0, "additional_value": None, "comments": []},
+        }
+    )
+    assert p_zero.price_rub is None
+
+    # Explicit invalid main_value MUST NOT fall back to raw["price"]
+    p_bad, _ = parser.extract_pricing(
+        {
+            "id": "123_ST",
+            "price": 19999,
+            "cost": None,
+            "price_representation": {"style": "regular", "main_value": "bad", "additional_value": None, "comments": []},
+        }
+    )
+    assert p_bad.price_rub is None
+
+    # Card promo with explicit additional_value=0 MUST NOT fall back to raw["cost"]
+    p_card_zero, w_card_zero = parser.extract_pricing(
+        {
+            "id": "124_ST",
+            "price": 17699,
+            "cost": 19699,
+            "price_representation": {
+                "style": "special",
+                "main_value": 17699,
+                "additional_value": 0,
+                "comments": ["без карты"],
+            },
+        }
+    )
+    assert p_card_zero.price_rub is None
+    assert p_card_zero.card_price_rub == 176.99
+    assert any(w.startswith("card_only_price:") for w in w_card_zero)
+
+    # Presence-based fallback still works when main_value/additional_value is absent or None
+    p_absent, _ = parser.extract_pricing(
+        {
+            "id": "125_ST",
+            "price": 15000,
+            "cost": None,
+            "price_representation": {"style": "regular", "main_value": None, "additional_value": None, "comments": []},
+        }
+    )
+    assert p_absent.price_rub == 150.0
+
+
+@pytest.mark.req("R-GLOBUS-CONNECTOR.prices", "R-NO-FABRICATION")
 def test_conflicting_old_card_and_wholesale_prices_are_dropped_with_warnings() -> None:
     # Old price <= price
     p_sale, w_sale = parser.extract_pricing(
@@ -326,6 +388,7 @@ def test_conflicting_old_card_and_wholesale_prices_are_dropped_with_warnings() -
     assert any(w.startswith("wholesale_price_conflict:") for w in w_bulk)
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.prices", "R-NO-FABRICATION")
 def test_out_of_stock_clears_stale_card_and_search_prices_to_none() -> None:
     # Card with stale non-zero regular + card prices MUST clear all prices when inactive / zero stock
     nd_card = copy.deepcopy(parser.extract_next_data(_read_fixture("card_viola_live.html")))
@@ -344,7 +407,7 @@ def test_out_of_stock_clears_stale_card_and_search_prices_to_none() -> None:
     assert card.old_price_rub is None
     assert card.unit_price_rub is None
     assert card.unit_price_unit is None
-    assert card_warnings == []
+    assert card_warnings == ["info:out_of_stock: Globus product is out of stock (prices cleared)"]
 
     # Search item with quantity_max=0 MUST clear stale non-zero regular/card/wholesale/unit prices
     nd_search = copy.deepcopy(parser.extract_next_data(_read_fixture("search_milk_live.html")))
@@ -417,6 +480,7 @@ def test_parse_product_input_accepts_valid_ids_and_globus_urls(raw: str, expecte
     assert parser.parse_product_input(raw) == expected
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.isolation", "R-NAV-HOSTS.invariant")
 @pytest.mark.parametrize(
     "bad",
     [
@@ -428,6 +492,8 @@ def test_parse_product_input_accepts_valid_ids_and_globus_urls(raw: str, expecte
         "https://example.com/products/moloko-713696_ST",
         "https://www.globus.ru@example.com/products/moloko-713696_ST",
         "https://www.globus.ru.evil.com/products/moloko-713696_ST",
+        "https://www.globus.ru./products/moloko-713696_ST",
+        "https://www.globus.ru:8443/products/moloko-713696_ST",
         "http://127.0.0.1:9222/products/moloko-713696_ST",
         "file:///etc/passwd",
         "//www.globus.ru/products/moloko-713696_ST",
@@ -442,10 +508,22 @@ def test_parse_product_input_rejects_malformed_and_foreign_inputs(bad: str) -> N
     assert parser.parse_product_input(bad) is None
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.isolation", "R-NAV-HOSTS.invariant")
 def test_validate_redirect_path_enforces_host_path_and_expected_id() -> None:
     assert (
         parser.validate_redirect_path("/products/moloko-viola-uht-32-973ml-713696_ST/", expected_id="713696_ST")
         == "/products/moloko-viola-uht-32-973ml-713696_ST"
+    )
+    assert parser.validate_redirect_path("/products/713696_ST/", expected_id="713696_ST") == "/products/713696_ST"
+    assert parser.validate_redirect_path("/products/evil713696_ST", expected_id="713696_ST") is None
+    assert parser.validate_redirect_path("/products/moloko-9991_ST", expected_id="1_ST") is None
+    assert (
+        parser.validate_redirect_path("https://www.globus.ru./products/moloko-713696_ST", expected_id="713696_ST")
+        is None
+    )
+    assert (
+        parser.validate_redirect_path("https://www.globus.ru:8443/products/moloko-713696_ST", expected_id="713696_ST")
+        is None
     )
     assert parser.validate_redirect_path("https://evil.com/products/x-713696_ST", expected_id="713696_ST") is None
     assert parser.validate_redirect_path("//evil.com/products/x-713696_ST", expected_id="713696_ST") is None

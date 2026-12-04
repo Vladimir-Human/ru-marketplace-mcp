@@ -301,8 +301,11 @@ async def globus_search(
                     )
                 )
         else:
+            warnings.extend(R.validate_items(trimmed, require_title=True))
             in_stock_items = [item for item in trimmed if item.in_stock is not False]
-            if in_stock_items and all(item.price_rub is None for item in in_stock_items):
+            if not in_stock_items:
+                warnings.append("info:all_out_of_stock: all returned Globus items are out of stock")
+            elif all(item.price_rub is None for item in in_stock_items):
                 warnings.append("no_prices: Globus returned in-stock items with zero readable everyday prices")
 
         meta = MetaOut(
@@ -378,6 +381,14 @@ async def globus_card(
         except ValueError as exc:
             raise_tool_error(ParserDriftError(f"globus_card: {exc}", provider="globus"))
             raise AssertionError("unreachable") from exc  # pragma: no cover
+        if kind == "id" and card.product_id != target:
+            raise_tool_error(
+                ParserDriftError(
+                    f"globus_card: requested id {target!r} resolved to mismatched product_id {card.product_id!r}",
+                    provider="globus",
+                )
+            )
+        warnings.extend(R.validate_offer(card.model_dump(by_alias=True, exclude={"meta"}), require_title=True))
         card.meta = MetaOut(
             source="globus_card", healthy=not R.health_warnings(warnings), warnings=R.bound_warnings(warnings)
         )
@@ -398,6 +409,7 @@ async def _selfcheck_search_probe(query: str) -> tuple[dict[str, Any], tuple[str
             _build_search_url(query, page=1, sort_key="default"), label="globus_selfcheck.search"
         )
         items, total, _total_pages, store_id, warnings = parser.parse_search_html(html)
+        warnings.extend(R.validate_items(items, require_title=True))
         identified = len(items)
         priced = sum(1 for item in items if item.price_rub is not None)
         gate = R.price_gate(identified, priced)
@@ -462,6 +474,14 @@ async def _selfcheck_card_probe(target_pair: tuple[str, str] | None) -> dict[str
     try:
         card_html, final_url = await _fetch_card_html(kind, target, label="globus_selfcheck.card")
         card, card_warnings = parser.parse_card_html(card_html, fallback_url=final_url)
+        if kind == "id" and card.product_id != target:
+            return R.selfcheck_entry(
+                "drift",
+                baseline=target,
+                reason="id_mismatch",
+                notes=[f"expected {target}, got {card.product_id}"],
+            )
+        card_warnings.extend(R.validate_offer(card.model_dump(by_alias=True, exclude={"meta"}), require_title=True))
         blocking = R.health_warnings(card_warnings)
         if not card.title:
             return R.selfcheck_entry("drift", baseline=target, reason="missing_title", notes=["card has no title"])

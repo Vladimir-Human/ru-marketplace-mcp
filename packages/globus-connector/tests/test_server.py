@@ -64,6 +64,7 @@ async def test_mcp_tool_surface_annotations_and_guides() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.isolation", "R-NAV-HOSTS.invariant")
 @pytest.mark.parametrize(
     "bad_input",
     [
@@ -161,6 +162,7 @@ async def test_search_limit_trims_items_and_empty_is_healthy(monkeypatch: pytest
     assert any(w.startswith("info:no_results:") for w in empty.meta.warnings)
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.isolation")
 async def test_card_tool_resolves_bare_id_via_validated_308_redirect(monkeypatch: pytest.MonkeyPatch) -> None:
     viola_html = _read_fixture("card_viola_live.html")
     calls: list[str] = []
@@ -183,6 +185,7 @@ async def test_card_tool_resolves_bare_id_via_validated_308_redirect(monkeypatch
     assert len(calls) == 2
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.isolation", "R-NAV-HOSTS.invariant")
 async def test_card_tool_rejects_off_host_or_mismatched_308_redirect(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fake_evil_redirect(url: str, **kwargs: Any) -> tuple[int, str]:
         return 308, "https://evil.example/products/moloko-713696_ST"
@@ -191,6 +194,55 @@ async def test_card_tool_rejects_off_host_or_mismatched_308_redirect(monkeypatch
     with pytest.raises(ToolError) as caught:
         await server.globus_card(product_id_or_url="713696_ST")
     assert json.loads(str(caught.value))["error"] == "transport_down"
+
+
+@pytest.mark.req("R-GLOBUS-CONNECTOR.isolation")
+async def test_card_bare_id_mismatch_raises_parser_drift(monkeypatch: pytest.MonkeyPatch) -> None:
+    nd = copy.deepcopy(parser.extract_next_data(_read_fixture("card_viola_live.html")))
+    for q in nd["props"]["pageProps"]["dehydratedState"]["queries"]:
+        if isinstance(q.get("queryKey"), list) and q["queryKey"][0] == "product-detail":
+            q["state"]["data"]["data"]["product"]["id"] = "000000000000999999_ST"
+    mismatched_html = f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(nd)}</script>'
+
+    async def fake_raw(url: str, **kwargs: Any) -> tuple[int, str]:
+        if url.endswith("/products/p-713696_ST"):
+            return 308, "/products/moloko-viola-uht-32-973ml-713696_ST/"
+        return 200, mismatched_html
+
+    monkeypatch.setattr(server, "_fetch_raw", fake_raw)
+    with pytest.raises(ToolError) as caught:
+        await server.globus_card(product_id_or_url="713696_ST")
+    assert json.loads(str(caught.value))["error"] == "parser_drift"
+    assert len(server._cache) == 0
+
+    probe = await server._selfcheck_card_probe(("id", "713696_ST"))
+    assert probe["state"] == "drift"
+    assert probe["reason"] == "id_mismatch"
+
+
+@pytest.mark.req("R-GLOBUS-CONNECTOR.prices", "R-NO-FABRICATION")
+async def test_card_out_of_stock_clears_prices_and_stays_healthy(monkeypatch: pytest.MonkeyPatch) -> None:
+    nd = copy.deepcopy(parser.extract_next_data(_read_fixture("card_viola_live.html")))
+    for q in nd["props"]["pageProps"]["dehydratedState"]["queries"]:
+        if isinstance(q.get("queryKey"), list) and q["queryKey"][0] == "product-detail":
+            prod = q["state"]["data"]["data"]["product"]
+            prod["active"] = False
+            prod["quantity_max"] = 0
+    oos_card_html = f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(nd)}</script>'
+
+    async def fake_raw(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        return 200, oos_card_html
+
+    monkeypatch.setattr(server, "_fetch_raw", fake_raw)
+    card = await server.globus_card(
+        product_id_or_url="https://www.globus.ru/products/moloko-viola-uht-32-973ml-713696_ST"
+    )
+    assert card.in_stock is False
+    assert card.price_rub is None
+    assert card.card_price_rub is None
+    assert card.meta.healthy is True
+    assert any(w.startswith("info:out_of_stock:") for w in card.meta.warnings)
+    assert len(server._cache) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -222,6 +274,7 @@ async def test_error_classification(
     assert json.loads(str(caught.value))["error"] == expected_code
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.isolation")
 async def test_fetch_raw_timeout_vs_transport_vs_body_cap_and_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
     class _RaisingClient:
         def __init__(self, exc: Exception) -> None:
@@ -276,6 +329,7 @@ async def test_fetch_raw_timeout_vs_transport_vs_body_cap_and_cooldown(monkeypat
     assert json.loads(str(exc_cd.value))["error"] == "rate_limited"
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.isolation", "R-CACHE-VALIDATED")
 async def test_unhealthy_search_and_card_never_poison_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     good_html = _read_fixture("search_milk_live.html")
     nd = copy.deepcopy(parser.extract_next_data(good_html))
@@ -317,6 +371,7 @@ async def test_unhealthy_search_and_card_never_poison_cache(monkeypatch: pytest.
     assert calls == 2  # Positive control: validated healthy result served from cache
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.prices", "R-NO-FABRICATION")
 async def test_all_out_of_stock_search_clears_prices_and_stays_healthy(monkeypatch: pytest.MonkeyPatch) -> None:
     nd = copy.deepcopy(parser.extract_next_data(_read_fixture("search_milk_live.html")))
     for q in nd["props"]["pageProps"]["dehydratedState"]["queries"]:
@@ -335,6 +390,37 @@ async def test_all_out_of_stock_search_clears_prices_and_stays_healthy(monkeypat
     assert all(it.in_stock is False and it.price_rub is None and it.unit_price_rub is None for it in res.items)
     assert res.meta.healthy is True
     assert not any(w.startswith("no_prices:") for w in res.meta.warnings)
+    assert any(w.startswith("info:all_out_of_stock:") for w in res.meta.warnings)
+
+
+@pytest.mark.req("R-GLOBUS-CONNECTOR.isolation", "R-CACHE-VALIDATED", "R-SELFCHECK-GATES-PRICE")
+async def test_titleless_search_drift_is_unhealthy_uncached_and_fails_selfcheck(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    nd = copy.deepcopy(parser.extract_next_data(_read_fixture("search_milk_live.html")))
+    for q in nd["props"]["pageProps"]["dehydratedState"]["queries"]:
+        if isinstance(q.get("queryKey"), list) and q["queryKey"][0] == "catalog-search-result":
+            for it in q["state"]["data"]["pages"][0]["data"]["products"]["items"]:
+                it.pop("name_optional", None)
+                it.pop("name_required", None)
+                it.pop("name", None)
+    titleless_html = f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(nd)}</script>'
+
+    async def fake_raw(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        return 200, titleless_html
+
+    monkeypatch.setattr(server, "_fetch_raw", fake_raw)
+    res = await server.globus_search(query="молоко-notitle")
+    assert res.count == 4
+    assert all(it.title is None for it in res.items)
+    assert res.meta.healthy is False
+    assert any(w.startswith("title_missing:") for w in res.meta.warnings)
+    assert len(server._cache) == 0
+
+    sc = await server.globus_selfcheck()
+    assert sc.status == "drift_detected"
+    assert sc.checks["search"].state == "drift"
+    assert sc.checks["search"].reason == "unhealthy_parse"
 
 
 async def test_search_pagination_past_total_pages_is_empty_while_page1_is_drift(
@@ -393,6 +479,7 @@ async def test_search_pagination_past_total_pages_is_empty_while_page1_is_drift(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.isolation", "R-SELFCHECK-GATES-PRICE")
 async def test_selfcheck_healthy_and_uncached_on_captured_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
     milk_html = _read_fixture("search_milk_live.html")
     viola_html = _read_fixture("card_viola_live.html")
@@ -417,6 +504,7 @@ async def test_selfcheck_healthy_and_uncached_on_captured_fixtures(monkeypatch: 
     assert calls == 4  # Proves uncached live probe on both runs
 
 
+@pytest.mark.req("R-GLOBUS-CONNECTOR.isolation", "R-SELFCHECK-GATES-PRICE")
 async def test_selfcheck_priceless_listing_is_drift_no_prices(monkeypatch: pytest.MonkeyPatch) -> None:
     nd = copy.deepcopy(parser.extract_next_data(_read_fixture("search_milk_live.html")))
     for q in nd["props"]["pageProps"]["dehydratedState"]["queries"]:

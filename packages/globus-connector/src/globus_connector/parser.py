@@ -97,6 +97,26 @@ def compact_product_id(raw: Any) -> str | None:
     return match.group(1).upper() if match else None
 
 
+def _strict_host_and_port(parts: urllib.parse.SplitResult) -> bool:
+    """Require no userinfo, no leading/trailing dot on host, and only standard HTTP/HTTPS ports."""
+    if parts.username is not None or parts.password is not None:
+        return False
+    if parts.netloc.endswith(":"):
+        return False
+    host = parts.hostname or ""
+    if not host or host.startswith(".") or host.endswith(".") or ".." in host:
+        return False
+    try:
+        port = parts.port
+    except ValueError:
+        return False
+    if parts.scheme == "https":
+        return port in (None, 443)
+    if parts.scheme == "http":
+        return port in (None, 80)
+    return False
+
+
 def parse_product_input(
     raw: str,
     *,
@@ -110,7 +130,7 @@ def parse_product_input(
     if not isinstance(raw, str):
         return None
     text = raw.strip()
-    if not text or any(ch in text for ch in ("\r", "\n", "\x00", "\\")):
+    if not text or any(ord(ch) < 32 or ch == "\\" for ch in text):
         return None
     if ".." in text or "%2e" in text.lower():
         return None
@@ -125,7 +145,7 @@ def parse_product_input(
             parts = urllib.parse.urlsplit("https://" + text)
     except ValueError:
         return None
-    if parts.username is not None or parts.password is not None:
+    if not _strict_host_and_port(parts):
         return None
     match = _PRODUCT_PATH_RE.fullmatch(parts.path)
     if not match:
@@ -146,15 +166,18 @@ def validate_redirect_path(
     if not isinstance(location, str):
         return None
     text = location.strip()
-    if not text or any(ch in text for ch in ("\r", "\n", "\x00", "\\")):
+    if not text or any(ord(ch) < 32 or ch == "\\" for ch in text):
         return None
     if ".." in text or "%2e" in text.lower():
         return None
     if text.startswith("/") and not text.startswith("//"):
         path = urllib.parse.urlsplit(text).path
     elif text.startswith("https://") and url_on_hosts(text, allowed_hosts):
-        parts = urllib.parse.urlsplit(text)
-        if parts.username is not None or parts.password is not None:
+        try:
+            parts = urllib.parse.urlsplit(text)
+        except ValueError:
+            return None
+        if not _strict_host_and_port(parts):
             return None
         path = parts.path
     else:
@@ -165,8 +188,11 @@ def validate_redirect_path(
     slug = match.group(1)
     if slug in {".", ".."} or ".." in slug:
         return None
-    if expected_id and not slug.upper().endswith(expected_id.upper()):
-        return None
+    if expected_id:
+        slug_u = slug.upper()
+        exp_u = expected_id.upper()
+        if slug_u != exp_u and not slug_u.endswith(f"-{exp_u}"):
+            return None
     return f"/products/{slug}"
 
 
@@ -341,12 +367,10 @@ def extract_pricing(raw: Mapping[str, Any]) -> tuple[ParsedPricing, list[str]]:
     pr: Mapping[str, Any] = raw_pr if isinstance(raw_pr, Mapping) else {}
     pid = compact_product_id(raw.get("id")) or R.flatten_text(raw.get("id")) or "?"
 
-    main_rub = _kopecks_to_rub(pr.get("main_value"))
-    if main_rub is None:
-        main_rub = _kopecks_to_rub(raw.get("price"))
-    add_rub = _kopecks_to_rub(pr.get("additional_value"))
-    if add_rub is None:
-        add_rub = _kopecks_to_rub(raw.get("cost"))
+    raw_main = raw.get("price") if pr.get("main_value") is None else pr["main_value"]
+    raw_add = raw.get("cost") if pr.get("additional_value") is None else pr["additional_value"]
+    main_rub = _kopecks_to_rub(raw_main)
+    add_rub = _kopecks_to_rub(raw_add)
 
     wholesale_price, wholesale_min_qty = _extract_bulk_tier(raw)
     card_promo = _is_card_promo(raw, pr)
@@ -748,7 +772,7 @@ def parse_card_html(html: str, *, fallback_url: str | None = None) -> tuple[Glob
     )
     if in_stock is False:
         pricing = ParsedPricing(None, None, None, None, None, None)
-        warnings: list[str] = []
+        warnings: list[str] = ["info:out_of_stock: Globus product is out of stock (prices cleared)"]
         unit_price_rub: float | None = None
         unit_price_unit: Literal["кг", "л"] | None = None
     else:
