@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Vladimir-Human/ru-marketplace-mcp",
-  "description": "Read-only MCP for 51 RU/CN marketplaces (general, grocery, pharmacy, DIY, books, beauty, digital)",
+  "description": "Read-only MCP price-comparison & shopping engine for 51 RU/CN stores (122 tools, keyless)",
   "title": "ru-marketplace-mcp",
   "version": "2.12.0",
   "websiteUrl": "https://github.com/Vladimir-Human/ru-marketplace-mcp",

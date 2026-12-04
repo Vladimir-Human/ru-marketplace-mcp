@@ -22,9 +22,9 @@ so habits and configs carry over — but the operator wires a single `marketplac
 entry instead of per-source entries. The server exposes 122 tools.
 
 ## When to use
-- "Where is X cheapest" — compare_prices fans out across all searchable sources
-- Client setup: one config entry, not thirteen
-- Health overview: the CLI's `doctor` runs every selfcheck at once
+- "Where is X cheapest" — compare_prices fans out across all 49 searchable stores (or `@category` presets)
+- Client setup: one config entry, not fifty-three
+- Health overview: the CLI's `doctor` runs every selfcheck at once (`doctor --local` checks environment offline)
 - A source came back empty and you can't tell installed-but-quiet from never-loaded
   → `marketplace_sources`
 - Planning a fan-out, or a call just failed with a CDP/transport error
@@ -73,12 +73,9 @@ entry instead of per-source entries. The server exposes 122 tools.
   `dsh` prints `cordis.patch.yml` rows. Default profile is `compare`
   (`compare-mcp`); pass `--profile decision` or `--profile full`, or
   `--per-source` for per-connector entries.
-- `marketplace-mcp doctor [--status-file path]` — per-source health plus a CDP
-  session probe, with an optional machine-readable JSON snapshot for monitoring. Exit
-  codes are meaningful for automation and CI: `0` everything healthy, `1` a parser
-  drifted (alarm — report issue), `2` nothing drifted but at least one source is
-  inconclusive (blocked, rate-limited, `budget_refused`, or missing CDP/login), `3`
-  status-file write failure, `4` checker exception or invalid CLI arguments (alarm).
+- `marketplace-mcp config --client <host>` — render a ready-to-paste JSON/TOML/CLI/HTTP config snippet for 9 MCP hosts (`claude-desktop`, `claude-code`, `cursor`, `antigravity`, `vscode`, `windsurf`, `codex`, `gemini-cli`, `http`) with `--profile`, `--sources`, `--http-port`, and `--cors`.
+- `marketplace-mcp doctor [source...] [--local] [--json] [--status-file path]` — per-source health plus a CDP session probe (`--local` runs fast offline diagnostics with zero network calls), with an optional machine-readable JSON snapshot for monitoring. Exit codes are meaningful for automation and CI: `0` everything healthy, `1` a parser drifted (alarm — report issue), `2` nothing drifted but at least one source is inconclusive (blocked, rate-limited, `budget_refused`, or missing CDP/login), `3` status-file write failure, `4` checker exception or invalid CLI arguments (alarm).
+- `marketplace-mcp compare <query> [--format table|markdown|csv|json]`, `marketplace-mcp watchlist list|add|remove`, and `marketplace-mcp serve --port 8765 --cors [--cors-origins ...]` — CLI price comparison export, opt-in local SQLite price watches, and Streamable HTTP with opt-in CORS + Chrome PNA.
 
 ## Gotchas
 - Recovery-aware clients should read `source_outcomes.requires_user_action`
@@ -92,11 +89,14 @@ entry instead of per-source entries. The server exposes 122 tools.
 - A source whose optional deps are missing is simply absent from the set —
   `marketplace_sources` says which and why.
 - Set `MARKETPLACE_SOURCES` on the unified server to mount only a comma-separated
-  subset (`wildberries,ozon,compare`) or `@<category>` presets (`@hardware,compare`,
-  `@electronics,ozon,compare`); unset or blank keeps every source. The aliases
-  `wb`, `ym`/`yandex`, `detmir`, and `ali` work too. Unknown names or unknown
-  `@presets` fail at startup instead of silently producing a partial server, and
-  deselected sources are reported with a `deselected` reason.
+  subset (`wildberries,ozon,compare`) or any of the 15 `@<category>` presets
+  (`@general`, `@hardware`, `@electronics`, `@grocery`, `@diy`, `@pharmacy`,
+  `@digital`, `@fashion`, `@kids`, `@books`, `@beauty`, `@classifieds`,
+  `@cross_border`, `@aggregator`, `@real_estate`); unset or blank keeps all 51
+  stores + `compare`. Aliases (`wb`, `ym`/`yandex`, `detmir`, `ali`, `5ka`, `vv`,
+  `obi`, `lemana`, `vi`, `ot`, etc.) work too. Unknown names or unknown `@presets`
+  fail at startup instead of silently producing a partial server, and deselected
+  sources are reported with a `deselected` reason.
 - compare_prices ranks on everyday ruble prices; Taobao (CNY) is reported in
   `price_native` but never ranked against rubles.
 ## DSH activation

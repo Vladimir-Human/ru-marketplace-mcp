@@ -1,7 +1,7 @@
 {
   "name": "ru-marketplace-mcp-dsh",
   "version": "2.12.0",
-  "description": "Read-only MCP servers and cross-marketplace price comparison for 12 Russian and Chinese marketplaces (Wildberries, Ozon, Yandex Market, Avito, Cian, AliExpress, Taobao, Detsky Mir, Megamarket, Lamoda, DNS, Citilink) plus 14 Agent Skills for DeepSeek Harness",
+  "description": "Honest, read-only AI-agent price-comparison & shopping intelligence MCP engine across 51 RU/CN stores (general marketplaces, PC hardware, 12 grocery chains, 6 DIY, 4 pharmacies, 5 digital/gaming stores, books, beauty, classifieds & Cian) — 122 tools, 6 prompts & 53 Agent Skills for DeepSeek Harness",
   "type": "module",
   "license": "MIT",
   "homepage": "https://github.com/Vladimir-Human/ru-marketplace-mcp/tree/main/dsh#readme",
@@ -18,6 +18,8 @@
     "mcp-server",
     "model-context-protocol",
     "agent-skills",
+    "price-comparison",
+    "shopping-assistant",
     "wildberries",
     "ozon",
     "yandex-market",
@@ -30,10 +32,13 @@
     "megamarket",
     "detsky-mir",
     "cian",
+    "grocery",
+    "diy",
+    "pharmacy",
+    "digital-goods",
     "russia",
     "ecommerce",
-    "real-estate",
-    "price-comparison"
+    "real-estate"
   ],
   "files": [
     "cordis.patch.yml",

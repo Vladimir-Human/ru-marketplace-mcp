@@ -49,6 +49,10 @@ network, OS or session.
 | DNS | ❌ 401 | Qrator JS proof-of-work | ✅ via your Chrome |
 | Citilink | ❌ 429 | Qrator rate block | ✅ via your Chrome |
 | AliExpress | ❌ x5sec challenge | x5sec; search works in a real Chrome | ✅ via your Chrome |
+| Cian (`cian.ru`) | ❌ WAF by IP | WAF blocks plain HTTP; in-browser `api.cian.ru` JSON works in Chrome | ✅ via your Chrome |
+| Regard (`regard.ru`) | ✅ works | none observed (anonymous HTTP) | ✅ |
+| CompDay (`compday.ru`) | ✅ works | none observed (anonymous HTTP; cash on search, card on card) | ✅ |
+| 28bit (`28bit.ru`) | ✅ works | none observed (anonymous HTTP; cash-only retail) | ✅ |
 | M.Video | ✅ works (anonymous HTTP BFF + 7 region/guest cookies) | none observed | ✅ |
 | Eldorado | ✅ works (anonymous HTTP single-fetch `.data`) | none observed | ✅ |
 | Price.ru | ✅ works | DDoS-Guard (dormant at polite pace) | ✅ |
@@ -206,7 +210,7 @@ The real trap here was not anti-bot but a **stale index**:
 
 #### When the API refuses: rendered pages (`WB_TRANSPORT=dom`)
 
-Measured 2026-09-30 from a residential Moscow address (MTS), Windows, Claude
+Measured 2026-09-30 from the owner's machine (Russian residential ISP), Windows, Claude
 Desktop, CDP Chrome in a clean profile that had passed WB's own browser check:
 `card.wb.ru`, `search.wb.ru` and `catalog.wb.ru` answered 403 to httpx, to
 curl_cffi impersonation, and to a real Chrome navigating to them; the site's

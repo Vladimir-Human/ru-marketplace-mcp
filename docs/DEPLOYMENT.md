@@ -48,12 +48,16 @@ enforces this across the connector source, `mcp_core.runtime` included.
 
 ## Unified source selection
 
-The unified `marketplace-mcp` server mounts every source by default. Set
-`MARKETPLACE_SOURCES` to a comma-separated list of canonical names to reduce the
-tool surface and wire cost, for example
-`wildberries,ozon,yandex_market,compare`. The aliases `wb`, `ym`/`yandex`,
-`detmir`, and `ali` are accepted. Unset or blank means all sources; unknown
-names fail at startup with the supported-source list instead of silently
+The unified `marketplace-mcp` server mounts all 51 stores plus `compare` (122
+tools) by default. Set `MARKETPLACE_SOURCES` to a comma-separated list of
+canonical names, aliases (`wb`, `ym`/`yandex`, `detmir`, `ali`, `5ka`, `vv`,
+`obi`, `lemana`, `vi`, `ot`, …), or any of the **15 `@category` presets**
+(`@general`, `@hardware`, `@electronics`, `@grocery`, `@diy`, `@pharmacy`,
+`@digital`, `@fashion`, `@kids`, `@books`, `@beauty`, `@classifieds`,
+`@cross_border`, `@aggregator`, `@real_estate`) to reduce the tool surface and
+wire cost — for example `@hardware,wildberries,ozon,compare` or
+`@grocery,compare`. Unset or blank means all sources; unknown names or unknown
+`@presets` fail at startup with the supported-source list instead of silently
 starting a partial server. Deselected sources remain visible in
 `marketplace_sources.skipped` with a `deselected` reason, and `compare_prices`
 uses the same selected subset.
@@ -172,9 +176,9 @@ uv's deletable cache. When `UV` is set and the running prefix lies inside
 binary plus `tool run --from ru-marketplace-mcp==<installed-version> <script>`.
 That pin is reproducible. To move to a newer release, run that release's
 `marketplace-mcp install <client> --write --force`; the CLI note shows the
-version-selection command. `<client>` is `claude`, `cursor` or `claude-code`.
-This is preparation for the owner's first PyPI release, not a claim that the
-package is already available there.
+version-selection command. `<client>` is any of the 9 supported targets:
+`claude`, `cursor`, `vscode`, `windsurf`, `antigravity`, `gemini`,
+`claude-code`, `codex`, or `dsh`.
 
 ## HTTP (opt-in)
 
@@ -345,13 +349,17 @@ printing the expanded secret values.
 
 ## Honest limitations
 
-### Tier-2 sources (authenticated Chrome) need a reachable Chrome in Docker
+### Tier-2 sources (Chrome CDP) need a reachable Chrome in Docker
 
-Ozon, Avito, Taobao, Megamarket, Lamoda search, DNS and Citilink all have a
-tier 2 (see [CDP_SETUP.md](CDP_SETUP.md)). Tier 2 exists
-because Ozon answers datacenter traffic with an endless redirect loop that no
-TLS fingerprint clears; the fix is to fetch **inside a browser you are already
-logged into**, over the Chrome DevTools Protocol.
+Eighteen stores are CDP-only (`avito`, `taobao`, `megamarket`, `dns`,
+`citilink`, `aliexpress`, `cian`, `onlinetrade`, `lenta`, `pyaterochka`,
+`perekrestok`, `av`, `dixy`, `apteka`, `petrovich`, `vseinstrumenti`,
+`goldapple`, `lemanapro`), three use hybrid HTTP → CDP (`ozon`, `yandex_eda`,
+`lamoda`), and Wildberries optionally falls back to Chrome on HTTP 403
+(`WB_DOM_FALLBACK=1`; see [CDP_SETUP.md](CDP_SETUP.md)). Tier 2 exists
+because anti-bot gates such as Ozon's 307 redirect loop, Qrator, or ServicePipe
+reject datacenter HTTP fingerprints outright; the fix is to fetch **inside a
+real browser**, over the Chrome DevTools Protocol.
 
 The connector's CDP client dials `http://<CHROME_CDP_HOST>:<CHROME_CDP_PORT>`.
 Both are configurable: `CHROME_CDP_HOST` defaults to `127.0.0.1` and
@@ -388,11 +396,15 @@ control of that Chrome profile and every session in it**. Use a dedicated
 scraping profile logged into the marketplaces you need and nothing else, exactly
 as CDP_SETUP.md requires. Never expose 9222 beyond loopback.
 
-The same tier-2 story now covers every challenge-gated source, not just Ozon:
-Avito (IP firewall), Taobao (signed mtop API), Megamarket (ServicePipe), Lamoda
-search (redirect loop), DNS and Citilink (Qrator proof-of-work). One Chrome
-sidecar serves them all — log each marketplace into the same dedicated profile
-once, and `CHROME_CDP_HOST=chrome` lets every connector reach it.
+The same tier-2 story covers every challenge-gated source, not just Ozon:
+Avito (IP firewall), Taobao (signed mtop API + login), Megamarket (ServicePipe
++ login), AliExpress (x5sec), Cian (WAF by IP), Lamoda search (redirect loop),
+DNS / Citilink / Lenta / Dixy / Apteka.ru / Petrovich / Lemana PRO (Qrator),
+OnlineTrade / Pyaterochka / Perekrestok / Azbuka Vkusa / VseInstrumenti
+(ServicePipe), Gold Apple (JS device-check), and Yandex Eda product cards. One
+Chrome sidecar serves all of them — log into Taobao and Megamarket (and any
+other site you want warmed) inside that dedicated profile once, and
+`CHROME_CDP_HOST=chrome` lets every connector reach it.
 
 DNS does not need a manual visit first: the transport waits up to about 10 s for
 Qrator's HTTP 401 check to reload into the real page. If it does not clear, open

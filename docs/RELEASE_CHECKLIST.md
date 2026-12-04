@@ -16,7 +16,7 @@
 **Go** — всё сразу:
 
 - офлайн-гейт зелёный, покрытие выше порога 80;
-- `e2e_stdio_check.py` даёт 30/30 (15 серверов в обоих протоколах), у всех
+- `e2e_stdio_check.py` даёт 108/108 (54 консольных сервера в обоих протоколах), у всех
   серверов версия релиза;
 - `python scripts/live_check.py doctor` вернул `0`, либо `2` с понятным
   объяснением по каждому непроверенному источнику. Строка `refused before
@@ -101,10 +101,10 @@ npm ci --no-audit --no-fund
 
 ## 2. Консистентность версий
 
-Одна версия живёт в восьмидесяти восьми местах: шестнадцать `pyproject.toml`,
-пятнадцать `__version__`, четырнадцать `SERVER_VERSION`, четырнадцать пинов
-`mcp-core==` в `pyproject.toml` коннекторов, `server.json`, OCI identifier, `dsh/package.json`,
-пять манифестов плагинов, восемнадцать тегов образа в `docker-compose.yml`, `docs/DEPLOYMENT.md` и `dsh/README.md` и три пина
+Одна версия живёт в 286 местах: 55 `pyproject.toml`,
+54 `__version__`, 53 `SERVER_VERSION`, 53 пина
+`mcp-core==` в `pyproject.toml` коннекторов, `server.json`, версия PyPI в `server.json`, OCI identifier, `dsh/package.json`,
+5 манифестов плагинов, 59 тегов образа в `docker-compose.yml`, `docs/DEPLOYMENT.md`, `dsh/README.md` и `llms-install.md` и 3 пина
 релиза в `docs/DEPLOYMENT.md`. Вручную такое не
 сверяется — при подготовке 1.2.1 тринадцать `__version__` остались на прошлой
 версии и никто этого не заметил. Поэтому сверяет скрипт, он входит в гейт:
@@ -121,7 +121,8 @@ JSON-RPC — это единственное место, где число пр�
 
 ## 3. Живая проверка с машины оператора
 
-Семь источников отказывают датацентровым адресам, поэтому CI их не проверяет.
+21 источник (18 CDP-only и 3 гибридных HTTP → CDP, плюс WB DOM fallback) зависит
+от домашнего адреса и/или Chrome CDP, поэтому CI их не проверяет.
 Это единственное место, где они проверяются вообще.
 
 Живые запросы идут только через `scripts/live_check.py` или `pytest -m live`:
@@ -229,7 +230,7 @@ git checkout -b release/vX.Y.Z
 git add -A
 git commit
 git push -u origin release/vX.Y.Z
-gh pr create --base main --head release/vX.Y.Z --body-file RELEASE_NOTES_vX.Y.Z.md
+gh pr create --base main --head release/vX.Y.Z --body-file docs/releases/RELEASE_NOTES_vX.Y.Z.md
 gh pr edit --add-label no-changelog
 ```
 
@@ -251,8 +252,8 @@ git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
-Пуш тега запускает release workflow: он собирает 30 артефактов (15 wheel и 15
-sdist) и прикладывает их к релизу.
+Пуш тега запускает release workflow: он собирает 108 артефактов (54 wheel и 54
+sdist) плюс бандл MCPB и прикладывает их к релизу.
 
 ## PyPI (maintainer)
 
@@ -260,7 +261,7 @@ sdist) и прикладывает их к релизу.
 [DEPLOYMENT.md — PyPI (maintainer)](DEPLOYMENT.md#pypi-maintainer): это единственный
 список точных полей для владельца. Владелец выполнил её 2026-10-31, и теперь каждый
 тег `v*` публикует бандл; без настройки (например, в форке) job пропускается.
-Токен API не нужен. Публикуется только дополнительный бандл, а не 15 workspace-пакетов.
+Токен API не нужен. Публикуется только дополнительный бандл, а не 54 workspace-пакета.
 
 Перед выпуском проверьте:
 
@@ -272,7 +273,7 @@ sdist) и прикладывает их к релизу.
   `workflow_dispatch` тоже запускайте на теге, не на ветке;
 - конфиг из uv tool использует пин релиза, обновляемый через `install --write --force`.
 
-30 артефактов существующего GitHub Release workflow остаются как прежде.
+108 артефактов существующего GitHub Release workflow (54 wheel и 54 sdist) остаются как прежде.
 
 ## 8. Проверка после публикации
 
@@ -286,7 +287,7 @@ uv run python scripts/e2e_stdio_check.py
 ```
 
 Проверить страницу релиза глазами: текст на месте, таблица проверенных
-источников отрисовалась, приложено 30 файлов (15 wheel и 15 sdist).
+источников отрисовалась, приложено 108 пакетных файлов (54 wheel и 54 sdist) плюс `.mcpb`.
 
 Проверить PyPI: на https://pypi.org/project/ru-marketplace-mcp/ видна версия X.Y.Z
 с одним wheel и одним sdist, а пакет запускается без checkout:
@@ -309,7 +310,7 @@ for.
 ## Go / no-go
 
 **Go** — all at once: the offline gate is green and above the 80% coverage
-floor; `e2e_stdio_check.py` reports 30/30 (15 servers in both protocols) at
+floor; `e2e_stdio_check.py` reports 108/108 (54 stdio scripts in both protocols) at
 the release version; `python scripts/live_check.py doctor` returns `0`, or `2`
 with a clear account of every unverified source (a closing `refused before
 sending` line means the budget stopped those marketplaces' requests, so their
@@ -339,22 +340,22 @@ entered a rouble ranking; a clean install, image build or CI is red.
 1. **Offline gate** — lock check, frozen sync, tests, ruff, mypy on the host
    plus win32 and darwin, the no-print, version-consistency and
    lock-revision checks, the 80% coverage floor, `uv run pytest -q scripts` for
-   operational gate regressions, and a real stdio MCP session for all fifteen
-   servers, and `scripts/grace_index.py --check-evidence` (the evidence file was
+   operational gate regressions, and a real stdio MCP session for all 54
+   console scripts, and `scripts/grace_index.py --check-evidence` (the evidence file was
    written by `--evidence` on this exact tree, every gate passing). Install the locked DOM test dependencies with
    `npm ci --no-audit --no-fund`. Relocking `uv.lock` needs uv 0.13.6 or newer
    (`uvx --from uv==0.13.6 uv lock`): an older uv downgrades the lockfile
    revision the images build from. Use `--durations=10` to investigate slow
    tests; total runtime alone does not prove network access.
 2. **Version consistency** — `scripts/check_versions.py` compares all
-   eighty-eight declarations (sixteen `pyproject.toml`, fifteen `__version__`,
-   fourteen `SERVER_VERSION`, fourteen `mcp-core==` pins, five plugin manifests, eighteen image tags,
-   three deployment-guide release pins, `server.json`, its OCI image identifier,
+   286 declarations (55 `pyproject.toml`, 54 `__version__`,
+   53 `SERVER_VERSION`, 53 `mcp-core==` pins, 5 plugin manifests, 59 image tags,
+   3 deployment-guide release pins, `server.json`, its PyPI package version, its OCI image identifier,
    and `dsh/package.json`) against the root `pyproject.toml`;
    `e2e_stdio_check.py` then reports what the running servers
    actually say.
-3. **Live checks from the operator's machine** — seven sources refuse datacenter
-   addresses, so this is the only place they are exercised at all. Live requests
+3. **Live checks from the operator's machine** — 21 sources (18 CDP-only plus 3 hybrid HTTP → CDP, and WB DOM fallback) refuse datacenter
+   addresses or need local Chrome, so this is the only place they are exercised at all. Live requests
    go only through `scripts/live_check.py` or `pytest -m live`: both install the
    owner's budget of at most 40 requests per run, at most 8 per marketplace and
    at least 3 s between requests to one marketplace. The ledger is shared in
@@ -392,8 +393,8 @@ entered a rouble ranking; a clean install, image build or CI is red.
    tagging, run the `Image check` workflow: it builds both images and drives the
    stdio image through a real MCP session. Without it a broken Dockerfile or a
    missing package surfaces only after the tag push, once the image is already
-   published. The tag push builds and attaches 30 artifacts (15 wheels and 15
-   sdists).
+   published. The tag push builds and attaches 108 package artifacts (54 wheels and 54
+   sdists) plus the `.mcpb` bundle.
 8. **Verify after publishing** — clone the tag fresh, sync, and run
    `e2e_stdio_check.py`, then read the release page. Check that
    https://pypi.org/project/ru-marketplace-mcp/ lists X.Y.Z with one wheel and one
@@ -406,8 +407,8 @@ Follow the single owner-registration checklist in
 [DEPLOYMENT.md — PyPI (maintainer)](DEPLOYMENT.md#pypi-maintainer). The owner
 completed it on 2026-10-31, so every `v*` tag now publishes the bundle; without it
 (in a fork, say) the publish job is skipped. No API token is used. Only the additional
-bundle goes to PyPI, not the 15 workspace distribution names. Check the generated
+bundle goes to PyPI, not the 54 workspace distribution names. Check the generated
 metadata and both local artifacts, the **PyPI bundle installs** CI job, and the
 wheel `METADATA` version against the selected `v*` tag (also for manual dispatch).
-The existing 30 GitHub Release artifacts and Docker builds stay unchanged;
+The existing 108 GitHub Release artifacts and Docker builds stay unchanged;
 uv-tool client entries pin a release and refresh it with `install --write --force`.

@@ -21,7 +21,7 @@ replace `uv run marketplace-mcp` with `uvx ru-marketplace-mcp` when running
 without a clone (AI agents: see [llms-install.md](../llms-install.md)).
 
 If you prefer a local source checkout (for development, custom env pins, or
-loading the 14 Agent Skills in `skills/`):
+loading the 53 Agent Skills in `skills/`):
 
 ```console
 git clone https://github.com/Vladimir-Human/ru-marketplace-mcp.git
@@ -34,12 +34,12 @@ servers without running the test suite or installing Node.
 
 ## 2. Choose one server for your task
 
-| Profile (`--profile`) | Size | Best for |
+| Profile (`--profile`) | Size (`tools/list`) | Best for |
 | --- | --- | --- |
-| **`compare`** *(default)*<br>`compare-mcp` | 4 · ≈1.7k | Compare prices and verify an offer |
-| **`decision`**<br>`decision-mcp` | 5 · ≈2.0k | Compare + `decision_inspect` shortlist card/reviews |
-| **`full`**<br>`marketplace-mcp` | 39 · ≈13.1k | Per-marketplace search, reviews, seller IDs, Cian (`MARKETPLACE_SOURCES` narrows it) |
-| Single marketplace<br>`--per-source` | 2–8 · min. | Only one connector (`wb-mcp`, `ozon-mcp`, `cian-mcp`, …) |
+| **`compare`** *(default)*<br>`compare-mcp` | 9 tools · 6 prompts · ≈3.9k | Compare prices, baskets, URLs, price history, review signals, watchlists & verify offers |
+| **`decision`**<br>`decision-mcp` | 10 tools · 6 prompts · ≈4.2k | Compare + `decision_inspect` shortlist card/reviews |
+| **`full`**<br>`marketplace-mcp` | 122 tools · 6 prompts · ≈44.7k | Direct per-store search, reviews, seller IDs, groceries, DIY, pharmacy, digital & Cian (`MARKETPLACE_SOURCES` + `@category` presets narrow it) |
+| Single store<br>`--per-source` | 2–8 tools · min. | Only one connector out of 54 console scripts (`wb-mcp`, `ozon-mcp`, `vkusvill-mcp`, `cian-mcp`, …) |
 
 Start with the guided setup:
 
@@ -78,14 +78,19 @@ file as `<file>.bak-<timestamp>`. For `claude-code` and `codex`, `install`
 prints the exact `claude mcp add` or `codex mcp add` command to run; for `dsh`,
 it prints `cordis.patch.yml` rows. Restart the client afterwards.
 
-The default `--profile compare` runs `compare-mcp`: 4 price-comparison tools,
-the cheapest per request. `--profile decision` adds shortlist card inspection
-(5 tools), and `--profile full` runs `marketplace-mcp` with every per-source
-tool (measured per profile in [TOOLS.md](TOOLS.md)). The entry name stays
-`marketplace`, and a config that already has it keeps its profile unless you
-pass `--profile`. `--write --dry-run` shows what would be written and writes
-nothing; `--per-source` writes one entry per source instead and cannot be
-combined with `--profile`.
+The default `--profile compare` runs `compare-mcp`: 9 price-comparison &
+shopping-intelligence tools plus 6 built-in prompts, the cheapest per request.
+`--profile decision` adds shortlist card inspection (10 tools), and
+`--profile full` runs `marketplace-mcp` with all 122 tools across 51 stores
+(measured per profile in [TOOLS.md](TOOLS.md); use `MARKETPLACE_SOURCES` with
+canonical names, aliases, or `@category` presets such as `@hardware,ozon,compare`
+to trim the full mount). To print a ready-to-paste snippet without touching
+files, use `marketplace-mcp config --client <host>` (supports 9 hosts including
+`http` with `--cors`). The entry name stays `marketplace`, and a config that
+already has it keeps its profile unless you pass `--profile`.
+`--write --dry-run` shows what would be written and writes nothing;
+`--per-source` writes one entry per source instead and cannot be combined with
+`--profile`.
 
 If you prefer to paste the configuration yourself, start with one entry in your
 client's MCP configuration. Replace the absolute
@@ -117,13 +122,17 @@ The command prints the per-source block for manual insertion. Copy only the
 sources you want; without `--per-source` it prints the single `marketplace`
 entry for the selected profile described above.
 
-## 3. Check two sources before adding a browser
+## 3. Check local health and anonymous HTTP sources before adding a browser
 
 ```console
-uv run marketplace-mcp doctor wildberries yandex_market
+uv run marketplace-mcp doctor --local
+uv run marketplace-mcp doctor wildberries yandex_market vkusvill regard
 ```
 
-With the default `WB_TRANSPORT=api`, these checks use anonymous HTTP. A blocked
+`--local` checks Python, installed packages, Chrome CDP reachability, and
+configuration offline with zero network calls. Thirty of the 51 stores work
+purely over anonymous HTTP without Chrome. With the default `WB_TRANSPORT=api`,
+these checks use anonymous HTTP. A blocked
 endpoint can still require a different network. Doctor's Chrome status is separate:
 a missing Chrome does not prevent anonymous HTTP checks from working. If you set
 `WB_TRANSPORT=dom`, WB's `card` and `search_v9` checks instead open two pages in

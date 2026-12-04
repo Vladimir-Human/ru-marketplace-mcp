@@ -33,6 +33,8 @@ uv run python scripts/gen_tools_doc.py --check
 uv run python scripts/check_provenance.py
 uv run python scripts/check_versions.py
 uv run python scripts/check_lock_revision.py
+uv run python scripts/check_arch.py
+uv run python scripts/grace_index.py --check
 uv run python scripts/mcp_wire.py compare-mcp decision-mcp marketplace-mcp \
   --baseline work/performance/wire-baseline.json --max-token-regression-percent 10
 ```
@@ -144,12 +146,14 @@ GRACE (Graph-RAG Anchored Code Engineering) связывает требован�
 
 ## Что в область проекта входит, а что нет
 
-Входит: чтение публичных данных каталога, работа над надёжностью, новые
-маркетплейсы, прошедшие проверку реализуемости, улучшение документации для агентов.
+Входит: чтение публичных данных каталога, опциональный read-only слой официальных
+API строго из runtime `os.environ` ([docs/OFFICIAL_APIS.md](docs/OFFICIAL_APIS.md)),
+работа над надёжностью, новые маркетплейсы после одобрения владельца и 5-шаговой
+пробы, улучшение документации и навыков агентов.
 
-Не входит: всё, что требует хранения учётных данных или аккаунта; операции записи
-(оформление заказов, публикация отзывов); сервисы обхода капчи; массовый парсинг в
-темпе, от которого защищают текущие ограничения вежливости.
+Не входит: хранение учётных данных или чтение секретов из `.env`/диска; операции
+записи (оформление заказов, смена цен, публикация отзывов); сервисы обхода капчи;
+массовый парсинг быстрее встроенных ограничений вежливости.
 
 ---
 
@@ -187,6 +191,8 @@ uv run python scripts/gen_tools_doc.py --check
 uv run python scripts/check_provenance.py
 uv run python scripts/check_versions.py
 uv run python scripts/check_lock_revision.py
+uv run python scripts/check_arch.py
+uv run python scripts/grace_index.py --check
 uv run python scripts/mcp_wire.py compare-mcp decision-mcp marketplace-mcp \
   --baseline work/performance/wire-baseline.json --max-token-regression-percent 10
 ```
@@ -301,9 +307,11 @@ turn out to be infeasible, and that is worth knowing early.
 
 ## Scope
 
-In scope: read-only public catalog data, reliability work, new marketplaces that pass
-the feasibility probe, better agent-facing documentation.
+In scope: read-only public catalog data, opt-in read-only official APIs reading
+credentials strictly from runtime `os.environ` ([docs/OFFICIAL_APIS.md](docs/OFFICIAL_APIS.md)),
+reliability work, owner-approved new stores that pass the 5-question feasibility
+probe, and better agent-facing documentation and skills.
 
-Out of scope: anything requiring stored credentials or an account; write operations
-(placing orders, posting reviews); captcha-solving services; bulk scraping at a rate
-these politeness limits are designed to prevent.
+Out of scope: storing credentials or loading secrets from `.env`/disk; write
+operations (placing orders, changing prices, posting reviews); captcha-solving
+services; bulk scraping faster than the built-in politeness pacing.

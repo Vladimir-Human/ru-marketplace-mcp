@@ -5,17 +5,14 @@ Some marketplaces refuse datacenter traffic outright. Ozon answers
 clears it. The reliable answer is not a better fingerprint — it is to run the fetch
 **inside a browser you already trust**, over the Chrome DevTools Protocol.
 
-Nine sources use this: Ozon, Avito, Taobao, Megamarket, Lamoda, DNS, Citilink,
-AliExpress and Cian.
-The split matters. Taobao, Megamarket, DNS, Citilink, AliExpress and Cian are
-**CDP-only** — no anonymous tier exists, so nothing reads from them without a logged-in Chrome. Ozon
-and Avito search use CDP as a **tier-2 fallback**: tier 1 (TLS impersonation) usually works
-from a Russian residential IP, and CDP only kicks in when the anonymous tier is
-challenged; Avito cards and seller profiles always read the rendered page in Chrome
-(since 2026-10-12). Lamoda is split — cards try anonymous GraphQL first and fall back
-to Chrome when it is refused (the 307 loop, 2026-10-12), search needs CDP.
-Wildberries search and cards also use CDP in `WB_TRANSPORT=dom`, or when their
-configured API-to-DOM fallback runs. Yandex Market and Detsky Mir do not use CDP.
+Out of 51 shipped stores, **30 run purely over anonymous HTTP** without Chrome
+(Wildberries also auto-falls back to Chrome on HTTP 403 when `WB_DOM_FALLBACK=1`
+is left on). The remaining **21 stores** can use your local Chrome over CDP:
+
+- **18 CDP-only stores** (no anonymous tier exists):
+  - **2 require a shopper login in Chrome:** `taobao` (signed mtop API), `megamarket` (ServicePipe + authenticated session).
+  - **16 require no account login:** `avito` (cards/sellers always CDP; search has HTTP tier 1), `dns`, `citilink`, `aliexpress`, `cian`, `onlinetrade`, `lenta`, `pyaterochka`, `perekrestok`, `av` (Azbuka Vkusa), `dixy`, `apteka`, `petrovich`, `vseinstrumenti`, `goldapple`, and `lemanapro`.
+- **3 hybrid HTTP → CDP stores:** `ozon` (TLS impersonation first, CDP fallback when challenged), `yandex_eda` (retail search over anonymous HTTP, product cards over CDP), and `lamoda` (cards try anonymous GraphQL first and fall back once to CDP; search uses CDP).
 
 ## Read this before you enable it
 
@@ -161,12 +158,16 @@ then prints how to start the scraping Chrome, or, when another program holds the
 port, how to pick a free one. `browser show` sends browser-level
 CDP commands only: it opens no page and requests nothing from any website.
 
-### 3. Log into the marketplaces you need — and nothing else
+### 3. Log into the marketplaces that need a session — and nothing else
 
-In the window that opens, sign into whichever CDP sources you use — `ozon.ru`,
-`avito.ru`, `taobao.com`, `megamarket.ru`, `lamoda.ru`, `dns-shop.ru`,
-`citilink.ru`, `aliexpress.ru`, `cian.ru`. One profile serves them all. **Do not** sign into banking, email, or
-work accounts here. Keeping it single-purpose is what bounds the risk.
+In the window that opens, **only Taobao (`taobao.com`) and Megamarket
+(`megamarket.ru`) strictly require a shopper login**. Other CDP stores (Ozon,
+Avito, DNS, Citilink, AliExpress, Cian, OnlineTrade, Lenta, Pyaterochka,
+Perekrestok, Azbuka Vkusa, Dixy, Apteka.ru, Petrovich, VseInstrumenti, Gold
+Apple, Lemana PRO, Lamoda, Yandex Eda cards) work without signing into an
+account once Qrator / ServicePipe checks clear in the browser. One dedicated
+profile serves all of them. **Do not** sign into banking, email, or work
+accounts here. Keeping it single-purpose is what bounds the risk.
 
 DNS does not need a manual visit first. The transport waits up to about 10 s for
 Qrator's HTTP 401 page to reload itself into the real page. If the check does not
@@ -204,7 +205,9 @@ payload shape and the connector needs updating.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `CHROME_CDP_PORT` | `9222` | Debugging port |
+| `CHROME_CDP_PORT` | `9222` | Debugging port (`auto` explicitly enables free-port fallback) |
+| `CHROME_CDP_PORT_FALLBACK` | `1` | When `9222` is held by another program on loopback and `CHROME_CDP_PORT` is not pinned to a specific number, automatically reuse a verified ready port from `SCRAPING_PROFILE/.cdp-port.json` or launch on a free loopback port (never attaches to an unrelated Chrome profile); set `0` to disable |
+| `CHROME_CDP_PORT_RANGE` | `9223..9232` | Candidate loopback fallback port range (falls back to an OS ephemeral port if all candidates are busy) |
 | `CHROME_NAV_TIMEOUT_MS` | `20000` | Initial page-navigation timeout in milliseconds, shared by Playwright and raw CDP unless a connector supplies its own value; finite and greater than zero |
 | `ALI_TIMEOUT` | `45` | AliExpress search and card-landing navigation timeout in seconds; overrides the shared navigation setting; finite and greater than zero |
 | `CHROME_SCRAPING_PROFILE` | platform default above | Profile directory |
@@ -293,12 +296,17 @@ is what stands between you and silently parsing a captcha page.
 - *"Chrome is running … did not answer"*: Chrome is up but slow, or another program holds
   the port (see the next entry).
 
-**Port already in use** — something else has 9222. Use `--port 9333` and set
-`CHROME_CDP_PORT` to match.
+**Port already in use** — when `CHROME_CDP_PORT` is unset (or `auto`) and
+`CHROME_CDP_PORT_FALLBACK=1` (default), loopback autostart automatically picks
+a free port from `9223..9232` (or an OS ephemeral port) and persists it in
+`SCRAPING_PROFILE/.cdp-port.json` without ever attaching to another browser on
+`9222`. If you pinned a specific `CHROME_CDP_PORT` or disabled fallback, pick a
+free port such as `--port 9333` and set `CHROME_CDP_PORT=9333` to match.
 If `/json/version` returns 404 or does not provide a `webSocketDebuggerUrl`,
-the listener is not a usable DevTools endpoint. It might be your everyday browser
-with remote debugging turned on in `chrome://inspect`. Set `CHROME_CDP_PORT`
-to a free port such as `9223` for the scraping Chrome, or stop the other listener.
+the listener is not a usable DevTools endpoint (for example your everyday
+browser with remote debugging turned on in `chrome://inspect`). Set
+`CHROME_CDP_PORT` to a free port such as `9223` for the scraping Chrome, or
+stop the other listener.
 
 **Ozon still blocked with CDP running** — confirm you are logged into ozon.ru *in
 the scraping profile* (not your main browser), and that the session has not
@@ -311,18 +319,21 @@ launcher adds `--no-sandbox` automatically when it detects that case.
 
 ## Should you use this at all?
 
-If your Wildberries API requests work and you only need Wildberries, Yandex Market
-and Detsky Mir, plain anonymous HTTP may be enough. If WB's API is refused while
-the rendered website works, use the DOM transport. `compare_prices` reports CDP
-sources it cannot reach as blocked and ranks the sources it can read.
+Thirty of the 51 stores — including Wildberries (when its API answers), Yandex
+Market, Detsky Mir, Regard, CompDay, 28bit, KNS, NIX, M.Video, Eldorado,
+Price.ru, Youla, VkusVill, Globus, Magnit, Auchan, Metro, Yandex Lavka, Uteka,
+Zdravcity, EApteka, Chitai-Gorod, DOM Лента, Baucenter, Maxidom, and all five
+digital stores (Plati, GGSel, WMCentre, FunPay, Playerok) — work over plain
+anonymous HTTP with no Chrome at all. `compare_prices` reports unreachable CDP
+stores as blocked and still ranks every store it can read.
 
-You need it the moment Taobao, Megamarket, DNS, Citilink, AliExpress or Cian matter —
-those six have no anonymous tier, so without a logged-in Chrome they return nothing at all. For
-Ozon and Avito search it is optional insurance: tier 1 usually answers, and CDP only earns
-its keep when the anonymous tier is challenged; Avito cards and sellers need it. For
-Lamoda, cards work without it while anonymous GraphQL answers, search never does.
+You need Chrome CDP for the 18 CDP-only stores (DNS, Citilink, OnlineTrade,
+AliExpress, Taobao, Megamarket, Avito cards/sellers, Cian, Lenta, Pyaterochka,
+Perekrestok, Azbuka Vkusa, Dixy, Apteka.ru, Petrovich, VseInstrumenti, Gold
+Apple, Lemana PRO) and as fallback/cards for Ozon, Lamoda, Yandex Eda, and WB
+DOM mode. Only Taobao and Megamarket need a shopper login inside that profile.
 
-A residential IP is the alternative for the fallback sources — from a Russian
-residential address Ozon's and Avito's tier 1 often work without any browser. It
-does nothing for the CDP-only six, whose block is at the API, not the IP. Set
-`OZON_PROXY`/`AVITO_PROXY` or the standard `HTTPS_PROXY` to route through one.
+A residential IP is the alternative for tier-1 HTTP fallback sources — from a
+Russian residential address Ozon's and Avito's tier 1 often work without a
+browser. Set `OZON_PROXY`/`AVITO_PROXY` or the standard `HTTPS_PROXY` to route
+through one.

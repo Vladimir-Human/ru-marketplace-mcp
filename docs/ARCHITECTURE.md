@@ -1,33 +1,31 @@
 # Architecture
 
-Thirteen source servers (twelve marketplaces and price comparison) plus a unified `marketplace-mcp`, all over one shared
-runtime. This document covers how they fit together and why the structure is what it
-is.
+Fifty-three source and profile servers (51 marketplaces, `compare-mcp` plus
+`decision-mcp`, and the unified `marketplace-mcp` — 54 stdio console scripts in
+total) built over one shared runtime (`mcp-core`, 54 workspace packages). This
+document covers how they fit together and why the structure is what it is.
 
 ## Layout
 
 ```
 ru-marketplace-mcp/
-├── packages/
-│   ├── mcp-core/               shared runtime — errors, transports, parsing, cache
-│   ├── wb-connector/           Wildberries          → wb-mcp
-│   ├── ozon-connector/         Ozon                 → ozon-mcp
-│   ├── yandex-connector/       Yandex Market        → yandex-mcp
-│   ├── detmir-connector/       Detsky Mir           → detmir-mcp
-│   ├── avito-connector/        Avito classifieds    → avito-mcp
-│   ├── taobao-connector/       Taobao (CN)          → taobao-mcp
-│   ├── megamarket-connector/   Megamarket           → megamarket-mcp
-│   ├── lamoda-connector/       Lamoda               → lamoda-mcp
-│   ├── dns-connector/          DNS-Shop             → dns-mcp
-│   ├── citilink-connector/     Citilink             → citilink-mcp
-│   ├── aliexpress-connector/   AliExpress           → aliexpress-mcp
-│   ├── cian-connector/         Cian real estate     → cian-mcp
-│   ├── compare-connector/      cross-marketplace    → compare-mcp
-│   └── marketplace-connector/  unified mount + CLI  → marketplace-mcp
-├── skills/                  agent-facing usage docs, one per connector
-├── scripts/                 CDP launchers, stdout guard
-├── docs/                    this directory
-└── pyproject.toml           uv workspace root
+├── packages/                              54 workspace packages
+│   ├── mcp-core/                          shared runtime — registry, errors, transports, official API, CBR FX, SQLite history/watchlist, cache
+│   ├── {wb,ozon,yandex,megamarket}-connector/                    general marketplaces (@general, 4)
+│   ├── {dns,citilink,onlinetrade,regard,compday,bit28,kns,nix,mvideo,eldorado,priceru}-connector/  hardware, electronics & aggregator (11)
+│   ├── {vkusvill,globus,magnit,lenta,auchan,metro,pyaterochka,perekrestok,av,dixy,lavka,yandex-eda}-connector/  groceries & express (@grocery, 12)
+│   ├── {petrovich,vseinstrumenti,domlenta,baucenter,maxidom,lemanapro}-connector/  DIY & building (@diy, 6)
+│   ├── {uteka,zdravcity,eapteka,apteka}-connector/               pharmacies (@pharmacy, 4)
+│   ├── {plati,ggsel,wmcentre,funpay,playerok}-connector/         digital goods & gaming (@digital, 5)
+│   ├── {chitaigorod,goldapple,lamoda,detmir}-connector/          books, beauty, fashion & kids (4)
+│   ├── {aliexpress,taobao}-connector/                            cross-border (@cross_border, 2)
+│   ├── {avito,youla,cian}-connector/                             classifieds & real estate (3)
+│   ├── compare-connector/                 cross-store engine     → compare-mcp (9 tools) + decision-mcp (10 tools)
+│   └── marketplace-connector/             unified mount + CLI    → marketplace-mcp (122 tools)
+├── skills/                                53 Agent Skills, one per server (mirrored byte-for-byte in dsh/skills/)
+├── scripts/                               CDP launchers, generators, version/provenance/arch/GRACE gates
+├── docs/                                  architecture, setup, anti-bot, official APIs, tools
+└── pyproject.toml                         uv workspace root
 ```
 
 Each package is independently installable and declares its own dependencies, so a
@@ -68,7 +66,7 @@ The distinction that matters most: **`transport_down` means "we were refused",
 `parser_drift` means "the data changed shape".** Conflating them sends the reader
 down the wrong path — one needs a different IP, the other needs a code change.
 
-### `transport` — two tiers
+### `transport` — two keyless tiers + opt-in official API tier
 
 **Tier 1, `http_tier`:** plain HTTPS with three invariants —
 
@@ -91,12 +89,33 @@ outright, and it is why those sources need no stored credentials. Threat model a
 setup: [CDP_SETUP.md](CDP_SETUP.md).
 
 The CDP dial target is configurable: `CHROME_CDP_HOST` (default `127.0.0.1`) and
-`CHROME_CDP_PORT` (default `9222`). Autostart only fires on loopback — a remote
-host means the operator runs that Chrome themselves (a sidecar, the host's
-browser), and spawning a local one would connect to the wrong profile. This is
-what lets tier 2 work inside Docker, where the container's own `127.0.0.1` never
-holds a browser. `probe_session()` health-checks the session for operator-facing
-diagnostics without raising.
+`CHROME_CDP_PORT` (default `9222`, or `auto`). When port `9222` is held by
+another program on loopback and `CHROME_CDP_PORT` is not pinned, `cdp_port`
+reuses a verified ready port persisted in `SCRAPING_PROFILE/.cdp-port.json` or
+selects a free loopback fallback port (`CHROME_CDP_PORT_RANGE`, default
+`9223..9232`) without ever attaching to an unrelated browser profile. Autostart
+only fires on loopback — a remote host means the operator runs that Chrome
+themselves (a sidecar, the host's browser), and spawning a local one would
+connect to the wrong profile. This is what lets tier 2 work inside Docker, where
+the container's own `127.0.0.1` never holds a browser. `probe_session()`
+health-checks the session for operator-facing diagnostics without raising.
+
+**Opt-in Official / Partner API tier (`mcp_core.official_api`):** Wildberries,
+Ozon, Yandex Market, and Avito remain 100% keyless by default, and optionally
+route read-only own-account reads to official partner/seller portals when
+credentials are provided strictly via runtime `os.environ` (never `.env` files
+on disk). See [OFFICIAL_APIS.md](OFFICIAL_APIS.md).
+
+**Cross-store intelligence & DX modules in `mcp_core`:** `sources.py` (split
+across `sources_core`, `sources_grocery`, `sources_verticals`, `sources_digital`)
+is the single registry of all 51 stores and 15 `@category` presets; `fx_cbr.py`
+provides opt-in keyless CBR daily XML FX rates (`COMPARE_AUTO_CBR_FX=1`, 12 h
+cache, zero rate fabrication); `price_history.py` and `watchlist.py` provide
+opt-in local SQLite storage (zero disk writes when unset); `runtime.py` serves
+stdio by default or opt-in Streamable HTTP with bearer+tenant auth and
+loopback-default CORS + Chrome Private Network Access middleware; and
+`compare_connector.isolation` isolates per-source fan-out failures and cooldown
+fast-fails so one blocked store never sinks a 49-store comparison.
 
 Playwright is imported lazily, so a tier-1-only connector never pays for it.
 
@@ -241,8 +260,8 @@ Live tests are marked (`-m "not live and not cdp"`) and excluded from CI,
 which has neither a Russian-friendly IP nor a logged-in browser. Including them
 would produce noise instead of signal.
 
-Coverage is branch-measured over the fifteen packages' source and enforced at
-an 80 % floor (raised from 70 % in October 2026, with the total at 83 %). `scripts/check_coverage_floor.py` measures the offline suite and
+Coverage is branch-measured over all 54 workspace packages' source and enforced at
+an 80 % floor (raised from 70 % in October 2026). `scripts/check_coverage_floor.py` measures the offline suite and
 compares it against that floor, so a quiet regression surfaces where the change was made
 rather than only in a distant CI run.
 
