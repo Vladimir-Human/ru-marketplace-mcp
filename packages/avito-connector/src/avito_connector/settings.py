@@ -64,6 +64,10 @@ class AvitoSettings(BaseSettings):
             "argument and the cap the fetch loop applies. Photos are costly in tokens; the default keeps 3."
         ),
     )
+    api_mode: str = Field(
+        default="auto",
+        description="Official API routing mode (AVITO_API_MODE): auto, official, or web (validated on call).",
+    )
 
 
 @lru_cache(maxsize=1)

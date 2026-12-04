@@ -29,7 +29,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class MetaOut(MetaOutBase):
-    """Ozon carries the shared envelope unchanged."""
+    """Ozon carries the shared envelope plus optional opt-in official API tier."""
+
+    source_tier: str = Field(
+        default="",
+        description="Transport tier when opt-in official API handled the request ('official_api'), else empty.",
+    )
 
 
 class OzonSellerOut(BaseModel):
@@ -64,7 +69,7 @@ class OzonReviewItemOut(BaseModel):
     positive: str = Field(default="", description="Positive review text (truncated to 500 chars).")
     negative: str = Field(default="", description="Negative review text (truncated to 500 chars).")
     useful: int | None = Field(default=None, description="Helpfulness vote count.")
-    photos: int = Field(default=0, description="Number of photos attached.")
+    photos: int | None = Field(default=None, description="Number of photos attached; None when upstream omits it.")
     date: str | None = Field(default=None, description="Publication date as UTC ISO-8601.")
     item_id: int | None = Field(
         default=None,

@@ -2,12 +2,13 @@
 # PURPOSE: Scrub recognized credentials and secret env var values from error text, diagnostics and JSON-shaped values.
 # SCOPE: Pattern-based redaction and bounded error output; not general PII removal.
 # DEPENDS: stdlib os,re,typing.
-# LINKS: M-REDACT; M-CORE; M-LOGGING; M-ERRORS.
+# LINKS: M-REDACT; M-CORE; M-LOGGING; M-ERRORS; M-OFFICIAL-API; R-OFFICIAL-API-OPTIN.secret-hygiene.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# SECRET_ENV_VARS: Registry of secret environment variables scrubbed by exact value.
 # _strip_userinfo: Remove user:password material up to the last URL-token at sign.
 # _redact_env_values: Replace the exact current values of secret environment variables, longest first.
-# redact_error_text: Scrub known token/cookie/JWT shapes before truncating text.
+# redact_error_text: Scrub known token/cookie/JWT/API-header shapes before truncating text.
 # redact_url: Scrub sensitive query parameters and proxy userinfo.
 # redact_value: Redact every string in a JSON-shaped value, leaving other types.
 # END_MODULE_MAP
@@ -19,8 +20,11 @@ from typing import Any
 
 _BEARER_RE = re.compile(r"(Bearer\s+)[A-Za-z0-9._~+/=-]+", re.IGNORECASE)
 _API_KEY_RE = re.compile(r"(api[_-]?key=)[^&\s\"']+", re.IGNORECASE)
+_FORM_SECRET_RE = re.compile(r"\b((?:client_secret|access_token)=)[^&\s\"']+", re.IGNORECASE)
+_JSON_SECRET_RE = re.compile(r'("(?:client_secret|access_token)"\s*:\s*")[^"]+(")', re.IGNORECASE)
 _TOKEN_QUERY_RE = re.compile(r"([?&](?:token|key|access_token|api_key)=)[^&\s\"']+", re.IGNORECASE)
-_AUTH_HEADER_RE = re.compile(r"(Authorization:\s*(?:Bearer|Basic|Token)\s+)[A-Za-z0-9._~+/=-]+", re.IGNORECASE)
+_AUTH_HEADER_RE = re.compile(r"(Authorization:\s*(?:(?:Bearer|Basic|Token)\s+)?)[^\s\"',;]+", re.IGNORECASE)
+_API_HEADER_RE = re.compile(r"((?:Api-Key|Client-Id|X-Client-Secret):\s*)[^\s\"',;]+", re.IGNORECASE)
 _SK_RE = re.compile(r"(sk-)[A-Za-z0-9]{20,}")
 _GHP_RE = re.compile(r"(gh[pousr]_)[A-Za-z0-9]{20,}")
 _AKIA_RE = re.compile(r"(AKIA)[0-9A-Z]{16}")
@@ -81,7 +85,18 @@ _PLACEHOLDER = "<redacted>"
 # connector that reads a new secret adds its name here — one line of data, no
 # code. Proxy vars stay out: their credential part is already covered by the
 # URL userinfo rule and their host is deliberately kept readable.
-_SECRET_ENV_VARS = ("MPSTATS_MP_AUTH", "MCP_HTTP_AUTH_TOKEN")
+_SECRET_ENV_VARS = (
+    "MPSTATS_MP_AUTH",
+    "MCP_HTTP_AUTH_TOKEN",
+    "WB_API_KEY",
+    "OZON_API_KEY",
+    "OZON_CLIENT_ID",
+    "YANDEX_MARKET_API_KEY",
+    "YANDEX_API_KEY",
+    "AVITO_CLIENT_ID",
+    "AVITO_CLIENT_SECRET",
+)
+SECRET_ENV_VARS = _SECRET_ENV_VARS
 # Shorter values are ignored: real credentials are far longer, while "1" or
 # "debug" set in the environment would otherwise eat those ordinary words out
 # of every diagnostic. Six keeps the shortest plausible secrets in scope.
@@ -117,8 +132,11 @@ def redact_error_text(text: str, max_len: int = 500) -> str:
     redacted = _redact_env_values(text)
     redacted = _BEARER_RE.sub(r"\1<redacted>", redacted)
     redacted = _API_KEY_RE.sub(r"\1<redacted>", redacted)
+    redacted = _FORM_SECRET_RE.sub(r"\1<redacted>", redacted)
+    redacted = _JSON_SECRET_RE.sub(r"\1<redacted>\2", redacted)
     redacted = _TOKEN_QUERY_RE.sub(r"\1<redacted>", redacted)
     redacted = _AUTH_HEADER_RE.sub(r"\1<redacted>", redacted)
+    redacted = _API_HEADER_RE.sub(r"\1<redacted>", redacted)
     redacted = _SK_RE.sub(r"\1<redacted>", redacted)
     redacted = _GHP_RE.sub(r"\1<redacted>", redacted)
     redacted = _AKIA_RE.sub(r"\1<redacted>", redacted)

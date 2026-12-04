@@ -119,13 +119,14 @@ from mcp_core.errors import (
     raise_tool_error_from,
 )
 from mcp_core.logging import log_event
+from mcp_core.official_api import bypass_official
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.transport import RateLimiter, build_client, get_text_with_retries, proxy_from_env
 from pydantic import Field
 
-from yandex_connector import ssr
+from yandex_connector import official_api, ssr
 from yandex_connector.models_output import (
     MetaOut,
     YandexCardResponse,
@@ -457,6 +458,9 @@ async def yandex_search(
 
     log_event("yandex_search.start", query=text, page=page, limit=limit)
     try:
+        official, official_note = await official_api.try_search(_settings, text, page, limit, proxy=_proxy())
+        if official is not None:
+            return official
         params = {"text": text}
         if page > 1:
             params["page"] = str(page)
@@ -506,6 +510,8 @@ async def yandex_search(
             )
         if parsed["status"] == ssr.ParseStatus.EMPTY:
             warnings.append(f"info:no_results: Yandex Market found nothing for {text!r}")
+        if official_note:
+            warnings.append(official_note)
 
         log_event(
             "yandex_search.done",
@@ -587,6 +593,9 @@ async def yandex_card(
 
     log_event("yandex_card.start", product_id=pid, include_reviews=include_reviews)
     try:
+        official, official_note = await official_api.try_card(_settings, pid, include_reviews, proxy=_proxy())
+        if official is not None:
+            return official
         url = ssr.card_url(pid)
         parsed = await _fetch_parsed(url, "yandex_card", ctx, ssr.parse_card)
         if parsed["status"] == ssr.ParseStatus.EMPTY_PRODUCT_SHELL:
@@ -629,6 +638,8 @@ async def yandex_card(
         reviews = [YandexReview(**review) for review in parsed.get("reviews", [])] if include_reviews else []
 
         warnings.extend(R.validate_offer(parsed))
+        if official_note:
+            warnings.append(official_note)
 
         log_event(
             "yandex_card.done",
@@ -703,15 +714,14 @@ async def yandex_selfcheck(ctx: Context | None = None) -> YandexSelfcheckRespons
     reliable and the SSR parsers were never exercised.
     """
     log_event("yandex_selfcheck.start")
-
     checks: dict[str, YandexSelfcheckEntry] = {}
     probe_product_id: str | None = None
     probe_id_degraded = False
-
     # 1) Search — also supplies a live product id for the card probe, so the
     #    canary never depends on a hardcoded SKU that may be delisted.
     try:
-        search = await yandex_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
+        with bypass_official():
+            search = await yandex_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
         priced = [item for item in search.items if item.price_rub is not None]
         # "ssr" and "zone" are both parser verdicts: the collection parser or the
         # first-screen zone parser read real product state and the rows carry
@@ -769,7 +779,8 @@ async def yandex_selfcheck(ctx: Context | None = None) -> YandexSelfcheckRespons
     # 2) Card, using the id search just produced.
     if probe_product_id:
         try:
-            card = await yandex_card(product_id=probe_product_id, include_reviews=True, ctx=None)
+            with bypass_official():
+                card = await yandex_card(product_id=probe_product_id, include_reviews=True, ctx=None)
             healthy = bool(card.title) and (card.price_rub is not None or card.price_with_plus is not None)
             notes = [] if healthy else ["card parsed but carried no title or price"]
             if probe_id_degraded:
