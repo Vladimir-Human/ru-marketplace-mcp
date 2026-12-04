@@ -1,0 +1,19 @@
+{
+  "url": "https://www.regard.ru/api/site/goods/1066134",
+  "captured_at": "2026-12-03",
+  "sha256": "be5178fa0086b14414e89d5eef888bdd41f719a7f622f56050b2742cda3fd6e6",
+  "method": "captured live on 2026-12-03 via GET /api/site/goods/1066134 (HTTP 200); kept verbatim (27.8 KB)",
+  "ground_truth": {
+    "product_id": "1066134",
+    "title": "Материнская плата Gigabyte B760M GAMING WIFI6E DDR4 GEN5",
+    "brand": "Gigabyte",
+    "mpn": "B760M GAMING WIFI6E DDR4 GEN5",
+    "price_rub": 11871.0,
+    "old_price_rub": 13190.0,
+    "discount_percent": 10,
+    "in_stock": true,
+    "rating": null,
+    "review_count": 0,
+    "note": "Observed live on www.regard.ru: active crossed_out_price promotion displays 13 190 ₽ struck through and 11 871 ₽ current price; bonus=95 ignored."
+  }
+}

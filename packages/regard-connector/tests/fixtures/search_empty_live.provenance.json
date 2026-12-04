@@ -1,0 +1,13 @@
+{
+  "url": "https://www.regard.ru/api/site/goods/list",
+  "captured_at": "2026-12-03",
+  "sha256": "de7bdf98be6d08e097bd98c5b494bf231a979799fc21f31ccdebcc37eac0e96b",
+  "method": "captured live on 2026-12-03 via POST /api/site/goods/list with scope.search='zzzznonexistent98765'; kept verbatim (835 B)",
+  "ground_truth": {
+    "query": "zzzznonexistent98765",
+    "records_filtered": 0,
+    "inaccurate": true,
+    "search_step": 8,
+    "note": "Honest empty-search response: data=[], recordsFiltered=0."
+  }
+}

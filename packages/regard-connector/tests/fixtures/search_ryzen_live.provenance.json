@@ -1,0 +1,23 @@
+{
+  "url": "https://www.regard.ru/api/site/goods/list",
+  "captured_at": "2026-12-03",
+  "sha256": "7d34fa77d1d24c4f78a9cb069e9858693b5cc3d3bdb46b64e388907e01c34857",
+  "method": "captured live on 2026-12-03 via POST /api/site/goods/list with Chrome UA, Accept-Language: ru-RU, scope.search='Ryzen 7 9700X', scope.orderByPopularity='desc'; kept verbatim (2.8 KB)",
+  "ground_truth": {
+    "query": "Ryzen 7 9700X",
+    "records_filtered": 1,
+    "displayed_items": [
+      {
+        "id": 702624,
+        "title": "Процессор AMD Ryzen 7 9700X OEM",
+        "mpn": "100-000001404",
+        "price_rub": 23990.0,
+        "old_price_rub": null,
+        "in_stock": true,
+        "rating": 5.0,
+        "review_count": 19
+      }
+    ],
+    "note": "Observed live on www.regard.ru: id 702624 displayed 'В наличии', '23 990 ₽', no old price, 19 reviews / 5 stars."
+  }
+}
