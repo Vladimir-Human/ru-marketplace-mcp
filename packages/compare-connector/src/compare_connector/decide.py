@@ -11,12 +11,12 @@ Nothing in this module fetches, waits, sleeps or writes to stdout: it is on the
 architecture gate's pure list.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-MODEL-TOKENS; R-COMPARE-COMPARABLE-OUTLIER; R-NO-FABRICATION: rank everyday-ruble offers, warn about accessories, conditions, outliers, other models and size conflicts, and build the comparison answer.
+# PURPOSE: R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-MODEL-TOKENS; R-COMPARE-COMPARABLE-OUTLIER; R-NO-FABRICATION: rank everyday/landed-ruble offers, warn about accessories, conditions, outliers, other models and variant conflicts, and build the comparison answer.
 # SCOPE: Pure decisions over the results a comparison gathered; no source access, no browser, no model, no stdout.
-# REQUIREMENTS: R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-MODEL-TOKENS; R-COMPARE-COMPARABLE-OUTLIER; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-INTERFACE-GUARDS.output-size.
-# DEPENDS: compare_connector.identity (size tokens); compare_connector.models_output (CompareResponse, MarketOffer, SourceOutcome); mcp_core.logging (stderr events); stdlib json, math, re, collections.abc, dataclasses.
+# REQUIREMENTS: R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-MODEL-TOKENS; R-COMPARE-COMPARABLE-OUTLIER; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-INTERFACE-GUARDS.output-size.
+# DEPENDS: compare_connector.customs; compare_connector.identity; compare_connector.models_output (CompareResponse, MarketOffer, SourceOutcome); mcp_core.logging (stderr events); stdlib datetime, json, math, re, collections.abc, dataclasses.
 # SCHEMA: CompareResponse keeps its fields, types and meanings; this module only fills them.
-# LINKS: M-COMPARE; M-COMPARE-DECIDE; M-LOGGING; R-STDOUT; R-NO-MCP-LOGGING; R-COMPARE-DEEP-TRAPS.
+# LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-DECIDE; M-LOGGING; R-STDOUT; R-NO-MCP-LOGGING; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ResponseOptions: Carry what the tool knew before the gather into the decision.
@@ -49,16 +49,23 @@ import math
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date
 
 from mcp_core.logging import log_event
 from mcp_core.sources import BY_NAME
 
+from compare_connector.customs import apply_aliexpress_customs
 from compare_connector.identity import (
+    colors_conflict,
+    extract_color_tokens,
+    extract_packaging_tokens,
     extract_size_tokens,
     format_size_tokens,
+    format_variant_tokens,
     lists_models,
     lists_sizes,
     model_mismatch,
+    packaging_conflict,
     sizes_conflict,
 )
 from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
@@ -78,6 +85,9 @@ class ResponseOptions:
     missing: list[str]
     in_stock_only: bool = False
     server_version: str = ""
+    eur_rub_rate: float | None = None
+    as_of: date | None = None
+    eur_rub_rate_warning: str | None = None
 
 
 def _dedupe(offers: Iterable[MarketOffer]) -> list[MarketOffer]:
@@ -439,6 +449,13 @@ def _size_mismatch_warning(count: int, stated: Iterable[frozenset[str]], asked: 
     return f"identity_mismatch: {count} {verb} {sizes}, query asks {format_size_tokens(asked)}; not comparable"
 
 
+def _variant_mismatch_warning(count: int, stated: Iterable[frozenset[str]], asked: frozenset[str]) -> str:
+    """One compact warning per call for packaging or color contradictions."""
+    verb = "offer states" if count == 1 else "offers state"
+    values = format_variant_tokens(token for group in stated for token in group)
+    return f"identity_mismatch: {count} {verb} {values}, query asks {format_variant_tokens(asked)}; not comparable"
+
+
 def _relevance_warnings(
     query: str,
     priced: list[MarketOffer],
@@ -636,7 +653,11 @@ def _is_comparable_offer(
     query_sizes: frozenset[str],
     *,
     query_lists_models: bool = False,
+    query_packaging: frozenset[str] = frozenset(),
+    query_colors: frozenset[str] = frozenset(),
     size_excluded: list[frozenset[str]] | None = None,
+    packaging_excluded: list[frozenset[str]] | None = None,
+    color_excluded: list[frozenset[str]] | None = None,
 ) -> bool:
     """Whether an offer passes every like-for-like check for cheapest_comparable and card selection."""
     if _looks_like_an_accessory(offer.title, query) or _looks_like_another_condition(offer.title, query):
@@ -650,7 +671,53 @@ def _is_comparable_offer(
         if size_excluded is not None:
             size_excluded.append(title_sizes)
         return False
+    title_packaging = extract_packaging_tokens(offer.title)
+    if packaging_conflict(query_packaging, title_packaging):
+        if packaging_excluded is not None:
+            packaging_excluded.append(title_packaging)
+        return False
+    title_colors = extract_color_tokens(offer.title)
+    if colors_conflict(query_colors, title_colors):
+        if color_excluded is not None:
+            color_excluded.append(title_colors)
+        return False
     return True
+
+
+def _select_comparable(query: str, priced: list[MarketOffer]) -> tuple[list[MarketOffer], list[str]]:
+    """Filter like-for-like offers and emit at most one compact identity_mismatch warning per variant axis."""
+    query_sizes = extract_size_tokens(query)
+    query_lists_models = lists_models(query)
+    query_packaging = extract_packaging_tokens(query)
+    query_colors = extract_color_tokens(query)
+    size_excluded: list[frozenset[str]] = []
+    packaging_excluded: list[frozenset[str]] = []
+    color_excluded: list[frozenset[str]] = []
+    comparable = [
+        offer
+        for offer in priced
+        if _is_comparable_offer(
+            offer,
+            query,
+            query_sizes,
+            query_lists_models=query_lists_models,
+            query_packaging=query_packaging,
+            query_colors=query_colors,
+            size_excluded=size_excluded,
+            packaging_excluded=packaging_excluded,
+            color_excluded=color_excluded,
+        )
+    ]
+    mismatch_warnings: list[str] = []
+    if size_excluded:
+        mismatch_warnings.append(_size_mismatch_warning(len(size_excluded), size_excluded, query_sizes))
+    if packaging_excluded:
+        mismatch_warnings.append(
+            _variant_mismatch_warning(len(packaging_excluded), packaging_excluded, query_packaging)
+        )
+    if color_excluded:
+        mismatch_warnings.append(_variant_mismatch_warning(len(color_excluded), color_excluded, query_colors))
+    return comparable, mismatch_warnings
 
 
 def pick_card_candidate(
@@ -670,6 +737,8 @@ def pick_card_candidate(
     """
     query_sizes = extract_size_tokens(query)
     query_lists_models = lists_models(query)
+    query_packaging = extract_packaging_tokens(query)
+    query_colors = extract_color_tokens(query)
     best_comparable: tuple[int, float, str] | None = None
     best_fallback: tuple[int, float, str] | None = None
     for product_id, title, amount, in_stock in tiles:
@@ -680,7 +749,14 @@ def pick_card_candidate(
         stock_rank = 0 if (not in_stock_only or in_stock is True) else 1
         key = (stock_rank, amount)
         candidate = MarketOffer.model_construct(source="ozon", product_id=product_id, title=title, brand="")
-        if _is_comparable_offer(candidate, query, query_sizes, query_lists_models=query_lists_models):
+        if _is_comparable_offer(
+            candidate,
+            query,
+            query_sizes,
+            query_lists_models=query_lists_models,
+            query_packaging=query_packaging,
+            query_colors=query_colors,
+        ):
             if best_comparable is None or key < best_comparable[:2]:
                 best_comparable = (*key, product_id)
             continue
@@ -777,6 +853,7 @@ def build_response(
     """
     outcomes = [outcome for outcome, _ in results]
     offers: list[MarketOffer] = _dedupe(offer for _, source_offers in results for offer in source_offers)
+    offers, customs_warnings = apply_aliexpress_customs(offers, as_of=options.as_of, eur_rub_rate=options.eur_rub_rate)
 
     for name in options.missing:
         outcomes.append(
@@ -815,16 +892,7 @@ def build_response(
     # query states and the title contradicts, a title missing a model word or number the query names
     # (R-COMPARE-MODEL-TOKENS), a title listing several sizes or, unless the query does, several models
     # (R-COMPARE-SIZE-LIST, R-COMPARE-MODEL-LIST). The offer keeps its rank and may remain plain cheapest.
-    query_sizes = extract_size_tokens(query)
-    query_lists_models = lists_models(query)
-    size_excluded: list[frozenset[str]] = []
-    comparable = [
-        offer
-        for offer in priced
-        if _is_comparable_offer(
-            offer, query, query_sizes, query_lists_models=query_lists_models, size_excluded=size_excluded
-        )
-    ]
+    comparable, mismatch_warnings = _select_comparable(query, priced)
     outliers, cheapest_comparable = _comparable_winner(comparable)
     price_spread = None
     if len(priced) >= 2:
@@ -833,6 +901,9 @@ def build_response(
             price_spread = round(high - low, 2)
 
     warnings = _mixed_regions_notes(outcomes)
+    if options.eur_rub_rate_warning:
+        warnings.append(options.eur_rub_rate_warning)
+    warnings.extend(customs_warnings)
     if failed_sources:
         warnings.append(
             f"partial: {len(failed_sources)} of {len(outcomes)} marketplaces did not answer "
@@ -867,8 +938,7 @@ def build_response(
             if decision.note and decision.note not in already_named:
                 warnings.append(decision.note)
     warnings.extend(_relevance_warnings(query, priced, outliers, cheapest_comparable))
-    if size_excluded:
-        warnings.append(_size_mismatch_warning(len(size_excluded), size_excluded, query_sizes))
+    warnings.extend(mismatch_warnings)
     if cheapest is not None and cheapest_comparable is not None and cheapest is not cheapest_comparable:
         warnings.append(
             "comparable_price: the raw cheapest listing is an accessory, a different condition, variant or model; "

@@ -10,7 +10,8 @@ check before drawing conclusions.
 # SCOPE: Additive typed outputs; preserve native conditional prices without ranking them;
 #        describe comparison sources from the registry without changing field types or behavior.
 # DEPENDS: Pydantic; compare_connector.identity; mcp_core.sources.
-# LINKS: M-COMPARE; M-SOURCES; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-TOOL-SCHEMA;
+# LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-SOURCES; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS;
+#        R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-TOOL-SCHEMA;
 #        R-CDP-HOST-PAUSE; R-CHALLENGE-ACTION; R-COMPARE-SOURCE-SELECTION.descriptions; R-COMPARE-IMAGE-URL; R-COMPARE-PRICE-CONTEXT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -73,6 +74,18 @@ class MarketOffer(BaseModel):
             "Excluded from ranking, since not every buyer gets it."
         ),
     )
+    customs_duty_rub: float | None = Field(
+        default=None,
+        description="RF cross-border customs duty in roubles (0.0 below threshold); None when domestic or unestimated.",
+    )
+    landed_price_rub: float | None = Field(
+        default=None,
+        description="Total estimated price in roubles including customs_duty_rub; None when domestic or unestimated.",
+    )
+    customs_regime: str | None = Field(
+        default=None,
+        description="Duty source/rule ('ozon_estimate', 'rf_pre_2027', or 'rf_2027_vat22'); None when absent.",
+    )
     rating: float | None = Field(default=None, description="Average rating, 1..5, when reported.")
     rating_count: int | None = Field(default=None, description="Number of ratings or reviews behind that average.")
     in_stock: bool | None = Field(default=None, description="Stock status, when the marketplace reports it.")
@@ -90,7 +103,7 @@ class MarketOffer(BaseModel):
         description="Optional provenance for the native offer and its identity evidence.",
     )
 
-    @field_validator("price_rub", "price_native", "price_with_subscription_rub", mode="before")
+    @field_validator("price_rub", "price_native", "price_with_subscription_rub", "landed_price_rub", mode="before")
     @classmethod
     def _positive_finite_price(cls, value: object) -> object:
         """R-NO-FABRICATION: non-positive, boolean and non-finite amounts normalize to None."""
@@ -98,6 +111,16 @@ class MarketOffer(BaseModel):
             return None
         if isinstance(value, (int, float)):
             return value if math.isfinite(value) and value > 0 else None
+        return value
+
+    @field_validator("customs_duty_rub", mode="before")
+    @classmethod
+    def _non_negative_finite_duty(cls, value: object) -> object:
+        """R-COMPARE-LANDED-DUTY: 0.0 is valid below the duty-free threshold; negative/non-finite/bool become None."""
+        if value is None or isinstance(value, bool):
+            return None
+        if isinstance(value, (int, float)):
+            return value if math.isfinite(value) and value >= 0 else None
         return value
 
     @field_validator("image_url", mode="before")

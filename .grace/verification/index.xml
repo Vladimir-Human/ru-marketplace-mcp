@@ -586,6 +586,15 @@
     <test file="packages/compare-connector/tests/test_server.py" name="test_foreign_source_detail_handles_missing_and_mixed_native_prices" requirements="R-COMPARE-FOREIGN-DETAIL" title="R-COMPARE-FOREIGN-DETAIL: count present native prices and sort their codes." />
     <test file="packages/compare-connector/tests/test_server.py" name="test_rouble_source_detail_still_counts_only_rouble_prices" requirements="R-COMPARE-FOREIGN-DETAIL" title="R-COMPARE-FOREIGN-DETAIL: missing RUB prices do not change the old detail." />
   </requirement>
+  <requirement id="R-COMPARE-HARDWARE-VARIANTS" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_hardware_variants.py" name="test_cheaper_wrong_hardware_suffix_never_wins_cheapest_comparable" requirements="R-COMPARE-HARDWARE-VARIANTS,R-COMPARE-HARDWARE-VARIANTS.suffixes" />
+    <test file="packages/compare-connector/tests/test_hardware_variants.py" name="test_color_extraction_maps_canonical_buckets_without_false_positives" requirements="R-COMPARE-HARDWARE-VARIANTS,R-COMPARE-HARDWARE-VARIANTS.colors" />
+    <test file="packages/compare-connector/tests/test_hardware_variants.py" name="test_color_filter_separates_white_vs_black_abstains_and_guards_wd_black" requirements="R-COMPARE-HARDWARE-VARIANTS,R-COMPARE-HARDWARE-VARIANTS.colors" />
+    <test file="packages/compare-connector/tests/test_hardware_variants.py" name="test_hardware_suffixes_stay_strictly_separated_across_spellings" requirements="R-COMPARE-HARDWARE-VARIANTS,R-COMPARE-HARDWARE-VARIANTS.suffixes" />
+    <test file="packages/compare-connector/tests/test_hardware_variants.py" name="test_packaging_conflict_uses_positive_evidence_on_both_sides" requirements="R-COMPARE-HARDWARE-VARIANTS,R-COMPARE-HARDWARE-VARIANTS.packaging" />
+    <test file="packages/compare-connector/tests/test_hardware_variants.py" name="test_packaging_extraction_normalizes_oem_and_box_with_guards" requirements="R-COMPARE-HARDWARE-VARIANTS,R-COMPARE-HARDWARE-VARIANTS.packaging" />
+    <test file="packages/compare-connector/tests/test_hardware_variants.py" name="test_packaging_filter_excludes_conflicting_oem_or_box_and_abstains_when_unstated" requirements="R-COMPARE-HARDWARE-VARIANTS,R-COMPARE-HARDWARE-VARIANTS.packaging" />
+  </requirement>
   <requirement id="R-COMPARE-IMAGE-URL" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_a_lazy_load_placeholder_is_not_an_image_url" requirements="R-COMPARE-IMAGE-URL" title="R-COMPARE-IMAGE-URL: the connector's own search item keeps only an http(s) or scheme-relative URL." />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_fixture_image_reaches_compare_offer" requirements="R-COMPARE-IMAGE-URL" />
@@ -593,6 +602,20 @@
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_malformed_image_payload_stays_empty" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_unsupported_source_image_stays_empty" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_url_policy_on_a_captured_tile" requirements="R-COMPARE-IMAGE-URL" />
+  </requirement>
+  <requirement id="R-COMPARE-LANDED-DUTY" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_from_2027_applies_22_percent_vat_without_eur_rate" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.aliexpress" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_pre_2027_with_rate_ranks_by_landed_price_above_and_below_threshold" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.aliexpress" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_pre_2027_without_rate_keeps_price_and_warns_unestimated" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.aliexpress" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_customs_math_and_rate_parser_reject_invalid_values" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.math" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_customs_math_from_2027_uses_22_percent_vat_without_eur_rate" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.math" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_customs_math_pre_2027_threshold_formula_and_no_rate_fabrication" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.math" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_eur_rub_rate_parameter_rejects_invalid_values" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.validation" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_invalid_env_eur_rub_rate_is_ignored_loudly_and_explicit_param_overrides_env" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.validation" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_ozon_global_unreadable_duty_uses_rate_or_2027_vat_else_stays_unranked" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.ozon" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_ozon_global_widget_duty_ranks_by_landed_price_against_domestic" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.ozon" />
+    <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_a_duty_of_unknown_amount_also_leaves_the_offer_unranked" requirements="R-COMPARE-LANDED-DUTY" />
+    <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_an_offer_with_a_customs_duty_ranks_by_landed_price_and_says_the_total" requirements="R-COMPARE-LANDED-DUTY" />
   </requirement>
   <requirement id="R-COMPARE-MODEL-LIST" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_compact_slash_model_lists_are_detected_without_false_positives" requirements="R-COMPARE-MODEL-LIST" />
@@ -1139,6 +1162,11 @@
     <test file="packages/citilink-connector/tests/test_url_buyblock_and_models.py" name="test_card_without_buyblock_ignores_recommendation_basket_button" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_card_verification_records.py" name="test_wb_wallet_only_price_is_not_certified" requirements="R-NO-FABRICATION" title="R-COMPARE-CONDITIONAL-PRICE.verify, R-NO-FABRICATION: a DOM card whose price_rub" />
     <test file="packages/compare-connector/tests/test_conditional_prices.py" name="test_wallet_only_price_cannot_win" requirements="R-NO-FABRICATION" title="R-COMPARE-CONDITIONAL-PRICE: old code crowns the 900-RUB Wallet row, not the 950-RUB rival." />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_pre_2027_without_rate_keeps_price_and_warns_unestimated" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_customs_math_and_rate_parser_reject_invalid_values" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_customs_math_pre_2027_threshold_formula_and_no_rate_fabrication" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_eur_rub_rate_parameter_rejects_invalid_values" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_invalid_env_eur_rub_rate_is_ignored_loudly_and_explicit_param_overrides_env" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_nonpositive_and_nonfinite_prices_never_rank_or_corrupt_spread_or_notes" requirements="R-NO-FABRICATION" />
     <test file="packages/detmir-connector/tests/test_server.py" name="test_parse_product_availability_checks_warehouse_codes_stores_and_explicit_booleans" requirements="R-NO-FABRICATION" />
     <test file="packages/detmir-connector/tests/test_server.py" name="test_parse_product_coerces_rating_on_five_point_scale" requirements="R-NO-FABRICATION" />
@@ -1232,9 +1260,11 @@
     <test file="packages/ozon-connector/tests/test_chrome_compat.py" name="test_ozon_windows_compat_does_not_turn_a_navigation_403_into_success" requirements="R-OZON-CHROME-COMPAT" />
   </requirement>
   <requirement id="R-OZON-CUSTOMS-DUTY" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_ozon_global_unreadable_duty_uses_rate_or_2027_vat_else_stays_unranked" requirements="R-OZON-CUSTOMS-DUTY" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_ozon_global_widget_duty_ranks_by_landed_price_against_domestic" requirements="R-OZON-CUSTOMS-DUTY" />
     <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_a_domestic_card_still_ranks_by_its_everyday_price" requirements="R-OZON-CUSTOMS-DUTY" />
     <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_a_duty_of_unknown_amount_also_leaves_the_offer_unranked" requirements="R-OZON-CUSTOMS-DUTY" />
-    <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_an_offer_with_a_customs_duty_is_not_ranked_and_says_the_total" requirements="R-OZON-CUSTOMS-DUTY" />
+    <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_an_offer_with_a_customs_duty_ranks_by_landed_price_and_says_the_total" requirements="R-OZON-CUSTOMS-DUTY" />
     <test file="packages/ozon-connector/tests/test_customs_duty.py" name="test_an_unreadable_amount_still_warns" requirements="R-OZON-CUSTOMS-DUTY" />
     <test file="packages/ozon-connector/tests/test_customs_duty.py" name="test_no_customs_widget_changes_nothing" requirements="R-OZON-CUSTOMS-DUTY" />
     <test file="packages/ozon-connector/tests/test_customs_duty.py" name="test_the_customs_widget_gives_the_duty_and_a_warning" requirements="R-OZON-CUSTOMS-DUTY" />
