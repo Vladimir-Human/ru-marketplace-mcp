@@ -1,0 +1,10 @@
+{
+  "url": "https://eda.yandex.ru/eats/v1/full-text-search/v1/search",
+  "captured_at": "2026-12-04",
+  "method": "captured live over anonymous Tier-1 HTTPS for nonexistent query; preserves verbatim empty header 'Ничего не нашли, но есть:'",
+  "ground_truth": {
+    "query": "щъёыфжэ999999",
+    "count": 0
+  },
+  "sha256": "b89265a4b74bde9f3eba9de16c39b679822a63454959fa759941fea3d1a7de1e"
+}

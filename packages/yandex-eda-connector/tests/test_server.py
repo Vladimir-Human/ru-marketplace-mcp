@@ -1,0 +1,275 @@
+"""Offline tests for Yandex Eda Retail MCP server shell, render_json, SmartCaptcha, 429 cooldowns and selfcheck."""
+
+from __future__ import annotations
+
+import copy
+import json
+import tomllib
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from fastmcp.exceptions import ToolError
+from mcp_core.errors import ChallengeRequiredError, raise_tool_error
+from mcp_core.pacing import host_cooldowns
+from yandex_eda_connector import server
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+def _load(name: str) -> dict[str, Any]:
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def _err(exc: ToolError) -> dict[str, Any]:
+    return json.loads(str(exc))
+
+
+@pytest.fixture(autouse=True)
+def reset_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    server._cache.clear()
+    server._pacer.reset()
+    host_cooldowns().clear(server.API_HOST)
+    monkeypatch.setattr(server, "_min_gap", 0.0)
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.hosts-and-identity")
+async def test_eda_version_tools_and_docstrings() -> None:
+    pyproject = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
+    assert pyproject["project"]["version"] == server.SERVER_VERSION == "2.12.0"
+    tools = await server.mcp.list_tools()
+    assert {t.name for t in tools} == {"yandex_eda_search", "yandex_eda_card"}
+    for tool in tools:
+        desc = tool.description or ""
+        assert "Full field list and error codes: `guide://" in desc
+        assert tool.annotations is not None
+        assert tool.annotations.readOnlyHint is True
+        assert tool.annotations.destructiveHint is False
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.js-and-transport")
+async def test_eda_search_caches_healthy_and_rejects_drift_from_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+
+    async def fake_post(url: str, label: str, body: dict[str, Any]) -> Any:
+        nonlocal calls
+        calls += 1
+        return _load("search_apples.json")
+
+    monkeypatch.setattr(server, "_post_json", fake_post)
+    r1 = await server.yandex_eda_search(query="яблоки", limit=10)
+    r2 = await server.yandex_eda_search(query="яблоки", limit=10)
+    assert r1.meta.healthy is True and r1.tier_used == "http_json"
+    assert r2.meta.healthy is True and r2.tier_used == "cache"
+    assert calls == 1
+
+    # Unhealthy drift (no prices on active items) must NOT be cached
+    server._cache.clear()
+    broken = _load("search_apples.json")
+    for pl in broken["blocks"][0]["payload"]:
+        for it in pl["items"]:
+            it["price"] = None
+            it["decimal_price"] = None
+    drift_calls = 0
+
+    async def fake_drift(url: str, label: str, body: dict[str, Any]) -> Any:
+        nonlocal drift_calls
+        drift_calls += 1
+        return broken if drift_calls == 1 else _load("search_apples.json")
+
+    monkeypatch.setattr(server, "_post_json", fake_drift)
+    d1 = await server.yandex_eda_search(query="яблоки", limit=10)
+    assert d1.meta.healthy is False
+    d2 = await server.yandex_eda_search(query="яблоки", limit=10)
+    assert d2.meta.healthy is True and d2.tier_used == "http_json"
+    assert drift_calls == 2
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.js-and-transport")
+async def test_eda_card_via_render_json_and_smartcaptcha_and_429(monkeypatch: pytest.MonkeyPatch) -> None:
+    import mcp_core.transport.chrome_cdp as chrome_cdp
+
+    milk_card_json = json.dumps(_load("card_milk.json"), ensure_ascii=False)
+    envelope_state: dict[str, Any] = {
+        "ok": True,
+        "status": 200,
+        "content_type": "application/json",
+        "captcha_header": "",
+        "retry_after": "",
+        "bytes": len(milk_card_json.encode("utf-8")),
+        "text": milk_card_json,
+        "page_url": "https://eda.yandex.ru/moscow/retail",
+    }
+
+    class FakePage:
+        url = "https://eda.yandex.ru/moscow/retail"
+
+        async def evaluate(self, expression: str, arg: object = None) -> Any:
+            assert "JSON.stringify" in expression
+            assert "new TextEncoder().encode(text).length" in expression
+            return json.dumps(envelope_state)
+
+    @asynccontextmanager
+    async def fake_open_page(url: str, **kwargs: Any):
+        assert url == server.RETAIL_NAV_URL
+        assert kwargs.get("allowed_hosts") == server.ALLOWED_HOSTS
+        yield FakePage()
+
+    monkeypatch.setattr(chrome_cdp, "open_page", fake_open_page)
+
+    # 1. Valid card through real mcp_core.kit.render_json -> parses, caches, clears cooldown
+    card1 = await server.yandex_eda_card("perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba")
+    assert card1.meta.healthy is True
+    assert card1.tier_used == "cdp_fetch"
+    assert card1.price_rub == 125.0
+    assert server._pacer.consecutive_refusals == 0
+
+    card2 = await server.yandex_eda_card("perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba")
+    assert card2.tier_used == "cache"
+
+    # 2. SmartCaptcha from /api/v2/menu/product -> ChallengeRequiredError(smartcaptcha), never cached
+    server._cache.clear()
+    envelope_state.update({"ok": False, "status": 403, "captcha_header": "403", "text": "<html>403</html>"})
+    with pytest.raises(ToolError) as esc:
+        await server.yandex_eda_card("perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba")
+    sc = _err(esc.value)
+    assert sc["error"] == "challenge_required"
+    assert sc["challenge_type"] == "smartcaptcha"
+
+    # 3. 429 from /api/v2/menu/product -> RateLimitedError + host_cooldowns recorded
+    envelope_state.update({"ok": False, "status": 429, "captcha_header": "", "retry_after": "50", "text": ""})
+    with pytest.raises(ToolError) as e429:
+        await server.yandex_eda_card("perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba")
+    assert _err(e429.value)["error"] == "rate_limited"
+    assert _err(e429.value)["retry_after_s"] == 50.0
+    assert host_cooldowns().active(server.API_HOST) is not None
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.js-and-transport")
+async def test_eda_http_429_cooldown_no_retry_and_smartcaptcha(monkeypatch: pytest.MonkeyPatch) -> None:
+    hits = 0
+    mode = {"step": "429"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal hits
+        hits += 1
+        if mode["step"] == "429":
+            return httpx.Response(429, text="rate limit")
+        if mode["step"] == "smartcaptcha":
+            return httpx.Response(403, text="<html>Вы не робот</html>", headers={"x-yandex-captcha": "captcha"})
+        return httpx.Response(200, json=_load("search_apples.json"))
+
+    monkeypatch.setattr(
+        server,
+        "build_client",
+        lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(handler), headers=kw.get("headers")),
+    )
+
+    with pytest.raises(ToolError) as e_place:
+        await server.yandex_eda_search(query="молоко", place_slug="bad/slug!")
+    assert _err(e_place.value)["error"] == "bad_request"
+
+    with pytest.raises(ToolError) as e1:
+        await server.yandex_eda_search(query="яблоки")
+    assert _err(e1.value)["error"] == "rate_limited"
+    assert _err(e1.value)["retry_after_s"] == 30.0
+    assert hits == 1
+    assert server._pacer.consecutive_refusals == 1
+
+    # Second call fast-fails via host_cooldowns without touching HTTP
+    with pytest.raises(ToolError) as e2:
+        await server.yandex_eda_search(query="яблоки")
+    assert _err(e2.value)["error"] == "rate_limited"
+    assert hits == 1
+    assert server._pacer.consecutive_refusals == 1
+
+    # SmartCaptcha raises challenge_required(smartcaptcha)
+    host_cooldowns().clear(server.API_HOST)
+    mode["step"] = "smartcaptcha"
+    with pytest.raises(ToolError) as e3:
+        await server.yandex_eda_search(query="яблоки")
+    assert _err(e3.value)["error"] == "challenge_required"
+    assert _err(e3.value)["challenge_type"] == "smartcaptcha"
+
+    # Valid 200 clears pacer and cooldown
+    mode["step"] = "ok"
+    ok = await server.yandex_eda_search(query="яблоки")
+    assert ok.meta.healthy is True
+    assert server._pacer.consecutive_refusals == 0
+    assert host_cooldowns().active(server.API_HOST) is None
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.hosts-and-identity")
+async def test_eda_card_rejects_bad_host_and_id_mismatch(monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(ToolError) as e_place:
+        await server.yandex_eda_search(query="молоко", place_slug="bad/slug!")
+    assert _err(e_place.value)["error"] == "bad_request"
+
+    with pytest.raises(ToolError) as e1:
+        await server.yandex_eda_card(
+            "https://evil.example/retail/x/product/09fe3ce5-77db-4edd-ab53-18beabd501ba?placeSlug=p"
+        )
+    assert _err(e1.value)["error"] == "bad_request"
+
+    async def fake_fetch(place_slug: str, pub_id: str, ctx: Any) -> dict[str, Any]:
+        return _load("card_milk.json")
+
+    monkeypatch.setattr(server, "_cdp_fetch_card", fake_fetch)
+    with pytest.raises(ToolError) as e2:
+        await server.yandex_eda_card("perekryostok_dn3hm/11111111-1111-1111-1111-111111111111")
+    assert _err(e2.value)["error"] == "parser_drift"
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.js-and-transport")
+async def test_eda_selfcheck_bypasses_cache_and_gates_on_price(monkeypatch: pytest.MonkeyPatch) -> None:
+    search_data = _load("search_apples.json")
+    card_data = _load("card_apples.json")
+    # Put matching item first so search -> card chains cleanly
+    first_place = search_data["blocks"][0]["payload"][0]
+    first_place["items"] = [
+        it for it in first_place["items"] if it.get("public_id") == "72fe49b0-5f8a-46b9-afaa-47e6012bdab8"
+    ]
+    server._cache.set(f"search:яблоки:*:10:{server._settings.lat:.4f}:{server._settings.lon:.4f}", search_data)
+    live_hits: list[str] = []
+
+    async def fake_post(url: str, label: str, body: dict[str, Any]) -> Any:
+        live_hits.append("search")
+        return search_data
+
+    async def fake_card(place_slug: str, pub_id: str, ctx: Any) -> dict[str, Any]:
+        live_hits.append("card")
+        return card_data
+
+    monkeypatch.setattr(server, "_post_json", fake_post)
+    monkeypatch.setattr(server, "_cdp_fetch_card", fake_card)
+
+    res = await server.yandex_eda_selfcheck()
+    assert res.status == "success"
+    assert res.healthy is True
+    assert live_hits == ["search", "card"]
+
+    # Price gate triggers drift when all search items lose prices
+    priceless = copy.deepcopy(search_data)
+    for pl in priceless["blocks"][0]["payload"]:
+        for it in pl["items"]:
+            it["price"] = "0 ₽"
+            it["decimal_price"] = "0"
+
+    async def fake_post_priceless(url: str, label: str, body: dict[str, Any]) -> Any:
+        return priceless
+
+    monkeypatch.setattr(server, "_post_json", fake_post_priceless)
+    dres = await server.yandex_eda_selfcheck()
+    assert dres.status == "drift_detected"
+    assert dres.checks["search"].reason == "no_prices"
+
+    # SmartCaptcha reports inconclusive
+    async def fake_post_sc(url: str, label: str, body: dict[str, Any]) -> Any:
+        raise_tool_error(ChallengeRequiredError("sc", provider="yandex_eda", challenge_type="smartcaptcha"))
+
+    monkeypatch.setattr(server, "_post_json", fake_post_sc)
+    scres = await server.yandex_eda_selfcheck()
+    assert scres.status == "inconclusive"
+    assert scres.checks["search"].reason == "challenge_required"

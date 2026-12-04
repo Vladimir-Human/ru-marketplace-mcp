@@ -1,0 +1,35 @@
+{
+  "url": "https://lavka.yandex.ru/api/v1/providers/search/v3/lavka",
+  "captured_at": "2026-12-04",
+  "method": "captured live over anonymous Tier-1 HTTPS at public central Moscow coordinates (Tverskaya Square); trimmed to 3 verbatim products (unconditional supplier discount + beginner first-order promo) and scrubbed of request/trace/offer IDs",
+  "ground_truth": {
+    "query": "молоко",
+    "items": [
+      {
+        "product_id": "c6d535a8d64041f6879dc3c82b4642a8000100010001",
+        "slug": "moloko-25percent-prostokvashino-pasterizovannoe-930-millilitre",
+        "price_rub": 105.0,
+        "old_price_rub": 109.0,
+        "first_order_price_rub": null,
+        "weight_text": "930 мл"
+      },
+      {
+        "product_id": "089a924f0dbf4beba35a86e1d02c9df5000300010000",
+        "slug": "moloko-25percent-domik-v-derevne-pasterizovannoe-930-millilitre",
+        "price_rub": 99.0,
+        "old_price_rub": null,
+        "first_order_price_rub": 49.0,
+        "weight_text": "930 мл"
+      },
+      {
+        "product_id": "67ef395f3201430785353aafe641ea15000200010000",
+        "slug": "moloko-32percent-domik-v-derevne-ultrapasterizovannoe-950-gram",
+        "price_rub": 145.0,
+        "old_price_rub": null,
+        "first_order_price_rub": 72.0,
+        "weight_text": "950 г"
+      }
+    ]
+  },
+  "sha256": "6b9d4cf1bafa412d83afad6482def23075791f3c5e33fac8a4ed3f347141b96b"
+}

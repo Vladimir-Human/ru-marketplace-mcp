@@ -1,0 +1,287 @@
+{
+  "subcategories": [],
+  "widgets": [],
+  "layoutItems": [
+    {
+      "type": "good",
+      "id": "c6d535a8d64041f6879dc3c82b4642a8000100010001",
+      "height": 4,
+      "width": 2,
+      "properties": {
+        "showComboUpsale": false,
+        "hasUpsale": true
+      },
+      "items": [],
+      "isHero": false,
+      "isSupermarket": false,
+      "depotCustomTags": [],
+      "depotType": "regular"
+    },
+    {
+      "type": "good",
+      "id": "089a924f0dbf4beba35a86e1d02c9df5000300010000",
+      "height": 4,
+      "width": 2,
+      "properties": {
+        "showComboUpsale": false,
+        "hasUpsale": true
+      },
+      "items": [],
+      "isHero": false,
+      "isSupermarket": false,
+      "depotCustomTags": [],
+      "depotType": "regular"
+    },
+    {
+      "type": "good",
+      "id": "67ef395f3201430785353aafe641ea15000200010000",
+      "height": 4,
+      "width": 2,
+      "properties": {
+        "showComboUpsale": false,
+        "hasUpsale": true
+      },
+      "items": [],
+      "isHero": false,
+      "isSupermarket": false,
+      "depotCustomTags": [],
+      "depotType": "regular"
+    }
+  ],
+  "cacheProducts": [
+    {
+      "type": "good",
+      "id": "c6d535a8d64041f6879dc3c82b4642a8000100010001",
+      "assortmentType": "regular",
+      "isMarkdown": false,
+      "deepLink": "moloko-25percent-prostokvashino-pasterizovannoe-930-millilitre",
+      "title": "Моло­ко 2,5% Про­сто­ква­ши­но",
+      "longTitle": "Молоко 2,5% «Простоквашино» пастеризованное",
+      "stickersV2": [
+        {
+          "stickerId": "discount",
+          "text": "−3%"
+        }
+      ],
+      "amount": "930 мл",
+      "snippetImage": {
+        "url": "https://avatars.mds.yandex.net/get-grocery-goods/2750890/2406b126-4d10-4344-8256-53bfb61eaf03/{w}x{h}",
+        "substrated": false
+      },
+      "isFavorite": false,
+      "discountPricing": {
+        "labelColor": "#fc5230",
+        "discountAnalyticsCategories": [
+          {
+            "percentageValue": "3",
+            "discountType": "suppliers_discounts",
+            "discountId": "892180"
+          }
+        ],
+        "priceTemplate": "105 $SIGN$$CURRENCY$",
+        "price": "105"
+      },
+      "currentPrice": 105,
+      "currentPriceSigned": "109",
+      "currentPriceTemplate": "105 $SIGN$$CURRENCY$",
+      "oldPrice": 109,
+      "oldPriceSigned": "109",
+      "oldPriceTemplate": "109 $SIGN$$CURRENCY$",
+      "isExpiring": false,
+      "adult": false,
+      "requiredRestriction": null,
+      "available": true,
+      "comingSoon": false,
+      "showAvailableAnalogs": false,
+      "quantityLimit": "2",
+      "maxAmount": 2,
+      "baseStep": 1,
+      "incrementStep": 1,
+      "isLowStock": true,
+      "productTags": [
+        "lactose",
+        "milk"
+      ],
+      "rewardedProductSamplingInfos": [],
+      "hasMultipleImages": true,
+      "options": {
+        "attributes": {
+          "mainAllergens": [
+            "lactose",
+            "milk"
+          ]
+        },
+        "pricePerCount": "1",
+        "incrementStep": "930",
+        "quantityType": "unit",
+        "docsRequired": false
+      },
+      "hasModifiers": false,
+      "children": []
+    },
+    {
+      "type": "good",
+      "id": "089a924f0dbf4beba35a86e1d02c9df5000300010000",
+      "assortmentType": "regular",
+      "isMarkdown": false,
+      "deepLink": "moloko-25percent-domik-v-derevne-pasterizovannoe-930-millilitre",
+      "title": "Моло­ко 2,5% Домик в деревне",
+      "longTitle": "Молоко 2,5% «Домик в деревне» пастеризованное",
+      "stickersV2": [
+        {
+          "stickerId": "discount",
+          "text": "−50%"
+        }
+      ],
+      "amount": "930 мл",
+      "snippetImage": {
+        "url": "https://avatars.mds.yandex.net/get-grocery-goods/5485741/6b7aa247-fac5-4d29-8a18-f2cdd9ea72a2/{w}x{h}",
+        "substrated": false
+      },
+      "isFavorite": false,
+      "discountPricing": {
+        "labelColor": "#fc5230",
+        "discountCategory": "discount_for_beginners",
+        "discountAnalyticsCategories": [
+          {
+            "percentageValue": "50",
+            "category": "discount_for_beginners",
+            "discountType": "menu_discount_for_beginners",
+            "discountId": "896263"
+          }
+        ],
+        "promoLabels": {
+          "unifier": " + ",
+          "items": [
+            {
+              "shortLabel": "",
+              "longLabel": "скидка на первый заказ",
+              "labelColor": "#e14138"
+            }
+          ]
+        },
+        "priceTemplate": "49 $SIGN$$CURRENCY$",
+        "price": "49"
+      },
+      "currentPrice": 49,
+      "currentPriceSigned": "99",
+      "currentPriceTemplate": "49 $SIGN$$CURRENCY$",
+      "oldPrice": 99,
+      "oldPriceSigned": "99",
+      "oldPriceTemplate": "99 $SIGN$$CURRENCY$",
+      "isExpiring": false,
+      "adult": false,
+      "requiredRestriction": null,
+      "available": true,
+      "comingSoon": false,
+      "showAvailableAnalogs": false,
+      "quantityLimit": "9",
+      "maxAmount": 9,
+      "baseStep": 1,
+      "incrementStep": 1,
+      "isLowStock": false,
+      "productTags": [
+        "lactose",
+        "milk"
+      ],
+      "rewardedProductSamplingInfos": [],
+      "hasMultipleImages": true,
+      "options": {
+        "attributes": {
+          "mainAllergens": [
+            "lactose",
+            "milk"
+          ]
+        },
+        "pricePerCount": "1",
+        "incrementStep": "930",
+        "quantityType": "unit",
+        "docsRequired": false
+      },
+      "hasModifiers": false,
+      "children": []
+    },
+    {
+      "type": "good",
+      "id": "67ef395f3201430785353aafe641ea15000200010000",
+      "assortmentType": "regular",
+      "isMarkdown": false,
+      "deepLink": "moloko-32percent-domik-v-derevne-ultrapasterizovannoe-950-gram",
+      "title": "Моло­ко 3,2% Домик в деревне",
+      "longTitle": "Молоко 3,2% «Домик в деревне» ультрапастеризованное",
+      "stickersV2": [
+        {
+          "stickerId": "discount",
+          "text": "−50%"
+        }
+      ],
+      "amount": "950 г",
+      "snippetImage": {
+        "url": "https://avatars.mds.yandex.net/get-grocery-goods/6247604/b0c0c89c-c08a-40ed-b34d-0c2c46068c09/{w}x{h}",
+        "substrated": false
+      },
+      "isFavorite": false,
+      "discountPricing": {
+        "labelColor": "#fc5230",
+        "discountCategory": "discount_for_beginners",
+        "discountAnalyticsCategories": [
+          {
+            "percentageValue": "50",
+            "category": "discount_for_beginners",
+            "discountType": "menu_discount_for_beginners",
+            "discountId": "896263"
+          }
+        ],
+        "promoLabels": {
+          "unifier": " + ",
+          "items": [
+            {
+              "shortLabel": "",
+              "longLabel": "скидка на первый заказ",
+              "labelColor": "#e14138"
+            }
+          ]
+        },
+        "priceTemplate": "72 $SIGN$$CURRENCY$",
+        "price": "72"
+      },
+      "currentPrice": 72,
+      "currentPriceSigned": "145",
+      "currentPriceTemplate": "72 $SIGN$$CURRENCY$",
+      "oldPrice": 145,
+      "oldPriceSigned": "145",
+      "oldPriceTemplate": "145 $SIGN$$CURRENCY$",
+      "isExpiring": false,
+      "adult": false,
+      "requiredRestriction": null,
+      "available": true,
+      "comingSoon": false,
+      "showAvailableAnalogs": false,
+      "quantityLimit": "9",
+      "maxAmount": 9,
+      "baseStep": 1,
+      "incrementStep": 1,
+      "isLowStock": false,
+      "productTags": [
+        "lactose",
+        "milk"
+      ],
+      "rewardedProductSamplingInfos": [],
+      "hasMultipleImages": true,
+      "options": {
+        "attributes": {
+          "mainAllergens": [
+            "lactose",
+            "milk"
+          ]
+        },
+        "pricePerCount": "1",
+        "incrementStep": "950",
+        "quantityType": "unit",
+        "docsRequired": false
+      },
+      "hasModifiers": false,
+      "children": []
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "url": "https://lavka.yandex.ru/api/v1/providers/v1/product",
+  "captured_at": "2026-12-04",
+  "method": "captured live over anonymous Tier-1 HTTPS at public central Moscow coordinates (Tverskaya Square); scrubbed of offerId and related recipes while preserving product object verbatim",
+  "ground_truth": {
+    "product_id": "c6d535a8d64041f6879dc3c82b4642a8000100010001",
+    "slug": "moloko-25percent-prostokvashino-pasterizovannoe-930-millilitre",
+    "title": "Молоко 2,5% «Простоквашино» пастеризованное",
+    "brand": "Простоквашино",
+    "price_rub": 105.0,
+    "old_price_rub": 109.0,
+    "calories_per_100g": 53.0,
+    "protein_per_100g": 3.0,
+    "fat_per_100g": 2.5,
+    "carbs_per_100g": 4.7
+  },
+  "sha256": "11140de6383d842c9cf1bdfcef100a05603d1ae4f2d97bb0e7a799bd56e88714"
+}

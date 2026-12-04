@@ -1,0 +1,332 @@
+{
+  "menu_item": {
+    "id": 0,
+    "uid": "09fe3ce5-77db-4edd-ab53-18beabd501ba",
+    "public_id": "09fe3ce5-77db-4edd-ab53-18beabd501ba",
+    "sku_id": "1b5391f4-5644-43db-90b1-d216b79f6cfb",
+    "name": "Молоко пастеризованное Простоквашино 2.5% 930 мл",
+    "slug": "moloko-prostokvashino-pasterizovannoe-2-5-bzmzh-930ml",
+    "description": "",
+    "available": true,
+    "inStock": 6,
+    "price": 125,
+    "decimalPrice": "125.00",
+    "promoPrice": null,
+    "priceColor": {
+      "light": "#029154",
+      "dark": "#029154"
+    },
+    "decimalPromoPrice": null,
+    "promoTypes": [],
+    "optionGroups": [],
+    "picture": {
+      "url": "https://avatars.mds.yandex.net/get-eda/18644967/31e71b21171580681f3bb8fea86d0e3a/{w}x{h}",
+      "scale": "aspect_fit"
+    },
+    "weight": "930 мл",
+    "adult": false,
+    "shippingType": "all",
+    "rating": {
+      "text": "95% (727)",
+      "icon": {
+        "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+        "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+      }
+    }
+  },
+  "detailed_data": [
+    {
+      "payload": {
+        "pictures": [
+          {
+            "url": "https://avatars.mds.yandex.net/get-eda/18644967/31e71b21171580681f3bb8fea86d0e3a/{w}x{h}",
+            "scale": "aspect_fit"
+          },
+          {
+            "url": "https://avatars.mds.yandex.net/get-eda/17773786/3e10f4e2abd7be03248ad41b742bf137/{w}x{h}",
+            "scale": "aspect_fit"
+          },
+          {
+            "url": "https://avatars.mds.yandex.net/get-eda/17752687/b92577856c655b5173df83effa0824fc/{w}x{h}",
+            "scale": "aspect_fit"
+          },
+          {
+            "url": "https://avatars.mds.yandex.net/get-eda/18022535/5c4f21b29619c2690ac02be7a0da58eb/{w}x{h}",
+            "scale": "aspect_fit"
+          },
+          {
+            "url": "https://avatars.mds.yandex.net/get-eda/17635794/a83a6ad79dc1e480c1b8900b253d6306/{w}x{h}",
+            "scale": "aspect_fit"
+          },
+          {
+            "url": "https://avatars.mds.yandex.net/get-eda/17689586/c436aba631098f70784b84322b0cda6f/{w}x{h}",
+            "scale": "aspect_fit"
+          },
+          {
+            "url": "https://avatars.mds.yandex.net/get-eda/19513998/73da418d00fd8e2fb50e12763d83984f/{w}x{h}",
+            "scale": "aspect_fit"
+          }
+        ]
+      },
+      "type": "gallery"
+    },
+    {
+      "payload": {
+        "themed_title": {
+          "value": "Молоко пастеризованное Простоквашино 2.5% 930 мл",
+          "color": {
+            "light": "#000000",
+            "dark": "#FFFFFF"
+          }
+        },
+        "themed_subtitle": {
+          "value": "930 мл",
+          "color": {
+            "light": "#9E9B98",
+            "dark": "#9E9B98"
+          }
+        }
+      },
+      "type": "product_name"
+    },
+    {
+      "payload": {
+        "text": "95% (727)",
+        "icon": {
+          "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+          "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+        }
+      },
+      "type": "product_rating"
+    },
+    {
+      "payload": {
+        "categories": [
+          {
+            "name": "Молоко, яйца",
+            "slug": "moloko-iaitsa",
+            "meta": {
+              "category_id": "2910",
+              "type": "category"
+            }
+          },
+          {
+            "name": "Молоко",
+            "slug": "moloko",
+            "meta": {
+              "category_id": "2972",
+              "type": "category"
+            }
+          }
+        ]
+      },
+      "type": "product_categories"
+    },
+    {
+      "type": "separator"
+    },
+    {
+      "payload": {
+        "title": "На 100 граммов"
+      },
+      "type": "header"
+    },
+    {
+      "payload": {
+        "energy_values": [
+          {
+            "name": "белки",
+            "value": "3 г"
+          },
+          {
+            "name": "жиры",
+            "value": "2.5 г"
+          },
+          {
+            "name": "углеводы",
+            "value": "4.7 г"
+          },
+          {
+            "name": "ккал",
+            "value": "53"
+          }
+        ]
+      },
+      "type": "energy_values"
+    },
+    {
+      "type": "tiny_separator"
+    },
+    {
+      "title": "Подробнее о товаре",
+      "payload": {
+        "product_descriptions": [
+          {
+            "title": "Состав",
+            "text": "Молоко нормализованное."
+          },
+          {
+            "title": "Срок годности",
+            "text": "16 суток"
+          },
+          {
+            "title": "Условия хранения",
+            "text": "Хранить в затемнённом прохладном месте. Хранить при температуре: от +2С до +6С."
+          },
+          {
+            "title": "Производитель",
+            "text": "АО Логика Молока"
+          },
+          {
+            "title": "Бренд",
+            "text": "Простоквашино"
+          },
+          {
+            "title": "Вкус",
+            "text": "Натуральный"
+          },
+          {
+            "title": "Упаковка",
+            "text": "пластиковая бутылка"
+          },
+          {
+            "title": "Описание",
+            "text": "Нормализованный продукт, изготовленный из 100% натурального коровьего молока. Бережная термическая обработка сохраняет всю пользу и питательную ценность продукта, а герметичная упаковка обеспечивает длительный срок хранения. На основе молока получаются вкусные омлеты, каши, десерты, выпечка и коктейли. Продукция полностью готова к употреблению, молоко можно использовать для приготовления какао, добавлять в кофе или чай."
+          }
+        ],
+        "legal_info": {
+          "title": {
+            "value": "Юридическая информация",
+            "color": {
+              "light": "#000000",
+              "dark": "#FFFFFF"
+            }
+          },
+          "blocks": [
+            {
+              "items": [
+                {
+                  "name": {
+                    "value": "Код ТН ВЭД",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "0401201109",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Наименование ТН ВЭД",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Молоко и сливки, несгущенные и без добавления сахара или других подслащивающих веществ. С содержанием жира более 1 мас.%, но не более 6 мас.%. Не более 3 мас.%. В первичных упаковках нетто-объемом не более 2 л. Прочие",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "footer": {
+            "value": "Яндекс Еда не является продавцом товара/исполнителем услуг.",
+            "color": {
+              "light": "#9E9E9E",
+              "dark": "#9E9E9E"
+            }
+          },
+          "button": {
+            "text": {
+              "value": "Понятно",
+              "color": {
+                "light": "#000000",
+                "dark": "#000000"
+              }
+            }
+          },
+          "card_button": {
+            "text": {
+              "value": "Юридическая информация",
+              "color": {
+                "light": "#000000",
+                "dark": "#FFFFFF"
+              }
+            },
+            "image": {
+              "light": "https://avatars.mds.yandex.net/get-bunker/61205/36d92182b67f11f18e190a3159a46dc1/orig",
+              "dark": "https://avatars.mds.yandex.net/get-bunker/128809/91f389aeb69511f182ae120c990fbe54/orig"
+            }
+          },
+          "type": "content"
+        }
+      },
+      "type": "product_details"
+    }
+  ],
+  "place": {
+    "currency": {
+      "code": "RUB",
+      "sign": "₽",
+      "template": "$VALUE$ $SIGN$$CURRENCY$",
+      "text": "руб."
+    }
+  },
+  "categories": [
+    {
+      "id": "222956",
+      "name": "Пастеризованное"
+    },
+    {
+      "id": "383991",
+      "name": "Молоко"
+    },
+    {
+      "id": "384123",
+      "name": "Молоко"
+    },
+    {
+      "id": "385146",
+      "name": "Пастеризованное"
+    },
+    {
+      "id": "391761",
+      "name": "Молоко"
+    },
+    {
+      "id": "865991",
+      "name": "Молоко"
+    },
+    {
+      "id": "864814",
+      "name": "Молоко"
+    },
+    {
+      "id": "829438",
+      "name": "Молочные продукты"
+    },
+    {
+      "id": "379504",
+      "name": "Молоко"
+    },
+    {
+      "id": "372563",
+      "name": "Молоко"
+    },
+    {
+      "id": "555639",
+      "name": "Пастеризованное"
+    }
+  ]
+}

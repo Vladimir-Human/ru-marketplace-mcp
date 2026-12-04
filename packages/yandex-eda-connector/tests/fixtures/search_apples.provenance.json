@@ -1,0 +1,13 @@
+{
+  "url": "https://eda.yandex.ru/eats/v1/full-text-search/v1/search",
+  "captured_at": "2026-12-04",
+  "method": "captured live over anonymous Tier-1 HTTPS (selector='shop') at public central Moscow coordinates; trimmed to 2 retail stores with weighted produce (weight_data price_per_kg / promo_price_per_kg / quantim_value_g)",
+  "ground_truth": {
+    "query": "яблоки",
+    "weighted_item_id": "72fe49b0-5f8a-46b9-afaa-47e6012bdab8",
+    "price_rub": 110.0,
+    "old_price_rub": 176.0,
+    "unit_price_rub": 100.0
+  },
+  "sha256": "72490e984868abee583003cbb52b59aeee9c34cf8ade5afc98fe3b4f686e5a9a"
+}

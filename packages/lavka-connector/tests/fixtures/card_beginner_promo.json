@@ -1,0 +1,247 @@
+{
+  "relatedRecipes": [],
+  "discountInformers": [],
+  "crossLinks": [],
+  "crmInformers": [],
+  "product": {
+    "type": "good",
+    "pigeonId": "1218",
+    "id": "089a924f0dbf4beba35a86e1d02c9df5000300010000",
+    "assortmentType": "regular",
+    "isMarkdown": false,
+    "deepLink": "moloko-25percent-domik-v-derevne-pasterizovannoe-930-millilitre",
+    "title": "Моло­ко 2,5% Домик в деревне",
+    "longTitle": "Молоко 2,5% «Домик в деревне» пастеризованное",
+    "stickersV2": [
+      {
+        "stickerId": "discount",
+        "text": "−50%"
+      }
+    ],
+    "amount": "930 мл",
+    "snippetImage": {
+      "url": "https://avatars.mds.yandex.net/get-grocery-goods/5485741/6b7aa247-fac5-4d29-8a18-f2cdd9ea72a2/{w}x{h}",
+      "substrated": false
+    },
+    "isFavorite": false,
+    "discountPricing": {
+      "labelColor": "#fc5230",
+      "discountCategory": "discount_for_beginners",
+      "discountAnalyticsCategories": [
+        {
+          "percentageValue": "50",
+          "category": "discount_for_beginners",
+          "discountType": "menu_discount_for_beginners",
+          "discountId": "896263"
+        }
+      ],
+      "promoLabels": {
+        "unifier": " + ",
+        "items": [
+          {
+            "shortLabel": "",
+            "longLabel": "скидка на первый заказ",
+            "labelColor": "#e14138"
+          }
+        ]
+      },
+      "priceTemplate": "49 $SIGN$$CURRENCY$",
+      "price": "49"
+    },
+    "currentPrice": 49,
+    "currentPriceSigned": "99",
+    "currentPriceTemplate": "49 $SIGN$$CURRENCY$",
+    "oldPrice": 99,
+    "oldPriceSigned": "99",
+    "oldPriceTemplate": "99 $SIGN$$CURRENCY$",
+    "isExpiring": false,
+    "adult": false,
+    "requiredRestriction": null,
+    "available": true,
+    "comingSoon": false,
+    "quantityLimit": "9",
+    "maxAmount": 9,
+    "baseStep": 1,
+    "incrementStep": 1,
+    "isLowStock": false,
+    "description": "Пастеризованное молоко с жирностью 2,5% разлито в бутылки. Подходит для каш, кофе или в качестве напитка.",
+    "descriptionBlocks": [
+      {
+        "title": "Полный состав",
+        "value": "Молоко нормализованное.",
+        "attributes": [
+          "ingredientsLoc"
+        ],
+        "type": "text"
+      },
+      {
+        "title": "Срок годности, условия хранения ",
+        "value": "16 сут, от +2 °C до +4 °C",
+        "attributes": [
+          "shelf_life_unit",
+          "condition"
+        ],
+        "type": "text"
+      },
+      {
+        "title": "Производитель, страна",
+        "value": "АО «ВБД», Россия",
+        "attributes": [
+          "manufacturer",
+          "countryISO"
+        ],
+        "type": "text"
+      },
+      {
+        "title": "Бренд",
+        "value": "Домик в деревне",
+        "attributes": [
+          "brandLoc"
+        ],
+        "type": "text"
+      }
+    ],
+    "brand": "Домик в деревне",
+    "productTags": [
+      "lactose",
+      "milk"
+    ],
+    "tagsInformer": {
+      "name": "tags_informer",
+      "promo": {
+        "text": "Ищете что-то в составе? Можем отметить это во всех товарах",
+        "picture": "https://avatars.mds.yandex.net/get-bunker/998550/b8fd46bd2c78283aebec1fd3559777a74bd085b7/orig"
+      }
+    },
+    "rewardedProductSamplingInfos": [],
+    "hasModifiers": false,
+    "imageUrlTemplates": [
+      "https://avatars.mds.yandex.net/get-grocery-goods/5485741/6b7aa247-fac5-4d29-8a18-f2cdd9ea72a2/{w}x{h}",
+      "https://avatars.mds.yandex.net/get-grocery-goods/5485741/8538b89e-c3f1-4560-88b6-8564c65e8113/{w}x{h}"
+    ],
+    "options": {
+      "brandId": "brandLoc:RU.Domikvderevne",
+      "ingredients": {
+        "description": "",
+        "pfcTraits": [
+          {
+            "title": "ккал",
+            "id": "calories",
+            "measures": {
+              "per100g": "53",
+              "perPortion": "492,9"
+            }
+          },
+          {
+            "title": "белки",
+            "id": "protein",
+            "measures": {
+              "per100g": "3",
+              "perPortion": "27,9"
+            }
+          },
+          {
+            "title": "жиры",
+            "id": "fat",
+            "measures": {
+              "per100g": "2,5",
+              "perPortion": "23,2"
+            }
+          },
+          {
+            "title": "углеводы",
+            "id": "carbohydrate",
+            "measures": {
+              "per100g": "4,7",
+              "perPortion": "43,7"
+            }
+          }
+        ],
+        "pfcSettings": {
+          "orderPfcBlocks": [
+            "per_portion",
+            "per100g"
+          ],
+          "per100gTitle": "На 100 г",
+          "perPortionTitle": "На упаковку"
+        }
+      },
+      "attributes": {
+        "mainAllergens": [
+          "lactose",
+          "milk"
+        ]
+      },
+      "pricePerCount": "1",
+      "incrementStep": "930",
+      "quantityType": "unit",
+      "docsRequired": false
+    },
+    "legalDeclarations": [
+      {
+        "title": "Моло­ко 2,5% Домик в деревне",
+        "url": "https://pub.fsa.gov.ru/rds/declaration/view/20987168"
+      }
+    ],
+    "legalInformation": {
+      "sections": [
+        {
+          "title": "Документы",
+          "blocks": [
+            [
+              {
+                "title": "Номер документа",
+                "text": "ЕАЭС N RU Д-RU.РА11.В.64036/25",
+                "link": {
+                  "text": "В реестр",
+                  "value": "https://pub.fsa.gov.ru/rds/declaration/view/20987168"
+                }
+              },
+              {
+                "title": "Код ТН ВЭД",
+                "text": "0401201109 - Живые животные; продукты животного происхождения (01-05) - Молочная продукция; яйца птиц; мед натуральный; пищевые продукты животного происхождения, в другом месте не поименованные или не включенные - Молоко и сливки, несгущенные и без добавления сахара или других подслащивающих веществ: - с содержанием жира более 1 мас.%, но не более 6 мас.%: - не более 3%: - в первичных упаковках нетто-объемом не более 2 л: - прочие"
+              },
+              {
+                "title": "Код ОКПД2",
+                "text": "10.51.11.111 - Молоко питьевое коровье пастеризованное"
+              },
+              {
+                "title": "Срок действия",
+                "text": "2025-12-16 - 2028-12-15"
+              },
+              {
+                "title": "Адрес производства продукции",
+                "text": "194292, РОССИЯ, г Санкт-Петербург, 6-Верхний переулок, дом 1"
+              },
+              {
+                "title": "Наименование продукции",
+                "text": "Молоко питьевое пастеризованное с массовой долей жира 2,5%. Товарный знак «Домик в деревне»"
+              },
+              {
+                "title": "Группа продукции",
+                "text": "Молочные продукты"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Обязательная маркировка",
+          "blocks": [
+            [
+              {
+                "text": "Товар подлежит маркировке средствами идентификации. Продавец товара зарегистрирован в ГИС МТ."
+              }
+            ],
+            [
+              {
+                "title": "GTIN",
+                "text": "4690228010323"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    "children": []
+  }
+}
