@@ -1,0 +1,362 @@
+{
+  "categories": [],
+  "filters": [],
+  "items": [
+    {
+      "badges": {
+        "discount": [
+          {
+            "backgroundColor": "#ef4544",
+            "title": "-17%",
+            "tooltip": {
+              "description": ""
+            }
+          }
+        ],
+        "image": []
+      },
+      "chipsPrices": [],
+      "count": 133,
+      "dimensions": {
+        "height": 19,
+        "length": 14,
+        "width": 9
+      },
+      "display": {
+        "name": "Яблоки Гренни Смит, весовые",
+        "package": ""
+      },
+      "features": {
+        "isAdult": false,
+        "isAlcohol": false,
+        "isBlockedForSale": false,
+        "isFavorite": false,
+        "isFd": false,
+        "isIndividualAcc": false,
+        "isMarkType": false,
+        "isMercurial": false,
+        "isOnlyPickup": false,
+        "isPartner": false,
+        "isPersonalPrice": false,
+        "isPinned": false,
+        "isPromo": false,
+        "isPurchased": false,
+        "isQuantityDiscount": false,
+        "isReviewable": false,
+        "isSizeChartVisible": false,
+        "isTobacco": false,
+        "isWeight": true,
+        "markType": ""
+      },
+      "id": 111129,
+      "images": [
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/111129/catalog-image/bdf9b3b7-8bf6-4b40-aef1-07392ab444e6.png",
+          "id": 111129,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/111129/catalog-image/bdf9b3b7-8bf6-4b40-aef1-07392ab444e6.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/111129/catalog-image/bdf9b3b7-8bf6-4b40-aef1-07392ab444e6.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/111129/catalog-image/bdf9b3b7-8bf6-4b40-aef1-07392ab444e6.png",
+          "position": 1,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/111129/catalog-image/bdf9b3b7-8bf6-4b40-aef1-07392ab444e6.png"
+        }
+      ],
+      "name": "Яблоки Гренни Смит, весовые",
+      "personalization": {
+        "modelType": "",
+        "ruleId": ""
+      },
+      "priceInfo": {
+        "rows": [],
+        "title": ""
+      },
+      "prices": {
+        "cost": 12999,
+        "costRegular": 15789,
+        "isLoyaltyCardPrice": true,
+        "isPromoactionPrice": true,
+        "isQuantPrice": true,
+        "isSubscriptionPrice": false,
+        "price": 9099,
+        "priceRegular": 11052
+      },
+      "quantityDiscount": [],
+      "quantityDiscountPromo": [],
+      "rating": {
+        "rate": 4.8,
+        "votes": 4257
+      },
+      "saleLimit": {
+        "foldQuantity": 1,
+        "maxSaleQuantity": 133,
+        "minSaleQuantity": 1
+      },
+      "slug": "yabloki-grenni-smit-nves",
+      "storeId": 124,
+      "units": {
+        "itemUnit": "кг",
+        "itemUnitQuantity": 0.7,
+        "saleUnit": "кг",
+        "saleUnitQuantity": 0.7
+      },
+      "videos": [],
+      "weight": {
+        "gross": 700,
+        "net": 700,
+        "package": ""
+      }
+    },
+    {
+      "badges": {
+        "discount": [
+          {
+            "backgroundColor": "#ef4544",
+            "title": "-27%",
+            "tooltip": {
+              "description": ""
+            }
+          }
+        ],
+        "image": []
+      },
+      "chipsPrices": [],
+      "count": 3,
+      "dimensions": {
+        "height": 35,
+        "length": 170,
+        "width": 170
+      },
+      "display": {
+        "name": "Яблоки Гренни Смит",
+        "package": "4 шт"
+      },
+      "features": {
+        "isAdult": false,
+        "isAlcohol": false,
+        "isBlockedForSale": false,
+        "isFavorite": false,
+        "isFd": false,
+        "isIndividualAcc": false,
+        "isMarkType": false,
+        "isMercurial": false,
+        "isOnlyPickup": false,
+        "isPartner": false,
+        "isPersonalPrice": false,
+        "isPinned": false,
+        "isPromo": false,
+        "isPurchased": false,
+        "isQuantityDiscount": false,
+        "isReviewable": false,
+        "isSizeChartVisible": false,
+        "isTobacco": false,
+        "isWeight": false,
+        "markType": ""
+      },
+      "id": 411013,
+      "images": [
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/411013/catalog-image/da760bf3-348a-4db4-a4c6-a1859868a5a3.png",
+          "id": 411013,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/411013/catalog-image/da760bf3-348a-4db4-a4c6-a1859868a5a3.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/411013/catalog-image/da760bf3-348a-4db4-a4c6-a1859868a5a3.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/411013/catalog-image/da760bf3-348a-4db4-a4c6-a1859868a5a3.png",
+          "position": 1,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/411013/catalog-image/da760bf3-348a-4db4-a4c6-a1859868a5a3.png"
+        },
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/411013/catalog-image/cdf219ed-ad1f-48ef-ad2f-8ca7130cfae7.png",
+          "id": 411013,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/411013/catalog-image/cdf219ed-ad1f-48ef-ad2f-8ca7130cfae7.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/411013/catalog-image/cdf219ed-ad1f-48ef-ad2f-8ca7130cfae7.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/411013/catalog-image/cdf219ed-ad1f-48ef-ad2f-8ca7130cfae7.png",
+          "position": 2,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/411013/catalog-image/cdf219ed-ad1f-48ef-ad2f-8ca7130cfae7.png"
+        },
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/411013/fc4968ea-82e0-4c21-b977-94f9bbd0018a.png",
+          "id": 411013,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/411013/fc4968ea-82e0-4c21-b977-94f9bbd0018a.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/411013/fc4968ea-82e0-4c21-b977-94f9bbd0018a.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/411013/fc4968ea-82e0-4c21-b977-94f9bbd0018a.png",
+          "position": 3,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/411013/fc4968ea-82e0-4c21-b977-94f9bbd0018a.png"
+        },
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/411013/efbde667-8a06-4f72-8764-f1f7c9ebb0dc.png",
+          "id": 411013,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/411013/efbde667-8a06-4f72-8764-f1f7c9ebb0dc.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/411013/efbde667-8a06-4f72-8764-f1f7c9ebb0dc.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/411013/efbde667-8a06-4f72-8764-f1f7c9ebb0dc.png",
+          "position": 4,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/411013/efbde667-8a06-4f72-8764-f1f7c9ebb0dc.png"
+        }
+      ],
+      "name": "Яблоки Гренни Смит, 4шт",
+      "personalization": {
+        "modelType": "",
+        "ruleId": ""
+      },
+      "priceInfo": {
+        "rows": [],
+        "title": ""
+      },
+      "prices": {
+        "cost": 12999,
+        "costRegular": 17899,
+        "isLoyaltyCardPrice": true,
+        "isPromoactionPrice": true,
+        "isQuantPrice": false,
+        "isSubscriptionPrice": false,
+        "price": 12999,
+        "priceRegular": 17899
+      },
+      "quantityDiscount": [],
+      "quantityDiscountPromo": [],
+      "rating": {
+        "rate": 4.7,
+        "votes": 119
+      },
+      "saleLimit": {
+        "foldQuantity": 1,
+        "maxSaleQuantity": 3,
+        "minSaleQuantity": 1
+      },
+      "slug": "yabloki-grenni-smit-4sht",
+      "storeId": 124,
+      "units": {
+        "itemUnit": "шт",
+        "itemUnitQuantity": 1,
+        "saleUnit": "шт",
+        "saleUnitQuantity": 1
+      },
+      "videos": [],
+      "weight": {
+        "gross": 630,
+        "net": 0,
+        "package": "4шт"
+      }
+    },
+    {
+      "badges": {
+        "discount": [
+          {
+            "backgroundColor": "#ef4544",
+            "title": "-18%",
+            "tooltip": {
+              "description": ""
+            }
+          }
+        ],
+        "image": []
+      },
+      "chipsPrices": [],
+      "count": 99,
+      "dimensions": {
+        "height": 18,
+        "length": 13,
+        "width": 9
+      },
+      "display": {
+        "name": "Яблоки красные, фасованные, весовые",
+        "package": ""
+      },
+      "features": {
+        "isAdult": false,
+        "isAlcohol": false,
+        "isBlockedForSale": false,
+        "isFavorite": false,
+        "isFd": false,
+        "isIndividualAcc": false,
+        "isMarkType": false,
+        "isMercurial": false,
+        "isOnlyPickup": false,
+        "isPartner": false,
+        "isPersonalPrice": false,
+        "isPinned": false,
+        "isPromo": false,
+        "isPurchased": false,
+        "isQuantityDiscount": false,
+        "isReviewable": false,
+        "isSizeChartVisible": false,
+        "isTobacco": false,
+        "isWeight": true,
+        "markType": ""
+      },
+      "id": 689273,
+      "images": [
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/689273/6649e68e-0bd1-445c-a58d-f7e65492fb6f.png",
+          "id": 689273,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/689273/6649e68e-0bd1-445c-a58d-f7e65492fb6f.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/689273/6649e68e-0bd1-445c-a58d-f7e65492fb6f.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/689273/6649e68e-0bd1-445c-a58d-f7e65492fb6f.png",
+          "position": 1,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/689273/6649e68e-0bd1-445c-a58d-f7e65492fb6f.png"
+        },
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/689273/380849d7-c0b0-4c05-816a-1665a5fe1cee.png",
+          "id": 689273,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/689273/380849d7-c0b0-4c05-816a-1665a5fe1cee.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/689273/380849d7-c0b0-4c05-816a-1665a5fe1cee.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/689273/380849d7-c0b0-4c05-816a-1665a5fe1cee.png",
+          "position": 2,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/689273/380849d7-c0b0-4c05-816a-1665a5fe1cee.png"
+        },
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/689273/5dd67328-d410-4b63-9547-49c8883d29de.png",
+          "id": 689273,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/689273/5dd67328-d410-4b63-9547-49c8883d29de.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/689273/5dd67328-d410-4b63-9547-49c8883d29de.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/689273/5dd67328-d410-4b63-9547-49c8883d29de.png",
+          "position": 3,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/689273/5dd67328-d410-4b63-9547-49c8883d29de.png"
+        }
+      ],
+      "name": "Яблоки красные, фасованные, весовые",
+      "personalization": {
+        "modelType": "",
+        "ruleId": ""
+      },
+      "priceInfo": {
+        "rows": [],
+        "title": ""
+      },
+      "prices": {
+        "cost": 11999,
+        "costRegular": 14739,
+        "isLoyaltyCardPrice": true,
+        "isPromoactionPrice": true,
+        "isQuantPrice": true,
+        "isSubscriptionPrice": false,
+        "price": 14399,
+        "priceRegular": 17687
+      },
+      "quantityDiscount": [],
+      "quantityDiscountPromo": [],
+      "rating": {
+        "rate": 4.5,
+        "votes": 307
+      },
+      "saleLimit": {
+        "foldQuantity": 1,
+        "maxSaleQuantity": 99,
+        "minSaleQuantity": 1
+      },
+      "slug": "yabloko-krasnoe-novyjj-urozhajj-fas-ves",
+      "storeId": 124,
+      "units": {
+        "itemUnit": "кг",
+        "itemUnitQuantity": 1.2,
+        "saleUnit": "кг",
+        "saleUnitQuantity": 1.2
+      },
+      "videos": [],
+      "weight": {
+        "gross": 1200,
+        "net": 1200,
+        "package": ""
+      }
+    }
+  ],
+  "recommendationId": "",
+  "total": 494
+}

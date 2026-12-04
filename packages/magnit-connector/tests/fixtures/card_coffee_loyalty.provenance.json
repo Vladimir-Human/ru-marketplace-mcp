@@ -1,0 +1,20 @@
+{
+  "url": "https://magnit.ru/webgate/v2/goods/1000488455/stores/992301?storetype=1&catalogtype=1",
+  "captured_at": "2026-12-04",
+  "method": "Real anonymous HTTPS GET JSON, verbatim product card carrying 'По карте' loyalty-card badge",
+  "ground_truth": {
+    "product_id": "1000488455",
+    "title": "Молотый кофе натуральный жареный Турка Monarch 200г",
+    "brand": "Monarch",
+    "price_rub": null,
+    "card_price_rub": 349.99,
+    "price_kind": "loyalty_card",
+    "old_price_rub": 399.99,
+    "discount_percent": 12,
+    "weight_g": 200,
+    "in_stock": true,
+    "quantity": 38
+  },
+  "redaction_note": "Verbatim upstream JSON; no personal data present.",
+  "sha256": "2218178d410a60d0fda9746e463e5c1a240c7fe6dc86d10fcd6d5b4e51f3e168"
+}

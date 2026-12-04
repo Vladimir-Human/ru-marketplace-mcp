@@ -1,0 +1,29 @@
+{
+  "url": "https://lenta.com/api-gateway/v1/catalog/items",
+  "captured_at": "2026-12-04",
+  "method": "Real in-page Chrome CDP POST JSON (query='молоко 3.2%', Moscow pickup), trimmed to first 3 items and 2 categories preserving exact upstream schema",
+  "ground_truth": {
+    "total": 57,
+    "items_in_fixture": 3,
+    "item_0_available": {
+      "product_id": "359472",
+      "slug": "moloko-past-pitevoe-32-4-bez-zmzh-rossiya-2000ml",
+      "title": "Молоко пастеризованное ПРАВИЛЬНОЕ МОЛОКО 3,2–4%, без змж, 2000мл",
+      "price_rub": 284.29,
+      "card_price_rub": 229.99,
+      "volume_ml": 2000,
+      "in_stock": true,
+      "count": 17,
+      "rating": 4.7,
+      "rating_count": 614
+    },
+    "item_1_blocked_for_sale": {
+      "product_id": "571963",
+      "in_stock": false,
+      "price_rub": null,
+      "card_price_rub": null
+    }
+  },
+  "redaction_note": "Trimmed categories/filters/items arrays; no personal data present in upstream payload.",
+  "sha256": "7da7bd4aa20514d5d614e736d54237e77f6ca28815cb8d8e0c9915179178272b"
+}

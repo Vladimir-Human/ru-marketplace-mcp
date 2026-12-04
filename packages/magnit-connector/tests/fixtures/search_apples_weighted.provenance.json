@@ -1,0 +1,32 @@
+{
+  "url": "https://magnit.ru/webgate/v2/goods/search",
+  "captured_at": "2026-12-04",
+  "method": "Real anonymous HTTPS POST JSON (term='яблоки', storeCode='992301', storeType='1', catalogType='1'), trimmed to 3 weighted items preserving exact upstream schema",
+  "ground_truth": {
+    "items_in_fixture": 3,
+    "weighted_regular_item": {
+      "product_id": "3414400007",
+      "title": "Яблоки Симиренко",
+      "price_rub": 107.51,
+      "card_price_rub": null,
+      "unit": "800г",
+      "weight_g": 800,
+      "unit_price_rub": 134.39,
+      "unit_price_label": "1кг",
+      "is_weighted": true
+    },
+    "weighted_card_item": {
+      "product_id": "9039215501",
+      "title": "Яблоки новый урожай",
+      "price_rub": null,
+      "card_price_rub": 47.99,
+      "unit": "800г",
+      "weight_g": 800,
+      "unit_price_rub": 59.99,
+      "unit_price_label": "1кг",
+      "is_weighted": true
+    }
+  },
+  "redaction_note": "Trimmed items array to 3 verbatim weighted objects; no personal data present.",
+  "sha256": "08cb87e7c9a5242cf937311efecc74d75ff6bc29c85663f609b09a54dc07f1b5"
+}

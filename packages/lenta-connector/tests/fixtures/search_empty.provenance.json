@@ -1,0 +1,11 @@
+{
+  "url": "https://lenta.com/api-gateway/v1/catalog/items",
+  "captured_at": "2026-12-04",
+  "method": "Real in-page Chrome CDP POST JSON (query='zzzxqnonexistent998877', Moscow pickup), verbatim zero-match response",
+  "ground_truth": {
+    "total": 0,
+    "items_in_fixture": 0
+  },
+  "redaction_note": "Verbatim upstream zero-result JSON; no personal data present.",
+  "sha256": "d4f9181474a38a2f2fa792ecd792434bbfcf0644fac70087a4a6fe1e16aabb7b"
+}

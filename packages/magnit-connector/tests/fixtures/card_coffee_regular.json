@@ -1,0 +1,260 @@
+{
+  "badges": [],
+  "categories": [
+    115455
+  ],
+  "characteristics": [],
+  "containerConfig": {
+    "media": {
+      "backgroundColor": "#FFF5F5F5",
+      "cornerRadius": 0
+    }
+  },
+  "details": [
+    {
+      "groupId": 0,
+      "groupName": "",
+      "isHidden": true,
+      "isHiddenDetails": false,
+      "name": "Состав",
+      "parameters": [],
+      "type": "stringType",
+      "value": "Кофе натуральный жареный молотый"
+    },
+    {
+      "groupId": 0,
+      "groupName": "",
+      "isHidden": true,
+      "isHiddenDetails": false,
+      "name": "Описание",
+      "parameters": [],
+      "type": "stringType",
+      "value": "Отборные зёрна арабики средней обжарки раскрывают фруктовые ноты и лёгкую кислинку. Кофе подходит для заваривания в турке, френч-прессе или кофеварке."
+    },
+    {
+      "groupId": 0,
+      "groupName": "",
+      "isHidden": true,
+      "isHiddenDetails": false,
+      "name": "Характеристики",
+      "parameters": [
+        {
+          "isCopyable": false,
+          "name": "Вид продукта",
+          "value": "Кофе молотый"
+        },
+        {
+          "isCopyable": false,
+          "name": "Бренд",
+          "value": "Monarch"
+        },
+        {
+          "isCopyable": false,
+          "name": "Производитель",
+          "value": "Якобс Дау Эгбертс Рус"
+        },
+        {
+          "isCopyable": false,
+          "name": "Вес, кг",
+          "value": "0.2"
+        },
+        {
+          "isCopyable": false,
+          "name": "Сорт кофе",
+          "value": "Арабика"
+        },
+        {
+          "isCopyable": false,
+          "name": "Степень обжарки",
+          "value": "Среднеобжаренный"
+        },
+        {
+          "isCopyable": true,
+          "name": "Артикул",
+          "value": "8000008410"
+        }
+      ],
+      "type": "tableType"
+    },
+    {
+      "groupId": 0,
+      "groupName": "",
+      "isHidden": true,
+      "isHiddenDetails": false,
+      "name": "Условия хранения",
+      "parameters": [
+        {
+          "isCopyable": false,
+          "name": "Срок годности, дней",
+          "value": "547"
+        }
+      ],
+      "type": "tableType"
+    },
+    {
+      "groupId": 0,
+      "groupName": "",
+      "isHidden": true,
+      "isHiddenDetails": false,
+      "name": "Документы",
+      "parameters": [
+        {
+          "isCopyable": false,
+          "name": "Разрешительный документ №1",
+          "value": "https://pub.fsa.gov.ru/rds/declaration/view/18434710"
+        }
+      ],
+      "type": "fsaCertificateType"
+    }
+  ],
+  "gallery": [
+    {
+      "type": "IMAGE",
+      "url": "https://images-foodtech.magnit.ru/m7W9z4bKsEYr2AyGnxOLa4dc9emB4_gyQewKisAUMpk/rs:fit:1600:1600/plain/s3://img-dostavka/catalog/uf/3d4/3d4fc7126b29f11f0bf7e9fefce64178/90d03af8813cd87591c28fa853368e0b.jpeg@webp"
+    }
+  ],
+  "id": "8000008410",
+  "isBiometryRequired": false,
+  "isForAdults": false,
+  "isMissing": false,
+  "multicard": {
+    "features": [
+      {
+        "name": "Линейка ",
+        "type": "TEXT",
+        "variants": [
+          {
+            "isSelected": false,
+            "precalculatedGood": "8000083359",
+            "seoCode": "monarch_turkish_kofe_molotyy_90g",
+            "state": "unavailable",
+            "title": "Турецкий бриз",
+            "value": "Турецкий бриз"
+          },
+          {
+            "isSelected": true,
+            "precalculatedGood": "8000008411",
+            "seoCode": "monarch_gold_arabica_kofe_natur_zhar_v_zernakh_200g",
+            "state": "available",
+            "title": "Голд Арабика",
+            "value": "Голд Арабика"
+          },
+          {
+            "isSelected": false,
+            "precalculatedGood": "1000213155",
+            "seoCode": "jacobs_monarch_kofe_natur_zhar_molot_70g_m_u_yakobs_12",
+            "state": "unavailable",
+            "title": "Ориджинал",
+            "value": "Ориджинал"
+          },
+          {
+            "isSelected": false,
+            "precalculatedGood": "1000488455",
+            "seoCode": "jacobs_turka_kofe_po_vostochnomu_molotyy_200g",
+            "state": "available",
+            "title": "Турка",
+            "value": "Турка"
+          }
+        ]
+      },
+      {
+        "name": "Вид кофе ",
+        "type": "TEXT",
+        "variants": [
+          {
+            "isSelected": true,
+            "precalculatedGood": "8000008410",
+            "seoCode": "monarch_gold_arabica_kofe_zharenyy_molotyy_200g",
+            "state": "available",
+            "title": "Молотый",
+            "value": "Молотый"
+          },
+          {
+            "isSelected": false,
+            "precalculatedGood": "8000008411",
+            "seoCode": "monarch_gold_arabica_kofe_natur_zhar_v_zernakh_200g",
+            "state": "available",
+            "title": "Зерновой",
+            "value": "Зерновой"
+          }
+        ]
+      },
+      {
+        "name": "Вес, г",
+        "type": "TEXT",
+        "variants": [
+          {
+            "isSelected": false,
+            "precalculatedGood": "1000213155",
+            "seoCode": "jacobs_monarch_kofe_natur_zhar_molot_70g_m_u_yakobs_12",
+            "state": "unavailable",
+            "title": "70",
+            "value": "70"
+          },
+          {
+            "isSelected": false,
+            "precalculatedGood": "8000083359",
+            "seoCode": "monarch_turkish_kofe_molotyy_90g",
+            "state": "unavailable",
+            "title": "90",
+            "value": "90"
+          },
+          {
+            "isSelected": true,
+            "precalculatedGood": "8000008411",
+            "seoCode": "monarch_gold_arabica_kofe_natur_zhar_v_zernakh_200g",
+            "state": "available",
+            "title": "200",
+            "value": "200"
+          },
+          {
+            "isSelected": false,
+            "precalculatedGood": "1000202860",
+            "seoCode": "kofe_jacobs_monarch_molotyy_230g",
+            "state": "unavailable",
+            "title": "230",
+            "value": "230"
+          },
+          {
+            "isSelected": false,
+            "precalculatedGood": "8000008413",
+            "seoCode": "monarch_gold_arabica_kofe_natur_zhar_v_zernakh_800g",
+            "state": "unavailable",
+            "title": "800",
+            "value": "800"
+          }
+        ]
+      }
+    ],
+    "name": "Кофе натуральный жареный в зернах Monarch"
+  },
+  "name": "Молотый кофе натуральный жареный Голд Арабика Monarch 200г",
+  "needPassport": false,
+  "pageUrl": "https://magnit.ru/product/8000008410?shopCode=992301&shopType=1&catalogType=1&source=shareProduct",
+  "pickupOnly": false,
+  "price": 39999,
+  "promotion": {
+    "discountPercent": 47,
+    "endDate": "4000-01-01T23:59:59Z",
+    "isPromotion": true,
+    "oldPrice": 75999
+  },
+  "quantity": 18,
+  "ratings": {
+    "commentsCount": 129,
+    "external": null,
+    "rating": 4.9,
+    "scoresCount": 993
+  },
+  "seoCode": "monarch_gold_arabica_kofe_zharenyy_molotyy_200g",
+  "storeCode": "992301",
+  "weighted": {
+    "isWeighted": false,
+    "minStep": null,
+    "shelfLabel": null,
+    "shelfWeight": null,
+    "step": null,
+    "unitLabel": null,
+    "unitPrice": null
+  }
+}
