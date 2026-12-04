@@ -91,7 +91,7 @@ def test_parse_search_fixtures_delivery_and_discount_clarity() -> None:
         (12.0, 15.0, "EUR", False, (None, 12.0, "EUR", None, None)),
         (500, 700, "UAH", False, (None, 500.0, "UAH", None, None)),
         (4000, 5000, "KZT", False, (None, 4000.0, "KZT", None, None)),
-        (779, 999, "RUB", True, (779.0, 779.0, "RUB", None, None)),
+        (779, 999, "RUB", True, (None, None, None, None, None)),
         (0, 999, "RUB", False, (None, None, None, None, None)),
         (-10, 999, "RUB", False, (None, None, None, None, None)),
         (None, 999, "RUB", False, (None, None, None, None, None)),
@@ -175,6 +175,9 @@ def test_unrated_seller_rating_is_none_and_schemas_and_fixtures_exclude_pii() ->
         ("https://playerok.com/products/2093788ce896-minecraft/edit", None),
         ("https://playerok.com/products/../admin/2093788ce896-minecraft", None),
         ("https://playerok.com/products/2093788ce896-minecraft\r\nX-Bad:1", None),
+        ("https://playerok.com/products/abc-def-123\r", None),
+        ("https://playerok.com/products/abc-def-123\n", None),
+        ("1f195d96-92b8-6e20-c6ac-2093788ce896\n", None),
         ("//playerok.com/products/2093788ce896-minecraft", None),
         ("https://playerok.com\\@evil.com/products/2093788ce896-minecraft", None),
     ],
@@ -209,12 +212,30 @@ def test_parse_card_fixture_id_verification_and_sold_clears_promo() -> None:
     with pytest.raises(ValueError, match="does not match requested slug"):
         parser.parse_card_payload(raw, requested_kind="slug", requested_value="other-slug-12345")
 
-    # SOLD / EXPIRED card clears stale promo fields (old_price_rub, discount_percent).
-    for status_code, exp_avail in (("SOLD", "sold"), ("EXPIRED", "inactive"), ("CLOSED", "inactive")):
+    # SOLD / EXPIRED / REMOVED card clears ALL prices & stale promo fields with info note.
+    for status_code, exp_avail in (("SOLD", "sold"), ("EXPIRED", "inactive"), ("REMOVED", "inactive")):
         sold = copy.deepcopy(raw)
         sold["data"]["item"]["status"] = status_code
-        sold_card, _ = parser.parse_card_payload(sold, requested_kind="slug", requested_value=slug)
+        sold_card, sold_warns = parser.parse_card_payload(sold, requested_kind="slug", requested_value=slug)
         assert sold_card.availability == exp_avail
         assert sold_card.in_stock is False
+        assert sold_card.price_rub is None
+        assert sold_card.price_native is None
+        assert sold_card.currency is None
         assert sold_card.old_price_rub is None
         assert sold_card.discount_percent is None
+        assert any(w.startswith(f"info: {exp_avail}") for w in sold_warns)
+
+
+@pytest.mark.req("R-PLAYEROK-CONNECTOR.search-and-clarity")
+def test_playerok_unknown_status_and_delivery_trap_cues() -> None:
+    mc = copy.deepcopy(json.loads((FIXTURES / "search_minecraft_live.json").read_text(encoding="utf-8")))
+    mc["items"][0]["status"] = "SUSPENDED_CUSTOM"
+    mc["items"][1]["name"] = "Cyberpunk 2077 — Общий аккаунт Steam"
+    mc["items"][1]["category"]["name"] = "Игры"
+    mc["items"][2]["name"] = "Cyberpunk 2077 — не аренда, не оффлайн"
+    mc["items"][2]["category"]["name"] = "Игры"
+    items, *_ = parser.parse_search_payload(mc)
+    assert items[0].in_stock is None
+    assert items[1].delivery_type == "Общий аккаунт"
+    assert items[2].delivery_type == "Игры"

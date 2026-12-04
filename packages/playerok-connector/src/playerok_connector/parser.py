@@ -113,12 +113,18 @@ _WALL_MARKERS: tuple[str, ...] = (
 )
 
 
+def _has_control_chars(raw: str) -> bool:
+    return any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in raw)
+
+
 def _has_control_or_space(raw: str) -> bool:
     return any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch.isspace() for ch in raw)
 
 
 def _parse_allowed_url(raw: str, allowed_hosts: tuple[str, ...] = PAGE_HOSTS) -> urllib.parse.SplitResult | None:
     """Strictly parse an HTTP(S) URL on ``allowed_hosts`` with standard ports only."""
+    if _has_control_chars(raw):
+        return None
     cleaned = raw.strip()
     if not cleaned or _has_control_or_space(cleaned) or "\\" in cleaned:
         return None
@@ -164,7 +170,7 @@ def extract_item_ref(
     Strictly rejects fetch-only API hosts (``api.playerok.com``, ``sapi.playerok.com``),
     off-host URLs, userinfo, control chars, dot-edge hosts, traversal and non-standard ports.
     """
-    if not isinstance(raw, str):
+    if not isinstance(raw, str) or _has_control_chars(raw):
         return None
     cleaned = raw.strip()
     if not cleaned or _has_control_or_space(cleaned) or "\\" in cleaned:
@@ -226,8 +232,10 @@ def parse_item_prices(
     """Return ``(price_rub, price_native, currency, old_price_rub, discount_percent)``.
 
     Enforces RUB-only ``price_rub``, non-RUB ``price_native`` + ``currency``,
-    never-zero prices, and clears stale promo/discount fields when ``inactive``.
+    never-zero prices, and clears all prices & promo fields when ``inactive``.
     """
+    if inactive:
+        return None, None, None, None, None
     currency = _normalize_currency(raw_currency)
     if currency is None:
         return None, None, None, None, None
@@ -239,7 +247,7 @@ def parse_item_prices(
 
     old_price_rub: float | None = None
     discount_percent: int | None = None
-    if not inactive and currency == "RUB" and price_rub is not None:
+    if currency == "RUB" and price_rub is not None:
         orig = R.coerce_price(raw_orig)
         if orig is not None and orig > price_rub and math.isfinite(orig):
             old_price_rub = orig
@@ -320,6 +328,45 @@ def _parse_attributes(raw_attrs: Any) -> list[PlayerokAttrOut]:
 # END_BLOCK_NORMALIZATION
 
 
+_TRAP_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(
+            r"(?<!не\s)(?<!без\s)(?<!not\s)(?:офф?лайн[\s-]*активац\w*|offline[\s-]*activat\w*|\bофф?лайн\b|\boffline\b)",
+            re.IGNORECASE,
+        ),
+        "Оффлайн активация",
+    ),
+    (
+        re.compile(
+            r"(?<!не\s)(?<!not\s)(?:общ(?:ий|его|ему|им|ая|ую|ие)\s+аккаунт\w*|shared\s+account\w*)",
+            re.IGNORECASE,
+        ),
+        "Общий аккаунт",
+    ),
+    (
+        re.compile(
+            r"(?<!не\s)(?<!без\s)(?<!not\s)(?:\bаренд[ауыеой]\b|\bпрокат[ауе]?\b|\brental\b)",
+            re.IGNORECASE,
+        ),
+        "Аренда",
+    ),
+)
+
+_ALREADY_TRAP_LABELS: tuple[str, ...] = ("оффлайн", "офлайн", "offline", "общий аккаунт", "shared", "аренд", "rental")
+
+
+def _resolve_delivery_type(primary: str | None, *, title: str | None = None) -> str | None:
+    label = R.flatten_text(primary)
+    if title:
+        norm = " ".join(title.split())
+        for pattern, trap_label in _TRAP_PATTERNS:
+            if pattern.search(norm):
+                if not label or not any(tok in label.lower() for tok in _ALREADY_TRAP_LABELS):
+                    return trap_label
+                break
+    return label
+
+
 # START_BLOCK_PAYLOAD_PARSERS
 def _parse_search_item(node: Mapping[str, Any]) -> PlayerokSearchItemOut | None:
     raw_id = node.get("id")
@@ -329,10 +376,11 @@ def _parse_search_item(node: Mapping[str, Any]) -> PlayerokSearchItemOut | None:
     if not item_id and not slug:
         return None
 
-    avail, in_stock, _code = map_item_status(node.get("status"))
+    raw_status = node.get("status")
+    avail, in_stock, _code = map_item_status(raw_status)
     inactive = avail in {"sold", "inactive"}
-    if in_stock is None:
-        in_stock = True  # Catalog search returns active approved items by default.
+    if raw_status is None:
+        in_stock = True  # Catalog search omits status on active approved items.
 
     price_rub, price_native, currency, old_price_rub, discount_pct = parse_item_prices(
         node.get("price"),
@@ -355,11 +403,12 @@ def _parse_search_item(node: Mapping[str, Any]) -> PlayerokSearchItemOut | None:
     if deals is not None and deals < 0:
         deals = None
 
+    title = R.flatten_text(node.get("name"))
     category_label = R.flatten_text(cat_obj.get("name"))
     return PlayerokSearchItemOut(
         item_id=item_id,
         slug=slug,
-        title=R.flatten_text(node.get("name")),
+        title=title,
         price_rub=price_rub,
         price_native=price_native,
         currency=currency,
@@ -370,7 +419,7 @@ def _parse_search_item(node: Mapping[str, Any]) -> PlayerokSearchItemOut | None:
         game_type=R.flatten_text(game_obj.get("type")),
         category=category_label,
         category_slug=R.flatten_text(cat_obj.get("slug")),
-        delivery_type=category_label,
+        delivery_type=_resolve_delivery_type(category_label, title=title),
         auto_delivery=auto_dlv,
         is_official=is_official,
         is_verified=is_official,
@@ -491,10 +540,14 @@ def parse_card_payload(
     title = R.flatten_text(item.get("name"))
     raw_desc = item.get("description")
     description = raw_desc.strip() if isinstance(raw_desc, str) and raw_desc.strip() else None
-    delivery_type = R.flatten_text(obt_obj.get("name")) or R.flatten_text(cat_obj.get("name"))
+    delivery_type = _resolve_delivery_type(
+        R.flatten_text(obt_obj.get("name")) or R.flatten_text(cat_obj.get("name")), title=title
+    )
     delivery_note = R.flatten_text(obt_obj.get("description"))
 
     warnings: list[str] = []
+    if inactive:
+        warnings.append(f"info: {avail}: Playerok listing is {avail}; price cleared")
     if currency is not None and currency != "RUB":
         warnings.append(f"info: non_rub_currency: Playerok quoted this listing in {currency}; price_rub left null")
     elif in_stock is True and price_rub is None and price_native is None:

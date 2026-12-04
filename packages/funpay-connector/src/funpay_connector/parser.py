@@ -129,12 +129,18 @@ _SECTION_KEYWORD_GROUPS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
 )
 
 
+def _has_control_chars(raw: str) -> bool:
+    return any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in raw)
+
+
 def _has_control_or_space(raw: str) -> bool:
     return any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch.isspace() for ch in raw)
 
 
 def _parse_allowed_url(raw: str, allowed_hosts: tuple[str, ...] = ALLOWED_HOSTS) -> urllib.parse.SplitResult | None:
     """Strictly parse and validate an HTTP(S) URL on ``allowed_hosts`` with standard ports only."""
+    if _has_control_chars(raw):
+        return None
     cleaned = raw.strip()
     if not cleaned or _has_control_or_space(cleaned) or "\\" in cleaned:
         return None
@@ -189,7 +195,7 @@ def extract_offer_ref(
     allowed_hosts: tuple[str, ...] = ALLOWED_HOSTS,
 ) -> tuple[Literal["lots", "chips"], str] | None:
     """Extract a validated ``('lots'|'chips', offer_id)`` pair from an id or FunPay URL."""
-    if not isinstance(raw, str):
+    if not isinstance(raw, str) or _has_control_chars(raw):
         return None
     cleaned = raw.strip()
     if not cleaned or _has_control_or_space(cleaned) or "\\" in cleaned:
@@ -242,24 +248,23 @@ def build_section_url(section_type: Literal["lots", "chips"], section_id: int) -
 
 
 def detect_currency(text: str | None, *, hint: str | None = None) -> str | None:
-    """Detect ISO-4217 currency code from an explicit hint or unit glyph in ``text``."""
+    """Detect ISO-4217 currency code from visible glyphs/codes in ``text`` first, else ``hint``."""
+    if text:
+        lower = text.lower()
+        if "₽" in text or re.search(r"\b(?:rub|rur|руб)\b", lower):
+            return "RUB"
+        if "$" in text or re.search(r"\busd\b", lower):
+            return "USD"
+        if "€" in text or re.search(r"\beur\b", lower):
+            return "EUR"
+        if "₴" in text or re.search(r"\b(?:uah|грн)\b", lower):
+            return "UAH"
+        if "₸" in text or re.search(r"\bkzt\b", lower):
+            return "KZT"
     if hint:
         norm_hint = hint.strip().lower()
         if norm_hint in _CURRENCY_BY_CODE:
             return _CURRENCY_BY_CODE[norm_hint]
-    if not text:
-        return None
-    lower = text.lower()
-    if "₽" in text or re.search(r"\b(?:rub|rur|руб)\b", lower):
-        return "RUB"
-    if "$" in text or re.search(r"\busd\b", lower):
-        return "USD"
-    if "€" in text or re.search(r"\beur\b", lower):
-        return "EUR"
-    if "₴" in text or re.search(r"\b(?:uah|грн)\b", lower):
-        return "UAH"
-    if "₸" in text or re.search(r"\bkzt\b", lower):
-        return "KZT"
     return None
 
 
@@ -698,22 +703,63 @@ class _SectionTableParser(HTMLParser):
                 self._capture_buf = []
 
 
+_TRAP_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(
+            r"(?<!не\s)(?<!без\s)(?<!not\s)(?:офф?лайн[\s-]*активац\w*|offline[\s-]*activat\w*|\bофф?лайн\b|\boffline\b)",
+            re.IGNORECASE,
+        ),
+        "Оффлайн активация",
+    ),
+    (
+        re.compile(
+            r"(?<!не\s)(?<!not\s)(?:общ(?:ий|его|ему|им|ая|ую|ие)\s+аккаунт\w*|shared\s+account\w*)",
+            re.IGNORECASE,
+        ),
+        "Общий аккаунт",
+    ),
+    (
+        re.compile(
+            r"(?<!не\s)(?<!без\s)(?<!not\s)(?:\bаренд[ауыеой]\b|\bпрокат[ауе]?\b|\brental\b)",
+            re.IGNORECASE,
+        ),
+        "Аренда",
+    ),
+)
+
+_ALREADY_TRAP_LABELS: tuple[str, ...] = ("оффлайн", "офлайн", "offline", "общий аккаунт", "shared", "аренд", "rental")
+
+
+def _detect_trap_delivery_cue(*texts: str | None) -> str | None:
+    """Detect non-negated offline/shared-account/rental cues in seller titles."""
+    for text in texts:
+        if not text:
+            continue
+        norm = " ".join(text.split())
+        for pattern, label in _TRAP_PATTERNS:
+            if pattern.search(norm):
+                return label
+    return None
+
+
 def _infer_delivery_type(
     raw_method: str | None,
     *,
     section_type: Literal["lots", "chips"],
     category: str | None,
+    title: str | None = None,
 ) -> str | None:
     method = R.flatten_text(raw_method)
-    if method:
-        return method
     if section_type == "chips":
-        return "Игровая валюта"
+        return method or "Игровая валюта"
     if category:
         cat_low = category.lower()
         if "оффлайн" in cat_low or "offline" in cat_low or "офлайн" in cat_low:
-            return "Оффлайн активация"
-    return None
+            return method or "Оффлайн активация"
+    trap = _detect_trap_delivery_cue(title)
+    if trap is not None and (not method or not any(tok in method.lower() for tok in _ALREADY_TRAP_LABELS)):
+        return trap
+    return method
 
 
 def _row_to_search_item(
@@ -736,9 +782,12 @@ def _row_to_search_item(
         parts = [p for p in (category, game, server, side) if p]
         title = " — ".join(parts) if parts else f"FunPay chips {offer_id}"
 
-    price_rub, price_native, currency = parse_price_and_currency(row.get("price_text"))
     stock_amount = R.flatten_text(row.get("amount"))
     in_stock: bool | None = not (stock_amount and _ZERO_STOCK_RE.match(stock_amount))
+    if in_stock is False:
+        price_rub, price_native, currency = None, None, None
+    else:
+        price_rub, price_native, currency = parse_price_and_currency(row.get("price_text"))
 
     rating: float | None = None
     rating_cls = row.get("rating_class")
@@ -747,7 +796,9 @@ def _row_to_search_item(
     review_count = _parse_review_count(row.get("review_count_text")) or _parse_review_count(row.get("reviews_text"))
 
     auto_dlv = bool(row.get("data_auto") == "1" or row.get("auto_icon") is True)
-    delivery_type = _infer_delivery_type(row.get("data_f_method"), section_type=section_type, category=category)
+    delivery_type = _infer_delivery_type(
+        row.get("data_f_method"), section_type=section_type, category=category, title=title
+    )
     return FunpaySearchItemOut(
         offer_id=offer_id,
         offer_kind=offer_kind,
@@ -855,12 +906,25 @@ def filter_and_sort_items(
                     matched.append(it)
             out = matched
     if sort == "price_asc":
+        # Keep RUB quotes sorted together first; group non-RUB by ISO currency so EUR/USD/RUB never mix raw numbers.
         out.sort(
-            key=lambda it: (it.price_rub is None and it.price_native is None, it.price_rub or it.price_native or 0.0)
+            key=lambda it: (
+                0 if it.price_rub is not None else (1 if it.price_native is not None else 2),
+                "" if it.price_rub is not None else (it.currency or ""),
+                it.price_rub if it.price_rub is not None else (it.price_native if it.price_native is not None else 0.0),
+            )
         )
     elif sort == "price_desc":
         out.sort(
-            key=lambda it: (it.price_rub is None and it.price_native is None, -(it.price_rub or it.price_native or 0.0))
+            key=lambda it: (
+                0 if it.price_rub is not None else (1 if it.price_native is not None else 2),
+                "" if it.price_rub is not None else (it.currency or ""),
+                -(
+                    it.price_rub
+                    if it.price_rub is not None
+                    else (it.price_native if it.price_native is not None else 0.0)
+                ),
+            )
         )
     return out
 

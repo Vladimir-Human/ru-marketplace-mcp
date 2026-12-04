@@ -470,12 +470,11 @@ async def playerok_search(
                 raise_tool_error(ParserDriftError(f"playerok_search: {exc}", provider="playerok"))
                 raise AssertionError("unreachable") from exc  # pragma: no cover
 
-            if not items:
+            trimmed = items[:limit]
+            if not trimmed:
                 warnings.append("info:no_results: Playerok reported zero listings matching this query")
             else:
-                warnings.extend(_search_item_warnings(items))
-
-            trimmed = items[:limit]
+                warnings.extend(_search_item_warnings(trimmed))
             resp = PlayerokSearchResponse(
                 status="success",
                 query=clean_query,

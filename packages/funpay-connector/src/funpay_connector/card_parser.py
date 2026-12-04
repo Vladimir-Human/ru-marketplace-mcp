@@ -82,7 +82,7 @@ class _OfferCardParser(HTMLParser):
         self._rating_big_buf: list[str] = []
         self._in_rating_summary = False
         self._rating_summary_buf: list[str] = []
-        self._in_alert = False
+        self._in_alert_depth = 0
         self._alert_buf: list[str] = []
 
     def handle_starttag(self, tag: str, attrs_list: list[tuple[str, str | None]]) -> None:
@@ -120,9 +120,13 @@ class _OfferCardParser(HTMLParser):
         if tag == "button" and (attrs.get("type") or "").lower() == "submit" and "disabled" not in attrs:
             self._in_submit_btn = True
             self._submit_btn_buf = []
-        if tag == "div" and ("alert" in cls or "page-error" in cls):
-            self._in_alert = True
-            self._alert_buf = []
+        if tag == "div":
+            if self._in_alert_depth > 0:
+                self._in_alert_depth += 1
+                self._alert_buf.append(" ")
+            elif "alert" in cls or "page-error" in cls:
+                self._in_alert_depth = 1
+                self._alert_buf = []
         self._handle_param_start(tag, cls)
         self._handle_reviews_start(tag, attrs, cls)
 
@@ -184,7 +188,7 @@ class _OfferCardParser(HTMLParser):
             self._rating_big_buf.append(data)
         if self._in_rating_summary:
             self._rating_summary_buf.append(data)
-        if self._in_alert:
+        if self._in_alert_depth > 0:
             self._alert_buf.append(data)
 
     def handle_endtag(self, tag: str) -> None:
@@ -205,11 +209,15 @@ class _OfferCardParser(HTMLParser):
             if "купить" in btn_txt or "buy" in btn_txt:
                 self.has_buy_button = True
             self._in_submit_btn = False
-        if self._in_alert and tag == "div":
-            note = R.flatten_text(html_lib.unescape("".join(self._alert_buf)))
-            if note:
-                self.notice_texts.append(note)
-            self._in_alert = False
+        if self._in_alert_depth > 0 and tag == "div":
+            self._in_alert_depth -= 1
+            if self._in_alert_depth == 0:
+                note = R.flatten_text(html_lib.unescape("".join(self._alert_buf)))
+                if note:
+                    self.notice_texts.append(note)
+                self._alert_buf = []
+            else:
+                self._alert_buf.append(" ")
         self._handle_param_end(tag)
         self._handle_reviews_end(tag)
 
@@ -284,8 +292,10 @@ def _extract_payment_price(options: list[dict[str, str | None]]) -> tuple[float 
         best = min(rub_candidates)
         return best, best, "RUB"
     if native_candidates:
-        best_nat, best_cur = min(native_candidates, key=lambda pair: pair[0])
-        return None, best_nat, best_cur
+        # Never compare raw numeric amounts across different currencies: stay within the first displayed currency.
+        primary_cur = native_candidates[0][1]
+        same_cur = [amt for amt, cur in native_candidates if cur == primary_cur]
+        return None, min(same_cur), primary_cur
     return None, None, None
 
 
@@ -392,14 +402,18 @@ def parse_offer_card(
 
     price_rub, price_native, currency = _extract_payment_price(card_parser.payment_options)
     old_price_rub: float | None = None
+    warnings: list[str] = []
     if availability in {"out_of_stock", "inactive"}:
+        price_rub = None
+        price_native = None
+        currency = None
         old_price_rub = None
+        warnings.append(f"info: {availability}: FunPay offer is {availability}; price cleared")
 
     seller_rating = R.coerce_rating(card_parser.rating_big_text)
     seller_review_count = _parse_review_count(card_parser.rating_summary_text)
-    delivery_type = _infer_delivery_type(raw_method, section_type=requested_kind, category=category)
+    delivery_type = _infer_delivery_type(raw_method, section_type=requested_kind, category=category, title=title)
 
-    warnings: list[str] = []
     if currency is not None and currency != "RUB":
         warnings.append(f"info: non_rub_currency: FunPay quoted this offer in {currency}; price_rub left null")
     elif in_stock is True and price_rub is None and price_native is None:

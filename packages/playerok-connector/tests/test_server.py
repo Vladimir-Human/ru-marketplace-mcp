@@ -53,6 +53,21 @@ async def test_playerok_search_success_empty_and_cache(monkeypatch: pytest.Monke
     assert empty.meta.healthy is True
     assert any(w.startswith("info:no_results") for w in empty.meta.warnings)
 
+    # Warnings must be computed on trimmed items[:limit], not dropped tail items.
+    payload_tail_bad = copy.deepcopy(json.loads(_fixture_text("search_minecraft_live.json")))
+    for tail_it in payload_tail_bad["items"][1:]:
+        tail_it["name"] = ""
+        tail_it["price"] = None
+
+    async def fake_tail_bad(url: str, **kwargs: Any) -> tuple[int, str, dict[str, str]]:
+        return 200, json.dumps(payload_tail_bad, ensure_ascii=False), {}
+
+    monkeypatch.setattr(server, "_request_raw", fake_tail_bad)
+    trimmed_resp = await server.playerok_search(query="Minecraft-trimmed", limit=1)
+    assert trimmed_resp.count == 1
+    assert trimmed_resp.meta.healthy is True
+    assert trimmed_resp.meta.warnings == []
+
 
 @pytest.mark.req("R-PLAYEROK-CONNECTOR.hosts-card-id-and-oos")
 @pytest.mark.asyncio

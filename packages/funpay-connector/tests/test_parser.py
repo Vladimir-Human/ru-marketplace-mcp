@@ -110,6 +110,8 @@ def test_parse_lots_and_chips_fixtures_delivery_clarity() -> None:
         ("9.99 €", None, None, 9.99, "EUR"),
         ("450 ₴", None, None, 450.0, "UAH"),
         ("3 500 ₸", None, None, 3500.0, "KZT"),
+        ("15.00 $", "rub", None, 15.0, "USD"),
+        ("9.99 €", "rub", None, 9.99, "EUR"),
         ("19.99", "usd", None, 19.99, "USD"),
         ("0 ₽", None, None, None, None),
         ("-50 ₽", None, None, None, None),
@@ -189,6 +191,9 @@ def test_output_schemas_and_fixtures_exclude_personal_data() -> None:
         ("https://funpay..com/lots/offer?id=82796224", None),
         ("https://funpay.com/lots/../account/offer?id=82796224", None),
         ("https://funpay.com/lots/offer?id=82796224\r\nX-Injected:1", None),
+        ("https://funpay.com/lots/offer?id=12345\n", None),
+        ("https://funpay.com/lots/offer?id=12345\r", None),
+        ("\t82796224", None),
         ("https://funpay.com/lots/offer?id=82796224\x00", None),
         ("//funpay.com/lots/offer?id=82796224", None),
         ("https://funpay.com\\@evil.com/lots/offer?id=82796224", None),
@@ -237,9 +242,68 @@ def test_parse_card_fixtures_id_verification_and_oos() -> None:
     with pytest.raises(ValueError, match="lacks verifiable"):
         parser.parse_offer_card(stripped, requested_kind="lots", requested_id="82796224")
 
-    # OOS card sets availability=out_of_stock, in_stock=False, old_price_rub=None.
+    # OOS card clears ALL prices & promos and keeps healthy info note.
     oos_html = auto_html.replace("3 шт.", "0 шт.")
-    oos_card, _ = parser.parse_offer_card(oos_html, requested_kind="lots", requested_id="82796224")
+    oos_card, oos_warns = parser.parse_offer_card(oos_html, requested_kind="lots", requested_id="82796224")
     assert oos_card.availability == "out_of_stock"
     assert oos_card.in_stock is False
+    assert oos_card.price_rub is None
+    assert oos_card.price_native is None
+    assert oos_card.currency is None
     assert oos_card.old_price_rub is None
+    assert any(w.startswith("info: out_of_stock") for w in oos_warns)
+
+    # Nested alert <div> must not drop inactive notice even if a submit button is present.
+    nested_alert = auto_html.replace(
+        '<div class="page-content">',
+        '<div class="page-content"><div class="alert alert-danger"><div>Icon</div> Предложение не активно</div>',
+        1,
+    )
+    inact_card, inact_warns = parser.parse_offer_card(nested_alert, requested_kind="lots", requested_id="82796224")
+    assert inact_card.availability == "inactive"
+    assert inact_card.in_stock is False
+    assert inact_card.price_rub is None
+    assert inact_card.price_native is None
+    assert any(w.startswith("info: inactive") for w in inact_warns)
+
+
+@pytest.mark.req("R-FUNPAY-CONNECTOR.games-and-lots")
+def test_funpay_trap_cues_oos_row_and_mixed_currency_sort() -> None:
+    from funpay_connector.card_parser import _extract_payment_price
+
+    # Search row with 0 stock clears price, and trap cues in title surface delivery_type (negations ignored).
+    html = """
+    <div class="tc">
+      <a href="https://funpay.com/lots/offer?id=100001" class="tc-item">
+        <div class="tc-desc"><div class="tc-desc-text">Cyberpunk 2077 — Оффлайн активация / Общий аккаунт Steam</div></div>
+        <div class="tc-amount">0 шт.</div>
+        <div class="tc-price"><div>999 <span class="unit">₽</span></div></div>
+      </a>
+      <a href="https://funpay.com/lots/offer?id=100002" class="tc-item">
+        <div class="tc-desc"><div class="tc-desc-text">Cyberpunk 2077 — не аренда, не оффлайн, чистый ключ</div></div>
+        <div class="tc-price"><div>500 <span class="unit">₽</span></div></div>
+      </a>
+      <a href="https://funpay.com/lots/offer?id=100003" class="tc-item">
+        <div class="tc-desc"><div class="tc-desc-text">Cyberpunk 2077 — USD listing</div></div>
+        <div class="tc-price"><div>10 <span class="unit">$</span></div></div>
+      </a>
+    </div>
+    """
+    items, *_ = parser.parse_section_page(html, section_id=976, section_type="lots")
+    by_id = {it.offer_id: it for it in items}
+    assert by_id["100001"].in_stock is False
+    assert by_id["100001"].price_rub is None and by_id["100001"].price_native is None
+    assert by_id["100001"].delivery_type == "Оффлайн активация"
+    assert by_id["100002"].delivery_type is None
+
+    # price_asc keeps RUB offers ahead of non-RUB instead of ranking 10 USD < 500 RUB.
+    ordered = parser.filter_and_sort_items(items, sort="price_asc")
+    assert [it.offer_id for it in ordered] == ["100002", "100003", "100001"]
+
+    # Payment select fallback never compares EUR against USD raw numbers.
+    mixed_opts = [
+        {"value": "1", "data_cy": "eur", "data_unit": "€", "data_content": '<span class="payment-value">9.50 €</span>'},
+        {"value": "2", "data_cy": "usd", "data_unit": "$", "data_content": '<span class="payment-value">8.00 $</span>'},
+        {"value": "3", "data_cy": "eur", "data_unit": "€", "data_content": '<span class="payment-value">9.00 €</span>'},
+    ]
+    assert _extract_payment_price(mixed_opts) == (None, 9.0, "EUR")
