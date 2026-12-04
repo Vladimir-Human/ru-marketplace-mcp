@@ -63,11 +63,12 @@ IMAGE_HOSTS: tuple[str, ...] = (
 SITE_BASE = "https://lavka.yandex.ru"
 API_HOST = "lavka.yandex.ru"
 
-_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff]")
 _BARE_HEX_ID_RE = re.compile(r"^[a-f0-9]{24,64}$", re.IGNORECASE)
 _BARE_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,180}$", re.IGNORECASE)
 _GOOD_PATH_RE = re.compile(r"^/(?:213/)?good/([a-z0-9][a-z0-9_-]{1,180})/?$", re.IGNORECASE)
-_PAGE_PROPS_RE = re.compile(r'<script[^>]+id="__page_props__-data"[^>]*>(.*?)</script>', re.S | re.I)
+_PAGE_PROPS_OPEN_RE = re.compile(r'<script[^<>]+id=["\']__page_props__-data["\'][^<>]*>', re.I)
+_SCRIPT_CLOSE_RE = re.compile(r"</script\s*>", re.I)
 
 _FIRST_ORDER_MARKERS: tuple[str, ...] = (
     "discount_for_beginners",
@@ -96,6 +97,15 @@ _PACK_RE = re.compile(
     re.IGNORECASE,
 )
 _WEIGHTED_HINT_RE = re.compile(r"\b(?:вес|весов\w*|на\s+развес)\b", re.IGNORECASE)
+
+
+def _scalar_str(value: Any) -> str:
+    """Coerce scalar str/int IDs and slugs cleanly without leaking dict/list repr()."""
+    if isinstance(value, bool):
+        return ""
+    if isinstance(value, (str, int)):
+        return str(value).strip()
+    return ""
 
 
 def _is_clean_host(raw_netloc: str, scheme: str, allowed: tuple[str, ...]) -> str | None:
@@ -190,20 +200,23 @@ def sanitize_image_url(raw: Any) -> str | None:
 
 # START_BLOCK_CAPTCHA_AND_CSRF
 def extract_csrf_tokens(html: str) -> tuple[str, str]:
-    """Extract (authProxyCsrfToken, csrfToken) from Lavka root page HTML."""
+    """Extract (authProxyCsrfToken, csrfToken) from Lavka root page HTML in linear time."""
     if not isinstance(html, str) or not html:
         return "", ""
-    match = _PAGE_PROPS_RE.search(html)
-    if not match:
+    open_match = _PAGE_PROPS_OPEN_RE.search(html)
+    if not open_match:
+        return "", ""
+    close_match = _SCRIPT_CLOSE_RE.search(html, open_match.end())
+    if not close_match:
         return "", ""
     try:
-        data = json.loads(match.group(1))
+        data = json.loads(html[open_match.end() : close_match.start()])
     except json.JSONDecodeError:
         return "", ""
     if not isinstance(data, dict):
         return "", ""
-    ap = str(data.get("authProxyCsrfToken") or "").strip()
-    bff = str(data.get("csrfToken") or "").strip()
+    ap = _scalar_str(data.get("authProxyCsrfToken"))
+    bff = _scalar_str(data.get("csrfToken"))
     return ap, bff
 
 
@@ -311,37 +324,51 @@ class LavkaPriceBreakdown:
     conditional_only: bool
 
 
-def _discount_markers_text(product: Mapping[str, Any]) -> str:
-    parts: list[str] = []
+def _discount_marker_entries(product: Mapping[str, Any]) -> list[str]:
+    """Collect normalized marker entries per badge/sticker/discount record so cashback badges stay isolated."""
+    entries: list[str] = []
     dp = product.get("discountPricing")
     if isinstance(dp, Mapping):
         for key in ("discountCategory", "discountType", "label"):
-            if dp.get(key):
-                parts.append(str(dp[key]))
+            val = dp.get(key)
+            if isinstance(val, str) and val.strip():
+                entries.append(val.strip().lower())
         cats = dp.get("discountAnalyticsCategories")
         if isinstance(cats, list):
             for entry in cats:
                 if isinstance(entry, Mapping):
-                    for key in ("category", "discountType"):
-                        if entry.get(key):
-                            parts.append(str(entry[key]))
+                    parts = [
+                        val.strip().lower()
+                        for key in ("category", "discountType")
+                        if isinstance(val := entry.get(key), str) and val.strip()
+                    ]
+                    if parts:
+                        entries.append(" ".join(parts))
         promo_labels = dp.get("promoLabels")
         if isinstance(promo_labels, Mapping):
             items = promo_labels.get("items")
             if isinstance(items, list):
                 for item in items:
                     if isinstance(item, Mapping):
-                        for key in ("shortLabel", "longLabel"):
-                            if item.get(key):
-                                parts.append(str(item[key]))
+                        parts = [
+                            val.strip().lower()
+                            for key in ("shortLabel", "longLabel")
+                            if isinstance(val := item.get(key), str) and val.strip()
+                        ]
+                        if parts:
+                            entries.append(" ".join(parts))
     stickers = product.get("stickersV2")
     if isinstance(stickers, list):
         for st in stickers:
             if isinstance(st, Mapping):
-                for key in ("stickerId", "text"):
-                    if st.get(key):
-                        parts.append(str(st[key]))
-    return " ".join(parts).lower()
+                parts = [
+                    val.strip().lower()
+                    for key in ("stickerId", "text")
+                    if isinstance(val := st.get(key), str) and val.strip()
+                ]
+                if parts:
+                    entries.append(" ".join(parts))
+    return entries
 
 
 def _extract_cashback_points(product: Mapping[str, Any]) -> float | None:
@@ -390,14 +417,18 @@ def extract_prices(product: Mapping[str, Any]) -> LavkaPriceBreakdown:
     old_price = R.coerce_price(product.get("oldPrice"))
     cashback_pts = _extract_cashback_points(product)
 
-    markers = _discount_markers_text(product)
-    is_first_order = any(m in markers for m in _FIRST_ORDER_MARKERS)
-    is_plus_pay = any(m in markers for m in _PLUS_PAY_MARKERS)
+    marker_entries = _discount_marker_entries(product)
+    is_first_order = any(any(m in entry for m in _FIRST_ORDER_MARKERS) for entry in marker_entries)
+    is_plus_pay = any(
+        not any(cb in entry for cb in _CASHBACK_MARKERS) and any(m in entry for m in _PLUS_PAY_MARKERS)
+        for entry in marker_entries
+    )
 
     if is_first_order:
         # Anonymous Lavka puts the -50% beginner promo in currentPrice and the real
-        # everyday price in oldPrice. Never promote beginner promo into price_rub.
-        everyday = old_price
+        # everyday price in oldPrice. Never promote beginner promo into price_rub,
+        # and reject bogus oldPrice <= currentPrice.
+        everyday = old_price if (old_price is not None and (cur_price is None or old_price > cur_price)) else None
         return LavkaPriceBreakdown(
             price_rub=everyday,
             old_price_rub=None,
@@ -410,7 +441,7 @@ def extract_prices(product: Mapping[str, Any]) -> LavkaPriceBreakdown:
         )
 
     if is_plus_pay:
-        everyday = old_price
+        everyday = old_price if (old_price is not None and (cur_price is None or old_price > cur_price)) else None
         return LavkaPriceBreakdown(
             price_rub=everyday,
             old_price_rub=None,
@@ -445,8 +476,8 @@ def extract_prices(product: Mapping[str, Any]) -> LavkaPriceBreakdown:
 
 # START_BLOCK_RESPONSE_PARSERS
 def _to_search_item(raw: Mapping[str, Any]) -> tuple[LavkaSearchItemOut, bool]:
-    pid = str(raw.get("id") or "").strip() or None
-    slug_raw = str(raw.get("deepLink") or "").strip().lower() or None
+    pid = _scalar_str(raw.get("id")) or None
+    slug_raw = _scalar_str(raw.get("deepLink")).lower() or None
     slug = slug_raw if slug_raw and _BARE_SLUG_RE.fullmatch(slug_raw) else None
     title = clean_display_text(raw.get("longTitle")) or clean_display_text(raw.get("title"))
     prices = extract_prices(raw)
@@ -495,16 +526,18 @@ def parse_search_response(payload: Any, *, limit: int = 20) -> tuple[list[LavkaS
 
     by_id: dict[str, Mapping[str, Any]] = {}
     for entry in cache_products:
-        if isinstance(entry, Mapping) and entry.get("type") == "good" and entry.get("id"):
-            by_id[str(entry["id"])] = entry
+        if isinstance(entry, Mapping) and entry.get("type") == "good":
+            entry_id = _scalar_str(entry.get("id"))
+            if entry_id:
+                by_id[entry_id] = entry
 
-    items: list[LavkaSearchItemOut] = []
+    parsed_rows: list[tuple[LavkaSearchItemOut, bool]] = []
     conditional_only_count = 0
     seen: set[str] = set()
     for slot in layout:
         if not isinstance(slot, Mapping) or slot.get("type") != "good":
             continue
-        gid = str(slot.get("id") or "")
+        gid = _scalar_str(slot.get("id"))
         if not gid or gid in seen:
             continue
         raw = by_id.get(gid)
@@ -514,13 +547,14 @@ def parse_search_response(payload: Any, *, limit: int = 20) -> tuple[list[LavkaS
         item, cond_only = _to_search_item(raw)
         if cond_only:
             conditional_only_count += 1
-        items.append(item)
-        if len(items) >= limit:
+        parsed_rows.append((item, cond_only))
+        if len(parsed_rows) >= limit:
             break
 
-    if not items:
+    if not parsed_rows:
         return [], [], True
 
+    items = [it for it, _ in parsed_rows]
     warnings: list[str] = []
     all_oos = all(it.is_available is False for it in items)
     all_cond_only = conditional_only_count == len(items)
@@ -535,12 +569,14 @@ def parse_search_response(payload: Any, *, limit: int = 20) -> tuple[list[LavkaS
             f"info:conditional_price_only: {conditional_only_count}/{len(items)} items showed only conditional prices"
         )
 
-    absent_code = None if (all_oos or all_cond_only) else "no_prices_on_page"
-    items_for_val = [it.model_dump() for it in items if it.is_available is not False]
-    if items_for_val:
-        warnings.extend(R.validate_items(items_for_val, require_title=True, absent_price=absent_code))
-    else:
-        warnings.extend(R.validate_items([it.model_dump() for it in items], require_title=True, absent_price=None))
+    warnings.extend(R.validate_items([it.model_dump() for it in items], require_title=True, absent_price=None))
+    everyday_candidates = [
+        it.model_dump() for it, cond_only in parsed_rows if it.is_available is not False and not cond_only
+    ]
+    if everyday_candidates:
+        for warn in R.validate_items(everyday_candidates, require_title=False, absent_price="no_prices_on_page"):
+            if warn not in warnings:
+                warnings.append(warn)
     return items, warnings, False
 
 
@@ -621,8 +657,8 @@ def parse_card_response(
     if raw.get("type") not in (None, "good"):
         raise ValueError(f"Lavka returned non-product object of type {raw.get('type')!r}")
 
-    returned_id = str(raw.get("id") or "").strip().lower()
-    returned_slug = str(raw.get("deepLink") or "").strip().lower()
+    returned_id = _scalar_str(raw.get("id")).lower()
+    returned_slug = _scalar_str(raw.get("deepLink")).lower()
     want = requested_id.strip().lower()
     if want not in (returned_id, returned_slug):
         raise ValueError(
@@ -666,12 +702,9 @@ def parse_card_response(
     elif prices.price_rub is None:
         warnings.append("price_missing: Lavka card carried no readable everyday price")
 
-    if not title:
-        warnings.append("title_missing: Lavka card carried no title")
-
     card = LavkaCardResponse(
         status="success",
-        product_id=str(raw.get("id") or "").strip() or None,
+        product_id=_scalar_str(raw.get("id")) or None,
         slug=returned_slug if _BARE_SLUG_RE.fullmatch(returned_slug) else None,
         title=title,
         brand=brand,
@@ -703,6 +736,9 @@ def parse_card_response(
         image_url=img_url,
         tier_used=tier,
     )
+    for warn in R.validate_offer(card.model_dump(exclude={"meta"}), require_title=True):
+        if warn not in warnings:
+            warnings.append(warn)
     return card, warnings
 
 

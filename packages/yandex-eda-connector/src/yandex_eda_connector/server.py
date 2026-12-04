@@ -270,6 +270,13 @@ async def _cdp_fetch_card(place_slug: str, product_public_id: str, ctx: Context 
     )
     try:
         envelope = await _cdp_render(RETAIL_NAV_URL, extract_js, wait_ms=4000, ctx=ctx)
+    except TimeoutError as exc:
+        raise_tool_error(
+            UpstreamTimeoutError(
+                f"yandex_eda_card: Chrome CDP render timed out ({_redact(str(exc))[:160]})",
+                provider="yandex_eda",
+            )
+        )
     except NavBlocked as exc:
         if exc.status == 429:
             cooldown_s = _record_429(None)
@@ -294,6 +301,12 @@ async def _cdp_fetch_card(place_slug: str, product_public_id: str, ctx: Context 
             )
         )
 
+    if not isinstance(envelope, dict):
+        raise_tool_error(
+            ParserDriftError(
+                "yandex_eda_card: Chrome CDP extractor did not return a JSON object", provider="yandex_eda"
+            )
+        )
     if envelope.get("smartcaptcha") is True:
         _pacer.record_refusal()
         raise_tool_error(
@@ -311,14 +324,25 @@ async def _cdp_fetch_card(place_slug: str, product_public_id: str, ctx: Context 
             )
         )
     if envelope.get("fetch_error"):
+        fetch_err = _redact(str(envelope["fetch_error"]))[:160]
+        lowered_err = fetch_err.lower()
+        if "aborterror" in lowered_err or "aborted" in lowered_err or "timeout" in lowered_err:
+            raise_tool_error(
+                UpstreamTimeoutError(f"yandex_eda_card: in-page fetch timed out ({fetch_err})", provider="yandex_eda")
+            )
         raise_tool_error(
-            TransportDownError(
-                f"yandex_eda_card: in-page fetch failed ({_redact(str(envelope['fetch_error']))[:160]})",
+            TransportDownError(f"yandex_eda_card: in-page fetch failed ({fetch_err})", provider="yandex_eda")
+        )
+
+    raw_status = envelope.get("status")
+    if isinstance(raw_status, bool) or not isinstance(raw_status, int):
+        raise_tool_error(
+            ParserDriftError(
+                f"yandex_eda_card: invalid HTTP status in CDP envelope ({raw_status!r})",
                 provider="yandex_eda",
             )
         )
-
-    status = int(envelope.get("status") or 0)
+    status = raw_status
     text = str(envelope.get("text") or "")
     captcha_hdr = str(envelope.get("captcha_header") or "")
     retry_after = str(envelope.get("retry_after") or "") or None
@@ -608,6 +632,65 @@ async def yandex_eda_card(
 
 
 # START_BLOCK_SELFCHECK
+async def _selfcheck_probe_card(
+    live_ref: tuple[str, str] | None,
+    baseline: str,
+    *,
+    ctx: Context | None,
+) -> dict[str, Any]:
+    """Run the CDP card half of yandex_eda_selfcheck against a priced live canary."""
+    if live_ref is None:
+        return R.selfcheck_entry(
+            "inconclusive",
+            baseline=baseline,
+            reason="upstream_prerequisite_unavailable",
+            notes=["search produced no live (place_slug, product_id) to probe card"],
+        )
+    p_slug, pid = live_ref
+    try:
+        card_payload = await _cdp_fetch_card(p_slug, pid, ctx=ctx)
+    except Exception as exc:
+        return R.selfcheck_error_entry(exc, baseline=baseline)
+    try:
+        card, card_warnings = parser.parse_card_response(
+            card_payload,
+            requested_place_slug=p_slug,
+            requested_public_id=pid,
+            tier="cdp_fetch",
+        )
+    except ValueError as exc:
+        return R.selfcheck_entry("drift", baseline=baseline, reason="parse_smoke_failed", notes=[str(exc)])
+
+    live_sig = R.shape_signature(card_payload)
+    drift = R.diff_keys(CARD_SHAPE_REFERENCE, live_sig)
+    card_health_warns = R.health_warnings(card_warnings)
+    if not card.title:
+        return R.selfcheck_entry("drift", baseline=baseline, reason="parse_smoke_failed", notes=["card missing title"])
+    if card.is_available is not False and (reason := R.price_gate(1, 1 if card.price_rub is not None else 0)):
+        return R.selfcheck_entry(
+            "drift",
+            baseline=baseline,
+            reason=reason,
+            priced=0,
+            notes=[f"active card {p_slug}/{pid} has no readable everyday price"],
+        )
+    if card_health_warns:
+        return R.selfcheck_entry(
+            "drift",
+            baseline=baseline,
+            reason="parse_smoke_failed",
+            priced=1 if card.price_rub is not None else 0,
+            notes=card_health_warns[:5],
+        )
+    return R.selfcheck_entry(
+        "healthy",
+        baseline=baseline,
+        priced=1 if card.price_rub is not None else 0,
+        notes=[f"card {p_slug}/{pid} parsed"],
+        shape_added=drift["added"],
+    )
+
+
 async def yandex_eda_selfcheck(ctx: Context | None = None) -> YandexEdaSelfcheckResponse:
     """Uncached tri-state CLI canary chaining Tier-1 retail search into CDP card probe; not an MCP tool."""
     log_event("yandex_eda_selfcheck.start")
@@ -630,7 +713,7 @@ async def yandex_eda_selfcheck(ctx: Context | None = None) -> YandexEdaSelfcheck
         checks["search"] = R.selfcheck_error_entry(exc, baseline=search_baseline)
     else:
         try:
-            items, stores_count, _warnings, is_empty = parser.parse_fts_search_response(search_payload, limit=10)
+            items, stores_count, search_warnings, is_empty = parser.parse_fts_search_response(search_payload, limit=10)
         except ValueError as exc:
             checks["search"] = R.selfcheck_entry(
                 "drift", baseline=search_baseline, reason="parse_smoke_failed", notes=[str(exc)]
@@ -644,11 +727,17 @@ async def yandex_eda_selfcheck(ctx: Context | None = None) -> YandexEdaSelfcheck
                     notes=[f"evergreen query {_settings.selfcheck_query!r} yielded 0 retail items"],
                 )
             else:
-                if items[0].place_slug and items[0].product_id:
-                    live_ref = (items[0].place_slug, items[0].product_id)
+                priced = [it for it in items if it.price_rub is not None]
+                priced_canaries = [it for it in priced if it.place_slug and it.product_id]
+                fallback_canaries = [it for it in items if it.place_slug and it.product_id]
+                canary = (
+                    priced_canaries[0] if priced_canaries else (fallback_canaries[0] if fallback_canaries else None)
+                )
+                if canary is not None and canary.place_slug and canary.product_id:
+                    live_ref = (canary.place_slug, canary.product_id)
                 live_sig = R.shape_signature(search_payload)
                 drift = R.diff_keys(SEARCH_SHAPE_REFERENCE, live_sig)
-                priced = [it for it in items if it.price_rub is not None]
+                search_health_warns = R.health_warnings(search_warnings)
                 if drift_warn := R.shape_drift_warning(
                     search_payload, SEARCH_REQUIRED_KEYS, source="yandex_eda_search"
                 ):
@@ -668,6 +757,14 @@ async def yandex_eda_selfcheck(ctx: Context | None = None) -> YandexEdaSelfcheck
                         priced=0,
                         notes=["no retail item carried a readable everyday price"],
                     )
+                elif search_health_warns:
+                    checks["search"] = R.selfcheck_entry(
+                        "drift",
+                        baseline=search_baseline,
+                        reason="parse_smoke_failed",
+                        priced=len(priced),
+                        notes=search_health_warns[:5],
+                    )
                 else:
                     checks["search"] = R.selfcheck_entry(
                         "healthy",
@@ -677,57 +774,7 @@ async def yandex_eda_selfcheck(ctx: Context | None = None) -> YandexEdaSelfcheck
                         shape_added=drift["added"],
                     )
 
-    if live_ref is None:
-        checks["card"] = R.selfcheck_entry(
-            "inconclusive",
-            baseline=card_baseline,
-            reason="upstream_prerequisite_unavailable",
-            notes=["search produced no live (place_slug, product_id) to probe card"],
-        )
-    else:
-        p_slug, pid = live_ref
-        try:
-            card_payload = await _cdp_fetch_card(p_slug, pid, ctx=ctx)
-        except Exception as exc:
-            checks["card"] = R.selfcheck_error_entry(exc, baseline=card_baseline)
-        else:
-            try:
-                card, _card_warnings = parser.parse_card_response(
-                    card_payload,
-                    requested_place_slug=p_slug,
-                    requested_public_id=pid,
-                    tier="cdp_fetch",
-                )
-            except ValueError as exc:
-                checks["card"] = R.selfcheck_entry(
-                    "drift", baseline=card_baseline, reason="parse_smoke_failed", notes=[str(exc)]
-                )
-            else:
-                live_sig = R.shape_signature(card_payload)
-                drift = R.diff_keys(CARD_SHAPE_REFERENCE, live_sig)
-                if not card.title:
-                    checks["card"] = R.selfcheck_entry(
-                        "drift", baseline=card_baseline, reason="parse_smoke_failed", notes=["card missing title"]
-                    )
-                elif card.is_available is not False and (
-                    reason := R.price_gate(1, 1 if card.price_rub is not None else 0)
-                ):
-                    checks["card"] = R.selfcheck_entry(
-                        "drift",
-                        baseline=card_baseline,
-                        reason=reason,
-                        priced=0,
-                        notes=[f"active card {p_slug}/{pid} has no readable everyday price"],
-                    )
-                else:
-                    checks["card"] = R.selfcheck_entry(
-                        "healthy",
-                        baseline=card_baseline,
-                        priced=1 if card.price_rub is not None else 0,
-                        notes=[f"card {p_slug}/{pid} parsed"],
-                        shape_added=drift["added"],
-                    )
-
+    checks["card"] = await _selfcheck_probe_card(live_ref, card_baseline, ctx=ctx)
     result_dict = R.selfcheck_result(
         "yandex_eda",
         checks,

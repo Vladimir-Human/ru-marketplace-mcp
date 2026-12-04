@@ -59,7 +59,7 @@ SITE_BASE = "https://eda.yandex.ru"
 API_HOST = "eda.yandex.ru"
 RETAIL_NAV_URL = f"{SITE_BASE}/moscow/retail"
 
-_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff]")
 _PLACE_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,120}$", re.IGNORECASE)
 _PUBLIC_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{4,80}$", re.IGNORECASE)
 _BRAND_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,80}$", re.IGNORECASE)
@@ -89,6 +89,15 @@ _CONDITIONAL_PLUS_MARKERS: tuple[str, ...] = (
     "first_order",
 )
 _CASHBACK_MARKERS: tuple[str, ...] = ("cashback", "кэшбэк", "кешбэк", "балл")
+
+
+def _scalar_str(value: Any) -> str:
+    """Coerce scalar str/int IDs and slugs cleanly without leaking dict/list repr()."""
+    if isinstance(value, bool):
+        return ""
+    if isinstance(value, (str, int)):
+        return str(value).strip()
+    return ""
 
 
 def _is_clean_host(raw_netloc: str, scheme: str, allowed: tuple[str, ...]) -> str | None:
@@ -445,26 +454,36 @@ def compute_unit_price(
 
 
 def _has_conditional_markers(item: Mapping[str, Any]) -> bool:
-    texts: list[str] = []
+    """Detect conditional Plus/Pay/first-order price badges while ignoring cashback-only badges."""
     for key in ("badges", "promoTypes", "promo_types"):
         entries = item.get(key)
-        if isinstance(entries, list):
-            for entry in entries:
-                if isinstance(entry, Mapping):
-                    for k in ("type", "name", "text"):
-                        v = entry.get(k)
-                        if isinstance(v, str):
-                            texts.append(v)
-                    pl = entry.get("payload")
-                    if isinstance(pl, Mapping):
-                        txt = pl.get("text")
-                        if isinstance(txt, Mapping) and txt.get("value"):
-                            texts.append(str(txt["value"]))
-                    meta = entry.get("meta")
-                    if isinstance(meta, Mapping) and meta.get("type"):
-                        texts.append(str(meta["type"]))
-    joined = " ".join(texts).lower()
-    return any(m in joined for m in _CONDITIONAL_PLUS_MARKERS)
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            parts: list[str] = []
+            if isinstance(entry, str) and entry.strip():
+                parts.append(entry.strip().lower())
+            elif isinstance(entry, Mapping):
+                for k in ("type", "name", "text"):
+                    v = entry.get(k)
+                    if isinstance(v, str) and v.strip():
+                        parts.append(v.strip().lower())
+                pl = entry.get("payload")
+                if isinstance(pl, Mapping):
+                    txt = pl.get("text")
+                    if isinstance(txt, Mapping) and isinstance(txt.get("value"), str) and txt["value"].strip():
+                        parts.append(txt["value"].strip().lower())
+                meta = entry.get("meta")
+                if isinstance(meta, Mapping) and isinstance(meta.get("type"), str) and meta["type"].strip():
+                    parts.append(meta["type"].strip().lower())
+            if not parts:
+                continue
+            entry_text = " ".join(parts)
+            if any(cb in entry_text for cb in _CASHBACK_MARKERS):
+                continue
+            if any(m in entry_text for m in _CONDITIONAL_PLUS_MARKERS):
+                return True
+    return False
 
 
 def _extract_cashback(item: Mapping[str, Any]) -> float | None:
@@ -503,8 +522,8 @@ def _fts_item_to_out(
     brand_slug: str | None,
     store_available: bool | None,
 ) -> tuple[YandexEdaSearchItemOut, bool]:
-    pub_id = str(raw.get("public_id") or raw.get("id") or "").strip() or None
-    slug = str(raw.get("slug") or "").strip() or None
+    pub_id = _scalar_str(raw.get("public_id")) or _scalar_str(raw.get("id")) or None
+    slug = _scalar_str(raw.get("slug")) or None
     title = clean_display_text(raw.get("title") or raw.get("name"))
     in_stock = R.coerce_int(raw.get("in_stock"))
     if in_stock is not None and in_stock < 0:
@@ -536,7 +555,7 @@ def _fts_item_to_out(
         cashback_pts = _extract_cashback(raw)
         if conditional:
             plus_price_rub = cur
-            price_rub = old
+            price_rub = old if (old is not None and (cur is None or old > cur)) else None
             conditional_only = price_rub is None and plus_price_rub is not None
         else:
             price_rub = cur
@@ -584,7 +603,9 @@ def _fts_item_to_out(
     return item, conditional_only
 
 
-def _validate_search_items(items: list[YandexEdaSearchItemOut], conditional_only_count: int) -> list[str]:
+def _validate_search_items(parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]]) -> list[str]:
+    items = [it for it, _ in parsed_rows]
+    conditional_only_count = sum(1 for _, cond_only in parsed_rows if cond_only)
     warnings: list[str] = []
     all_oos = all(it.is_available is False for it in items)
     all_cond = conditional_only_count == len(items)
@@ -596,12 +617,14 @@ def _validate_search_items(items: list[YandexEdaSearchItemOut], conditional_only
         warnings.append(
             f"info:conditional_price_only: {conditional_only_count}/{len(items)} items showed only conditional prices"
         )
-    absent_code = None if (all_oos or all_cond) else "no_prices_on_page"
-    active = [it.model_dump() for it in items if it.is_available is not False]
-    if active:
-        warnings.extend(R.validate_items(active, require_title=True, absent_price=absent_code))
-    else:
-        warnings.extend(R.validate_items([it.model_dump() for it in items], require_title=True, absent_price=None))
+    warnings.extend(R.validate_items([it.model_dump() for it in items], require_title=True, absent_price=None))
+    everyday_candidates = [
+        it.model_dump() for it, cond_only in parsed_rows if it.is_available is not False and not cond_only
+    ]
+    if everyday_candidates:
+        for warn in R.validate_items(everyday_candidates, require_title=False, absent_price="no_prices_on_page"):
+            if warn not in warnings:
+                warnings.append(warn)
     return warnings
 
 
@@ -620,9 +643,8 @@ def parse_fts_search_response(
     if header_text and _EMPTY_HEADER_RE.search(header_text):
         return [], 0, [], True
 
-    items: list[YandexEdaSearchItemOut] = []
+    parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]] = []
     stores_seen: set[str] = set()
-    conditional_only_count = 0
     for block in blocks:
         if not isinstance(block, Mapping) or block.get("type") != "places":
             continue
@@ -632,12 +654,12 @@ def parse_fts_search_response(
         for place in places:
             if not isinstance(place, Mapping) or place.get("business") != "shop":
                 continue
-            p_slug = validate_place_slug(str(place.get("slug") or ""))
+            p_slug = validate_place_slug(_scalar_str(place.get("slug")))
             if not p_slug:
                 continue
             store_title = clean_display_text(place.get("title") or place.get("name"))
             brand_obj = place.get("brand")
-            b_slug = str(brand_obj.get("slug") or "").strip() if isinstance(brand_obj, Mapping) else None
+            b_slug = (_scalar_str(brand_obj.get("slug")) or None) if isinstance(brand_obj, Mapping) else None
             store_avail = place.get("available") if isinstance(place.get("available"), bool) else None
             raw_items = place.get("items")
             if not isinstance(raw_items, list) or not raw_items:
@@ -653,19 +675,17 @@ def parse_fts_search_response(
                     store_available=store_avail,
                 )
                 stores_seen.add(p_slug)
-                if cond_only:
-                    conditional_only_count += 1
-                items.append(item)
-                if len(items) >= limit:
+                parsed_rows.append((item, cond_only))
+                if len(parsed_rows) >= limit:
                     break
-            if len(items) >= limit:
+            if len(parsed_rows) >= limit:
                 break
-        if len(items) >= limit:
+        if len(parsed_rows) >= limit:
             break
 
-    if not items:
+    if not parsed_rows:
         return [], 0, [], True
-    return items, len(stores_seen), _validate_search_items(items, conditional_only_count), False
+    return [it for it, _ in parsed_rows], len(stores_seen), _validate_search_items(parsed_rows), False
 
 
 def parse_place_search_response(
@@ -681,8 +701,7 @@ def parse_place_search_response(
     if not isinstance(blocks, list):
         raise ValueError("Yandex Eda store search response missing 'blocks' array")
 
-    items: list[YandexEdaSearchItemOut] = []
-    conditional_only_count = 0
+    parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]] = []
     for block in blocks:
         if not isinstance(block, Mapping):
             continue
@@ -696,17 +715,15 @@ def parse_place_search_response(
             if not isinstance(raw, Mapping):
                 continue
             item, cond_only = _menu_item_to_search_out(raw, place_slug=place_slug)
-            if cond_only:
-                conditional_only_count += 1
-            items.append(item)
-            if len(items) >= limit:
+            parsed_rows.append((item, cond_only))
+            if len(parsed_rows) >= limit:
                 break
-        if len(items) >= limit:
+        if len(parsed_rows) >= limit:
             break
 
-    if not items:
+    if not parsed_rows:
         return [], [], True
-    return items, _validate_search_items(items, conditional_only_count), False
+    return [it for it, _ in parsed_rows], _validate_search_items(parsed_rows), False
 
 
 def _extract_menu_item_prices(
@@ -738,7 +755,9 @@ def _extract_menu_item_prices(
 
     if conditional:
         plus_p = promo_price if promo_price is not None else base_price
-        everyday = base_price if promo_price is not None else None
+        everyday = (
+            base_price if (promo_price is not None and base_price is not None and base_price > promo_price) else None
+        )
         return is_available, everyday, None, None, plus_p, cashback, True, (everyday is None and plus_p is not None)
 
     if promo_price is not None and base_price is not None and promo_price < base_price:
@@ -758,8 +777,8 @@ def _extract_menu_item_prices(
 
 
 def _menu_item_to_search_out(raw: Mapping[str, Any], *, place_slug: str) -> tuple[YandexEdaSearchItemOut, bool]:
-    pub_id = str(raw.get("public_id") or raw.get("uid") or "").strip() or None
-    slug = str(raw.get("slug") or "").strip() or None
+    pub_id = _scalar_str(raw.get("public_id")) or _scalar_str(raw.get("uid")) or None
+    slug = _scalar_str(raw.get("slug")) or None
     title = clean_display_text(raw.get("name") or raw.get("title"))
     in_stock = R.coerce_int(raw.get("inStock"))
     if in_stock is not None and in_stock < 0:
@@ -879,13 +898,13 @@ def parse_card_response(
     if not isinstance(raw, Mapping):
         raise ValueError("Yandex Eda card response missing 'menu_item' object")
 
-    returned_id = str(raw.get("public_id") or raw.get("uid") or "").strip()
+    returned_id = _scalar_str(raw.get("public_id")) or _scalar_str(raw.get("uid"))
     if returned_id.lower() != requested_public_id.strip().lower():
         raise ValueError(f"Yandex Eda card ID mismatch: requested {requested_public_id!r}, got {returned_id!r}")
 
     raw_place = payload.get("place")
     place: Mapping[str, Any] = raw_place if isinstance(raw_place, Mapping) else {}
-    returned_place = str(place.get("slug") or "").strip()
+    returned_place = _scalar_str(place.get("slug"))
     if returned_place and returned_place.lower() != requested_place_slug.strip().lower():
         raise ValueError(
             f"Yandex Eda card place_slug mismatch: requested {requested_place_slug!r}, got {returned_place!r}"
@@ -893,7 +912,7 @@ def parse_card_response(
 
     store_title = clean_display_text(place.get("name"))
     brand_obj = place.get("brand")
-    brand_slug = str(brand_obj.get("slug") or "").strip() if isinstance(brand_obj, Mapping) else None
+    brand_slug = (_scalar_str(brand_obj.get("slug")) or None) if isinstance(brand_obj, Mapping) else None
     title = clean_display_text(raw.get("name") or raw.get("title"))
     in_stock = R.coerce_int(raw.get("inStock"))
     if in_stock is not None and in_stock < 0:
@@ -927,14 +946,12 @@ def parse_card_response(
         warnings.append("info:conditional_price_only: product showed only a conditional Yandex Plus/Pay price")
     elif price_rub is None:
         warnings.append("price_missing: Yandex Eda card carried no readable everyday price")
-    if not title:
-        warnings.append("title_missing: Yandex Eda card carried no title")
 
     card = YandexEdaCardResponse(
         status="success",
         product_id=returned_id,
-        sku_id=str(raw.get("sku_id") or "").strip() or None,
-        slug=str(raw.get("slug") or "").strip() or None,
+        sku_id=_scalar_str(raw.get("sku_id")) or None,
+        slug=_scalar_str(raw.get("slug")) or None,
         place_slug=returned_place or requested_place_slug,
         store_title=store_title,
         brand_slug=brand_slug,
@@ -970,6 +987,9 @@ def parse_card_response(
         image_url=img_url,
         tier_used=tier,
     )
+    for warn in R.validate_offer(card.model_dump(exclude={"meta"}), require_title=True):
+        if warn not in warnings:
+            warnings.append(warn)
     return card, warnings
 
 

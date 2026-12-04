@@ -220,3 +220,59 @@ async def test_lavka_selfcheck_bypasses_cache_and_gates_on_price(monkeypatch: py
     assert sc_res.status == "inconclusive"
     assert sc_res.checks["search"].reason == "challenge_required"
     _ = NotFoundError, RateLimitedError
+
+
+@pytest.mark.req("R-LAVKA-CONNECTOR.transport-cache-selfcheck")
+async def test_lavka_selfcheck_picks_priced_canary_and_gates_on_health_warnings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    milk_card = _load("card_milk.json")
+    mixed_search = {
+        "layoutItems": [{"type": "good", "id": "cond-1"}, {"type": "good", "id": "ok-2"}],
+        "cacheProducts": [
+            {
+                "type": "good",
+                "id": "cond-1",
+                "deepLink": "conditional-only-milk",
+                "title": "Условное молоко",
+                "available": True,
+                "currentPrice": "49",
+                "oldPrice": None,
+                "discountPricing": {"discountCategory": "discount_for_beginners"},
+            },
+            {
+                "type": "good",
+                "id": "ok-2",
+                "deepLink": "moloko-25percent-prostokvashino-pasterizovannoe-930-millilitre",
+                "title": "Молоко 2,5% Простоквашино",
+                "available": True,
+                "currentPrice": "105",
+            },
+        ],
+    }
+    probed_ids: list[str] = []
+
+    async def fake_post(url: str, label: str, body: dict[str, Any]) -> Any:
+        if "search" in url:
+            return mixed_search
+        probed_ids.append(str(body.get("productId")))
+        return milk_card
+
+    monkeypatch.setattr(server, "_post_json", fake_post)
+    res = await server.lavka_selfcheck()
+    assert res.status == "success"
+    assert res.healthy is True
+    assert probed_ids == ["moloko-25percent-prostokvashino-pasterizovannoe-930-millilitre"]
+
+    # Search health warning (title-less OOS item) MUST flip selfcheck to drift_detected
+    broken_search = copy.deepcopy(mixed_search)
+    broken_search["cacheProducts"][0]["title"] = ""
+    broken_search["cacheProducts"][0]["available"] = False
+
+    async def fake_post_broken(url: str, label: str, body: dict[str, Any]) -> Any:
+        return broken_search if "search" in url else milk_card
+
+    monkeypatch.setattr(server, "_post_json", fake_post_broken)
+    dres = await server.lavka_selfcheck()
+    assert dres.status == "drift_detected"
+    assert dres.checks["search"].state == "drift"

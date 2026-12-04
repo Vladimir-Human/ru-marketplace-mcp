@@ -389,3 +389,111 @@ def test_eda_invisible_chars_and_malformed_query_place_slug_rejected() -> None:
     )
     assert parser.sanitize_image_url("https://avatars.mds.yandex.net/get-eda/1/2\n") is None
     assert parser.sanitize_image_url("https://avatars.mds.yandex.net/get-eda/1/2\ufeff") is None
+    assert parser.parse_card_reference("perekryostok_dn3hm/09fe3ce5-77db\ufe0f") is None
+    assert parser.validate_place_slug("perekryostok\u2060") is None
+    assert parser.validate_eda_url("https://eda.yandex.ru/retail/perekryostok/product/09fe3ce5-77db\u2060") is None
+    assert parser.validate_eda_url("https://eda.yandex.ru/retail/perekryostok/product/09fe3ce5-77db\ufe0f") is None
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices")
+def test_eda_cashback_only_plus_badge_preserves_everyday_price_and_rejects_bogus_old_price() -> None:
+    payload = {
+        "blocks": [
+            {
+                "type": "places",
+                "payload": [
+                    {
+                        "business": "shop",
+                        "slug": "store_one",
+                        "title": "Магазин",
+                        "available": True,
+                        "items": [
+                            {
+                                "public_id": "item-cashback-1",
+                                "title": "Молоко 1л",
+                                "decimal_price": "149",
+                                "cashback": 15,
+                                "in_stock": 4,
+                                "badges": [{"type": "yandex_plus_cashback", "text": "Кэшбэк 15 с Плюсом"}],
+                            },
+                            {
+                                "public_id": "item-bogus-plus-2",
+                                "title": "Кефир 1л",
+                                "decimal_price": "100",
+                                "decimal_old_price": "50",
+                                "in_stock": 4,
+                                "badges": [{"type": "yandex_plus", "text": "Цена с Плюсом"}],
+                            },
+                        ],
+                    }
+                ],
+            }
+        ]
+    }
+    items, _, warnings, _ = parser.parse_fts_search_response(payload)
+    assert len(items) == 2
+    assert items[0].price_rub == 149.0
+    assert items[0].plus_price_rub is None
+    assert items[0].plus_cashback_points == 15.0
+    assert items[1].price_rub is None
+    assert items[1].plus_price_rub == 100.0
+    assert R.health_warnings(warnings) == []
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices")
+def test_eda_mixed_oos_plus_conditional_healthy_and_titleless_oos_warns() -> None:
+    mixed = {
+        "blocks": [
+            {
+                "type": "places",
+                "payload": [
+                    {
+                        "business": "shop",
+                        "slug": "store_one",
+                        "title": "Магазин",
+                        "available": True,
+                        "items": [
+                            {"public_id": "oos-111111", "title": "Товар 1", "in_stock": 0, "decimal_price": "120"},
+                            {
+                                "public_id": "cond-222222",
+                                "title": "Товар 2",
+                                "in_stock": 3,
+                                "decimal_price": "80",
+                                "badges": [{"type": "yandex_plus", "text": "С Плюсом"}],
+                            },
+                        ],
+                    }
+                ],
+            }
+        ]
+    }
+    items, _, warnings, is_empty = parser.parse_fts_search_response(mixed)
+    assert is_empty is False and len(items) == 2
+    assert R.health_warnings(warnings) == []
+    assert any(w.startswith("info:conditional_price_only:") for w in warnings)
+
+    titleless_oos = copy.deepcopy(mixed)
+    titleless_oos["blocks"][0]["payload"][0]["items"][0]["title"] = ""
+    titleless_oos["blocks"][0]["payload"][0]["items"][1]["badges"] = []
+    _, _, warnings_t, _ = parser.parse_fts_search_response(titleless_oos)
+    assert any(w.startswith("title_missing:") for w in warnings_t)
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.hosts-and-identity")
+def test_eda_container_ids_do_not_leak_repr() -> None:
+    item, _ = parser._fts_item_to_out(
+        {
+            "public_id": {"nested": 1},
+            "slug": ["bad"],
+            "title": "Молоко",
+            "decimal_price": "100",
+            "in_stock": 5,
+        },
+        place_slug="perekryostok_dn3hm",
+        store_title="Перекрёсток",
+        brand_slug="perekryostok",
+        store_available=True,
+    )
+    assert item.product_id is None
+    assert item.slug is None
+    assert item.card_handle is None

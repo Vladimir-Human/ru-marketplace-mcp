@@ -538,6 +538,58 @@ async def lavka_card(
 
 
 # START_BLOCK_SELFCHECK
+async def _selfcheck_probe_card(live_slug: str | None, baseline: str) -> dict[str, Any]:
+    """Run the card half of lavka_selfcheck against a priced live search canary."""
+    if live_slug is None:
+        return R.selfcheck_entry(
+            "inconclusive",
+            baseline=baseline,
+            reason="upstream_prerequisite_unavailable",
+            notes=["search produced no live slug/id to probe card"],
+        )
+    try:
+        card_payload = await _post_json(
+            PRODUCT_API_URL,
+            "lavka_selfcheck.card",
+            {"productId": live_slug, "position": {"location": [_settings.lon, _settings.lat]}},
+        )
+    except Exception as exc:
+        return R.selfcheck_error_entry(exc, baseline=baseline)
+    try:
+        card, card_warnings = parser.parse_card_response(card_payload, requested_id=live_slug, tier="http_json")
+    except ValueError as exc:
+        return R.selfcheck_entry("drift", baseline=baseline, reason="parse_smoke_failed", notes=[str(exc)])
+
+    live_sig = R.shape_signature(card_payload)
+    drift = R.diff_keys(CARD_SHAPE_REFERENCE, live_sig)
+    card_health_warns = R.health_warnings(card_warnings)
+    if not card.title:
+        return R.selfcheck_entry("drift", baseline=baseline, reason="parse_smoke_failed", notes=["card missing title"])
+    if card.is_available is not False and (reason := R.price_gate(1, 1 if card.price_rub is not None else 0)):
+        return R.selfcheck_entry(
+            "drift",
+            baseline=baseline,
+            reason=reason,
+            priced=0,
+            notes=[f"active card {live_slug} has no readable everyday price"],
+        )
+    if card_health_warns:
+        return R.selfcheck_entry(
+            "drift",
+            baseline=baseline,
+            reason="parse_smoke_failed",
+            priced=1 if card.price_rub is not None else 0,
+            notes=card_health_warns[:5],
+        )
+    return R.selfcheck_entry(
+        "healthy",
+        baseline=baseline,
+        priced=1 if card.price_rub is not None else 0,
+        notes=[f"card {live_slug} parsed"],
+        shape_added=drift["added"],
+    )
+
+
 async def lavka_selfcheck(ctx: Context | None = None) -> LavkaSelfcheckResponse:
     """Uncached tri-state CLI canary chaining Lavka search into product card; not an MCP tool."""
     _ = ctx
@@ -563,7 +615,7 @@ async def lavka_selfcheck(ctx: Context | None = None) -> LavkaSelfcheckResponse:
         checks["search"] = R.selfcheck_error_entry(exc, baseline=search_baseline)
     else:
         try:
-            items, _warnings, is_empty = parser.parse_search_response(search_payload, limit=10)
+            items, search_warnings, is_empty = parser.parse_search_response(search_payload, limit=10)
         except ValueError as exc:
             checks["search"] = R.selfcheck_entry(
                 "drift", baseline=search_baseline, reason="parse_smoke_failed", notes=[str(exc)]
@@ -577,10 +629,13 @@ async def lavka_selfcheck(ctx: Context | None = None) -> LavkaSelfcheckResponse:
                     notes=[f"evergreen query {_settings.selfcheck_query!r} yielded 0 items"],
                 )
             else:
-                live_slug = items[0].slug or items[0].product_id
+                priced = [it for it in items if it.price_rub is not None]
+                priced_canaries = [it for it in priced if it.slug or it.product_id]
+                canary = priced_canaries[0] if priced_canaries else items[0]
+                live_slug = canary.slug or canary.product_id
                 live_sig = R.shape_signature(search_payload)
                 drift = R.diff_keys(SEARCH_SHAPE_REFERENCE, live_sig)
-                priced = [it for it in items if it.price_rub is not None]
+                search_health_warns = R.health_warnings(search_warnings)
                 if drift_warn := R.shape_drift_warning(search_payload, SEARCH_REQUIRED_KEYS, source="lavka_search"):
                     checks["search"] = R.selfcheck_entry(
                         "drift",
@@ -598,6 +653,14 @@ async def lavka_selfcheck(ctx: Context | None = None) -> LavkaSelfcheckResponse:
                         priced=0,
                         notes=["no item carried a readable everyday price"],
                     )
+                elif search_health_warns:
+                    checks["search"] = R.selfcheck_entry(
+                        "drift",
+                        baseline=search_baseline,
+                        reason="parse_smoke_failed",
+                        priced=len(priced),
+                        notes=search_health_warns[:5],
+                    )
                 else:
                     checks["search"] = R.selfcheck_entry(
                         "healthy",
@@ -607,60 +670,7 @@ async def lavka_selfcheck(ctx: Context | None = None) -> LavkaSelfcheckResponse:
                         shape_added=drift["added"],
                     )
 
-    if live_slug is None:
-        checks["card"] = R.selfcheck_entry(
-            "inconclusive",
-            baseline=card_baseline,
-            reason="upstream_prerequisite_unavailable",
-            notes=["search produced no live slug/id to probe card"],
-        )
-    else:
-        try:
-            card_payload = await _post_json(
-                PRODUCT_API_URL,
-                "lavka_selfcheck.card",
-                {
-                    "productId": live_slug,
-                    "position": {"location": [_settings.lon, _settings.lat]},
-                },
-            )
-        except Exception as exc:
-            checks["card"] = R.selfcheck_error_entry(exc, baseline=card_baseline)
-        else:
-            try:
-                card, _card_warnings = parser.parse_card_response(
-                    card_payload, requested_id=live_slug, tier="http_json"
-                )
-            except ValueError as exc:
-                checks["card"] = R.selfcheck_entry(
-                    "drift", baseline=card_baseline, reason="parse_smoke_failed", notes=[str(exc)]
-                )
-            else:
-                live_sig = R.shape_signature(card_payload)
-                drift = R.diff_keys(CARD_SHAPE_REFERENCE, live_sig)
-                if not card.title:
-                    checks["card"] = R.selfcheck_entry(
-                        "drift", baseline=card_baseline, reason="parse_smoke_failed", notes=["card missing title"]
-                    )
-                elif card.is_available is not False and (
-                    reason := R.price_gate(1, 1 if card.price_rub is not None else 0)
-                ):
-                    checks["card"] = R.selfcheck_entry(
-                        "drift",
-                        baseline=card_baseline,
-                        reason=reason,
-                        priced=0,
-                        notes=[f"active card {live_slug} has no readable everyday price"],
-                    )
-                else:
-                    checks["card"] = R.selfcheck_entry(
-                        "healthy",
-                        baseline=card_baseline,
-                        priced=1 if card.price_rub is not None else 0,
-                        notes=[f"card {live_slug} parsed"],
-                        shape_added=drift["added"],
-                    )
-
+    checks["card"] = await _selfcheck_probe_card(live_slug, card_baseline)
     result_dict = R.selfcheck_result(
         "lavka",
         checks,

@@ -273,3 +273,82 @@ async def test_eda_selfcheck_bypasses_cache_and_gates_on_price(monkeypatch: pyte
     scres = await server.yandex_eda_selfcheck()
     assert scres.status == "inconclusive"
     assert scres.checks["search"].reason == "challenge_required"
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.js-and-transport")
+async def test_eda_cdp_timeouts_abort_and_bad_status_classified_properly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_render_timeout(url: str, js: str, wait_ms: int, ctx: Any) -> dict[str, Any]:
+        raise TimeoutError("CDP evaluate timed out")
+
+    monkeypatch.setattr(server, "_cdp_render", fake_render_timeout)
+    with pytest.raises(ToolError) as e_to:
+        await server.yandex_eda_card("perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba")
+    assert _err(e_to.value)["error"] == "timeout"
+
+    async def fake_render_abort(url: str, js: str, wait_ms: int, ctx: Any) -> dict[str, Any]:
+        return {"ok": False, "status": 0, "fetch_error": "AbortError: The operation was aborted."}
+
+    monkeypatch.setattr(server, "_cdp_render", fake_render_abort)
+    with pytest.raises(ToolError) as e_ab:
+        await server.yandex_eda_card("perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba")
+    assert _err(e_ab.value)["error"] == "timeout"
+
+    async def fake_render_bad_status(url: str, js: str, wait_ms: int, ctx: Any) -> dict[str, Any]:
+        return {"ok": True, "status": "oops", "text": "{}"}
+
+    monkeypatch.setattr(server, "_cdp_render", fake_render_bad_status)
+    with pytest.raises(ToolError) as e_st:
+        await server.yandex_eda_card("perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba")
+    assert _err(e_st.value)["error"] == "parser_drift"
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.js-and-transport")
+async def test_eda_selfcheck_picks_priced_canary_and_gates_on_health_warnings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    card_data = _load("card_apples.json")
+    mixed_search = copy.deepcopy(_load("search_apples.json"))
+    first_place = mixed_search["blocks"][0]["payload"][0]
+    first_place["slug"] = "perekryostok_dn3hm"
+    priced_item = next(
+        it for it in first_place["items"] if it.get("public_id") == "72fe49b0-5f8a-46b9-afaa-47e6012bdab8"
+    )
+    first_place["items"] = [
+        {
+            "public_id": "oos-first-111111",
+            "title": "Нет в наличии",
+            "decimal_price": "99",
+            "in_stock": 0,
+        },
+        priced_item,
+    ]
+    mixed_search["blocks"][0]["payload"] = [first_place]
+    probed: list[tuple[str, str]] = []
+
+    async def fake_post(url: str, label: str, body: dict[str, Any]) -> Any:
+        return mixed_search
+
+    async def fake_card(place_slug: str, pub_id: str, ctx: Any) -> dict[str, Any]:
+        probed.append((place_slug, pub_id))
+        return card_data
+
+    monkeypatch.setattr(server, "_post_json", fake_post)
+    monkeypatch.setattr(server, "_cdp_fetch_card", fake_card)
+    res = await server.yandex_eda_selfcheck()
+    assert res.status == "success"
+    assert res.healthy is True
+    assert probed == [("perekryostok_dn3hm", "72fe49b0-5f8a-46b9-afaa-47e6012bdab8")]
+
+    # Search health warning (title-less OOS item) MUST flip selfcheck to drift_detected
+    broken = copy.deepcopy(mixed_search)
+    broken["blocks"][0]["payload"][0]["items"][0]["title"] = ""
+
+    async def fake_post_broken(url: str, label: str, body: dict[str, Any]) -> Any:
+        return broken
+
+    monkeypatch.setattr(server, "_post_json", fake_post_broken)
+    dres = await server.yandex_eda_selfcheck()
+    assert dres.status == "drift_detected"
+    assert dres.checks["search"].state == "drift"
