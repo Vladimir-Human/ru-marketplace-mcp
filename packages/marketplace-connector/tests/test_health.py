@@ -198,19 +198,25 @@ def test_needs_cdp_lists_exactly_the_browser_backed_mounted_sources():
     # inventory must not claim that no browser is involved.
     assert result.needs_cdp == [
         "aliexpress",
+        "av",
         "avito",
         "cian",
         "citilink",
+        "dixy",
         "dns",
         "lamoda",
+        "lenta",
         "megamarket",
         "onlinetrade",
         "ozon",
+        "perekrestok",
+        "pyaterochka",
         "taobao",
         "wildberries",
+        "yandex_eda",
     ]
     # Additive field: the rest of the mounted view is unchanged.
-    assert result.mounted_count == 23
+    assert result.mounted_count == 35
     assert result.capabilities["ozon"]["access"] == "http_or_cdp"
 
 

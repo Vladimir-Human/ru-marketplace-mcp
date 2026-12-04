@@ -37,7 +37,7 @@ from .test_output_size import SAMPLES, Sample, build_full_server, install_sample
 URL_NAME = re.compile(r"url|href|^(?:link|links|image|images|picture|pictures|photo.*)$", re.IGNORECASE)
 IMAGE_NAME = re.compile(r"^(?:image|picture|photo)", re.IGNORECASE)
 # Non-URL metadata fields whose descriptions mention URLs or photos (enum, breadcrumb/slug paths).
-URL_METADATA_FIELDS = {"photos_status", "category_path", "slug"}
+URL_METADATA_FIELDS = {"photos_status", "category_path", "slug", "seo_code", "code"}
 # Taobao search intentionally returns Tmall listing links (models_output.py).
 OUTPUT_EXTRA_PAGE_HOSTS = {"taobao": ("detail.tmall.com",)}
 

@@ -56,6 +56,23 @@ network, OS or session.
 | KNS | ✅ works | none observed (anonymous HTML) | ✅ |
 | NIX | ✅ works | none observed (FastSearch JSON + cp1251 HTML) | ✅ |
 | OnlineTrade | ❌ ServicePipe wall | ServicePipe (`/xpvnsulc/` / `js-challenge-loader`) | ✅ via your Chrome |
+| VkusVill (`vkusvill.ru`) | ✅ works | Qrator (dormant at 1.5s polite pace; anonymous SSR HTML) | ✅ |
+| Globus (`www.globus.ru`) | ✅ works | none observed (anonymous Next.js SSR `__NEXT_DATA__`; `online.globus.ru` 301 → `www.globus.ru`) | ✅ |
+| Magnit (`magnit.ru`) | ✅ works (anonymous HTTPS `webgate/v2` JSON) | ServicePipe (`x-sp-crid`, dormant at 1.5s polite pace) | ✅ |
+| Lenta (`lenta.com`) | ❌ 401 Qrator (`/__qrator/qauth.js`) | Qrator JS proof-of-work (auto-clears in ~4s in Chrome, no login; in-page `api-gateway/v1/catalog/items` JSON) | ✅ via your Chrome |
+| Auchan (`auchan.ru`) | ✅ works (anonymous `/v1/` JSON API; HTML storefront is Qrator 401) | Qrator on HTML pages only; `/v1/search` & `/v1/catalog/product-detail` open at polite pace | ✅ |
+| Metro (`online.metro-cc.ru`) | ✅ works (anonymous `supergraph.metro-cc.ru/graphql`) | none observed on Supergraph (root alias limit=1); HTML `/products/` self-307 avoided via GraphQL | ✅ |
+| Pyaterochka (`5ka.ru`, `5d.5ka.ru`) | ❌ ServicePipe JS wall / 403 on `5d.5ka.ru` | ServicePipe JS loader (`servicepipe.tech`, `x-sp-crid`) blocks anonymous HTTP; warm Chrome CDP renders SSR `#__NEXT_DATA__` v2 stores (`/xpvnsulc/` → `ChallengeRequiredError`) | ✅ via your Chrome |
+| Perekrestok (`www.perekrestok.ru`) | ❌ ServicePipe JS wall (~1.8 KB) | ServicePipe JS loader (`servicepipe.tech`, `x-sp-crid`) blocks anonymous HTTP; warm Chrome CDP serves same-origin `/api/customer/1.4.1.0/catalog/product/*` JSON | ✅ via your Chrome |
+| Azbuka Vkusa (`av.ru`) | ❌ ServicePipe / HTTP 450 | ServicePipe JS loader (`/exhkqyad`, `/xpvnsulc/`) + HTTP 450 on `/robots.txt` for anonymous HTTP; warm Chrome CDP serves SSR `#__NUXT_DATA__` at `/search?freeText=` and OCC JSON at `/occ/api/products/<code>` | ✅ via your Chrome |
+| Dixy (`dixy.ru`) | ❌ 403 QRATOR on listing API | QRATOR returns HTTP 403 on anonymous `/ajax/listing-json.php`; warm Chrome CDP serves paginated JSON listing & SSR `module.initElementData` on `/product/<slug>/` | ✅ via your Chrome |
+| Yandex Lavka (`lavka.yandex.ru`) | ✅ works (anonymous HTTP + CSRF bootstrap) | SmartCaptcha (dormant at polite `min_gap=3.5s` pace); anonymous guest `GET /` yields CSRF tokens for `/api/v1/providers/*` | ✅ |
+| Yandex Eda Retail (`eda.yandex.ru`) | ⚠️ search ✅ anonymous HTTP / card ❌ 403 `x-yandex-captcha` | Retail multi-store/single-store search works over anonymous HTTP (`business="shop"`); `/api/v2/menu/product` requires warm Chrome CDP same-origin `fetch()` | ✅ search HTTP / card via your Chrome |
+| O'KEY (`okeydostavka.ru`) | ❌ defunct (`301` → `lenta.com`) | Domain retired after 2026 Lenta acquisition (`okmarket.ru` → `lenta.com/?web_platform=okey_web`; `api.okeydostavka.ru` TCP reset) | ❌ merged into Lenta |
+| Eurospar / SPAR (`myspar.ru`) | ❌ Variti CAPTCHA | `Variti/0.9.3a` 307/403 + interactive CAPTCHA («Пожалуйста, заполните КАПЧУ») in clean Chrome CDP | ❌ not shipped |
+| Yarche! (`yarcheplus.ru`) | ❌ store shut down (HTTP 527) | Online store closed on 2026-11-01 (`Server: Angie`, static closure notice; `api.yarcheplus.ru` unreachable) | ❌ defunct online |
+| Samokat (`samokat.ru`, `api-web.samokat.ru`) | ❌ ServicePipe wall (`needs_human`) | ServicePipe JS loader (`servicepipe.tech`, `x-sp-crid`) blocks anonymous HTTP; in warm Chrome CDP fresh navigation redirects to `/xpvnsulc/` rotated-image CAPTCHA (`rndcaptcha`) and in-page `fetch()` to `api-web.samokat.ru` fails with CORS/ServicePipe block | ❌ not shipped |
+| Kuper / SberMarket (`kuper.ru`, `web.kuper.ru`) | ❌ ServicePipe wall (`needs_human`) | ServicePipe JS loader (`servicepipe.tech`, `x-sp-crid`) & 403 HTML block anonymous HTTP; in warm Chrome CDP `kuper.ru` redirects through `web.kuper.ru` straight to `/xpvnsulc/` and subsequent same-origin `/api/v3/*` fetches return HTTP 403 ServicePipe HTML | ❌ not shipped |
 
 A second live run in July 2026 confirmed all four CDP sources on the maintainer's
 own machine — a Russian residential IP, a logged-in Chrome over CDP — and it

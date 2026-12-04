@@ -658,6 +658,423 @@ def _install_nix(module: Any, monkeypatch: pytest.MonkeyPatch, search_payload: A
     monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
 
 
+def _strip_onlinetrade(payload: Any) -> Any:
+    return _strip_tiles(payload)
+
+
+def _strip_vkusvill(html: str) -> str:
+    cleaned = re.sub(
+        r'(<span\b[^>]*class="[^"]*Price[^"]*"[^>]*>)\s*\d[\d\s.,]*(?:&thinsp;|&nbsp;|\xa0)?',
+        r"\1нет цены ",
+        html,
+    )
+    cleaned = re.sub(r'data-log-price="[^"]*"', 'data-log-price=""', cleaned)
+    cleaned = re.sub(r'data-price="[^"]*"', 'data-price=""', cleaned)
+    cleaned = re.sub(
+        r'(<span\b[^>]*class="[^"]*js-datalayer-catalog-list-price[^"]*"[^>]*>)[^<]*(</span>)',
+        r"\1\2",
+        cleaned,
+    )
+    return re.sub(r"\d[\d\s.,]*\s*(?:&thinsp;|&nbsp;|\xa0)?(?:руб|₽)", "нет цены", cleaned)
+
+
+def _strip_globus(html: str) -> str:
+    def blank(node: Any) -> None:
+        if isinstance(node, dict):
+            for key, value in list(node.items()):
+                if key in {"price", "cost", "old_price", "price_per_unit", "price_value"} and isinstance(
+                    value, (int, float, str)
+                ):
+                    node[key] = 0
+                elif key == "price_representation" and isinstance(value, dict):
+                    node[key] = {}
+                else:
+                    blank(value)
+        elif isinstance(node, list):
+            for item in node:
+                blank(item)
+
+    def rewrite(match: re.Match[str]) -> str:
+        data = json.loads(match.group(1))
+        blank(data)
+        return f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(data, ensure_ascii=False)}</script>'
+
+    return re.sub(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', rewrite, html, flags=re.S)
+
+
+def _strip_magnit(payload: Any) -> Any:
+    for item in payload.get("items") or []:
+        if isinstance(item, dict):
+            item["price"] = 0
+            if isinstance(item.get("promotion"), dict):
+                item["promotion"]["oldPrice"] = None
+            if isinstance(item.get("weighted"), dict):
+                item["weighted"]["unitPrice"] = 0
+    return payload
+
+
+def _strip_lenta(payload: Any) -> Any:
+    for item in payload.get("items") or []:
+        if isinstance(item, dict) and isinstance(item.get("prices"), dict):
+            for key in ("cost", "costRegular", "price", "priceRegular"):
+                if key in item["prices"]:
+                    item["prices"][key] = 0
+    return payload
+
+
+def _strip_auchan(payload: Any) -> Any:
+    for group in payload.get("items") or []:
+        rows = group.get("products") if isinstance(group, dict) and isinstance(group.get("products"), list) else [group]
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            if isinstance(row.get("price"), dict):
+                row["price"]["value"] = 0
+            row["oldPrice"] = None
+    return payload
+
+
+def _strip_metro(payload: Any) -> Any:
+    products = (((payload.get("data") or {}).get("search") or {}).get("products") or {}).get("products") or []
+    for prod in products:
+        if not isinstance(prod, dict):
+            continue
+        for stock in prod.get("stocks") or []:
+            if isinstance(stock, dict):
+                for key in ("prices", "prices_per_unit"):
+                    if isinstance(stock.get(key), dict):
+                        stock[key]["price"] = 0
+                        stock[key]["old_price"] = None
+    return payload
+
+
+def _strip_pyaterochka(payload: Any) -> Any:
+    for prod in payload.get("products") or []:
+        if isinstance(prod, dict) and isinstance(prod.get("prices"), dict):
+            for key in list(prod["prices"]):
+                prod["prices"][key] = None
+    return payload
+
+
+def _strip_perekrestok(payload: Any) -> Any:
+    for item in (payload.get("content") or {}).get("items") or []:
+        if isinstance(item, dict) and isinstance(item.get("priceTag"), dict):
+            for key in ("price", "grossPrice", "pricePerQuantum", "grossPricePerQuantum"):
+                if key in item["priceTag"]:
+                    item["priceTag"][key] = 0
+    return payload
+
+
+def _strip_av(payload: Any) -> Any:
+    for item in payload.get("results") or []:
+        if isinstance(item, dict):
+            if isinstance(item.get("priceData"), dict):
+                item["priceData"]["price"] = 0
+                item["priceData"]["oldPrice"] = None
+                item["priceData"]["pricePerWeight"] = None
+            if isinstance(item.get("loyaltyPriceData"), dict):
+                item["loyaltyPriceData"] = None
+    return payload
+
+
+def _strip_dixy(payload: Any) -> Any:
+    groups = payload if isinstance(payload, list) else [payload]
+    for group in groups:
+        if not isinstance(group, dict):
+            continue
+        for card in group.get("cards") or []:
+            if isinstance(card, dict):
+                for key in ("priceSimple", "oldPriceSimple", "price", "priceAll"):
+                    if key in card:
+                        card[key] = ""
+    return payload
+
+
+def _strip_lavka(payload: Any) -> Any:
+    for item in payload.get("cacheProducts") or []:
+        if isinstance(item, dict):
+            for key in (
+                "currentPrice",
+                "oldPrice",
+                "currentPriceSigned",
+                "oldPriceSigned",
+                "currentPriceTemplate",
+                "oldPriceTemplate",
+            ):
+                if key in item:
+                    item[key] = None
+            if isinstance(item.get("discountPricing"), dict):
+                item["discountPricing"]["price"] = None
+                item["discountPricing"]["priceTemplate"] = None
+    return payload
+
+
+def _strip_yandex_eda(payload: Any) -> Any:
+    for block in payload.get("blocks") or []:
+        places = block.get("payload") if isinstance(block, dict) else None
+        if not isinstance(places, list):
+            continue
+        for place in places:
+            if not isinstance(place, dict):
+                continue
+            for item in place.get("items") or []:
+                if isinstance(item, dict):
+                    for key in ("price", "decimal_price", "promo_price", "decimal_promo_price"):
+                        if key in item:
+                            item[key] = None
+                    if isinstance(item.get("weight_data"), dict):
+                        for key in ("price_per_kg", "promo_price_per_kg"):
+                            if key in item["weight_data"]:
+                                item["weight_data"][key] = None
+    return payload
+
+
+def _priced_vkusvill(module: Any, html: str) -> int:
+    return sum(1 for item in module.parser.parse_search(html)["items"] if item.get("price_rub") is not None)
+
+
+def _priced_globus(module: Any, html: str) -> int:
+    items, *_ = module.parser.parse_search_html(html)
+    return sum(1 for item in items if item.price_rub is not None)
+
+
+def _priced_magnit(module: Any, payload: Any) -> int:
+    return sum(
+        1
+        for item in module.parser.parse_search(payload, store_code=module._settings.store_code)["items"]
+        if item.get("price_rub") is not None or item.get("card_price_rub") is not None
+    )
+
+
+def _priced_lenta(module: Any, payload: Any) -> int:
+    return sum(
+        1
+        for item in module.parser.parse_search(payload)["items"]
+        if item.get("price_rub") is not None or item.get("card_price_rub") is not None
+    )
+
+
+def _priced_auchan(module: Any, payload: Any) -> int:
+    return sum(
+        1
+        for item in module.parser.parse_search_payload(payload)["items"]
+        if item.price_rub is not None or item.card_price_rub is not None or item.price_per_100g_rub is not None
+    )
+
+
+def _priced_metro(module: Any, payload: Any) -> int:
+    return sum(1 for item in module.parser.parse_search_payload(payload)["items"] if item.price_rub is not None)
+
+
+def _priced_pyaterochka(module: Any, payload: Any) -> int:
+    return sum(
+        1
+        for item in module.parser.parse_search_products(payload)
+        if item.price_rub is not None or item.card_price_rub is not None
+    )
+
+
+def _priced_perekrestok(module: Any, payload: Any) -> int:
+    items, _ = module.parser.parse_search_feed(payload)
+    return sum(1 for item in items if item.price_rub is not None or item.card_price_rub is not None)
+
+
+def _priced_av(module: Any, payload: Any) -> int:
+    res, _ = module.parser.parse_search_payload(payload, query="молоко", page=1, sort="popular", tier="cdp")
+    return sum(1 for item in res.items if item.price_rub is not None or item.card_price_rub is not None)
+
+
+def _priced_dixy(module: Any, payload: Any) -> int:
+    res, _ = module.parser.parse_search_payload(payload, query="молоко", page=1, tier="cdp")
+    return sum(1 for item in res.items if item.price_rub is not None or item.card_price_rub is not None)
+
+
+def _priced_lavka(module: Any, payload: Any) -> int:
+    items, *_ = module.parser.parse_search_response(payload)
+    return sum(
+        1
+        for item in items
+        if item.price_rub is not None or item.plus_price_rub is not None or item.first_order_price_rub is not None
+    )
+
+
+def _priced_yandex_eda(module: Any, payload: Any) -> int:
+    items, *_ = module.parser.parse_fts_search_response(payload)
+    return sum(1 for item in items if item.price_rub is not None or item.plus_price_rub is not None)
+
+
+def _wrap_av_nuxt_html(search_block: dict[str, Any]) -> str:
+    raw_list: list[Any] = [
+        ["ShallowReactive", 1],
+        {"data": 2},
+        ["ShallowReactive", 3],
+        {"catalog-/search": 4},
+        search_block,
+    ]
+    return f'<!DOCTYPE html><html><body><script id="__NUXT_DATA__" type="application/json">{json.dumps(raw_list, ensure_ascii=False)}</script></body></html>'
+
+
+def _install_vkusvill(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> None:
+    card_html = fixture_path("vkusvill", "card_milk.html").read_text(encoding="utf-8")
+
+    async def fake_get(client: Any, url: str, *args: Any, **kwargs: Any) -> tuple[int, str]:
+        return (200, html) if "/search/" in url else (200, card_html)
+
+    monkeypatch.setattr(module, "get_text_with_retries", fake_get)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_globus(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> None:
+    card_html = fixture_path("globus", "card_viola_live.html").read_text(encoding="utf-8")
+
+    async def fake_raw(url: str, *, label: str = "globus") -> tuple[int, str]:
+        return (200, html) if "/search" in url else (200, card_html)
+
+    monkeypatch.setattr(module, "_fetch_raw", fake_raw)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_magnit(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_text = fixture_path("magnit", "card_coffee_regular.json").read_text(encoding="utf-8")
+
+    async def fake_send(client: Any, method: str, url: str, *, json_body: Any = None) -> tuple[int, str]:
+        return (200, json.dumps(payload, ensure_ascii=False)) if "/search" in url else (200, card_text)
+
+    monkeypatch.setattr(module, "_send_request", fake_send)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_lenta(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_text = fixture_path("lenta", "card_milk.json").read_text(encoding="utf-8")
+
+    async def fake_cdp(method: str, path: str, *, body: Any = None) -> tuple[int, str, str]:
+        if method == "POST":
+            return 200, json.dumps(payload, ensure_ascii=False), ""
+        return 200, card_text, ""
+
+    monkeypatch.setattr(module, "_cdp_api_call", fake_cdp)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_auchan(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_text = fixture_path("auchan", "card_milk_live.json").read_text(encoding="utf-8")
+
+    async def fake_raw(method: str, url: str, *, json_body: Any = None) -> tuple[int, str]:
+        return (200, json.dumps(payload, ensure_ascii=False)) if "/v1/search" in url else (200, card_text)
+
+    monkeypatch.setattr(module, "_request_raw", fake_raw)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_metro(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_text = fixture_path("metro", "card_milk_tiers_live.json").read_text(encoding="utf-8")
+
+    async def fake_raw(method: str, url: str, *, json_body: Any = None) -> tuple[int, str]:
+        query_str = (json_body or {}).get("query", "") if isinstance(json_body, dict) else ""
+        if "fieldFilters" in query_str or "Reviews" in query_str:
+            return 200, card_text
+        return 200, json.dumps(payload, ensure_ascii=False)
+
+    monkeypatch.setattr(module, "_request_raw", fake_raw)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_pyaterochka(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_data = _json_fixture("pyaterochka", "card_milk.json")
+
+    async def fake_render(url: str, extract_js: str, wait_ms: int, ctx: Any = None) -> dict[str, Any]:
+        is_search = "/search" in url
+        return {
+            "page_url": url,
+            "page_title": "Пятёрочка",
+            "next_page": "/search" if is_search else "/product/[pluWithSlug]",
+            "is_not_found": False,
+            "servicepipe_wall": False,
+            "parse_error": False,
+            "search_result": payload if is_search else None,
+            "product": None if is_search else card_data,
+        }
+
+    monkeypatch.setattr(module, "_cdp_render", fake_render)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_perekrestok(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_text = fixture_path("perekrestok", "card_milk.json").read_text(encoding="utf-8")
+
+    async def fake_fetch(method: str, url: str, body: Any, ctx: Any = None) -> tuple[int, str, str]:
+        if "/product/feed" in url:
+            return 200, json.dumps(payload, ensure_ascii=False), url
+        return 200, card_text, url
+
+    monkeypatch.setattr(module, "_cdp_fetch", fake_fetch)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_av(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_text = fixture_path("av", "card_banana_232715.json").read_text(encoding="utf-8")
+    search_html = _wrap_av_nuxt_html(payload)
+
+    async def fake_fetch(path: str, *, accept: str, ctx: Any = None) -> dict[str, Any]:
+        is_search = path.startswith("/search")
+        return {
+            "status": 200,
+            "retry_after": None,
+            "content_type": "text/html; charset=utf-8" if is_search else "application/json",
+            "final_url": f"https://av.ru{path}",
+            "text": search_html if is_search else card_text,
+            "body_cap_exceeded": False,
+        }
+
+    monkeypatch.setattr(module, "_cdp_fetch", fake_fetch)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_dixy(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_html = fixture_path("dixy", "card_milk.html").read_text(encoding="utf-8")
+    search_text = json.dumps(payload, ensure_ascii=False)
+
+    async def fake_fetch(
+        path: str, *, headers: dict[str, str], referrer: str | None = None, ctx: Any = None
+    ) -> dict[str, Any]:
+        is_search = "listing-json.php" in path
+        return {
+            "status": 200,
+            "retry_after": None,
+            "content_type": "application/json; charset=utf-8" if is_search else "text/html; charset=utf-8",
+            "final_url": f"https://dixy.ru{path}",
+            "text": search_text if is_search else card_html,
+            "body_cap_exceeded": False,
+        }
+
+    monkeypatch.setattr(module, "_cdp_fetch", fake_fetch)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_lavka(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_data = _json_fixture("lavka", "card_milk.json")
+
+    async def fake_post(url: str, label: str, body: dict[str, Any]) -> Any:
+        return payload if "search" in url else card_data
+
+    monkeypatch.setattr(module, "_post_json", fake_post)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_yandex_eda(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_data = _json_fixture("yandex_eda", "card_milk.json")
+
+    async def fake_post(url: str, label: str, body: dict[str, Any]) -> Any:
+        return payload
+
+    async def fake_card(place_slug: str, product_public_id: str, ctx: Any = None) -> dict[str, Any]:
+        return card_data
+
+    monkeypatch.setattr(module, "_post_json", fake_post)
+    monkeypatch.setattr(module, "_cdp_fetch_card", fake_card)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
 def _install_onlinetrade(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
     async def fake_render(url: str, extract_js: str, wait_ms: int, ctx: Any = None) -> Any:
         return payload
@@ -887,6 +1304,114 @@ ADAPTERS: tuple[Adapter, ...] = (
         strip=_strip_tiles,
         install=_install_onlinetrade,
         priced=_priced_tiles,
+    ),
+    Adapter(
+        source="vkusvill",
+        check="search",
+        fixture="search_milk.html",
+        load=lambda module: fixture_path("vkusvill", "search_milk.html").read_text(encoding="utf-8"),
+        strip=_strip_vkusvill,
+        install=_install_vkusvill,
+        priced=_priced_vkusvill,
+    ),
+    Adapter(
+        source="globus",
+        check="search",
+        fixture="search_milk_live.html",
+        load=lambda module: fixture_path("globus", "search_milk_live.html").read_text(encoding="utf-8"),
+        strip=_strip_globus,
+        install=_install_globus,
+        priced=_priced_globus,
+    ),
+    Adapter(
+        source="magnit",
+        check="search",
+        fixture="search_milk.json",
+        load=lambda module: _json_fixture("magnit", "search_milk.json"),
+        strip=_strip_magnit,
+        install=_install_magnit,
+        priced=_priced_magnit,
+    ),
+    Adapter(
+        source="lenta",
+        check="search",
+        fixture="search_milk.json",
+        load=lambda module: _json_fixture("lenta", "search_milk.json"),
+        strip=_strip_lenta,
+        install=_install_lenta,
+        priced=_priced_lenta,
+    ),
+    Adapter(
+        source="auchan",
+        check="search",
+        fixture="search_milk_live.json",
+        load=lambda module: _json_fixture("auchan", "search_milk_live.json"),
+        strip=_strip_auchan,
+        install=_install_auchan,
+        priced=_priced_auchan,
+    ),
+    Adapter(
+        source="metro",
+        check="search",
+        fixture="search_milk_live.json",
+        load=lambda module: _json_fixture("metro", "search_milk_live.json"),
+        strip=_strip_metro,
+        install=_install_metro,
+        priced=_priced_metro,
+    ),
+    Adapter(
+        source="pyaterochka",
+        check="search",
+        fixture="search_milk.json",
+        load=lambda module: _json_fixture("pyaterochka", "search_milk.json"),
+        strip=_strip_pyaterochka,
+        install=_install_pyaterochka,
+        priced=_priced_pyaterochka,
+    ),
+    Adapter(
+        source="perekrestok",
+        check="search",
+        fixture="search_coffee.json",
+        load=lambda module: _json_fixture("perekrestok", "search_coffee.json"),
+        strip=_strip_perekrestok,
+        install=_install_perekrestok,
+        priced=_priced_perekrestok,
+    ),
+    Adapter(
+        source="av",
+        check="search",
+        fixture="search_milk.json",
+        load=lambda module: _json_fixture("av", "search_milk.json"),
+        strip=_strip_av,
+        install=_install_av,
+        priced=_priced_av,
+    ),
+    Adapter(
+        source="dixy",
+        check="search",
+        fixture="search_milk.json",
+        load=lambda module: _json_fixture("dixy", "search_milk.json"),
+        strip=_strip_dixy,
+        install=_install_dixy,
+        priced=_priced_dixy,
+    ),
+    Adapter(
+        source="lavka",
+        check="search",
+        fixture="search_milk.json",
+        load=lambda module: _json_fixture("lavka", "search_milk.json"),
+        strip=_strip_lavka,
+        install=_install_lavka,
+        priced=_priced_lavka,
+    ),
+    Adapter(
+        source="yandex_eda",
+        check="search",
+        fixture="search_milk.json",
+        load=lambda module: _json_fixture("yandex_eda", "search_milk.json"),
+        strip=_strip_yandex_eda,
+        install=_install_yandex_eda,
+        priced=_priced_yandex_eda,
     ),
 )
 

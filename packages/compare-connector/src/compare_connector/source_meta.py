@@ -37,6 +37,18 @@ CARD_ARG_NAMES: dict[str, str] = {
     "kns": "slug_or_url",
     "nix": "good_id_or_url",
     "onlinetrade": "product_id_or_url",
+    "vkusvill": "slug_or_url",
+    "globus": "product_id_or_url",
+    "magnit": "product_id_or_url",
+    "lenta": "product_id_or_url",
+    "auchan": "slug_or_url",
+    "metro": "item_id_or_url",
+    "pyaterochka": "product_id_or_url",
+    "perekrestok": "product_id_or_url",
+    "av": "product_id_or_url",
+    "dixy": "product_slug_or_url",
+    "lavka": "product_id_or_url",
+    "yandex_eda": "product_id_or_url",
 }
 
 STATIC_SOURCE_NOTES: dict[str, str] = {
@@ -62,6 +74,18 @@ STATIC_SOURCE_NOTES: dict[str, str] = {
     "kns": "anonymous HTTP — Moscow PC hardware discounter (everyday price ranks; club price stays conditional)",
     "nix": "anonymous HTTP — Moscow PC hardware supermarket (everyday Moscow retail price ranks; superprice stays conditional)",
     "onlinetrade": "needs your Chrome — ServicePipe (cp1251 search; ON-club prices kept conditional)",
+    "vkusvill": "anonymous HTTP — Russian fresh grocery catalog (everyday single-unit price ranks; multi-buy and green/loyalty prices kept separate)",
+    "globus": "anonymous HTTPS — Globus hypermarket groceries (everyday price ranks; Мой Глобус card and bulk prices kept separate)",
+    "magnit": "anonymous HTTP webgate v2 — Russian grocery retail (everyday price ranks; 'По карте' loyalty prices kept conditional)",
+    "lenta": "needs your Chrome — Qrator PoW (auto-clears, no login; everyday priceRegular ranks, 'Карта №1' kept conditional)",
+    "auchan": "anonymous HTTP — Russian grocery hypermarket (/v1/ JSON API; 'Карта АШАН' and per-100g deli quotes kept separate)",
+    "metro": "anonymous HTTP — Metro Cash & Carry Russia (Supergraph GraphQL; single-unit online price ranks, wholesale tiers kept separate)",
+    "pyaterochka": "needs your Chrome — ServicePipe (Pyaterochka 5ka.ru grocery; everyday price ranks, Х5 Клуб/multi-buy kept conditional)",
+    "perekrestok": "needs your Chrome — ServicePipe (Perekrestok grocery; everyday price ranks, Х5 Клуб/multi-buy kept conditional)",
+    "av": "needs your Chrome — ServicePipe (Azbuka Vkusa grocery; Vkusomania loyalty prices kept separate)",
+    "dixy": "needs your Chrome — Qrator (Dixy grocery; Klub Druzey Dixy card prices kept separate)",
+    "lavka": "anonymous HTTP — Yandex Lavka express grocery delivery (everyday price ranks; first-order and Plus/Pay prices kept separate)",
+    "yandex_eda": "anonymous HTTP retail multi-store search + warm Chrome CDP cards (business='shop' only; Plus/Pay prices kept separate)",
 }
 
 

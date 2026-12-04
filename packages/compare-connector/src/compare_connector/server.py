@@ -314,6 +314,18 @@ SEARCHABLE = (
     "kns",
     "nix",
     "onlinetrade",
+    "vkusvill",
+    "globus",
+    "magnit",
+    "lenta",
+    "auchan",
+    "metro",
+    "pyaterochka",
+    "perekrestok",
+    "av",
+    "dixy",
+    "lavka",
+    "yandex_eda",
 )
 # END_BLOCK_SOURCE_SELECTION
 

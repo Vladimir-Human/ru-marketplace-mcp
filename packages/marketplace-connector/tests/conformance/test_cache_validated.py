@@ -330,6 +330,114 @@ CASES = (
         ("title",),
         "Процессор INTEL Core i5-14600KF LGA1700 OEM",
     ),
+    Case(
+        "vkusvill",
+        "vkusvill_card",
+        "get_text_with_retries",
+        {"slug_or_url": "moloko-3-49759"},
+        "parser_drift",
+        ("title",),
+        "Молоко 3,2% с крышкой,1 л",
+    ),
+    Case(
+        "globus",
+        "globus_card",
+        "_fetch_raw",
+        {"product_id_or_url": "https://www.globus.ru/products/moloko-viola-uht-32-973ml-713696_ST"},
+        "parser_drift",
+        ("title",),
+        "Молоко Viola UHT 3,2%, 973мл",
+    ),
+    Case(
+        "magnit",
+        "magnit_card",
+        "_send_request",
+        {"product_id_or_url": "8000008410"},
+        "parser_drift",
+        ("title",),
+        "Молотый кофе натуральный жареный Голд Арабика Monarch 200г",
+    ),
+    Case(
+        "lenta",
+        "lenta_card",
+        "_cdp_api_call",
+        {"product_id_or_url": "359472"},
+        "parser_drift",
+        ("title",),
+        "Молоко пастеризованное ПРАВИЛЬНОЕ МОЛОКО 3,2–4%, без змж, 2000мл",
+    ),
+    Case(
+        "auchan",
+        "auchan_card",
+        "_request_raw",
+        {"slug_or_url": "moloko-m-ultrapasterizovannoe-3-2-950-g"},
+        "parser_drift",
+        ("title",),
+        "Молоко ультрапастеризованное питьевое «М» нормализованное стерилизованное 3,2% БЗМЖ, 950 г",
+    ),
+    Case(
+        "metro",
+        "metro_card",
+        "_request_raw",
+        {"item_id_or_url": "3-2-prof-line-ekoniva-bzmzh-1l"},
+        "parser_drift",
+        ("title",),
+        "Молоко Эконива Профессиональная линия ультрапастеризованное 3.2%, 1л",
+    ),
+    Case(
+        "pyaterochka",
+        "pyaterochka_card",
+        "_cdp_render",
+        {"product_id_or_url": "4333821"},
+        "parser_drift",
+        ("title",),
+        "Молоко Лебедяньмолоко 3.2% БЗМЖ",
+    ),
+    Case(
+        "perekrestok",
+        "perekrestok_card",
+        "_cdp_fetch",
+        {"product_id_or_url": "2059346"},
+        "parser_drift",
+        ("title",),
+        "Молоко Домик в деревне стерилизованное 3.2% , 950г",
+    ),
+    Case(
+        "av",
+        "av_card",
+        "_cdp_fetch",
+        {"product_id_or_url": "232715"},
+        "parser_drift",
+        ("title",),
+        "Бананы, «Просто Азбука»",
+    ),
+    Case(
+        "dixy",
+        "dixy_card",
+        "_cdp_fetch",
+        {"product_slug_or_url": "moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819"},
+        "parser_drift",
+        ("title",),
+        "Молоко Домик в деревне 3,2% 950мл ультрапастеризованное",
+    ),
+    Case(
+        "lavka",
+        "lavka_card",
+        "_post_json",
+        {"product_id_or_url": "c6d535a8d64041f6879dc3c82b4642a8000100010001"},
+        "parser_drift",
+        ("title",),
+        "Молоко 2,5% «Простоквашино» пастеризованное",
+    ),
+    Case(
+        "yandex_eda",
+        "yandex_eda_card",
+        "_cdp_fetch_card",
+        {"product_id_or_url": "perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba"},
+        "parser_drift",
+        ("title",),
+        "Молоко пастеризованное Простоквашино 2.5% 930 мл",
+    ),
 )
 
 # No caching connector is exempt: credentials, Chrome and multi-tier reads can
@@ -470,6 +578,54 @@ def responses(case: Case) -> tuple[Any, Any]:
                 "canonical_url": "https://www.onlinetrade.ru/catalogue/protsessory-c342/intel/protsessor_intel_core_i5_14600kf_lga1700_oem_cm8071504821014-3954067.html",
             },
         )
+    if case.source == "vkusvill":
+        return (200, "<html><body>broken</body></html>"), (200, fixture("vkusvill", "card_milk.html"))
+    if case.source == "globus":
+        return (200, "<html><body>broken</body></html>"), (200, fixture("globus", "card_viola_live.html"))
+    if case.source == "magnit":
+        return (200, "{}"), (200, fixture("magnit", "card_coffee_regular.json"))
+    if case.source == "lenta":
+        return (200, "{}", ""), (200, fixture("lenta", "card_milk.json"), "")
+    if case.source == "auchan":
+        return (200, "{}"), (200, fixture("auchan", "card_milk_live.json"))
+    if case.source == "metro":
+        return (200, '{"errors":[{"message":"boom"}]}'), (200, fixture("metro", "card_milk_tiers_live.json"))
+    if case.source == "pyaterochka":
+        base = {
+            "page_url": "https://5ka.ru/product/moloko--4333821/",
+            "page_title": "Пятёрочка",
+            "next_page": "/product/[pluWithSlug]",
+            "is_not_found": False,
+            "servicepipe_wall": False,
+            "parse_error": False,
+            "search_result": None,
+        }
+        return {**base, "product": None}, {**base, "product": json.loads(fixture("pyaterochka", "card_milk.json"))}
+    if case.source == "perekrestok":
+        url = "https://www.perekrestok.ru/api/customer/1.4.1.0/catalog/product/plu2059346"
+        return (200, "{}", url), (200, fixture("perekrestok", "card_milk.json"), url)
+    if case.source == "av":
+        env = {
+            "status": 200,
+            "retry_after": None,
+            "content_type": "application/json",
+            "final_url": "https://av.ru/occ/api/products/232715",
+            "body_cap_exceeded": False,
+        }
+        return {**env, "text": "{}"}, {**env, "text": fixture("av", "card_banana_232715.json")}
+    if case.source == "dixy":
+        env = {
+            "status": 200,
+            "retry_after": None,
+            "content_type": "text/html; charset=utf-8",
+            "final_url": "https://dixy.ru/product/moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819/",
+            "body_cap_exceeded": False,
+        }
+        return {**env, "text": "<html><body>broken</body></html>"}, {**env, "text": fixture("dixy", "card_milk.html")}
+    if case.source == "lavka":
+        return {}, json.loads(fixture("lavka", "card_milk.json"))
+    if case.source == "yandex_eda":
+        return {}, json.loads(fixture("yandex_eda", "card_milk.json"))
     raise AssertionError(case.source)
 
 

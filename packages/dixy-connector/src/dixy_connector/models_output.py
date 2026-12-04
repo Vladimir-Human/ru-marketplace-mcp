@@ -44,7 +44,7 @@ class DixySearchItemOut(BaseModel):
     )
     discount_percent: int | None = Field(
         default=None,
-        description="Computed everyday percentage discount when old_price_rub > price_rub; None on OOS/KDD.",
+        description=f"Computed everyday percentage discount when old_price_rub > price_rub; None on OOS/KDD ({MARKETPLACE_PRICE_WORDING}).",
     )
     card_price_rub: float | None = Field(
         default=None,
@@ -121,7 +121,7 @@ class DixyCardResponse(BaseModel):
     )
     discount_percent: int | None = Field(
         default=None,
-        description="Computed everyday percentage discount when old_price_rub > price_rub; None on OOS/KDD.",
+        description=f"Computed everyday percentage discount when old_price_rub > price_rub; None on OOS/KDD ({MARKETPLACE_PRICE_WORDING}).",
     )
     card_price_rub: float | None = Field(
         default=None,

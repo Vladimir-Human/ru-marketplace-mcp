@@ -44,7 +44,7 @@ class LavkaSearchItemOut(BaseModel):
     )
     discount_percent: int | None = Field(
         default=None,
-        description="Unconditional discount percentage when old_price_rub exceeds everyday price_rub; None when OOS or conditional.",
+        description=f"Unconditional discount percentage when old_price_rub exceeds everyday price_rub; None when OOS or conditional ({MARKETPLACE_PRICE_WORDING}).",
     )
     first_order_price_rub: float | None = Field(
         default=None,
@@ -120,7 +120,7 @@ class LavkaCardResponse(BaseModel):
     )
     discount_percent: int | None = Field(
         default=None,
-        description="Unconditional discount percentage when old_price_rub exceeds everyday price_rub.",
+        description=f"Unconditional discount percentage when old_price_rub exceeds everyday price_rub ({MARKETPLACE_PRICE_WORDING}).",
     )
     first_order_price_rub: float | None = Field(
         default=None,

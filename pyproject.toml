@@ -65,6 +65,18 @@ dependencies = [
     "kns-connector",
     "nix-connector",
     "onlinetrade-connector",
+    "vkusvill-connector",
+    "globus-connector",
+    "magnit-connector",
+    "lenta-connector",
+    "auchan-connector",
+    "metro-connector",
+    "pyaterochka-connector",
+    "perekrestok-connector",
+    "av-connector",
+    "dixy-connector",
+    "lavka-connector",
+    "yandex-eda-connector",
     "marketplace-connector",
 ]
 
@@ -102,6 +114,18 @@ youla-connector = { workspace = true }
 kns-connector = { workspace = true }
 nix-connector = { workspace = true }
 onlinetrade-connector = { workspace = true }
+vkusvill-connector = { workspace = true }
+globus-connector = { workspace = true }
+magnit-connector = { workspace = true }
+lenta-connector = { workspace = true }
+auchan-connector = { workspace = true }
+metro-connector = { workspace = true }
+pyaterochka-connector = { workspace = true }
+perekrestok-connector = { workspace = true }
+av-connector = { workspace = true }
+dixy-connector = { workspace = true }
+lavka-connector = { workspace = true }
+yandex-eda-connector = { workspace = true }
 marketplace-connector = { workspace = true }
 
 [dependency-groups]
@@ -191,6 +215,18 @@ testpaths = [
     "packages/kns-connector/tests",
     "packages/nix-connector/tests",
     "packages/onlinetrade-connector/tests",
+    "packages/vkusvill-connector/tests",
+    "packages/globus-connector/tests",
+    "packages/magnit-connector/tests",
+    "packages/lenta-connector/tests",
+    "packages/auchan-connector/tests",
+    "packages/metro-connector/tests",
+    "packages/pyaterochka-connector/tests",
+    "packages/perekrestok-connector/tests",
+    "packages/av-connector/tests",
+    "packages/dixy-connector/tests",
+    "packages/lavka-connector/tests",
+    "packages/yandex-eda-connector/tests",
     "packages/marketplace-connector/tests",
 ]
 asyncio_mode = "auto"
@@ -234,6 +270,18 @@ source = [
     "packages/kns-connector/src/kns_connector",
     "packages/nix-connector/src/nix_connector",
     "packages/onlinetrade-connector/src/onlinetrade_connector",
+    "packages/vkusvill-connector/src/vkusvill_connector",
+    "packages/globus-connector/src/globus_connector",
+    "packages/magnit-connector/src/magnit_connector",
+    "packages/lenta-connector/src/lenta_connector",
+    "packages/auchan-connector/src/auchan_connector",
+    "packages/metro-connector/src/metro_connector",
+    "packages/pyaterochka-connector/src/pyaterochka_connector",
+    "packages/perekrestok-connector/src/perekrestok_connector",
+    "packages/av-connector/src/av_connector",
+    "packages/dixy-connector/src/dixy_connector",
+    "packages/lavka-connector/src/lavka_connector",
+    "packages/yandex-eda-connector/src/yandex_eda_connector",
     "packages/marketplace-connector/src/marketplace_connector",
 ]
 omit = [

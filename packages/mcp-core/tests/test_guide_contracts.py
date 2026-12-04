@@ -37,6 +37,10 @@ PACKAGES = Path(__file__).resolve().parents[2]
 CALLS = {
     "aliexpress_card": {"item_id_or_url": "1005010003103368"},
     "aliexpress_search": {"query": "laptop"},
+    "auchan_card": {"slug_or_url": "moloko-m-ultrapasterizovannoe-3-2-950-g"},
+    "auchan_search": {"query": "молоко"},
+    "av_card": {"product_id_or_url": "232715"},
+    "av_search": {"query": "молоко"},
     "avito_card": {"item_id_or_url": "4612345678"},
     "avito_search": {"query": "laptop"},
     "avito_seller": {"seller_id_or_url": "seller123"},
@@ -74,18 +78,30 @@ CALLS = {
     "detmir_card": {"product_id": 1234},
     "detmir_categories": {},
     "detmir_category": {"alias": "toys"},
+    "dixy_card": {"product_slug_or_url": "moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819"},
+    "dixy_search": {"query": "молоко"},
     "dns_card": {"product_url": "b7a1667f9b19ed20"},
     "dns_search": {"query": "laptop"},
     "eldorado_card": {"product_url": "400451018"},
     "eldorado_search": {"query": "dyson v15"},
+    "globus_card": {"product_id_or_url": "https://www.globus.ru/products/moloko-viola-uht-32-973ml-713696_ST"},
+    "globus_search": {"query": "молоко"},
     "kns_card": {"slug_or_url": "processor-intel-core-i5-14600kf-oem"},
     "kns_search": {"query": "i5-14600K"},
     "lamoda_card": {"sku_or_url": "MP002XM1RMM3"},
     "lamoda_search": {"query": "laptop"},
+    "lavka_card": {"product_id_or_url": "c6d535a8d64041f6879dc3c82b4642a8000100010001"},
+    "lavka_search": {"query": "молоко"},
+    "lenta_card": {"product_id_or_url": "359472"},
+    "lenta_search": {"query": "молоко"},
+    "magnit_card": {"product_id_or_url": "8000008410"},
+    "magnit_search": {"query": "молоко"},
     "marketplace_health": {},
     "marketplace_sources": {},
     "megamarket_card": {"item_id_or_url": "1234567"},
     "megamarket_search": {"query": "laptop"},
+    "metro_card": {"item_id_or_url": "3-2-prof-line-ekoniva-bzmzh-1l"},
+    "metro_search": {"query": "молоко"},
     "mvideo_card": {"product_url": "400839571"},
     "mvideo_search": {"query": "dyson v15"},
     "nix_card": {"good_id_or_url": "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K_756942.html"},
@@ -95,12 +111,18 @@ CALLS = {
     "ozon_card": {"sku_or_path": "1234"},
     "ozon_reviews": {"sku_or_path": "1234", "limit": 2},
     "ozon_search": {"query": "laptop"},
+    "perekrestok_card": {"product_id_or_url": "2059346"},
+    "perekrestok_search": {"query": "кофе"},
     "priceru_card": {"item_id_or_url": "131846"},
     "priceru_search": {"query": "dyson v15"},
+    "pyaterochka_card": {"product_id_or_url": "4333821"},
+    "pyaterochka_search": {"query": "молоко"},
     "regard_card": {"product_id_or_url": "702624"},
     "regard_search": {"query": "ryzen"},
     "taobao_card": {"item_id_or_url": "123456789012"},
     "taobao_search": {"query": "laptop"},
+    "vkusvill_card": {"slug_or_url": "moloko-3-49759"},
+    "vkusvill_search": {"query": "молоко"},
     "wb_card": {"nm_ids": [1234]},
     "wb_categories": {},
     "wb_category_products": {"shard": "electronic", "query": "cat=1"},
@@ -110,6 +132,8 @@ CALLS = {
     "wb_search": {"query": "laptop"},
     "wb_seller": {"supplier_id": 1234},
     "yandex_card": {"product_id": "4315891968"},
+    "yandex_eda_card": {"product_id_or_url": "perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba"},
+    "yandex_eda_search": {"query": "молоко"},
     "yandex_search": {"query": "laptop"},
     "youla_card": {"item_id_or_url": "69ee08d398da3b020102cd9d"},
     "youla_search": {"query": "laptop"},
@@ -145,12 +169,14 @@ def _stub(monkeypatch, module, name, payload):
 def _module(tool_name):
     if tool_name == "decision_inspect":
         return importlib.import_module("compare_connector.decision_server")
+    if tool_name.startswith("yandex_eda_"):
+        return importlib.import_module("yandex_eda_connector.server")
     return importlib.import_module(f"{tool_name.split('_', 1)[0]}_connector.server")
 
 
 def _prepare(monkeypatch, tool_name, mode="normal"):
     module = _module(tool_name)
-    prefix = tool_name.split("_", 1)[0]
+    prefix = "yandex_eda" if tool_name.startswith("yandex_eda_") else tool_name.split("_", 1)[0]
     if hasattr(module, "_cache"):
         monkeypatch.setattr(module, "_cache", TTLCache(ttl_s=60))
     if hasattr(module, "_polite_wait"):
@@ -500,6 +526,121 @@ def _prepare(monkeypatch, tool_name, mode="normal"):
         }
         payload = item if tool_name.endswith("card") else {"page_title": "Поиск", "items": [item]}
         _stub(monkeypatch, module, "_cdp_render", payload)
+    elif prefix == "vkusvill":
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+        filename = "card_milk.html" if tool_name.endswith("card") else "search_milk.html"
+        _stub(monkeypatch, module, "get_text_with_retries", (200, _fixture("vkusvill", filename)))
+    elif prefix == "globus":
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+        filename = "card_viola_live.html" if tool_name.endswith("card") else "search_milk_live.html"
+        _stub(monkeypatch, module, "_fetch_raw", (200, _fixture("globus", filename)))
+    elif prefix == "magnit":
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+        filename = "card_coffee_regular.json" if tool_name.endswith("card") else "search_milk.json"
+        _stub(monkeypatch, module, "_send_request", (200, _fixture("magnit", filename)))
+    elif prefix == "lenta":
+        monkeypatch.setattr(module, "_min_gap", 0.0)
+        filename = "card_milk.json" if tool_name.endswith("card") else "search_milk.json"
+        _stub(monkeypatch, module, "_cdp_api_call", (200, _fixture("lenta", filename), ""))
+    elif prefix == "auchan":
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+        filename = "card_milk_live.json" if tool_name.endswith("card") else "search_milk_live.json"
+        _stub(monkeypatch, module, "_request_raw", (200, _fixture("auchan", filename)))
+    elif prefix == "metro":
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+        filename = "card_milk_tiers_live.json" if tool_name.endswith("card") else "search_milk_live.json"
+        _stub(monkeypatch, module, "_request_raw", (200, _fixture("metro", filename)))
+    elif prefix == "pyaterochka":
+        monkeypatch.setattr(module, "_min_gap", 0.0)
+        is_card = tool_name.endswith("card")
+        data = json.loads(_fixture("pyaterochka", "card_milk.json" if is_card else "search_milk.json"))
+        _stub(
+            monkeypatch,
+            module,
+            "_cdp_render",
+            {
+                "page_url": "https://5ka.ru/product/moloko--4333821/"
+                if is_card
+                else "https://5ka.ru/search/?text=test",
+                "page_title": "Пятёрочка",
+                "next_page": "/product/[pluWithSlug]" if is_card else "/search",
+                "is_not_found": False,
+                "servicepipe_wall": False,
+                "parse_error": False,
+                "search_result": None if is_card else data,
+                "product": data if is_card else None,
+            },
+        )
+    elif prefix == "perekrestok":
+        monkeypatch.setattr(module, "_min_gap", 0.0)
+        is_card = tool_name.endswith("card")
+        url = (
+            "https://www.perekrestok.ru/api/customer/1.4.1.0/catalog/product/plu2059346"
+            if is_card
+            else "https://www.perekrestok.ru/api/customer/1.4.1.0/catalog/product/feed"
+        )
+        _stub(
+            monkeypatch,
+            module,
+            "_cdp_fetch",
+            (200, _fixture("perekrestok", "card_milk.json" if is_card else "search_coffee.json"), url),
+        )
+    elif prefix == "av":
+        monkeypatch.setattr(module, "_min_gap", 0.0)
+        if tool_name.endswith("card"):
+            text = _fixture("av", "card_banana_232715.json")
+            ct, url = "application/json", "https://av.ru/occ/api/products/232715"
+        else:
+            raw_list = [
+                ["ShallowReactive", 1],
+                {"data": 2},
+                ["ShallowReactive", 3],
+                {"catalog-/search": 4},
+                json.loads(_fixture("av", "search_milk.json")),
+            ]
+            text = f'<!DOCTYPE html><html><body><script id="__NUXT_DATA__" type="application/json">{json.dumps(raw_list, ensure_ascii=False)}</script></body></html>'
+            ct, url = "text/html; charset=utf-8", "https://av.ru/search?freeText=milk"
+        _stub(
+            monkeypatch,
+            module,
+            "_cdp_fetch",
+            {
+                "status": 200,
+                "retry_after": None,
+                "content_type": ct,
+                "final_url": url,
+                "text": text,
+                "body_cap_exceeded": False,
+            },
+        )
+    elif prefix == "dixy":
+        monkeypatch.setattr(module, "_min_gap", 0.0)
+        is_card = tool_name.endswith("card")
+        _stub(
+            monkeypatch,
+            module,
+            "_cdp_fetch",
+            {
+                "status": 200,
+                "retry_after": None,
+                "content_type": "text/html; charset=utf-8" if is_card else "application/json; charset=utf-8",
+                "final_url": "https://dixy.ru/product/moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819/"
+                if is_card
+                else "https://dixy.ru/ajax/listing-json.php",
+                "text": _fixture("dixy", "card_milk.html" if is_card else "search_milk.json"),
+                "body_cap_exceeded": False,
+            },
+        )
+    elif prefix == "lavka":
+        monkeypatch.setattr(module, "_min_gap", 0.0)
+        filename = "card_milk.json" if tool_name.endswith("card") else "search_milk.json"
+        _stub(monkeypatch, module, "_post_json", json.loads(_fixture("lavka", filename)))
+    elif prefix == "yandex_eda":
+        monkeypatch.setattr(module, "_min_gap", 0.0)
+        if tool_name.endswith("card"):
+            _stub(monkeypatch, module, "_cdp_fetch_card", json.loads(_fixture("yandex-eda", "card_milk.json")))
+        else:
+            _stub(monkeypatch, module, "_post_json", json.loads(_fixture("yandex-eda", "search_milk.json")))
     elif prefix == "marketplace":
         monkeypatch.setattr(
             chrome_cdp,

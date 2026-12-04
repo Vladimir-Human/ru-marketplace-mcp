@@ -194,6 +194,18 @@ def _mount_all() -> None:
         ("kns", "kns_connector.server"),
         ("nix", "nix_connector.server"),
         ("onlinetrade", "onlinetrade_connector.server"),
+        ("vkusvill", "vkusvill_connector.server"),
+        ("globus", "globus_connector.server"),
+        ("magnit", "magnit_connector.server"),
+        ("lenta", "lenta_connector.server"),
+        ("auchan", "auchan_connector.server"),
+        ("metro", "metro_connector.server"),
+        ("pyaterochka", "pyaterochka_connector.server"),
+        ("perekrestok", "perekrestok_connector.server"),
+        ("av", "av_connector.server"),
+        ("dixy", "dixy_connector.server"),
+        ("lavka", "lavka_connector.server"),
+        ("yandex_eda", "yandex_eda_connector.server"),
         ("compare", "compare_connector.server"),
     )
     chosen = selected()

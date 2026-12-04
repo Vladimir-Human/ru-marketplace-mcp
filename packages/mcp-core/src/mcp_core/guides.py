@@ -811,6 +811,8 @@ walls; TransportDownError on network or 5xx failures; ParserDriftError when
 }
 
 from mcp_core.guides_extra import GUIDES_EXTRA  # noqa: E402
+from mcp_core.guides_grocery import GUIDES_GROCERY  # noqa: E402
 
 GUIDES.update(GUIDES_EXTRA)
+GUIDES.update(GUIDES_GROCERY)
 # END_BLOCK_GUIDES

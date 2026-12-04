@@ -111,6 +111,18 @@ LISTING_FIXTURES = {
     "kns": ("search_i5_14600k.html",),
     "nix": ("search_i5_14600k.json", "search_b850.json"),
     "onlinetrade": ("search_grid.html",),
+    "vkusvill": ("search_milk.html",),
+    "globus": ("search_milk_live.html",),
+    "magnit": ("search_milk.json",),
+    "lenta": ("search_milk.json",),
+    "auchan": ("search_milk_live.json",),
+    "metro": ("search_milk_live.json",),
+    "pyaterochka": ("search_milk.json",),
+    "perekrestok": ("search_coffee.json",),
+    "av": ("search_milk.json",),
+    "dixy": ("search_milk.json",),
+    "lavka": ("search_milk.json",),
+    "yandex_eda": ("search_milk.json",),
 }
 
 
@@ -201,6 +213,54 @@ CARD_SAMPLES = (
         "card",
     ),
     Sample("onlinetrade", "onlinetrade_card", "card.html", {"product_id_or_url": "3954067"}, "card"),
+    Sample("vkusvill", "vkusvill_card", "card_milk.html", {"slug_or_url": "moloko-3-49759"}, "card"),
+    Sample(
+        "globus",
+        "globus_card",
+        "card_viola_live.html",
+        {"product_id_or_url": "https://www.globus.ru/products/moloko-viola-uht-32-973ml-713696_ST"},
+        "card",
+    ),
+    Sample("magnit", "magnit_card", "card_coffee_regular.json", {"product_id_or_url": "8000008410"}, "card"),
+    Sample("lenta", "lenta_card", "card_milk.json", {"product_id_or_url": "359472"}, "card"),
+    Sample(
+        "auchan",
+        "auchan_card",
+        "card_milk_live.json",
+        {"slug_or_url": "moloko-m-ultrapasterizovannoe-3-2-950-g"},
+        "card",
+    ),
+    Sample(
+        "metro",
+        "metro_card",
+        "card_milk_tiers_live.json",
+        {"item_id_or_url": "3-2-prof-line-ekoniva-bzmzh-1l"},
+        "card",
+    ),
+    Sample("pyaterochka", "pyaterochka_card", "card_milk.json", {"product_id_or_url": "4333821"}, "card"),
+    Sample("perekrestok", "perekrestok_card", "card_milk.json", {"product_id_or_url": "2059346"}, "card"),
+    Sample("av", "av_card", "card_banana_232715.json", {"product_id_or_url": "232715"}, "card"),
+    Sample(
+        "dixy",
+        "dixy_card",
+        "card_milk.html",
+        {"product_slug_or_url": "moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819"},
+        "card",
+    ),
+    Sample(
+        "lavka",
+        "lavka_card",
+        "card_milk.json",
+        {"product_id_or_url": "c6d535a8d64041f6879dc3c82b4642a8000100010001"},
+        "card",
+    ),
+    Sample(
+        "yandex_eda",
+        "yandex_eda_card",
+        "card_milk.json",
+        {"product_id_or_url": "perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba"},
+        "card",
+    ),
     *(Sample("cian", "cian_card", f"card_{deal}_live.json", {}, "card") for deal in ("sale", "rent", "daily")),
     *(
         Sample("avito", "avito_card", f"{stem}_{item_id}.html", {"item_id_or_url": str(item_id), "photos": 0}, "card")
@@ -427,10 +487,10 @@ BUDGETS: dict[str, Budget] = {
         "Captured OnlineTrade card HTML; no all-card length bound.",
     ),
     "compare_prices": Budget(
-        39469,
-        "wildberries/search_v9_live.json + ozon/search_composer_live.json + yandex_market/search_washer.html + avito/js_items_live.json + taobao/search_grid_iphone15_live.html + megamarket/search_live.json + lamoda/search_grid_live.html + dns/search_grid.html + citilink/search_grid.html + aliexpress/search_grid.html + regard/search_discount_live.json + compday/search_9700x.html + bit28/search_9700x.html + mvideo/prices.json + eldorado/search_data.json + priceru/search_dyson_live.json + youla/search_laptop_live.json + kns/search_i5_14600k.html + nix/search_b850.json + onlinetrade/search_grid.html",
+        39587,
+        "wildberries/search_v9_live.json + ozon/search_composer_live.json + yandex_market/search_washer.html + avito/js_items_live.json + taobao/search_grid_iphone15_live.html + megamarket/search_live.json + lamoda/search_grid_live.html + dns/search_grid.html + citilink/search_grid.html + aliexpress/search_grid.html + regard/search_discount_live.json + compday/search_9700x.html + bit28/search_9700x.html + mvideo/prices.json + eldorado/search_data.json + priceru/search_dyson_live.json + youla/search_laptop_live.json + kns/search_i5_14600k.html + nix/search_b850.json + onlinetrade/search_grid.html + vkusvill/search_milk.html + globus/search_milk_live.html + magnit/search_milk.json + lenta/search_milk.json + auchan/search_milk_live.json + metro/search_milk_live.json + pyaterochka/search_milk.json + perekrestok/search_coffee.json + av/search_milk.json + dixy/search_milk.json + lavka/search_milk.json + yandex_eda/search_milk.json",
         "per_source_limit=20, but short native fixtures cannot supply 20 offers each; only the largest-native-fixture combination is measured "
-        "(20 searchable sources, capped at 40,000 by _fit_answer; compare-connector tests/test_answer_size.py).",
+        "(32 searchable sources, capped at 40,000 by _fit_answer; compare-connector tests/test_answer_size.py).",
     ),
     "compare_basket": Budget(
         None,
@@ -479,6 +539,126 @@ BUDGETS: dict[str, Budget] = {
     ),
     "compare_sources": Budget(None, "", "Local inventory, not a fixture-backed listing/card response."),
     "compare_browser_snapshot": Budget(None, "", "Browser/image tool, excluded: no browser or screenshot permitted."),
+    "vkusvill_search": Budget(
+        2225,
+        "search_milk.html",
+        "Trimmed captured listing (3 rows); page=20 replays a first-page capture.",
+    ),
+    "vkusvill_card": Budget(
+        1383,
+        "card_milk.html",
+        "Captured single VkusVill product card fixture.",
+    ),
+    "globus_search": Budget(
+        2751,
+        "search_milk_live.html",
+        "Trimmed captured __NEXT_DATA__ listing; page=20 replays a first-page capture.",
+    ),
+    "globus_card": Budget(
+        1691,
+        "card_viola_live.html",
+        "Captured single Globus product card fixture.",
+    ),
+    "magnit_search": Budget(
+        3925,
+        "search_milk.json",
+        "Trimmed captured webgate v2 listing (4 rows); offset=1000 replays a first-page capture.",
+    ),
+    "magnit_card": Budget(
+        1557,
+        "card_coffee_regular.json",
+        "Captured single Magnit product card fixture.",
+    ),
+    "lenta_search": Budget(
+        2627,
+        "search_milk.json",
+        "Trimmed captured api-gateway v1 listing (3 rows); offset=1000 replays a first-page capture.",
+    ),
+    "lenta_card": Budget(
+        2334,
+        "card_milk.json",
+        "Captured single Lenta product card fixture.",
+    ),
+    "auchan_search": Budget(
+        6037,
+        "search_milk_live.json",
+        "Trimmed captured /v1/search listing (6 rows); limit=60 replays a trimmed capture.",
+    ),
+    "auchan_card": Budget(
+        3047,
+        "card_milk_live.json",
+        "Captured single Auchan product card fixture.",
+    ),
+    "metro_search": Budget(
+        4561,
+        "search_milk_live.json",
+        "Trimmed captured Supergraph listing (4 rows); page=20 replays a first-page capture.",
+    ),
+    "metro_card": Budget(
+        3969,
+        "card_milk_tiers_live.json",
+        "Captured single Metro product card fixture with wholesale tiers.",
+    ),
+    "pyaterochka_search": Budget(
+        2183,
+        "search_milk.json",
+        "Trimmed captured #__NEXT_DATA__ v2 listing; limit=50 replays a trimmed capture.",
+    ),
+    "pyaterochka_card": Budget(
+        792,
+        "card_milk.json",
+        "Captured single Pyaterochka product card fixture.",
+    ),
+    "perekrestok_search": Budget(
+        1979,
+        "search_coffee.json",
+        "Trimmed captured customer feed listing (3 rows); page=20 replays a first-page capture.",
+    ),
+    "perekrestok_card": Budget(
+        1679,
+        "card_milk.json",
+        "Captured single Perekrestok product card fixture.",
+    ),
+    "av_search": Budget(
+        1822,
+        "search_milk.json",
+        "Trimmed captured #__NUXT_DATA__ listing; page=50 replays a first-page capture.",
+    ),
+    "av_card": Budget(
+        1321,
+        "card_banana_232715.json",
+        "Captured single Azbuka Vkusa OCC card fixture.",
+    ),
+    "dixy_search": Budget(
+        2477,
+        "search_milk.json",
+        "Trimmed captured listing-json.php response; page=50 replays a first-page capture.",
+    ),
+    "dixy_card": Budget(
+        1329,
+        "card_milk.html",
+        "Captured single Dixy initElementData product card fixture.",
+    ),
+    "lavka_search": Budget(
+        2548,
+        "search_milk.json",
+        "Trimmed captured Lavka search listing; limit=50 replays a trimmed capture.",
+    ),
+    "lavka_card": Budget(
+        1277,
+        "card_milk.json",
+        "Captured single Lavka product card fixture.",
+    ),
+    "yandex_eda_search": Budget(
+        5916,
+        "search_milk.json",
+        "Trimmed captured multi-store retail listing; limit=50 replays a trimmed capture.",
+    ),
+    "yandex_eda_card": Budget(
+        1422,
+        "card_milk.json",
+        "Captured single Yandex Eda retail product card fixture.",
+    ),
 }
 
 # END_BLOCK_MEASUREMENTS
@@ -551,8 +731,41 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
             return 200, json.dumps(payload), None
         if sample.source == "avito":
             return 200, text, "cdp"
-        if sample.source in {"regard", "eldorado", "youla", "kns"}:
+        if sample.source in {"regard", "eldorado", "youla", "kns", "vkusvill", "globus", "magnit", "auchan", "metro"}:
             return 200, text
+        if sample.source == "lenta":
+            return 200, text, ""
+        if sample.source == "perekrestok":
+            return 200, text, "https://www.perekrestok.ru/api/customer/1.4.1.0/catalog/product/plu2059346"
+        if sample.source == "pyaterochka":
+            return {
+                "page_url": "https://5ka.ru/product/moloko--4333821/",
+                "page_title": "Пятёрочка",
+                "next_page": "/product/[pluWithSlug]",
+                "is_not_found": False,
+                "servicepipe_wall": False,
+                "parse_error": False,
+                "search_result": None,
+                "product": payload,
+            }
+        if sample.source == "av":
+            return {
+                "status": 200,
+                "retry_after": None,
+                "content_type": "application/json",
+                "final_url": "https://av.ru/occ/api/products/232715",
+                "text": text,
+                "body_cap_exceeded": False,
+            }
+        if sample.source == "dixy":
+            return {
+                "status": 200,
+                "retry_after": None,
+                "content_type": "text/html; charset=utf-8",
+                "final_url": "https://dixy.ru/product/moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819/",
+                "text": text,
+                "body_cap_exceeded": False,
+            }
         if sample.source == "nix":
             return 200, text.encode("cp1251", errors="replace"), "windows-1251", ""
         return payload
@@ -577,6 +790,18 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
         "kns": "get_text_with_retries",
         "nix": "_get_bytes_with_retries",
         "onlinetrade": "_cdp_render",
+        "vkusvill": "get_text_with_retries",
+        "globus": "_fetch_raw",
+        "magnit": "_send_request",
+        "lenta": "_cdp_api_call",
+        "auchan": "_request_raw",
+        "metro": "_request_raw",
+        "pyaterochka": "_cdp_render",
+        "perekrestok": "_cdp_fetch",
+        "av": "_cdp_fetch",
+        "dixy": "_cdp_fetch",
+        "lavka": "_post_json",
+        "yandex_eda": "_cdp_fetch_card",
     }[sample.source]
     if sample.source == "mvideo":
         prices_payload = json.loads(fixture_path("mvideo", "prices.json").read_text(encoding="utf-8"))

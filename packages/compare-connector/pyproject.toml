@@ -23,6 +23,12 @@ dependencies = [
     "youla-connector",
     "kns-connector",
     "nix-connector",
+    "vkusvill-connector",
+    "globus-connector",
+    "magnit-connector",
+    "auchan-connector",
+    "metro-connector",
+    "lavka-connector",
     "fastmcp>=4.2.1,<5",
     "pydantic>=2.12",
     "pydantic-settings>=2.2",
@@ -39,6 +45,12 @@ dns = ["dns-connector"]
 citilink = ["citilink-connector"]
 aliexpress = ["aliexpress-connector"]
 onlinetrade = ["onlinetrade-connector"]
+lenta = ["lenta-connector"]
+pyaterochka = ["pyaterochka-connector"]
+perekrestok = ["perekrestok-connector"]
+av = ["av-connector"]
+dixy = ["dixy-connector"]
+yandex-eda = ["yandex-eda-connector"]
 all = [
     "ozon-connector",
     "avito-connector",
@@ -49,6 +61,12 @@ all = [
     "citilink-connector",
     "aliexpress-connector",
     "onlinetrade-connector",
+    "lenta-connector",
+    "pyaterochka-connector",
+    "perekrestok-connector",
+    "av-connector",
+    "dixy-connector",
+    "yandex-eda-connector",
 ]
 
 [project.scripts]
@@ -85,3 +103,15 @@ youla-connector = { workspace = true }
 kns-connector = { workspace = true }
 nix-connector = { workspace = true }
 onlinetrade-connector = { workspace = true }
+vkusvill-connector = { workspace = true }
+globus-connector = { workspace = true }
+magnit-connector = { workspace = true }
+lenta-connector = { workspace = true }
+auchan-connector = { workspace = true }
+metro-connector = { workspace = true }
+pyaterochka-connector = { workspace = true }
+perekrestok-connector = { workspace = true }
+av-connector = { workspace = true }
+dixy-connector = { workspace = true }
+lavka-connector = { workspace = true }
+yandex-eda-connector = { workspace = true }

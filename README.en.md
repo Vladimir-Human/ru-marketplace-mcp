@@ -131,7 +131,7 @@ disabled until `RU_MARKETPLACE_MCP_DIR` points at a clone.
 <!-- tools-cost:start -->
 A mounted server is paid on every request — ≈3.9k tokens for the
 recommended price-comparison profile, ≈4.1k for the decision profile and
-≈22.4k for the full set (estimated from `tools/list`; details in
+≈31.7k for the full set (estimated from `tools/list`; details in
 [docs/TOOLS.md](docs/TOOLS.md)) — so opting in is left to you.
 <!-- tools-cost:end -->
 [dsh/README.md](dsh/README.md) covers enabling it and the full mode.

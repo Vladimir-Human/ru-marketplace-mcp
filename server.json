@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Vladimir-Human/ru-marketplace-mcp",
-  "description": "Read-only MCP for 22 RU/CN marketplaces (WB, Ozon, Yandex, Avito, Ali): prices, stock, comparison",
+  "description": "Read-only MCP for 34 RU/CN marketplaces & groceries (WB, Ozon, Yandex, VkusVill, Magnit, 5ka): prices",
   "title": "ru-marketplace-mcp",
   "version": "2.12.0",
   "websiteUrl": "https://github.com/Vladimir-Human/ru-marketplace-mcp",
@@ -11,7 +11,7 @@
   },
   "_meta": {
     "io.modelcontextprotocol.registry/publisher-provided": {
-      "note": "25 stdio servers share mcp-core (24 entry points below + decision-mcp in compare-connector). Install via uvx ru-marketplace-mcp, OCI, or GitHub Releases.",
+      "note": "37 stdio servers share mcp-core (36 entry points below + decision-mcp in compare-connector). Install via uvx ru-marketplace-mcp, OCI, or GitHub Releases.",
       "install": "uv run --directory /path/to/ru-marketplace-mcp <script>",
       "transport": "stdio",
       "packageRoot": "packages/",
@@ -40,6 +40,18 @@
         "kns-mcp",
         "nix-mcp",
         "onlinetrade-mcp",
+        "vkusvill-mcp",
+        "globus-mcp",
+        "magnit-mcp",
+        "lenta-mcp",
+        "auchan-mcp",
+        "metro-mcp",
+        "pyaterochka-mcp",
+        "perekrestok-mcp",
+        "av-mcp",
+        "dixy-mcp",
+        "lavka-mcp",
+        "yandex-eda-mcp",
         "marketplace-mcp"
       ]
     }

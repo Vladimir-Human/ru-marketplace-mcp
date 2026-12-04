@@ -49,7 +49,8 @@ class YandexEdaSearchItemOut(BaseModel):
         description=f"Unconditional strikethrough reference price in rubles — {MARKETPLACE_PRICE_WORDING}.",
     )
     discount_percent: int | None = Field(
-        default=None, description="Unconditional discount percentage when old_price_rub exceeds price_rub."
+        default=None,
+        description=f"Unconditional discount percentage when old_price_rub exceeds price_rub ({MARKETPLACE_PRICE_WORDING}).",
     )
     plus_price_rub: float | None = Field(
         default=None,
@@ -117,7 +118,8 @@ class YandexEdaCardResponse(BaseModel):
         description=f"Unconditional strikethrough reference price in rubles — {MARKETPLACE_PRICE_WORDING}.",
     )
     discount_percent: int | None = Field(
-        default=None, description="Unconditional discount percentage when old_price_rub exceeds price_rub."
+        default=None,
+        description=f"Unconditional discount percentage when old_price_rub exceeds price_rub ({MARKETPLACE_PRICE_WORDING}).",
     )
     plus_price_rub: float | None = Field(
         default=None, description="Conditional Yandex Plus / Ya.Pay price in rubles, strictly separate from price_rub."

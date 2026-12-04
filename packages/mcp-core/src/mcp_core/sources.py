@@ -28,8 +28,8 @@ shipping.
 # PURPOSE: Declare every shipped source once and derive the tables its callers read.
 # SCOPE: Static source data, page/fetch host policies, configuration-aware routes and shared schema descriptions;
 #        no imports of connectors and no changes to source selection or public types.
-# DEPENDS: mcp_core.source_spec, mcp_core.sources_core; stdlib os,collections.abc,typing.
-# LINKS: M-SOURCES; M-SOURCE-SPEC; M-SOURCES-CORE; M-SOURCE-SELECTION; M-CAPABILITIES; M-UNBLOCK; M-MARKETPLACE; M-COMPARE;
+# DEPENDS: mcp_core.source_spec, mcp_core.sources_core, mcp_core.sources_grocery; stdlib os,collections.abc,typing.
+# LINKS: M-SOURCES; M-SOURCE-SPEC; M-SOURCES-CORE; M-SOURCES-GROCERY; M-SOURCE-SELECTION; M-CAPABILITIES; M-UNBLOCK; M-MARKETPLACE; M-COMPARE;
 #        R-COMPARE-SOURCE-SELECTION.descriptions; R-SOURCE-CATEGORY-PRESETS.registry; R-MARKETPLACE-PRICE-WORDING; R-ERROR-NEXT-STEP; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -65,6 +65,7 @@ from typing import Any
 
 from mcp_core.source_spec import SourceSpec
 from mcp_core.sources_core import CORE_MARKETPLACE_SOURCES
+from mcp_core.sources_grocery import GROCERY_SOURCES
 
 __all__ = [
     "ALIASES",
@@ -98,6 +99,7 @@ __all__ = [
 # here in the position its tools should appear.
 SOURCES: tuple[SourceSpec, ...] = (
     *CORE_MARKETPLACE_SOURCES,
+    *GROCERY_SOURCES,
     SourceSpec(
         name="compare",
         kind="profile",
@@ -121,7 +123,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         module="marketplace_connector.server",
         console_script="marketplace-mcp",
         tool_prefix="",
-        tools=64,
+        tools=88,
     ),
 )
 

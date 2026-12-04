@@ -765,3 +765,7 @@ _SEARCH_IMPLS: dict[str, SearchAdapter] = {
     "nix": _search_nix,
     "onlinetrade": _search_onlinetrade,
 }
+
+from compare_connector.adapters_grocery import GROCERY_SEARCH_IMPLS  # noqa: E402
+
+_SEARCH_IMPLS.update(GROCERY_SEARCH_IMPLS)

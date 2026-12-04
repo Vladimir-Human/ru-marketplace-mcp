@@ -38,6 +38,18 @@ dependencies = [
     "kns-connector",
     "nix-connector",
     "onlinetrade-connector",
+    "vkusvill-connector",
+    "globus-connector",
+    "magnit-connector",
+    "lenta-connector",
+    "auchan-connector",
+    "metro-connector",
+    "pyaterochka-connector",
+    "perekrestok-connector",
+    "av-connector",
+    "dixy-connector",
+    "lavka-connector",
+    "yandex-eda-connector",
     "compare-connector",
 ]
 
@@ -75,4 +87,16 @@ youla-connector = { workspace = true }
 kns-connector = { workspace = true }
 nix-connector = { workspace = true }
 onlinetrade-connector = { workspace = true }
+vkusvill-connector = { workspace = true }
+globus-connector = { workspace = true }
+magnit-connector = { workspace = true }
+lenta-connector = { workspace = true }
+auchan-connector = { workspace = true }
+metro-connector = { workspace = true }
+pyaterochka-connector = { workspace = true }
+perekrestok-connector = { workspace = true }
+av-connector = { workspace = true }
+dixy-connector = { workspace = true }
+lavka-connector = { workspace = true }
+yandex-eda-connector = { workspace = true }
 compare-connector = { workspace = true }

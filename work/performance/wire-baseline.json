@@ -1,19 +1,19 @@
 {
   "version": 1,
   "ceilings": {
-    "compare-mcp": 4020,
-    "decision-mcp": 4300,
-    "marketplace-mcp": 22900
+    "compare-mcp": 4100,
+    "decision-mcp": 4400,
+    "marketplace-mcp": 33000
   },
   "profiles": {
     "compare-mcp": {
       "script": "compare-mcp",
       "tool_count": 9,
-      "wire_tokens": 3862,
-      "model_tokens": 3039,
+      "wire_tokens": 3888,
+      "model_tokens": 3064,
       "instructions_tokens": 36,
-      "latency_ms": 4078.0,
-      "schema_sha256": "beb161ec546ef5294bcecd10a6cef6ed13dcfdb7153ca116291144da454072ee",
+      "latency_ms": 4609.0,
+      "schema_sha256": "1a90445d1bd56bc94aebe82a7481f3c691da3fbf66c8f4ede6a92887f23c5d57",
       "tools": [
         {
           "name": "compare_basket",
@@ -37,8 +37,8 @@
         },
         {
           "name": "compare_prices",
-          "tokens": 773,
-          "model_tokens": 663
+          "tokens": 799,
+          "model_tokens": 688
         },
         {
           "name": "compare_review_signals",
@@ -65,11 +65,11 @@
     "decision-mcp": {
       "script": "decision-mcp",
       "tool_count": 10,
-      "wire_tokens": 4123,
-      "model_tokens": 3246,
+      "wire_tokens": 4149,
+      "model_tokens": 3271,
       "instructions_tokens": 36,
-      "latency_ms": 3437.0,
-      "schema_sha256": "4dfa49ff6876865671f42c204f87552ce59f95c551fc605832f32835e098c4fb",
+      "latency_ms": 3953.0,
+      "schema_sha256": "6a714eaee7a4546af14537c81f3636238211bd35c7cebc29c61422c1ac34da0f",
       "tools": [
         {
           "name": "compare_basket",
@@ -93,8 +93,8 @@
         },
         {
           "name": "compare_prices",
-          "tokens": 773,
-          "model_tokens": 663
+          "tokens": 799,
+          "model_tokens": 688
         },
         {
           "name": "compare_review_signals",
@@ -125,12 +125,12 @@
     },
     "marketplace-mcp": {
       "script": "marketplace-mcp",
-      "tool_count": 64,
-      "wire_tokens": 22417,
-      "model_tokens": 16412,
+      "tool_count": 88,
+      "wire_tokens": 31653,
+      "model_tokens": 22485,
       "instructions_tokens": 134,
-      "latency_ms": 3422.0,
-      "schema_sha256": "f3b2a0fdbce3c7eca7697e7b7019d5d9d1e5ba44803f56f52987d12426e8ab0e",
+      "latency_ms": 3968.0,
+      "schema_sha256": "d10150c89063e2eb2dc75005bfbad41eeba75f1932dac50277656f62a11d7839",
       "tools": [
         {
           "name": "aliexpress_card",
@@ -141,6 +141,26 @@
           "name": "aliexpress_search",
           "tokens": 197,
           "model_tokens": 127
+        },
+        {
+          "name": "auchan_card",
+          "tokens": 493,
+          "model_tokens": 283
+        },
+        {
+          "name": "auchan_search",
+          "tokens": 403,
+          "model_tokens": 328
+        },
+        {
+          "name": "av_card",
+          "tokens": 346,
+          "model_tokens": 185
+        },
+        {
+          "name": "av_search",
+          "tokens": 327,
+          "model_tokens": 243
         },
         {
           "name": "avito_card",
@@ -209,8 +229,8 @@
         },
         {
           "name": "compare_prices",
-          "tokens": 773,
-          "model_tokens": 663
+          "tokens": 799,
+          "model_tokens": 688
         },
         {
           "name": "compare_review_signals",
@@ -258,6 +278,16 @@
           "model_tokens": 277
         },
         {
+          "name": "dixy_card",
+          "tokens": 341,
+          "model_tokens": 183
+        },
+        {
+          "name": "dixy_search",
+          "tokens": 307,
+          "model_tokens": 227
+        },
+        {
           "name": "dns_card",
           "tokens": 202,
           "model_tokens": 117
@@ -276,6 +306,16 @@
           "name": "eldorado_search",
           "tokens": 305,
           "model_tokens": 230
+        },
+        {
+          "name": "globus_card",
+          "tokens": 396,
+          "model_tokens": 205
+        },
+        {
+          "name": "globus_search",
+          "tokens": 387,
+          "model_tokens": 304
         },
         {
           "name": "kns_card",
@@ -298,6 +338,36 @@
           "model_tokens": 121
         },
         {
+          "name": "lavka_card",
+          "tokens": 393,
+          "model_tokens": 198
+        },
+        {
+          "name": "lavka_search",
+          "tokens": 282,
+          "model_tokens": 212
+        },
+        {
+          "name": "lenta_card",
+          "tokens": 398,
+          "model_tokens": 206
+        },
+        {
+          "name": "lenta_search",
+          "tokens": 398,
+          "model_tokens": 315
+        },
+        {
+          "name": "magnit_card",
+          "tokens": 411,
+          "model_tokens": 229
+        },
+        {
+          "name": "magnit_search",
+          "tokens": 446,
+          "model_tokens": 353
+        },
+        {
           "name": "marketplace_health",
           "tokens": 239,
           "model_tokens": 166
@@ -316,6 +386,16 @@
           "name": "megamarket_search",
           "tokens": 338,
           "model_tokens": 264
+        },
+        {
+          "name": "metro_card",
+          "tokens": 524,
+          "model_tokens": 304
+        },
+        {
+          "name": "metro_search",
+          "tokens": 470,
+          "model_tokens": 388
         },
         {
           "name": "mvideo_card",
@@ -363,6 +443,16 @@
           "model_tokens": 162
         },
         {
+          "name": "perekrestok_card",
+          "tokens": 318,
+          "model_tokens": 174
+        },
+        {
+          "name": "perekrestok_search",
+          "tokens": 333,
+          "model_tokens": 255
+        },
+        {
           "name": "priceru_card",
           "tokens": 495,
           "model_tokens": 344
@@ -371,6 +461,16 @@
           "name": "priceru_search",
           "tokens": 441,
           "model_tokens": 364
+        },
+        {
+          "name": "pyaterochka_card",
+          "tokens": 312,
+          "model_tokens": 172
+        },
+        {
+          "name": "pyaterochka_search",
+          "tokens": 263,
+          "model_tokens": 192
         },
         {
           "name": "regard_card",
@@ -391,6 +491,16 @@
           "name": "taobao_search",
           "tokens": 239,
           "model_tokens": 167
+        },
+        {
+          "name": "vkusvill_card",
+          "tokens": 401,
+          "model_tokens": 214
+        },
+        {
+          "name": "vkusvill_search",
+          "tokens": 405,
+          "model_tokens": 323
         },
         {
           "name": "wb_card",
@@ -436,6 +546,16 @@
           "name": "yandex_card",
           "tokens": 420,
           "model_tokens": 288
+        },
+        {
+          "name": "yandex_eda_card",
+          "tokens": 492,
+          "model_tokens": 272
+        },
+        {
+          "name": "yandex_eda_search",
+          "tokens": 364,
+          "model_tokens": 283
         },
         {
           "name": "yandex_search",

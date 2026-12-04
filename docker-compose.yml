@@ -169,6 +169,67 @@ services:
       - "127.0.0.1:8024:8000"
     restart: unless-stopped
 
+  # --- Anonymous HTTP grocery & express-delivery sources --------------------
+  vkusvill:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["vkusvill-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8026:8000"
+    restart: unless-stopped
+
+  globus:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["globus-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8027:8000"
+    restart: unless-stopped
+
+  magnit:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["magnit-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8028:8000"
+    restart: unless-stopped
+
+  auchan:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["auchan-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8030:8000"
+    restart: unless-stopped
+
+  metro:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["metro-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8031:8000"
+    restart: unless-stopped
+
+  lavka:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["lavka-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8036:8000"
+    restart: unless-stopped
+
   # Ozon is included for completeness but comes with two honest caveats; see
   # docs/DEPLOYMENT.md for the full story.
   #
@@ -328,6 +389,79 @@ services:
       # CHROME_CDP_PORT: "9222"
     ports:
       - "127.0.0.1:8025:8000"
+    restart: unless-stopped
+
+  # --- Tier-2 CDP & hybrid grocery sources ----------------------------------
+  lenta:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["lenta-mcp"]
+    environment:
+      <<: *http-environment
+      # CHROME_CDP_HOST: chrome
+      # CHROME_CDP_PORT: "9222"
+    ports:
+      - "127.0.0.1:8029:8000"
+    restart: unless-stopped
+
+  pyaterochka:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["pyaterochka-mcp"]
+    environment:
+      <<: *http-environment
+      # CHROME_CDP_HOST: chrome
+      # CHROME_CDP_PORT: "9222"
+    ports:
+      - "127.0.0.1:8032:8000"
+    restart: unless-stopped
+
+  perekrestok:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["perekrestok-mcp"]
+    environment:
+      <<: *http-environment
+      # CHROME_CDP_HOST: chrome
+      # CHROME_CDP_PORT: "9222"
+    ports:
+      - "127.0.0.1:8033:8000"
+    restart: unless-stopped
+
+  av:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["av-mcp"]
+    environment:
+      <<: *http-environment
+      # CHROME_CDP_HOST: chrome
+      # CHROME_CDP_PORT: "9222"
+    ports:
+      - "127.0.0.1:8034:8000"
+    restart: unless-stopped
+
+  dixy:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["dixy-mcp"]
+    environment:
+      <<: *http-environment
+      # CHROME_CDP_HOST: chrome
+      # CHROME_CDP_PORT: "9222"
+    ports:
+      - "127.0.0.1:8035:8000"
+    restart: unless-stopped
+
+  yandex-eda:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["yandex-eda-mcp"]
+    environment:
+      <<: *http-environment
+      # CHROME_CDP_HOST: chrome
+      # CHROME_CDP_PORT: "9222"
+    ports:
+      - "127.0.0.1:8037:8000"
     restart: unless-stopped
 
   # --- Optional Chrome sidecar for tier-2 sources. Uncomment to enable. ---

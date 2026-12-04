@@ -57,6 +57,218 @@
       "type": "object"
     }
   },
+  "auchan_card": {
+    "output": {
+      "properties": {
+        "available_stores_count": {},
+        "basket_step": {},
+        "brand": {},
+        "card_price_per_100g_rub": {},
+        "card_price_rub": {},
+        "cashback_percent": {},
+        "category": {},
+        "code": {},
+        "description": {},
+        "discount_percent": {},
+        "ean": {},
+        "gima_id": {},
+        "image": {},
+        "in_stock": {},
+        "is_private_label": {},
+        "merchant_id": {},
+        "meta": {},
+        "nutrition": {},
+        "offer_id": {},
+        "old_price_rub": {},
+        "price_per_100g_rub": {},
+        "price_rub": {},
+        "price_unit": {},
+        "product_id": {},
+        "progressive_discount_min_qty": {},
+        "progressive_discount_percent": {},
+        "rating": {},
+        "review_count": {},
+        "specs": {},
+        "stock_qty": {},
+        "title": {},
+        "unit": {},
+        "unit_price_basis": {},
+        "unit_price_rub": {},
+        "url": {},
+        "volume_ml": {},
+        "weight_g": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "merchant_id": {
+          "anyOf": [
+            {
+              "maximum": 99999,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "slug_or_url": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "auchan_search": {
+    "output": {
+      "properties": {
+        "items": {},
+        "merchant_id": {},
+        "meta": {},
+        "query": {},
+        "returned": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 60,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "merchant_id": {
+          "anyOf": [
+            {
+              "maximum": 99999,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "av_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "brand": {},
+        "card_price_rub": {},
+        "categories": {},
+        "country": {},
+        "description": {},
+        "discount_percent": {},
+        "image_url": {},
+        "is_available": {},
+        "is_weighted": {},
+        "labels": {},
+        "manufacturer": {},
+        "old_price_rub": {},
+        "package_text": {},
+        "price_rub": {},
+        "product_id": {},
+        "rating": {},
+        "review_count": {},
+        "status": {},
+        "stock_level": {},
+        "tier_used": {},
+        "title": {},
+        "unit_price_rub": {},
+        "unit_price_unit": {},
+        "url": {},
+        "weight_g": {},
+        "weight_step_g": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "av_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "page": {},
+        "query": {},
+        "sort": {},
+        "status": {},
+        "tier_used": {},
+        "total_pages": {},
+        "total_results": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "page": {
+          "default": 1,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sort": {
+          "default": "popular",
+          "enum": [
+            "popular",
+            "price_asc",
+            "price_desc",
+            "new"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "avito_card": {
     "output": {
       "properties": {
@@ -1332,6 +1544,96 @@
       "type": "object"
     }
   },
+  "dixy_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "brand": {},
+        "card_price_rub": {},
+        "catalog_id": {},
+        "description": {},
+        "discount_percent": {},
+        "image_url": {},
+        "is_available": {},
+        "is_weighted": {},
+        "min_order_quantum": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "product_id": {},
+        "promo_condition": {},
+        "rating": {},
+        "section": {},
+        "status": {},
+        "stock_text": {},
+        "tier_used": {},
+        "title": {},
+        "unit": {},
+        "unit_price_rub": {},
+        "unit_price_unit": {},
+        "url": {},
+        "weight_g": {},
+        "weight_text": {},
+        "xml_id": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_slug_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_slug_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "dixy_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "page": {},
+        "query": {},
+        "status": {},
+        "tier_used": {},
+        "total_pages": {},
+        "total_results": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 30,
+          "maximum": 60,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "dns_card": {
     "output": {
       "properties": {
@@ -1457,6 +1759,109 @@
         "query": {
           "maxLength": 200,
           "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "globus_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "brand": {},
+        "card_price_rub": {},
+        "country": {},
+        "discount_percent": {},
+        "ean": {},
+        "image_url": {},
+        "in_stock": {},
+        "ingredients": {},
+        "min_order_qty": {},
+        "nutrition": {},
+        "old_price_rub": {},
+        "order_step": {},
+        "order_unit": {},
+        "package_type": {},
+        "price_per": {},
+        "price_rub": {},
+        "price_unit": {},
+        "producer": {},
+        "product_id": {},
+        "shelf_life": {},
+        "specs": {},
+        "status": {},
+        "stock_max": {},
+        "storage_temp": {},
+        "store_id": {},
+        "title": {},
+        "unit_price_rub": {},
+        "unit_price_unit": {},
+        "url": {},
+        "vendor_code": {},
+        "volume_ml": {},
+        "weight_g": {},
+        "wholesale_min_qty": {},
+        "wholesale_price_rub": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "globus_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "page": {},
+        "query": {},
+        "sort": {},
+        "status": {},
+        "store_id": {},
+        "total": {},
+        "total_pages": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 40,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sort": {
+          "default": "default",
           "type": "string"
         }
       },
@@ -1608,6 +2013,309 @@
       "type": "object"
     }
   },
+  "lavka_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "allergens": {},
+        "brand": {},
+        "calories_per_100g": {},
+        "carbs_per_100g": {},
+        "description": {},
+        "discount_percent": {},
+        "fat_per_100g": {},
+        "first_order_price_rub": {},
+        "image_url": {},
+        "ingredients": {},
+        "is_adult": {},
+        "is_available": {},
+        "is_low_stock": {},
+        "is_weighted": {},
+        "max_order_qty": {},
+        "old_price_rub": {},
+        "pack_amount": {},
+        "pack_unit": {},
+        "plus_cashback_points": {},
+        "plus_price_rub": {},
+        "price_rub": {},
+        "product_id": {},
+        "protein_per_100g": {},
+        "shelf_life": {},
+        "slug": {},
+        "status": {},
+        "tier_used": {},
+        "title": {},
+        "unit_price_rub": {},
+        "unit_price_unit": {},
+        "url": {},
+        "weight_text": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "lavka_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "query": {},
+        "status": {},
+        "tier_used": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "lenta_card": {
+    "output": {
+      "properties": {
+        "attributes": {},
+        "brand": {},
+        "card_price_rub": {},
+        "card_unit_price_rub": {},
+        "composition": {},
+        "country": {},
+        "description": {},
+        "discount_percent": {},
+        "image": {},
+        "in_stock": {},
+        "is_weighted": {},
+        "manufacturer": {},
+        "meta": {},
+        "nutrition_per_100g": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "product_id": {},
+        "quantity": {},
+        "rating": {},
+        "rating_count": {},
+        "region": {},
+        "review_count": {},
+        "slug": {},
+        "storage_conditions": {},
+        "store_id": {},
+        "title": {},
+        "unit": {},
+        "unit_price_label": {},
+        "unit_price_rub": {},
+        "url": {},
+        "volume_ml": {},
+        "weight_g": {},
+        "wholesale_min_qty": {},
+        "wholesale_price_rub": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "lenta_search": {
+    "output": {
+      "properties": {
+        "has_more": {},
+        "items": {},
+        "limit": {},
+        "meta": {},
+        "offset": {},
+        "query": {},
+        "region": {},
+        "returned": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 40,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "magnit_card": {
+    "output": {
+      "properties": {
+        "badges": {},
+        "brand": {},
+        "card_price_rub": {},
+        "card_unit_price_rub": {},
+        "characteristics": {},
+        "composition": {},
+        "description": {},
+        "discount_percent": {},
+        "image": {},
+        "in_stock": {},
+        "is_weighted": {},
+        "manufacturer": {},
+        "meta": {},
+        "nutrition_per_100g": {},
+        "old_price_rub": {},
+        "pickup_only": {},
+        "price_kind": {},
+        "price_rub": {},
+        "product_id": {},
+        "quantity": {},
+        "rating": {},
+        "rating_count": {},
+        "review_count": {},
+        "seo_code": {},
+        "store_code": {},
+        "title": {},
+        "unit": {},
+        "unit_price_label": {},
+        "unit_price_rub": {},
+        "url": {},
+        "volume_ml": {},
+        "weight_g": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        },
+        "store_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "magnit_search": {
+    "output": {
+      "properties": {
+        "corrected_term": {},
+        "has_more": {},
+        "items": {},
+        "limit": {},
+        "meta": {},
+        "next_offset": {},
+        "offset": {},
+        "query": {},
+        "returned": {},
+        "store_code": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        },
+        "store_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "marketplace_health": {
     "output": {
       "properties": {
@@ -1696,6 +2404,138 @@
           "maxLength": 200,
           "minLength": 1,
           "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "metro_card": {
+    "output": {
+      "properties": {
+        "article": {},
+        "availability": {},
+        "barcodes": {},
+        "brand": {},
+        "cashback_percent": {},
+        "category": {},
+        "description": {},
+        "discount_percent": {},
+        "image": {},
+        "in_stock": {},
+        "is_promo": {},
+        "meta": {},
+        "offline_price_rub": {},
+        "offline_price_unit": {},
+        "old_price_rub": {},
+        "pack_size": {},
+        "price_rub": {},
+        "price_unit": {},
+        "product_id": {},
+        "rating": {},
+        "rating_count": {},
+        "review_count": {},
+        "reviews": {},
+        "slug": {},
+        "specs": {},
+        "stock_qty": {},
+        "store_id": {},
+        "title": {},
+        "unit": {},
+        "unit_price_basis": {},
+        "unit_price_rub": {},
+        "url": {},
+        "vat_percent": {},
+        "volume_ml": {},
+        "weight_g": {},
+        "wholesale_channel": {},
+        "wholesale_min_qty": {},
+        "wholesale_price_rub": {},
+        "wholesale_price_unit": {},
+        "wholesale_tiers": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "item_id_or_url": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        },
+        "store_id": {
+          "anyOf": [
+            {
+              "maximum": 99999,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "item_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "metro_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "query": {},
+        "returned": {},
+        "store_id": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        },
+        "sort": {
+          "default": "relevance",
+          "type": "string"
+        },
+        "store_id": {
+          "anyOf": [
+            {
+              "maximum": 99999,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2038,6 +2878,96 @@
       "type": "object"
     }
   },
+  "perekrestok_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "brand": {},
+        "card_price_rub": {},
+        "category": {},
+        "description": {},
+        "features": {},
+        "image_url": {},
+        "is_available": {},
+        "is_weighted": {},
+        "old_price_rub": {},
+        "package_text": {},
+        "price_rub": {},
+        "product_id": {},
+        "promo_condition": {},
+        "rating": {},
+        "rating_count": {},
+        "review_count": {},
+        "status": {},
+        "tier_used": {},
+        "title": {},
+        "unit": {},
+        "url": {},
+        "volume_ml": {},
+        "weight_g": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "perekrestok_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "has_next_page": {},
+        "items": {},
+        "page": {},
+        "query": {},
+        "status": {},
+        "tier_used": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 48,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sort": {
+          "default": "relevance",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "priceru_card": {
     "output": {
       "properties": {
@@ -2154,6 +3084,83 @@
         },
         "sort": {
           "default": "popularity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "pyaterochka_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "brand": {},
+        "card_price_rub": {},
+        "category": {},
+        "image_url": {},
+        "ingredients": {},
+        "is_available": {},
+        "is_weighted": {},
+        "nutrients": {},
+        "old_price_rub": {},
+        "package_text": {},
+        "price_rub": {},
+        "product_id": {},
+        "promo_condition": {},
+        "rating": {},
+        "review_count": {},
+        "status": {},
+        "tier_used": {},
+        "title": {},
+        "unit": {},
+        "url": {},
+        "volume_ml": {},
+        "weight_g": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "pyaterochka_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "query": {},
+        "status": {},
+        "tier_used": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -2315,6 +3322,101 @@
         "query": {
           "maxLength": 200,
           "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "vkusvill_card": {
+    "output": {
+      "properties": {
+        "availability": {},
+        "brand": {},
+        "carbs_100g": {},
+        "card_price_rub": {},
+        "category": {},
+        "composition": {},
+        "description": {},
+        "fats_100g": {},
+        "image": {},
+        "in_stock": {},
+        "is_weighted": {},
+        "kcal_100g": {},
+        "meta": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "price_unit": {},
+        "product_id": {},
+        "promo_notice": {},
+        "proteins_100g": {},
+        "rating": {},
+        "review_count": {},
+        "shelf_life": {},
+        "slug": {},
+        "storage_conditions": {},
+        "title": {},
+        "unit_price_rub": {},
+        "unit_price_unit": {},
+        "url": {},
+        "volume_ml": {},
+        "weight_g": {},
+        "weight_text": {},
+        "wholesale_condition": {},
+        "wholesale_price_rub": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "slug_or_url": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "vkusvill_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "page_count": {},
+        "query": {},
+        "returned": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
           "type": "string"
         }
       },
@@ -2654,6 +3756,125 @@
       },
       "required": [
         "product_id"
+      ],
+      "type": "object"
+    }
+  },
+  "yandex_eda_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "approval_percent": {},
+        "brand": {},
+        "brand_slug": {},
+        "calories_per_100g": {},
+        "carbs_per_100g": {},
+        "categories": {},
+        "description": {},
+        "discount_percent": {},
+        "fat_per_100g": {},
+        "image_url": {},
+        "in_stock": {},
+        "ingredients": {},
+        "is_adult": {},
+        "is_available": {},
+        "is_weighted": {},
+        "manufacturer": {},
+        "old_price_rub": {},
+        "pack_amount": {},
+        "pack_unit": {},
+        "place_slug": {},
+        "plus_cashback_points": {},
+        "plus_price_rub": {},
+        "price_rub": {},
+        "product_id": {},
+        "protein_per_100g": {},
+        "review_count": {},
+        "shelf_life": {},
+        "sku_id": {},
+        "slug": {},
+        "status": {},
+        "storage_conditions": {},
+        "store_title": {},
+        "tier_used": {},
+        "title": {},
+        "unit_price_rub": {},
+        "unit_price_unit": {},
+        "url": {},
+        "weight_text": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "place_slug": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "yandex_eda_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "place_slug": {},
+        "query": {},
+        "status": {},
+        "stores_count": {},
+        "tier_used": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "place_slug": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
       ],
       "type": "object"
     }

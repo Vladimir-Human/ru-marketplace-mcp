@@ -7,11 +7,15 @@ description: Use this skill when the operator wants the full marketplace mount, 
 
 One server mounting every installed connector as a namespaced toolset:
 `wb_*`, `ozon_*`, `yandex_*`, `detmir_*`, `avito_*`, `taobao_*`, `megamarket_*`,
-`lamoda_*`, `dns_*`, `citilink_*`, `aliexpress_*`, `cian_*` plus
+`lamoda_*`, `dns_*`, `citilink_*`, `aliexpress_*`, `cian_*`, hardware/electronics
+(`regard_*`, `compday_*`, `bit28_*`, `mvideo_*`, `eldorado_*`, `priceru_*`, `youla_*`,
+`kns_*`, `nix_*`, `onlinetrade_*`), grocery & express delivery (`vkusvill_*`,
+`globus_*`, `magnit_*`, `lenta_*`, `auchan_*`, `metro_*`, `pyaterochka_*`,
+`perekrestok_*`, `av_*`, `dixy_*`, `lavka_*`, `yandex_eda_*`) plus
 `compare_prices` / `compare_basket` / `compare_from_url` / `compare_price_history` / `compare_review_signals` / `compare_watchlist` / `compare_sources` and its own
 `marketplace_sources` and `marketplace_health`. Tool names keep their prefixes,
 so habits and configs carry over — but the operator wires a single `marketplace`
-entry instead of per-source entries. The server exposes 64 tools.
+entry instead of per-source entries. The server exposes 88 tools.
 
 ## When to use
 - "Where is X cheapest" — compare_prices fans out across all searchable sources

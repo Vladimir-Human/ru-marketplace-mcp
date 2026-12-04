@@ -189,6 +189,14 @@ async def test_valid_source_input_can_reach_the_transport(case, transport_spies)
         "/komplektuyuszie/protsessory/482304.htm",
         "/protsessor-amd-ryzen-7-9700x/",
         "/product/index/id/123456789/",
+        "/goods/moloko-3-49759/",
+        "/products/moloko-viola-uht-32-973ml-713696_ST",
+        "/product/moloko--4333821/",
+        "/product/moloko--2059346",
+        "/i/232715/",
+        "/product/banany-spelye-10e0074360/",
+        "/good/moloko-1-liter",
+        "/retail/perekryostok/product/09fe3ce5-77db-4edd-ab53-18beabd501ba?placeSlug=perekryostok_dn3hm",
     )
     candidates = [f"https://{host.lstrip('.')}{path}" for path in paths] + [
         "123456789012",
@@ -230,6 +238,9 @@ PAGE_HOST_BASELINES = {
     "wildberries": ("www.wildberries.ru", "wildberries.ru"),
     "detsky_mir": ("www.detmir.ru", "detmir.ru"),
     "youla": ("youla.ru", "www.youla.ru", "m.youla.ru"),
+    "metro": ("online.metro-cc.ru", "www.metro-cc.ru", "metro-cc.ru"),
+    "pyaterochka": ("5ka.ru", "www.5ka.ru"),
+    "perekrestok": ("www.perekrestok.ru", "perekrestok.ru"),
 }
 
 
