@@ -9,7 +9,7 @@ clear it cleanly via browser handoff or ``marketplace-mcp unblock``.
 # START_MODULE_CONTRACT
 # PURPOSE: Centralize positive-evidence challenge and rate-limit detection across HTTP and CDP connectors.
 # SCOPE: Pure URL/HTML/payload classifiers and typed error builders; no network, no browser I/O, no CAPTCHA solving.
-# DEPENDS: mcp_core.errors,sources; stdlib dataclasses,re,urllib.parse,collections.abc,typing.
+# DEPENDS: mcp_core.errors; stdlib collections.abc,dataclasses,re,typing,urllib.parse.
 # LINKS: M-CHALLENGE; M-ERRORS; M-KIT; M-SOURCES; R-EARLY-BLOCK-HANDOFF; R-CHALLENGE-ACTION; R-ERRORS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -61,11 +61,11 @@ _PUNISH_PATH_RE = re.compile(r"(?:^|/)punish(?:/|$|\?)", re.IGNORECASE)
 _SHOWCAPTCHA_PATH_RE = re.compile(r"(?:^|/)showcaptcha(?:/|$)", re.IGNORECASE)
 _CF_PATH_RE = re.compile(r"/cdn-cgi/challenge-platform(?:/|$)", re.IGNORECASE)
 
-# Positive vendor HTML markup signatures (never bare "captcha" or "firewall":
-# healthy Yandex pages carry <div id=/content/captchaService> and ads can mention those words).
+# Positive challenge-only vendor HTML markup signatures (never bare "captcha",
+# passive Cloudflare /scripts/jsd/main.js beacons, or passive ServicePipe loaders).
 _CLOUDFLARE_HTML_RE = re.compile(
-    r"cf-browser-verification|cf_chl_opt|/cdn-cgi/challenge-platform|challenge-running|"
-    r"challenges\.cloudflare\.com/turnstile",
+    r"cf-browser-verification|cf_chl_opt|/cdn-cgi/challenge-platform/h/[^\"'\s<>]*/orchestrate|"
+    r"challenge-running|challenges\.cloudflare\.com/turnstile",
     re.IGNORECASE,
 )
 _SMARTCAPTCHA_HTML_RE = re.compile(
@@ -77,17 +77,20 @@ _QRATOR_HTML_RE = re.compile(
     re.IGNORECASE,
 )
 _X5SEC_HTML_RE = re.compile(r"x5secdata=|_____tmd_____/punish|rgv587_flag", re.IGNORECASE)
-_SERVICEPIPE_HTML_RE = re.compile(r"x-sp-crid|id_sp_challenge|sp-challenge|servicepipe", re.IGNORECASE)
+_SERVICEPIPE_HTML_RE = re.compile(
+    r"x-sp-crid|id_sp_challenge|sp-challenge|id_captcha_frame_div|servicepipe\.tech/static/checkjs/",
+    re.IGNORECASE,
+)
 
-# Document-title challenge patterns (ordered from most specific vendor to generic).
-_TITLE_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
+# Vendor-specific document titles (safe before generic product/length guards).
+_VENDOR_TITLE_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
     (
         re.compile(r"just\s+a\s+moment|attention\s+required!\s*\|\s*cloudflare", re.IGNORECASE),
         "cloudflare",
         "Cloudflare challenge title",
     ),
     (
-        re.compile(r"smartcaptcha|вы\s+не\s+робот|робот\s+ли\s+вы", re.IGNORECASE),
+        re.compile(r"\bsmartcaptcha\b", re.IGNORECASE),
         "smartcaptcha",
         "SmartCaptcha challenge title",
     ),
@@ -101,12 +104,29 @@ _TITLE_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
         "anti_bot",
         "DDoS-Guard challenge title",
     ),
+)
+
+# Generic human-check titles (checked only AFTER the product-page/price guard and short-body gate,
+# and anchored so product/book/movie titles like "Книга «Я не робот» — купить" or
+# "Доступ ограничен — сериал DVD — Авито" never false-positive).
+_GENERIC_TITLE_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
     (
         re.compile(
-            r"доступ\s+ограничен|проверка\s+браузера|подтвердите,\s*что\s+вы\s+не\s+робот|"
+            r"^\s*(?:ой[!.,]?\s+)?(?:вы\s+не\s+робот|робот\s+ли\s+вы)[?!.\s]*$",
+            re.IGNORECASE,
+        ),
+        "smartcaptcha",
+        "SmartCaptcha challenge title",
+    ),
+    (
+        re.compile(
+            r"^\s*(?:ой[!.,]?\s+)?(?:"
+            r"доступ\s+ограничен(?:\s*[:\-—|]\s*проблема\s+с\s+ip)?|"
+            r"проверка\s+браузера|подтвердите,\s*что\s+вы\s+не\s+робот|"
             r"проверка,\s*что\s+вы\s+не\s+робот|пройдите\s+проверку|я\s+не\s+робот|"
             r"verify\s+you\s+are\s+(?:a\s+)?human|are\s+you\s+(?:a\s+)?human|human\s+verification|"
-            r"bot\s+protection",
+            r"bot\s+protection"
+            r")[?!.\s]*$",
             re.IGNORECASE,
         ),
         "captcha",
@@ -125,14 +145,18 @@ _VISIBLE_CHALLENGE_RE = re.compile(
     re.IGNORECASE,
 )
 _PRODUCT_PAGE_GUARD_RE = re.compile(
-    r'"@type"\s*:\s*"Product"|data-nm-id=|catalog-product__name|data-zone-name="productSnippet"',
+    r'"@type"\s*:\s*"Product"|itemprop=["\'](?:price|offers)["\']|'
+    r"data-nm-id=|catalog-product__name|data-zone-name=\"productSnippet\"|data-apiary=\"patch\"|"
+    r"data-marker=[\"'](?:item-view/|seller-info)|"
+    r"class=[\"'][^\"']*(?:x-product-card|product-card|product-buy|price-block)",
     re.IGNORECASE,
 )
+_PRICE_TEXT_RE = re.compile(r"\d[\d\s\u00a0\u202f]{0,12}\s*[₽¥]")
 # Lamoda's refusal page ("Запрос отклонен") is a timed wait (rate_limited), never a human challenge.
 _LAMODA_REFUSAL_RE = re.compile(r"запрос\s+отклон", re.IGNORECASE)
 
-_RATE_LIMIT_TITLE_RE = re.compile(r"\b429\b|too\s+many\s+requests|слишком\s+много\s+запросов", re.IGNORECASE)
-_RATE_LIMIT_BODY_RE = re.compile(
+# Full rate-limit phrases only (never bare "429", which appears in SKUs/models like "Makita 429").
+_RATE_LIMIT_PHRASE_RE = re.compile(
     r"\b429\b\s+too\s+many\s+requests|too\s+many\s+requests|слишком\s+много\s+запросов|превышен\s+лимит\s+запросов",
     re.IGNORECASE,
 )
@@ -196,10 +220,16 @@ def _visible_html_text(html: str) -> str:
     return re.sub(r"\s+", " ", _STRIP_TAGS_RE.sub(" ", cleaned)).strip()
 
 
-def _match_title(title: str, *, default_type: str = "captcha") -> ChallengeMatch | None:
+def _match_title(
+    title: str,
+    *,
+    default_type: str = "captcha",
+    include_generic: bool = True,
+) -> ChallengeMatch | None:
     if not title:
         return None
-    for pattern, kind, reason in _TITLE_PATTERNS:
+    patterns = (*_VENDOR_TITLE_PATTERNS, *_GENERIC_TITLE_PATTERNS) if include_generic else _VENDOR_TITLE_PATTERNS
+    for pattern, kind, reason in patterns:
         if pattern.search(title):
             resolved = default_type if kind == "captcha" and default_type != "captcha" else kind
             return ChallengeMatch(resolved, reason)
@@ -210,8 +240,9 @@ def detect_challenge_html(body: str | None, *, url: str = "") -> ChallengeMatch 
     """Detect a challenge interstitial from a URL or HTML response body.
 
     JSON payloads return None immediately so listing titles or API fields never trigger
-    HTML heuristics. Vendor markup checks avoid bare substrings like ``captcha`` so
-    healthy pages with passive placeholders (e.g. Yandex ``captchaService``) stay clean.
+    HTML heuristics. Vendor markup checks require challenge-only markers (excluding
+    passive beacons/loaders), and generic titles run only after the product-page guard
+    and short-visible-text gate so healthy product pages never false-positive.
     """
     if url_match := detect_challenge_url(url):
         return url_match
@@ -236,18 +267,17 @@ def detect_challenge_html(body: str | None, *, url: str = "") -> ChallengeMatch 
     if _QRATOR_HTML_RE.search(head):
         return ChallengeMatch("qrator", "Qrator challenge HTML")
 
-    if (title_match := _match_title(title)) and not _LAMODA_REFUSAL_RE.search(title):
+    if (title_match := _match_title(title, include_generic=False)) and not _LAMODA_REFUSAL_RE.search(title):
         return title_match
 
     if _PRODUCT_PAGE_GUARD_RE.search(head):
         return None
     visible = _visible_html_text(head)
-    if (
-        visible
-        and len(visible) < 4000
-        and not _LAMODA_REFUSAL_RE.search(visible)
-        and _VISIBLE_CHALLENGE_RE.search(visible)
-    ):
+    if len(visible) >= 2000 or _LAMODA_REFUSAL_RE.search(visible) or _PRICE_TEXT_RE.search(visible):
+        return None
+    if (title_match := _match_title(title, include_generic=True)) and not _LAMODA_REFUSAL_RE.search(title):
+        return title_match
+    if visible and _VISIBLE_CHALLENGE_RE.search(visible):
         return ChallengeMatch("captcha", "anti-bot verification copy in HTML")
     return None
 
@@ -262,13 +292,15 @@ def detect_rate_limit_html(body: str | None) -> bool:
         return False
     if not _HTML_LOOKALIKE_RE.search(head[:4096]):
         return False
-    title = _extract_title(head)
-    if title and _RATE_LIMIT_TITLE_RE.search(title):
-        return True
     if _PRODUCT_PAGE_GUARD_RE.search(head):
         return False
     visible = _visible_html_text(head)
-    return bool(visible and len(visible) < 2000 and _RATE_LIMIT_BODY_RE.search(visible))
+    if len(visible) >= 2000 or _PRICE_TEXT_RE.search(visible):
+        return False
+    title = _extract_title(head)
+    if title and _RATE_LIMIT_PHRASE_RE.search(title):
+        return True
+    return bool(visible and _RATE_LIMIT_PHRASE_RE.search(visible))
 
 
 # END_BLOCK_HTML_DETECTION
@@ -285,7 +317,7 @@ def detect_challenge_page_payload(
 
     Honours document-title separation: card payloads carry product names in ``title`` and
     document.title in ``page_title``, so only ``page_title`` is inspected when present.
-    Body snippets are consulted only when no items were extracted.
+    Generic titles and body snippets are consulted only when no items/product were extracted.
     """
     page_url = url or str(data.get("url") or "")
     if url_match := detect_challenge_url(page_url):

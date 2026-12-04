@@ -34,7 +34,7 @@ from fastmcp.exceptions import ToolError
 
 from mcp_core.build_age import old_build_info
 from mcp_core.redact import redact_value
-from mcp_core.sources import ALIASES, BY_NAME, SOURCES, UNBLOCK_PAGES, SourceSpec
+from mcp_core.sources import ALIASES, BY_NAME, ROUTE_API, SOURCES, UNBLOCK_PAGES, SourceSpec, source_route
 
 
 def _resolve_provider_source(provider: str | None) -> SourceSpec | None:
@@ -219,7 +219,7 @@ class ChallengeRequiredError(ConnectorError):
                     "scraping-profile Chrome and have the user complete it there. Then call this tool "
                     "again after the user confirms it is done."
                 )
-            if spec is not None and spec.access == "anonymous_http" and spec.name != "wildberries":
+            if spec is not None and source_route(spec.name) == ROUTE_API:
                 return (
                     f"{spec.name} uses anonymous HTTP rather than the scraping-profile Chrome; "
                     "wait before retrying or switch network/proxy if configured, then call this tool again."

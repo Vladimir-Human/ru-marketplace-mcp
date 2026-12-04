@@ -84,6 +84,12 @@ def test_detect_challenge_url_ignores_clean_catalog_urls(url: object) -> None:
             "servicepipe",
         ),
         (
+            "<html><head><title>Check</title></head>"
+            "<body><div id='id_captcha_frame_div'></div>"
+            "<script src='https://servicepipe.tech/static/checkjs/loader.js'></script></body></html>",
+            "servicepipe",
+        ),
+        (
             "<!doctype html><html><head><title>Проверка браузера</title></head>"
             "<body><p>Пожалуйста, подождите</p></body></html>",
             "captcha",
@@ -120,6 +126,18 @@ def test_detect_challenge_html_detects_vendor_and_generic_walls(html: str, expec
         # Lamoda refusal page is rate_limited, never challenge_required.
         "<!doctype html><html><head><title>Запрос отклонен</title></head>"
         "<body><h1>Запрос отклонен</h1><p>Попробуйте позже.</p></body></html>",
+        # Passive Cloudflare JS-detection beacon on healthy pages must not trigger challenge_required.
+        "<!doctype html><html><head><title>Каталог товаров</title></head>"
+        "<body><script src='/cdn-cgi/challenge-platform/scripts/jsd/main.js'></script>"
+        "<main>Товар 1 — 12 990 ₽</main></body></html>",
+        # Passive ServicePipe loader script on healthy pages must not trigger challenge_required.
+        "<!doctype html><html><head><title>ОнлайнТрейд — Каталог</title></head>"
+        "<body><script src='https://servicepipe.tech/loaders/site.js'></script>"
+        "<main>Процессор Intel Core i5 — 19 990 ₽</main></body></html>",
+        # Healthy item page whose title contains a generic phrase ("Я не робот" / "Доступ ограничен").
+        "<!doctype html><html><head><title>Книга «Я не робот» — купить</title></head>"
+        '<body><script type="application/ld+json">{"@type":"Product","name":"Книга Я не робот"}</script>'
+        "<p>Цена 790 ₽</p></body></html>",
         # Malformed truncated JSON must return None so real ParserDriftError stays parser_drift.
         '{"offers": [{"id": 1, "price": ',
     ],
@@ -148,6 +166,10 @@ def test_detect_rate_limit_html_matches_429_pages(html: str) -> None:
         "",
         '{"error": "429 Too Many Requests"}',
         "plain 429 text without html",
+        "<!doctype html><html><head><title>Пильный диск Makita 429 — купить</title></head>"
+        "<body><h1>Пильный диск Makita 429</h1><p>1 290 ₽</p></body></html>",
+        "<!doctype html><html><head><title>429 Too Many Requests — сборник</title></head>"
+        '<body><script type="application/ld+json">{"@type":"Product","name":"Album"}</script></body></html>',
         "<!doctype html><html><head><title>Catalog</title></head>"
         '<body><article data-zone-name="productSnippet">Router 429 Too Many Requests Edition</article></body></html>',
     ],

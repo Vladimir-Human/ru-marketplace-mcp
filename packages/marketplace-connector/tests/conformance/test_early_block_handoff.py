@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -889,7 +890,11 @@ async def test_handoff_cleaning_lease_waits_for_cleanup_and_opens_fresh_page(mon
                 allowed_hosts={"shop.test"},
             )
         )
-        await asyncio.sleep(0.02)
+        # Let fresh_task advance into waiting for the cleaning lease before releasing cleanup.
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert not fresh_task.done(), "fresh read must wait for cleaning lease teardown instead of failing early"
+        assert len(pages) == 1, "fresh page must not open until the cleaning lease finishes closing"
         release_cleanup.set()
         payload, next_expiry = await asyncio.wait_for(fresh_task, timeout=2.0)
         assert payload == {"products": ["fresh"]}
@@ -898,6 +903,84 @@ async def test_handoff_cleaning_lease_waits_for_cleanup_and_opens_fresh_page(mon
     finally:
         release_cleanup.set()
         await handoff.close_handoffs()
+
+
+# ------------------------------------ Negative Fixture Controls (No False Blocks) ----
+
+
+@pytest.mark.req("R-EARLY-BLOCK-HANDOFF.no-false-drift", "R-EARLY-BLOCK-HANDOFF.rate-limit")
+@pytest.mark.parametrize(
+    "mutated_title",
+    [
+        "Пильный диск Makita 429 — купить на Авито",
+        "Книга «Я не робот» — купить на Авито",
+        "Доступ ограничен — сериал DVD — Авито",
+    ],
+)
+async def test_avito_card_healthy_fixture_with_trigger_title_stays_healthy(monkeypatch, mutated_title):
+    from avito_connector import server
+
+    server._cache.clear()
+    server._pacer.record_success()
+    raw = (
+        Path(__file__).resolve().parents[3] / "avito-connector" / "tests" / "fixtures" / "item_page_7924452716.html"
+    ).read_text(encoding="utf-8")
+    mutated = re.sub(r"<title>.*?</title>", f"<title>{mutated_title}</title>", raw, count=1, flags=re.S)
+    assert mutated != raw
+
+    @asynccontextmanager
+    async def fake_open_page(url, wait_ms=0, *, allowed_hosts=None):
+        page = SimpleNamespace(
+            url=url,
+            content=AsyncMock(return_value=mutated),
+            evaluate=AsyncMock(return_value=None),
+        )
+        yield page
+
+    monkeypatch.setattr(server, "open_page", fake_open_page)
+    monkeypatch.setattr(server, "_polite_wait", AsyncMock())
+
+    card = await server.avito_card("https://www.avito.ru/moskva/telefony/iphone_15_128_gb_sim_esim_7924452716")
+    assert card.title
+    assert card.price_rub is not None
+    assert card.meta.healthy is True
+    assert server._pacer.consecutive_refusals == 0
+
+
+@pytest.mark.req("R-EARLY-BLOCK-HANDOFF.no-false-drift", "R-EARLY-BLOCK-HANDOFF.rate-limit")
+@pytest.mark.parametrize(
+    "mutated_title",
+    [
+        "Пильный диск Makita 429 — купить на Яндекс Маркете",
+        "Книга «Я не робот» — купить на Яндекс Маркете",
+        "Доступ ограничен — сериал DVD — Яндекс Маркет",
+    ],
+)
+async def test_yandex_search_and_card_healthy_fixtures_with_trigger_title_stay_healthy(monkeypatch, mutated_title):
+    from yandex_connector import server
+
+    server._cache.clear()
+    fixtures = Path(__file__).resolve().parents[3] / "yandex-connector" / "tests" / "fixtures"
+    search_html = (fixtures / "search_iphone.html").read_text(encoding="utf-8")
+    card_html = (fixtures / "card_washer.html").read_text(encoding="utf-8")
+    head = f"<html><head><title>{mutated_title}</title></head>"
+    mutated_search = search_html.replace("<html>", head, 1)
+    mutated_card = card_html.replace("<html>", head, 1)
+
+    async def fake_get_text_with_retries(client, url, **kw):
+        return (200, mutated_search if "/search" in url else mutated_card)
+
+    monkeypatch.setattr(server, "get_text_with_retries", fake_get_text_with_retries)
+
+    search = await server.yandex_search("429")
+    assert search.items
+    assert any(it.price_rub is not None for it in search.items)
+    assert search.meta.healthy is True
+
+    card = await server.yandex_card("763970960")
+    assert card.title
+    assert card.price_rub is not None
+    assert card.meta.healthy is True
 
 
 # ------------------------------------------------------------ Unblock CLI ----
@@ -943,7 +1026,7 @@ def test_unblock_reuses_existing_challenge_tab_when_chrome_already_running(monke
     assert created_tabs == [], "must reuse the already-open challenge tab instead of creating a duplicate"
     assert shown_targets == ["existing-ozon-challenge"]
     out = capsys.readouterr().out
-    assert unblock.UNBLOCK_PAGES["ozon"] in out or "ozon" in out
+    assert f"{unblock.UNBLOCK_PAGES['ozon']} (reused existing tab)" in out
 
 
 @pytest.mark.req("R-EARLY-BLOCK-HANDOFF.unblock")

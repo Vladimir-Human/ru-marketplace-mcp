@@ -459,6 +459,10 @@ def _check_rendered_page(status: int, body: str, tier: str, what: str) -> None:
     document = _ItemPageHTML()
     document.feed(body)
     document.close()
+    # A rendered page carrying a schema.org Product block is a real listing,
+    # never a firewall interstitial (even if the ad title says "Доступ ограничен").
+    if any('"@type"' in script and '"Product"' in script for script in document.scripts):
+        return
     # Do not mistake firewall-related JS bundled into a valid item page for
     # a challenge; inspect visible text plus the existing short body prefix.
     preview = (body[:300] + " " + " ".join(document.text)).lower()
