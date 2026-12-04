@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import html as html_lib
 import json
+import math
 import re
 import urllib.parse
 from collections.abc import Mapping
@@ -110,7 +111,14 @@ _CHALLENGE_MARKERS: tuple[str, ...] = (
     "enable javascript and cookies to continue",
 )
 
-# High-risk trap cues in titles override generic content_type_id values (e.g. shared/offline inside "account").
+_NEGATED_TRAP_RE = re.compile(
+    r"(?i)\b(?:(?:не|not)\s+(?:это\s+|является\s+|a\s+|an\s+)?|(?:без|no)\s+)"
+    r"(?:аренд\w*|прокат|rent(?:al)?|"
+    r"офф?лайн(?:\s*[-–]?\s*(?:активац\w*|аккаунт\w*))?|offline(?:\s+(?:activation|account))?|"
+    r"общ(?:ий|его|ая|ую|ие)\s+акк\w*|общ\.\s*акк\w*|shared\s+account|п[23]\b|p[23]\b)"
+)
+
+# High-risk trap cues in titles/descriptions override generic content_type_id values.
 _TRAP_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("rental", re.compile(r"(?i)(?:аренд\w*|прокат|\brent(?:al)?\b)")),
     (
@@ -144,11 +152,30 @@ _GENERAL_DELIVERY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("account", re.compile(r"(?i)(?:аккаунт\w*|\baccount\b)")),
 )
 
-_REGION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+_EXCL_PREFIX = r"(?:кроме|без|не\s+для|except|excl\.?|not\s+for)"
+_RU_TOKEN = r"(?:ру|рф|ru|росси\w*|russia)"
+_REGION_EXCLUSION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "GLOBAL (excl. RU/CIS)",
+        re.compile(rf"(?i)\b{_EXCL_PREFIX}\s+{_RU_TOKEN}\b[^a-zа-яё0-9]{{0,5}}(?:(?:и|and)\s+)?(?:снг|cis)\b"),
+    ),
     (
         "GLOBAL (excl. RU/BY)",
-        re.compile(r"(?i)(?:кроме\s+(?:ру|рф)[^a-zа-я0-9]{0,5}(?:и\s+)?(?:рб|беларус)|except\s+ru\s*/?\s*(?:rb|by))"),
+        re.compile(
+            rf"(?i)\b{_EXCL_PREFIX}\s+{_RU_TOKEN}\b[^a-zа-яё0-9]{{0,5}}(?:(?:и|and)\s+)?(?:рб|rb|by|беларус\w*|belarus)\b"
+        ),
     ),
+    (
+        "GLOBAL (excl. RU)",
+        re.compile(rf"(?i)\b{_EXCL_PREFIX}\s+{_RU_TOKEN}\b"),
+    ),
+)
+
+_EXCLUDED_CLAUSE_RE = re.compile(
+    rf"(?i)\b{_EXCL_PREFIX}\s+(?:[a-zа-яё0-9]{{1,15}}(?:\s*(?:[/,&+]|и|and)\s*[a-zа-яё0-9]{{1,15}}){{0,3}})"
+)
+
+_REGION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("RU/CIS", re.compile(r"(?i)(?:\b(?:рф|ru)\s*[/+,-]\s*(?:снг|cis)\b|\b(?:снг|cis)\s*[/+,-]\s*(?:рф|ru)\b)")),
     ("GLOBAL", re.compile(r"(?i)(?:\bglobal\b|\bworld(?:wide)?\b|все\s+регион|любой\s+регион|\bмир\b)")),
     ("RU", re.compile(r"(?i)(?:\bрф\b|\bru\b|росси[яию]|работает\s+в\s+рф)")),
@@ -266,7 +293,7 @@ def image_url(raw_image: object) -> str:
     parsed = _strict_parse_url(candidate, _IMAGE_HOSTS)
     if parsed is None or parsed.scheme.lower() != "https":
         return ""
-    return candidate
+    return urllib.parse.urlunsplit(parsed)
 
 
 def clean_markup(value: object, *, max_chars: int = _MAX_DESCRIPTION_CHARS) -> str:
@@ -298,6 +325,8 @@ def parse_cursor(raw_cursor: str | None) -> list[Any] | None:
     for tok in parsed:
         if isinstance(tok, bool) or not isinstance(tok, (int, float, str)):
             raise ValueError("cursor tokens must be scalar numbers or strings")
+        if isinstance(tok, float) and not math.isfinite(tok):
+            raise ValueError("cursor numeric tokens must be finite")
     return parsed
 
 
@@ -306,33 +335,39 @@ def parse_cursor(raw_cursor: str | None) -> list[Any] | None:
 
 # START_BLOCK_CURRENCY_DELIVERY_STOCK
 def classify_delivery_type(title: str, *, content_type_id: int | None = None, description: str = "") -> str | None:
-    """Detect delivery/access form using trap-first title cues, upstream content_type_id, then general cues."""
+    """Detect delivery/access form: check non-negated traps in title, then description, before content_type_id/benign cues."""
+    clean_title = _NEGATED_TRAP_RE.sub(" ", title)
+    clean_desc = _NEGATED_TRAP_RE.sub(" ", description[:_MAX_DESCRIPTION_CHARS]) if description else ""
+
     for label, pattern in _TRAP_PATTERNS:
-        if pattern.search(title):
+        if pattern.search(clean_title):
             return label
+    if clean_desc:
+        for label, pattern in _TRAP_PATTERNS:
+            if pattern.search(clean_desc):
+                return label
     if content_type_id is not None and content_type_id in CONTENT_TYPE_MAP:
         mapped = CONTENT_TYPE_MAP[content_type_id]
         # Avoid classifying explicit "покупка на ваш аккаунт" as a sold account even if content_type_id=1.
-        if mapped == "account" and re.search(r"(?i)(?:на\s+ваш\s+акк|for\s+your\s+account)", title):
+        if mapped == "account" and re.search(r"(?i)(?:на\s+ваш\s+акк|for\s+your\s+account)", clean_title):
             return "activation"
         return mapped
     for label, pattern in _GENERAL_DELIVERY_PATTERNS:
-        if pattern.search(title):
+        if pattern.search(clean_title):
             return label
-    if description:
-        snippet = description[:600]
-        for label, pattern in _TRAP_PATTERNS:
-            if pattern.search(snippet):
-                return label
     return None
 
 
 def extract_region(title: str) -> str | None:
-    """Extract an explicit region qualifier from a listing title, or None when unstated."""
+    """Extract an explicit region qualifier from a listing title without inverting exclusions."""
     if not title:
         return None
-    for label, pattern in _REGION_PATTERNS:
+    for label, pattern in _REGION_EXCLUSION_PATTERNS:
         if pattern.search(title):
+            return label
+    positive_text = _EXCLUDED_CLAUSE_RE.sub(" ", title)
+    for label, pattern in _REGION_PATTERNS:
+        if pattern.search(positive_text):
             return label
     return None
 

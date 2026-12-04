@@ -155,7 +155,7 @@ def test_delivery_traps_feedback_counters_and_no_fabrication() -> None:
 
     card_ps4 = parser.parse_card_html(load_html("card_cyberpunk_ps4_live.html"), requested_id="3564688")
     assert card_ps4["delivery_type"] == "offline_activation"
-    assert card_ps4["region"] == "RU"
+    assert card_ps4["region"] is None  # (PS4/RUS) is language tag, not region
     assert card_ps4["good_feedback"] == 7
     assert card_ps4["bad_feedback"] == 0
     assert card_ps4["review_count"] == 7
@@ -166,6 +166,124 @@ def test_delivery_traps_feedback_counters_and_no_fabrication() -> None:
     assert parser.classify_delivery_type("Cyberpunk 2077 Аренда аккаунта 7 дней") == "rental"
     assert parser.classify_delivery_type("Windows 11 Pro Ключ активации") == "key"
     assert parser.classify_delivery_type("Mystery Item 123") is None
+
+
+@pytest.mark.req("R-WMCENTRE-CONNECTOR.prices-currency")
+def test_visible_foreign_currency_overrides_rub_meta_and_nested_promo_html() -> None:
+    # P0 currency truth: visible '$' overrides conflicting <meta itemprop="priceCurrency" content="RUB">
+    usd_card_html = """<!DOCTYPE html><html><body><article class="node" itemscope itemtype="http://schema.org/Product">
+    <h1 itemprop="name">Cyberpunk 2077 Steam Key</h1>
+    <meta itemprop="sku" content="123456">
+    <meta itemprop="price" content="15">
+    <meta itemprop="priceCurrency" content="RUB">
+    <link itemprop="availability" href="http://schema.org/InStock">
+    <div class="basket_block"><div class="price"><div class="value">15.00 $</div></div></div>
+    </article></body></html>"""
+    parsed_usd = parser.parse_card_html(usd_card_html, requested_id="123456")
+    assert parsed_usd["price_rub"] is None
+    assert parsed_usd["price_native"] == 15.0
+    assert parsed_usd["currency"] == "USD"
+    assert parsed_usd["old_price_rub"] is None
+
+    # Fallback to explicit meta currency still works when visible text carries no glyph
+    no_glyph_html = usd_card_html.replace("15.00 $", "1 500")
+    parsed_fallback = parser.parse_card_html(no_glyph_html, requested_id="123456")
+    assert parsed_fallback["price_rub"] == 1500.0
+    assert parsed_fallback["currency"] == "RUB"
+
+    # P1 nested promo HTML in search rows (both <s> before price and .old_price after price)
+    promo_search_html = """<!DOCTYPE html><html><body><div class="content_views">
+    <div class="row">
+      <a class="name_game" href="/item/cyberpunk-key-111">Cyberpunk 2077 Steam Key</a>
+      <div class="price"><s>1500 ₽</s> 990 ₽</div>
+    </div>
+    <div class="row">
+      <a class="name_game" href="/item/cyberpunk-gift-222">Cyberpunk 2077 Steam Gift</a>
+      <div class="price">990 ₽ <span class="old_price">1500 ₽</span></div>
+    </div>
+    </div></body></html>"""
+    promo_search = parser.parse_search_html(promo_search_html, page=1)
+    assert promo_search["status"] == "ok"
+    assert promo_search["parser_warnings"] == []
+    assert len(promo_search["items"]) == 2
+    for item in promo_search["items"]:
+        assert item["price_rub"] == 990.0
+        assert item["old_price_rub"] == 1500.0
+        assert item["discount_percent"] == 34
+
+    # P1 nested promo HTML in card + hostile nested .fild/.product_end inside description
+    promo_card_html = """<!DOCTYPE html><html><body><article class="node" itemscope itemtype="http://schema.org/Product">
+    <h1 itemprop="name">Cyberpunk 2077 Steam Key</h1>
+    <meta itemprop="sku" content="123456">
+    <meta itemprop="priceCurrency" content="RUB">
+    <link itemprop="availability" href="http://schema.org/InStock">
+    <div class="fild"><div class="label">Продаж:</div><div class="value">100+</div></div>
+    <div class="basket_block"><div class="price"><div class="label">цена:</div>
+      <div class="value"><s>1500 ₽</s> 990 ₽</div>
+    </div></div>
+    <div itemprop="description">
+      <div class="fild"><div class="label">Продаж:</div><div class="value">999999</div></div>
+      <div class="product_end">Товар закончился</div>
+      Честное описание ключа.
+    </div>
+    </article></body></html>"""
+    parsed_promo = parser.parse_card_html(promo_card_html, requested_id="123456")
+    assert parsed_promo["in_stock"] is True
+    assert parsed_promo["price_rub"] == 990.0
+    assert parsed_promo["old_price_rub"] == 1500.0
+    assert parsed_promo["discount_percent"] == 34
+    assert parsed_promo["sales_count"] == 100
+    assert "Честное описание ключа." in parsed_promo["description"]
+
+    promo_card_span = promo_card_html.replace("<s>1500 ₽</s> 990 ₽", '990 ₽ <span class="old_price">1500 ₽</span>')
+    parsed_promo_span = parser.parse_card_html(promo_card_span, requested_id="123456")
+    assert parsed_promo_span["price_rub"] == 990.0
+    assert parsed_promo_span["old_price_rub"] == 1500.0
+    assert parsed_promo_span["discount_percent"] == 34
+
+
+@pytest.mark.req("R-WMCENTRE-CONNECTOR.delivery-clarity")
+def test_region_exclusions_and_delivery_negations_and_description_traps() -> None:
+    # Region exclusions MUST never invert to positive RU or bare GLOBAL, and (PS4/RUS) is language not region
+    assert parser.extract_region("Cyberpunk 2077 (PS4/RUS) П3-Активация") is None
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (КРОМЕ РФ)") == "GLOBAL (excl. RU)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (кроме России)") == "GLOBAL (excl. RU)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (except RU)") == "GLOBAL (excl. RU)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key GLOBAL (кроме РФ)") == "GLOBAL (excl. RU)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (кроме RU/BY)") == "GLOBAL (excl. RU/BY)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (кроме РФ/СНГ)") == "GLOBAL (excl. RU/CIS)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (кроме США)") is None
+    assert parser.extract_region("Cyberpunk 2077 Steam Key EU (except US)") == "EU"
+
+    # Negated trap phrases never cause false trap labels, while keeping 'без guard'
+    assert parser.classify_delivery_type("Cyberpunk 2077 Steam Key (НЕ аренда, НЕ оффлайн, НЕ общий аккаунт)") == "key"
+    assert parser.classify_delivery_type("Cyberpunk 2077 Steam Аккаунт без Guard") == "offline_activation"
+
+    # Traps buried in description override benign title/category cues
+    assert (
+        parser.classify_delivery_type(
+            "Cyberpunk 2077 Steam Аккаунт",
+            category_path=["Игры", "Аккаунты"],
+            description="Внимание! Это оффлайн активация, общий аккаунт.",
+        )
+        == "offline_activation"
+    )
+    assert (
+        parser.classify_delivery_type(
+            "Cyberpunk 2077 Steam Ключ",
+            description="Это общий аккаунт Steam, не меняйте пароль.",
+        )
+        == "shared_account"
+    )
+
+
+@pytest.mark.req("R-WMCENTRE-CONNECTOR.hosts-identity")
+def test_image_url_canonicalizes_schemeless_url() -> None:
+    assert (
+        parser.image_url("digiseller.mycdn.ink/imgwebp.ashx?id_d=3564688")
+        == "https://digiseller.mycdn.ink/imgwebp.ashx?id_d=3564688"
+    )
+    assert parser.image_url("http://digiseller.mycdn.ink/imgwebp.ashx?id_d=3564688") == ""
 
 
 @pytest.mark.req("R-WMCENTRE-CONNECTOR.errors-cooldown-cache-selfcheck")

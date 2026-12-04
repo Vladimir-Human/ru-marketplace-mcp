@@ -230,8 +230,9 @@ def _raise_transport_exception(exc: Exception, label: str) -> None:
 def _classify_http_status(status: int, text: str, label: str, *, retry_after: float | None = None) -> None:
     if status == 429:
         delay = retry_after if (retry_after is not None and retry_after > 0) else DEFAULT_429_COOLDOWN_S
-        _pacer.record_refusal()
-        host_cooldowns().record(API_HOST, delay, reason="rate_limited", status_code=429)
+        if host_cooldowns().active(API_HOST) is None:
+            _pacer.record_refusal()
+            host_cooldowns().record(API_HOST, delay, reason="rate_limited", status_code=429)
         raise_tool_error(RateLimitedError("ggsel", retry_after_s=delay))
     if status == 404:
         raise_tool_error(NotFoundError(f"{label}: resource not found (HTTP 404)", provider="ggsel"))

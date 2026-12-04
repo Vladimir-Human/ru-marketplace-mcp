@@ -95,7 +95,14 @@ _OOS_CARD_MARKERS: tuple[str, ...] = (
     "товар временно отсутствует",
 )
 
-_DELIVERY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+_NEGATED_TRAP_RE = re.compile(
+    r"(?i)\b(?:(?:не|not)\s+(?:это\s+|является\s+|a\s+|an\s+)?|(?:без|no)\s+)"
+    r"(?:аренд\w*|прокат|rent(?:al)?|"
+    r"офф?лайн(?:\s*[-–]?\s*(?:активац\w*|аккаунт\w*))?|offline(?:\s+(?:activation|account))?|"
+    r"общ(?:ий|его|ая|ую|ие)\s+акк\w*|общ\.\s*акк\w*|shared\s+account|п[23]\b|p[23]\b)"
+)
+
+_TRAP_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("rental", re.compile(r"(?i)(?:аренд\w*|прокат|\brent(?:al)?\b)")),
     (
         "offline_activation",
@@ -104,6 +111,9 @@ _DELIVERY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         ),
     ),
     ("shared_account", re.compile(r"(?i)(?:общ(?:ий|его|ая|ую|ие)\s+акк\w*|общ\.\s*акк\w*|shared\s+account)")),
+)
+
+_GENERAL_DELIVERY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "subscription",
         re.compile(
@@ -125,14 +135,33 @@ _DELIVERY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("account", re.compile(r"(?i)(?:аккаунт\w*|\baccount\b|учетн\w*\s+запис)")),
 )
 
-_REGION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+_EXCL_PREFIX = r"(?:кроме|без|не\s+для|except|excl\.?|not\s+for)"
+_RU_TOKEN = r"(?:ру|рф|ru|росси\w*|russia)"
+_REGION_EXCLUSION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "GLOBAL (excl. RU/CIS)",
+        re.compile(rf"(?i)\b{_EXCL_PREFIX}\s+{_RU_TOKEN}\b[^a-zа-яё0-9]{{0,5}}(?:(?:и|and)\s+)?(?:снг|cis)\b"),
+    ),
     (
         "GLOBAL (excl. RU/BY)",
-        re.compile(r"(?i)(?:кроме\s+(?:ру|рф)[^a-zа-я0-9]{0,5}(?:и\s+)?(?:рб|беларус)|except\s+ru\s*/?\s*(?:rb|by))"),
+        re.compile(
+            rf"(?i)\b{_EXCL_PREFIX}\s+{_RU_TOKEN}\b[^a-zа-яё0-9]{{0,5}}(?:(?:и|and)\s+)?(?:рб|rb|by|беларус\w*|belarus)\b"
+        ),
     ),
+    (
+        "GLOBAL (excl. RU)",
+        re.compile(rf"(?i)\b{_EXCL_PREFIX}\s+{_RU_TOKEN}\b"),
+    ),
+)
+
+_EXCLUDED_CLAUSE_RE = re.compile(
+    rf"(?i)\b{_EXCL_PREFIX}\s+(?:[a-zа-яё0-9]{{1,15}}(?:\s*(?:[/,&+]|и|and)\s*[a-zа-яё0-9]{{1,15}}){{0,3}})"
+)
+
+_REGION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("RU/CIS", re.compile(r"(?i)(?:\b(?:рф|ru)\s*[/+,-]\s*(?:снг|cis)\b|\b(?:снг|cis)\s*[/+,-]\s*(?:рф|ru)\b)")),
     ("GLOBAL", re.compile(r"(?i)(?:\bglobal\b|\bworld(?:wide)?\b|все\s+регион|любой\s+регион|\bмир\b)")),
-    ("RU", re.compile(r"(?i)(?:\bрф\b|\bru\b|\brus\b|росси[яию]|работает\s+в\s+рф)")),
+    ("RU", re.compile(r"(?i)(?:\bрф\b|\bru\b|росси[яию]|работает\s+в\s+рф)")),
     ("CIS", re.compile(r"(?i)(?:\bснг\b|\bcis\b)")),
     ("TR", re.compile(r"(?i)(?:\btry\b|\btl\b|турци[яию]|\bturkey\b)")),
     ("KZ", re.compile(r"(?i)(?:\bkzt\b|\bkz\b|\bкз\b|казахстан)")),
@@ -275,7 +304,7 @@ def image_url(raw_src: object) -> str:
     parsed = _strict_parse_url(candidate, _IMAGE_HOSTS)
     if parsed is None or parsed.scheme.lower() != "https":
         return ""
-    return candidate
+    return urllib.parse.urlunsplit(parsed)
 
 
 def clean_text(value: object, *, max_chars: int = _MAX_DESCRIPTION_CHARS) -> str:
@@ -311,24 +340,24 @@ def parse_sales_indicator(raw: str) -> tuple[int | None, str]:
 
 
 def detect_currency(text: str, explicit_currency: str | None = None) -> str | None:
-    """Detect currency strictly from explicit ISO code or visible currency glyph."""
+    """Detect currency strictly from visible glyph/code in ``text`` first, then explicit ISO fallback."""
+    low = text.lower()
+    if "₽" in text or "руб" in low or re.search(r"\b(?:rub|rur)\b", low):
+        return "RUB"
+    if "$" in text or re.search(r"\busd\b", low):
+        return "USD"
+    if "€" in text or re.search(r"\beur\b", low):
+        return "EUR"
+    if "₴" in text or re.search(r"\buah\b", low):
+        return "UAH"
+    if "₸" in text or re.search(r"\bkzt\b", low):
+        return "KZT"
     if explicit_currency:
         tok = explicit_currency.strip().upper()
         if tok in {"RUB", "RUR"}:
             return "RUB"
         if tok in {"USD", "EUR", "UAH", "KZT"}:
             return tok
-    low = text.lower()
-    if "₽" in text or "руб" in low or "rub" in low or "rur" in low:
-        return "RUB"
-    if "$" in text or "usd" in low:
-        return "USD"
-    if "€" in text or "eur" in low:
-        return "EUR"
-    if "₴" in text or "uah" in low:
-        return "UAH"
-    if "₸" in text or "kzt" in low:
-        return "KZT"
     return None
 
 
@@ -373,39 +402,59 @@ def parse_price_display(
     discount_percent: int | None = None
     old_cleaned = re.sub(r"(?i)\bцена\s*:\s*", "", clean_text(raw_old_price_text, max_chars=120)).strip()
     if old_cleaned:
-        old_val = R.coerce_price(old_cleaned)
-        if old_val is not None and old_val > rounded:
-            old_price_rub = round(old_val, 2)
-            pct = round((1.0 - rounded / old_price_rub) * 100)
-            discount_percent = pct if 0 < pct < 100 else None
+        old_cur = detect_currency(old_cleaned)
+        if old_cur in (None, "RUB"):
+            old_val = R.coerce_price(old_cleaned)
+            if old_val is not None and old_val > rounded:
+                old_price_rub = round(old_val, 2)
+                pct = round((1.0 - rounded / old_price_rub) * 100)
+                discount_percent = pct if 0 < pct < 100 else None
 
     return rounded, None, "RUB", old_price_rub, discount_percent, warnings
 
 
 def classify_delivery_type(title: str, *, category_path: list[str] | None = None, description: str = "") -> str | None:
-    """Detect delivery/access type honestly from explicit title, category, or description cues."""
-    for label, pattern in _DELIVERY_PATTERNS:
-        if pattern.search(title):
+    """Detect delivery/access type honestly: check non-negated traps in title, then category/description, before benign cues."""
+    clean_title = _NEGATED_TRAP_RE.sub(" ", title)
+    clean_cat = _NEGATED_TRAP_RE.sub(" ", " ".join(category_path)) if category_path else ""
+    clean_desc = _NEGATED_TRAP_RE.sub(" ", description[:_MAX_DESCRIPTION_CHARS]) if description else ""
+
+    for label, pattern in _TRAP_PATTERNS:
+        if pattern.search(clean_title):
             return label
-    if category_path:
-        cat_joined = " ".join(category_path)
-        for label, pattern in _DELIVERY_PATTERNS:
-            if pattern.search(cat_joined):
+    if clean_cat:
+        for label, pattern in _TRAP_PATTERNS:
+            if pattern.search(clean_cat):
                 return label
-    if description:
-        snippet = description[:600]
-        for label, pattern in _DELIVERY_PATTERNS:
-            if pattern.search(snippet):
+    if clean_desc:
+        for label, pattern in _TRAP_PATTERNS:
+            if pattern.search(clean_desc):
+                return label
+
+    for label, pattern in _GENERAL_DELIVERY_PATTERNS:
+        if pattern.search(clean_title):
+            return label
+    if clean_cat:
+        for label, pattern in _GENERAL_DELIVERY_PATTERNS:
+            if pattern.search(clean_cat):
+                return label
+    if clean_desc:
+        for label, pattern in _GENERAL_DELIVERY_PATTERNS:
+            if pattern.search(clean_desc):
                 return label
     return None
 
 
 def extract_region(title: str) -> str | None:
-    """Extract an explicit region qualifier from a listing title, or None when unstated."""
+    """Extract an explicit region qualifier from a listing title without inverting exclusions."""
     if not title:
         return None
-    for label, pattern in _REGION_PATTERNS:
+    for label, pattern in _REGION_EXCLUSION_PATTERNS:
         if pattern.search(title):
+            return label
+    positive_text = _EXCLUDED_CLAUSE_RE.sub(" ", title)
+    for label, pattern in _REGION_PATTERNS:
+        if pattern.search(positive_text):
             return label
     return None
 
@@ -438,6 +487,10 @@ class _SearchHtmlParser(HTMLParser):
 
         self._row_depth: int | None = None
         self._row: dict[str, Any] | None = None
+        self._price_depth: int | None = None
+        self._price_parts: list[str] = []
+        self._old_price_depth: int | None = None
+        self._old_price_parts: list[str] = []
         self._field_depth: int | None = None
         self._field_name: str | None = None
         self._fild_label = ""
@@ -492,6 +545,19 @@ class _SearchHtmlParser(HTMLParser):
         if self._row is None:
             return
 
+        if self._old_price_depth is not None:
+            return
+        if (tag_l in {"s", "del"} or "old_price" in cls) and not is_void:
+            self._old_price_depth = self._depth
+            self._old_price_parts = []
+            return
+        if self._price_depth is not None:
+            return
+        if tag_l == "div" and "price" in cls and not is_void:
+            self._price_depth = self._depth
+            self._price_parts = []
+            return
+
         if tag_l == "a" and "name_game" in cls:
             self._row["href"] = attrs.get("href") or ""
             self._start_field("title")
@@ -507,10 +573,6 @@ class _SearchHtmlParser(HTMLParser):
             self._start_field("seller_name")
         elif tag_l == "div" and "value" in cls and "продано" in self._fild_label.lower():
             self._start_field("sales_raw")
-        elif tag_l == "div" and "price" in cls and self._field_name is None:
-            self._start_field("price_raw")
-        elif tag_l in {"s", "del"} or "old_price" in cls:
-            self._start_field("old_price_raw")
 
     def _start_field(self, name: str) -> None:
         self._field_depth = self._depth
@@ -524,6 +586,12 @@ class _SearchHtmlParser(HTMLParser):
             self.total_header_text += data
         if self._product_end_depth is not None:
             self.empty_banner_text += data
+        if self._old_price_depth is not None:
+            self._old_price_parts.append(data)
+            return
+        if self._price_depth is not None:
+            self._price_parts.append(data)
+            return
         if self._field_name is not None:
             self._capture_parts.append(data)
 
@@ -535,6 +603,22 @@ class _SearchHtmlParser(HTMLParser):
                 self._recommend_depth = None
             self._depth = max(0, self._depth - 1)
             return
+
+        if self._old_price_depth is not None and self._depth == self._old_price_depth:
+            if self._row is not None:
+                text = _WS_RE.sub(" ", "".join(self._old_price_parts)).strip()
+                if text and not self._row["old_price_raw"]:
+                    self._row["old_price_raw"] = text
+            self._old_price_depth = None
+            self._old_price_parts = []
+
+        if self._price_depth is not None and self._depth == self._price_depth:
+            if self._row is not None:
+                text = _WS_RE.sub(" ", "".join(self._price_parts)).strip()
+                if text and not self._row["price_raw"]:
+                    self._row["price_raw"] = text
+            self._price_depth = None
+            self._price_parts = []
 
         if self._field_depth is not None and self._depth == self._field_depth and self._row is not None:
             text = _WS_RE.sub(" ", "".join(self._capture_parts)).strip()
@@ -550,10 +634,6 @@ class _SearchHtmlParser(HTMLParser):
                 self._row["seller_name"] = text
             elif fname == "sales_raw":
                 self._row["sales_raw"] = text
-            elif fname == "price_raw":
-                self._row["price_raw"] = text
-            elif fname == "old_price_raw":
-                self._row["old_price_raw"] = text
             self._field_depth = None
             self._field_name = None
             self._capture_parts = []
@@ -563,6 +643,13 @@ class _SearchHtmlParser(HTMLParser):
                 self.items.append(self._row)
             self._row_depth = None
             self._row = None
+            self._price_depth = None
+            self._price_parts = []
+            self._old_price_depth = None
+            self._old_price_parts = []
+            self._field_depth = None
+            self._field_name = None
+            self._capture_parts = []
 
         if self._content_views_depth is not None and self._depth == self._content_views_depth:
             self._content_views_depth = None
@@ -604,6 +691,14 @@ class _CardHtmlParser(HTMLParser):
         self._article_depth: int | None = None
         self._basket_depth: int | None = None
         self._price_block_depth: int | None = None
+        self._price_label_depth: int | None = None
+        self._vis_price_depth: int | None = None
+        self._vis_price_parts: list[str] = []
+        self._vis_old_price_depth: int | None = None
+        self._vis_old_price_parts: list[str] = []
+        self._price_block_parts: list[str] = []
+        self._desc_depth: int | None = None
+        self._desc_parts: list[str] = []
         self._seller_depth: int | None = None
         self._recommend_depth: int | None = None
 
@@ -627,6 +722,11 @@ class _CardHtmlParser(HTMLParser):
         if self._recommend_depth is not None:
             return
 
+        if self._desc_depth is not None:
+            if tag_l in {"br", "p", "div", "li"}:
+                self._desc_parts.append(" ")
+            return
+
         # Aggregate review summary counters live outside <article> in WMCentre's layout.
         if tag_l == "div" and "good_st" in cls and self._field_name is None:
             self._start_field("good_st")
@@ -641,6 +741,22 @@ class _CardHtmlParser(HTMLParser):
             return
 
         if self._article_depth is None:
+            return
+
+        if self._price_block_depth is not None:
+            if self._vis_old_price_depth is not None:
+                return
+            if (tag_l in {"s", "del"} or "old_price" in cls) and not is_void:
+                self._vis_old_price_depth = self._depth
+                self._vis_old_price_parts = []
+                return
+            if tag_l == "div" and "label" in cls and self._price_label_depth is None and not is_void:
+                self._price_label_depth = self._depth
+                return
+            if tag_l == "div" and "value" in cls and self._vis_price_depth is None and not is_void:
+                self._vis_price_depth = self._depth
+                self._vis_price_parts = []
+                return
             return
 
         itemprop = (attrs.get("itemprop") or "").strip().lower()
@@ -668,8 +784,9 @@ class _CardHtmlParser(HTMLParser):
             self.updated_at = (attrs.get("content") or "").strip()
             if not self.updated_at and not is_void:
                 self._start_field("updated_at")
-        elif itemprop == "description" and not is_void:
-            self._start_field("description")
+        elif itemprop == "description" and not is_void and self._desc_depth is None:
+            self._desc_depth = self._depth
+            self._desc_parts = []
         elif tag_l == "div" and "product_end" in cls:
             self._start_field("oos_banner")
         elif tag_l == "div" and "basket_block" in cls and self._basket_depth is None:
@@ -678,10 +795,7 @@ class _CardHtmlParser(HTMLParser):
             self._seller_depth = self._depth
         elif self._basket_depth is not None and tag_l == "div" and "price" in cls and self._price_block_depth is None:
             self._price_block_depth = self._depth
-        elif self._price_block_depth is not None and tag_l == "div" and "value" in cls:
-            self._start_field("visible_price")
-        elif self._price_block_depth is not None and (tag_l in {"s", "del"} or "old_price" in cls):
-            self._start_field("visible_old_price")
+            self._price_block_parts = []
         elif self._seller_depth is not None and tag_l == "a" and (attrs.get("href") or "").startswith("/seller/"):
             if not self.seller_name:
                 self._start_field("seller_name")
@@ -700,6 +814,19 @@ class _CardHtmlParser(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self._recommend_depth is not None:
             return
+        if self._desc_depth is not None:
+            self._desc_parts.append(data)
+            return
+        if self._vis_old_price_depth is not None:
+            self._vis_old_price_parts.append(data)
+            return
+        if self._vis_price_depth is not None:
+            self._vis_price_parts.append(data)
+            return
+        if self._price_block_depth is not None:
+            if self._price_label_depth is None:
+                self._price_block_parts.append(data)
+            return
         if self._field_name is not None:
             self._capture_parts.append(data)
 
@@ -712,6 +839,31 @@ class _CardHtmlParser(HTMLParser):
             self._depth = max(0, self._depth - 1)
             return
 
+        if self._desc_depth is not None:
+            if self._depth == self._desc_depth:
+                self.description = _WS_RE.sub(" ", "".join(self._desc_parts)).strip()
+                self._desc_depth = None
+                self._desc_parts = []
+            self._depth = max(0, self._depth - 1)
+            return
+
+        if self._vis_old_price_depth is not None and self._depth == self._vis_old_price_depth:
+            text = _WS_RE.sub(" ", "".join(self._vis_old_price_parts)).strip()
+            if text and not self.visible_old_price:
+                self.visible_old_price = text
+            self._vis_old_price_depth = None
+            self._vis_old_price_parts = []
+
+        if self._vis_price_depth is not None and self._depth == self._vis_price_depth:
+            text = _WS_RE.sub(" ", "".join(self._vis_price_parts)).strip()
+            if text and not self.visible_price:
+                self.visible_price = text
+            self._vis_price_depth = None
+            self._vis_price_parts = []
+
+        if self._price_label_depth is not None and self._depth == self._price_label_depth:
+            self._price_label_depth = None
+
         if self._field_depth is not None and self._depth == self._field_depth:
             text = _WS_RE.sub(" ", "".join(self._capture_parts)).strip()
             fname = self._field_name
@@ -719,14 +871,8 @@ class _CardHtmlParser(HTMLParser):
                 self.title = text
             elif fname == "updated_at":
                 self.updated_at = text
-            elif fname == "description":
-                self.description = text
             elif fname == "oos_banner":
                 self.oos_banner_text = text
-            elif fname == "visible_price":
-                self.visible_price = text
-            elif fname == "visible_old_price":
-                self.visible_old_price = text
             elif fname == "seller_name":
                 self.seller_name = text
             elif fname == "fild_label":
@@ -743,7 +889,17 @@ class _CardHtmlParser(HTMLParser):
             self._capture_parts = []
 
         if self._price_block_depth is not None and self._depth == self._price_block_depth:
+            if not self.visible_price:
+                fallback = _WS_RE.sub(" ", "".join(self._price_block_parts)).strip()
+                if fallback:
+                    self.visible_price = fallback
             self._price_block_depth = None
+            self._price_block_parts = []
+            self._price_label_depth = None
+            self._vis_price_depth = None
+            self._vis_price_parts = []
+            self._vis_old_price_depth = None
+            self._vis_old_price_parts = []
         if self._basket_depth is not None and self._depth == self._basket_depth:
             self._basket_depth = None
         if self._seller_depth is not None and self._depth == self._seller_depth:

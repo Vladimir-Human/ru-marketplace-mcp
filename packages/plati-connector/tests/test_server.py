@@ -258,6 +258,41 @@ async def test_429_cooldown_fast_fail_and_200_recovery_clears_pacer_and_cooldown
 
 
 @pytest.mark.req("R-PLATI-CONNECTOR.errors-cooldown-cache-selfcheck")
+async def test_single_http_429_via_tool_records_refusal_and_cooldown_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    attempts = 0
+
+    def handler_429(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(429, text="rate limited", headers={"Retry-After": "45"})
+
+    monkeypatch.setattr(
+        server,
+        "build_client",
+        lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler_429)),
+    )
+    with pytest.raises(ToolError) as exc:
+        await server.plati_search(query="Cyberpunk 2077")
+    err = error_payload(exc.value)
+    assert err["error"] == "rate_limited"
+    assert err["retry_after_s"] == 45.0
+    assert attempts == 1
+    assert server._pacer.consecutive_refusals == 1
+    cd = host_cooldowns().active(server.API_HOST)
+    assert cd is not None
+    assert cd.opens == 1
+
+    # Immediate follow-up fast-fails on cooldown without hitting network or incrementing refusals
+    with pytest.raises(ToolError) as exc2:
+        await server.plati_search(query="Cyberpunk 2077")
+    assert error_payload(exc2.value)["error"] == "rate_limited"
+    assert attempts == 1
+    assert server._pacer.consecutive_refusals == 1
+    cd2 = host_cooldowns().active(server.API_HOST)
+    assert cd2 is not None and cd2.opens == 1
+
+
+@pytest.mark.req("R-PLATI-CONNECTOR.errors-cooldown-cache-selfcheck")
 async def test_error_classification_cache_admission_and_selfcheck(monkeypatch: pytest.MonkeyPatch) -> None:
     # 429 default 30s when no Retry-After
     stub_get(monkeypatch, 429, "Too Many Requests", retry_after=None)

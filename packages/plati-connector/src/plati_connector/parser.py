@@ -88,7 +88,14 @@ _CHALLENGE_MARKERS: tuple[str, ...] = (
     "enable javascript and cookies to continue",
 )
 
-_DELIVERY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+_NEGATED_TRAP_RE = re.compile(
+    r"(?i)\b(?:(?:не|not)\s+(?:это\s+|является\s+|a\s+|an\s+)?|(?:без|no)\s+)"
+    r"(?:аренд\w*|прокат|rent(?:al)?|"
+    r"офф?лайн(?:\s*[-–]?\s*(?:активац\w*|аккаунт\w*))?|offline(?:\s+(?:activation|account))?|"
+    r"общ(?:ий|его|ая|ую|ие)\s+акк\w*|общ\.\s*акк\w*|shared\s+account|п[23]\b|p[23]\b)"
+)
+
+_TRAP_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("rental", re.compile(r"(?i)(?:аренд\w*|прокат|\brent(?:al)?\b)")),
     (
         "offline_activation",
@@ -97,6 +104,9 @@ _DELIVERY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         ),
     ),
     ("shared_account", re.compile(r"(?i)(?:общ(?:ий|его|ая|ую|ие)\s+акк\w*|общ\.\s*акк\w*|shared\s+account)")),
+)
+
+_GENERAL_DELIVERY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "subscription",
         re.compile(
@@ -118,11 +128,30 @@ _DELIVERY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("account", re.compile(r"(?i)(?:аккаунт\w*|\baccount\b|учетн\w*\s+запис)")),
 )
 
-_REGION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+_EXCL_PREFIX = r"(?:кроме|без|не\s+для|except|excl\.?|not\s+for)"
+_RU_TOKEN = r"(?:ру|рф|ru|росси\w*|russia)"
+_REGION_EXCLUSION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "GLOBAL (excl. RU/CIS)",
+        re.compile(rf"(?i)\b{_EXCL_PREFIX}\s+{_RU_TOKEN}\b[^a-zа-яё0-9]{{0,5}}(?:(?:и|and)\s+)?(?:снг|cis)\b"),
+    ),
     (
         "GLOBAL (excl. RU/BY)",
-        re.compile(r"(?i)(?:кроме\s+(?:ру|рф)[^a-zа-я0-9]{0,5}(?:и\s+)?(?:рб|беларус)|except\s+ru\s*/?\s*(?:rb|by))"),
+        re.compile(
+            rf"(?i)\b{_EXCL_PREFIX}\s+{_RU_TOKEN}\b[^a-zа-яё0-9]{{0,5}}(?:(?:и|and)\s+)?(?:рб|rb|by|беларус\w*|belarus)\b"
+        ),
     ),
+    (
+        "GLOBAL (excl. RU)",
+        re.compile(rf"(?i)\b{_EXCL_PREFIX}\s+{_RU_TOKEN}\b"),
+    ),
+)
+
+_EXCLUDED_CLAUSE_RE = re.compile(
+    rf"(?i)\b{_EXCL_PREFIX}\s+(?:[a-zа-яё0-9]{{1,15}}(?:\s*(?:[/,&+]|и|and)\s*[a-zа-яё0-9]{{1,15}}){{0,3}})"
+)
+
+_REGION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("RU/CIS", re.compile(r"(?i)(?:\b(?:рф|ru)\s*[/+,-]\s*(?:снг|cis)\b|\b(?:снг|cis)\s*[/+,-]\s*(?:рф|ru)\b)")),
     ("GLOBAL", re.compile(r"(?i)(?:\bglobal\b|\bworld(?:wide)?\b|все\s+регион|любой\s+регион|\bмир\b)")),
     ("RU", re.compile(r"(?i)(?:\bрф\b|\bru\b|росси[яию]|работает\s+в\s+рф)")),
@@ -251,7 +280,7 @@ def image_url(product_id: str, *, raw_url: object = None, ticks: object = None, 
             candidate = "https:" + candidate
         parsed = _strict_parse_page_url(candidate, _IMAGE_HOSTS)
         if parsed is not None and parsed.scheme.lower() == "https":
-            return candidate
+            return urllib.parse.urlunsplit(parsed)
     count = R.coerce_int(images_count)
     if count is not None and count <= 0:
         return ""
@@ -312,26 +341,40 @@ def normalize_currency(raw_currency: object) -> str | None:
 
 
 def classify_delivery_type(title: str, *, description: str = "", collection: str = "") -> str | None:
-    """Classify digital delivery/access type honestly from explicit cues, never guessing."""
+    """Classify digital delivery/access type honestly: check non-negated traps in title, then description, before benign cues."""
+    clean_title = _NEGATED_TRAP_RE.sub(" ", title)
+    clean_desc = _NEGATED_TRAP_RE.sub(" ", description[:_MAX_DESCRIPTION_CHARS]) if description else ""
+
+    for label, pattern in _TRAP_PATTERNS:
+        if pattern.search(clean_title):
+            return label
+    if clean_desc:
+        for label, pattern in _TRAP_PATTERNS:
+            if pattern.search(clean_desc):
+                return label
+
     if collection.strip().lower() == "unit":
         return "topup"
-    for label, pattern in _DELIVERY_PATTERNS:
-        if pattern.search(title):
+    for label, pattern in _GENERAL_DELIVERY_PATTERNS:
+        if pattern.search(clean_title):
             return label
-    if description:
-        snippet = description[:600]
-        for label, pattern in _DELIVERY_PATTERNS:
-            if pattern.search(snippet):
+    if clean_desc:
+        for label, pattern in _GENERAL_DELIVERY_PATTERNS:
+            if pattern.search(clean_desc):
                 return label
     return None
 
 
 def extract_region(title: str) -> str | None:
-    """Extract an explicit region qualifier from a listing title, or None when unstated."""
+    """Extract an explicit region qualifier from a listing title without inverting exclusions."""
     if not title:
         return None
-    for label, pattern in _REGION_PATTERNS:
+    for label, pattern in _REGION_EXCLUSION_PATTERNS:
         if pattern.search(title):
+            return label
+    positive_text = _EXCLUDED_CLAUSE_RE.sub(" ", title)
+    for label, pattern in _REGION_PATTERNS:
+        if pattern.search(positive_text):
             return label
     return None
 

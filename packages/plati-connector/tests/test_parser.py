@@ -207,6 +207,58 @@ def test_delivery_type_and_region_detection_on_live_fixtures() -> None:
     assert parser.extract_region("Mystery Box Item 42") is None
 
 
+@pytest.mark.req("R-PLATI-CONNECTOR.delivery-clarity")
+def test_region_exclusions_and_delivery_negations_and_description_traps() -> None:
+    # Region exclusions MUST never invert to positive RU or bare GLOBAL
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (КРОМЕ РФ)") == "GLOBAL (excl. RU)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (кроме России)") == "GLOBAL (excl. RU)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (except RU)") == "GLOBAL (excl. RU)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key GLOBAL (кроме РФ)") == "GLOBAL (excl. RU)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (кроме RU/BY)") == "GLOBAL (excl. RU/BY)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (кроме РФ/СНГ)") == "GLOBAL (excl. RU/CIS)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (кроме США)") is None
+    assert parser.extract_region("Cyberpunk 2077 Steam Key EU (except US)") == "EU"
+
+    # Negated trap phrases never cause false trap labels, while keeping 'без guard'
+    assert parser.classify_delivery_type("Cyberpunk 2077 Steam Key (НЕ аренда, НЕ оффлайн, НЕ общий аккаунт)") == "key"
+    assert parser.classify_delivery_type("Cyberpunk 2077 Steam Аккаунт без Guard") == "offline_activation"
+
+    # Traps buried in description override benign title cues
+    assert (
+        parser.classify_delivery_type(
+            "Cyberpunk 2077 Steam Аккаунт",
+            description="Внимание! Это оффлайн активация, общий аккаунт.",
+        )
+        == "offline_activation"
+    )
+    assert (
+        parser.classify_delivery_type(
+            "Cyberpunk 2077 Steam Ключ",
+            description="Это общий аккаунт Steam, не меняйте пароль.",
+        )
+        == "shared_account"
+    )
+    assert (
+        parser.classify_delivery_type(
+            "Cyberpunk 2077 Steam Ключ",
+            description="Это НЕ аренда и НЕ оффлайн, оригинальный ключ.",
+        )
+        == "key"
+    )
+
+
+@pytest.mark.req("R-PLATI-CONNECTOR.hosts-identity")
+def test_image_url_canonicalizes_schemeless_url() -> None:
+    assert (
+        parser.image_url("4758641", raw_url="digiseller.mycdn.ink/imgwebp.ashx?id_d=4758641")
+        == "https://digiseller.mycdn.ink/imgwebp.ashx?id_d=4758641"
+    )
+    assert parser.image_url("4758641", raw_url="http://digiseller.mycdn.ink/imgwebp.ashx?id_d=4758641") == (
+        "https://digiseller.mycdn.ink/imgwebp.ashx?id_d=4758641&w=328&h=328"
+    )
+    assert parser.image_url("4758641", raw_url="http://digiseller.mycdn.ink/img.jpg", images_count=0) == ""
+
+
 @pytest.mark.req("R-PLATI-CONNECTOR.errors-cooldown-cache-selfcheck")
 def test_challenge_and_not_found_detection() -> None:
     nf = parser.parse_card_payload(load_json("card_not_found_live.json"), requested_id="999999999")

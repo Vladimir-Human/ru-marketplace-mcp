@@ -273,6 +273,40 @@ async def test_429_cooldown_fast_fail_and_200_recovery() -> None:
 
 
 @pytest.mark.req("R-WMCENTRE-CONNECTOR.errors-cooldown-cache-selfcheck")
+async def test_single_http_429_via_tool_records_refusal_and_cooldown_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    attempts = 0
+
+    def handler_429(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(429, text="Too Many Requests", headers={"Retry-After": "35"})
+
+    monkeypatch.setattr(
+        server,
+        "build_client",
+        lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler_429)),
+    )
+    with pytest.raises(ToolError) as exc:
+        await server.wmcentre_search(query="Cyberpunk 2077")
+    err = error_payload(exc.value)
+    assert err["error"] == "rate_limited"
+    assert err["retry_after_s"] == 35.0
+    assert attempts == 1
+    assert server._pacer.consecutive_refusals == 1
+    cd = host_cooldowns().active(server.FETCH_HOST)
+    assert cd is not None
+    assert cd.opens == 1
+
+    with pytest.raises(ToolError) as exc2:
+        await server.wmcentre_search(query="Cyberpunk 2077")
+    assert error_payload(exc2.value)["error"] == "rate_limited"
+    assert attempts == 1
+    assert server._pacer.consecutive_refusals == 1
+    cd2 = host_cooldowns().active(server.FETCH_HOST)
+    assert cd2 is not None and cd2.opens == 1
+
+
+@pytest.mark.req("R-WMCENTRE-CONNECTOR.errors-cooldown-cache-selfcheck")
 async def test_error_classification_cache_and_selfcheck(monkeypatch: pytest.MonkeyPatch) -> None:
     # 429 without Retry-After defaults to 30.0s
     stub_sequence(monkeypatch, [(429, "Too Many Requests", None, None)])

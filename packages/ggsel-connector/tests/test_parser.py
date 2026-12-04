@@ -183,11 +183,71 @@ def test_delivery_type_content_type_and_trap_detection() -> None:
     assert parser.classify_delivery_type("Random Digital Bundle", content_type_id=999) is None
 
 
+@pytest.mark.req("R-GGSEL-CONNECTOR.delivery-clarity")
+def test_region_exclusions_and_delivery_negations_and_description_traps() -> None:
+    # Region exclusions MUST never invert to positive RU or bare GLOBAL
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (КРОМЕ РФ)") == "GLOBAL (excl. RU)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (кроме России)") == "GLOBAL (excl. RU)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (except RU)") == "GLOBAL (excl. RU)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key GLOBAL (кроме РФ)") == "GLOBAL (excl. RU)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (кроме RU/BY)") == "GLOBAL (excl. RU/BY)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (кроме РФ/СНГ)") == "GLOBAL (excl. RU/CIS)"
+    assert parser.extract_region("Cyberpunk 2077 Steam Key (кроме США)") is None
+    assert parser.extract_region("Cyberpunk 2077 Steam Key EU (except US)") == "EU"
+
+    # Negated trap phrases never cause false trap labels, while keeping 'без guard'
+    assert parser.classify_delivery_type("Cyberpunk 2077 Steam Key (НЕ аренда, НЕ оффлайн, НЕ общий аккаунт)") == "key"
+    assert parser.classify_delivery_type("Cyberpunk 2077 Steam Аккаунт без Guard") == "offline_activation"
+
+    # Description traps override generic content_type_id=1/2 and benign titles
+    assert (
+        parser.classify_delivery_type(
+            "Cyberpunk 2077 Steam Аккаунт",
+            content_type_id=1,
+            description="Внимание! Это оффлайн активация, общий аккаунт.",
+        )
+        == "offline_activation"
+    )
+    assert (
+        parser.classify_delivery_type(
+            "Cyberpunk 2077 Steam Key",
+            content_type_id=2,
+            description="Внимание! Общий аккаунт Steam.",
+        )
+        == "shared_account"
+    )
+    assert (
+        parser.classify_delivery_type(
+            "Cyberpunk 2077 Steam Key",
+            content_type_id=2,
+            description="Это НЕ аренда и НЕ оффлайн активация.",
+        )
+        == "key"
+    )
+
+
+@pytest.mark.req("R-GGSEL-CONNECTOR.hosts-identity")
+def test_image_url_canonicalizes_schemeless_url() -> None:
+    assert parser.image_url("img.ggsel.net/123.jpg") == "https://img.ggsel.net/123.jpg"
+    assert parser.image_url("http://img.ggsel.net/123.jpg") == ""
+
+
 @pytest.mark.req("R-GGSEL-CONNECTOR.errors-cooldown-cache-selfcheck")
 def test_cursor_validation_and_challenge_detection() -> None:
     assert parser.parse_cursor("[101.39, 676.39, 16152, 3992406]") == [101.39, 676.39, 16152, 3992406]
     assert parser.parse_cursor(None) is None
-    for bad_cursor in ("", "not-json", "{}", "[]", "[true]", "[1,2,3,4,5,6,7,8,9]"):
+    for bad_cursor in (
+        "",
+        "not-json",
+        "{}",
+        "[]",
+        "[true]",
+        "[1,2,3,4,5,6,7,8,9]",
+        "[NaN]",
+        "[Infinity]",
+        "[-Infinity]",
+        "[101.39, NaN]",
+    ):
         with pytest.raises(ValueError):
             parser.parse_cursor(bad_cursor)
 
