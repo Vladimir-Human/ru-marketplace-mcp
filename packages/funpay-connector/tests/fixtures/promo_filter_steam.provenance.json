@@ -1,0 +1,10 @@
+{
+  "url": "https://funpay.com/games/promoFilter",
+  "captured_at": "2026-12-04",
+  "sha256": "51fdde1f2dfb9066ac739a1d1775cbd5b292ad9617c535b2fe56c2d977d3aea9",
+  "method": "real anonymous HTTP POST /games/promoFilter (query='steam', X-Requested-With=XMLHttpRequest) captured live 2026-12-04",
+  "ground_truth": {
+    "note": "4 matched games: Steam (id=45, 8 sections incl. Ключи /lots/1008/, Подарки /lots/211/, Оффлайн активации /lots/1405/), World of Tanks (id=39), Hearthstone (id=40), Heroes of the Storm (id=53)."
+  },
+  "redaction_note": "2026-12-04: public game/section directory only; contains no seller or buyer personal data (R-FIXTURE-PERSONAL-DATA)"
+}

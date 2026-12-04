@@ -1,0 +1,10 @@
+{
+  "url": "https://funpay.com/lots/1008/",
+  "captured_at": "2026-12-04",
+  "sha256": "9bb77447586e0dc9da9db7322a6cf7e2c0e749002a47d05f83b780a82407b935",
+  "method": "real anonymous HTTP GET /lots/1008/ captured live 2026-12-04; trimmed to 4 real .tc-item rows and scrubbed",
+  "ground_truth": {
+    "note": "game='Steam', category='Ключи', 4 items incl. auto_delivery=True offer 82796224 (2.75 RUB, Цифровой ключ, Global, unrated/6 reviews) and rated offer 83461197 (720.08 RUB, rating=5.0, 3135 reviews)."
+  },
+  "redaction_note": "2026-12-04: seller usernames replaced with 'Продавец', /users/<id>/ and avatar URLs scrubbed, CSRF token scrubbed (R-FIXTURE-PERSONAL-DATA)"
+}

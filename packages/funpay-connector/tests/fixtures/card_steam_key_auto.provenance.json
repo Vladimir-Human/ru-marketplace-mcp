@@ -1,0 +1,10 @@
+{
+  "url": "https://funpay.com/lots/offer?id=82796224",
+  "captured_at": "2026-12-04",
+  "sha256": "fb95d0d71c077f79722febf7b900d3fc947d1110419defa03eeadd403effd3ae",
+  "method": "real anonymous HTTP GET /lots/offer?id=82796224 captured live 2026-12-04; trimmed and privacy-scrubbed",
+  "ground_truth": {
+    "note": "offer_id='82796224', offer_kind='lots', game='Steam', category='Ключи', price_rub=2.76, currency='RUB', auto_delivery=True, offer_type='Игра', delivery_type='Цифровой ключ', region='Global', stock_amount='3 шт.', availability='active', seller_rating=None ('?' из 5), seller_review_count=6."
+  },
+  "redaction_note": "2026-12-04: chat header, seller username, data-seller id, avatars, CSRF token and buyer review items stripped/scrubbed (R-FIXTURE-PERSONAL-DATA)"
+}

@@ -1,0 +1,49 @@
+{
+  "data": {
+    "item": {
+      "id": "1f195d96-92b8-6e20-c6ac-2093788ce896",
+      "slug": "2093788ce896-minecraft-java-bedrock-licenziya-polnyy-dostup-pochta",
+      "name": "❄️ Minecraft Java + Bedrock [Лицензия] ✅ | Полный доступ 🔐+ Почта🎄",
+      "description": "🔵 После оплаты вы получаете:\n\n✅ Лицензионный игровой аккаунт c лицензионной игрой (Не GAMEPASS и Не Подписка)\n✅ Minecraft (Java + Bedrock Edition)\n✅ Данные вида: Логин/Пароль + ДОСТУП К ПОЧТЕ (ВХОД ЧЕРЕЗ MICROSOFT)\n✅ ПОЛНЫЙ ДОСТУП к персональному аккаунту (Смена Почты + Смена пароля от почты + Смена пароля от аккаунта Minecraft + Смена ника (На некоторых аккаунтах может быть временно недоступно) + Cкина + Контроль к аккаунту). Владеть учетной записью будете только Вы! Лицензионная игра навсегда!\n✅ Вы сможете играть в Онлайн с друзьями!\n✅ Платформа - PC\n\n⚠️ Обязательно включите видеозапись экрана с самого начала — с момента оплаты товара.\nЕсли от меня долго нет ответа - включите запись сразу же после получения данных.\n\nЭто важно для моей и вашей защиты: запись поможет подтвердить, что данные были получены корректно.\nБез видеозаписи претензии по замене/возврату не рассматриваются.",
+      "price": 779,
+      "rawPrice": 999,
+      "status": "APPROVED",
+      "priority": "PREMIUM",
+      "isAutomated": false,
+      "createdAt": "2026-08-11T23:07:23.009Z",
+      "approvalDate": "2026-12-04T06:32:59.092Z",
+      "attachments": [
+        {
+          "id": "1f0eeed7-bcc6-6ce0-6a2b-474cf720824d",
+          "url": "https://i.playerok.com/FM4tb6BXRWj2Dx_FPbfRe--AjFpWz31kXQn4tRj6-I4/wm:0.8:soea:5:2:0.2/rs:fill:0:1000:0/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFmMGVlZWQ3LWJjYzYtNmNlMC02YTJiLTQ3NGNmNzIwODI0ZC5qcGc.jpg"
+        }
+      ],
+      "obtainingType": {
+        "id": "1f144a15-8743-6430-1245-4989623f09f3",
+        "name": "Аккаунт с лицензией",
+        "description": "Личный аккаунт с доступом ко всем привязкам"
+      },
+      "attributes": {
+        "platform": "pc",
+        "publication": "standard"
+      },
+      "game": {
+        "id": "1ecc48ce-4f1a-6533-28cc-9d8eecf47287",
+        "name": "Minecraft",
+        "slug": "minecraft",
+        "type": "GAME"
+      },
+      "category": {
+        "id": "1ed69d32-9194-6010-96ec-1c370f7de00c",
+        "name": "Лицензия",
+        "slug": "license"
+      },
+      "user": {
+        "role": "USER",
+        "rating": 5,
+        "testimonialCounter": 43639,
+        "createdAt": "2024-02-18T05:43:39.078Z"
+      }
+    }
+  }
+}

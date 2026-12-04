@@ -1,0 +1,10 @@
+{
+  "url": "https://api.playerok.com/v1/catalog/items",
+  "captured_at": "2026-12-04",
+  "sha256": "fd90887066bfed303030c9d81838192430de14eabe10135bedf1644d2077e9e0",
+  "method": "real anonymous HTTP POST /v1/catalog/items (searchQuery='Steam ключ', hasDiscount=true) captured live 2026-12-04; trimmed to 3 items and scrubbed",
+  "ground_truth": {
+    "note": "3 discounted Steam key listings (7000/9999 -> 30%, 3599/4499 -> 20%, 749/999 -> 25%), category='Ключи'."
+  },
+  "redaction_note": "2026-12-04: seller.username replaced with 'Продавец', seller.id anonymized, seller.avatarUrl cleared (R-FIXTURE-PERSONAL-DATA)"
+}

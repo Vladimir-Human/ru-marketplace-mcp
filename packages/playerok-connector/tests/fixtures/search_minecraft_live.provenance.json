@@ -1,0 +1,10 @@
+{
+  "url": "https://api.playerok.com/v1/catalog/items",
+  "captured_at": "2026-12-04",
+  "sha256": "1e133656816a505c682834add2b35526ce842a5f5c15e4c856b8ef76e6af0f75",
+  "method": "real anonymous HTTP POST /v1/catalog/items (searchQuery='Minecraft') captured live 2026-12-04; trimmed to 4 items and scrubbed",
+  "ground_truth": {
+    "note": "4 Minecraft items incl. 2093788ce896-minecraft-java-bedrock-... (price=779 RUB, rawPrice=999 RUB -> discount=22%, category='Лицензия', seller rating=4.96, 43639 testimonials)."
+  },
+  "redaction_note": "2026-12-04: seller.username replaced with 'Продавец', seller.id anonymized, seller.avatarUrl cleared (R-FIXTURE-PERSONAL-DATA)"
+}
