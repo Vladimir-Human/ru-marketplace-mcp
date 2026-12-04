@@ -67,9 +67,12 @@ from fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_nav_blocked, classify_non_json_response, detect_challenge_url
 from mcp_core.errors import (
     BadRequestError,
+    ChallengeRequiredError,
     ParserDriftError,
+    RateLimitedError,
     TransportDownError,
     raise_tool_error,
     raise_tool_error_from,
@@ -390,6 +393,14 @@ async def _cdp_fetch_json(api_url: str, ctx: Context | None) -> tuple[int, str]:
         if _settings.chrome_compat == "windows":
             page_options["ozon_windows_compat"] = True
         async with _cdp_lock, open_page("https://www.ozon.ru/", allowed_hosts=ALLOWED_HOSTS, **page_options) as page:
+            if match := detect_challenge_url(getattr(page, "url", "")):
+                raise_tool_error(
+                    ChallengeRequiredError(
+                        f"Ozon landing page hit a {match.challenge_type} challenge ({match.reason}).",
+                        provider="ozon",
+                        challenge_type=match.challenge_type,
+                    )
+                )
             raw = await asyncio.wait_for(
                 page.evaluate(
                     """async (args) => {
@@ -574,6 +585,8 @@ async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str,
             _cache.set(safe_path, (status, body))
         return status, body, "cdp"
     except NavBlocked as exc:
+        if err := classify_nav_blocked(exc, provider="ozon", allow_rate_limit=False):
+            raise_tool_error(err)
         if exc.status:
             return exc.status, str(exc), "cdp_blocked"
         return 0, str(exc), "cdp_failed"
@@ -611,6 +624,27 @@ def _all_tiers_failed_error(tier: str, body: str, limit: int) -> TransportDownEr
         f"Start Chrome ({cdp_setup_hint()}) and ensure the CDP port is open. "
         f"Last error: {body[:limit]}"
     )
+
+
+def _decode_composer_json(status_code: int, body: str, tier: str, what: str, *, err_limit: int = 200) -> dict[str, Any]:
+    """Validate composer HTTP status and decode JSON, classifying blocks/429 before parser_drift."""
+    if status_code == 0:
+        raise_tool_error(_all_tiers_failed_error(tier, body, err_limit))
+    if status_code == 429:
+        raise_tool_error(RateLimitedError("ozon"))
+    if status_code == 403:
+        raise_tool_error(_ozon_blocked_error(tier, body))
+    if status_code != 200:
+        raise_tool_error(TransportDownError(f"Ozon returned HTTP {status_code} via {tier}", status_code=status_code))
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        if err := classify_non_json_response(body, provider="ozon", what=what, tier=tier):
+            raise_tool_error(err)
+        raise_tool_error(ParserDriftError(f"non-JSON response body via {tier}; preview: {body[:200]}"))
+    if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
+        raise_tool_error(ParserDriftError("expected object payload with widgetStates object"))
+    return payload
 
 
 def _canonical_product_path_from_input(raw_input: str) -> tuple[str | None, dict[str, Any] | None]:
@@ -710,25 +744,7 @@ async def ozon_card(
         # and the error branch above raises — so the path is set by here.
         assert target_path is not None
         status_code, body, tier = await _fetch_composer(target_path, ctx)
-
-        if status_code == 0:
-            raise_tool_error(_all_tiers_failed_error(tier, body, 200))
-        if status_code == 403:
-            raise_tool_error(_ozon_blocked_error(tier, body))
-        if status_code != 200:
-            raise_tool_error(
-                TransportDownError(
-                    f"Ozon returned HTTP {status_code} via {tier}",
-                    status_code=status_code,
-                )
-            )
-
-        try:
-            payload = json.loads(body)
-        except json.JSONDecodeError:
-            raise_tool_error(ParserDriftError(f"non-JSON response body via {tier}; preview: {body[:200]}"))
-        if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
-            raise_tool_error(ParserDriftError("expected object payload with widgetStates object"))
+        payload = _decode_composer_json(status_code, body, tier, "card", err_limit=200)
 
         parsed = _parse_widgets(payload)
         duty_shown, parsed["customs_duty_rub"] = customs_duty(payload["widgetStates"])
@@ -996,26 +1012,30 @@ async def _ozon_reviews_impl(
             stop_reason = "blocked"
             last_error = {"type": "blocked", "code": 403, "tier": tier, "message": _redact(body[:200])}
             break
+        if status_code == 429:
+            if not collected:
+                raise_tool_error(RateLimitedError("ozon"))
+            partial, stop_reason = True, "rate_limited"
+            last_error = {"type": "rate_limited", "code": 429, "tier": tier}
+            break
         if status_code != 200:
             if not collected:
                 raise_tool_error(
-                    TransportDownError(
-                        f"Ozon returned HTTP {status_code} via {tier}",
-                        status_code=status_code,
-                    )
+                    TransportDownError(f"Ozon returned HTTP {status_code} via {tier}", status_code=status_code)
                 )
-            partial = True
-            stop_reason = "http"
+            partial, stop_reason = True, "http"
             last_error = {"type": "http", "code": status_code, "tier": tier, "preview": _redact(body[:200])}
             break
         try:
             payload = json.loads(body)
         except json.JSONDecodeError:
+            non_json_err = classify_non_json_response(body, provider="ozon", what="reviews", tier=tier)
             if not collected:
+                if non_json_err is not None:
+                    raise_tool_error(non_json_err)
                 raise_tool_error(ParserDriftError(f"non-JSON response body via {tier}; preview: {body[:200]}"))
-            partial = True
-            stop_reason = "parse"
-            last_error = {"type": "parse", "tier": tier, "preview": _redact(body[:200])}
+            partial, stop_reason = True, ("blocked" if non_json_err is not None else "parse")
+            last_error = {"type": stop_reason, "tier": tier, "preview": _redact(body[:200])}
             break
         if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
             if not collected:
@@ -1464,24 +1484,7 @@ async def _ozon_search_impl(
 
     if tier == "invalid_path":
         raise_tool_error(BadRequestError(body))
-    if status_code == 0:
-        raise_tool_error(_all_tiers_failed_error(tier, body, 300))
-    if status_code == 403:
-        raise_tool_error(_ozon_blocked_error(tier, body))
-    if status_code != 200:
-        raise_tool_error(
-            TransportDownError(
-                f"Ozon returned HTTP {status_code} via {tier}",
-                status_code=status_code,
-            )
-        )
-
-    try:
-        payload = json.loads(body)
-    except json.JSONDecodeError:
-        raise_tool_error(ParserDriftError(f"non-JSON response body via {tier}; preview: {body[:200]}"))
-    if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
-        raise_tool_error(ParserDriftError("expected object payload with widgetStates object"))
+    payload = _decode_composer_json(status_code, body, tier, "search", err_limit=300)
 
     items = _search_items_from_payload(payload)
     # The tool returns at most 30 items, so the delivered answer and the parsed
@@ -1610,12 +1613,11 @@ async def _ozon_selfcheck_impl(ctx: Context | None) -> OzonSelfcheckResponse:
         try:
             payload = json.loads(body) if isinstance(body, str) else json.loads(bytes(body).decode("utf-8", "replace"))
         except (json.JSONDecodeError, TypeError, UnicodeDecodeError, ValueError):
-            checks[name] = R.selfcheck_entry(
-                "inconclusive",
-                baseline=baseline,
-                reason="transport_down",
-                notes=["payload not JSON (interstitial / challenge body)"],
-            )
+            raw = body.decode("utf-8", "replace") if isinstance(body, (bytes, bytearray)) else str(body or "")
+            err = classify_non_json_response(raw, provider="ozon", what=name)
+            reason = err.code.value if err else "transport_down"
+            note = str(err)[:160] if err else "payload not JSON (interstitial / challenge body)"
+            checks[name] = R.selfcheck_entry("inconclusive", baseline=baseline, reason=reason, notes=[note])
             return
         if not isinstance(payload, dict):
             checks[name] = R.selfcheck_entry(

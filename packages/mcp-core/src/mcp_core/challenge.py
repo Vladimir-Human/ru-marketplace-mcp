@@ -1,0 +1,373 @@
+"""Shared early detection of anti-bot challenge pages and rate-limit walls.
+
+One pure source of truth for every HTTP and CDP connector: detect challenge URLs,
+HTML interstitials, rendered extractor challenge payloads and HTML 429 walls BEFORE
+a response reaches any catalog parser or triggers secondary requests. Never solves,
+automates or bypasses a challenge — only classifies it early so the operator can
+clear it cleanly via browser handoff or ``marketplace-mcp unblock``.
+"""
+# START_MODULE_CONTRACT
+# PURPOSE: Centralize positive-evidence challenge and rate-limit detection across HTTP and CDP connectors.
+# SCOPE: Pure URL/HTML/payload classifiers and typed error builders; no network, no browser I/O, no CAPTCHA solving.
+# DEPENDS: mcp_core.errors,sources; stdlib dataclasses,re,urllib.parse,collections.abc,typing.
+# LINKS: M-CHALLENGE; M-ERRORS; M-KIT; M-SOURCES; R-EARLY-BLOCK-HANDOFF; R-CHALLENGE-ACTION; R-ERRORS.
+# END_MODULE_CONTRACT
+# START_MODULE_MAP
+# BOT_CHECK_PATH: Shared anti-bot interstitial path (/xpvnsulc/) used by Lamoda, Megamarket and Cian.
+# ChallengeMatch: Canonical challenge_type and bounded diagnostic reason.
+# on_bot_check_page: Return True when a URL path starts with BOT_CHECK_PATH.
+# detect_challenge_url: Detect positive challenge routes (/xpvnsulc/, /punish, /showcaptcha, /cdn-cgi/challenge-platform).
+# detect_challenge_html: Detect Cloudflare, SmartCaptcha, Qrator, x5sec, ServicePipe and verify-human HTML walls.
+# detect_rate_limit_html: Detect HTTP-429 / Too-Many-Requests HTML walls returned with HTTP 200 or 429.
+# detect_challenge_page_payload: Detect positive challenge signals on rendered CDP extractor dict payloads.
+# classify_non_json_response: Map non-JSON challenge or 429 HTML bodies to ChallengeRequiredError or RateLimitedError.
+# classify_nav_blocked: Map NavBlocked challenge URLs and optional 429 statuses to typed connector errors.
+# END_MODULE_MAP
+
+from __future__ import annotations
+
+import re
+import urllib.parse
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from mcp_core.errors import ChallengeRequiredError, RateLimitedError
+
+__all__ = [
+    "BOT_CHECK_PATH",
+    "ChallengeMatch",
+    "classify_nav_blocked",
+    "classify_non_json_response",
+    "detect_challenge_html",
+    "detect_challenge_page_payload",
+    "detect_challenge_url",
+    "detect_rate_limit_html",
+    "on_bot_check_page",
+]
+
+# Lamoda, Megamarket and Cian put their anti-bot check (a picture slider a human
+# passes) under this path and keep the wanted page in `back_location`.
+BOT_CHECK_PATH = "/xpvnsulc/"
+
+_HTML_PREFIX_LIMIT = 32_768
+_TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+_STRIP_BLOCKS_RE = re.compile(r"<(?:script|style|noscript)\b[^>]*>.*?</(?:script|style|noscript)>", re.I | re.S)
+_STRIP_TAGS_RE = re.compile(r"<[^>]+>")
+_HTML_LOOKALIKE_RE = re.compile(r"<!doctype\s+html|<html\b|<head\b|<title\b|<body\b", re.IGNORECASE)
+
+# Positive URL path/query signatures for challenge interstitials.
+_PUNISH_PATH_RE = re.compile(r"(?:^|/)punish(?:/|$|\?)", re.IGNORECASE)
+_SHOWCAPTCHA_PATH_RE = re.compile(r"(?:^|/)showcaptcha(?:/|$)", re.IGNORECASE)
+_CF_PATH_RE = re.compile(r"/cdn-cgi/challenge-platform(?:/|$)", re.IGNORECASE)
+
+# Positive vendor HTML markup signatures (never bare "captcha" or "firewall":
+# healthy Yandex pages carry <div id=/content/captchaService> and ads can mention those words).
+_CLOUDFLARE_HTML_RE = re.compile(
+    r"cf-browser-verification|cf_chl_opt|/cdn-cgi/challenge-platform|challenge-running|"
+    r"challenges\.cloudflare\.com/turnstile",
+    re.IGNORECASE,
+)
+_SMARTCAPTCHA_HTML_RE = re.compile(
+    r"smartcaptcha|/showcaptcha|checkbox_captcha|smartcaptcha\.yandexcloud\.net",
+    re.IGNORECASE,
+)
+_QRATOR_HTML_RE = re.compile(
+    r"qrator_jsid|<script[^>]+src=[\"'][^\"']*qrator|\b(?:id|class)=[\"']qrator",
+    re.IGNORECASE,
+)
+_X5SEC_HTML_RE = re.compile(r"x5secdata=|_____tmd_____/punish|rgv587_flag", re.IGNORECASE)
+_SERVICEPIPE_HTML_RE = re.compile(r"x-sp-crid|id_sp_challenge|sp-challenge|servicepipe", re.IGNORECASE)
+
+# Document-title challenge patterns (ordered from most specific vendor to generic).
+_TITLE_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
+    (
+        re.compile(r"just\s+a\s+moment|attention\s+required!\s*\|\s*cloudflare", re.IGNORECASE),
+        "cloudflare",
+        "Cloudflare challenge title",
+    ),
+    (
+        re.compile(r"smartcaptcha|вы\s+не\s+робот|робот\s+ли\s+вы", re.IGNORECASE),
+        "smartcaptcha",
+        "SmartCaptcha challenge title",
+    ),
+    (
+        re.compile(r"\bqrator\b", re.IGNORECASE),
+        "qrator",
+        "Qrator challenge title",
+    ),
+    (
+        re.compile(r"ddos-guard", re.IGNORECASE),
+        "anti_bot",
+        "DDoS-Guard challenge title",
+    ),
+    (
+        re.compile(
+            r"доступ\s+ограничен|проверка\s+браузера|подтвердите,\s*что\s+вы\s+не\s+робот|"
+            r"проверка,\s*что\s+вы\s+не\s+робот|пройдите\s+проверку|я\s+не\s+робот|"
+            r"verify\s+you\s+are\s+(?:a\s+)?human|are\s+you\s+(?:a\s+)?human|human\s+verification|"
+            r"bot\s+protection",
+            re.IGNORECASE,
+        ),
+        "captcha",
+        "anti-bot verification title",
+    ),
+)
+
+# Visible-text challenge phrases checked only on HTML pages without catalog/product markers
+# or on empty rendered CDP pages (never overriding healthy product grids).
+_VISIBLE_CHALLENGE_RE = re.compile(
+    r"подтвердите,\s*что\s+вы\s+не\s+робот|проверка,\s*что\s+вы\s+не\s+робот|"
+    r"доступ\s+с\s+вашего\s+ip-адреса\s+временно\s+ограничен|введите\s+символы\s+с\s+картинки|"
+    r"please\s+verify\s+you\s+are\s+(?:a\s+)?human|verify\s+that\s+you\s+are\s+not\s+a\s+robot|"
+    r"verify\s+you\s+are\s+(?:a\s+)?human|are\s+you\s+human|complete\s+the\s+security\s+check|"
+    r"проверка\s+браузера|пройдите\s+проверку",
+    re.IGNORECASE,
+)
+_PRODUCT_PAGE_GUARD_RE = re.compile(
+    r'"@type"\s*:\s*"Product"|data-nm-id=|catalog-product__name|data-zone-name="productSnippet"',
+    re.IGNORECASE,
+)
+# Lamoda's refusal page ("Запрос отклонен") is a timed wait (rate_limited), never a human challenge.
+_LAMODA_REFUSAL_RE = re.compile(r"запрос\s+отклон", re.IGNORECASE)
+
+_RATE_LIMIT_TITLE_RE = re.compile(r"\b429\b|too\s+many\s+requests|слишком\s+много\s+запросов", re.IGNORECASE)
+_RATE_LIMIT_BODY_RE = re.compile(
+    r"\b429\b\s+too\s+many\s+requests|too\s+many\s+requests|слишком\s+много\s+запросов|превышен\s+лимит\s+запросов",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class ChallengeMatch:
+    """Positive evidence that an upstream URL, HTML body or rendered page is a challenge wall."""
+
+    challenge_type: str
+    reason: str
+
+
+# START_BLOCK_URL_DETECTION
+
+
+def on_bot_check_page(url: object) -> bool:
+    """Whether ``url`` is the shared anti-bot check page (/xpvnsulc/) rather than the page asked for."""
+    if not isinstance(url, str) or not url:
+        return False
+    try:
+        return urllib.parse.urlsplit(url).path.startswith(BOT_CHECK_PATH)
+    except ValueError:
+        return False
+
+
+def detect_challenge_url(url: object) -> ChallengeMatch | None:
+    """Detect positive anti-bot challenge routes from a URL alone."""
+    if not isinstance(url, str) or not url.strip():
+        return None
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:
+        return None
+    path = parts.path or ""
+    query = parts.query or ""
+    if path.startswith(BOT_CHECK_PATH):
+        return ChallengeMatch("bot_check", "bot-check interstitial (/xpvnsulc/)")
+    if _PUNISH_PATH_RE.search(path) or "x5secdata=" in query.lower():
+        return ChallengeMatch("x5sec", "x5sec challenge URL")
+    if _SHOWCAPTCHA_PATH_RE.search(path):
+        return ChallengeMatch("smartcaptcha", "SmartCaptcha URL (/showcaptcha)")
+    if _CF_PATH_RE.search(path):
+        return ChallengeMatch("cloudflare", "Cloudflare challenge URL")
+    return None
+
+
+# END_BLOCK_URL_DETECTION
+# START_BLOCK_HTML_DETECTION
+
+
+def _extract_title(html: str) -> str:
+    match = _TITLE_RE.search(html)
+    if not match:
+        return ""
+    return re.sub(r"\s+", " ", match.group(1)).strip()
+
+
+def _visible_html_text(html: str) -> str:
+    cleaned = _STRIP_BLOCKS_RE.sub(" ", html)
+    return re.sub(r"\s+", " ", _STRIP_TAGS_RE.sub(" ", cleaned)).strip()
+
+
+def _match_title(title: str, *, default_type: str = "captcha") -> ChallengeMatch | None:
+    if not title:
+        return None
+    for pattern, kind, reason in _TITLE_PATTERNS:
+        if pattern.search(title):
+            resolved = default_type if kind == "captcha" and default_type != "captcha" else kind
+            return ChallengeMatch(resolved, reason)
+    return None
+
+
+def detect_challenge_html(body: str | None, *, url: str = "") -> ChallengeMatch | None:
+    """Detect a challenge interstitial from a URL or HTML response body.
+
+    JSON payloads return None immediately so listing titles or API fields never trigger
+    HTML heuristics. Vendor markup checks avoid bare substrings like ``captcha`` so
+    healthy pages with passive placeholders (e.g. Yandex ``captchaService``) stay clean.
+    """
+    if url_match := detect_challenge_url(url):
+        return url_match
+    if not isinstance(body, str) or not body.strip():
+        return None
+    head = body[:_HTML_PREFIX_LIMIT]
+    stripped = head.lstrip()
+    if stripped.startswith(("{", "[")):
+        return None
+    if not _HTML_LOOKALIKE_RE.search(head[:4096]):
+        return None
+
+    title = _extract_title(head)
+    if _CLOUDFLARE_HTML_RE.search(head):
+        return ChallengeMatch("cloudflare", "Cloudflare challenge HTML")
+    if _SMARTCAPTCHA_HTML_RE.search(head):
+        return ChallengeMatch("smartcaptcha", "SmartCaptcha challenge HTML")
+    if _X5SEC_HTML_RE.search(head):
+        return ChallengeMatch("x5sec", "x5sec challenge HTML")
+    if _SERVICEPIPE_HTML_RE.search(head):
+        return ChallengeMatch("servicepipe", "ServicePipe challenge HTML")
+    if _QRATOR_HTML_RE.search(head):
+        return ChallengeMatch("qrator", "Qrator challenge HTML")
+
+    if (title_match := _match_title(title)) and not _LAMODA_REFUSAL_RE.search(title):
+        return title_match
+
+    if _PRODUCT_PAGE_GUARD_RE.search(head):
+        return None
+    visible = _visible_html_text(head)
+    if (
+        visible
+        and len(visible) < 4000
+        and not _LAMODA_REFUSAL_RE.search(visible)
+        and _VISIBLE_CHALLENGE_RE.search(visible)
+    ):
+        return ChallengeMatch("captcha", "anti-bot verification copy in HTML")
+    return None
+
+
+def detect_rate_limit_html(body: str | None) -> bool:
+    """Detect an HTML 429 / Too-Many-Requests wall page (never matches JSON or healthy catalogs)."""
+    if not isinstance(body, str) or not body.strip():
+        return False
+    head = body[:_HTML_PREFIX_LIMIT]
+    stripped = head.lstrip()
+    if stripped.startswith(("{", "[")):
+        return False
+    if not _HTML_LOOKALIKE_RE.search(head[:4096]):
+        return False
+    title = _extract_title(head)
+    if title and _RATE_LIMIT_TITLE_RE.search(title):
+        return True
+    if _PRODUCT_PAGE_GUARD_RE.search(head):
+        return False
+    visible = _visible_html_text(head)
+    return bool(visible and len(visible) < 2000 and _RATE_LIMIT_BODY_RE.search(visible))
+
+
+# END_BLOCK_HTML_DETECTION
+# START_BLOCK_PAYLOAD_AND_ERRORS
+
+
+def detect_challenge_page_payload(
+    data: Mapping[str, Any],
+    *,
+    url: str = "",
+    default_type: str = "captcha",
+) -> ChallengeMatch | None:
+    """Detect positive challenge evidence on a rendered CDP extractor payload dict.
+
+    Honours document-title separation: card payloads carry product names in ``title`` and
+    document.title in ``page_title``, so only ``page_title`` is inspected when present.
+    Body snippets are consulted only when no items were extracted.
+    """
+    page_url = url or str(data.get("url") or "")
+    if url_match := detect_challenge_url(page_url):
+        return url_match
+    if data.get("qrator_wall") is True:
+        return ChallengeMatch("qrator", "Qrator challenge markup")
+    if data.get("punish") is True:
+        return ChallengeMatch("x5sec", "x5sec challenge page")
+
+    title_field = "page_title" if "page_title" in data else "title"
+    doc_title = str(data.get(title_field) or "")
+    if title_match := _match_title(doc_title, default_type=default_type):
+        return title_match
+
+    items = data.get("items")
+    if isinstance(items, list) and items:
+        return None
+    snippet_field = "challenge_snippet" if "page_title" in data and "challenge_snippet" in data else "body_snippet"
+    snippet = data.get(snippet_field)
+    if not isinstance(snippet, str) or not snippet.strip() or _LAMODA_REFUSAL_RE.search(snippet):
+        return None
+    if _SMARTCAPTCHA_HTML_RE.search(snippet):
+        return ChallengeMatch("smartcaptcha", "SmartCaptcha text in rendered page")
+    if _CLOUDFLARE_HTML_RE.search(snippet):
+        return ChallengeMatch("cloudflare", "Cloudflare text in rendered page")
+    if _X5SEC_HTML_RE.search(snippet):
+        return ChallengeMatch("x5sec", "x5sec marker in rendered page")
+    if _VISIBLE_CHALLENGE_RE.search(snippet):
+        return ChallengeMatch(default_type, "anti-bot verification copy in rendered page")
+    return None
+
+
+def classify_non_json_response(
+    body: str,
+    *,
+    provider: str,
+    what: str,
+    tier: str = "",
+    url: str = "",
+    status_code: int | None = None,
+    retry_after_s: float | None = None,
+    user_action: str | None = None,
+) -> ChallengeRequiredError | RateLimitedError | None:
+    """Classify a non-JSON body on a JSON endpoint as challenge_required or rate_limited.
+
+    Returns None for ordinary malformed JSON so real parser drift stays ParserDriftError.
+    """
+    if status_code == 429 or detect_rate_limit_html(body):
+        return RateLimitedError(provider, retry_after_s=retry_after_s)
+    match = detect_challenge_html(body, url=url)
+    if match is None:
+        return None
+    via = f" via {tier}" if tier else ""
+    return ChallengeRequiredError(
+        f"{provider} returned a {match.challenge_type} challenge page instead of {what} JSON{via} ({match.reason}).",
+        provider=provider,
+        challenge_type=match.challenge_type,
+        user_action=user_action,
+    )
+
+
+def classify_nav_blocked(
+    exc: Exception,
+    *,
+    provider: str,
+    retry_after_s: float | None = None,
+    allow_rate_limit: bool = True,
+    user_action: str | None = None,
+) -> ChallengeRequiredError | RateLimitedError | None:
+    """Classify a CDP NavBlocked error when its URL is a challenge or status is 429."""
+    final_url = str(getattr(exc, "final_url", "") or "")
+    status = getattr(exc, "status", None)
+    if match := detect_challenge_url(final_url):
+        return ChallengeRequiredError(
+            f"{provider} navigation landed on a {match.challenge_type} challenge ({match.reason}).",
+            provider=provider,
+            challenge_type=match.challenge_type,
+            user_action=user_action,
+        )
+    if allow_rate_limit and status == 429:
+        return RateLimitedError(provider, retry_after_s=retry_after_s)
+    return None
+
+
+# END_BLOCK_PAYLOAD_AND_ERRORS

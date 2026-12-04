@@ -78,6 +78,7 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_nav_blocked, detect_challenge_page_payload
 from mcp_core.dom import JS_HELPERS, prices_from_tile
 from mcp_core.errors import (
     BadRequestError,
@@ -744,6 +745,8 @@ def _anti_bot_challenge(data: dict[str, Any]) -> bool:
     items = data.get("items")
     if isinstance(items, list) and items:
         return False
+    if detect_challenge_page_payload(data) is not None:
+        return True
     snippet_field = "challenge_snippet" if "page_title" in data and "challenge_snippet" in data else "body_snippet"
     snippet = data.get(snippet_field)
     return isinstance(snippet, str) and bool(_CHALLENGE_TEXT_RE.search(snippet))
@@ -791,9 +794,13 @@ async def taobao_search(
             try:
                 payload = await _cdp_render(url, _SEARCH_EXTRACT_JS, wait_ms=6000, ctx=ctx)
             except NavBlocked as exc:
+                if err := classify_nav_blocked(exc, provider="taobao"):
+                    raise_tool_error(err)
                 raise_tool_error(
                     TransportDownError(
-                        f"Taobao navigation blocked (HTTP {exc.status}). Check the scraping-profile Chrome and retry."
+                        f"Taobao navigation blocked (HTTP {exc.status}). Check the scraping-profile Chrome and retry.",
+                        provider="taobao",
+                        status_code=exc.status,
                     )
                 )
             tier = "cdp"
@@ -914,9 +921,13 @@ async def taobao_card(
             try:
                 payload = await _cdp_render(url, _CARD_EXTRACT_JS, wait_ms=6000, ctx=ctx)
             except NavBlocked as exc:
+                if err := classify_nav_blocked(exc, provider="taobao"):
+                    raise_tool_error(err)
                 raise_tool_error(
                     TransportDownError(
-                        f"Taobao navigation blocked (HTTP {exc.status}). Check the scraping-profile Chrome and retry."
+                        f"Taobao navigation blocked (HTTP {exc.status}). Check the scraping-profile Chrome and retry.",
+                        provider="taobao",
+                        status_code=exc.status,
                     )
                 )
             except NavigationPolicyError as exc:

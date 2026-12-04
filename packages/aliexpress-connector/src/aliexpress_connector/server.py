@@ -68,12 +68,17 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import (
+    ChallengeMatch,
+    classify_nav_blocked,
+    detect_challenge_page_payload,
+    detect_challenge_url,
+)
 from mcp_core.dom import JS_HELPERS, title_from_tile
 from mcp_core.errors import (
     BadRequestError,
     ChallengeRequiredError,
     ParserDriftError,
-    RateLimitedError,
     ToolError,
     TransportDownError,
     raise_tool_error,
@@ -181,16 +186,21 @@ def _extract_item_id(raw: str) -> str | None:
     return match.group(1) if match else None
 
 
+def _challenge_match(payload: dict[str, Any]) -> ChallengeMatch | None:
+    """Detect x5sec or any other positive anti-bot challenge on a rendered payload."""
+    return detect_challenge_page_payload(payload, default_type="x5sec")
+
+
 def _is_punish(payload: dict[str, Any]) -> bool:
-    """The x5sec challenge page is a transport verdict, not data."""
-    return bool(payload.get("punish")) or bool(payload.get("url") and "punish" in str(payload["url"]))
+    """The x5sec or anti-bot challenge page is a transport verdict, not data."""
+    return _challenge_match(payload) is not None
 
 
-def _challenge_error(detail: str = "") -> ChallengeRequiredError:
-    # A human must pass x5sec, so this is challenge_required (retryable_now
+def _challenge_error(detail: str = "", *, challenge_type: str = "x5sec") -> ChallengeRequiredError:
+    # A human must pass the challenge, so this is challenge_required (retryable_now
     # false), as for Taobao's x5sec (R-CHALLENGE-ACTION).
     message = (
-        "AliExpress challenged the session (x5sec). Open aliexpress.ru in the "
+        f"AliExpress challenged the session ({challenge_type}). Open aliexpress.ru in the "
         "scraping-profile Chrome, pass the check by hand, then retry; the "
         "connector never solves captchas itself."
     )
@@ -199,7 +209,7 @@ def _challenge_error(detail: str = "") -> ChallengeRequiredError:
         message += f" {hint}"
     if detail:
         message += f" Detail: {detail[:160]}"
-    return ChallengeRequiredError(message, provider="aliexpress")
+    return ChallengeRequiredError(message, provider="aliexpress", challenge_type=challenge_type)
 
 
 def _empty_page_summary(payload: dict[str, Any]) -> str:
@@ -577,6 +587,13 @@ async def _cdp_card(url: str, ctx: Context | None) -> dict[str, Any]:
         async with open_page(
             _LANDING, wait_ms=9000, navigation_timeout_ms=TIMEOUT * 1000, allowed_hosts=ALLOWED_HOSTS
         ) as page:
+            if match := detect_challenge_url(getattr(page, "url", "")):
+                _pacer.record_refusal()
+                raise_tool_error(
+                    _challenge_error(
+                        f"the landing tab opened onto a challenge ({match.reason})", challenge_type=match.challenge_type
+                    )
+                )
             context = getattr(page, "context", None)
             if context is None:
                 # Raw CDP has no Playwright page context: open the item as a popup
@@ -762,10 +779,19 @@ async def aliexpress_search(
             try:
                 payload = await _cdp_render_search(url, ctx)
             except NavBlocked as exc:
-                raise_tool_error(TransportDownError(f"AliExpress navigation blocked (HTTP {exc.status})."))
-            if _is_punish(payload):
+                if err := classify_nav_blocked(exc, provider="aliexpress", retry_after_s=30.0):
+                    _pacer.record_refusal()
+                    raise_tool_error(err)
+                raise_tool_error(
+                    TransportDownError(
+                        f"AliExpress navigation blocked (HTTP {exc.status}).",
+                        provider="aliexpress",
+                        status_code=exc.status,
+                    )
+                )
+            if challenge := _challenge_match(payload):
                 _pacer.record_refusal()
-                raise_tool_error(_challenge_error())
+                raise_tool_error(_challenge_error(challenge.reason, challenge_type=challenge.challenge_type))
             tier = "cdp"
         items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
         if not items_raw:
@@ -868,18 +894,19 @@ async def aliexpress_card(
             try:
                 payload = await _cdp_card(url, ctx)
             except NavBlocked as exc:
-                if "punish" in (exc.final_url or ""):
+                if err := classify_nav_blocked(exc, provider="aliexpress", retry_after_s=30.0):
                     _pacer.record_refusal()
-                    raise_tool_error(_challenge_error("the item tab opened onto an x5sec challenge"))
-                if exc.status == 429:
-                    _pacer.record_refusal()
-                    raise_tool_error(
-                        RateLimitedError("AliExpress rate limited the item tab (HTTP 429).", retry_after_s=30.0)
+                    raise_tool_error(err)
+                raise_tool_error(
+                    TransportDownError(
+                        f"AliExpress navigation blocked (HTTP {exc.status}).",
+                        provider="aliexpress",
+                        status_code=exc.status,
                     )
-                raise_tool_error(TransportDownError(f"AliExpress navigation blocked (HTTP {exc.status})."))
-            if _is_punish(payload):
+                )
+            if challenge := _challenge_match(payload):
                 _pacer.record_refusal()
-                raise_tool_error(_challenge_error())
+                raise_tool_error(_challenge_error(challenge.reason, challenge_type=challenge.challenge_type))
             tier = "cdp"
         title = R.flatten_text(payload.get("title"))
         price, old_price = _card_prices(payload)

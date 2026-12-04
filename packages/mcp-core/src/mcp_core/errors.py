@@ -3,7 +3,7 @@
 # SCOPE: Error taxonomy, retryability, optional status and user-action/challenge metadata;
 #        optional old-build information and pure next-call guidance; outgoing string fields are redacted.
 # DEPENDS: M-REDACT,M-BUILD-AGE,M-SOURCES; FastMCP ToolError; stdlib json,re,collections.abc,enum,typing.
-# LINKS: M-ERRORS; M-CORE; M-HTTP; M-BROWSER-HANDOFF; M-REDACT; R-OLD-BUILD-INFO; R-ERROR-NEXT-STEP.
+# LINKS: M-ERRORS; M-CORE; M-HTTP; M-BROWSER-HANDOFF; M-CHALLENGE; M-REDACT; R-OLD-BUILD-INFO; R-ERROR-NEXT-STEP; R-EARLY-BLOCK-HANDOFF.metadata.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ErrorCode: Enumerate stable wire codes and their retryability.
@@ -34,7 +34,24 @@ from fastmcp.exceptions import ToolError
 
 from mcp_core.build_age import old_build_info
 from mcp_core.redact import redact_value
-from mcp_core.sources import SourceSpec
+from mcp_core.sources import ALIASES, BY_NAME, SOURCES, UNBLOCK_PAGES, SourceSpec
+
+
+def _resolve_provider_source(provider: str | None) -> SourceSpec | None:
+    """Resolve a provider tag, alias or host string to its canonical SourceSpec."""
+    if not provider:
+        return None
+    key = provider.strip().lower()
+    if key in BY_NAME:
+        return BY_NAME[key]
+    if key in ALIASES:
+        return BY_NAME[ALIASES[key]]
+    for spec in SOURCES:
+        if any(
+            key == host or (host.startswith(".") and key.endswith(host)) for host in (*spec.page_hosts, *spec.hosts)
+        ):
+            return spec
+    return None
 
 
 class ErrorCode(StrEnum):
@@ -91,10 +108,16 @@ class AuthMissingError(ConnectorError):
 
 
 class RateLimitedError(ConnectorError):
-    def __init__(self, provider: str, *, retry_after_s: float | None = None) -> None:
+    def __init__(
+        self,
+        provider: str,
+        *,
+        retry_after_s: float | None = None,
+        message: str | None = None,
+    ) -> None:
         super().__init__(
             ErrorCode.RATE_LIMITED,
-            f"{provider} rate-limited",
+            message or f"{provider} rate-limited",
             provider=provider,
             retry_after_s=retry_after_s,
             status_code=429,
@@ -189,11 +212,24 @@ class ChallengeRequiredError(ConnectorError):
                 "tool again after the user confirms it is done."
             )
         if self.provider:
-            return (
-                f"Run `marketplace-mcp unblock {self.provider}` to open the challenge page in the "
-                "scraping-profile Chrome and have the user complete it there. Then call this tool "
-                "again after the user confirms it is done."
-            )
+            spec = _resolve_provider_source(self.provider)
+            if spec is not None and spec.name in UNBLOCK_PAGES:
+                return (
+                    f"Run `marketplace-mcp unblock {spec.name}` to open the challenge page in the "
+                    "scraping-profile Chrome and have the user complete it there. Then call this tool "
+                    "again after the user confirms it is done."
+                )
+            if spec is not None and spec.access == "anonymous_http" and spec.name != "wildberries":
+                return (
+                    f"{spec.name} uses anonymous HTTP rather than the scraping-profile Chrome; "
+                    "wait before retrying or switch network/proxy if configured, then call this tool again."
+                )
+            if spec is None:
+                return (
+                    f"Run `marketplace-mcp unblock {self.provider}` to open the challenge page in the "
+                    "scraping-profile Chrome and have the user complete it there. Then call this tool "
+                    "again after the user confirms it is done."
+                )
         return (
             "Open the source page in the scraping-profile Chrome (run `marketplace-mcp browser show` "
             "if the window is off-screen) and have the user complete the challenge. Then call this "

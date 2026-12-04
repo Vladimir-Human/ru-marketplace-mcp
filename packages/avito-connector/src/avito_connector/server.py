@@ -89,6 +89,13 @@ from fastmcp.tools import ToolResult
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import (
+    classify_nav_blocked,
+    classify_non_json_response,
+    detect_challenge_html,
+    detect_challenge_url,
+    detect_rate_limit_html,
+)
 from mcp_core.errors import (
     BadRequestError,
     ChallengeRequiredError,
@@ -260,6 +267,15 @@ async def _cdp_fetch(url: str, ctx: Context | None) -> tuple[int, str]:
 
     async def _attempt() -> tuple[int, str]:
         async with _cdp_lock, open_page(f"{SITE_BASE}/", wait_ms=4000, allowed_hosts=ALLOWED_HOSTS) as page:
+            if match := detect_challenge_url(getattr(page, "url", "")):
+                _pacer.record_refusal()
+                raise_tool_error(
+                    ChallengeRequiredError(
+                        f"Avito landing page hit a {match.challenge_type} challenge ({match.reason}).",
+                        provider="avito",
+                        challenge_type=match.challenge_type,
+                    )
+                )
             raw = await asyncio.wait_for(
                 page.evaluate(
                     """async (args) => {
@@ -353,6 +369,15 @@ async def _fetch_item_page(url: str, ctx: Context | None) -> tuple[int, str, str
 
     async def _attempt() -> str:
         async with _cdp_lock, open_page(url, wait_ms=4000, allowed_hosts=ALLOWED_HOSTS) as page:
+            if match := detect_challenge_url(getattr(page, "url", "")):
+                _pacer.record_refusal()
+                raise_tool_error(
+                    ChallengeRequiredError(
+                        f"Avito page hit a {match.challenge_type} challenge ({match.reason}).",
+                        provider="avito",
+                        challenge_type=match.challenge_type,
+                    )
+                )
             content = getattr(page, "content", None)
             # Playwright exposes content(); the shared raw-CDP PageLike currently
             # only exposes evaluate(). Snapshot the same rendered DOM there,
@@ -372,6 +397,9 @@ async def _fetch_item_page(url: str, ctx: Context | None) -> tuple[int, str, str
         body = await bounded_attempt(_attempt(), timeout_s=max(0.01, float(TIMEOUT)))
         return 200, body, "cdp"
     except NavBlocked as exc:
+        if err := classify_nav_blocked(exc, provider="avito"):
+            _pacer.record_refusal()
+            raise_tool_error(err)
         return exc.status or 0, str(exc), "cdp"
     except TimeoutError:
         return 0, f"CDP timeout after {TIMEOUT}s", "cdp"
@@ -401,10 +429,10 @@ def _raise_for_fetch_failure(status: int, body: str, tier: str, what: str) -> No
     a run of them earns the operator a straight answer about what to change
     rather than a fifth identical "blocked".
     """
-    if status in (401, 403) or "firewall" in body[:300] or "too-many-requests" in body[:300]:
-        _pacer.record_refusal()
-        raise_tool_error(_blocked_error(tier, body))
     if status == 429:
+        _pacer.record_refusal()
+        raise_tool_error(RateLimitedError("avito"))
+    if status in (401, 403) or "firewall" in body[:300] or "too-many-requests" in body[:300]:
         _pacer.record_refusal()
         raise_tool_error(_blocked_error(tier, body))
     if status == 404:
@@ -413,9 +441,21 @@ def _raise_for_fetch_failure(status: int, body: str, tier: str, what: str) -> No
 
 
 def _check_rendered_page(status: int, body: str, tier: str, what: str) -> None:
-    """Classify rendered-page refusals before attempting either HTML parser."""
+    """Classify rendered-page refusals and challenge walls before attempting either HTML parser."""
     if status != 200:
         _raise_for_fetch_failure(status, body, tier, what)
+    if detect_rate_limit_html(body):
+        _pacer.record_refusal()
+        raise_tool_error(RateLimitedError("avito"))
+    if match := detect_challenge_html(body):
+        _pacer.record_refusal()
+        raise_tool_error(
+            ChallengeRequiredError(
+                f"Avito {what} page hit a {match.challenge_type} challenge ({match.reason}).",
+                provider="avito",
+                challenge_type=match.challenge_type,
+            )
+        )
     document = _ItemPageHTML()
     document.feed(body)
     document.close()
@@ -524,6 +564,9 @@ async def avito_search(
         try:
             payload = json.loads(body)
         except json.JSONDecodeError:
+            if err := classify_non_json_response(body, provider="avito", what="search", tier=tier):
+                _pacer.record_refusal()
+                raise_tool_error(err)
             raise_tool_error(ParserDriftError(f"non-JSON search body via {tier}; preview: {body[:200]}"))
         if not isinstance(payload, dict):
             raise_tool_error(ParserDriftError("search payload is not a JSON object"))
@@ -1001,8 +1044,12 @@ async def _avito_selfcheck_impl(ctx: Context | None) -> AvitoSelfcheckResponse:
         try:
             payload = json.loads(body)
         except json.JSONDecodeError:
+            err = classify_non_json_response(body, provider="avito", what=name)
             checks[name] = R.selfcheck_entry(
-                "inconclusive", baseline=baseline, reason="transport_down", notes=["body not JSON (firewall page?)"]
+                "inconclusive",
+                baseline=baseline,
+                reason=err.code.value if err else "transport_down",
+                notes=[str(err)[:160] if err else "body not JSON (firewall page?)"],
             )
             return
         try:

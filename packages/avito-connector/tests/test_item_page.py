@@ -525,14 +525,16 @@ async def test_navigation_block_is_transport_down_not_parser_drift(monkeypatch):
     assert server._pacer.consecutive_refusals == 0
 
 
-@pytest.mark.parametrize("status", [401, 403, 429])
-async def test_navigation_refusal_is_counted_and_reported(monkeypatch, status):
+@pytest.mark.parametrize(
+    ("status", "expected"), [(401, "transport_down"), (403, "transport_down"), (429, "rate_limited")]
+)
+async def test_navigation_refusal_is_counted_and_reported(monkeypatch, status, expected):
     _patch_navigation(monkeypatch, server.NavBlocked(status, ITEM_URL))
 
     with pytest.raises(ToolError) as excinfo:
         await server.avito_card(ITEM_URL)
 
-    assert "transport_down" in str(excinfo.value)
+    assert expected in str(excinfo.value)
     assert server._pacer.consecutive_refusals == 1
 
 

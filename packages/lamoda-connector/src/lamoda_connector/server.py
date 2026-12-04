@@ -52,6 +52,12 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import (
+    classify_nav_blocked,
+    classify_non_json_response,
+    detect_challenge_page_payload,
+    detect_challenge_url,
+)
 from mcp_core.dom import JS_HELPERS, prices_from_tile, title_from_tile
 from mcp_core.errors import (
     BadRequestError,
@@ -60,6 +66,7 @@ from mcp_core.errors import (
     ErrorCode,
     NotFoundError,
     ParserDriftError,
+    RateLimitedError,
     ToolError,
     TransportDownError,
     raise_tool_error,
@@ -316,6 +323,8 @@ def _anti_bot_challenge(data: dict[str, Any]) -> bool:
         return False
     if str(data.get("title") or "") == "__BLOCKED__":
         return True
+    if detect_challenge_page_payload(data) is not None:
+        return True
     snippet = data.get("body_snippet")
     return isinstance(snippet, str) and bool(_CHALLENGE_TEXT_RE.search(snippet))
 
@@ -392,7 +401,8 @@ async def _graphql_via_cdp(query: str, ctx: Context | None) -> tuple[int, str]:
             snippet = await asyncio.wait_for(page.evaluate(_JS_BODY_SNIPPET), timeout=10.0)
             if isinstance(snippet, str) and _REFUSAL_TEXT_RE.search(snippet):
                 raise_tool_error(_refusal_error())
-            if _CHALLENGE_PATH in str(page.url) or (
+            url_match = detect_challenge_url(page.url)
+            if url_match is not None or (
                 isinstance(snippet, str) and len(snippet) < 1000 and _CHALLENGE_TEXT_RE.search(snippet)
             ):
                 raise_tool_error(
@@ -400,6 +410,7 @@ async def _graphql_via_cdp(query: str, ctx: Context | None) -> tuple[int, str]:
                         "Lamoda requires user action in the connected Chrome. Complete the challenge "
                         "on lamoda.ru, then call this tool again after the user confirms it is done.",
                         provider="lamoda",
+                        challenge_type=url_match.challenge_type if url_match else "captcha",
                     )
                 )
             raw = await asyncio.wait_for(
@@ -432,6 +443,9 @@ async def _graphql_card(sku: str, ctx: Context | None) -> dict[str, Any]:
     except httpx.TransportError as exc:
         status_code, text = 0, ""
         https_outcome = f"{type(exc).__name__} over HTTPS: {_redact(str(exc))}"
+    if status_code == 429:
+        _pacer.record_refusal()
+        raise_tool_error(RateLimitedError("lamoda"))
     if status_code != 200:
         tier = "graphql_cdp"
         try:
@@ -440,6 +454,9 @@ async def _graphql_card(sku: str, ctx: Context | None) -> dict[str, Any]:
             raise
         except Exception as exc:
             status_code, text = 0, _redact(f"{type(exc).__name__}: {exc}")
+        if status_code == 429:
+            _pacer.record_refusal()
+            raise_tool_error(RateLimitedError("lamoda"))
         if status_code != 200:
             chrome_outcome = f"HTTP {status_code} via Chrome" if status_code else "transport failure via Chrome"
             raise_tool_error(
@@ -455,6 +472,11 @@ async def _graphql_card(sku: str, ctx: Context | None) -> dict[str, Any]:
     try:
         payload = json.loads(text)
     except json.JSONDecodeError:
+        if _REFUSAL_TEXT_RE.search(text):
+            raise_tool_error(_refusal_error())
+        if err := classify_non_json_response(text, provider="lamoda", what="GraphQL card", tier=tier):
+            _pacer.record_refusal()
+            raise_tool_error(err)
         raise_tool_error(ParserDriftError(f"non-JSON GraphQL body; preview: {text[:200]}"))
     # Lamoda does not use the standard GraphQL envelope. Captured live in July
     # 2026 against the real endpoint:
@@ -577,17 +599,26 @@ async def lamoda_search(
         try:
             payload = await _cdp_render_search(query.strip(), ctx)
         except NavBlocked as exc:
+            if err := classify_nav_blocked(exc, provider="lamoda"):
+                _pacer.record_refusal()
+                raise_tool_error(err)
             raise_tool_error(
-                TransportDownError(f"Lamoda navigation blocked (HTTP {exc.status}).", status_code=exc.status or None)
+                TransportDownError(
+                    f"Lamoda navigation blocked (HTTP {exc.status}).",
+                    provider="lamoda",
+                    status_code=exc.status or None,
+                )
             )
         if _refusal_page(payload):
             raise_tool_error(_refusal_error())
         if _anti_bot_challenge(payload):
+            match = detect_challenge_page_payload(payload)
             raise_tool_error(
                 ChallengeRequiredError(
                     "Lamoda requires user action in the connected Chrome. Complete the challenge on "
                     "lamoda.ru, then call this tool again after the user confirms it is done.",
                     provider="lamoda",
+                    challenge_type=match.challenge_type if match else "captcha",
                     handoff_expires_at=payload.get("_handoff_expires_at"),
                     handoff_id=payload.get("_handoff_id"),
                 )

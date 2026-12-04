@@ -60,6 +60,7 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_non_json_response, detect_challenge_url
 from mcp_core.errors import (
     BadRequestError,
     ChallengeRequiredError,
@@ -73,7 +74,7 @@ from mcp_core.errors import (
     raise_tool_error_from,
 )
 from mcp_core.http import parse_retry_after
-from mcp_core.kit import blocked_error, bounded_attempt, host_checked_id, on_bot_check_page, page_link, polite_wait
+from mcp_core.kit import blocked_error, bounded_attempt, host_checked_id, page_link, polite_wait
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.pacing import Pacer
@@ -227,10 +228,14 @@ def _check_browser_response(status: int | None, url: str = "", retry_after: str 
     """R-MEGAMARKET-ONE-LOAD: distinguish a human check from a standing refusal."""
     if url:
         _check_final_host(url, ALLOWED_HOSTS)
-    if on_bot_check_page(url):
+    if match := detect_challenge_url(url):
         _pacer.record_refusal()
         raise_tool_error(
-            ChallengeRequiredError("Megamarket requires the /xpvnsulc/ browser check.", provider="megamarket")
+            ChallengeRequiredError(
+                f"Megamarket requires a browser check ({match.reason}).",
+                provider="megamarket",
+                challenge_type=match.challenge_type,
+            )
         )
     if status in (401, 403, 429):
         _pacer.record_refusal()
@@ -433,6 +438,9 @@ async def _post(api_path: str, body: dict[str, Any], ctx: Context | None, what: 
     try:
         payload = json.loads(text)
     except json.JSONDecodeError:
+        if err := classify_non_json_response(text, provider="megamarket", what=what):
+            _pacer.record_refusal()
+            raise_tool_error(err)
         raise_tool_error(ParserDriftError(f"non-JSON {what} body; preview: {text[:200]}"))
     if _is_ip_block(payload):
         # A code-7 body arrives with HTTP 200, so the pacer would never hear
