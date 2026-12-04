@@ -2,8 +2,8 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Extract and compare product identifiers, capacity/packaging/color tokens, size/model lists and query model tokens.
 # SCOPE: Pure text/identifier helpers with no I/O, network or browser access.
-# DEPENDS: Pydantic; stdlib re, unicodedata, collections.abc, typing.
-# LINKS: M-COMPARE; M-COMPARE-DECIDE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-SIZE-LIST;
+# DEPENDS: Pydantic; compare_connector.unit_price (strip_quantity_tokens); stdlib re, unicodedata, collections.abc, typing.
+# LINKS: M-COMPARE; M-COMPARE-DECIDE; M-COMPARE-UNIT-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-UNIT-PRICE; R-COMPARE-SIZE-LIST;
 #        R-COMPARE-MODEL-LIST; R-COMPARE-MODEL-TOKENS; R-COMPARE-DEEP-TRAPS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -535,7 +535,9 @@ def _strip_sizes(text: str) -> str:
 
 
 def _model_tokens(query: str) -> list[str]:
-    tokens = _LATIN_TOKEN.findall(_strip_sizes(_fold(query)))
+    from compare_connector.unit_price import strip_quantity_tokens
+
+    tokens = _LATIN_TOKEN.findall(_strip_sizes(_fold(strip_quantity_tokens(query))))
     return [token for token in dict.fromkeys(tokens) if token not in _GENERIC_WORDS]
 
 

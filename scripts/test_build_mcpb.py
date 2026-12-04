@@ -153,6 +153,7 @@ def test_the_unpacked_bundle_declares_non_package_uv_and_starts_cleanly_offline(
 
     assert {tool["name"] for tool in tools} == {
         "compare_prices",
+        "compare_basket",
         "compare_verify_offer",
         "compare_sources",
         "compare_browser_snapshot",

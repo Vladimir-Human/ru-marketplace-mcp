@@ -4,10 +4,10 @@ Kept separate solely to stay under the module line budget; imported and merged
 into :data:`mcp_core.guides.GUIDES` so callers see one mapping.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Hold the Wave S2 per-tool behavioral guide text merged into mcp_core.guides.GUIDES.
-# SCOPE: Static markdown guidance text for M.Video, Eldorado, Price.ru, Youla, KNS, NIX and OnlineTrade.
+# PURPOSE: Hold Wave S2 and compare_basket per-tool behavioral guide text merged into mcp_core.guides.GUIDES.
+# SCOPE: Static markdown guidance text for M.Video, Eldorado, Price.ru, Youla, KNS, NIX, OnlineTrade and compare_basket.
 # DEPENDS: none (pure string table).
-# LINKS: M-RESOURCES; R-TOOL-RESOURCES; R-GUIDE-CONTRACTS.
+# LINKS: M-RESOURCES; M-COMPARE-BASKET; R-TOOL-RESOURCES; R-GUIDE-CONTRACTS; R-COMPARE-BASKET.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # GUIDES_EXTRA: Additional per-tool reference text keyed by tool name.
@@ -213,5 +213,32 @@ ToolError: BadRequestError on whitespace-only queries; ChallengeRequiredError
 RateLimitedError on HTTP 429; TransportDownError on CDP or blocked navigation
 failures; ParserDriftError when a rendered page yields zero product tiles
 without an empty-search notice or challenge evidence.""",
+    "compare_basket": """## Return Format
+
+BasketResponse; serialized fields and aliases are generated below.
+Each entry in `items` reports `best_offer` (from `cheapest_comparable`) and
+per-store comparable checkout prices in `store_prices_rub`; non-comparable
+accessories, wrong conditions/variants/quantities and unpriced rows are excluded.
+`single_store_totals` lists every queried store with `matched_items`,
+`missing_items`, `complete_coverage` and `total_rub` (sum of matched items only;
+`null` when zero items matched — never `0`). Full-coverage stores rank first by
+lowest `total_rub`, followed by partial stores (most matched items, then lowest
+`total_rub`). `best_single_store` and `best_single_store_total_rub` name the
+cheapest full-coverage store, or `null` when no store covers all items.
+`split_basket_total_rub` sums each item's `best_offer.price_rub` across all
+queried stores (`split_complete=false` and `split_missing_items` when any item
+has no comparable match); `split_savings_rub` is `best_single_store_total_rub`
+minus `split_basket_total_rub`, or `null` if no store covers all items.
+Oversized answers trim non-essential per-item details to stay under 40,000
+characters while keeping all numeric totals intact (`info:basket_trimmed:`).
+
+## Error Format
+
+ToolError: BadRequestError before any marketplace I/O when `items` has fewer
+than 2 or more than 15 queries, contains blank/short (<2 chars) or duplicate
+queries, names an unknown source or unknown `@category` preset, requests a
+source deselected by `MARKETPLACE_SOURCES`, or passes invalid `sort_by` or
+`eur_rub_rate`. Per-source runtime failures do not raise — they appear in
+per-item `sources_failed` and top-level `complete=false` / `partial:` warnings.""",
 }
 # END_BLOCK_GUIDES_EXTRA

@@ -10,8 +10,8 @@ check before drawing conclusions.
 # SCOPE: Additive typed outputs; preserve native conditional prices without ranking them;
 #        describe comparison sources from the registry without changing field types or behavior.
 # DEPENDS: Pydantic; compare_connector.identity; mcp_core.sources.
-# LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-SOURCES; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS;
-#        R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-TOOL-SCHEMA;
+# LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-SOURCES; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS;
+#        R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-OZON-CUSTOMS-DUTY; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-TOOL-SCHEMA;
 #        R-CDP-HOST-PAUSE; R-CHALLENGE-ACTION; R-COMPARE-SOURCE-SELECTION.descriptions; R-COMPARE-IMAGE-URL; R-COMPARE-PRICE-CONTEXT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -86,6 +86,18 @@ class MarketOffer(BaseModel):
         default=None,
         description="Duty source/rule ('ozon_estimate', 'rf_pre_2027', or 'rf_2027_vat22'); None when absent.",
     )
+    unit_price_rub: float | None = Field(
+        default=None,
+        description="Everyday price per canonical unit (kg, l, or pcs) in roubles; None when quantity or price is absent.",
+    )
+    unit_price_unit: str | None = Field(
+        default=None,
+        description="Canonical unit for unit_price_rub and package_quantity ('kg', 'l', or 'pcs'); None when absent.",
+    )
+    package_quantity: float | None = Field(
+        default=None,
+        description="Explicit package quantity extracted from the title, in unit_price_unit; None when absent.",
+    )
     rating: float | None = Field(default=None, description="Average rating, 1..5, when reported.")
     rating_count: int | None = Field(default=None, description="Number of ratings or reviews behind that average.")
     in_stock: bool | None = Field(default=None, description="Stock status, when the marketplace reports it.")
@@ -103,15 +115,35 @@ class MarketOffer(BaseModel):
         description="Optional provenance for the native offer and its identity evidence.",
     )
 
-    @field_validator("price_rub", "price_native", "price_with_subscription_rub", "landed_price_rub", mode="before")
+    @field_validator(
+        "price_rub",
+        "price_native",
+        "price_with_subscription_rub",
+        "landed_price_rub",
+        "unit_price_rub",
+        "package_quantity",
+        mode="before",
+    )
     @classmethod
     def _positive_finite_price(cls, value: object) -> object:
         """R-NO-FABRICATION: non-positive, boolean and non-finite amounts normalize to None."""
         if value is None or isinstance(value, bool):
             return None
         if isinstance(value, (int, float)):
-            return value if math.isfinite(value) and value > 0 else None
+            try:
+                num = float(value)
+            except OverflowError:
+                return None
+            return num if math.isfinite(num) and num > 0 else None
         return value
+
+    @field_validator("unit_price_unit", mode="before")
+    @classmethod
+    def _valid_unit_price_unit(cls, value: object) -> str | None:
+        """R-COMPARE-UNIT-PRICE: admit only canonical 'kg', 'l' or 'pcs' unit labels."""
+        if isinstance(value, str) and value in {"kg", "l", "pcs"}:
+            return value
+        return None
 
     @field_validator("customs_duty_rub", mode="before")
     @classmethod
@@ -120,7 +152,11 @@ class MarketOffer(BaseModel):
         if value is None or isinstance(value, bool):
             return None
         if isinstance(value, (int, float)):
-            return value if math.isfinite(value) and value >= 0 else None
+            try:
+                num = float(value)
+            except OverflowError:
+                return None
+            return num if math.isfinite(num) and num >= 0 else None
         return value
 
     @field_validator("image_url", mode="before")

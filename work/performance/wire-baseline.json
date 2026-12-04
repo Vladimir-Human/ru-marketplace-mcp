@@ -1,20 +1,25 @@
 {
   "version": 1,
   "ceilings": {
-    "compare-mcp": 1860,
-    "decision-mcp": 2109,
+    "compare-mcp": 2440,
+    "decision-mcp": 2700,
     "marketplace-mcp": 21500
   },
   "profiles": {
     "compare-mcp": {
       "script": "compare-mcp",
-      "tool_count": 4,
-      "wire_tokens": 1778,
-      "model_tokens": 1514,
+      "tool_count": 5,
+      "wire_tokens": 2355,
+      "model_tokens": 1967,
       "instructions_tokens": 36,
-      "latency_ms": 4453.0,
-      "schema_sha256": "6dab241d1ec3dd7b75521cd1fea78c5fe876ec1d47f4df34d947563bb8740c21",
+      "latency_ms": 8953.0,
+      "schema_sha256": "0af0aa14c34241fa9717940b6c919fef88b55059f22ee2c5718a55cc57e6e77d",
       "tools": [
+        {
+          "name": "compare_basket",
+          "tokens": 518,
+          "model_tokens": 393
+        },
         {
           "name": "compare_browser_snapshot",
           "tokens": 404,
@@ -22,8 +27,8 @@
         },
         {
           "name": "compare_prices",
-          "tokens": 714,
-          "model_tokens": 603
+          "tokens": 773,
+          "model_tokens": 663
         },
         {
           "name": "compare_sources",
@@ -39,13 +44,18 @@
     },
     "decision-mcp": {
       "script": "decision-mcp",
-      "tool_count": 5,
-      "wire_tokens": 2039,
-      "model_tokens": 1721,
+      "tool_count": 6,
+      "wire_tokens": 2616,
+      "model_tokens": 2174,
       "instructions_tokens": 36,
-      "latency_ms": 4125.0,
-      "schema_sha256": "871a41d482ade94e83714ca947ee806a6829c6f575798e62c1314086b96b944f",
+      "latency_ms": 7640.0,
+      "schema_sha256": "376226949406b2b0761845460b13afad74a042692deb595c4aa79ce4bc611f2c",
       "tools": [
+        {
+          "name": "compare_basket",
+          "tokens": 518,
+          "model_tokens": 393
+        },
         {
           "name": "compare_browser_snapshot",
           "tokens": 404,
@@ -53,8 +63,8 @@
         },
         {
           "name": "compare_prices",
-          "tokens": 714,
-          "model_tokens": 603
+          "tokens": 773,
+          "model_tokens": 663
         },
         {
           "name": "compare_sources",
@@ -75,12 +85,12 @@
     },
     "marketplace-mcp": {
       "script": "marketplace-mcp",
-      "tool_count": 59,
-      "wire_tokens": 20333,
-      "model_tokens": 14887,
+      "tool_count": 60,
+      "wire_tokens": 20910,
+      "model_tokens": 15340,
       "instructions_tokens": 134,
-      "latency_ms": 4484.0,
-      "schema_sha256": "bc54b1bb9c5e217786db56a4bb606b6c006b480fc854696fbe875ea71fb3918a",
+      "latency_ms": 6734.0,
+      "schema_sha256": "61cbf7510898b7db36ce429ad76a05ddc99a0f0e8420e5c58dd1e0bf4a6f2b88",
       "tools": [
         {
           "name": "aliexpress_card",
@@ -138,14 +148,19 @@
           "model_tokens": 108
         },
         {
+          "name": "compare_basket",
+          "tokens": 518,
+          "model_tokens": 393
+        },
+        {
           "name": "compare_browser_snapshot",
           "tokens": 404,
           "model_tokens": 352
         },
         {
           "name": "compare_prices",
-          "tokens": 714,
-          "model_tokens": 603
+          "tokens": 773,
+          "model_tokens": 663
         },
         {
           "name": "compare_sources",

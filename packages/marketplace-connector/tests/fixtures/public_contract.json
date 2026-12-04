@@ -539,6 +539,87 @@
       "type": "object"
     }
   },
+  "compare_basket": {
+    "output": {
+      "properties": {
+        "best_single_store": {},
+        "best_single_store_total_rub": {},
+        "complete": {},
+        "items": {},
+        "server_version": {},
+        "single_store_totals": {},
+        "sort_by": {},
+        "sources_queried": {},
+        "split_basket_total_rub": {},
+        "split_complete": {},
+        "split_missing_items": {},
+        "split_savings_rub": {},
+        "warnings": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "eur_rub_rate": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "in_stock_only": {
+          "default": false,
+          "type": "boolean"
+        },
+        "items": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 15,
+          "minItems": 2,
+          "type": "array"
+        },
+        "per_source_limit": {
+          "default": 10,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "sort_by": {
+          "default": "price",
+          "enum": [
+            "price",
+            "unit_price"
+          ],
+          "type": "string"
+        },
+        "sources": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    }
+  },
   "compare_browser_snapshot": {
     "output": {
       "type": "object"
@@ -616,6 +697,14 @@
         "query": {
           "maxLength": 200,
           "minLength": 2,
+          "type": "string"
+        },
+        "sort_by": {
+          "default": "price",
+          "enum": [
+            "price",
+            "unit_price"
+          ],
           "type": "string"
         },
         "sources": {

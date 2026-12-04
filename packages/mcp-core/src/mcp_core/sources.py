@@ -30,15 +30,18 @@ shipping.
 #        no imports of connectors and no changes to source selection or public types.
 # DEPENDS: stdlib dataclasses,os,typing.
 # LINKS: M-SOURCES; M-SOURCE-SELECTION; M-CAPABILITIES; M-UNBLOCK; M-MARKETPLACE; M-COMPARE;
-#        R-COMPARE-SOURCE-SELECTION.descriptions; R-MARKETPLACE-PRICE-WORDING; R-ERROR-NEXT-STEP; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs.
+#        R-COMPARE-SOURCE-SELECTION.descriptions; R-SOURCE-CATEGORY-PRESETS.registry; R-MARKETPLACE-PRICE-WORDING; R-ERROR-NEXT-STEP; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# SourceSpec: One shipped server's identity, wiring and access facts; page hosts default centrally to fetch hosts.
+# SourceSpec: One shipped server's identity, wiring, categories and access facts; page hosts default centrally to fetch hosts.
 # SOURCES: The registry, in unified mount order.
 # BY_NAME: Registry lookup by canonical source name.
 # MOUNTS: (mount name, module path) rows the unified server mounts.
 # MOUNTABLE: Canonical names MARKETPLACE_SOURCES may select.
 # CAPABILITIES: Per-source access tier, CDP/login needs, currency and text search.
+# KNOWN_CATEGORIES: Canonical category preset vocabulary (including grocery ready for incoming grocery stores).
+# SOURCE_CATEGORIES: Marketplace name -> declared category tuple.
+# CATEGORY_PRESETS: Category name -> canonical marketplace tuple derived from SOURCES.
 # source_route: The route a source takes now, following its configuration.
 # wb_route: The route WB takes with a given transport and fallback setting.
 # ALIASES: Accepted spellings mapped to canonical source names.
@@ -66,17 +69,20 @@ __all__ = [
     "BY_NAME",
     "CAPABILITIES",
     "CARD_TOOL_NAMES",
+    "CATEGORY_PRESETS",
     "COMPARE_SOURCES",
     "COMPARE_SOURCE_NAMES",
     "CONFIG_SERVERS",
     "DRIFT_PROBE_SOURCES",
     "FOREIGN_CURRENCY_SOURCES",
+    "KNOWN_CATEGORIES",
     "LOGIN_UNBLOCK_SOURCES",
     "MARKETPLACE_PRICE_WORDING",
     "MOUNTABLE",
     "MOUNTS",
     "SELFCHECKS",
     "SOURCES",
+    "SOURCE_CATEGORIES",
     "UNBLOCK_PAGES",
     "SourceSpec",
     "source_route",
@@ -145,6 +151,8 @@ class SourceSpec:
     drift_probe: bool = False
     # Classifieds: a search row never states new or used, only the card does (R-COMPARE-CONDITION-ON-CARD).
     condition_on_card: bool = False
+    # Category preset memberships (R-SOURCE-CATEGORY-PRESETS); empty for profile servers.
+    categories: tuple[str, ...] = ()
     note: str = ""
 
     def __post_init__(self) -> None:
@@ -186,6 +194,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=True,
+        categories=("general",),
         # WB's route is CONFIGURABLE (WB_TRANSPORT / WB_DOM_FALLBACK): the
         # browser is not part of its static tier, so the inventory follows the
         # mode instead of this column (source_route).
@@ -210,6 +219,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="http_or_cdp",
         currency="rub",
         text_search=True,
+        categories=("general",),
         # The browser tier opens the site root and fetches the search JSON from
         # inside that page (ozon_connector/server.py).
         unblock_page="https://www.ozon.ru/",
@@ -233,6 +243,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=True,
+        categories=("general",),
         note="anonymous HTTP",
     ),
     SourceSpec(
@@ -258,6 +269,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=False,
+        categories=("kids",),
         note="anonymous HTTP",
     ),
     SourceSpec(
@@ -283,6 +295,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         requires_cdp=True,
         currency="rub",
         text_search=True,
+        categories=("classifieds",),
         # The items API is fetched from a page opened at the root.
         unblock_page="https://www.avito.ru/",
         note="needs your Chrome — IP firewall",
@@ -311,6 +324,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         # ruble prices fabricates bargains (compare.FOREIGN_CURRENCY_SOURCES).
         currency="cny",
         text_search=True,
+        categories=("cross_border",),
         # The wall is a login, so the human goes straight to the login page.
         unblock_page="https://login.taobao.com/member/login.jhtml",
         login_wall=True,
@@ -338,6 +352,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         requires_login=True,
         currency="rub",
         text_search=True,
+        categories=("general",),
         # The wall is an unauthenticated session; the home page carries the
         # login entry point.
         unblock_page="https://megamarket.ru/",
@@ -365,6 +380,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="graphql_or_cdp",
         currency="rub",
         text_search=True,
+        categories=("fashion",),
         # Search is rendered in Chrome at this URL.
         unblock_page="https://www.lamoda.ru/catalogsearch/result/?q=%D0%BA%D1%80%D0%BE%D1%81%D1%81%D0%BE%D0%B2%D0%BA%D0%B8",
         drift_probe=True,
@@ -390,6 +406,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         requires_cdp=True,
         currency="rub",
         text_search=True,
+        categories=("electronics", "hardware"),
         # The selfcheck renders this search URL.
         unblock_page="https://www.dns-shop.ru/search/?q=%D0%BD%D0%BE%D1%83%D1%82%D0%B1%D1%83%D0%BA",
         drift_probe=True,
@@ -416,6 +433,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         requires_cdp=True,
         currency="rub",
         text_search=True,
+        categories=("electronics", "hardware"),
         # The selfcheck renders this search URL.
         unblock_page="https://www.citilink.ru/search/?text=%D0%BD%D0%BE%D1%83%D1%82%D0%B1%D1%83%D0%BA",
         drift_probe=True,
@@ -442,6 +460,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         requires_cdp=True,
         currency="rub",
         text_search=True,
+        categories=("cross_border",),
         # The selfcheck renders this landing page.
         unblock_page="https://aliexpress.ru/wholesale?SearchText=%D1%87%D0%B0%D1%81%D1%8B",
         note="needs your Chrome — AliExpress Russia",
@@ -469,6 +488,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         # rooms, price, area), never by text, and it takes no part in
         # compare_prices.
         text_search=False,
+        categories=("real_estate",),
         # Search POSTs to api.cian.ru from a page opened at the root.
         unblock_page="https://www.cian.ru/",
         note="real estate; needs your Chrome — WAF by IP",
@@ -490,6 +510,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=True,
+        categories=("hardware", "electronics"),
         note="anonymous HTTP — PC hardware & electronics",
     ),
     SourceSpec(
@@ -510,6 +531,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=True,
+        categories=("hardware",),
         note="anonymous HTTP — Moscow PC hardware; card price on card, search shows cash price",
     ),
     SourceSpec(
@@ -530,6 +552,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=True,
+        categories=("hardware",),
         note="anonymous HTTP — Moscow PC hardware; cash-only retail for individuals",
     ),
     SourceSpec(
@@ -550,6 +573,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=True,
+        categories=("electronics",),
         note="anonymous HTTP BFF (Moscow default region)",
     ),
     SourceSpec(
@@ -570,6 +594,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=True,
+        categories=("electronics",),
         note="anonymous HTTP single-fetch data",
     ),
     SourceSpec(
@@ -590,6 +615,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=True,
+        categories=("aggregator",),
         note="anonymous HTTP — Russian price aggregator (/v4/ JSON API)",
     ),
     SourceSpec(
@@ -612,6 +638,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=True,
+        categories=("classifieds",),
         note="anonymous HTTP — Russian classifieds (condition_on_card=True)",
     ),
     SourceSpec(
@@ -632,6 +659,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=True,
+        categories=("hardware", "electronics"),
         note="anonymous HTTP — Moscow PC hardware discounter",
     ),
     SourceSpec(
@@ -652,6 +680,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=True,
+        categories=("hardware", "electronics"),
         note="anonymous HTTP — Moscow PC hardware supermarket (cp1251 cards + FastSearch)",
     ),
     SourceSpec(
@@ -672,6 +701,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         requires_cdp=True,
         currency="rub",
         text_search=True,
+        categories=("electronics", "hardware"),
         unblock_page="https://www.onlinetrade.ru/",
         drift_probe=True,
         note="needs your Chrome — ServicePipe",
@@ -685,7 +715,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         tool_prefix="compare_",
         mount="compare",
         config_key="compare-prices",
-        tools=4,
+        tools=5,
         note="fans out across all of the above",
     ),
     # The project's own faces: no marketplace of their own, not selectable by
@@ -699,7 +729,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         module="marketplace_connector.server",
         console_script="marketplace-mcp",
         tool_prefix="",
-        tools=59,
+        tools=60,
     ),
 )
 
@@ -779,6 +809,31 @@ CAPABILITIES: dict[str, dict[str, Any]] = {
     }
     for spec in SOURCES
     if spec.kind == "marketplace"
+}
+
+# R-SOURCE-CATEGORY-PRESETS: canonical category vocabulary and derived preset map.
+# "grocery" is registered up front so @grocery works cleanly as grocery connectors land.
+_BASE_CATEGORIES: tuple[str, ...] = (
+    "general",
+    "hardware",
+    "electronics",
+    "fashion",
+    "kids",
+    "classifieds",
+    "real_estate",
+    "cross_border",
+    "aggregator",
+    "grocery",
+)
+KNOWN_CATEGORIES: tuple[str, ...] = tuple(
+    dict.fromkeys((*_BASE_CATEGORIES, *(category for spec in SOURCES for category in spec.categories)))
+)
+SOURCE_CATEGORIES: dict[str, tuple[str, ...]] = {
+    spec.name: spec.categories for spec in SOURCES if spec.kind == "marketplace"
+}
+CATEGORY_PRESETS: dict[str, tuple[str, ...]] = {
+    category: tuple(spec.name for spec in SOURCES if spec.kind == "marketplace" and category in spec.categories)
+    for category in KNOWN_CATEGORIES
 }
 # The static table above says what a source's TIER is. Whether the browser is
 # actually involved is a configuration question, so it lives in the effective
