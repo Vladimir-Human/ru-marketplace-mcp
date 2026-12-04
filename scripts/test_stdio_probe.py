@@ -20,6 +20,8 @@ from stdio_probe import ProbeError, StdioProbe
 SERVER = r"""
 import json, sys, time
 mode = sys.argv[1]
+tool_count = int(sys.argv[2])
+mounted_count = int(sys.argv[3])
 if mode == "silent":
     time.sleep(30)
 if mode == "noisy":
@@ -43,12 +45,12 @@ for line in sys.stdin:
     if mode == "missing_initialize":
         result["serverInfo"].pop("version")
     if request_id == 2:
-        result = {"tools": [{"name": "tool_" + str(i), "inputSchema": {"type": "object"}} for i in range(39)]}
+        result = {"tools": [{"name": "tool_" + str(i), "inputSchema": {"type": "object"}} for i in range(tool_count)]}
         if mode == "badtools":
             result = {"tools": None}
     elif request_id == 3:
         version = "fixture-old" if mode == "stale_sources" else "fixture-current"
-        result = {"structuredContent": {"mounted_count": 13, "server_version": version}}
+        result = {"structuredContent": {"mounted_count": mounted_count, "server_version": version}}
         if mode == "missing_sources":
             result["structuredContent"].pop("server_version")
         if mode == "toolerror":
@@ -58,7 +60,15 @@ for line in sys.stdin:
 
 
 def command(mode: str) -> list[str]:
-    return [sys.executable, "-u", "-c", SERVER, mode]
+    return [
+        sys.executable,
+        "-u",
+        "-c",
+        SERVER,
+        mode,
+        str(e2e_stdio_check_docker.EXPECTED_TOOLS),
+        str(e2e_stdio_check_docker.EXPECTED_MOUNTS),
+    ]
 
 
 def test_silent_child_obeys_deadline_and_is_reaped() -> None:
@@ -77,7 +87,7 @@ def test_noisy_and_interleaved_child_completes(mode: str) -> None:
     with StdioProbe(command(mode)) as probe:
         deadline = time.monotonic() + 3
         probe.initialize("test", deadline)
-        assert len(probe.list_tools(deadline)) == 39
+        assert len(probe.list_tools(deadline)) == e2e_stdio_check_docker.EXPECTED_TOOLS
         assert len(probe.stderr) <= 2500
     assert probe.proc.poll() is not None
 
