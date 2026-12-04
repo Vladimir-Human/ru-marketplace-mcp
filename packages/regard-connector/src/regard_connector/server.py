@@ -44,11 +44,9 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 
 from __future__ import annotations
 
-import asyncio
 import datetime
 import json
 import logging
-import math
 import os
 from typing import Annotated, Any, Literal
 
@@ -59,6 +57,7 @@ from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
 from mcp_core.errors import (
     BadRequestError,
+    ConnectorError,
     NotFoundError,
     ParserDriftError,
     RateLimitedError,
@@ -74,13 +73,12 @@ from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.transport.http_tier import (
     DEFAULT_USER_AGENT,
-    RETRYABLE_STATUSES,
     BodyTooLargeError,
     RateLimiter,
     build_client,
     get_text_with_retries,
     proxy_from_env,
-    read_capped_text,
+    request_with_retries,
 )
 from pydantic import Field
 
@@ -140,21 +138,11 @@ def _proxy() -> str | None:
 
 
 # START_BLOCK_TRANSPORT
-def _parse_retry_after(raw: str | None) -> float | None:
-    if not raw or not raw.strip():
-        return None
-    try:
-        value = float(raw.strip())
-    except ValueError:
-        return None
-    return value if math.isfinite(value) and value >= 0 else None
-
-
 # START_CONTRACT: _post_text_with_retries
-# PURPOSE: Execute a paced, byte-capped POST JSON read matching http_tier retry invariants.
+# PURPOSE: Execute a paced, byte-capped POST JSON read via shared http_tier.request_with_retries.
 # INPUTS: AsyncClient, URL, JSON payload, byte cap, retry count, backoff, and RateLimiter.
-# OUTPUTS: (status_code, body_text, retry_after_s) tuple; raises BodyTooLargeError or httpx.TransportError.
-# SIDE_EFFECTS: Sends read-only catalog search POSTs and sleeps on limiter/backoff.
+# OUTPUTS: (status_code, body_text, retry_after_s) tuple; enforces HostCooldowns and raises ConnectorError/BodyTooLargeError/httpx.TransportError.
+# SIDE_EFFECTS: Sends read-only catalog search POSTs, checks/updates HostCooldowns, and sleeps on limiter/backoff.
 # END_CONTRACT: _post_text_with_retries
 async def _post_text_with_retries(
     client: httpx.AsyncClient,
@@ -166,38 +154,21 @@ async def _post_text_with_retries(
     backoff_s: float,
     limiter: RateLimiter,
 ) -> tuple[int, str, float | None]:
-    """POST JSON read-only search payload under the same pacing/cap/retry rules as ``http_tier``."""
-    attempt = 0
-    last_exc: Exception | None = None
-    last_result: tuple[int, str, float | None] | None = None
-    while attempt <= retries:
-        await limiter.wait()
-        try:
-            request = client.build_request("POST", url, json=payload)
-            response = await client.send(request, stream=True)
-            try:
-                limit = min(max_bytes, 64_000) if response.status_code >= 400 else max_bytes
-                text = await read_capped_text(response, limit)
-                retry_after = _parse_retry_after(response.headers.get("retry-after"))
-                result = (response.status_code, text, retry_after)
-            finally:
-                await response.aclose()
-
-            if response.status_code in RETRYABLE_STATUSES and attempt < retries:
-                last_result = result
-                await asyncio.sleep(backoff_s * (2**attempt))
-                attempt += 1
-                continue
-            return result
-        except httpx.TransportError as exc:
-            last_exc = exc
-            if attempt == retries:
-                break
-            await asyncio.sleep(backoff_s * (2**attempt))
-            attempt += 1
-    if last_result is not None:
-        return last_result
-    raise last_exc if last_exc else RuntimeError("POST request failed without an exception")
+    """POST JSON read-only search payload via shared ``http_tier.request_with_retries``."""
+    resp = await request_with_retries(
+        client,
+        "POST",
+        url,
+        json=payload,
+        max_bytes=max_bytes,
+        retries=retries,
+        backoff_s=backoff_s,
+        limiter=limiter,
+        error_body_max_bytes=64_000,
+        provider="regard",
+        label="regard_search",
+    )
+    return resp.status_code, resp.text, resp.retry_after_s
 
 
 def _raise_transport_exception(exc: Exception, label: str) -> None:
@@ -363,6 +334,9 @@ async def _fetch_search_json(
                     backoff_s=_settings.net_backoff_s,
                     limiter=_limiter,
                 )
+            except ConnectorError as exc:
+                raise_tool_error(exc)
+                raise AssertionError("unreachable") from exc  # pragma: no cover
             except (httpx.TransportError, BodyTooLargeError) as exc:
                 _raise_transport_exception(exc, "regard_search")
                 raise AssertionError("unreachable") from exc  # pragma: no cover
@@ -401,6 +375,9 @@ async def _fetch_card_json(product_id: str, *, use_cache: bool = True) -> tuple[
                     # HTTP 410 carries a full product JSON for out-of-stock SKUs, so never truncate it.
                     error_body_max_bytes=None,
                 )
+            except ConnectorError as exc:
+                raise_tool_error(exc)
+                raise AssertionError("unreachable") from exc  # pragma: no cover
             except (httpx.TransportError, BodyTooLargeError) as exc:
                 _raise_transport_exception(exc, "regard_card")
                 raise AssertionError("unreachable") from exc  # pragma: no cover

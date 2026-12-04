@@ -74,6 +74,7 @@ def test_transport_facade_exports_and_imports_without_optional_browser_packages(
         "RETRYABLE_STATUSES",
         "BodyTooLargeError",
         "HostRefusingError",
+        "HttpResponse",
         "NavigationBudget",
         "PoliteGate",
         "RateLimiter",
@@ -83,7 +84,9 @@ def test_transport_facade_exports_and_imports_without_optional_browser_packages(
         "get_text_with_retries",
         "navigation_budget",
         "proxy_from_env",
+        "read_capped_bytes",
         "read_capped_text",
+        "request_with_retries",
     ]
     assert transport_mod.__all__ == expected_all
     for name in expected_all:

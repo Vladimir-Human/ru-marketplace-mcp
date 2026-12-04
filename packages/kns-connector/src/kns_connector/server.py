@@ -42,7 +42,6 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 
 from __future__ import annotations
 
-import asyncio
 import datetime
 import logging
 import os
@@ -57,6 +56,7 @@ from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
 from mcp_core.errors import (
     BadRequestError,
+    ConnectorError,
     NotFoundError,
     ParserDriftError,
     RateLimitedError,
@@ -73,13 +73,12 @@ from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.transport import (
     DEFAULT_USER_AGENT,
-    RETRYABLE_STATUSES,
     BodyTooLargeError,
     RateLimiter,
     build_client,
     get_text_with_retries,
     proxy_from_env,
-    read_capped_text,
+    request_with_retries,
 )
 from pydantic import Field
 
@@ -133,39 +132,21 @@ async def _get_with_location(
     client: httpx.AsyncClient,
     url: str,
 ) -> tuple[int, str, str]:
-    """GET ``url`` without following redirects, returning ``(status, text, location)``."""
-    attempt = 0
-    last_exc: Exception | None = None
-    last_result: tuple[int, str, str] | None = None
-    while attempt <= _settings.net_retries:
-        await _limiter.wait()
-        try:
-            request = client.build_request("GET", url, headers=HEADERS)
-            response = await client.send(request, stream=True)
-            try:
-                limit = (
-                    min(_settings.max_body_bytes, 64_000) if response.status_code >= 400 else _settings.max_body_bytes
-                )
-                text = await read_capped_text(response, limit)
-                location = response.headers.get("location") or ""
-                result = (response.status_code, text, location)
-            finally:
-                await response.aclose()
-            if response.status_code in RETRYABLE_STATUSES and attempt < _settings.net_retries:
-                last_result = result
-                await asyncio.sleep(_settings.net_backoff_s * (2**attempt))
-                attempt += 1
-                continue
-            return result
-        except httpx.TransportError as exc:
-            last_exc = exc
-            if attempt == _settings.net_retries:
-                break
-            await asyncio.sleep(_settings.net_backoff_s * (2**attempt))
-            attempt += 1
-    if last_result is not None:
-        return last_result
-    raise last_exc if last_exc else RuntimeError("request failed without an exception")
+    """GET ``url`` without following redirects via shared ``request_with_retries`` (respects HostCooldowns)."""
+    resp = await request_with_retries(
+        client,
+        "GET",
+        url,
+        headers=HEADERS,
+        max_bytes=_settings.max_body_bytes,
+        retries=_settings.net_retries,
+        backoff_s=_settings.net_backoff_s,
+        limiter=_limiter,
+        error_body_max_bytes=64_000,
+        provider="kns",
+        label="kns_search",
+    )
+    return resp.status_code, resp.text, resp.location
 
 
 def _classify_http_status(status: int, html: str, label: str) -> None:
@@ -226,6 +207,9 @@ async def _fetch_card_html(url: str, label: str) -> str:
                     limiter=_limiter,
                     error_body_max_bytes=64_000,
                 )
+            except ConnectorError as exc:
+                raise_tool_error(exc)
+                raise AssertionError("unreachable") from exc  # pragma: no cover
             except httpx.TimeoutException as exc:
                 detail = _redact(str(exc)).strip() or "(no message)"
                 raise_tool_error(UpstreamTimeoutError(f"{label}: {type(exc).__name__}: {detail}", provider="kns"))
@@ -305,6 +289,9 @@ async def _fetch_search_page(query: str, page: int) -> tuple[str, str, str]:
                     )
             except ToolError:
                 raise
+            except ConnectorError as exc:
+                raise_tool_error(exc)
+                raise AssertionError("unreachable") from exc  # pragma: no cover
             except httpx.TimeoutException as exc:
                 detail = _redact(str(exc)).strip() or "(no message)"
                 raise_tool_error(UpstreamTimeoutError(f"kns_search: {type(exc).__name__}: {detail}", provider="kns"))

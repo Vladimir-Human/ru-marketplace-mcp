@@ -35,7 +35,6 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 
 from __future__ import annotations
 
-import asyncio
 import datetime
 import json
 import logging
@@ -49,11 +48,11 @@ from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
 from mcp_core.errors import (
     BadRequestError,
+    ConnectorError,
     NotFoundError,
     ParserDriftError,
     RateLimitedError,
     TransportDownError,
-    UpstreamTimeoutError,
     raise_tool_error,
 )
 from mcp_core.logging import log_event
@@ -63,12 +62,11 @@ from mcp_core.resources import register_reference_resources
 from mcp_core.sources import BY_NAME
 from mcp_core.transport.http_tier import (
     DEFAULT_USER_AGENT,
-    RETRYABLE_STATUSES,
     BodyTooLargeError,
     RateLimiter,
     build_client,
     proxy_from_env,
-    read_capped_text,
+    request_with_retries,
 )
 from pydantic import Field
 
@@ -194,10 +192,10 @@ def _looks_like_wall_html(body: str) -> bool:
 
 
 # START_CONTRACT: _request_raw
-# PURPOSE: Send one paced, byte-capped HTTP GET or POST with bounded retries on transient faults.
+# PURPOSE: Send one paced, byte-capped HTTP GET or POST via shared http_tier.request_with_retries.
 # INPUTS: HTTP method, URL, optional JSON payload and diagnostic label.
 # OUTPUTS: Tuple of (status_code, body_text).
-# SIDE_EFFECTS: Network I/O via httpx AsyncClient; enforces RateLimiter gap; never retries 429/4xx.
+# SIDE_EFFECTS: Network I/O via httpx AsyncClient; enforces RateLimiter gap and HostCooldowns; never retries 429/4xx.
 # END_CONTRACT: _request_raw
 async def _request_raw(
     method: str,
@@ -210,56 +208,33 @@ async def _request_raw(
     if json_body is not None:
         headers["Content-Type"] = "application/json"
     client = build_client(timeout_s=_settings.timeout, headers=headers, proxy=_proxy())
-    retries = _settings.net_retries
-    backoff_s = _settings.net_backoff_s
-    last_exc: Exception | None = None
-    last_result: tuple[int, str] | None = None
-
+    log_event(f"[M-YOULA][HTTP] {label} {method} {url}", level=logging.DEBUG, logger_name=__name__)
     async with client:
-        for attempt in range(retries + 1):
-            await _limiter.wait()
-            log_event(f"[M-YOULA][HTTP] {label} {method} {url}", level=logging.DEBUG, logger_name=__name__)
-            try:
-                request = client.build_request(method, url, json=json_body)
-                response = await client.send(request, stream=True)
-                try:
-                    limit = (
-                        min(_settings.max_body_bytes, 64_000)
-                        if response.status_code >= 400
-                        else _settings.max_body_bytes
-                    )
-                    text = await read_capped_text(response, limit)
-                    result = (response.status_code, text)
-                finally:
-                    await response.aclose()
-                if response.status_code in RETRYABLE_STATUSES and attempt < retries:
-                    last_result = result
-                    await asyncio.sleep(backoff_s * (2**attempt))
-                    continue
-                return result
-            except BodyTooLargeError as exc:
-                raise_tool_error(TransportDownError(f"{label}: {_redact(str(exc))}", provider="youla"))
-                raise AssertionError("unreachable") from exc  # pragma: no cover
-            except httpx.TimeoutException as exc:
-                last_exc = exc
-                if attempt == retries:
-                    detail = _redact(str(exc)).strip() or "(timeout)"
-                    raise_tool_error(UpstreamTimeoutError(f"{label}: {type(exc).__name__}: {detail}", provider="youla"))
-                    raise AssertionError("unreachable") from exc  # pragma: no cover
-                await asyncio.sleep(backoff_s * (2**attempt))
-            except httpx.TransportError as exc:
-                last_exc = exc
-                if attempt == retries:
-                    detail = _redact(str(exc)).strip() or "(no message)"
-                    raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}: {detail}", provider="youla"))
-                    raise AssertionError("unreachable") from exc  # pragma: no cover
-                await asyncio.sleep(backoff_s * (2**attempt))
-
-    if last_result is not None:
-        return last_result
-    detail = _redact(str(last_exc)).strip() if last_exc else "(unknown error)"
-    raise_tool_error(TransportDownError(f"{label}: {detail}", provider="youla"))
-    raise AssertionError("unreachable")  # pragma: no cover
+        try:
+            resp = await request_with_retries(
+                client,
+                method,
+                url,
+                json=json_body,
+                max_bytes=_settings.max_body_bytes,
+                retries=_settings.net_retries,
+                backoff_s=_settings.net_backoff_s,
+                limiter=_limiter,
+                error_body_max_bytes=64_000,
+                provider="youla",
+                label=label,
+            )
+            return resp.status_code, resp.text
+        except ConnectorError as exc:
+            raise_tool_error(exc)
+            raise AssertionError("unreachable") from exc  # pragma: no cover
+        except BodyTooLargeError as exc:
+            raise_tool_error(TransportDownError(f"{label}: {_redact(str(exc))}", provider="youla"))
+            raise AssertionError("unreachable") from exc  # pragma: no cover
+        except httpx.TransportError as exc:
+            detail = _redact(str(exc)).strip() or "(no message)"
+            raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}: {detail}", provider="youla"))
+            raise AssertionError("unreachable") from exc  # pragma: no cover
 
 
 async def _request_json(
@@ -492,11 +467,50 @@ async def youla_card(
 
 
 # START_BLOCK_SELFCHECK
+async def _check_youla_card(first_item_id: str) -> dict[str, Any]:
+    try:
+        card_payload = await _request_json("GET", f"{CARD_API_BASE}/{first_item_id}", label="youla_selfcheck.card")
+        card, card_warnings = parser.parse_card_payload(card_payload)
+        if not card.title:
+            return R.selfcheck_entry(
+                "drift", baseline=first_item_id, reason="missing_title", notes=["card has no title"]
+            )
+        if card.price_rub is None and card.availability not in ("sold", "inactive"):
+            return R.selfcheck_entry(
+                "drift",
+                baseline=first_item_id,
+                reason="no_prices",
+                priced=0,
+                notes=[f"card {first_item_id} has no readable price (availability={card.availability})"],
+            )
+        val_warnings = list(card_warnings)
+        val_warnings.extend(R.validate_offer(card.model_dump(by_alias=True, exclude={"meta"}), require_title=True))
+        if bad := R.health_warnings(val_warnings):
+            return R.selfcheck_entry(
+                "drift",
+                baseline=first_item_id,
+                reason="validation_failed",
+                priced=1 if card.price_rub is not None else 0,
+                notes=bad[:3],
+            )
+        return R.selfcheck_entry(
+            "healthy",
+            baseline=first_item_id,
+            priced=1 if card.price_rub is not None else 0,
+            notes=[
+                f"price_rub={card.price_rub}, availability={card.availability}, condition={card.condition}",
+                *card_warnings[:2],
+            ],
+        )
+    except Exception as exc:
+        return R.selfcheck_error_entry(exc, baseline=first_item_id)
+
+
 async def youla_selfcheck(ctx: Context | None = None) -> YoulaSelfcheckResponse:
     """Tri-state drift canary for Youla.ru (CLI-only — NOT registered as an MCP tool).
 
-    Verifies live GraphQL search (gated on readable prices via ``R.price_gate``)
-    and chains the first discovered listing id into a live v1 card probe.
+    Verifies live GraphQL search (gated on readable prices via ``R.price_gate`` and
+    parser/validation warnings) and chains the first priced listing id into a live v1 card probe.
     """
     _ = ctx
     checks: dict[str, dict[str, Any]] = {}
@@ -511,10 +525,18 @@ async def youla_selfcheck(ctx: Context | None = None) -> YoulaSelfcheckResponse:
             json_body=_search_graphql_body(query, city_id, "DEFAULT", ""),
             label="youla_selfcheck.search",
         )
-        items, _has_next, _cursor, _empty, _warnings = parser.parse_search_payload(search_payload)
+        items, _has_next, _cursor, _empty, search_warnings = parser.parse_search_payload(search_payload)
         identified = len(items)
-        priced = sum(1 for item in items if item.price_rub is not None)
+        priced_items = [item for item in items if item.price_rub is not None]
+        priced = len(priced_items)
         gate = R.price_gate(identified, priced)
+        val_warnings = list(search_warnings)
+        if items:
+            val_warnings.extend(
+                R.validate_items(
+                    [it.model_dump() for it in items], require_title=True, absent_price="no_prices_on_page"
+                )
+            )
         if identified == 0:
             checks["search"] = R.selfcheck_entry(
                 "drift", baseline=f"query={query!r}", reason="empty_search", notes=["0 listings parsed"]
@@ -528,6 +550,15 @@ async def youla_selfcheck(ctx: Context | None = None) -> YoulaSelfcheckResponse:
                 identified=identified,
                 priced=priced,
             )
+        elif bad := R.health_warnings(val_warnings):
+            checks["search"] = R.selfcheck_entry(
+                "drift",
+                baseline=f"query={query!r}",
+                reason="validation_failed",
+                notes=bad[:3],
+                identified=identified,
+                priced=priced,
+            )
         else:
             checks["search"] = R.selfcheck_entry(
                 "healthy",
@@ -536,7 +567,7 @@ async def youla_selfcheck(ctx: Context | None = None) -> YoulaSelfcheckResponse:
                 identified=identified,
                 priced=priced,
             )
-            first_item_id = items[0].item_id
+            first_item_id = priced_items[0].item_id if priced_items else items[0].item_id
     except Exception as exc:
         checks["search"] = R.selfcheck_error_entry(exc, baseline=f"query={query!r}")
 
@@ -548,24 +579,7 @@ async def youla_selfcheck(ctx: Context | None = None) -> YoulaSelfcheckResponse:
             notes=["no listing id discovered by search probe"],
         )
     else:
-        try:
-            card_payload = await _request_json("GET", f"{CARD_API_BASE}/{first_item_id}", label="youla_selfcheck.card")
-            card, card_warnings = parser.parse_card_payload(card_payload)
-            if not card.title:
-                checks["card"] = R.selfcheck_entry(
-                    "drift", baseline=first_item_id, reason="missing_title", notes=["card has no title"]
-                )
-            else:
-                checks["card"] = R.selfcheck_entry(
-                    "healthy",
-                    baseline=first_item_id,
-                    notes=[
-                        f"price_rub={card.price_rub}, availability={card.availability}, condition={card.condition}",
-                        *card_warnings[:2],
-                    ],
-                )
-        except Exception as exc:
-            checks["card"] = R.selfcheck_error_entry(exc, baseline=first_item_id)
+        checks["card"] = await _check_youla_card(first_item_id)
 
     summary = R.selfcheck_result("youla", checks, required=("search", "card"))
     return YoulaSelfcheckResponse(

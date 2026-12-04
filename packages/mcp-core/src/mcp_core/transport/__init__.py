@@ -36,13 +36,16 @@ from mcp_core.transport.http_tier import (
     DEFAULT_USER_AGENT,
     RETRYABLE_STATUSES,
     BodyTooLargeError,
+    HttpResponse,
     PoliteGate,
     RateLimiter,
     build_client,
     get_text_budgeted,
     get_text_with_retries,
     proxy_from_env,
+    read_capped_bytes,
     read_capped_text,
+    request_with_retries,
 )
 
 __all__ = [
@@ -50,6 +53,7 @@ __all__ = [
     "RETRYABLE_STATUSES",
     "BodyTooLargeError",
     "HostRefusingError",
+    "HttpResponse",
     "NavigationBudget",
     "PoliteGate",
     "RateLimiter",
@@ -59,5 +63,7 @@ __all__ = [
     "get_text_with_retries",
     "navigation_budget",
     "proxy_from_env",
+    "read_capped_bytes",
     "read_capped_text",
+    "request_with_retries",
 ]
