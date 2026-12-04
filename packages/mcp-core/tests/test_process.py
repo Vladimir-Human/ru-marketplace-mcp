@@ -210,3 +210,156 @@ def test_proxy_env_vars_are_excluded_from_the_worker_environment(monkeypatch):
     child_env = process.safe_child_env()
     assert "HTTPS_PROXY" not in child_env
     assert "ALL_PROXY" not in child_env
+
+
+@pytest.mark.req("R-CROSS-PLATFORM")
+def test_taskkill_env_supplies_trusted_system_drive_and_path_without_hijack(monkeypatch):
+    """Trusted SystemDrive and PATH avoid multi-second Windows taskkill stalls without trusting os.environ."""
+    monkeypatch.setattr(process, "PLATFORM_OVERRIDE", "nt")
+    monkeypatch.setenv("PATH", r"C:\attacker\bin")
+    monkeypatch.setenv("SystemDrive", "Z:")
+    monkeypatch.setenv("SystemRoot", r"C:\attacker")
+
+    env = process.taskkill_env()
+    sysdir = process.windows_system_dir()
+    root = str(sysdir.parent)
+
+    assert env["SystemRoot"] == root
+    assert env["WINDIR"] == root
+    assert env["SystemDrive"] == sysdir.drive
+    assert env["PATH"] == f"{sysdir};{root};{sysdir / 'Wbem'}"
+    assert r"C:\attacker" not in env["PATH"]
+
+
+@pytest.mark.req("R-CROSS-PLATFORM")
+def test_terminate_process_tree_falls_back_to_kill_when_taskkill_returns_nonzero(monkeypatch):
+    """Chrome 158 on Windows can cause taskkill /T /F to exit 255 without killing the parent; proc.kill must run."""
+    import subprocess
+
+    captured: dict = {}
+
+    def failing_taskkill(argv, **kwargs):
+        captured["timeout"] = kwargs.get("timeout")
+        return subprocess.CompletedProcess(argv, 255)
+
+    monkeypatch.setattr(process, "PLATFORM_OVERRIDE", "nt")
+    monkeypatch.setattr(process.subprocess, "run", failing_taskkill)
+
+    process.terminate_process_tree(_FakeProc(captured))
+
+    assert captured["timeout"] is not None and captured["timeout"] >= 5
+    assert captured.get("killed") is True
+
+
+@pytest.mark.req("R-CROSS-PLATFORM")
+def test_windows_system_dir_ignores_truncated_buffer_size_and_falls_back(monkeypatch):
+    """GetSystemDirectoryW returns required size >= len(buf) without writing buf; must not return empty relative path."""
+    import ctypes
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(process.os, "name", "nt")
+
+    def fake_get_system_directory(_buf, _size):
+        # Always report a required size larger than the buffer without populating buf.
+        return 512
+
+    fake_windll = SimpleNamespace(kernel32=SimpleNamespace(GetSystemDirectoryW=fake_get_system_directory))
+    monkeypatch.setattr(ctypes, "windll", fake_windll, raising=False)
+
+    resolved = process.windows_system_dir()
+    assert str(resolved) == r"C:\Windows\System32"
+    assert process.taskkill_cmd() == r"C:\Windows\System32\taskkill.exe"
+
+
+@pytest.mark.req("R-CROSS-PLATFORM")
+def test_kill_process_group_refuses_to_signal_the_callers_own_group(monkeypatch):
+    """A child spawned without start_new_session shares our PGID; never SIGKILL ourselves."""
+    signalled: list[tuple[int, int]] = []
+
+    monkeypatch.setattr(process.os, "getpgrp", lambda: 7777, raising=False)
+    monkeypatch.setattr(process.os, "getpgid", lambda _pid: 7777, raising=False)
+    monkeypatch.setattr(process.os, "killpg", lambda pgid, sig: signalled.append((pgid, sig)), raising=False)
+    monkeypatch.setattr(process.signal, "SIGKILL", 9, raising=False)
+
+    with pytest.raises(ProcessLookupError):
+        process.kill_process_group(42)
+    assert signalled == []
+
+    # Through terminate_process_tree this degrades cleanly to proc.kill().
+    captured: dict = {}
+    monkeypatch.setattr(process, "PLATFORM_OVERRIDE", "posix")
+    process.terminate_process_tree(_FakeProc(captured, pid=42))
+    assert captured.get("killed") is True
+    assert signalled == []
+
+
+@pytest.mark.req("R-CROSS-PLATFORM")
+def test_terminate_process_tree_reaps_a_real_child_and_grandchild_and_closes_pipes(tmp_path):
+    """Real OS process-tree proof (no mocked taskkill/killpg): both child and grandchild die and pipes close."""
+    import ctypes
+    import os
+    import subprocess
+    import sys
+    import time
+
+    def wait_pid_exit(pid: int, timeout_s: float) -> bool:
+        if sys.platform == "win32":
+            synchronize = 0x00100000
+            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+            handle = kernel32.OpenProcess(synchronize, False, pid)
+            if not handle:
+                return True
+            try:
+                return kernel32.WaitForSingleObject(handle, int(timeout_s * 1000)) == 0
+            finally:
+                kernel32.CloseHandle(handle)
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return True
+            except PermissionError:
+                return False
+            time.sleep(0.01)
+        return False
+
+    grandchild_code = "import os, time; print(f'ready {os.getpid()}', flush=True); time.sleep(30)"
+    parent_code = (
+        f"import subprocess, sys, time; "
+        f"subprocess.Popen([sys.executable, '-u', '-c', {grandchild_code!r}]); "
+        "time.sleep(30)"
+    )
+
+    proc = subprocess.Popen(
+        [sys.executable, "-u", "-c", parent_code],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=process.safe_child_env(),
+        **process.worker_process_kwargs(),
+    )
+    grandchild_pid: int | None = None
+    try:
+        assert proc.stdout is not None
+        ready_line = proc.stdout.readline().decode("utf-8", errors="replace").strip()
+        assert ready_line.startswith("ready "), f"grandchild never signalled readiness: {ready_line!r}"
+        grandchild_pid = int(ready_line.split()[1])
+        assert not wait_pid_exit(grandchild_pid, 0.0), "grandchild exited before terminate_process_tree"
+
+        process.terminate_process_tree(proc)
+
+        assert proc.poll() is not None, "parent worker must be reaped"
+        assert proc.stdin is not None and proc.stdin.closed
+        assert proc.stdout.closed
+        assert proc.stderr is not None and proc.stderr.closed
+        assert wait_pid_exit(grandchild_pid, 5.0), "grandchild process survived terminate_process_tree"
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=3)
+        if grandchild_pid is not None and not wait_pid_exit(grandchild_pid, 0.0):
+            try:
+                os.kill(grandchild_pid, 9)
+            except OSError:
+                pass

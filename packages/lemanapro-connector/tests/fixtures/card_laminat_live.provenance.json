@@ -1,0 +1,16 @@
+{
+  "url": "https://lemanapro.ru/product/laminat-kreaforta-dub-neglinka-33-klass-tolshchina-10-mm-s-faskoy-174-m-89433615/",
+  "captured_at": "2026-12-04",
+  "sha256": "682491c86dd04158407ddfb3955fb7f2b6811ded41ecae5b24d3221c80e414cf",
+  "method": "captured live on 2026-12-04 via Tier-2 Chrome CDP; trimmed to window.INITIAL_STATE['pdp'] product.info + aggregate rating showing dual m2 + box prices; cookies/userAgent/stores/opinions scrubbed",
+  "ground_truth": {
+    "product_id": "89433615",
+    "price_rub": 1080.0,
+    "price_unit": "м²",
+    "secondary_price_rub": 1879.2,
+    "secondary_price_unit": "кор.",
+    "rating": 4.1,
+    "review_count": 80,
+    "in_stock": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "url": "https://uteka.ru/product/ibuprofen-381556/",
+  "captured_at": "2026-12-04",
+  "sha256": "3b2458771fad252dbe7b34d86a9a1f44422d2edb4da5a90fa5b1b519cf73e9a0",
+  "method": "real anonymous HTTP GET captured live 2026-12-04 for product 381556, Nuxt 3 __NUXT_DATA__ trimmed to meta.product + first 5 partner-prices",
+  "ground_truth": {
+    "note": "productId=381556, dose='400 мг', amount=20, activeSubstance='Ибупрофен', producer='Озон Фарм/Атолл', country='Россия', minPrice=61, maxPrice=162, avgPrice=149, cheapest chain 'Сердце Столицы' (min 61, 26 pharmacies, hasOtherPrices=True -> price_rub=None); 'Живика' (98 RUB, 1 pharmacy, hasOtherPrices=False -> concrete single-pharmacy price_rub=98.0)."
+  },
+  "redaction_note": "2026-12-04: removed pinia.location (userIp), clinical leaflet/instruction text, banners, and recommendations"
+}

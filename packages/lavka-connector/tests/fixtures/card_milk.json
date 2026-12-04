@@ -1,0 +1,236 @@
+{
+  "relatedRecipes": [],
+  "discountInformers": [],
+  "crossLinks": [],
+  "crmInformers": [],
+  "product": {
+    "type": "good",
+    "pigeonId": "2377",
+    "id": "c6d535a8d64041f6879dc3c82b4642a8000100010001",
+    "assortmentType": "regular",
+    "isMarkdown": false,
+    "deepLink": "moloko-25percent-prostokvashino-pasterizovannoe-930-millilitre",
+    "title": "Моло­ко 2,5% Про­сто­ква­ши­но",
+    "longTitle": "Молоко 2,5% «Простоквашино» пастеризованное",
+    "stickersV2": [
+      {
+        "stickerId": "discount",
+        "text": "−3%"
+      }
+    ],
+    "amount": "930 мл",
+    "snippetImage": {
+      "url": "https://avatars.mds.yandex.net/get-grocery-goods/2750890/2406b126-4d10-4344-8256-53bfb61eaf03/{w}x{h}",
+      "substrated": false
+    },
+    "isFavorite": false,
+    "discountPricing": {
+      "labelColor": "#fc5230",
+      "discountAnalyticsCategories": [
+        {
+          "percentageValue": "3",
+          "discountType": "suppliers_discounts",
+          "discountId": "892180"
+        }
+      ],
+      "priceTemplate": "105 $SIGN$$CURRENCY$",
+      "price": "105"
+    },
+    "currentPrice": 105,
+    "currentPriceSigned": "109",
+    "currentPriceTemplate": "105 $SIGN$$CURRENCY$",
+    "oldPrice": 109,
+    "oldPriceSigned": "109",
+    "oldPriceTemplate": "109 $SIGN$$CURRENCY$",
+    "isExpiring": false,
+    "adult": false,
+    "requiredRestriction": null,
+    "available": true,
+    "comingSoon": false,
+    "quantityLimit": "2",
+    "maxAmount": 2,
+    "baseStep": 1,
+    "incrementStep": 1,
+    "isLowStock": true,
+    "description": "Это молоко произведено из нормализованного, что сохраняет его вкус. Подходит для каш или употребления в чистом виде.",
+    "descriptionBlocks": [
+      {
+        "title": "Полный состав",
+        "value": "Молоко нормализованное.",
+        "attributes": [
+          "ingredientsLoc"
+        ],
+        "type": "text"
+      },
+      {
+        "title": "Срок годности, условия хранения ",
+        "value": "16 сут, от +1 °C до +3 °C",
+        "attributes": [
+          "shelf_life_unit",
+          "condition"
+        ],
+        "type": "text"
+      },
+      {
+        "title": "Производитель, страна",
+        "value": "АО «Логика молока», Россия",
+        "attributes": [
+          "manufacturer",
+          "countryISO"
+        ],
+        "type": "text"
+      },
+      {
+        "title": "Бренд",
+        "value": "Простоквашино",
+        "attributes": [
+          "brandLoc"
+        ],
+        "type": "text"
+      }
+    ],
+    "brand": "Простоквашино",
+    "productTags": [
+      "lactose",
+      "milk"
+    ],
+    "tagsInformer": {
+      "name": "tags_informer",
+      "promo": {
+        "text": "Ищете что-то в составе? Можем отметить это во всех товарах",
+        "picture": "https://avatars.mds.yandex.net/get-bunker/998550/b8fd46bd2c78283aebec1fd3559777a74bd085b7/orig"
+      }
+    },
+    "rewardedProductSamplingInfos": [],
+    "hasModifiers": false,
+    "imageUrlTemplates": [
+      "https://avatars.mds.yandex.net/get-grocery-goods/2750890/2406b126-4d10-4344-8256-53bfb61eaf03/{w}x{h}",
+      "https://avatars.mds.yandex.net/get-grocery-goods/2750890/111d6cff-7b03-47e7-844e-2f11c2d105b1/{w}x{h}",
+      "https://avatars.mds.yandex.net/get-grocery-goods/15712601/4c9dbbde-b088-49d8-8ee9-cebcc270d412/{w}x{h}"
+    ],
+    "options": {
+      "brandId": "brandLoc:RU.Prostokvashino",
+      "ingredients": {
+        "description": "",
+        "pfcTraits": [
+          {
+            "title": "ккал",
+            "id": "calories",
+            "measures": {
+              "per100g": "53",
+              "perPortion": "492,9"
+            }
+          },
+          {
+            "title": "белки",
+            "id": "protein",
+            "measures": {
+              "per100g": "3",
+              "perPortion": "27,9"
+            }
+          },
+          {
+            "title": "жиры",
+            "id": "fat",
+            "measures": {
+              "per100g": "2,5",
+              "perPortion": "23,2"
+            }
+          },
+          {
+            "title": "углеводы",
+            "id": "carbohydrate",
+            "measures": {
+              "per100g": "4,7",
+              "perPortion": "43,7"
+            }
+          }
+        ],
+        "pfcSettings": {
+          "orderPfcBlocks": [
+            "per_portion",
+            "per100g"
+          ],
+          "per100gTitle": "На 100 г",
+          "perPortionTitle": "На упаковку"
+        }
+      },
+      "attributes": {
+        "mainAllergens": [
+          "lactose",
+          "milk"
+        ]
+      },
+      "pricePerCount": "1",
+      "incrementStep": "930",
+      "quantityType": "unit",
+      "docsRequired": false
+    },
+    "legalDeclarations": [
+      {
+        "title": "Моло­ко 2,5% Про­сто­ква­ши­но",
+        "url": "https://pub.fsa.gov.ru/rds/declaration/view/20585377"
+      }
+    ],
+    "legalInformation": {
+      "sections": [
+        {
+          "title": "Документы",
+          "blocks": [
+            [
+              {
+                "title": "Номер документа",
+                "text": "ЕАЭС N RU Д-RU.РА08.В.25910/25",
+                "link": {
+                  "text": "В реестр",
+                  "value": "https://pub.fsa.gov.ru/rds/declaration/view/20585377"
+                }
+              },
+              {
+                "title": "Код ТН ВЭД",
+                "text": "0401201109 - Живые животные; продукты животного происхождения (01-05) - Молочная продукция; яйца птиц; мед натуральный; пищевые продукты животного происхождения, в другом месте не поименованные или не включенные - Молоко и сливки, несгущенные и без добавления сахара или других подслащивающих веществ: - с содержанием жира более 1 мас.%, но не более 6 мас.%: - не более 3%: - в первичных упаковках нетто-объемом не более 2 л: - прочие"
+              },
+              {
+                "title": "Код ОКПД2",
+                "text": "10.51.11.111 - Молоко питьевое коровье пастеризованное"
+              },
+              {
+                "title": "Срок действия",
+                "text": "2025-09-16 - 2028-09-15"
+              },
+              {
+                "title": "Адрес производства продукции",
+                "text": "352500, РОССИЯ, край Краснодарский, р-н Лабинский, г Лабинск, тер.Северная промышленная"
+              },
+              {
+                "title": "Наименование продукции",
+                "text": "Молоко питьевое пастеризованное, массовая доля жира 2,5%"
+              },
+              {
+                "title": "Группа продукции",
+                "text": "Молочные продукты"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Обязательная маркировка",
+          "blocks": [
+            [
+              {
+                "text": "Товар подлежит маркировке средствами идентификации. Продавец товара зарегистрирован в ГИС МТ."
+              }
+            ],
+            [
+              {
+                "title": "GTIN",
+                "text": "4607053473544"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    "children": []
+  }
+}

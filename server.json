@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Vladimir-Human/ru-marketplace-mcp",
-  "description": "Read-only MCP for 12 RU/CN marketplaces (WB, Ozon, Yandex, Avito, Ali): prices, stock, comparison",
+  "description": "Read-only MCP price-comparison & shopping engine for 51 RU/CN stores (122 tools, keyless)",
   "title": "ru-marketplace-mcp",
-  "version": "2.12.0",
+  "version": "3.0.0",
   "websiteUrl": "https://github.com/Vladimir-Human/ru-marketplace-mcp",
   "repository": {
     "url": "https://github.com/Vladimir-Human/ru-marketplace-mcp",
@@ -11,122 +11,65 @@
   },
   "_meta": {
     "io.modelcontextprotocol.registry/publisher-provided": {
-      "note": "Fifteen stdio entry points share the mcp-core runtime (the fourteen per-package servers listed below plus decision-mcp in compare-connector), including comparison, shortlist inspection, and the unified marketplace server. Install from a uv source checkout, matching GitHub Release wheels, or the OCI package below. Individual workspace distributions are GitHub Release assets; the consolidated ru-marketplace-mcp bundle is the PyPI installation route after each release is published. See README for client configuration.",
+      "note": "54 stdio servers share mcp-core (53 entry points below + decision-mcp in compare-connector). Install via uvx ru-marketplace-mcp, OCI, or GitHub Releases.",
       "install": "uv run --directory /path/to/ru-marketplace-mcp <script>",
+      "transport": "stdio",
+      "packageRoot": "packages/",
+      "catalog": "https://github.com/Vladimir-Human/ru-marketplace-mcp/blob/main/docs/TOOLS.md",
       "servers": [
-        {
-          "id": "wildberries",
-          "script": "wb-mcp",
-          "package": "wb-connector",
-          "subfolder": "packages/wb-connector",
-          "transport": "stdio",
-          "toolPrefix": "wb_"
-        },
-        {
-          "id": "ozon",
-          "script": "ozon-mcp",
-          "package": "ozon-connector",
-          "subfolder": "packages/ozon-connector",
-          "transport": "stdio",
-          "toolPrefix": "ozon_"
-        },
-        {
-          "id": "yandex-market",
-          "script": "yandex-mcp",
-          "package": "yandex-connector",
-          "subfolder": "packages/yandex-connector",
-          "transport": "stdio",
-          "toolPrefix": "yandex_"
-        },
-        {
-          "id": "detsky-mir",
-          "script": "detmir-mcp",
-          "package": "detmir-connector",
-          "subfolder": "packages/detmir-connector",
-          "transport": "stdio",
-          "toolPrefix": "detmir_"
-        },
-        {
-          "id": "compare",
-          "script": "compare-mcp",
-          "package": "compare-connector",
-          "subfolder": "packages/compare-connector",
-          "transport": "stdio",
-          "toolPrefix": "compare_"
-        },
-        {
-          "id": "avito",
-          "script": "avito-mcp",
-          "package": "avito-connector",
-          "subfolder": "packages/avito-connector",
-          "transport": "stdio",
-          "toolPrefix": "avito_"
-        },
-        {
-          "id": "taobao",
-          "script": "taobao-mcp",
-          "package": "taobao-connector",
-          "subfolder": "packages/taobao-connector",
-          "transport": "stdio",
-          "toolPrefix": "taobao_"
-        },
-        {
-          "id": "megamarket",
-          "script": "megamarket-mcp",
-          "package": "megamarket-connector",
-          "subfolder": "packages/megamarket-connector",
-          "transport": "stdio",
-          "toolPrefix": "megamarket_"
-        },
-        {
-          "id": "lamoda",
-          "script": "lamoda-mcp",
-          "package": "lamoda-connector",
-          "subfolder": "packages/lamoda-connector",
-          "transport": "stdio",
-          "toolPrefix": "lamoda_"
-        },
-        {
-          "id": "dns",
-          "script": "dns-mcp",
-          "package": "dns-connector",
-          "subfolder": "packages/dns-connector",
-          "transport": "stdio",
-          "toolPrefix": "dns_"
-        },
-        {
-          "id": "citilink",
-          "script": "citilink-mcp",
-          "package": "citilink-connector",
-          "subfolder": "packages/citilink-connector",
-          "transport": "stdio",
-          "toolPrefix": "citilink_"
-        },
-        {
-          "id": "aliexpress",
-          "script": "aliexpress-mcp",
-          "package": "aliexpress-connector",
-          "subfolder": "packages/aliexpress-connector",
-          "transport": "stdio",
-          "toolPrefix": "aliexpress_",
-          "note": "CDP-only: reads run inside the operator's own Chrome (x5sec blocks anonymous access)."
-        },
-        {
-          "id": "cian",
-          "script": "cian-mcp",
-          "package": "cian-connector",
-          "subfolder": "packages/cian-connector",
-          "transport": "stdio",
-          "toolPrefix": "cian_"
-        },
-        {
-          "id": "marketplace",
-          "script": "marketplace-mcp",
-          "package": "marketplace-connector",
-          "subfolder": "packages/marketplace-connector",
-          "transport": "stdio",
-          "toolPrefix": ""
-        }
+        "wb-mcp",
+        "ozon-mcp",
+        "yandex-mcp",
+        "detmir-mcp",
+        "compare-mcp",
+        "avito-mcp",
+        "taobao-mcp",
+        "megamarket-mcp",
+        "lamoda-mcp",
+        "dns-mcp",
+        "citilink-mcp",
+        "aliexpress-mcp",
+        "cian-mcp",
+        "regard-mcp",
+        "compday-mcp",
+        "bit28-mcp",
+        "mvideo-mcp",
+        "eldorado-mcp",
+        "priceru-mcp",
+        "youla-mcp",
+        "kns-mcp",
+        "nix-mcp",
+        "onlinetrade-mcp",
+        "vkusvill-mcp",
+        "globus-mcp",
+        "magnit-mcp",
+        "lenta-mcp",
+        "auchan-mcp",
+        "metro-mcp",
+        "pyaterochka-mcp",
+        "perekrestok-mcp",
+        "av-mcp",
+        "dixy-mcp",
+        "lavka-mcp",
+        "yandex-eda-mcp",
+        "uteka-mcp",
+        "zdravcity-mcp",
+        "eapteka-mcp",
+        "apteka-mcp",
+        "chitaigorod-mcp",
+        "petrovich-mcp",
+        "vseinstrumenti-mcp",
+        "goldapple-mcp",
+        "domlenta-mcp",
+        "baucenter-mcp",
+        "maxidom-mcp",
+        "lemanapro-mcp",
+        "plati-mcp",
+        "ggsel-mcp",
+        "wmcentre-mcp",
+        "funpay-mcp",
+        "playerok-mcp",
+        "marketplace-mcp"
       ]
     }
   },
@@ -134,7 +77,7 @@
     {
       "registryType": "pypi",
       "identifier": "ru-marketplace-mcp",
-      "version": "2.12.0",
+      "version": "3.0.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
@@ -142,7 +85,7 @@
     },
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/vladimir-human/ru-marketplace-mcp:2.12.0",
+      "identifier": "ghcr.io/vladimir-human/ru-marketplace-mcp:3.0.0",
       "runtimeHint": "docker",
       "transport": {
         "type": "stdio"

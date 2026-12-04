@@ -1,0 +1,24 @@
+{
+  "url": "https://www.kns.ru/search.aspx?s_word=i5-14600K",
+  "captured_at": "2026-12-03",
+  "method": "Real HTTPS GET (UTF-8) trimmed to first 3 .goods-item blocks and .pagination preserving exact upstream nesting",
+  "ground_truth": {
+    "total_records": 18,
+    "items_in_fixture": 3,
+    "first_item": {
+      "product_id": "707935",
+      "slug": "processor-intel-core-i5-14600kf-oem",
+      "title": "Процессор Intel Core i5 14600KF OEM",
+      "price_rub": 22725.0,
+      "old_price_rub": 24997.0,
+      "discount_percent": 9.09,
+      "club_price_rub": 22611.0,
+      "in_stock": true,
+      "availability": "в наличии",
+      "rating": 5.0,
+      "review_count": 7
+    }
+  },
+  "redaction_note": "Removed page header/footer/analytics scripts (including yaParams ipaddress); product and pagination DOM preserved verbatim",
+  "sha256": "e4a7d7b45e42f3d7c5c2714e02074553d3d6772b9c614532f16f98077e8281bc"
+}

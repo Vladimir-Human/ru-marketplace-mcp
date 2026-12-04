@@ -6,7 +6,7 @@ Moved verbatim out of server.py (move-only); server.py re-imports every name, so
 # START_MODULE_CONTRACT
 # PURPOSE: Pure parsing and routing helpers for the Wildberries tools (no network).
 # SCOPE: Basket host for an nm id, product flattening and prices, response shape checks, review dates, search ids, menu nodes.
-# DEPENDS: mcp_core.resilience, mcp_core.errors, mcp_core.logging; models_output; settings.
+# DEPENDS: fastmcp ToolError; mcp_core.resilience, mcp_core.errors, mcp_core.logging; models_output; settings; stdlib datetime,json,math,string,typing.
 # LINKS: M-WB; R-WB-BASKET-ROUTE; R-OUTPUT-PAGE-URLS.wb; packages/wb-connector/tests.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -21,10 +21,12 @@ Moved verbatim out of server.py (move-only); server.py re-imports every name, so
 from __future__ import annotations
 
 import datetime
+import json
 import math
 import string
 from typing import Any
 
+from fastmcp.exceptions import ToolError
 from mcp_core import resilience as R
 from mcp_core.errors import ParserDriftError, raise_tool_error
 from mcp_core.kit import page_link
@@ -456,3 +458,75 @@ def _find_menu_subtree(nodes: list[Any], needle: str) -> dict | None:
         if isinstance(children, list):
             queue.extend(children)
     return None
+
+
+def _fallback_failure_text(exc: Exception) -> str:
+    """Name a fallback failure by code and message, never by a raw envelope."""
+    if isinstance(exc, ToolError):
+        try:
+            decoded = json.loads(str(exc))
+        except (ValueError, RecursionError):
+            pass
+        else:
+            if isinstance(decoded, dict):
+                code = decoded.get("error")
+                message = decoded.get("message")
+                if isinstance(code, str) and isinstance(message, str):
+                    return f"{code}: {message}"
+                if isinstance(code, str):
+                    return code
+    return str(exc)
+
+
+def _sort_and_slice_reviews(pool: list[dict[str, Any]], limit: int, sort_mode: str) -> list[dict[str, Any]]:
+    def _val(f: dict[str, Any]) -> int:
+        v = R.coerce_int(f.get("productValuation"))
+        return v if v is not None else 0
+
+    if sort_mode == "worst":
+        pool.sort(key=lambda f: (_val(f) or 99, -_wb_review_date_ts(f.get("createdDate"))))
+    elif sort_mode == "best":
+        pool.sort(key=lambda f: (-_val(f), -_wb_review_date_ts(f.get("createdDate"))))
+    return [
+        {
+            "rating": f.get("productValuation"),
+            "text": _decode_mojibake(f.get("text", ""))[:1500],
+            "pros": _decode_mojibake(f.get("pros", ""))[:500],
+            "cons": _decode_mojibake(f.get("cons", ""))[:500],
+            "date": f.get("createdDate"),
+        }
+        for f in pool[:limit]
+    ]
+
+
+def _parse_question_row(raw: dict[str, Any], answered_only: bool) -> dict[str, Any] | None:
+    answer = raw.get("answer")
+    answer = answer if isinstance(answer, dict) else {}
+    answer_text = _normalise_ws(_decode_mojibake(answer.get("text")))
+    if answered_only and not answer_text:
+        return None
+    return {
+        "question_id": str(raw.get("id") or ""),
+        "text": _normalise_ws(_decode_mojibake(raw.get("text")))[:1500],
+        "date": raw.get("createdDate"),
+        "answered": bool(answer_text),
+        "answer_text": answer_text[:1500],
+        "answer_date": answer.get("createDate"),
+        "nm_id": R.coerce_int(raw.get("nmId")),
+    }
+
+
+def _extract_v9_products(v9_obj: dict[str, Any]) -> tuple[list[Any] | None, int | None]:
+    raw_products = v9_obj.get("products")
+    if not isinstance(raw_products, list):
+        nested = v9_obj.get("data")
+        if isinstance(nested, dict) and isinstance(nested.get("products"), list):
+            raw_products = nested["products"]
+    if not isinstance(raw_products, list):
+        return None, None
+    total_found = R.coerce_int(v9_obj.get("total"))
+    if total_found is None:
+        metadata = v9_obj.get("metadata")
+        if isinstance(metadata, dict):
+            total_found = R.coerce_int(metadata.get("total"))
+    return raw_products, total_found

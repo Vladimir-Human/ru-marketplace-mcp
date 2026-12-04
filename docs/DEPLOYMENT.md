@@ -27,6 +27,9 @@ so they behave identically.
 | `MCP_HTTP_PATH` | `/mcp` | Endpoint path. HTTP only. |
 | `MCP_HTTP_AUTH_TOKEN` | unset | Bearer token. Required for non-loopback HTTP binds. |
 | `MCP_HTTP_TENANT_ID` | unset | Required for non-loopback binds. With bearer auth enabled, matched against `X-MCP-Tenant`; use one process/profile per tenant. |
+| `MCP_HTTP_CORS` | `0` (off) | Opt-in browser CORS + Chrome Private Network Access middleware (`1`/`true`/`yes`). Off by default; zero `Access-Control-*` headers when disabled. |
+| `MCP_HTTP_CORS_ORIGINS` | loopback (`http://localhost:*`, `http://127.0.0.1:*`, `http://[::1]:*`) | Comma-separated allowed origins when CORS is enabled: exact origins, subdomain wildcards (`https://*.trycloudflare.com`), port wildcards (`http://localhost:*`), or explicit `*` (never sends `Allow-Credentials`). |
+| `MCP_HTTP_CORS_PNA` | `1` (when CORS is on) | Sets `Access-Control-Allow-Private-Network: true` for allowed origins so HTTPS web apps can reach loopback HTTP in Chrome. Set `0` (or `--no-pna`) to disable. |
 
 An unset or empty `MCP_TRANSPORT` is stdio. An unrecognised value is rejected at
 startup rather than falling back, because a silent fallback would start a stdio
@@ -45,12 +48,16 @@ enforces this across the connector source, `mcp_core.runtime` included.
 
 ## Unified source selection
 
-The unified `marketplace-mcp` server mounts every source by default. Set
-`MARKETPLACE_SOURCES` to a comma-separated list of canonical names to reduce the
-tool surface and wire cost, for example
-`wildberries,ozon,yandex_market,compare`. The aliases `wb`, `ym`/`yandex`,
-`detmir`, and `ali` are accepted. Unset or blank means all sources; unknown
-names fail at startup with the supported-source list instead of silently
+The unified `marketplace-mcp` server mounts all 51 stores plus `compare` (122
+tools) by default. Set `MARKETPLACE_SOURCES` to a comma-separated list of
+canonical names, aliases (`wb`, `ym`/`yandex`, `detmir`, `ali`, `5ka`, `vv`,
+`obi`, `lemana`, `vi`, `ot`, …), or any of the **15 `@category` presets**
+(`@general`, `@hardware`, `@electronics`, `@grocery`, `@diy`, `@pharmacy`,
+`@digital`, `@fashion`, `@kids`, `@books`, `@beauty`, `@classifieds`,
+`@cross_border`, `@aggregator`, `@real_estate`) to reduce the tool surface and
+wire cost — for example `@hardware,wildberries,ozon,compare` or
+`@grocery,compare`. Unset or blank means all sources; unknown names or unknown
+`@presets` fail at startup with the supported-source list instead of silently
 starting a partial server. Deselected sources remain visible in
 `marketplace_sources.skipped` with a `deselected` reason, and `compare_prices`
 uses the same selected subset.
@@ -89,8 +96,8 @@ the version to match the release you downloaded.
 
 ```console
 python -m venv .venv
-.venv/bin/python -m pip install --no-deps wheelhouse/mcp_core-2.12.0-py3-none-any.whl
-.venv/bin/python -m pip install --find-links wheelhouse "compare-connector[all]==2.12.0" "aliexpress-connector==2.12.0"
+.venv/bin/python -m pip install --no-deps wheelhouse/mcp_core-3.0.0-py3-none-any.whl
+.venv/bin/python -m pip install --find-links wheelhouse "compare-connector[all]==3.0.0" "aliexpress-connector==3.0.0"
 .venv/bin/compare-mcp
 ```
 
@@ -169,9 +176,9 @@ uv's deletable cache. When `UV` is set and the running prefix lies inside
 binary plus `tool run --from ru-marketplace-mcp==<installed-version> <script>`.
 That pin is reproducible. To move to a newer release, run that release's
 `marketplace-mcp install <client> --write --force`; the CLI note shows the
-version-selection command. `<client>` is `claude`, `cursor` or `claude-code`.
-This is preparation for the owner's first PyPI release, not a claim that the
-package is already available there.
+version-selection command. `<client>` is any of the 9 supported targets:
+`claude`, `cursor`, `vscode`, `windsurf`, `antigravity`, `gemini`,
+`claude-code`, `codex`, or `dsh`.
 
 ## HTTP (opt-in)
 
@@ -195,6 +202,56 @@ X-MCP-Tenant: <value of MCP_HTTP_TENANT_ID>
 
 A successful MCP initialize returns the server info. A bare `GET /mcp` is not
 a health check: it does not perform the MCP initialization/session exchange.
+
+### CLI flags and browser clients (CORS + Chrome PNA)
+
+`marketplace-mcp serve` and the server entrypoints (`marketplace-mcp`,
+`compare-mcp`, `decision-mcp`) also accept CLI transport and CORS flags.
+Zero-argument invocations still start **stdio** unchanged.
+
+| Flag | Equivalent env var | Notes |
+|---|---|---|
+| `--transport <mode>` | `MCP_TRANSPORT` | `stdio`, `http`, `streamable-http`, or `sse`. `serve` and any HTTP/CORS flag imply `http` when unset. |
+| `--host <host>` | `MCP_HTTP_HOST` | Loopback `127.0.0.1` by default. |
+| `--port <port>` | `MCP_HTTP_PORT` | Default `8000`. |
+| `--path <path>` | `MCP_HTTP_PATH` | Default `/mcp`. |
+| `--cors` | `MCP_HTTP_CORS=1` | Enables opt-in CORS + Chrome PNA middleware. |
+| `--cors-origins <list>` | `MCP_HTTP_CORS_ORIGINS` | Comma-separated allowlist (implies `--cors`). |
+| `--no-pna` | `MCP_HTTP_CORS_PNA=0` | Omits `Access-Control-Allow-Private-Network: true`. |
+
+Examples:
+
+```bash
+# Local browser WebUI (default loopback origins: http://localhost:*, http://127.0.0.1:*, http://[::1]:*)
+marketplace-mcp serve --port 8765 --cors
+
+# Remote HTTPS browser client (e.g. Llama Chat WebUI over a Cloudflare tunnel)
+compare-mcp --transport http --port 8765 --cors \
+  --cors-origins "https://*.trycloudflare.com,http://localhost:*"
+```
+
+CORS is **off by default**. When enabled:
+
+- **Loopback-only default allowlist:** if `MCP_HTTP_CORS_ORIGINS` / `--cors-origins`
+  is omitted, only loopback origins are allowed. Public tunnel domains (such as
+  `https://*.trycloudflare.com`) are never trusted by default because any third
+  party can register a subdomain and reach a local MCP server (and its scraping
+  Chrome profile). Allowlist remote origins explicitly and pair them with
+  `MCP_HTTP_AUTH_TOKEN` when exposing sensitive tools.
+- **Credentials guard:** `Access-Control-Allow-Credentials: true` is sent only
+  for explicitly matched allowlisted origins. Explicit `*` emits literal
+  `Access-Control-Allow-Origin: *` and never sends `Allow-Credentials: true`.
+  Disallowed or malformed origins (including `Origin: null`) are rejected with
+  HTTP 403 and no `Access-Control-Allow-*` headers.
+- **Preflight before bearer auth:** `OPTIONS` preflight requests for allowed
+  origins are answered with HTTP 204 (including `Access-Control-Expose-Headers:
+  Mcp-Session-Id, MCP-Protocol-Version, Content-Type` and
+  `Access-Control-Allow-Private-Network: true`) before `BearerAuthMiddleware`
+  runs, because browsers never attach `Authorization` on preflights. All MCP
+  `POST`/`GET`/`DELETE` calls still require the configured bearer token and
+  `X-MCP-Tenant` header.
+- **Non-loopback auth unchanged:** enabling CORS never relaxes the requirement
+  that non-loopback binds set both `MCP_HTTP_AUTH_TOKEN` and `MCP_HTTP_TENANT_ID`.
 
 ## Security posture
 
@@ -232,7 +289,7 @@ the runtime stays on Python 3.12 until that is changed on purpose.
 ### Build
 
 ```bash
-docker build -t ru-marketplace-mcp:2.12.0 .
+docker build -t ru-marketplace-mcp:3.0.0 .
 ```
 
 The install uses `uv sync --all-packages --frozen`: `--all-packages` installs
@@ -255,7 +312,7 @@ container, and publish the port to the host's loopback:
 
 ```bash
 docker run --rm -p 127.0.0.1:8000:8000 \
-  -e MCP_HTTP_AUTH_TOKEN -e MCP_HTTP_TENANT_ID ru-marketplace-mcp:2.12.0
+  -e MCP_HTTP_AUTH_TOKEN -e MCP_HTTP_TENANT_ID ru-marketplace-mcp:3.0.0
 # -> http://127.0.0.1:8000/mcp on the host
 ```
 
@@ -263,7 +320,7 @@ Run a different marketplace by overriding the command:
 
 ```bash
 docker run --rm -p 127.0.0.1:8001:8000 \
-  -e MCP_HTTP_AUTH_TOKEN -e MCP_HTTP_TENANT_ID ru-marketplace-mcp:2.12.0 yandex-mcp
+  -e MCP_HTTP_AUTH_TOKEN -e MCP_HTTP_TENANT_ID ru-marketplace-mcp:3.0.0 yandex-mcp
 ```
 
 `-p 127.0.0.1:8000:8000` keeps access local in addition to the MCP auth checks.
@@ -292,13 +349,17 @@ printing the expanded secret values.
 
 ## Honest limitations
 
-### Tier-2 sources (authenticated Chrome) need a reachable Chrome in Docker
+### Tier-2 sources (Chrome CDP) need a reachable Chrome in Docker
 
-Ozon, Avito, Taobao, Megamarket, Lamoda search, DNS and Citilink all have a
-tier 2 (see [CDP_SETUP.md](CDP_SETUP.md)). Tier 2 exists
-because Ozon answers datacenter traffic with an endless redirect loop that no
-TLS fingerprint clears; the fix is to fetch **inside a browser you are already
-logged into**, over the Chrome DevTools Protocol.
+Eighteen stores are CDP-only (`avito`, `taobao`, `megamarket`, `dns`,
+`citilink`, `aliexpress`, `cian`, `onlinetrade`, `lenta`, `pyaterochka`,
+`perekrestok`, `av`, `dixy`, `apteka`, `petrovich`, `vseinstrumenti`,
+`goldapple`, `lemanapro`), three use hybrid HTTP → CDP (`ozon`, `yandex_eda`,
+`lamoda`), and Wildberries optionally falls back to Chrome on HTTP 403
+(`WB_DOM_FALLBACK=1`; see [CDP_SETUP.md](CDP_SETUP.md)). Tier 2 exists
+because anti-bot gates such as Ozon's 307 redirect loop, Qrator, or ServicePipe
+reject datacenter HTTP fingerprints outright; the fix is to fetch **inside a
+real browser**, over the Chrome DevTools Protocol.
 
 The connector's CDP client dials `http://<CHROME_CDP_HOST>:<CHROME_CDP_PORT>`.
 Both are configurable: `CHROME_CDP_HOST` defaults to `127.0.0.1` and
@@ -335,11 +396,15 @@ control of that Chrome profile and every session in it**. Use a dedicated
 scraping profile logged into the marketplaces you need and nothing else, exactly
 as CDP_SETUP.md requires. Never expose 9222 beyond loopback.
 
-The same tier-2 story now covers every challenge-gated source, not just Ozon:
-Avito (IP firewall), Taobao (signed mtop API), Megamarket (ServicePipe), Lamoda
-search (redirect loop), DNS and Citilink (Qrator proof-of-work). One Chrome
-sidecar serves them all — log each marketplace into the same dedicated profile
-once, and `CHROME_CDP_HOST=chrome` lets every connector reach it.
+The same tier-2 story covers every challenge-gated source, not just Ozon:
+Avito (IP firewall), Taobao (signed mtop API + login), Megamarket (ServicePipe
++ login), AliExpress (x5sec), Cian (WAF by IP), Lamoda search (redirect loop),
+DNS / Citilink / Lenta / Dixy / Apteka.ru / Petrovich / Lemana PRO (Qrator),
+OnlineTrade / Pyaterochka / Perekrestok / Azbuka Vkusa / VseInstrumenti
+(ServicePipe), Gold Apple (JS device-check), and Yandex Eda product cards. One
+Chrome sidecar serves all of them — log into Taobao and Megamarket (and any
+other site you want warmed) inside that dedicated profile once, and
+`CHROME_CDP_HOST=chrome` lets every connector reach it.
 
 DNS does not need a manual visit first: the transport waits up to about 10 s for
 Qrator's HTTP 401 check to reload into the real page. If it does not clear, open

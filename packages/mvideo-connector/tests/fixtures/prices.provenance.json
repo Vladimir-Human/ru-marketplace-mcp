@@ -1,0 +1,27 @@
+{
+  "sha256": "9595ec28f40379ff70dd8fcc968d3a125ae06880ac2f9e24406a1de1b2842649",
+  "url": "https://www.mvideo.ru/bff/products/prices?productIds=400839571,402165412,401169208&addBonusRubles=true&isPromoApplied=true",
+  "captured_at": "2026-12-03T19:19:30+00:00",
+  "method": "Plain anonymous HTTPS GET (httpx) with Moscow anonymous region/guest cookies; trimmed to the 3 matching product prices",
+  "ground_truth": {
+    "items": {
+      "400839571": {
+        "price_rub": 69999,
+        "old_price_rub": 79999,
+        "bonus_rubles": 3500
+      },
+      "402165412": {
+        "price_rub": 99990,
+        "old_price_rub": null,
+        "bonus_rubles": 5000,
+        "note": "basePrice == salePrice (99990), so old_price_rub must be None"
+      },
+      "401169208": {
+        "price_rub": 117305,
+        "old_price_rub": 143440,
+        "bonus_rubles": 5865
+      }
+    },
+    "traps": "M.Club bonusRubles (3500 / 5000 / 5865) must stay in bonus_rubles and NEVER be subtracted from price_rub."
+  }
+}

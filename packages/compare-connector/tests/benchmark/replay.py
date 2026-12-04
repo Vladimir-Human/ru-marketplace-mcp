@@ -32,6 +32,7 @@ import importlib.util
 import json
 import sys
 from collections.abc import Iterable
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -189,6 +190,16 @@ def mixed_regions(recording: dict[str, Any]) -> bool:
     return len(regions) > 1
 
 
+def _captured_date(recording: dict[str, Any]) -> date | None:
+    raw = recording.get("captured_at")
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00")).date()
+    except ValueError:
+        return None
+
+
 async def replay(recording: dict[str, Any], stub: RecordingStub | None = None) -> CompareResponse:
     """Replay one recorded comparison through today's adapters and build_response.
 
@@ -201,9 +212,11 @@ async def replay(recording: dict[str, Any], stub: RecordingStub | None = None) -
     names = list(recording.get("sources") or {})
     previous = server.SOURCES
     server.SOURCES = stub.sources(names)
+    as_of_token = server._CUSTOMS_AS_OF.set(_captured_date(recording))
     try:
         result = await server.compare_prices(str(recording.get("query", "")), sources=names)
     finally:
+        server._CUSTOMS_AS_OF.reset(as_of_token)
         server.SOURCES = previous
     if stub.unrecorded:
         source, query = stub.unrecorded[0]

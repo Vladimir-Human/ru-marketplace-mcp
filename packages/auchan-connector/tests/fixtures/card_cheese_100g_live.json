@@ -1,0 +1,271 @@
+{
+  "id": 4402464,
+  "productId": 56911,
+  "code": "syr_toplenoe_molochko_45_radvkusa",
+  "gluings": [],
+  "modifications": [],
+  "categoryCodes": [
+    {
+      "id": 481,
+      "name": "Сыр",
+      "code": "syry"
+    },
+    {
+      "id": 22842,
+      "name": "Полутвердые",
+      "code": "polutverdye"
+    }
+  ],
+  "title": "Сыр полутвердый «Радость вкуса» Топленое молочко 45% БЗМЖ кусок, вес",
+  "price": {
+    "value": 89.99,
+    "currency": "RUB",
+    "per": "weight_100g"
+  },
+  "stock": {
+    "qty": 109.04,
+    "storeId": 1,
+    "not_available": false,
+    "shops": [
+      {
+        "id": 27,
+        "name": "Мытищи",
+        "qty": 109.04,
+        "applied": true,
+        "working": "с 07:00 до 00:00"
+      },
+      {
+        "id": 18,
+        "name": "Марфино",
+        "qty": 103.06,
+        "applied": false,
+        "working": "с 08:00 до 23:00"
+      }
+    ]
+  },
+  "basketStep": 0.25,
+  "saleActive": true,
+  "active": true,
+  "isAdult": false,
+  "is_b2b": false,
+  "is_new": false,
+  "oldPrice": {
+    "value": 96,
+    "currency": "RUB",
+    "per": "weight_100g"
+  },
+  "discount": {
+    "id": 4402464,
+    "value": 60.1,
+    "value_type": 2,
+    "change": 60,
+    "size": 6,
+    "date_start": "2026-11-25",
+    "date_end": "2026-12-09",
+    "is_pl_discount": false
+  },
+  "catalogImageId": 30765512,
+  "catalogImageUrl": "https://www.auchan.ru/files/original/30765512",
+  "media": [
+    30765512,
+    30765524
+  ],
+  "mediaUrls": [
+    "https://www.auchan.ru/files/original/30765512",
+    "https://www.auchan.ru/files/original/30765524"
+  ],
+  "image_titles": [
+    {
+      "image_id": 30765512,
+      "image_title": "date260320240921_469851_1"
+    },
+    {
+      "image_id": 30765524,
+      "image_title": "date260320240921_469851_2"
+    }
+  ],
+  "description": {
+    "content": "Этот нежный продукт аппетитно пахнет топленым молоком, оставляет приятное послевкусие. Вкусный и питательный, он позволяет сделать прекрасные бутерброды, может служить ингредиентом при приготовлении пиццы, добавкой к салатам и макаронам, а праздничный стол украсит в виде нарезки."
+  },
+  "characteristics": [
+    {
+      "id": 1,
+      "title": "Вид упаковки",
+      "value": "Пакет, пленка"
+    },
+    {
+      "id": 2,
+      "title": "Вид продукта",
+      "value": "Сыр"
+    },
+    {
+      "id": 3,
+      "title": "Тип молока",
+      "value": "Коровье"
+    },
+    {
+      "id": 4,
+      "title": "Сорт сыра",
+      "value": "Другой"
+    },
+    {
+      "id": 5,
+      "title": "Вид сыра",
+      "value": "Полутвердый"
+    },
+    {
+      "id": 6,
+      "title": "Тип товара",
+      "value": "Молочные продукты"
+    },
+    {
+      "id": 7,
+      "title": "Вкус/добавки",
+      "value": "Топленое молоко"
+    },
+    {
+      "id": 8,
+      "title": "Жирность, %",
+      "value": "Жирный (41-60%)"
+    },
+    {
+      "id": 9,
+      "title": "Вид закваски",
+      "value": "Смешанная"
+    },
+    {
+      "id": 10,
+      "title": "Особенности",
+      "value": "БЗМЖ, Весовой продукт, Высокое содержание белка"
+    },
+    {
+      "id": 11,
+      "title": "Тип плесени",
+      "value": "Нет"
+    },
+    {
+      "id": 12,
+      "title": "Использование в блюдах",
+      "value": "Для бутербродов, Для кулинарии"
+    },
+    {
+      "id": 13,
+      "title": "Вид корочки",
+      "value": "Натуральная корочка"
+    },
+    {
+      "id": 14,
+      "title": "Цвет",
+      "value": "Желтый"
+    },
+    {
+      "id": 15,
+      "title": "Форма",
+      "value": "Кусок"
+    },
+    {
+      "id": 16,
+      "title": "Теги",
+      "value": "сыр универсальный, все для гурманов"
+    },
+    {
+      "id": 17,
+      "title": "Масса нетто, кг",
+      "value": "1"
+    },
+    {
+      "id": 18,
+      "title": "Масса брутто, кг",
+      "value": "1"
+    },
+    {
+      "id": 19,
+      "title": "Состав",
+      "value": "молоко цельное, молоко обезжиренное, соль поваренная пищевая, консервант нитрат натрия (Е251), краситель пищевой натуральный \"Аннато\" (Е160b) с использованием смешанных заквасок мезофильных и термофильных молочнокислых микроорганизмов, молокосвертывающего ферментного препарата животного происхождения."
+    },
+    {
+      "id": 20,
+      "title": "Производитель",
+      "value": "ООО \"Еланский сыродельный комбинат\""
+    },
+    {
+      "id": 21,
+      "title": "Страна производства",
+      "value": "Россия"
+    },
+    {
+      "id": 22,
+      "title": "Дополнительная информация",
+      "value": "Стоимость весовых товаров рассчитана, исходя из максимального веса упаковки. Разница в стоимости будет возвращена после взвешивания."
+    },
+    {
+      "id": 23,
+      "title": "Срок хранения",
+      "value": "300 суток"
+    },
+    {
+      "id": 24,
+      "title": "Температурный режим",
+      "value": "от 0 до 6"
+    }
+  ],
+  "energy_value": null,
+  "brand": {
+    "name": "Радость вкуса",
+    "code": "radost-vkusa"
+  },
+  "gimaId": "469851",
+  "mainEan": "2365488000002",
+  "cashback": null,
+  "collectible": null,
+  "rate": {
+    "rating": 4.7,
+    "reviews_qnt": 194,
+    "rate5": 166,
+    "rate4": 14,
+    "rate3": 7,
+    "rate2": 3,
+    "rate1": 4
+  },
+  "reviewing_is_allowed": true,
+  "offline_price": null,
+  "offline_discount": null,
+  "favorite_product": false,
+  "regional_category": false,
+  "plus_one_promotion": null,
+  "in_waitlist": null,
+  "badges": [
+    {
+      "id": 8,
+      "code": "discount",
+      "type": "promo",
+      "rang": 20,
+      "description": null,
+      "image_link": null,
+      "adaptive_image_link": null,
+      "mobile_image_link": null,
+      "value": 0,
+      "value_text": null,
+      "quantity": null,
+      "meta": {
+        "id": 4402464,
+        "is_pl_discount": false,
+        "change": 60,
+        "size": 6,
+        "value": 60.1,
+        "value_type": 2,
+        "date_start": "2026-11-25",
+        "date_end": "2026-12-09"
+      }
+    }
+  ],
+  "title_url": "Сыр полутвердый «Радость вкуса» Топленое молочко 45% БЗМЖ кусок, вес\nhttps://mlink.auchan.ru/product/syr_toplenoe_molochko_45_radvkusa/?utm_campaign=productpage_link&utm_medium=share_button&utm_source=smm",
+  "in_combo": false,
+  "stickers": null,
+  "product_certificate": [
+    "https://pub.fsa.gov.ru/rds/declaration/view/19505000/common"
+  ],
+  "is_collectible_informer": false,
+  "is_delayed_informer": false,
+  "channel": "online"
+}

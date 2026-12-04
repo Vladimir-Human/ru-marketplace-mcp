@@ -19,7 +19,24 @@ import sys
 
 
 def main() -> int:
-    """Run the server on the transport selected by the environment (stdio default)."""
+    """Run the server on the transport selected by CLI flags or environment (stdio default)."""
+    if len(sys.argv) > 1:
+        from mcp_core.runtime_cli import run_server_cli
+
+        def _load():
+            from compare_connector.server import mcp
+
+            return mcp
+
+        return run_server_cli(
+            _load,
+            server_name="compare",
+            argv=sys.argv[1:],
+            prog="compare-mcp",
+            default_http=False,
+            out=sys.stdout,
+        )
+
     from mcp_core.runtime import run_server
 
     from compare_connector.server import mcp
@@ -29,6 +46,23 @@ def main() -> int:
 
 def decision_main() -> int:
     """Run the middle comparison-plus-card DSH profile."""
+    if len(sys.argv) > 1:
+        from mcp_core.runtime_cli import run_server_cli
+
+        def _load():
+            from compare_connector.decision_server import mcp
+
+            return mcp
+
+        return run_server_cli(
+            _load,
+            server_name="decision",
+            argv=sys.argv[1:],
+            prog="decision-mcp",
+            default_http=False,
+            out=sys.stdout,
+        )
+
     from mcp_core.runtime import run_server
 
     from compare_connector.decision_server import mcp

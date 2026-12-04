@@ -673,3 +673,30 @@ def test_validate_review_block_flags_out_of_range_rating_score_and_ignores_blank
     warnings = validate_review_block({"rating_score": 6, "reviews": []})
     assert any(w.startswith("score_out_of_range:") for w in warnings)
     assert validate_review_block({"valuation": "", "reviews": []}) == []
+
+
+@pytest.mark.req("R-CAPTURE-MUTATION.conditional-price")
+def test_conditional_price_markers_reject_regular_selection_but_keep_explicit_coerce_price() -> None:
+    for sample in (
+        "7 857 ₽ с картой",
+        "11 248 ₽ по промокоду",
+        "999 ₽ для подписчиков",
+        "999 ₽ с подпиской",
+        "999 ₽ с озон картой",
+        "999 ₽ с кошельком",
+        "999 ₽ по клубной карте",
+        "999 ₽ с картой банка",
+        "999 ₽ с картой яндекс",
+    ):
+        assert resilience.is_conditional_price_text(sample) is True, sample
+        assert resilience.price_from_texts(sample) is None, sample
+        assert resilience.price_from_texts(sample, "14 990 ₽") == pytest.approx(14990.0)
+
+    assert resilience.is_conditional_price_text("14 990 ₽") is False
+    assert resilience.is_conditional_price_text("1 999 ₽ — доставка бесплатно") is False
+    assert resilience.is_conditional_price_text(None) is False
+    assert resilience.is_decoy_price_text("999 ₽ Долями") is True
+    assert resilience.is_decoy_price_text("1 999 ₽ — доставка бесплатно") is False
+    assert resilience.is_decoy_price_text("1 999 ₽ — беспошлинный товар") is False
+    # Explicit conditional fields (e.g. Ozon cardPrice) still parse via coerce_price.
+    assert coerce_price("7 857 ₽ с картой") == pytest.approx(7857.0)

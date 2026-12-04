@@ -1,0 +1,24 @@
+{
+  "url": "https://5d.5ka.ru/api/catalog/v2/stores/35XY/products/4333821?mode=delivery&include_restrict=true",
+  "captured_at": "2026-12-04",
+  "method": "captured live verbatim through Chrome over CDP on the owner's machine (default public store 35XY)",
+  "ground_truth": {
+    "product_id": "4333821",
+    "title": "Молоко Лебедяньмолоко 3.2% БЗМЖ",
+    "brand": "Лебедяньмолоко",
+    "price_rub": 159.99,
+    "old_price_rub": null,
+    "card_price_rub": null,
+    "unit": "шт",
+    "is_weighted": false,
+    "volume_ml": 1400,
+    "weight_g": 1400,
+    "rating": 4.95,
+    "review_count": 11863,
+    "is_available": true,
+    "traps": {
+      "orange_loyalty_points": 70
+    }
+  },
+  "sha256": "b9c6a0f14687d716c2d171a82ce9e983860c1e8ffec2d5ca37644a224a0ba0cd"
+}

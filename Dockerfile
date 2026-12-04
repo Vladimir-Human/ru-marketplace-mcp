@@ -33,7 +33,7 @@ WORKDIR /app
 # re-resolve"; --no-install-project defers the workspace packages themselves to
 # the next step; --no-dev drops the test/lint toolchain from the runtime image.
 #
-# Every one of the 15 workspace members must be listed here. `uv sync
+# Every one of the 54 workspace members must be listed here. `uv sync
 # --all-packages` reads each member's pyproject.toml even under
 # --no-install-project (it still resolves their workspace deps), so a missing
 # manifest fails the resolve with "Distribution not found at:
@@ -56,6 +56,45 @@ COPY packages/dns-connector/pyproject.toml packages/dns-connector/pyproject.toml
 COPY packages/citilink-connector/pyproject.toml packages/citilink-connector/pyproject.toml
 COPY packages/aliexpress-connector/pyproject.toml packages/aliexpress-connector/pyproject.toml
 COPY packages/cian-connector/pyproject.toml packages/cian-connector/pyproject.toml
+COPY packages/regard-connector/pyproject.toml packages/regard-connector/pyproject.toml
+COPY packages/compday-connector/pyproject.toml packages/compday-connector/pyproject.toml
+COPY packages/bit28-connector/pyproject.toml packages/bit28-connector/pyproject.toml
+COPY packages/mvideo-connector/pyproject.toml packages/mvideo-connector/pyproject.toml
+COPY packages/eldorado-connector/pyproject.toml packages/eldorado-connector/pyproject.toml
+COPY packages/priceru-connector/pyproject.toml packages/priceru-connector/pyproject.toml
+COPY packages/youla-connector/pyproject.toml packages/youla-connector/pyproject.toml
+COPY packages/kns-connector/pyproject.toml packages/kns-connector/pyproject.toml
+COPY packages/nix-connector/pyproject.toml packages/nix-connector/pyproject.toml
+COPY packages/onlinetrade-connector/pyproject.toml packages/onlinetrade-connector/pyproject.toml
+COPY packages/vkusvill-connector/pyproject.toml packages/vkusvill-connector/pyproject.toml
+COPY packages/globus-connector/pyproject.toml packages/globus-connector/pyproject.toml
+COPY packages/magnit-connector/pyproject.toml packages/magnit-connector/pyproject.toml
+COPY packages/lenta-connector/pyproject.toml packages/lenta-connector/pyproject.toml
+COPY packages/auchan-connector/pyproject.toml packages/auchan-connector/pyproject.toml
+COPY packages/metro-connector/pyproject.toml packages/metro-connector/pyproject.toml
+COPY packages/pyaterochka-connector/pyproject.toml packages/pyaterochka-connector/pyproject.toml
+COPY packages/perekrestok-connector/pyproject.toml packages/perekrestok-connector/pyproject.toml
+COPY packages/av-connector/pyproject.toml packages/av-connector/pyproject.toml
+COPY packages/dixy-connector/pyproject.toml packages/dixy-connector/pyproject.toml
+COPY packages/lavka-connector/pyproject.toml packages/lavka-connector/pyproject.toml
+COPY packages/yandex-eda-connector/pyproject.toml packages/yandex-eda-connector/pyproject.toml
+COPY packages/uteka-connector/pyproject.toml packages/uteka-connector/pyproject.toml
+COPY packages/zdravcity-connector/pyproject.toml packages/zdravcity-connector/pyproject.toml
+COPY packages/eapteka-connector/pyproject.toml packages/eapteka-connector/pyproject.toml
+COPY packages/apteka-connector/pyproject.toml packages/apteka-connector/pyproject.toml
+COPY packages/chitaigorod-connector/pyproject.toml packages/chitaigorod-connector/pyproject.toml
+COPY packages/petrovich-connector/pyproject.toml packages/petrovich-connector/pyproject.toml
+COPY packages/vseinstrumenti-connector/pyproject.toml packages/vseinstrumenti-connector/pyproject.toml
+COPY packages/goldapple-connector/pyproject.toml packages/goldapple-connector/pyproject.toml
+COPY packages/domlenta-connector/pyproject.toml packages/domlenta-connector/pyproject.toml
+COPY packages/baucenter-connector/pyproject.toml packages/baucenter-connector/pyproject.toml
+COPY packages/maxidom-connector/pyproject.toml packages/maxidom-connector/pyproject.toml
+COPY packages/lemanapro-connector/pyproject.toml packages/lemanapro-connector/pyproject.toml
+COPY packages/plati-connector/pyproject.toml packages/plati-connector/pyproject.toml
+COPY packages/ggsel-connector/pyproject.toml packages/ggsel-connector/pyproject.toml
+COPY packages/wmcentre-connector/pyproject.toml packages/wmcentre-connector/pyproject.toml
+COPY packages/funpay-connector/pyproject.toml packages/funpay-connector/pyproject.toml
+COPY packages/playerok-connector/pyproject.toml packages/playerok-connector/pyproject.toml
 COPY packages/marketplace-connector/pyproject.toml packages/marketplace-connector/pyproject.toml
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --all-packages --frozen --no-dev --no-install-project
@@ -84,7 +123,7 @@ COPY --from=builder --chown=app:app /app/packages /app/packages
 # The skills travel with the servers. Each connector has one, and it is how an
 # agent learns the tool exists, when to reach for it, and which of its answers
 # need a second look. A container with the servers but not the skills runs
-# fourteen MCP endpoints nothing knows how to use.
+# 53 MCP endpoints nothing knows how to use.
 COPY --chown=app:app skills/ /app/skills/
 
 # Put the venv on PATH so the console scripts (wb-mcp, ozon-mcp, ...) resolve
@@ -121,9 +160,10 @@ EXPOSE 8000
 # change in packages/, out of scope here. Until then, no check beats a lying one.
 
 # Default to the Wildberries server; override the command to run any of the
-# other thirteen entry points — ozon-mcp, yandex-mcp, detmir-mcp, compare-mcp,
+# other shipped entry points — ozon-mcp, yandex-mcp, detmir-mcp, compare-mcp,
 # avito-mcp, taobao-mcp, megamarket-mcp, lamoda-mcp, dns-mcp, citilink-mcp,
-# aliexpress-mcp, cian-mcp, or the unified marketplace-mcp (all
-# sources in one server). docker-compose.yml shows running several at once, each on its
-# own published port.
+# aliexpress-mcp, cian-mcp, regard-mcp, compday-mcp, bit28-mcp, mvideo-mcp,
+# eldorado-mcp, priceru-mcp, youla-mcp, kns-mcp, nix-mcp, onlinetrade-mcp,
+# decision-mcp, or the unified marketplace-mcp (all sources in one server).
+# docker-compose.yml shows running several at once, each on its own published port.
 CMD ["wb-mcp"]

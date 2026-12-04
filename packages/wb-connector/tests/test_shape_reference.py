@@ -59,6 +59,7 @@ def test_no_results_region_warning_matches_shape_golden() -> None:
     assert shape_signature(response.model_dump(mode="json")) == [
         "meta.healthy:bool",
         "meta.source:str",
+        "meta.source_tier:str",
         "meta.warnings[]:str",
         "page:int",
         "query:str",

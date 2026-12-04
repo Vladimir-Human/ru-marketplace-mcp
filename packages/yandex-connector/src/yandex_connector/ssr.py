@@ -73,6 +73,7 @@ import re
 from collections.abc import Iterator
 from typing import Any
 
+from mcp_core.challenge import detect_challenge_html
 from mcp_core.kit import page_link
 from mcp_core.resilience import coerce_price, flatten_text
 from mcp_core.sources import BY_NAME
@@ -81,9 +82,29 @@ SITE_BASE = "https://market.yandex.ru"
 ALLOWED_HOSTS = BY_NAME["yandex_market"].page_hosts
 
 # One state fragment. Yandex emits ~150 of these per search page, ~200 per card.
-_PATCH_RE = re.compile(r'<noframes data-apiary="patch">(.*?)</noframes>', re.S)
+_PATCH_OPEN = '<noframes data-apiary="patch">'
+_PATCH_CLOSE = "</noframes>"
 
-_LDJSON_RE = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.S)
+_LDJSON_OPEN = '<script type="application/ld+json">'
+_LDJSON_CLOSE = "</script>"
+
+
+def _iter_tagged_blocks(html: str, open_tag: str, close_tag: str) -> Iterator[str]:
+    """Yield inner substrings between exact ``open_tag`` and ``close_tag`` in O(N) time."""
+    cursor = 0
+    open_len = len(open_tag)
+    close_len = len(close_tag)
+    while True:
+        start = html.find(open_tag, cursor)
+        if start < 0:
+            return
+        body_start = start + open_len
+        end = html.find(close_tag, body_start)
+        if end < 0:
+            return
+        yield html[body_start:end]
+        cursor = end + close_len
+
 
 # Opening tag of a server-rendered SERP snippet. Attribute order is not fixed
 # (class/id/data-daemon come and go), so the tag is matched on the zone name
@@ -159,14 +180,14 @@ class ParseStatus:
 
 
 def looks_like_captcha(html: str) -> bool:
-    """True when the page is an actual captcha challenge, not a normal page."""
-    return any(marker in html for marker in _CAPTCHA_MARKERS)
+    """True when the page is an actual captcha/challenge wall, not a normal page."""
+    return any(marker in html for marker in _CAPTCHA_MARKERS) or detect_challenge_html(html) is not None
 
 
 def _iter_patches(html: str):
-    for match in _PATCH_RE.finditer(html):
+    for raw in _iter_tagged_blocks(html, _PATCH_OPEN, _PATCH_CLOSE):
         try:
-            parsed = json.loads(match.group(1))
+            parsed = json.loads(raw)
         except (json.JSONDecodeError, ValueError):
             continue
         if isinstance(parsed, dict):
@@ -254,9 +275,9 @@ def merge_card_collections(html: str) -> dict[str, Any]:
 
 
 def _iter_ldjson(html: str):
-    for match in _LDJSON_RE.finditer(html):
+    for raw in _iter_tagged_blocks(html, _LDJSON_OPEN, _LDJSON_CLOSE):
         try:
-            parsed = json.loads(match.group(1))
+            parsed = json.loads(raw)
         except (json.JSONDecodeError, ValueError):
             continue
         nodes = parsed if isinstance(parsed, list) else ([parsed] if isinstance(parsed, dict) else [])

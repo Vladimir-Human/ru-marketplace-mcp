@@ -1,0 +1,10 @@
+{
+  "url": "https://api.youla.ru/api/v1/product/69ee08d398da3b020102cd9d",
+  "captured_at": "2026-12-04",
+  "sha256": "b9f2fe7b66e20d1549f58bd487c240b662f2aead4fb72a00ff7b2971e05c1f4d",
+  "method": "real anonymous HTTP GET /api/v1/product/69ee08d398da3b020102cd9d captured live 2026-12-04; private seller name/phone/id/avatar and exact coordinates scrubbed",
+  "ground_truth": {
+    "note": "id='69ee08d398da3b020102cd9d', title='Dyson V15 detect absolute', price=4500000 kopecks (45000.0 ₽), discount=0, old_price_rub=None, availability='active' (is_published=True, is_sold=False, is_archived=False), condition='Б/у' (attributes slug='sostojanie_general'), owner.type='person' & owner.is_shop=False -> shop_name=None, views=27, delivery_available=False, payment_available=False, location='Москва'."
+  },
+  "redaction_note": "2026-12-04: private owner/contractor name scrubbed to 'Продавец', phone cleared, user ids anonymized, coordinates replaced with Moscow city center (R-FIXTURE-PERSONAL-DATA)"
+}

@@ -1,0 +1,297 @@
+{
+  "header": {
+    "text": "Найдено 279 результатов"
+  },
+  "currency": {
+    "code": "RUB",
+    "sign": "₽",
+    "template": "$VALUE$ $SIGN$$CURRENCY$",
+    "text": "руб."
+  },
+  "blocks": [
+    {
+      "type": "places",
+      "title": "",
+      "payload": [
+        {
+          "slug": "perekryostok_dn3hm",
+          "title": "Перекрёсток",
+          "brand": {
+            "slug": "perekrestok"
+          },
+          "business": "shop",
+          "available": true,
+          "picture": {
+            "url": "https://eda.yandex/images/16473711/b6746591a5e3155dac41ac7324f3df60.png",
+            "ratio": 1.33
+          },
+          "price_category": {
+            "title": "₽₽"
+          },
+          "delivery": {
+            "text": "35 – 45 мин"
+          },
+          "items": [
+            {
+              "id": "09fe3ce5-77db-4edd-ab53-18beabd501ba",
+              "title": "Молоко пастеризованное Простоквашино 2.5% 930 мл",
+              "price": "125 ₽",
+              "decimal_price": "125",
+              "weight": "930 мл",
+              "parent_category_id": "",
+              "search_type": "menu",
+              "gallery": [
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/18644967/31e71b21171580681f3bb8fea86d0e3a/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/17773786/3e10f4e2abd7be03248ad41b742bf137/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/17752687/b92577856c655b5173df83effa0824fc/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/18022535/5c4f21b29619c2690ac02be7a0da58eb/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/17635794/a83a6ad79dc1e480c1b8900b253d6306/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/17689586/c436aba631098f70784b84322b0cda6f/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/19513998/73da418d00fd8e2fb50e12763d83984f/{w}x{h}",
+                  "scale": "aspect_fit"
+                }
+              ],
+              "public_id": "09fe3ce5-77db-4edd-ab53-18beabd501ba",
+              "adult": false,
+              "slug": "moloko-prostokvashino-pasterizovannoe-2-5-bzmzh-930ml",
+              "badges": [],
+              "in_stock": 6,
+              "shipping_type": "all",
+              "rating": {
+                "text": "95% (727)",
+                "icon": {
+                  "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+                  "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+                }
+              }
+            },
+            {
+              "id": "508aed72-1f80-4752-8ef0-9ef0f6c570f7",
+              "title": "Молоко ультрапастеризованное Пармалат (Parmalat) 3.5% 1 л дизайн упаковки в ассортименте",
+              "price": "208 ₽",
+              "decimal_price": "208",
+              "weight": "1 л",
+              "parent_category_id": "",
+              "search_type": "menu",
+              "gallery": [
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/13583683/fc19ff90435f699f981523105124004c/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/16700655/9c2c88845645d319cb3009fdb1c3f869/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/16995589/90420aa13dc58f6805711a54e6b8343a/{w}x{h}",
+                  "scale": "aspect_fit"
+                }
+              ],
+              "public_id": "508aed72-1f80-4752-8ef0-9ef0f6c570f7",
+              "adult": false,
+              "slug": "moloko-parmalat-ultrapasterizovannoe-3-5-1l",
+              "badges": [],
+              "in_stock": 449,
+              "shipping_type": "all",
+              "rating": {
+                "text": "98% (590)",
+                "icon": {
+                  "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+                  "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+                }
+              }
+            },
+            {
+              "id": "aaef3f94-0e97-46d6-9e0e-7e52edf91244",
+              "title": "Молоко Parmalat Комфорт (Comfort) безлактозное 1.8% 1 л",
+              "price": "195 ₽",
+              "decimal_price": "195",
+              "weight": "1 л",
+              "parent_category_id": "",
+              "search_type": "menu",
+              "gallery": [
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/18208126/9aafe1038beaf8495cae884eb1e47f68/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/18412808/d3a7c8eff0862a281cf1fe02011344f5/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/3377781/3d40c5c4f001364b0255bb5215c242bc/{w}x{h}",
+                  "scale": "aspect_fit"
+                }
+              ],
+              "public_id": "aaef3f94-0e97-46d6-9e0e-7e52edf91244",
+              "adult": false,
+              "slug": "moloko-parmalat-comfort-ultrapasterizovannoe-bezlaktoznoe-1-8-1l",
+              "badges": [],
+              "in_stock": 74,
+              "shipping_type": "all",
+              "rating": {
+                "text": "95% (940)",
+                "icon": {
+                  "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+                  "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "slug": "pyaterochka_qygwe",
+          "title": "Пятёрочка",
+          "brand": {
+            "slug": "paterocka"
+          },
+          "business": "shop",
+          "available": true,
+          "picture": {
+            "url": "https://avatars.mds.yandex.net/get-eda-images/9711422/a5c51ca6-acfd-11f1-b311-8eab097875bc/orig",
+            "ratio": 1.33
+          },
+          "price_category": {
+            "title": "₽₽"
+          },
+          "delivery": {
+            "text": "35 – 45 мин"
+          },
+          "items": [
+            {
+              "id": "8178906c-93d1-4a40-8b6e-cb3969bef0d4",
+              "title": "Молоко пастеризованное Домик в деревне 2.5% 930 мл",
+              "price": "100 ₽",
+              "decimal_price": "100",
+              "weight": "930 мл",
+              "parent_category_id": "",
+              "search_type": "menu",
+              "gallery": [
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/19850737/0c8ff808c5bf39ae8b616b43b8939a9d/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/19396445/a4c0fcfffd8a0d125ef56931a8d26574/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/20179955/597218ad8fa4ad571ecaa0f7201fc461/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/21029937/ae68b69f0944534d3a0f1c219a7d2116/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/21114097/f4bb95197288de9a299b67c7468b42fc/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/20780435/a95e8547619772dc8a6b89c297b5a836/{w}x{h}",
+                  "scale": "aspect_fit"
+                }
+              ],
+              "public_id": "8178906c-93d1-4a40-8b6e-cb3969bef0d4",
+              "adult": false,
+              "slug": "moloko-domik-v-derevne-pasterizovannoe-2-5-bzmzh-930ml",
+              "badges": [],
+              "in_stock": 41,
+              "shipping_type": "all",
+              "rating": {
+                "text": "93% (1381)",
+                "icon": {
+                  "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+                  "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+                }
+              }
+            },
+            {
+              "id": "98b8575e-9ee9-4fa2-98ee-624a7de3b159",
+              "title": "Молоко Станция Молочная пастеризованное 2.5% 900 мл",
+              "price": "80 ₽",
+              "decimal_price": "80",
+              "weight": "900 мл",
+              "parent_category_id": "",
+              "search_type": "menu",
+              "gallery": [
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/17773786/6167ccf89e196e7d49f425c94eb84be9/{w}x{h}",
+                  "scale": "aspect_fit"
+                }
+              ],
+              "public_id": "98b8575e-9ee9-4fa2-98ee-624a7de3b159",
+              "adult": false,
+              "slug": "moloko-stantsiia-molochnaia-pasterizovannoe-2-5-bzmzh-900ml",
+              "badges": [],
+              "in_stock": 2,
+              "shipping_type": "all",
+              "rating": {
+                "text": "95% (578)",
+                "icon": {
+                  "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+                  "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+                }
+              }
+            },
+            {
+              "id": "7f65eb1c-b600-4e6a-8f79-3b334f4eed37",
+              "title": "Молоко Простоквашино отборное 3.4 - 4.5% 930 мл ",
+              "price": "110 ₽",
+              "decimal_price": "110",
+              "weight": "930 мл",
+              "parent_category_id": "",
+              "search_type": "menu",
+              "gallery": [
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/18125102/630d0e655bb9ed781311e63ae9f06468/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/20193126/74ab001a1318bf0e408f0841fb022bff/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/17726510/ca915b84c88fd67ce047a925f6329f45/{w}x{h}",
+                  "scale": "aspect_fit"
+                }
+              ],
+              "public_id": "7f65eb1c-b600-4e6a-8f79-3b334f4eed37",
+              "adult": false,
+              "slug": "moloko-prostokvashino-otbornoe-pasterizovannoe-3-4-4-5-bzmzh-930ml",
+              "badges": [],
+              "in_stock": 22,
+              "shipping_type": "all",
+              "rating": {
+                "text": "97% (1834)",
+                "icon": {
+                  "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+                  "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

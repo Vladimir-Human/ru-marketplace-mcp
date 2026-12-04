@@ -1,0 +1,167 @@
+{
+  "code": "269320",
+  "name": "Сыр мягкий Моцарелла Мини 45%, «Наши Фермы», Россия БЗМЖ",
+  "url": "/i/269320/",
+  "description": "Сыроварня «Волжанка» делает моцареллу на молоке местных пород коров — Костромской и Ярославской — которые идеально подходят для производства сыра. Производят сыр по современным технологиям на итальянском оборудовании, со строгим соблюдением стандартов качества. Моцареллу производят из буйволиного или коровьего молока, которое обязательно должно быть свежим. Молоко заквашивается, свертывается сычужным ферментом, затем от него отделяют сыворотку, а полученную сырную массу вымешивают руками, периодически помещая в горячую воду. На завершающем этапе от массы отрезают куски разного размера, из которых формируют сыр желаемой формы — крупные, средние или мелкие шарики, косичка, ролл — и помещают в раствор поваренной соли.",
+  "purchasable": true,
+  "images": [
+    {
+      "imageType": "PRIMARY",
+      "format": "zoom",
+      "url": "https://images.av.ru/av.ru/product/h40/hce/8879066480670.jpg",
+      "altText": "Сыр мягкий Моцарелла Мини 45%, «Наши Фермы», Россия БЗМЖ",
+      "cdnUrl": "https://images.av.ru/av.ru/product/h40/hce/8879066480670.jpg"
+    },
+    {
+      "imageType": "PRIMARY",
+      "format": "fullZoom",
+      "url": "https://images.av.ru/av.ru/product/h40/hce/8879066480670.jpg",
+      "altText": "Сыр мягкий Моцарелла Мини 45%, «Наши Фермы», Россия БЗМЖ",
+      "cdnUrl": "https://images.av.ru/av.ru/product/h40/hce/8879066480670.jpg"
+    }
+  ],
+  "classifications": [
+    {
+      "code": "productComposition",
+      "name": "Состав продукта",
+      "features": [
+        {
+          "code": "azClassificationCatalog/1.0/productComposition.productcomposition",
+          "name": "Состав продукта",
+          "range": false,
+          "comparable": true,
+          "featureValues": [
+            {
+              "value": "молоко пастеризванное,  нормализованное,  заквасочные термофильные культуры прямого внесения,  молокосвертывающий фермент животного происхождения,  рассол вода питьевая,  соль поваренная морская"
+            }
+          ],
+          "isVisible": true,
+          "attributeCode": "productComposition"
+        }
+      ]
+    }
+  ],
+  "active": true,
+  "sellingRestrictionData": {
+    "stopAlcohol": false,
+    "stopSmoking": false,
+    "hideCartButton": false,
+    "hidePrice": false,
+    "showPassport": false,
+    "nonListing": false,
+    "nonCollection": false,
+    "nonChangeQuantity": false,
+    "eighteenPlus": false,
+    "showAgeConfirmPopup": false
+  },
+  "productOnOrder": false,
+  "additionalOptions": [],
+  "thresholds": [],
+  "isStampProduct": false,
+  "farmLink": "Syrovarnya-Volzhanka",
+  "h1Seo": "Сыр мягкий Моцарелла Мини 45%, «Наши Фермы», Россия БЗМЖ",
+  "nutritionLink": "/lp/nutrition",
+  "commissionProduct": false,
+  "priceData": {
+    "price": 238.0,
+    "pricePerWeight": 1190.0
+  },
+  "stockData": {
+    "stockLevel": 4500,
+    "status": {
+      "code": "inStock",
+      "type": "StockLevelStatus"
+    },
+    "markdownStocks": []
+  },
+  "labelsData": [
+    {
+      "colorCss": "#E3BD8A",
+      "textColorCss": "#FFFFFF",
+      "type": "FARM",
+      "text": "фермерский продукт",
+      "placements": [
+        "TITLE"
+      ]
+    }
+  ],
+  "unitSummary": {
+    "productType": "WEIGHT",
+    "unit": "g",
+    "showUnit": "100 г",
+    "formattedUnit": "200 г",
+    "weightStep": 200,
+    "standardWeight": 200,
+    "packages": 0
+  },
+  "reviewSummary": {
+    "averageRating": 4.6,
+    "numberOfReviews": 19
+  },
+  "brandData": {
+    "code": "БР34570",
+    "name": "Наши Фермы",
+    "url": "/brands/%D0%91%D0%A034570"
+  },
+  "manufacturerData": {
+    "name": "ООО Сыроварня Волжанка",
+    "url": "/catalog/molochnaya-produktsiya/syry/svezhie?sort=acbestseller&facets=manufacturerName%3A%D0%9E%D0%9E%D0%9E+%D0%A1%D1%8B%D1%80%D0%BE%D0%B2%D0%B0%D1%80%D0%BD%D1%8F+%D0%92%D0%BE%D0%BB%D0%B6%D0%B0%D0%BD%D0%BA%D0%B0"
+  },
+  "countryData": {
+    "code": "RU",
+    "name": "Россия",
+    "url": "/catalog/molochnaya-produktsiya/syry/svezhie?sort=acbestseller&facets=country%3A1.%D0%A0%D0%BE%D1%81%D1%81%D0%B8%D1%8F"
+  },
+  "breadcrumbs": [
+    {
+      "url": "/",
+      "name": "Главная",
+      "linkClass": "b-breadcrumbs__link"
+    },
+    {
+      "url": "/catalog",
+      "name": "Каталог",
+      "linkClass": "b-breadcrumbs__link"
+    },
+    {
+      "url": "/catalog/molochnaya-produktsiya",
+      "name": "Молочная продукция",
+      "linkClass": "b-breadcrumbs__link",
+      "categoryCode": "00336037",
+      "categoryUrlName": "molochnaya-produktsiya",
+      "urlApi": "/molochnaya-produktsiya"
+    },
+    {
+      "url": "/catalog/molochnaya-produktsiya/syry",
+      "name": "Сыры",
+      "linkClass": "b-breadcrumbs__link",
+      "categoryCode": "00336203",
+      "categoryUrlName": "syry",
+      "urlApi": "/molochnaya-produktsiya/syry"
+    },
+    {
+      "url": "/catalog/molochnaya-produktsiya/syry/svezhie",
+      "name": "Свежие",
+      "linkClass": "b-breadcrumbs__link",
+      "categoryCode": "00336306",
+      "categoryUrlName": "svezhie",
+      "urlApi": "/molochnaya-produktsiya/syry/svezhie"
+    },
+    {
+      "url": "/i/269320/",
+      "name": "Сыр мягкий Моцарелла Мини 45%, «Наши Фермы», Россия БЗМЖ",
+      "linkClass": "b-breadcrumbs__link",
+      "urlApi": "/products/269320"
+    }
+  ],
+  "analytics": {
+    "categories": [
+      "Молочная продукция",
+      "Сыры",
+      "Свежие"
+    ]
+  },
+  "categoryCode": "00336306",
+  "gift": false,
+  "normativeDocument": "https://pub.fsa.gov.ru/rds/declaration/view/21978158"
+}

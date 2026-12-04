@@ -135,6 +135,14 @@ class WBSettings(BaseSettings):
         pattern=r"^basket-\d+$",
         description="Fallback basket host prefix when SKU vol is not in the lookup table. Must match 'basket-N' pattern.",
     )
+    api_mode: str = Field(
+        default="auto",
+        description=(
+            "Official API routing mode (WB_API_MODE): 'auto' uses official API when runtime WB_API_KEY is set and "
+            "falls back to web for third-party/public operations, 'official' uses official API only, "
+            "'web' forces keyless public access. Case-insensitive and validated on call."
+        ),
+    )
 
 
 @lru_cache(maxsize=1)

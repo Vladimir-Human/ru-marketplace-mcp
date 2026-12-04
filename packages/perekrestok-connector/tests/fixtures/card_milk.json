@@ -1,0 +1,681 @@
+{
+  "content": {
+    "id": 29508,
+    "masterData": {
+      "slug": "moloko-domik-v-derevne-sterilizovannoe-3-2-950g",
+      "plu": "2059346",
+      "unit": 1,
+      "unitName": "шт",
+      "quantum": 1000,
+      "quantumStep": 1000,
+      "weight": 950,
+      "volume": 925,
+      "ui4code": "FR0604002",
+      "taxGroup": "BB",
+      "ownProduction": false,
+      "privateLabel": false,
+      "isMark": true,
+      "alcoSetUnits": null,
+      "activeNds": 10
+    },
+    "title": "Молоко Домик в деревне стерилизованное 3.2% , 950г",
+    "briefTitle": null,
+    "description": "Ультрапастеризованное молоко Домик в деревне 3,2% -100% натуральное молоко классической жирности, которое сохраняется свежим и полезным длительное время благодаря современной упаковке и методу ультрапастеризации.\nМолоко можно пить теплым, холодным, добавлять в хлопья на завтрак, готовить молочные каши, овсянку, тесто для выпечки и другие блюда; можно использовать в качестве основы для молочных коктейлей. Упаковка может быть с двумя видами крышки.",
+    "plu": "2059346",
+    "certification": {
+      "certRequired": true,
+      "certNoticeText": "Документы качества",
+      "certUrls": [
+        "https://pub.fsa.gov.ru/rds/declaration/view/18955030",
+        "https://pub.fsa.gov.ru/rds/declaration/view/19034980",
+        "https://pub.fsa.gov.ru/rds/declaration/view/19035061",
+        "https://pub.fsa.gov.ru/rds/declaration/view/18954798",
+        "https://pub.fsa.gov.ru/rds/declaration/view/19034889"
+      ]
+    },
+    "rating": 494,
+    "primaryCategory": {
+      "id": 6255190,
+      "title": "Молоко",
+      "slug": "moloko",
+      "isAlcohol": false,
+      "isTobacco": false,
+      "isExciseAlcohol": false,
+      "isAdultContent": false,
+      "displayStyle": 1,
+      "catalogs": [
+        6
+      ]
+    },
+    "catalogPrimaryCategory": {
+      "id": 114,
+      "title": "Молоко",
+      "slug": "moloko",
+      "isAlcohol": false,
+      "isTobacco": false,
+      "isExciseAlcohol": false,
+      "isAdultContent": false,
+      "displayStyle": 2,
+      "catalogs": [
+        1
+      ]
+    },
+    "primaryImage": {
+      "id": 2997504,
+      "originName": "remote_upl_69527b679dd6e0.15514713",
+      "fileType": "image",
+      "fileSize": 64492,
+      "width": 800,
+      "height": 800,
+      "cropUrlTemplate": null,
+      "publicUrl": null,
+      "uuid": "cdf3c7c7-3955-49d1-b6da-cc1373634c56"
+    },
+    "primaryMedia": {
+      "id": 2997504,
+      "originName": "remote_upl_69527b679dd6e0.15514713",
+      "fileType": "image",
+      "fileSize": 64492,
+      "width": 800,
+      "height": 800,
+      "cropUrlTemplate": null,
+      "publicUrl": null,
+      "uuid": "cdf3c7c7-3955-49d1-b6da-cc1373634c56"
+    },
+    "images": [
+      {
+        "id": 2997504,
+        "originName": "remote_upl_69527b679dd6e0.15514713",
+        "fileType": "image",
+        "fileSize": 64492,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "cdf3c7c7-3955-49d1-b6da-cc1373634c56"
+      },
+      {
+        "id": 2997505,
+        "originName": "remote_upl_69527b679dd9f6.01147929",
+        "fileType": "image",
+        "fileSize": 81912,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "e693e441-0faf-4b93-a0ee-44305ab70058"
+      },
+      {
+        "id": 2997506,
+        "originName": "remote_upl_69527b679ddd42.11307293",
+        "fileType": "image",
+        "fileSize": 106216,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "d3707926-37c2-4a9f-83d5-1eb840b80870"
+      },
+      {
+        "id": 2997507,
+        "originName": "remote_upl_69527b679de081.90221802",
+        "fileType": "image",
+        "fileSize": 96197,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "68d0d6cf-e2e4-4585-bc04-ebd0db3427c5"
+      },
+      {
+        "id": 2997508,
+        "originName": "remote_upl_69527b69cff587.88436434",
+        "fileType": "image",
+        "fileSize": 93877,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "a6081c46-441b-4d66-a046-97c053ed3d4b"
+      },
+      {
+        "id": 2997509,
+        "originName": "remote_upl_69527b679de611.24334121",
+        "fileType": "image",
+        "fileSize": 99801,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "673626c3-3c70-4e15-9e8e-cdec33b8fa67"
+      },
+      {
+        "id": 2997510,
+        "originName": "remote_upl_69527b679de8a2.30310303",
+        "fileType": "image",
+        "fileSize": 67786,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "f58299d3-f1fe-49a7-bebd-33e8dff54857"
+      }
+    ],
+    "media": [
+      {
+        "id": 2997504,
+        "originName": "remote_upl_69527b679dd6e0.15514713",
+        "fileType": "image",
+        "fileSize": 64492,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "cdf3c7c7-3955-49d1-b6da-cc1373634c56"
+      },
+      {
+        "id": 2997505,
+        "originName": "remote_upl_69527b679dd9f6.01147929",
+        "fileType": "image",
+        "fileSize": 81912,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "e693e441-0faf-4b93-a0ee-44305ab70058"
+      },
+      {
+        "id": 2997506,
+        "originName": "remote_upl_69527b679ddd42.11307293",
+        "fileType": "image",
+        "fileSize": 106216,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "d3707926-37c2-4a9f-83d5-1eb840b80870"
+      },
+      {
+        "id": 2997507,
+        "originName": "remote_upl_69527b679de081.90221802",
+        "fileType": "image",
+        "fileSize": 96197,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "68d0d6cf-e2e4-4585-bc04-ebd0db3427c5"
+      },
+      {
+        "id": 2997508,
+        "originName": "remote_upl_69527b69cff587.88436434",
+        "fileType": "image",
+        "fileSize": 93877,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "a6081c46-441b-4d66-a046-97c053ed3d4b"
+      },
+      {
+        "id": 2997509,
+        "originName": "remote_upl_69527b679de611.24334121",
+        "fileType": "image",
+        "fileSize": 99801,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "673626c3-3c70-4e15-9e8e-cdec33b8fa67"
+      },
+      {
+        "id": 2997510,
+        "originName": "remote_upl_69527b679de8a2.30310303",
+        "fileType": "image",
+        "fileSize": 67786,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": null,
+        "publicUrl": null,
+        "uuid": "f58299d3-f1fe-49a7-bebd-33e8dff54857"
+      }
+    ],
+    "features": [
+      {
+        "title": "Пищевая ценность на 100г",
+        "displayStyle": 2,
+        "items": [
+          {
+            "title": "Ккал",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "kkal",
+            "displayValues": [
+              "60.0"
+            ],
+            "values": [
+              "60000"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Белки",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "belki",
+            "displayValues": [
+              "3.0 г"
+            ],
+            "values": [
+              "3000"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Жиры",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "jiry",
+            "displayValues": [
+              "3.2 г"
+            ],
+            "values": [
+              "3200"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Углеводы",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "uglevody",
+            "displayValues": [
+              "4.7 г"
+            ],
+            "values": [
+              "4700"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          }
+        ]
+      },
+      {
+        "title": "Состав",
+        "displayStyle": 1,
+        "items": [
+          {
+            "title": "Состав",
+            "hideTitle": true,
+            "collapseValue": false,
+            "key": "sostav",
+            "displayValues": [
+              "Молоко нормализованное."
+            ],
+            "values": [
+              "Молоко нормализованное."
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          }
+        ]
+      },
+      {
+        "title": "Информация",
+        "displayStyle": 3,
+        "items": [
+          {
+            "title": "Классификация молока",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "klassifikaciya-moloka",
+            "displayValues": [
+              "Нормализованное молоко"
+            ],
+            "values": [
+              "normalizovannoe-moloko"
+            ],
+            "enumIds": [
+              70949
+            ],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Заменитель молочного жира",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "zamenitel-molochnogo-jira",
+            "displayValues": [
+              "БЗМЖ"
+            ],
+            "values": [
+              "bzmz"
+            ],
+            "enumIds": [
+              34338
+            ],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Жирность, %",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "zhirnost",
+            "displayValues": [
+              "с 2,6 до 5%"
+            ],
+            "values": [
+              "s-2-6-do-5"
+            ],
+            "enumIds": [
+              59730
+            ],
+            "isSearchable": true,
+            "productBrand": null
+          },
+          {
+            "title": "Вид молока",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "moloko",
+            "displayValues": [
+              "Коровье"
+            ],
+            "values": [
+              "korove"
+            ],
+            "enumIds": [
+              49332
+            ],
+            "isSearchable": true,
+            "productBrand": null
+          },
+          {
+            "title": "Тип продукта",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "tip-produkta",
+            "displayValues": [
+              "Молоко"
+            ],
+            "values": [
+              "moloko"
+            ],
+            "enumIds": [
+              9806
+            ],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Производитель",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "proizvoditel",
+            "displayValues": [
+              "АО «Вимм-Билль-Данн»"
+            ],
+            "values": [
+              "ao-vimm-bill-dann"
+            ],
+            "enumIds": [
+              64706
+            ],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Бренд",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "brand",
+            "displayValues": [
+              "Домик в деревне"
+            ],
+            "values": [
+              "domik-v-derevne"
+            ],
+            "enumIds": [
+              9886
+            ],
+            "isSearchable": true,
+            "productBrand": null
+          },
+          {
+            "title": "Страна",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "strana",
+            "displayValues": [
+              "Россия"
+            ],
+            "values": [
+              "rossia"
+            ],
+            "enumIds": [
+              187
+            ],
+            "isSearchable": true,
+            "productBrand": null
+          },
+          {
+            "title": "Объем, л",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "obem--l",
+            "displayValues": [
+              "0.925"
+            ],
+            "values": [
+              "0.925"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          }
+        ]
+      },
+      {
+        "title": "Условия хранения",
+        "displayStyle": 3,
+        "items": [
+          {
+            "title": "Срок хранения макс.",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "srok-hraneniya-maks",
+            "displayValues": [
+              "365 дней"
+            ],
+            "values": [
+              "365"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Температура хранения макс.",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "temperatura-hraneniya-maks",
+            "displayValues": [
+              "25 ℃"
+            ],
+            "values": [
+              "25000"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Температура хранения мин.",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "temperatura-hraneniya-min",
+            "displayValues": [
+              "2 ℃"
+            ],
+            "values": [
+              "2000"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          }
+        ]
+      },
+      {
+        "title": "Свойства товара",
+        "displayStyle": 3,
+        "items": [
+          {
+            "title": "Способ обработки",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "sposob-obrabotki-moloka",
+            "displayValues": [
+              "Ультрапастеризованное"
+            ],
+            "values": [
+              "ultrapasterizovannoe"
+            ],
+            "enumIds": [
+              9804
+            ],
+            "isSearchable": true,
+            "productBrand": null
+          }
+        ]
+      }
+    ],
+    "mainCharacteristics": [],
+    "liked": false,
+    "isReviewAvailable": false,
+    "productReview": null,
+    "ratingCount": 25831,
+    "reviewCount": 535,
+    "ratingCountAlias": "Более 100 оценок",
+    "borderStyle": null,
+    "medianPrice": 9999,
+    "socialProof": null,
+    "labelCharacteristics": [],
+    "labelStock": null,
+    "labels": [],
+    "bestProductReview": null,
+    "banner": null,
+    "cookingMethods": [],
+    "x5packetBanner": null,
+    "advToken": null,
+    "primaryInfo": [
+      {
+        "title": "Молоко",
+        "subTitle": "Категория",
+        "image": null,
+        "deepLink": {
+          "tsx_type": "feed",
+          "category_id": 6255190
+        },
+        "eventInfo": [
+          {
+            "type": "click",
+            "name": "product_details_category_click",
+            "analyticsInfo": [
+              {
+                "name": "categoryName",
+                "type": "text",
+                "value": "Молоко"
+              },
+              {
+                "name": "categoryId",
+                "type": "int",
+                "value": "6255190"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Домик в деревне",
+        "subTitle": "Бренд",
+        "image": {
+          "id": 2406178,
+          "originName": "Домик в Деревне.jpg",
+          "fileType": "image",
+          "fileSize": 119137,
+          "width": 1600,
+          "height": 1600,
+          "cropUrlTemplate": null,
+          "publicUrl": null,
+          "uuid": "2bc810e2-d7b3-4c3e-ad26-9ddd474b4421"
+        },
+        "deepLink": {
+          "tsx_type": "feed",
+          "feature_key": "brand",
+          "enum_key": "domik-v-derevne"
+        },
+        "eventInfo": [
+          {
+            "type": "click",
+            "name": "product_details_brand_click",
+            "analyticsInfo": [
+              {
+                "name": "brandName",
+                "type": "text",
+                "value": "Домик в деревне"
+              },
+              {
+                "name": "brandId",
+                "type": "int",
+                "value": "9886"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "analyticsInfo": [
+      {
+        "name": "brandId",
+        "type": "int",
+        "value": "9886"
+      },
+      {
+        "name": "brandName",
+        "type": "text",
+        "value": "Домик в деревне"
+      }
+    ],
+    "video": [],
+    "availableAdditionalOption": null,
+    "balanceStock": 47000,
+    "priceTag": {
+      "price": 9999,
+      "discountMinimumAmount": 0,
+      "grossPrice": 12999,
+      "labels": [
+        {
+          "type": "yellow",
+          "text": "-23%"
+        }
+      ],
+      "pricePerQuantum": null,
+      "grossPricePerQuantum": null,
+      "potentialPointsForOrangeCard": null,
+      "unitPriceWithConditionalDiscount": null,
+      "discountCondition": null
+    },
+    "balanceState": "many"
+  }
+}

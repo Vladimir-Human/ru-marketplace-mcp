@@ -107,19 +107,35 @@ class NavGuard:
         return True
 
     async def disable(self) -> None:
-        """Stop the interception so later loads in the tab are not paused."""
-        if not self._enabled:
-            return
-        self._enabled = False
-        sender = self._reply if self._reply is not None else self._send
-        if sender is None:
-            return
+        """Stop the interception and cancel lingering paused-request tasks."""
         try:
-            # The answer is not waited for: the raw page's own loop must not
-            # read an event that belongs to the navigation it just finished.
-            await asyncio.wait_for(sender("Fetch.disable", {}), timeout=CLEANUP_TIMEOUT_S)
+            if self._enabled:
+                self._enabled = False
+                sender = self._reply if self._reply is not None else self._send
+                if sender is not None:
+                    try:
+                        # The answer is not waited for: the raw page's own loop must not
+                        # read an event that belongs to the navigation it just finished.
+                        await asyncio.wait_for(sender("Fetch.disable", {}), timeout=CLEANUP_TIMEOUT_S)
+                    except Exception:
+                        pass
+        finally:
+            await self.cancel_pending()
+
+    async def cancel_pending(self) -> None:
+        """Cancel and bound-drain any in-flight ``answer_paused`` tasks."""
+        pending = tuple(self._pending)
+        if not pending:
+            return
+        for task in pending:
+            if not task.done():
+                task.cancel()
+        try:
+            await asyncio.wait_for(asyncio.gather(*pending, return_exceptions=True), timeout=CLEANUP_TIMEOUT_S)
         except Exception:
             pass
+        for task in pending:
+            self._pending.discard(task)
 
     def handle_paused(self, params: Mapping[str, Any]) -> None:
         """Answer a paused request without blocking the event loop that reported it."""
@@ -208,36 +224,47 @@ async def playwright_guard(ctx: Any, page: Any, *, allowed_hosts: Collection[str
         yield NavGuard(send=None, allowed_hosts=hosts)
         return
     session: Any = None
+    listener_attached = False
     guard = NavGuard(send=None, allowed_hosts=hosts)
     try:
         try:
-            session = await ctx.new_cdp_session(page)
+            session = await asyncio.wait_for(ctx.new_cdp_session(page), timeout=COMMAND_TIMEOUT_S)
         except Exception as exc:
             session = None
             log_event("cdp.nav_guard.unavailable", transport="playwright", reason=type(exc).__name__)
         if session is not None:
             guard = NavGuard(send=session.send, allowed_hosts=hosts)
             try:
-                tree = await session.send("Page.getFrameTree")
+                tree = await asyncio.wait_for(session.send("Page.getFrameTree"), timeout=COMMAND_TIMEOUT_S)
                 frame = ((tree or {}).get("frameTree") or {}).get("frame") or {}
                 guard.note_main_frame(frame.get("id"))
+            except Exception as exc:
+                # Best-effort pre-seed: _is_main_frame falls back to the first paused document.
+                log_event("cdp.nav_guard.frame_tree_unavailable", transport="playwright", reason=type(exc).__name__)
+            try:
                 session.on("Fetch.requestPaused", guard.handle_paused)
+                listener_attached = True
             except Exception as exc:
                 log_event("cdp.nav_guard.unavailable", transport="playwright", reason=type(exc).__name__)
-            if not await guard.enable():
+            # Never call Fetch.enable unless the paused-request listener is attached:
+            # enabling Fetch with no listener would pause Chrome's navigation until timeout.
+            if listener_attached and not await guard.enable():
                 log_event("cdp.nav_guard.unavailable", transport="playwright", reason="fetch_enable_refused")
         yield guard
     finally:
-        await guard.disable()
-        if session is not None:
+        if session is not None and listener_attached:
             try:
                 session.remove_listener("Fetch.requestPaused", guard.handle_paused)
             except Exception:
                 pass
-            try:
-                await asyncio.wait_for(session.detach(), timeout=CLEANUP_TIMEOUT_S)
-            except Exception:
-                pass
+        try:
+            await guard.disable()
+        finally:
+            if session is not None:
+                try:
+                    await asyncio.wait_for(session.detach(), timeout=CLEANUP_TIMEOUT_S)
+                except Exception:
+                    pass
         if guard.blocked:
             raise _policy_error(guard.blocked_url or "", hosts)
 

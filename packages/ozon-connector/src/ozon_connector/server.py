@@ -67,9 +67,12 @@ from fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_nav_blocked, classify_non_json_response, detect_challenge_url
 from mcp_core.errors import (
     BadRequestError,
+    ChallengeRequiredError,
     ParserDriftError,
+    RateLimitedError,
     TransportDownError,
     raise_tool_error,
     raise_tool_error_from,
@@ -77,7 +80,7 @@ from mcp_core.errors import (
 from mcp_core.kit import bounded_attempt, polite_wait, sync_curl_get, url_on_hosts
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
-from mcp_core.pacing import Pacer
+from mcp_core.pacing import Pacer, host_cooldowns
 from mcp_core.process import (
     safe_child_env,
     terminate_process_tree,
@@ -90,6 +93,7 @@ from mcp_core.transport import proxy_from_env
 from mcp_core.transport.chrome_cdp import NavBlocked, cdp_setup_hint, open_page
 from pydantic import Field
 
+from ozon_connector import official_api
 from ozon_connector.customs import customs_duty, customs_warning
 from ozon_connector.models_output import (
     OzonCardResponse,
@@ -97,10 +101,25 @@ from ozon_connector.models_output import (
     OzonSearchResponse,
     OzonSelfcheckResponse,
 )
+from ozon_connector.parse import (
+    _coerce_review_item_id as _coerce_review_item_id,
+)
+from ozon_connector.parse import (
+    _parse_review_item as _parse_review_item,
+)
+from ozon_connector.parse import (
+    _parse_widgets as _parse_widgets,
+)
+from ozon_connector.parse import (
+    _price_str_to_float as _price_str_to_float,
+)
+from ozon_connector.parse import (
+    _ts_to_iso as _ts_to_iso,
+)
 from ozon_connector.settings import get_settings
 from ozon_connector.shape_reference import SEARCH_REQUIRED_FAMILIES
 
-SERVER_VERSION = "2.12.0"
+SERVER_VERSION = "3.0.0"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 mcp = FastMCP(
@@ -147,7 +166,7 @@ _REVIEW_SORT_ALIASES = {
     "lowest": "score_asc",
     "complaints": "score_asc",
 }
-PRODUCT_SLUG_RE = re.compile(r"^/product/(?:[^/]*-)?(\d+)/?$")
+PRODUCT_SLUG_RE = re.compile(r"^/product/(?:[^/]*-)?([0-9]+)/?$")
 
 # How many search tiles one answer carries. The composer page holds more, so
 # the answer names the parsed total separately and says when it cut the page.
@@ -390,6 +409,14 @@ async def _cdp_fetch_json(api_url: str, ctx: Context | None) -> tuple[int, str]:
         if _settings.chrome_compat == "windows":
             page_options["ozon_windows_compat"] = True
         async with _cdp_lock, open_page("https://www.ozon.ru/", allowed_hosts=ALLOWED_HOSTS, **page_options) as page:
+            if match := detect_challenge_url(getattr(page, "url", "")):
+                raise_tool_error(
+                    ChallengeRequiredError(
+                        f"Ozon landing page hit a {match.challenge_type} challenge ({match.reason}).",
+                        provider="ozon",
+                        challenge_type=match.challenge_type,
+                    )
+                )
             raw = await asyncio.wait_for(
                 page.evaluate(
                     """async (args) => {
@@ -436,72 +463,6 @@ async def _cdp_fetch_json(api_url: str, ctx: Context | None) -> tuple[int, str]:
         return 0, f"CDP timeout after {TIMEOUT}s"
 
 
-def _price_str_to_float(s: Any) -> float | None:
-    """Parse an Ozon price string via shared R.coerce_price (returns None for <=0 or ambiguous ranges)."""
-    return R.coerce_price(s)
-
-
-def _parse_widgets(payload: dict) -> dict[str, Any]:
-    widgets = payload.get("widgetStates") or {}
-    out: dict[str, Any] = {}
-    websale_price = False
-
-    for key, val in widgets.items():
-        try:
-            data = json.loads(val) if isinstance(val, str) else val
-        except (json.JSONDecodeError, TypeError):
-            continue
-        if not isinstance(data, dict):
-            continue
-
-        if "webPrice" in key:
-            if isinstance(data.get("isAvailable"), bool):
-                out["is_available"] = data["isAvailable"]
-                if data["isAvailable"] is False and websale_price:
-                    out.pop("price", None)
-                    out.pop("price_original", None)
-                    websale_price = False
-            if ("price" not in out or websale_price) and (data.get("price") or data.get("cardPrice")):
-                p = _price_str_to_float(data.get("price"))
-                orig = _price_str_to_float(data.get("originalPrice"))
-                out["price"], out["card_price"] = p, _price_str_to_float(data.get("cardPrice"))
-                out["price_original"] = orig if (p is None or orig is None or orig > p) else None
-                websale_price = False
-
-        elif "webSale" in key:
-            cti = data.get("cellTrackingInfo")
-            tracking = cti.get("product") if isinstance(cti, dict) else {}
-            if isinstance(tracking, dict) and tracking and "price" not in out and out.get("is_available") is not False:
-                final, base = tracking.get("finalPrice"), tracking.get("price")
-                cur = final if final is not None else base
-                if cur is not None:
-                    p, orig = R.coerce_price(cur), R.coerce_price(base)
-                    out["price"] = p
-                    out["price_original"] = orig if (p is None or orig is None or orig > p) else None
-                    websale_price = True
-                    offer = data.get("offer")
-                    if "is_available" not in out:
-                        out["is_available"] = offer.get("isAvailable") if isinstance(offer, dict) else None
-
-        elif "webReviewProductScore" in key:
-            out["rating_score"] = data.get("totalScore")
-            out["rating_count"] = data.get("reviewsCount")
-
-        elif "webStickyProducts" in key or "webProductHeading" in key:
-            if "title" not in out and data.get("title"):
-                out["title"] = data["title"]
-            seller = data.get("seller") or {}
-            if isinstance(seller, dict) and seller and "seller" not in out:
-                out["seller"] = {"name": seller.get("name"), "link": seller.get("link")}
-
-        elif "webShortCharacteristics" in key:
-            chars = data.get("characteristics")
-            # a dict-wrapper or non-list drift must not crash the slice
-            out["characteristics"] = chars[:30] if isinstance(chars, list) else []
-
-    return out
-
-
 # START_BLOCK_VALIDATED_CACHE
 
 
@@ -515,17 +476,22 @@ def _cacheable_composer(body: str, path: str) -> bool:
             return False  # Paginated reviews commit after their final output validates.
         if path.startswith("/search/"):
             items = _search_items_from_payload(payload)[:SEARCH_ITEM_LIMIT]
+            if not items or R.health_warnings(_aggregate_offer_warnings(items)):
+                return False
             OzonSearchResponse.model_validate(
                 {"status": "success", "query": "", "page": 1, "tier_used": "cache", "count": len(items), "items": items}
             )
         else:
             parsed = _parse_widgets(payload)
+            if R.health_warnings(
+                R.validate_offer({**parsed, "in_stock": parsed.get("is_available")}, require_title=False)
+            ):
+                return False
             OzonCardResponse(
                 **{**parsed, "status": "success", "url": f"https://www.ozon.ru{path}", "tier_used": "cache"}
             )
         return True
     except Exception:
-        # Return the body unchanged: the tool owns the existing failure response.
         return False
 
 
@@ -533,17 +499,7 @@ def _cacheable_composer(body: str, path: str) -> bool:
 
 
 async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str, str]:
-    """Try Tier-1 (curl_cffi); fall back to Tier-2 (CDP) on 403/non-200.
-
-    Returns (status_code, body, tier_used).
-
-    Successful reads are cached for ``OZON_CACHE_TTL``, keyed by the canonical
-    composer path. Caching matters more here than in any other connector: a miss
-    can cost a Cloudflare challenge plus a full browser round-trip through CDP,
-    so replaying a known-good body is the difference between a fast answer and a
-    multi-second one. Only 200s are stored — a cached 403 would keep reporting a
-    block after the challenge cleared.
-    """
+    """Try Tier-1 (curl_cffi); fall back to Tier-2 (CDP) on block/non-200, never retrying 429."""
     try:
         safe_path = _canonical_composer_path(api_path)
     except ValueError as exc:
@@ -552,37 +508,70 @@ async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str,
 
     cached = _cache.get(safe_path)
     if cached is not None:
-        status, body = cached
-        return status, body, "cache"
+        return cached[0], cached[1], "cache"
 
-    await _polite_wait()
+    active_cd = host_cooldowns().active("www.ozon.ru")
+    if active_cd is not None:
+        return 429, f"Ozon host cooldown active ({active_cd.reason})", "cooldown"
 
-    try:
-        status, body = await _run_sync_bounded(_sync_curl_get, api_url, _proxy(), timeout_s=max(0.01, float(TIMEOUT)))
-        if status == 200 and body and not body.lstrip().startswith("<"):
-            if _cacheable_composer(body, safe_path):
-                _cache.set(safe_path, (status, body))
-            return status, body, "curl_cffi"
-        if status == 403:
-            log_event("Ozon Tier-1 403 (Cloudflare __cf_bm); trying CDP", level=logging.DEBUG, logger_name=__name__)
-    except Exception as exc:
-        log_event(_redact(f"Ozon Tier-1 exception: {exc}; trying CDP"), level=logging.DEBUG, logger_name=__name__)
+    async with _cache.single_flight(safe_path):
+        cached = _cache.get(safe_path)
+        if cached is not None:
+            return cached[0], cached[1], "cache"
+        active_cd = host_cooldowns().active("www.ozon.ru")
+        if active_cd is not None:
+            return 429, f"Ozon host cooldown active ({active_cd.reason})", "cooldown"
+        await _polite_wait()
+        try:
+            status, body = await _run_sync_bounded(
+                _sync_curl_get, api_url, _proxy(), timeout_s=max(0.01, float(TIMEOUT))
+            )
+            if status == 429:
+                _pacer.record_refusal()
+                host_cooldowns().record("www.ozon.ru", 30.0, reason="http 429", status_code=429)
+                return status, body, "curl_cffi"
+            if status == 200 and body and not body.lstrip().startswith("<"):
+                host_cooldowns().clear("www.ozon.ru")
+                if _cacheable_composer(body, safe_path):
+                    _cache.set(safe_path, (status, body))
+                return status, body, "curl_cffi"
+            if status == 403:
+                log_event("Ozon Tier-1 403 (Cloudflare __cf_bm); trying CDP", level=logging.DEBUG, logger_name=__name__)
+        except Exception as exc:
+            log_event(_redact(f"Ozon Tier-1 exception: {exc}; trying CDP"), level=logging.DEBUG, logger_name=__name__)
 
-    try:
-        status, body = await _cdp_fetch_json(api_url, ctx)
-        if status == 200 and body and not body.lstrip().startswith("<") and _cacheable_composer(body, safe_path):
-            _cache.set(safe_path, (status, body))
-        return status, body, "cdp"
-    except NavBlocked as exc:
-        if exc.status:
-            return exc.status, str(exc), "cdp_blocked"
-        return 0, str(exc), "cdp_failed"
-    except ToolError:
-        # R-CDP-HOST-PAUSE: keep the mapped host-pause error and its
-        # retry_after_s, instead of relabelling it a generic CDP failure.
-        raise
-    except Exception as exc:
-        return 0, str(exc), "cdp_failed"
+        try:
+            status, body = await _cdp_fetch_json(api_url, ctx)
+            if status == 429:
+                _pacer.record_refusal()
+                host_cooldowns().record("www.ozon.ru", 30.0, reason="cdp 429", status_code=429)
+            elif status == 200 and body and not body.lstrip().startswith("<"):
+                host_cooldowns().clear("www.ozon.ru")
+                if _cacheable_composer(body, safe_path):
+                    _cache.set(safe_path, (status, body))
+            return status, body, "cdp"
+        except NavBlocked as exc:
+            if err := classify_nav_blocked(exc, provider="ozon", allow_rate_limit=False):
+                raise_tool_error(err)
+            return (exc.status, str(exc), "cdp_blocked") if exc.status else (0, str(exc), "cdp_failed")
+        except ToolError:
+            raise
+        except Exception as exc:
+            return 0, str(exc), "cdp_failed"
+
+
+def _raise_composer_status(status_code: int, tier: str, body: str, preview_len: int) -> None:
+    """Raise a typed ToolError when composer fetch returned a non-200 status."""
+    if status_code == 200:
+        return
+    if status_code == 0:
+        raise_tool_error(_all_tiers_failed_error(tier, body, preview_len))
+    if status_code == 403:
+        raise_tool_error(_ozon_blocked_error(tier, body))
+    if status_code == 429:
+        cd = host_cooldowns().active("www.ozon.ru")
+        raise_tool_error(RateLimitedError("ozon", retry_after_s=round(cd.remaining_s, 1) if cd else 30.0))
+    raise_tool_error(TransportDownError(f"Ozon returned HTTP {status_code} via {tier}", status_code=status_code))
 
 
 def _ozon_blocked_error(tier: str, detail: str = "") -> TransportDownError:
@@ -613,9 +602,25 @@ def _all_tiers_failed_error(tier: str, body: str, limit: int) -> TransportDownEr
     )
 
 
+def _decode_composer_json(status_code: int, body: str, tier: str, what: str, *, err_limit: int = 200) -> dict[str, Any]:
+    """Validate composer HTTP status and decode JSON, classifying blocks/429 before parser_drift."""
+    _raise_composer_status(status_code, tier, body, err_limit)
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        if err := classify_non_json_response(body, provider="ozon", what=what, tier=tier):
+            raise_tool_error(err)
+        raise_tool_error(ParserDriftError(f"non-JSON response body via {tier}; preview: {body[:200]}"))
+    if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
+        raise_tool_error(ParserDriftError("expected object payload with widgetStates object"))
+    return payload
+
+
 def _canonical_product_path_from_input(raw_input: str) -> tuple[str | None, dict[str, Any] | None]:
     raw = raw_input.strip()
-    if raw.isdigit():
+    if raw.isascii() and raw.isdigit():
+        if len(raw) > 64 or int(raw) <= 0:
+            return None, {"status": "error", "type": "invalid_arguments", "message": "Ozon product id must be positive"}
         return f"/product/{raw}/", None
     try:
         parts = urllib.parse.urlsplit(raw)
@@ -640,7 +645,7 @@ def _canonical_product_path_from_input(raw_input: str) -> tuple[str | None, dict
     if not normalized.endswith("/"):
         normalized += "/"
     match = PRODUCT_SLUG_RE.match(normalized)
-    if not match:
+    if not match or len(match.group(1)) > 64 or int(match.group(1)) <= 0:
         return None, {
             "status": "error",
             "type": "invalid_arguments",
@@ -704,31 +709,14 @@ async def ozon_card(
             log_event("ozon_card.invalid_input", error=error.get("type"))
             raise_tool_error(BadRequestError(error.get("message", "invalid sku_or_path")))
 
-        log_event(f"ozon_card: {target_path}", logger_name=__name__)
-
-        # _canonical_product_path_from_input returns (path, None) or (None, error),
-        # and the error branch above raises — so the path is set by here.
         assert target_path is not None
+        log_event(f"ozon_card: {target_path}", logger_name=__name__)
+        sku = target_path.strip("/").split("/")[1]
+        official, official_note = await official_api.try_card(_settings, sku, target_path, proxy=_proxy())
+        if official is not None:
+            return official
         status_code, body, tier = await _fetch_composer(target_path, ctx)
-
-        if status_code == 0:
-            raise_tool_error(_all_tiers_failed_error(tier, body, 200))
-        if status_code == 403:
-            raise_tool_error(_ozon_blocked_error(tier, body))
-        if status_code != 200:
-            raise_tool_error(
-                TransportDownError(
-                    f"Ozon returned HTTP {status_code} via {tier}",
-                    status_code=status_code,
-                )
-            )
-
-        try:
-            payload = json.loads(body)
-        except json.JSONDecodeError:
-            raise_tool_error(ParserDriftError(f"non-JSON response body via {tier}; preview: {body[:200]}"))
-        if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
-            raise_tool_error(ParserDriftError("expected object payload with widgetStates object"))
+        payload = _decode_composer_json(status_code, body, tier, "card", err_limit=200)
 
         parsed = _parse_widgets(payload)
         duty_shown, parsed["customs_duty_rub"] = customs_duty(payload["widgetStates"])
@@ -737,7 +725,7 @@ async def ozon_card(
         parsed["tier_used"] = tier
         warnings = R.validate_offer({**parsed, "in_stock": parsed.get("is_available")}, require_title=False)
         warnings += [customs_warning(parsed["customs_duty_rub"])] if duty_shown else []
-        result = R.attach_meta(parsed, warnings, source="ozon_card")
+        result = R.attach_meta(parsed, [*warnings, *([official_note] if official_note else [])], source="ozon_card")
         log_event("ozon_card.done", tier=tier, status="success")
         return OzonCardResponse(**result)
     except ToolError:
@@ -745,14 +733,6 @@ async def ozon_card(
     except Exception as exc:
         log_event("ozon_card.error", error=_redact(str(exc)), exc_type=type(exc).__name__)
         raise_tool_error_from(exc, _redact(f"ozon_card failed: {exc}"))
-
-
-def _ts_to_iso(ts: Any) -> str | None:
-    """Convert a unix-seconds timestamp (int or numeric str) to UTC ISO-8601."""
-    try:
-        return datetime.datetime.fromtimestamp(int(ts), tz=datetime.UTC).isoformat().replace("+00:00", "Z")
-    except (ValueError, TypeError, OSError, OverflowError):
-        return None
 
 
 def _safe_review_page_path(sku: str, next_button: str) -> str | None:
@@ -776,63 +756,6 @@ def _safe_review_page_path(sku: str, next_button: str) -> str | None:
         return None
     path = f"/product/{sku}/reviews/?page={page}&page_key={page_key}&sort={sort}"
     return path if PRODUCT_REVIEWS_PAGED_RE.match(path) else None
-
-
-def _coerce_review_item_id(value: Any) -> int | None:
-    """Normalize an Ozon review itemId (positive int or ASCII decimal string) to int.
-
-    Ozon's webListReviews serves 10-digit SKUs as decimal strings ("3157082368")
-    as well as ints; booleans (bool is a subclass of int), non-positive values
-    and malformed strings or containers return None (#214, R-OZON-REVIEW-ITEM-ID).
-    """
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        return value if value > 0 else None
-    if isinstance(value, str):
-        s = value.strip()
-        if s.isascii() and s.isdigit():
-            n = int(s)
-            return n if n > 0 else None
-    return None
-
-
-def _parse_review_item(r: dict) -> dict[str, Any]:
-    """Map one raw Ozon review object to our compact shape.
-
-    Text fields are coerced to str before slicing: a drifted rich-text wrapper
-    (comment as {'text': ...}) must not crash the whole tool (audit 2026-06-01
-    CONFIRMED: dict comment raised KeyError on [:1500])."""
-    content = r.get("content")
-    usefulness = r.get("usefulness")
-    # nested objects may drift to non-dict (list/str/null); coerce so a single
-    # drifted review can't crash the whole tool (audit wave-2 DRIFT).
-    content = content if isinstance(content, dict) else {}
-    usefulness = usefulness if isinstance(usefulness, dict) else {}
-
-    def _text(v: object) -> str:
-        if isinstance(v, str):
-            return v
-        if isinstance(v, dict):
-            inner = v.get("text")
-            if isinstance(inner, str):
-                return inner
-        return ""
-
-    photos = content.get("photos")
-    return {
-        "score": content.get("score"),
-        "text": _text(content.get("comment"))[:1500],
-        "positive": _text(content.get("positive"))[:500],
-        "negative": _text(content.get("negative"))[:500],
-        "useful": usefulness.get("useful"),
-        "photos": len(photos) if isinstance(photos, list) else 0,
-        "date": _ts_to_iso(r.get("publishedAt") or r.get("createdAt")),
-        # Ozon serves ONE review pool per card family, so a review here may well
-        # describe a different variant — in practice often a different brand.
-        # itemId is the only field that says which product it is actually about.
-        "item_id": _coerce_review_item_id(r.get("itemId")),
-    }
 
 
 @mcp.tool(
@@ -950,8 +873,12 @@ async def _ozon_reviews_impl(
     target_path = base_reviews if api_sort == _DEFAULT_REVIEW_SORT else f"{base_reviews}?sort={api_sort}"
     if not PRODUCT_REVIEWS_PAGED_RE.match(target_path):
         raise_tool_error(BadRequestError("SSRF guard: bad reviews path"))
-
     log_event(f"ozon_reviews: {target_path} (limit={limit}, sort={api_sort})", logger_name=__name__)
+    official, official_note = await official_api.try_reviews(
+        _settings, sku, target_path, limit, api_sort, proxy=_proxy()
+    )
+    if official is not None:
+        return official
 
     def _widget(widgets: dict, prefix: str) -> dict:
         for k, v in widgets.items():
@@ -982,40 +909,33 @@ async def _ozon_reviews_impl(
     while next_path and len(collected) < limit and pages < MAX_PAGES:
         status_code, body, tier = await _fetch_composer(next_path, ctx)
         tier_used = tier
-        if status_code == 0:
-            if not collected:
-                raise_tool_error(_all_tiers_failed_error(tier, body, 300))
-            partial = True
-            stop_reason = "all_tiers_failed"
-            last_error = {"type": "all_tiers_failed", "message": _redact(body[:300])}
-            break
-        if status_code == 403:
-            if not collected:
-                raise_tool_error(_ozon_blocked_error(tier, body))
-            partial = True
-            stop_reason = "blocked"
-            last_error = {"type": "blocked", "code": 403, "tier": tier, "message": _redact(body[:200])}
-            break
         if status_code != 200:
             if not collected:
-                raise_tool_error(
-                    TransportDownError(
-                        f"Ozon returned HTTP {status_code} via {tier}",
-                        status_code=status_code,
-                    )
-                )
+                _raise_composer_status(status_code, tier, body, 300)
             partial = True
-            stop_reason = "http"
-            last_error = {"type": "http", "code": status_code, "tier": tier, "preview": _redact(body[:200])}
+            if status_code == 0:
+                stop_reason = "all_tiers_failed"
+                last_error = {"type": "all_tiers_failed", "message": _redact(body[:300])}
+            elif status_code == 403:
+                stop_reason = "blocked"
+                last_error = {"type": "blocked", "code": 403, "tier": tier, "message": _redact(body[:200])}
+            elif status_code == 429:
+                stop_reason = "rate_limited"
+                last_error = {"type": "rate_limited", "code": 429, "tier": tier}
+            else:
+                stop_reason = "http"
+                last_error = {"type": "http", "code": status_code, "tier": tier, "preview": _redact(body[:200])}
             break
         try:
             payload = json.loads(body)
         except json.JSONDecodeError:
+            non_json_err = classify_non_json_response(body, provider="ozon", what="reviews", tier=tier)
             if not collected:
+                if non_json_err is not None:
+                    raise_tool_error(non_json_err)
                 raise_tool_error(ParserDriftError(f"non-JSON response body via {tier}; preview: {body[:200]}"))
-            partial = True
-            stop_reason = "parse"
-            last_error = {"type": "parse", "tier": tier, "preview": _redact(body[:200])}
+            partial, stop_reason = True, ("blocked" if non_json_err is not None else "parse")
+            last_error = {"type": stop_reason, "tier": tier, "preview": _redact(body[:200])}
             break
         if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
             if not collected:
@@ -1139,7 +1059,7 @@ async def _ozon_reviews_impl(
                 ),
                 "pool_variants": pool_variants,
             },
-            review_warnings,
+            [*review_warnings, *([official_note] if official_note else [])],
             source="ozon_reviews",
         )
     )
@@ -1258,17 +1178,24 @@ def _parse_search_tile(item: Any) -> dict[str, Any]:
             entries = [
                 e for e in raw_price_entries if isinstance(e, dict) and isinstance(e.get("text"), str) and e.get("text")
             ]
-            # Tile price first, struck original second (tile-price styles vary); ORIGINAL_PRICE never moves up.
-            if struck := [e for e in entries if e.get("textStyle") == "ORIGINAL_PRICE"]:
-                entries = [*([e for e in entries if e.get("textStyle") != "ORIGINAL_PRICE"][:1] or [{}]), struck[0]]
-            if entries and not price_text:
-                price_text = entries[0].get("text")
-                # priceStyle.styleType names the price's condition; only CARD_PRICE is decided.
-                style = pv.get("priceStyle")
-                if price_text and isinstance(style, dict) and style.get("styleType") == "CARD_PRICE":
+            # Tile price first, struck original second; skip adjacent split/conditional siblings.
+            style = pv.get("priceStyle")
+            card_styled = isinstance(style, dict) and style.get("styleType") == "CARD_PRICE"
+            struck = [e for e in entries if e.get("textStyle") == "ORIGINAL_PRICE"]
+            skip = {"ORIGINAL_PRICE", "INSTALLMENT_PRICE", "SPLIT_PRICE", "CREDIT_PRICE"}
+            if not card_styled:
+                skip.add("CARD_PRICE")
+            non_orig = [e for e in entries if e.get("textStyle") not in skip]
+            is_cond, is_decoy = R.is_conditional_price_text, R.is_decoy_price_text
+            regular = [e for e in non_orig if not is_cond(e["text"]) and not is_decoy(e["text"])]
+            picked = regular or ([] if not card_styled and all(is_cond(e["text"]) for e in non_orig) else non_orig)
+            if picked and not price_text:
+                price_text = picked[0].get("text")
+                if price_text and card_styled:
                     out["price_kind"] = "card"
-            if len(entries) >= 2 and not price_original_text:
-                price_original_text = entries[1].get("text")
+            if not price_original_text:
+                fallback_orig = regular[1].get("text") if len(regular) >= 2 else None
+                price_original_text = struck[0].get("text") if struck else fallback_orig
         elif t == "labelList":
             ll = atom.get("labelList") or {}
             if not isinstance(ll, dict):
@@ -1455,7 +1382,9 @@ async def _ozon_search_impl(
         raise_tool_error(BadRequestError("query must not be empty"))
     if page < 1 or page > 10:
         raise_tool_error(BadRequestError("page must be an integer from 1 to 10"))
-
+    official, official_note = await official_api.try_search(_settings, query, page, proxy=_proxy())
+    if official is not None:
+        return official
     search_params = httpx.QueryParams({"text": query, "page": str(page)})
     search_path = f"/search/?{search_params}"
     log_event(f"ozon_search: {query} page={page}", logger_name=__name__)
@@ -1464,24 +1393,7 @@ async def _ozon_search_impl(
 
     if tier == "invalid_path":
         raise_tool_error(BadRequestError(body))
-    if status_code == 0:
-        raise_tool_error(_all_tiers_failed_error(tier, body, 300))
-    if status_code == 403:
-        raise_tool_error(_ozon_blocked_error(tier, body))
-    if status_code != 200:
-        raise_tool_error(
-            TransportDownError(
-                f"Ozon returned HTTP {status_code} via {tier}",
-                status_code=status_code,
-            )
-        )
-
-    try:
-        payload = json.loads(body)
-    except json.JSONDecodeError:
-        raise_tool_error(ParserDriftError(f"non-JSON response body via {tier}; preview: {body[:200]}"))
-    if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
-        raise_tool_error(ParserDriftError("expected object payload with widgetStates object"))
+    payload = _decode_composer_json(status_code, body, tier, "search", err_limit=300)
 
     items = _search_items_from_payload(payload)
     # The tool returns at most 30 items, so the delivered answer and the parsed
@@ -1524,7 +1436,7 @@ async def _ozon_search_impl(
                 "truncated": parsed_count > len(delivered),
                 "items": delivered,
             },
-            warnings,
+            [*warnings, *([official_note] if official_note else [])],
             source="ozon_search",
         )
     )
@@ -1610,12 +1522,11 @@ async def _ozon_selfcheck_impl(ctx: Context | None) -> OzonSelfcheckResponse:
         try:
             payload = json.loads(body) if isinstance(body, str) else json.loads(bytes(body).decode("utf-8", "replace"))
         except (json.JSONDecodeError, TypeError, UnicodeDecodeError, ValueError):
-            checks[name] = R.selfcheck_entry(
-                "inconclusive",
-                baseline=baseline,
-                reason="transport_down",
-                notes=["payload not JSON (interstitial / challenge body)"],
-            )
+            raw = body.decode("utf-8", "replace") if isinstance(body, (bytes, bytearray)) else str(body or "")
+            err = classify_non_json_response(raw, provider="ozon", what=name)
+            reason = err.code.value if err else "transport_down"
+            note = str(err)[:160] if err else "payload not JSON (interstitial / challenge body)"
+            checks[name] = R.selfcheck_entry("inconclusive", baseline=baseline, reason=reason, notes=[note])
             return
         if not isinstance(payload, dict):
             checks[name] = R.selfcheck_entry(

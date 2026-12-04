@@ -53,12 +53,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import re
 import time
 import urllib.parse
 from typing import Any
 
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_nav_blocked, detect_challenge_page_payload, detect_challenge_url
 from mcp_core.errors import (
     ChallengeRequiredError,
     ParserDriftError,
@@ -231,7 +233,6 @@ _RATING_ONLY_RE = re.compile(r"^(\d(?:[.,]\d)?)$")
 _STORE_RATING_ONLY_RE = re.compile(r"^(\d[.,]\d)$")
 _COUNT_ONLY_RE = re.compile(rf"^[·•]?{_SP}*(\d[\d \u00a0\u2009\u202f]*){_SP}+оцен", re.IGNORECASE)
 _BRAND_NAME_RE = re.compile(r"^(.{1,80}?) / (.+)$")
-_STORE_RATING_RE = re.compile(r"^(.*?)[\s★]*(\d[.,]\d)?\s*$")
 _COUNTRY_RE = re.compile(r"^([A-Z]{2})\s*,")
 _BUY_LINES = frozenset({"купить сейчас", "добавить в корзину", "в корзину", "купить"})
 _OUT_OF_STOCK_RE = re.compile(r"нет в наличии|товар закончился|сообщить о поступлении|нет на складе", re.IGNORECASE)
@@ -262,9 +263,15 @@ def prices_in(text: str) -> list[float]:
             continue
         amount = re.sub(_SP, "", match.group(1)).replace(",", ".")
         value = float(amount)
-        if value > 0:
+        if math.isfinite(value) and value > 0:
             out.append(value)
     return out
+
+
+def _valid_rating(raw: str) -> float | None:
+    """Parse a WB star rating in [0.0, 5.0]; reject out-of-range or non-finite values."""
+    value = float(raw.replace(",", "."))
+    return value if math.isfinite(value) and 0.0 <= value <= 5.0 else None
 
 
 def _dedupe(values: list[float]) -> list[float]:
@@ -384,7 +391,9 @@ def parse_rating(lines: list[str]) -> tuple[float | None, int | None]:
             return None, 0
         match = _RATING_INLINE_RE.match(line) or _RATING_INLINE_DEC_RE.match(line)
         if match:
-            return float(match.group(1).replace(",", ".")), int(re.sub(r"\D", "", match.group(2)))
+            rating = _valid_rating(match.group(1))
+            if rating is not None:
+                return rating, int(re.sub(r"\D", "", match.group(2)))
         only = _RATING_ONLY_RE.match(line)
         if not only:
             continue
@@ -394,7 +403,9 @@ def parse_rating(lines: list[str]) -> tuple[float | None, int | None]:
         if j < len(lines):
             count = _COUNT_ONLY_RE.match(lines[j])
             if count:
-                return float(only.group(1).replace(",", ".")), int(re.sub(r"\D", "", count.group(1)))
+                rating = _valid_rating(only.group(1))
+                if rating is not None:
+                    return rating, int(re.sub(r"\D", "", count.group(1)))
     return None, None
 
 
@@ -502,7 +513,7 @@ _NAME_LIKE_RE = re.compile(r"[A-Za-zА-Яа-яЁё]{3,}")
 _NOT_A_STORE = re.compile(
     r"^(смотрите также|стать продавцом|похожие|все товары|в каталог|оценки|отзыв|поделитесь|розыгрыш)", re.IGNORECASE
 )
-_STORE_WITH_RATING_RE = re.compile(r"^(.+?)[\s★]*(\d[.,]\d)$")
+_STORE_WITH_RATING_RE = re.compile(r"^(.*[^\s★])[\s★]*+(\d[.,]\d)$")
 
 
 def _store_from_buy_block(tail: list[str], delivery_index: int | None) -> tuple[str, float | None]:
@@ -514,7 +525,7 @@ def _store_from_buy_block(tail: list[str], delivery_index: int | None) -> tuple[
         return "", None
     rating = None
     if delivery_index + 2 < len(tail) and _STORE_RATING_ONLY_RE.match(tail[delivery_index + 2]):
-        rating = float(tail[delivery_index + 2].replace(",", "."))
+        rating = _valid_rating(tail[delivery_index + 2])
     return name, rating
 
 
@@ -523,7 +534,9 @@ def _store_from_seller_texts(texts: list[str]) -> tuple[str, float | None]:
     for text in texts:
         match = _STORE_WITH_RATING_RE.match(text.strip())
         if match and not _NOT_A_STORE.match(match.group(1)):
-            return match.group(1).strip(), float(match.group(2).replace(",", "."))
+            rating = _valid_rating(match.group(2))
+            if rating is not None:
+                return match.group(1).strip(), rating
     for text in texts:
         if text.strip() and not _NOT_A_STORE.match(text.strip()) and "₽" not in text:
             return text.strip(), None
@@ -748,6 +761,13 @@ async def _gap() -> None:
         await asyncio.sleep(wait)
 
 
+_WB_CHALLENGE_USER_ACTION = (
+    "Have the operator open wildberries.ru in the scraping-profile Chrome and pass the "
+    "captcha; run `marketplace-mcp browser show` if the window is off-screen. Then call "
+    "this tool again after the user confirms the challenge is done."
+)
+
+
 def _stop_blocked(url: str, probe: dict[str, Any]) -> None:
     log_event("wb_dom.blocked", url=url[:120], captcha=bool(probe.get("captcha")))
     if probe.get("captcha"):
@@ -757,11 +777,7 @@ def _stop_blocked(url: str, probe: dict[str, Any]) -> None:
                 "Not retrying: the operator decides whether to open wildberries.ru there and continue.",
                 provider="wb",
                 challenge_type="captcha",
-                user_action=(
-                    "Have the operator open wildberries.ru in the scraping-profile Chrome and pass the "
-                    "captcha; run `marketplace-mcp browser show` if the window is off-screen. Then call "
-                    "this tool again after the user confirms the challenge is done."
-                ),
+                user_action=_WB_CHALLENGE_USER_ACTION,
             )
         )
     raise_tool_error(
@@ -890,6 +906,15 @@ async def render(url: str, extract_js: str, want: str) -> dict[str, Any]:
             await _gap()
             try:
                 async with open_page(url, wait_ms=_settings.dom_settle_ms, allowed_hosts=ALLOWED_HOSTS) as page:
+                    if match := detect_challenge_url(getattr(page, "url", "")):
+                        raise_tool_error(
+                            ChallengeRequiredError(
+                                f"WB page landed on a {match.challenge_type} challenge ({match.reason}).",
+                                provider="wb",
+                                challenge_type=match.challenge_type,
+                                user_action=_WB_CHALLENGE_USER_ACTION,
+                            )
+                        )
                     probe = await _wait_ready(page, want, url)
                     raw = await asyncio.wait_for(page.evaluate(extract_js), timeout=30.0)
             except PlaywrightError as exc:
@@ -903,6 +928,8 @@ async def render(url: str, extract_js: str, want: str) -> dict[str, Any]:
                 continue
             except NavBlocked as exc:
                 log_event("wb_dom.nav_blocked", status=exc.status)
+                if err := classify_nav_blocked(exc, provider="wb", user_action=_WB_CHALLENGE_USER_ACTION):
+                    raise_tool_error(err)
                 raise_tool_error(
                     TransportDownError(
                         f"WB refused the page (HTTP {exc.status}) in the scraping-profile Chrome",
@@ -914,6 +941,20 @@ async def render(url: str, extract_js: str, want: str) -> dict[str, Any]:
                 raise_tool_error(TransportDownError("WB page did not answer the extractor in time", provider="wb"))
             finally:
                 _last_nav = time.monotonic()
+            if isinstance(raw, str):
+                try:
+                    extracted = json.loads(raw)
+                except json.JSONDecodeError:
+                    extracted = None
+                if isinstance(extracted, dict) and (match := detect_challenge_page_payload(extracted)):
+                    raise_tool_error(
+                        ChallengeRequiredError(
+                            f"WB rendered a {match.challenge_type} challenge page ({match.reason}).",
+                            provider="wb",
+                            challenge_type=match.challenge_type,
+                            user_action=_WB_CHALLENGE_USER_ACTION,
+                        )
+                    )
             if not reopened and want == "search" and _search_grid_is_empty(probe):
                 # The grid had not rendered yet: read the same search page once
                 # more, paced like any other navigation.

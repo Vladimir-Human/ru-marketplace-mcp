@@ -1,0 +1,20 @@
+{
+  "url": "https://api.petrovich.ru/catalog/v5/products/612668?city_code=msk&client_id=pet_site",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via read-only Chrome CDP in-page fetch on moscow.petrovich.ru/product/612668/; trimmed assoc_bundles and extra subdivision rows while keeping full product specs/prices/description",
+  "ground_truth": {
+    "product_id": "612668",
+    "title": "Шуруповерт аккумуляторный Makita LXT DDF083Z 18 В без АКБ и ЗУ",
+    "brand": "Makita",
+    "mpn": "DDF083Z",
+    "price_rub": 9590.0,
+    "card_price_rub": null,
+    "old_price_rub": null,
+    "unit": "шт",
+    "in_stock": true,
+    "rating": 4.95,
+    "review_count": 26,
+    "note": "Verified against rendered card text on moscow.petrovich.ru/product/612668/: 'Код: 612668', 'Бренд Makita', '9 590 ₽', 'В корзину', '26 отзывов'."
+  },
+  "sha256": "6e12d4467ce7050b7056c31af62ad9c37b87e1c612d8f8f4b3defb50a65a79c0"
+}

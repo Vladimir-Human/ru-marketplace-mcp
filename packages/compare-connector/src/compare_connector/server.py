@@ -1,68 +1,48 @@
-"""Cross-marketplace price comparison.
+"""Cross-marketplace price comparison MCP server.
 
-The other connectors each answer "what does this cost on X". This one answers the
-question people actually ask — "where is this cheapest right now" — by querying
-every selected installed marketplace concurrently and normalising the answers
-into one ranked list.
-
-Three design decisions worth stating, because they are what make the output
-trustworthy:
-
-**Partial results beat no results.** Russian marketplaces fail independently and
-often: Ozon rejects datacenter IPs, Yandex occasionally answers 302, Detsky Mir
-emits sporadic 502s. One source failing must never sink the comparison, so every
-source is queried in parallel and its outcome reported per-source. A caller can
-always see which marketplaces answered and which did not.
-
-**Conditional prices are never silently compared against everyday prices.**
-Yandex Market leads with a Yandex Pay (earlier Plus) price below the everyday one.
-Ranking that against a Wildberries price would fabricate a bargain. Comparison
-uses everyday prices; conditional prices ride along in a separate field.
-
-**Sources are optional at import time.** Ozon pulls in curl_cffi and Playwright,
-which many users do not want. Each connector is imported defensively, and the
-comparison runs with whatever is present.
-
-**The decision lives in its own module.** This file queries the marketplaces and
-hands the gathered results to :mod:`compare_connector.decide`, where the
-ranking, the warnings and the winners are pure functions over those results.
-
-NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
+Queries every selected installed marketplace concurrently (partial results beat
+no results), ranks everyday RUB prices without mixing conditional/foreign
+prices (decision logic lives in :mod:`compare_connector.decide`), and imports
+source connectors defensively. NEVER write to stdout in a stdio MCP server.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Compare marketplace offers and verify shortlisted source-native cards (R-COMPARE-FOREIGN-DETAIL).
-# SCOPE: Read-only sources; everyday RUB ranking; Unicode relevance with bounded bundle-prefix modifiers/suffix phrases and direct negation; identity.
-# REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT.
-# DEPENDS: FastMCP; mcp_core runtime/source_selection/sources (registry-driven descriptions); decide (the ranking decision); source_error (a failed source's error fields); identity; models_output; vision_policy; source servers.
+# PURPOSE: Compare marketplace offers, multi-item baskets and verify shortlisted source-native cards (R-COMPARE-FOREIGN-DETAIL).
+# SCOPE: Read-only sources; everyday RUB and unit-price ranking; @category presets; basket totals; Unicode relevance with bounded bundle-prefix modifiers/suffix phrases and direct negation; identity.
+# REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-UNIT-PRICE; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT; R-CACHE-AND-FAULT-ISOLATION.
+# DEPENDS: FastMCP; mcp_core runtime/source_selection/sources/fx_cbr/price_history; basket (multi-item aggregation + bounded concurrency); customs (RF duty math); decide (the ranking decision); isolation (pre-flight cooldown fast-fail and isolated task gather); review_signals; source_error; url_compare; identity; models_output; unit_price; vision_policy; source servers.
 # SCHEMA: R-COMPARE-SOURCE-SELECTION.descriptions names only registry sources supporting comparison text search.
-# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; M-COMPARE; M-COMPARE-DECIDE; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
+# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; M-COMPARE; M-COMPARE-BASKET; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-COMPARE-ISOLATION; M-FX-CBR; M-PRICE-HISTORY; M-URL-COMPARE; M-REVIEW-SIGNALS; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _available_sources: Apply selection before defensive imports; report unavailable connectors.
 # _require_selected: Reject explicit search/card sources disabled by the operator.
+# _resolve_compare_sources: Expand explicit names and @category presets against searchable/selected/installed sources.
 # adapt.py: OfferBatch and the number/stock/card-id helpers the adapters share (moved out of this file).
-# _read_ozon_card/_search_ozon: Ozon tiles are conditional; one card read ranks the cheapest by its everyday price.
+# adapters.py: Per-source _search_* adapters, _read_ozon_card and _SEARCH_IMPLS (moved out of this file).
 # _run_source: Bound each source query; report native price counts and structured partial failures.
 # _call_card_tool: Dispatch validated source-native card arguments.
 # compare_prices: Validate the query, gather the sources and hand the results to the decision module.
+# compare_basket: Compare 2..15 items with bounded concurrency into single-store totals and optimal split basket.
+# compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
+# compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
+# compare_review_signals: Compute pure statistical review authenticity and recurring defect signals.
 # compare_verify_offer: Re-read a card and compare price, identity and stock evidence.
-# compare_sources: Report searchable/installed/deselected source capabilities.
+# compare_sources: Report searchable/installed/deselected source capabilities, categories and @category presets.
 # compare_browser_snapshot: Deliver a controlled browser snapshot using vision policy.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
-import asyncio
 import datetime
 import importlib
 import json
 import math
 import os
-import time
+import sys
 from collections import OrderedDict
 from collections.abc import Iterable
 from contextvars import ContextVar
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from fastmcp import Context, FastMCP
@@ -71,22 +51,45 @@ from fastmcp.tools import ToolResult
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.errors import BadRequestError, ConnectorError, ErrorCode, NotFoundError, raise_tool_error
+from mcp_core.fx_cbr import resolve_eur_rub_rate as resolve_eur_rub_rate_with_cbr
 from mcp_core.logging import log_event
+from mcp_core.mcp_prompts import register_prompts
 from mcp_core.output_schema import apply_compact_output_schemas
+from mcp_core.price_history import (
+    PriceHistoryResponse,
+    PriceObservation,
+    try_record_observations,
+)
+from mcp_core.price_history import (
+    compare_price_history as _compare_price_history_impl,
+)
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.runtime import browser_handoff_lifespan, current_client_scope
-from mcp_core.source_selection import canonical, selected
+from mcp_core.source_selection import (
+    VALID_PRESETS,
+    SourceSelectionError,
+    canonical,
+    resolve_tokens,
+    selected,
+)
 
 # Which sources compare searches, which card tool it verifies them with and
 # which of them quote a foreign currency all come from the source registry.
 # SEARCHABLE below is the one per-source list compare still spells out, because
 # an existing test parses that literal; a parity test keeps it equal to the
 # registry's text-search sources.
-from mcp_core.sources import BY_NAME, CARD_TOOL_NAMES, COMPARE_SOURCE_NAMES, COMPARE_SOURCES, FOREIGN_CURRENCY_SOURCES
+from mcp_core.sources import (
+    BY_NAME,
+    CARD_TOOL_NAMES,
+    CATEGORY_PRESETS,
+    COMPARE_SOURCE_NAMES,
+    COMPARE_SOURCES,
+    FOREIGN_CURRENCY_SOURCES,
+)
 from pydantic import Field
 
-from compare_connector.adapt import (
+from compare_connector.adapt import (  # noqa: F401
     OfferBatch,
     _as_count,
     _as_price,
@@ -94,6 +97,34 @@ from compare_connector.adapt import (
     _stock_from_label,
     _wb_product_url,
 )
+from compare_connector.adapters import (  # noqa: F401
+    _ACTIVE_HOST,
+    _read_ozon_card,
+    _search_aliexpress,
+    _search_avito,
+    _search_bit28,
+    _search_citilink,
+    _search_compday,
+    _search_dns,
+    _search_eldorado,
+    _search_kns,
+    _search_lamoda,
+    _search_megamarket,
+    _search_mvideo,
+    _search_nix,
+    _search_onlinetrade,
+    _search_ozon,
+    _search_priceru,
+    _search_regard,
+    _search_taobao,
+    _search_wildberries,
+    _search_yandex,
+    _search_youla,
+)
+from compare_connector.adapters import _SEARCH_IMPLS as _DEFAULT_SEARCH_IMPLS
+from compare_connector.basket import BasketResponse, run_compare_basket, validate_basket_items
+from compare_connector.code_lookup import detect_product_code
+from compare_connector.customs import resolve_eur_rub_rate
 from compare_connector.decide import (  # noqa: F401
     ResponseOptions,
     _dedupe,
@@ -112,20 +143,24 @@ from compare_connector.decide import (  # noqa: F401
     decide_conditional_price,
     pick_card_candidate,
 )
-from compare_connector.identity import (
-    ProductIdentity,
-    identity_from_mapping,
-    match_product_identity,
+from compare_connector.identity import ProductIdentity, identity_from_mapping, match_product_identity
+from compare_connector.intel_hooks import (  # noqa: F401
+    WatchlistResponse,
+    enrich_compare_response,
+    render_compare_export,
+    run_watchlist_action,
 )
-from compare_connector.models_output import (
-    CompareResponse,
-    MarketOffer,
-    SourceOutcome,
-)
-from compare_connector.source_error import _source_error
+from compare_connector.isolation import gather_sources, parse_optional_timeout, run_isolated_source
+from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
+from compare_connector.query_norm import analyze_query
+from compare_connector.review_signals import ReviewSignalsReport, analyze_review_signals
+from compare_connector.source_error import _source_error  # noqa: F401
+from compare_connector.source_meta import CARD_ARG_NAMES, build_source_notes
+from compare_connector.url_compare import UrlCompareResponse
+from compare_connector.url_compare import compare_from_url as _compare_from_url_impl
 from compare_connector.vision_policy import client_vision_hint, resolve_image_delivery
 
-SERVER_VERSION = "2.12.0"
+SERVER_VERSION = "3.0.0"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 
@@ -142,6 +177,8 @@ def _parse_source_timeout(raw: str | None, default: float = 45.0) -> float:
 # Per-source ceiling. Yandex pages are ~2 MB and WB search occasionally stalls, so
 # a slow source must not hold the whole comparison hostage.
 SOURCE_TIMEOUT_S = _parse_source_timeout(os.environ.get("COMPARE_SOURCE_TIMEOUT"))
+# Optional overall gather ceiling; None keeps per-source ceilings authoritative.
+OVERALL_TIMEOUT_S = parse_optional_timeout(os.environ.get("COMPARE_OVERALL_TIMEOUT"))
 
 _MAX_TMALL_IDS = 512
 _RECENT_TMALL_IDS: OrderedDict[str, None] = OrderedDict()
@@ -202,6 +239,53 @@ def _require_selected(names: Iterable[str], chosen: set[str] | None) -> None:
         raise_tool_error(BadRequestError(f"source(s) {deselected} are deselected by MARKETPLACE_SOURCES"))
 
 
+def _resolve_compare_sources(sources: list[str] | None, chosen: set[str] | None) -> tuple[list[str], list[str]]:
+    """Expand explicit source names and @category presets into (active, missing) lists."""
+    if sources:
+        try:
+            resolved = resolve_tokens(sources)
+        except SourceSelectionError as exc:
+            raise_tool_error(BadRequestError(str(exc)))
+        unknown = [name for name in resolved.explicit if name not in _SEARCH_IMPLS]
+        if unknown:
+            raise_tool_error(
+                BadRequestError(
+                    f"unknown source(s) {unknown}: valid options are {sorted(_SEARCH_IMPLS)} "
+                    f"or presets {list(VALID_PRESETS)}"
+                )
+            )
+        _require_selected(resolved.explicit, chosen)
+        explicit_set = set(resolved.explicit)
+        requested = [
+            name
+            for name in resolved.ordered
+            if name in explicit_set or (name in _SEARCH_IMPLS and (chosen is None or name in chosen))
+        ]
+        if not requested and resolved.presets_used:
+            presets = list(resolved.presets_used)
+            if chosen is not None and any(name in _SEARCH_IMPLS for name in resolved.from_presets):
+                raise_tool_error(
+                    BadRequestError(f"preset(s) {presets} have no searchable sources enabled under MARKETPLACE_SOURCES")
+                )
+            raise_tool_error(
+                BadRequestError(f"preset(s) {presets} currently match no text-searchable comparison marketplaces")
+            )
+    else:
+        requested = [name for name in _SEARCH_IMPLS if name in SEARCHABLE] or list(_SEARCH_IMPLS)
+        if chosen is not None:
+            requested = [name for name in requested if name in chosen]
+    active = [name for name in requested if name in SOURCES]
+    missing = [name for name in requested if name not in SOURCES]
+    if not active:
+        raise_tool_error(
+            BadRequestError(
+                f"none of the requested marketplaces are installed (missing: {missing}). "
+                "Install the matching connector package, e.g. 'ozon-connector' for Ozon."
+            )
+        )
+    return active, missing
+
+
 SOURCES = _available_sources()
 
 # Marketplaces that support a text query. Detsky Mir is absent on purpose: its
@@ -220,88 +304,47 @@ SEARCHABLE = (
     "dns",
     "citilink",
     "aliexpress",
+    "regard",
+    "compday",
+    "bit28",
+    "mvideo",
+    "eldorado",
+    "priceru",
+    "youla",
+    "kns",
+    "nix",
+    "onlinetrade",
+    "vkusvill",
+    "globus",
+    "magnit",
+    "lenta",
+    "auchan",
+    "metro",
+    "pyaterochka",
+    "perekrestok",
+    "av",
+    "dixy",
+    "lavka",
+    "yandex_eda",
+    "uteka",
+    "zdravcity",
+    "eapteka",
+    "apteka",
+    "chitaigorod",
+    "petrovich",
+    "vseinstrumenti",
+    "goldapple",
+    "domlenta",
+    "baucenter",
+    "maxidom",
+    "lemanapro",
+    "plati",
+    "ggsel",
+    "wmcentre",
+    "funpay",
+    "playerok",
 )
 # END_BLOCK_SOURCE_SELECTION
-
-
-async def _search_wildberries(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``wb_search`` results.
-
-    Fields are read as typed attributes on ``WbCardItem`` rather than by string
-    key, so a rename upstream fails mypy here instead of silently turning a price
-    into ``None``. WB's search can answer with no ``items`` at all, hence the guard.
-    """
-    server = SOURCES["wildberries"]
-    response = await server.wb_search(query=query, page=1)
-
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        # A Wallet-only tile quotes the Wallet price; otherwise the tile price is
-        # the everyday one and the Wallet amount beside it is the conditional one.
-        everyday = item.price_rub if item.price_kind in ("", "regular") else None
-        wallet = item.wallet_price_rub if item.price_kind != "wallet" else item.price_rub
-        decision = decide_conditional_price("wildberries", str(item.nm_id or ""), everyday, wallet, "wallet")
-        batch.append(
-            MarketOffer(
-                source="wildberries",
-                product_id=str(item.nm_id or ""),
-                title=item.name,
-                brand=item.brand,
-                seller=item.supplier,
-                # A struck price is not an everyday fallback for Wallet-only tiles.
-                price_rub=decision.rank_price_rub,
-                price_native=item.price_rub,
-                price_kind=item.price_kind or None,
-                rating=item.review_rating,
-                rating_count=item.feedbacks,
-                # WB's legacy bool uses False for an unreported quantity;
-                # total_quantity tells an unknown from a sold-out.
-                in_stock=item.in_stock if item.total_quantity is not None else None,
-                url=_wb_product_url(item.nm_id),
-            )
-        )
-        if decision.note:
-            batch.warnings.append(decision.note)
-    return batch
-
-
-async def _search_yandex(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``yandex_search`` results.
-
-    ``price_rub`` is the everyday price and the only one that ranks; ``price_with_plus``
-    needs paying with Yandex Pay (earlier Plus), so it rides along in a separate field, never ranked.
-    """
-    server = SOURCES["yandex_market"]
-    response = await server.yandex_search(query=query, page=1, limit=limit)
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        decision = decide_conditional_price(
-            "yandex_market", item.product_id, item.price_rub, item.price_with_plus, "subscription"
-        )
-        batch.append(
-            MarketOffer(
-                source="yandex_market",
-                product_id=item.product_id,
-                variant_id=getattr(item, "sku_id", "") or "",
-                title=item.title,
-                brand=item.brand,
-                seller=item.seller,
-                price_rub=decision.rank_price_rub,
-                price_native=item.price_rub if item.price_rub is not None else item.price_with_plus,
-                price_kind="regular"
-                if item.price_rub is not None
-                else ("subscription" if item.price_with_plus is not None else None),
-                price_with_subscription_rub=item.price_with_plus,
-                rating=item.rating,
-                rating_count=item.rating_count,
-                in_stock=item.in_stock,
-                url=item.url,
-                image_url=getattr(item, "image", ""),
-            )
-        )
-        if decision.note:
-            batch.warnings.append(decision.note)
-    return batch
 
 
 # Seconds kept back from the source's ceiling for the card read of the cheapest
@@ -310,409 +353,114 @@ async def _search_yandex(query: str, limit: int) -> list[MarketOffer]:
 OZON_CARD_MARGIN_S = 3.0
 OZON_CARD_MIN_S = 5.0
 _IN_STOCK_ONLY: ContextVar[bool] = ContextVar("compare_in_stock_only", default=False)
+_EUR_RUB_RATE: ContextVar[float | None] = ContextVar("compare_eur_rub_rate", default=None)
+_CUSTOMS_AS_OF: ContextVar[datetime.date | None] = ContextVar("compare_customs_as_of", default=None)
 
 
-async def _read_ozon_card(server: Any, sku: str, seconds: float) -> tuple[float | None, float | None, bool | None, str]:
-    """The everyday price, card price and availability on one Ozon card, or why they were not read.
-
-    R-OZON-CUSTOMS-DUTY: a card whose price leaves out a customs payment gives no rankable everyday price;
-    the reason starts with "customs_duty:" and names the payment and the estimated total.
-    """
-    if seconds < OZON_CARD_MIN_S:
-        return None, None, None, f"the {SOURCE_TIMEOUT_S:.0f}s source timeout is nearly spent"
-    try:
-        card = await asyncio.wait_for(server.ozon_card(sku_or_path=sku), timeout=seconds)
-    except TimeoutError:
-        return None, None, None, f"no answer within {seconds:.0f}s"
-    except Exception as exc:
-        error = _source_error(exc)
-        return None, None, None, str(error.get("error_code") or error.get("status") or "error")
-    avail = getattr(card, "is_available", None)
-    card_in_stock = avail if isinstance(avail, bool) else None
-    everyday = _as_price(getattr(card, "price", None))
-    if everyday is None:
-        return None, None, card_in_stock, "the card shows no everyday price"
-    duty = _as_price(getattr(card, "customs_duty_rub", None))
-    if duty is not None or any(str(w).startswith("customs_duty:") for w in getattr(card.meta, "warnings", None) or []):
-        return None, None, card_in_stock, customs_duty_note(sku, everyday, duty)
-    return everyday, _as_price(getattr(card, "card_price", None)), card_in_stock, ""
+def _today_utc() -> datetime.date:
+    return datetime.datetime.now(datetime.UTC).date()
 
 
-async def _search_ozon(query: str, limit: int, *, in_stock_only: bool | None = None) -> list[MarketOffer]:
-    """Adapt ``ozon_search`` results.
-
-    This adapter was previously written blind — Ozon refuses datacenter IPs — and
-    it guessed wrong: it read fields ``OzonSearchItemOut`` does not declare, and
-    every one silently resolved to ``None``. Reading typed attributes makes that a type failure.
-
-    R-COMPARE-CONDITIONAL-PRICE.ozon-card: an Ozon search tile quotes the Ozon
-    Card price whatever its style (a CARD_PRICE badge, and a plain tile measured
-    at the card's card_price in audit cycle 1, 2026-11-17), so every tile is
-    conditional-only. The card of the cheapest tile worth it is read for its
-    everyday price, within what is left of the source's timeout, and that offer
-    ranks by it; when the read fails, every tile stays unranked and says why.
-    """
-    started = time.monotonic()
-    server = SOURCES["ozon"]
-    response = await server.ozon_search(query=query)
-    batch = OfferBatch([], response)
-    tiles = [
-        (item, str(item.sku or ""), _as_price(item.price)) for item in (getattr(response, "items", None) or [])[:limit]
-    ]
-    sku = pick_card_candidate(
-        query,
-        ((tile_sku, item.title or "", price, _stock_from_label(item.stock)) for item, tile_sku, price in tiles),
-        in_stock_only=_IN_STOCK_ONLY.get() if in_stock_only is None else in_stock_only,
-    )
-    everyday, card_price, card_in_stock, problem = None, None, None, ""
-    if sku is not None:
-        seconds = SOURCE_TIMEOUT_S - (time.monotonic() - started) - OZON_CARD_MARGIN_S
-        everyday, card_price, card_in_stock, problem = await _read_ozon_card(server, sku, seconds)
-    card_applied = False
-    for item, tile_sku, price in tiles:
-        # One card ranks one tile, even when Ozon lists the same sku twice.
-        verified_tile = tile_sku == sku and not card_applied
-        if verified_tile:
-            card_applied = True
-        ranked = everyday is not None and verified_tile
-        if ranked:
-            decision = decide_conditional_price(
-                "ozon", tile_sku, everyday, price if card_price is None else card_price, "card"
-            )
-        else:
-            decision = decide_conditional_price("ozon", tile_sku, None, price, "card")
-        tile_stock = _stock_from_label(item.stock)
-        batch.append(
-            MarketOffer(
-                source="ozon",
-                product_id=tile_sku,
-                title=item.title or "",
-                # Search rows carry neither brand nor seller; left empty, not invented.
-                brand="",
-                seller="",
-                price_rub=decision.rank_price_rub,
-                price_native=everyday if ranked else price,
-                price_kind=None if ranked or price is None else "card",
-                rating=R.coerce_rating(item.rating),
-                rating_count=_as_count(item.rating_count),
-                in_stock=card_in_stock if (verified_tile and card_in_stock is not None) else tile_stock,
-                url=item.url or "",
-                image_url=getattr(item, "image_url", ""),
-            )
-        )
-        if decision.note:
-            batch.warnings.append(decision.note)
-    if problem:
-        batch.warnings.append(
-            problem
-            if problem.startswith("customs_duty:")
-            else f"ozon_card_unread: ozon/{sku}: {problem}; Ozon tiles quote the Ozon Card price, so none is ranked"
-        )
-    return batch
-
-
-async def _search_avito(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``avito_search`` results.
-
-    Avito is classifieds: no brand, no star rating on listings — seller
-    reputation lives behind avito_seller, not on a search row. price_rub is
-    already a float (None for priceless ads) from the connector itself.
-    """
-    server = SOURCES["avito"]
-    response = await server.avito_search(query=query, page=1)
-
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        offers.append(
-            MarketOffer(
-                source="avito",
-                product_id=str(item.item_id or ""),
-                title=item.title or "",
-                brand="",
-                seller=item.seller_name or "",
-                price_rub=item.price_rub,
-                rating=None,
-                rating_count=None,
-                in_stock=None,
-                url=item.url or "",
-            )
-        )
-    return OfferBatch(offers, response, region=getattr(response, "location_id", "") or "")
-
-
-async def _search_taobao(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``taobao_search`` results, keeping the price in yuan.
-
-    price_rub stays None so a yuan figure can never win a ruble ranking, and
-    the actual price travels in price_native with currency="cny". Converting
-    here would mean baking in an exchange rate that goes stale silently and
-    fabricates bargains; reporting the yuan price and letting the caller
-    convert is the honest option.
-    """
-    server = SOURCES["taobao"]
-    response = await server.taobao_search(query=query, page=1)
-
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        item_id = str(item.item_id or "")
-        url = item.url or ""
-        if item_id and _is_tmall_url(url):
-            _RECENT_TMALL_IDS[item_id] = None
-            _RECENT_TMALL_IDS.move_to_end(item_id)
-            while len(_RECENT_TMALL_IDS) > _MAX_TMALL_IDS:
-                _RECENT_TMALL_IDS.popitem(last=False)
-        elif item_id in _RECENT_TMALL_IDS and url:
-            _RECENT_TMALL_IDS.pop(item_id, None)
-        offers.append(
-            MarketOffer(
-                source="taobao",
-                product_id=item_id,
-                title=item.title or "",
-                brand="",
-                seller=item.shop_name or "",
-                price_rub=None,  # never rank yuan against rubles directly
-                currency="cny",
-                price_native=getattr(item, "price_cny", None),
-                rating=None,
-                rating_count=None,
-                in_stock=None,
-                url=url,
-            )
-        )
-    return OfferBatch(offers, response)
-
-
-async def _search_megamarket(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``megamarket_search`` results (CDP tier; rating present)."""
-    server = SOURCES["megamarket"]
-    response = await server.megamarket_search(query=query)
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        offers.append(
-            MarketOffer(
-                source="megamarket",
-                product_id=str(item.item_id or ""),
-                title=item.title or "",
-                brand="",
-                seller="",
-                price_rub=item.price_rub,
-                rating=item.rating,
-                rating_count=item.rating_count,
-                # The search payload reports isAvailable per item, so pass it
-                # through rather than discarding a stock signal we already have.
-                in_stock=getattr(item, "is_available", None),
-                url=item.url or "",
-                image_url=getattr(item, "image_url", ""),
-            )
-        )
-    return OfferBatch(offers, response)
-
-
-async def _search_lamoda(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``lamoda_search`` results (CDP tier; Lamoda exposes no ratings)."""
-    server = SOURCES["lamoda"]
-    response = await server.lamoda_search(query=query)
-
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        offers.append(
-            MarketOffer(
-                source="lamoda",
-                product_id=str(item.sku or ""),
-                title=item.title or "",
-                brand=item.brand or "",
-                seller="",
-                price_rub=item.price_rub,
-                rating=None,
-                rating_count=None,
-                in_stock=None,
-                url=item.url or "",
-            )
-        )
-    return OfferBatch(offers, response)
-
-
-async def _search_dns(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``dns_search`` results (CDP tier; electronics, no ratings on tiles)."""
-    server = SOURCES["dns"]
-    response = await server.dns_search(query=query)
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        offers.append(
-            MarketOffer(
-                source="dns",
-                product_id=str(item.product_id or ""),
-                title=item.title or "",
-                brand="",
-                seller="",
-                price_rub=item.price_rub,
-                rating=None,
-                rating_count=None,
-                in_stock=None,
-                url=item.url or "",
-                image_url=getattr(item, "image_url", ""),
-            )
-        )
-    return OfferBatch(offers, response)
-
-
-async def _search_citilink(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``citilink_search`` results (CDP tier; electronics)."""
-    server = SOURCES["citilink"]
-    response = await server.citilink_search(query=query)
-
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        offers.append(
-            MarketOffer(
-                source="citilink",
-                product_id=str(item.product_id or ""),
-                title=item.title or "",
-                brand="",
-                seller="",
-                price_rub=item.price_rub,
-                rating=None,
-                rating_count=None,
-                in_stock=None,
-                url=item.url or "",
-            )
-        )
-    return OfferBatch(offers, response)
-
-
-async def _search_aliexpress(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``aliexpress_search`` results (CDP tier; prices in rubles).
-
-    The connector already untangles the tile's base/current price pair, so
-    price_rub carries the current price. The page runs in the operator's Chrome:
-    x5sec challenges surface as a ChallengeRequiredError from the connector,
-    which compare reports as source_unavailable rather than a data result.
-    """
-    server = SOURCES["aliexpress"]
-    response = await server.aliexpress_search(query=query)
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        offers.append(
-            MarketOffer(
-                source="aliexpress",
-                product_id=str(item.item_id or ""),
-                title=item.title or "",
-                brand="",
-                seller="",
-                price_rub=item.price_rub,
-                rating=item.rating,
-                rating_count=None,
-                in_stock=None,
-                url=item.url or "",
-                image_url=getattr(item, "image_url", ""),
-            )
-        )
-    return OfferBatch(offers, response)
-
-
-_SEARCH_IMPLS = {
-    "wildberries": _search_wildberries,
-    "yandex_market": _search_yandex,
-    "ozon": _search_ozon,
-    "avito": _search_avito,
-    "taobao": _search_taobao,
-    "megamarket": _search_megamarket,
-    "lamoda": _search_lamoda,
-    "dns": _search_dns,
-    "citilink": _search_citilink,
-    "aliexpress": _search_aliexpress,
-}
+_SEARCH_IMPLS = dict(_DEFAULT_SEARCH_IMPLS)
 
 
 # START_BLOCK_SOURCE_OUTCOME
 async def _run_source(name: str, query: str, limit: int) -> tuple[SourceOutcome, list[MarketOffer]]:
-    """Query one marketplace, converting any failure into a reported outcome.
+    """Query one marketplace via ``isolation.run_isolated_source``, never raising.
 
-    R-COMPARE-FOREIGN-DETAIL: foreign-source detail counts native prices and
-    names their currencies with '(not ranked)'; RUB detail and ranking stay unchanged.
-    Never raises: a comparison with three of four sources is useful, while an
-    exception would discard the three that worked.
+    The active host module is bound for the adapters (``adapters._host``) so
+    tests that monkeypatch this module or load it in isolation keep working.
     """
-    started = time.monotonic()
+    host_token = _ACTIVE_HOST.set(sys.modules[__name__])
     try:
-        offers = await asyncio.wait_for(_SEARCH_IMPLS[name](query, limit), timeout=SOURCE_TIMEOUT_S)
-        # R-COMPARE-PRICE-CONTEXT: when compare received the answer; the payload's own clock is not used.
-        observed_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
-    except TimeoutError:
-        return (
-            SourceOutcome(
-                source=name,
-                status="timeout",
-                detail=f"no response within {SOURCE_TIMEOUT_S:.0f}s",
-                error_code=ErrorCode.TIMEOUT.value,
-                retryable=True,
-                elapsed_ms=round((time.monotonic() - started) * 1000),
-            ),
-            [],
+        return await run_isolated_source(
+            name,
+            lambda: _SEARCH_IMPLS[name](query, limit),
+            timeout_s=SOURCE_TIMEOUT_S,
         )
-    except Exception as exc:
-        return (
-            SourceOutcome(
-                source=name,
-                **_source_error(exc),
-                elapsed_ms=round((time.monotonic() - started) * 1000),
-            ),
-            [],
-        )
-
-    priced = [offer for offer in offers if offer.price_rub is not None]
-    detail = f"{len(offers)} results, {len(priced)} priced"
-    if name in FOREIGN_CURRENCY_SOURCES:
-        native_priced = [offer for offer in offers if offer.price_native is not None]
-        currencies = "/".join(sorted({offer.currency.upper() for offer in native_priced}))
-        unit = f" in {currencies}" if native_priced else ""
-        detail = f"{len(offers)} results, {len(native_priced)} priced{unit} (not ranked)"
-    warnings = offers.warnings if isinstance(offers, OfferBatch) else []
-    native_healthy = offers.native_healthy if isinstance(offers, OfferBatch) else None
-    region = offers.region if isinstance(offers, OfferBatch) else ""
-    # A source that contributed NOTHING to a price comparison is only "ok" when
-    # its own answer says the data was fine. A native response that already
-    # reports a drift/validation warning turned a broken parser into an empty
-    # result, and calling that "ok" is what let `complete` claim a comparison
-    # over a source that had silently contributed nothing (audit 2026-11-01).
-    # An honest empty answer (no warnings, healthy) stays ok, as does an
-    # unhealthy answer that still returned usable offers: those offers are
-    # ranked, and the native warning rides along on the outcome.
-    if not offers and native_healthy is False:
-        warnings = [
-            *warnings,
-            "unhealthy_empty: the source answered with zero offers while its own diagnostics "
-            "reported a problem, so this is not an honest no-result",
-        ]
-        return (
-            SourceOutcome(
-                source=name,
-                status="unhealthy",
-                observed_at=observed_at,
-                region=region,
-                detail=f"{detail} — native validation did not pass",
-                warnings=warnings,
-                offers_returned=0,
-                elapsed_ms=round((time.monotonic() - started) * 1000),
-            ),
-            offers,
-        )
-    return (
-        SourceOutcome(
-            source=name,
-            status="ok",
-            observed_at=observed_at,
-            region=region,
-            detail=detail,
-            warnings=warnings,
-            offers_returned=len(offers),
-            elapsed_ms=round((time.monotonic() - started) * 1000),
-        ),
-        offers,
-    )
+    finally:
+        _ACTIVE_HOST.reset(host_token)
 
 
 # END_BLOCK_SOURCE_OUTCOME
+
+
+async def _compare_prices_core(
+    query: str,
+    *,
+    per_source_limit: int,
+    sources: list[str] | None,
+    in_stock_only: bool,
+    sort_by: Literal["price", "unit_price"],
+    eur_rub_rate: float | None,
+    fit_answer: bool = True,
+) -> CompareResponse:
+    """Shared comparison execution for ``compare_prices`` and ``compare_basket``."""
+    text = (query or "").strip()
+    if len(text) < 2:
+        raise_tool_error(BadRequestError("query must be at least 2 characters"))
+    query_analysis = analyze_query(text)
+    search_text = query_analysis.normalized or text
+    detected_code = detect_product_code(search_text)
+    if sort_by not in ("price", "unit_price"):
+        raise_tool_error(BadRequestError("sort_by must be 'price' or 'unit_price'"))
+    fx = await resolve_eur_rub_rate_with_cbr(eur_rub_rate, env_raw=os.environ.get("COMPARE_EUR_RUB_RATE"))
+    if fx.error:
+        raise_tool_error(BadRequestError(fx.error))
+    rate, rate_warning = fx.rate, fx.warning
+    as_of = _CUSTOMS_AS_OF.get() or _today_utc()
+    chosen = selected()
+    active, missing = _resolve_compare_sources(sources, chosen)
+    log_event(
+        "compare_prices.start", query=search_text, sources=active, limit=per_source_limit, in_stock_only=in_stock_only
+    )
+    stock_token, rate_token = _IN_STOCK_ONLY.set(in_stock_only), _EUR_RUB_RATE.set(rate)
+    try:
+        results = await gather_sources(
+            active,
+            lambda name: _run_source(name, search_text, per_source_limit),
+            overall_timeout_s=OVERALL_TIMEOUT_S,
+        )
+    finally:
+        _IN_STOCK_ONLY.reset(stock_token)
+        _EUR_RUB_RATE.reset(rate_token)
+    options = ResponseOptions(
+        active=active,
+        missing=missing,
+        in_stock_only=in_stock_only,
+        server_version=SERVER_VERSION,
+        eur_rub_rate=rate,
+        as_of=as_of,
+        eur_rub_rate_warning=rate_warning,
+        sort_by=sort_by,
+        fit_answer=fit_answer,
+    )
+    response = build_response(search_text, results, options)
+    response = enrich_compare_response(
+        response, query_analysis, detected_code, in_stock_only=in_stock_only, fit_answer=fit_answer
+    )
+    observed_by_source = {so.source: so.observed_at for so in response.source_outcomes}
+    try_record_observations(
+        [
+            PriceObservation(
+                source=o.source,
+                product_id=o.product_id,
+                variant_id=o.variant_id,
+                title=o.title,
+                currency=o.currency,
+                price_rub=o.price_rub,
+                price_kind=o.price_kind or "regular",
+                in_stock=o.in_stock,
+                observed_at=observed_by_source.get(o.source, ""),
+            )
+            for o in response.offers
+            if o.currency == "rub"
+            and o.price_rub is not None
+            and o.price_kind in (None, "", "regular")
+            and o.in_stock is not False
+        ]
+    )
+    return response
 
 
 @mcp.tool(
@@ -741,13 +489,32 @@ async def compare_prices(
         list[str] | None,
         Field(
             default=None,
-            description=f"Restrict to specific marketplaces ({COMPARE_SOURCE_NAMES}). Omit to query all.",
+            description=(
+                f"Restrict to specific marketplaces ({COMPARE_SOURCE_NAMES}) or @category presets "
+                "(e.g. '@hardware', '@electronics'). Omit to query all."
+            ),
         ),
     ] = None,
     in_stock_only: Annotated[
         bool,
         Field(default=False, description="Rank only offers whose marketplace explicitly reports them in stock."),
     ] = False,
+    sort_by: Annotated[
+        Literal["price", "unit_price"],
+        Field(
+            default="price",
+            description="Ranking basis: 'price' (everyday RUB total, default) or 'unit_price' (RUB per kg/l/pcs).",
+        ),
+    ] = "price",
+    eur_rub_rate: Annotated[
+        float | None,
+        Field(
+            default=None,
+            gt=0,
+            allow_inf_nan=False,
+            description="EUR/RUB rate for pre-2027 cross-border duty; falls back to COMPARE_EUR_RUB_RATE.",
+        ),
+    ] = None,
     ctx: Context | None = None,
 ) -> CompareResponse:
     """Price one product across every configured Russian marketplace at once.
@@ -774,58 +541,282 @@ async def compare_prices(
 
     Full field list and error codes: `guide://compare/compare_prices`.
     """
-    text = (query or "").strip()
-    if len(text) < 2:
-        raise_tool_error(BadRequestError("query must be at least 2 characters"))
+    return await _compare_prices_core(
+        query,
+        per_source_limit=per_source_limit,
+        sources=sources,
+        in_stock_only=in_stock_only,
+        sort_by=sort_by,
+        eur_rub_rate=eur_rub_rate,
+        fit_answer=True,
+    )
 
+
+@mcp.tool(
+    name="compare_basket",
+    annotations=ToolAnnotations(
+        title="Compare a Multi-Item Shopping Basket",
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=True,
+    ),
+)
+async def compare_basket(
+    items: Annotated[
+        list[str],
+        Field(
+            min_length=2,
+            max_length=15,
+            description="2..15 distinct product queries (2..200 chars each).",
+        ),
+    ],
+    sources: Annotated[
+        list[str] | None,
+        Field(
+            default=None,
+            description="Marketplaces or @category presets (e.g. '@hardware', '@electronics'). Omit for all.",
+        ),
+    ] = None,
+    per_source_limit: Annotated[
+        int, Field(default=10, ge=1, le=20, description="Offers fetched per marketplace for each item.")
+    ] = 10,
+    in_stock_only: Annotated[
+        bool,
+        Field(default=False, description="Count only offers explicitly reported in stock."),
+    ] = False,
+    sort_by: Annotated[
+        Literal["price", "unit_price"],
+        Field(default="price", description="Per-item ranking: 'price' (default) or 'unit_price'."),
+    ] = "price",
+    eur_rub_rate: Annotated[
+        float | None,
+        Field(
+            default=None,
+            gt=0,
+            allow_inf_nan=False,
+            description="EUR/RUB rate for pre-2027 cross-border duty; falls back to COMPARE_EUR_RUB_RATE.",
+        ),
+    ] = None,
+    ctx: Context | None = None,
+) -> BasketResponse:
+    """Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket.
+
+    Runs each item through `compare_prices` with bounded concurrency, computes
+    comparable per-store totals (full-coverage stores ranked first; missing items
+    stay absent and never become 0), and reports `split_basket_total_rub` plus
+    `split_savings_rub` vs the cheapest full-coverage store (or `null` when none
+    covers all items).
+
+    Full field list and error codes: `guide://compare/compare_basket`.
+    """
+    try:
+        normalized_items = validate_basket_items(items)
+    except ValueError as exc:
+        raise_tool_error(BadRequestError(str(exc)))
+    if sort_by not in ("price", "unit_price"):
+        raise_tool_error(BadRequestError("sort_by must be 'price' or 'unit_price'"))
+    _rate, rate_error, _rate_warning = resolve_eur_rub_rate(eur_rub_rate, os.environ.get("COMPARE_EUR_RUB_RATE"))
+    if rate_error:
+        raise_tool_error(BadRequestError(rate_error))
     chosen = selected()
-    if sources:
-        # An explicit list is validated strictly: naming a marketplace that does
-        # not exist is a caller mistake worth surfacing, not silently dropping.
-        # Declared aliases and mount names (wb, ym, yandex) resolve to the
-        # canonical name first: marketplace_sources lists mount names (#197).
-        requested = list(dict.fromkeys(canonical(name) for name in sources if name and name.strip()))
-        unknown = [name for name in requested if name not in _SEARCH_IMPLS]
-        if unknown:
-            raise_tool_error(BadRequestError(f"unknown source(s) {unknown}: valid options are {sorted(_SEARCH_IMPLS)}"))
-        _require_selected(requested, chosen)
-    else:
-        # Default: every searchable marketplace that is actually wired up. Reading
-        # from _SEARCH_IMPLS rather than the static tuple keeps this honest when
-        # implementations are added or, in tests, replaced.
-        requested = [name for name in _SEARCH_IMPLS if name in SEARCHABLE] or list(_SEARCH_IMPLS)
-        if chosen is not None:
-            requested = [name for name in requested if name in chosen]
+    active, missing = _resolve_compare_sources(sources, chosen)
+    queried = [*active, *missing]
+    log_event(
+        "compare_basket.start",
+        items=len(normalized_items),
+        sources=active,
+        limit=per_source_limit,
+        in_stock_only=in_stock_only,
+        sort_by=sort_by,
+    )
 
-    active = [name for name in requested if name in SOURCES]
-    missing = [name for name in requested if name not in SOURCES]
-
-    if not active:
-        raise_tool_error(
-            BadRequestError(
-                f"none of the requested marketplaces are installed (missing: {missing}). "
-                "Install the matching connector package, e.g. 'ozon-connector' for Ozon."
-            )
+    async def _price_item(item_query: str) -> CompareResponse:
+        # fit_answer=False keeps every valid store's offers intact before basket aggregation;
+        # compare_basket enforces ANSWER_CHAR_LIMIT on its own response via fit_basket_response.
+        return await _compare_prices_core(
+            item_query,
+            per_source_limit=per_source_limit,
+            sources=queried,
+            in_stock_only=in_stock_only,
+            sort_by=sort_by,
+            eur_rub_rate=eur_rub_rate,
+            fit_answer=False,
         )
 
-    log_event("compare_prices.start", query=text, sources=active, limit=per_source_limit, in_stock_only=in_stock_only)
-
-    stock_token = _IN_STOCK_ONLY.set(in_stock_only)
-    try:
-        results = await asyncio.gather(*(_run_source(name, text, per_source_limit) for name in active))
-    finally:
-        _IN_STOCK_ONLY.reset(stock_token)
-
-    return build_response(
-        text,
-        results,
-        ResponseOptions(
-            active=active,
-            missing=missing,
-            in_stock_only=in_stock_only,
-            server_version=SERVER_VERSION,
-        ),
+    return await run_compare_basket(
+        normalized_items,
+        _price_item,
+        sources_queried=queried,
+        in_stock_only=in_stock_only,
+        sort_by=sort_by,
+        server_version=SERVER_VERSION,
     )
+
+
+@mcp.tool(
+    name="compare_from_url",
+    annotations=ToolAnnotations(
+        title="Compare Product From URL",
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=True,
+    ),
+)
+async def compare_from_url(
+    url: Annotated[
+        str, Field(min_length=10, max_length=2048, description="Direct product URL from a supported marketplace.")
+    ],
+    sources: Annotated[
+        list[str] | None,
+        Field(default=None, description="Target marketplaces or @category presets (e.g. '@hardware'). Omit for all."),
+    ] = None,
+    per_source_limit: Annotated[int, Field(default=10, ge=1, le=20, description="Max offers per store.")] = 10,
+    in_stock_only: Annotated[bool, Field(default=False, description="Rank only explicitly in-stock offers.")] = False,
+    eur_rub_rate: Annotated[
+        float | None,
+        Field(default=None, gt=0, allow_inf_nan=False, description="Optional EUR/RUB rate for pre-2027 customs duty."),
+    ] = None,
+) -> UrlCompareResponse:
+    """Inspect a marketplace product URL and find cheaper comparable offers across other stores.
+
+    Full field list and error codes: `guide://compare/compare_from_url`.
+    """
+    try:
+        return await _compare_from_url_impl(
+            url,
+            sources=sources,
+            per_source_limit=per_source_limit,
+            in_stock_only=in_stock_only,
+            eur_rub_rate=eur_rub_rate,
+        )
+    except ConnectorError as exc:
+        raise_tool_error(exc)
+
+
+@mcp.tool(
+    name="compare_price_history",
+    annotations=ToolAnnotations(
+        title="Query Local Price History",
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
+    ),
+)
+def compare_price_history(
+    source: Annotated[
+        str, Field(min_length=1, max_length=60, description="Marketplace source name (e.g. ozon, wildberries).")
+    ],
+    product_id: Annotated[str, Field(min_length=1, max_length=200, description="Marketplace-native product id.")],
+    variant_id: Annotated[str, Field(default="", max_length=120, description="Optional sellable variant id.")] = "",
+    current_price_rub: Annotated[
+        float | None,
+        Field(default=None, gt=0, allow_inf_nan=False, description="Current RUB price to evaluate against history."),
+    ] = None,
+    claimed_old_price_rub: Annotated[
+        float | None,
+        Field(default=None, gt=0, allow_inf_nan=False, description="Seller claimed old RUB price for discount checks."),
+    ] = None,
+) -> PriceHistoryResponse:
+    """Read opt-in local SQLite price history and flag factual fake-discount anomalies.
+
+    Full field list and error codes: `guide://compare/compare_price_history`.
+    """
+    try:
+        return _compare_price_history_impl(
+            source,
+            product_id,
+            variant_id=variant_id,
+            current_price_rub=current_price_rub,
+            claimed_old_price_rub=claimed_old_price_rub,
+        )
+    except ConnectorError as exc:
+        raise_tool_error(exc)
+
+
+@mcp.tool(
+    name="compare_review_signals",
+    annotations=ToolAnnotations(
+        title="Analyze Review Signals",
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
+    ),
+)
+def compare_review_signals(
+    reviews: Annotated[
+        list[dict[str, Any]],
+        Field(max_length=1000, description="Review records (rating/score, text/comment/pros/cons, date)."),
+    ],
+) -> ReviewSignalsReport:
+    """Compute pure statistical review anomalies (date bursts, duplicates, short 5-star share, skew, defect counts).
+
+    Full field list and error codes: `guide://compare/compare_review_signals`.
+    """
+    return analyze_review_signals(reviews)
+
+
+@mcp.tool(
+    name="compare_watchlist",
+    annotations=ToolAnnotations(
+        title="Manage Local Price Watchlist",
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=False,
+        open_world_hint=False,
+    ),
+)
+def compare_watchlist(
+    action: Annotated[
+        Literal["list", "add", "remove", "evaluate"],
+        Field(default="list", description="Action: list/add/remove/evaluate."),
+    ] = "list",
+    query: Annotated[str | None, Field(default=None, max_length=200, description="Product query.")] = None,
+    target_price_rub: Annotated[
+        float | None, Field(default=None, gt=0, allow_inf_nan=False, description="Target RUB price.")
+    ] = None,
+    sources: Annotated[list[str] | None, Field(default=None, description="Optional source list.")] = None,
+    sort_by: Annotated[Literal["price", "unit_price"], Field(default="price", description="Sort basis.")] = "price",
+    product_link: Annotated[
+        str | None, Field(default=None, max_length=1000, description="Public HTTPS ref link.")
+    ] = None,
+    note: Annotated[str, Field(default="", max_length=300, description="Optional note.")] = "",
+    watch_id: Annotated[int | None, Field(default=None, ge=1, description="Watch id.")] = None,
+    current_best_rub: Annotated[
+        float | None, Field(default=None, gt=0, allow_inf_nan=False, description="Current best RUB.")
+    ] = None,
+    current_source: Annotated[str, Field(default="", max_length=60, description="Current source.")] = "",
+    current_title: Annotated[str, Field(default="", max_length=300, description="Current title.")] = "",
+    current_link: Annotated[str, Field(default="", max_length=1000, description="Current HTTPS link.")] = "",
+    historical_min_rub: Annotated[
+        float | None, Field(default=None, gt=0, allow_inf_nan=False, description="Historical min RUB.")
+    ] = None,
+) -> WatchlistResponse:
+    """Manage opt-in local SQLite price-drop watches (list/add/remove/evaluate; zero writes when unset).
+
+    Full field list and error codes: `guide://compare/compare_watchlist`.
+    """
+    try:
+        return run_watchlist_action(
+            action,
+            query=query,
+            target_price_rub=target_price_rub,
+            sources=sources,
+            sort_by=sort_by,
+            product_link=product_link,
+            note=note,
+            watch_id=watch_id,
+            current_best_rub=current_best_rub,
+            current_source=current_source,
+            current_title=current_title,
+            current_link=current_link,
+            historical_min_rub=historical_min_rub,
+        )
+    except ConnectorError as exc:
+        raise_tool_error(exc)
 
 
 async def _call_card_tool(name: str, product_id_or_url: str, *, include_reviews: bool = False) -> tuple[Any, str]:
@@ -859,16 +850,7 @@ async def _call_card_tool(name: str, product_id_or_url: str, *, include_reviews:
         requested_numeric_id = str(_numeric_card_id(name, product_id_or_url))
         result = await tool(product_id=int(requested_numeric_id))
     else:
-        argument = {
-            "ozon": "sku_or_path",
-            "avito": "item_id_or_url",
-            "taobao": "item_id_or_url",
-            "megamarket": "item_id_or_url",
-            "lamoda": "sku_or_url",
-            "dns": "product_url",
-            "citilink": "product_url",
-            "aliexpress": "item_id_or_url",
-        }[name]
+        argument = CARD_ARG_NAMES[name]
         result = await tool(**{argument: product_id_or_url})
     # by_alias=False keeps the nested card's metadata under "meta", as it has
     # always been here, now that card models serialize "_meta" by alias.
@@ -1048,26 +1030,12 @@ async def compare_sources(ctx: Context | None = None) -> dict[str, Any]:
         "searchable": searchable,
         "not_installed": sorted(set(_SEARCH_IMPLS) - set(installed) - deselected),
         "deselected": sorted(deselected),
-        "notes": {
-            "detsky_mir": (
-                "installed for direct card/category lookups but excluded from text comparison — "
-                "its API has no working text search"
-            )
-            if "detsky_mir" in installed
-            else ("deselected by MARKETPLACE_SOURCES" if "detsky_mir" in deselected else "not installed"),
-            "ozon": ("requires curl_cffi and, when Cloudflare challenges, a logged-in Chrome on the CDP port"),
-            "yandex_market": "reports both an everyday price and a conditional Yandex Pay (earlier Plus) price",
-            "taobao": "reports yuan prices and is never ranked against rubles",
-            "megamarket": "reachable only through the operator's Chrome (ServicePipe)",
-            "lamoda": "search through the operator's Chrome; cards via anonymous GraphQL",
-            "dns": "reachable only through the operator's Chrome (Qrator)",
-            "citilink": "reachable only through the operator's Chrome (Qrator)",
-            "aliexpress": (
-                "reachable only through the operator's Chrome (x5sec); a challenged session "
-                "surfaces as a transport error, and coupon prices are reported as warnings, "
-                "never ranked as plain rubles"
-            ),
+        "categories": {name: list(BY_NAME[name].categories) for name in COMPARE_SOURCES},
+        "presets": {
+            f"@{category}": [name for name in members if name in searchable]
+            for category, members in CATEGORY_PRESETS.items()
         },
+        "notes": build_source_notes(installed, deselected),
         "source_timeout_s": SOURCE_TIMEOUT_S,
         "server_version": SERVER_VERSION,
         "server_started_at": SERVER_STARTED_AT,
@@ -1191,6 +1159,7 @@ apply_compact_output_schemas(mcp)
 # (guide://<source>/<tool>) and the error taxonomy as marketplace://errors, so
 # the agent pays for them when it reads them instead of on every request.
 register_reference_resources(mcp)
+register_prompts(mcp)
 
 
 if __name__ == "__main__":

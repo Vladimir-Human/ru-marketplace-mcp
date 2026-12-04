@@ -176,7 +176,7 @@ def test_server_json_advertises_pypi_and_oci_within_registry_meta_budget() -> No
 
     assert "<!-- mcp-name: io.github.Vladimir-Human/ru-marketplace-mcp -->" in readme
     meta_bytes = len(json.dumps(manifest["_meta"], ensure_ascii=False).encode("utf-8"))
-    assert meta_bytes < 4096
+    assert meta_bytes < 2048, f"server.json _meta is {meta_bytes} B (MCP Registry hard ceiling is 4096 B)"
     by_type = {pkg["registryType"]: pkg for pkg in manifest["packages"]}
     assert by_type["pypi"]["identifier"] == "ru-marketplace-mcp"
     assert by_type["pypi"]["runtimeHint"] == "uvx"
@@ -468,3 +468,53 @@ def test_server_json_pypi_key_order_and_strict_root_version(
     _write(mini_tree, "server.json", missing_pypi_version)
     assert check_versions.main([], root=mini_tree) == 1
     assert "server.json" in capsys.readouterr().err
+
+
+@pytest.mark.req("R-VERSION", "R-RELEASE-BUMP")
+@pytest.mark.parametrize(
+    ("pin_toml", "expected_after"),
+    [
+        (
+            '[project]\nname = "newstore-connector"\nversion = "1.2.3"\n'
+            'dependencies = ["mcp-core==1.2.3", "httpx>=0.27"]\n',
+            'dependencies = ["mcp-core==1.3.0", "httpx>=0.27"]',
+        ),
+        (
+            '[project]\nname = "newstore-connector"\nversion = "1.2.3"\n'
+            'dependencies = [\n    # "mcp-core==0.0.1",\n    "mcp-core==1.2.3"\n]\n',
+            '"mcp-core==1.3.0"\n]',
+        ),
+        (
+            '[project]\nname = "newstore-connector"\nversion = "1.2.3"\n'
+            "dependencies = [\n    'mcp-core[cdp]==1.2.3',\n]\n",
+            "'mcp-core[cdp]==1.3.0',",
+        ),
+    ],
+)
+def test_adding_a_new_workspace_package_with_varied_core_pin_shapes_is_bumped_and_checked(
+    mini_tree: Path, capsys: pytest.CaptureFixture[str], pin_toml: str, expected_after: str
+) -> None:
+    """New workspace packages must be discovered dynamically regardless of TOML pin formatting or comments."""
+    _write(mini_tree, "packages/newstore-connector/pyproject.toml", pin_toml)
+    _write(mini_tree, "packages/newstore-connector/src/newstore_connector/__init__.py", '__version__ = "1.2.3"\n')
+    _write(mini_tree, "packages/newstore-connector/src/newstore_connector/server.py", 'SERVER_VERSION = "1.2.3"\n')
+
+    assert check_versions.main([], root=mini_tree) == 0
+    capsys.readouterr()
+    assert bump_version.bump(mini_tree, NEW) == 0
+    out = capsys.readouterr().out
+
+    # Root + a + mcp-core + newstore-connector = 4 workspace manifests (never hardcoded 17).
+    assert "4 workspace versions" in out
+    assert "17 workspace versions" not in out
+    bumped_manifest = (mini_tree / "packages/newstore-connector/pyproject.toml").read_text(encoding="utf-8")
+    assert expected_after in bumped_manifest
+    if '# "mcp-core==0.0.1",' in pin_toml:
+        assert '# "mcp-core==0.0.1",' in bumped_manifest, "comments must not be rewritten"
+    assert '__version__ = "1.3.0"' in (
+        mini_tree / "packages/newstore-connector/src/newstore_connector/__init__.py"
+    ).read_text(encoding="utf-8")
+    assert 'SERVER_VERSION = "1.3.0"' in (
+        mini_tree / "packages/newstore-connector/src/newstore_connector/server.py"
+    ).read_text(encoding="utf-8")
+    assert check_versions.main([], root=mini_tree) == 0

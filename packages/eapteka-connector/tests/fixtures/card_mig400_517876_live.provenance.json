@@ -1,0 +1,10 @@
+{
+  "url": "https://www.eapteka.ru/goods/id517876/",
+  "captured_at": "2026-12-04",
+  "sha256": "67befa254e5963a66c00cdf943356a0a8cf700eeb8ba8c5bbd2b6b129f31c0b2",
+  "method": "real anonymous HTTP GET captured live 2026-12-04, trimmed to main sec-item-alt card header, info fields, offer-tools buy block, dispensing rule, and reviews header",
+  "ground_truth": {
+    "note": "id=517876, 'МИГ 400 таблетки покрыт.плен.об. 400 мг 10 шт', price_rub=81.0, old_price_rub=None, in_stock=True, brand='МИГ', manufacturer='Новартис Нева ООО, Россия', active_substance='Ибупрофен', prescription_required=False, rating=None (itemCount=0 -> never 0)."
+  },
+  "redaction_note": "2026-12-04: stripped clinical instruction sections, analog carousels, inline SVGs, scripts, and store telephone numbers"
+}

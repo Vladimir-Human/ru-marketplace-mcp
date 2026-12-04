@@ -1,0 +1,14 @@
+{
+  "url": "https://api.digiseller.com/api/cataloguer/front/products?ownerId=plati&productName=Cyberpunk+2077&currency=RUB&page=1&count=5&sortBy=popular&getProductsRecursive=true&includeAggregations=false&fuzzy=false&lang=ru-RU",
+  "captured_at": "2026-12-04",
+  "sha256": "b634db5f3fe8b2d32a1e4528bb2660c8a295d0112c0c5c7b76f292d7e3fc917f",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET to api.digiseller.com/api/cataloguer/front/products (ownerId=plati, currency=RUB, count=5); kept verbatim",
+  "ground_truth": {
+    "query": "Cyberpunk 2077",
+    "total_count": 668,
+    "items_count": 5,
+    "first_id": 4758641,
+    "first_price_rub": 799.0,
+    "first_currency": "RUB"
+  }
+}

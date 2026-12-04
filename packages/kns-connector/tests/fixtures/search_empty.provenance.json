@@ -1,0 +1,12 @@
+{
+  "url": "https://www.kns.ru/search.aspx?s_word=zzxxqq998877",
+  "captured_at": "2026-12-03",
+  "method": "Real HTTPS GET trimmed to alert-danger banner, data-totalrecords='0' pagination, and 2 real spec_offers carousel blocks",
+  "ground_truth": {
+    "total_records": 0,
+    "expected_items": 0,
+    "note": "KNS renders unrelated spec_offers (data-ga-list-id='spec_offers') inside #glist on zero-match queries; parser must return empty."
+  },
+  "redaction_note": "Removed header/footer/analytics scripts (including yaParams ipaddress)",
+  "sha256": "916366b8dadd29231f12e6bd78a7bf3b5e337d1f8d8c2108c48096e32d066f42"
+}

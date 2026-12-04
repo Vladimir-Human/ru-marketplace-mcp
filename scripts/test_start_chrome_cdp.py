@@ -219,3 +219,83 @@ def test_powershell_launcher_verifies_cdp_json_bounds_quoted_profiles_and_trims_
         finally:
             srv.shutdown()
             srv.server_close()
+
+
+@pytest.mark.req("R-CDP-PORT-FALLBACK.launchers")
+def test_launchers_support_automatic_fallback_and_port_file_persistence(tmp_path) -> None:
+    ps1 = _read(PS1)
+    assert ".cdp-port.json" in ps1
+    assert "CHROME_CDP_PORT_FALLBACK" in ps1
+    assert "CHROME_CDP_PORT_RANGE" in ps1
+    assert "PSBoundParameters.ContainsKey('Port')" in ps1
+    assert "ExclusiveAddressUse" in ps1
+
+    sh = _read(SH)
+    assert ".cdp-port.json" in sh
+    assert "CHROME_CDP_PORT_FALLBACK" in sh
+    assert "CHROME_CDP_PORT_RANGE" in sh
+    assert "PORT_EXPLICIT" in sh
+
+    shell = shutil.which("pwsh") or shutil.which("powershell")
+    if shell:
+        # Verify start_chrome_cdp.ps1 parses cleanly with zero syntax errors.
+        parse_cmd = (
+            "$errs = $null; "
+            f"[void][System.Management.Automation.Language.Parser]::ParseFile('{PS1}', [ref]$null, [ref]$errs); "
+            "if ($errs.Count -gt 0) { $errs | ForEach-Object { $_.Message }; exit 1 }"
+        )
+        subprocess.run([shell, "-NoProfile", "-Command", parse_cmd], capture_output=True, text=True, check=True)
+
+        # Exercise Test-LoopbackPortFree, Get-FreeFallbackPort, Write/Read-PersistedCdpPort on a real busy socket.
+        fn_blocks = []
+        for fn_name in (
+            "Test-LoopbackPortFree",
+            "Get-FallbackCandidatePorts",
+            "Get-FreeFallbackPort",
+            "Read-PersistedCdpPort",
+            "Write-PersistedCdpPort",
+        ):
+            match = re.search(rf"(function {re.escape(fn_name)} \{{.*?\n\}})", ps1, re.S)
+            assert match is not None, fn_name
+            fn_blocks.append(match.group(1))
+        helpers = "\n".join(fn_blocks)
+
+        class BusyHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                self.send_response(404)
+                self.end_headers()
+
+            def log_message(self, fmt: str, *args: object) -> None:
+                return
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), BusyHandler)
+        busy_port = srv.server_address[1]
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        try:
+            profile_dir = tmp_path / "ps-profile"
+            profile_dir.mkdir()
+            ps_script = (
+                f"{helpers}\n"
+                f"$env:CHROME_CDP_PORT_RANGE = '{busy_port}'\n"
+                f"$busyFree = Test-LoopbackPortFree -CheckPort {busy_port}\n"
+                f"$picked = Get-FreeFallbackPort -ExcludePort {busy_port}\n"
+                f"Write-PersistedCdpPort -ProfileDir '{profile_dir}' -ActivePort $picked\n"
+                f"$roundTrip = Read-PersistedCdpPort -ProfileDir '{profile_dir}'\n"
+                'Write-Output "$busyFree|$picked|$roundTrip"\n'
+            )
+            out = subprocess.run(
+                [shell, "-NoProfile", "-Command", ps_script], capture_output=True, text=True, check=True
+            )
+            busy_free, picked_str, round_trip_str = out.stdout.strip().splitlines()[-1].split("|")
+            assert busy_free == "False"
+            assert int(picked_str) != busy_port and 1 <= int(picked_str) <= 65535
+            assert int(round_trip_str) == int(picked_str)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    bash = shutil.which("bash")
+    if bash:
+        # Pass bytes via stdin so Windows WSL / Git Bash never trips on drive-letter path translation.
+        subprocess.run([bash, "-n"], input=SH.read_bytes(), capture_output=True, check=True)

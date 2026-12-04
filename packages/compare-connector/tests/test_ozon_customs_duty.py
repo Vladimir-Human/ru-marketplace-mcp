@@ -1,16 +1,18 @@
-"""compare_prices does not rank an Ozon offer whose price leaves out a customs payment (GitHub issue #329).
+"""compare_prices ranks Ozon Global offers by landed price (everyday + duty) and keeps unreadable duty unranked without a rate (GitHub issue #329; updated 2026-12-03).
 
 START_MODULE_CONTRACT
-PURPOSE: Prove R-OZON-CUSTOMS-DUTY.compare: the Ozon card read with a customs duty leaves that offer unranked, says
-         the duty and the estimated total, and lets a domestic offer that is cheaper than the total win.
+PURPOSE: Prove updated R-OZON-CUSTOMS-DUTY and R-COMPARE-LANDED-DUTY: an Ozon card with a numeric customs_duty_rub
+         populates customs_duty_rub/landed_price_rub/customs_regime='ozon_estimate' and ranks by landed price while
+         keeping checkout price in price_native; an unreadable customs payment without a rate pre-2027 stays unranked.
 SCOPE: compare_prices over fake ozon/wb sources (the same fakes as test_search_offer_integrity.py).
-DEPENDS: pytest; compare_connector.server; ozon_connector; wb_connector.
-LINKS: M-COMPARE; M-OZON; R-OZON-CUSTOMS-DUTY.
+DEPENDS: pytest; stdlib datetime; compare_connector.server; ozon_connector; wb_connector.
+LINKS: M-COMPARE; M-OZON; R-OZON-CUSTOMS-DUTY; R-COMPARE-LANDED-DUTY.
 END_MODULE_CONTRACT
 """
 
 from __future__ import annotations
 
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -54,12 +56,14 @@ def _sources(card: OzonCardResponse) -> dict:
 
 
 async def _compare(monkeypatch: pytest.MonkeyPatch, card: OzonCardResponse):
+    monkeypatch.delenv("COMPARE_EUR_RUB_RATE", raising=False)
+    monkeypatch.setattr(server, "_today_utc", lambda: date(2026, 12, 3))
     monkeypatch.setattr(server, "SOURCES", _sources(card))
     return await server.compare_prices(query=QUERY, sources=["ozon", "wildberries"], per_source_limit=5)
 
 
-@pytest.mark.req("R-OZON-CUSTOMS-DUTY")
-async def test_an_offer_with_a_customs_duty_is_not_ranked_and_says_the_total(monkeypatch) -> None:
+@pytest.mark.req("R-OZON-CUSTOMS-DUTY", "R-COMPARE-LANDED-DUTY")
+async def test_an_offer_with_a_customs_duty_ranks_by_landed_price_and_says_the_total(monkeypatch) -> None:
     card = OzonCardResponse(
         price=68070.0,
         card_price=64503.0,
@@ -70,15 +74,19 @@ async def test_an_offer_with_a_customs_duty_is_not_ranked_and_says_the_total(mon
 
     result = await _compare(monkeypatch, card)
 
-    ozon_rows = [offer for offer in result.offers if offer.source == "ozon"]
-    assert [offer.price_rub for offer in ozon_rows] == [None]
+    [ozon_row] = [offer for offer in result.offers if offer.source == "ozon"]
+    assert ozon_row.price_rub == 76237.0
+    assert ozon_row.price_native == 68070.0
+    assert ozon_row.customs_duty_rub == 8167.0
+    assert ozon_row.landed_price_rub == 76237.0
+    assert ozon_row.customs_regime == "ozon_estimate"
+    # Domestic WB (72 000 ₽) still beats landed Ozon Global (76 237 ₽).
     assert result.cheapest is not None and result.cheapest.source == "wildberries"
-    # Source warnings reach the agent as "source_warning:ozon: <warning>".
-    [note] = [warning for warning in result.warnings if "customs_duty:" in warning]
-    assert "ozon/1980467719" in note and "8 167" in note and "76 237" in note
+    [note] = [warning for warning in result.warnings if warning.startswith("info:customs_duty_included:")]
+    assert "ozon/1980467719" in note and "68 070" in note and "8 167" in note and "76 237" in note
 
 
-@pytest.mark.req("R-OZON-CUSTOMS-DUTY")
+@pytest.mark.req("R-OZON-CUSTOMS-DUTY", "R-COMPARE-LANDED-DUTY")
 async def test_a_duty_of_unknown_amount_also_leaves_the_offer_unranked(monkeypatch) -> None:
     card = OzonCardResponse(
         price=68070.0,
@@ -96,6 +104,12 @@ async def test_a_duty_of_unknown_amount_also_leaves_the_offer_unranked(monkeypat
 async def test_a_domestic_card_still_ranks_by_its_everyday_price(monkeypatch) -> None:
     result = await _compare(monkeypatch, OzonCardResponse(price=68070.0, card_price=64503.0, is_available=True))
 
-    assert [offer.price_rub for offer in result.offers if offer.source == "ozon"] == [68070.0]
+    [ozon_row] = [offer for offer in result.offers if offer.source == "ozon"]
+    assert (ozon_row.price_rub, ozon_row.customs_duty_rub, ozon_row.landed_price_rub, ozon_row.customs_regime) == (
+        68070.0,
+        None,
+        None,
+        None,
+    )
     assert result.cheapest is not None and result.cheapest.source == "ozon"
-    assert not any("customs_duty:" in warning for warning in result.warnings)
+    assert not any("customs_duty" in warning for warning in result.warnings)

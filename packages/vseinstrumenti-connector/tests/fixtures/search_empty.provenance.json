@@ -1,0 +1,11 @@
+{
+  "url": "https://www.vseinstrumenti.ru/search/?what=zzzzqzxv987654",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine; trimmed to verbatim [data-qa=search-description] empty-search notice plus verbatim cart-recently-viewed-products-content decoy tile (header/footer/scripts elided)",
+  "ground_truth": {
+    "count": 0,
+    "empty_notice": true,
+    "recently_viewed_decoy_excluded": true
+  },
+  "sha256": "f783e4c428d26599350e2a6140f8ad53a81651d20d183918542a6e270c0cab74"
+}

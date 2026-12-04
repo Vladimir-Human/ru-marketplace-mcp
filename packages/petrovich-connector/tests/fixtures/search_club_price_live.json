@@ -1,0 +1,4535 @@
+{
+  "state": {
+    "code": 20001,
+    "title": "ОК"
+  },
+  "data": {
+    "products": [
+      {
+        "product_guid": "f82493ee-885d-11e5-bed3-00259036a192",
+        "code": 149143,
+        "summary_description": null,
+        "images": [
+          "//cs.p-static.ru/image/40345577/original.jpg",
+          "//cs.p-static.ru/image/40345560/original.jpg"
+        ],
+        "panoramas": null,
+        "title": "Цемент ЦЕМРОС М500 Д0 ЦЕМ I 42,5 50 кг",
+        "section": {
+          "mobile_redirect": null,
+          "redirect_app_link": {
+            "type": "catalog_section",
+            "web_url": "https://moscow.petrovich.ru/catalog/12111/",
+            "path_params": {
+              "section_code": 12111
+            }
+          },
+          "section_guid": "e9e4a940-e397-11e6-95f7-00259036a192",
+          "code": 12111,
+          "title": "Цемент",
+          "cover_image": "//cs.p-static.ru/image/80424396/original.png",
+          "seo_link": null,
+          "product_qty": 0,
+          "image_top": null,
+          "view_types": [
+            "products"
+          ],
+          "is_rent": false,
+          "is_show_on_header_top": false,
+          "is_show_on_mobile_main_catalog": false,
+          "is_ecosystem_service": false,
+          "is_friends_club_prize": false
+        },
+        "cover_image": "//cs.p-static.ru/image/40345577/original.jpg",
+        "breadcrumbs": [
+          {
+            "mobile_redirect": null,
+            "redirect_app_link": {
+              "type": "catalog_section",
+              "web_url": "https://moscow.petrovich.ru/catalog/245635348/",
+              "path_params": {
+                "section_code": 245635348
+              }
+            },
+            "section_guid": "43b98880-2f29-11eb-80cb-00155dfe250f",
+            "code": 245635348,
+            "title": "Стройматериалы",
+            "cover_image": "//cs.p-static.ru/image/1221703/original.jpg",
+            "seo_link": null,
+            "product_qty": 0,
+            "image_top": "https://cs.p-static.ru/content/images/650/____________________________.png",
+            "view_types": [
+              "products"
+            ],
+            "is_rent": false,
+            "is_show_on_header_top": true,
+            "is_show_on_mobile_main_catalog": true,
+            "is_ecosystem_service": false,
+            "is_friends_club_prize": false
+          },
+          {
+            "mobile_redirect": null,
+            "redirect_app_link": {
+              "type": "catalog_section",
+              "web_url": "https://moscow.petrovich.ru/catalog/12110/",
+              "path_params": {
+                "section_code": 12110
+              }
+            },
+            "section_guid": "e9e4a939-e397-11e6-95f7-00259036a192",
+            "code": 12110,
+            "title": "Цемент и сыпучие материалы",
+            "cover_image": "//cs.p-static.ru/image/68770368/original.png",
+            "seo_link": null,
+            "product_qty": 0,
+            "image_top": null,
+            "view_types": [
+              "products"
+            ],
+            "is_rent": false,
+            "is_show_on_header_top": false,
+            "is_show_on_mobile_main_catalog": false,
+            "is_ecosystem_service": false,
+            "is_friends_club_prize": false
+          },
+          {
+            "mobile_redirect": null,
+            "redirect_app_link": {
+              "type": "catalog_section",
+              "web_url": "https://moscow.petrovich.ru/catalog/12111/",
+              "path_params": {
+                "section_code": 12111
+              }
+            },
+            "section_guid": "e9e4a940-e397-11e6-95f7-00259036a192",
+            "code": 12111,
+            "title": "Цемент",
+            "cover_image": "//cs.p-static.ru/image/80424396/original.png",
+            "seo_link": null,
+            "product_qty": 0,
+            "image_top": null,
+            "view_types": [
+              "products"
+            ],
+            "is_rent": false,
+            "is_show_on_header_top": false,
+            "is_show_on_mobile_main_catalog": false,
+            "is_ecosystem_service": false,
+            "is_friends_club_prize": false
+          }
+        ],
+        "checkout_type": "regular",
+        "type": "regular",
+        "planned_receipt_date_ts": null,
+        "has_alt_unit": false,
+        "is_service": false,
+        "is_wait_supply": false,
+        "is_active": true,
+        "is_calc": false,
+        "is_digital": false,
+        "is_can_buy": true,
+        "purchase_flow": "buy",
+        "is_city_defined": true,
+        "is_in_wizart": false,
+        "is_marked": false,
+        "is_limit_ten_meters": false,
+        "is_available_pickup_point": false,
+        "has_assoc_services": false,
+        "services": null,
+        "services_data": [],
+        "special_terms": null,
+        "unit_title": "шт",
+        "unit_title_alt": "т",
+        "unit_title_full": {
+          "tvorit": "штуками",
+          "vinit": "штуку",
+          "imenit": "штука"
+        },
+        "unit_time_title": null,
+        "unit_time_title_full": null,
+        "unit_ratio": 1,
+        "unit_ratio_alt": 0.05,
+        "weight": 50,
+        "properties": [
+          {
+            "key": "tip_tovara",
+            "slug": "tip_tovara",
+            "title": "Тип товара",
+            "value": [
+              {
+                "slug": "cement",
+                "title": "Цемент",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "brend",
+            "slug": "brend",
+            "title": "Бренд",
+            "value": [
+              {
+                "slug": "cemros",
+                "title": "ЦЕМРОС",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "primenenie",
+            "slug": "primenenie",
+            "title": "Применение",
+            "value": [
+              {
+                "slug": "dlya_styajki",
+                "title": "Для стяжки",
+                "link": null
+              },
+              {
+                "slug": "dlya_fundamenta",
+                "title": "Для фундамента",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "marka_prochnosti",
+            "slug": "marka_prochnosti",
+            "title": "Марка прочности",
+            "value": [
+              {
+                "slug": "m500",
+                "title": "М500",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "procent_dobavok",
+            "slug": "procent_dobavok",
+            "title": "Процент добавок",
+            "value": [
+              {
+                "slug": "d0",
+                "title": "Д0",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "cvet",
+            "slug": "cvet",
+            "title": "Цвет",
+            "value": [
+              {
+                "slug": "seryi",
+                "title": "Серый",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "klass_prochnosti",
+            "slug": "klass_prochnosti",
+            "title": "Класс прочности",
+            "value": [
+              {
+                "slug": "42.5",
+                "title": "42,5",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "temperatura_provedeniya_rabot|_s",
+            "slug": "temperatura_provedeniya_rabot",
+            "title": "Температура проведения работ",
+            "value": [
+              {
+                "slug": "ot_p15_do_p25",
+                "title": "От +15 до +25",
+                "link": null
+              }
+            ],
+            "unit": "°C",
+            "unit_data": {
+              "title": "°C",
+              "slug": "_s"
+            },
+            "unit_slug": "_s",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "kolichestvo_na_poddone",
+            "slug": "kolichestvo_na_poddone",
+            "title": "Количество на поддоне",
+            "value": [
+              {
+                "slug": "34_s_39_s_40_shtd",
+                "title": "34/39/40 шт.",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "deklaraciya_sootvetstviya",
+            "slug": "deklaraciya_sootvetstviya",
+            "title": "Декларация соответствия",
+            "value": [
+              {
+                "slug": "gost_31108m2020",
+                "title": "ГОСТ 31108-2020",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "stranamproizvoditel",
+            "slug": "stranamproizvoditel",
+            "title": "Страна-производитель",
+            "value": [
+              {
+                "slug": "rossiya",
+                "title": "Россия",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "chasto_ischut",
+            "slug": "chasto_ischut",
+            "title": "Часто ищут",
+            "value": [
+              {
+                "slug": "beton",
+                "title": "Бетон",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": false,
+            "is_description": false
+          },
+          {
+            "slug": "ves",
+            "title": "Вес",
+            "value": [
+              {
+                "slug": "50_kg",
+                "title": "50",
+                "link": null
+              }
+            ],
+            "unit": "кг",
+            "is_compare": true,
+            "is_description": true
+          }
+        ],
+        "height": 100,
+        "length": 600,
+        "width": 400,
+        "increment_step": 1,
+        "remains": {
+          "scheme": "default",
+          "isT1": false,
+          "is_t1": false,
+          "availability": "available",
+          "accessibility": "now",
+          "title": "Доступно сегодня",
+          "listing_title": "Доступно сегодня",
+          "page_title": "Доступно сегодня",
+          "description": null,
+          "icon": "available",
+          "is_needed_choose_rf_city": false,
+          "supply_ways": [
+            {
+              "supply_way_type": "in_stock",
+              "title": "Доступно со склада самовывоза",
+              "total": 4776,
+              "delivery_type": null,
+              "request_date": null,
+              "supply_date": null,
+              "is_show_remains_amount": true,
+              "subdivision_list": [
+                {
+                  "code": "msk_gorsh",
+                  "is_few": false,
+                  "remains_amount": 298,
+                  "supply_amount": 0,
+                  "total_amount": 298,
+                  "subdivision_title": "Горьковское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_newrg",
+                  "is_few": false,
+                  "remains_amount": 821,
+                  "supply_amount": 0,
+                  "total_amount": 821,
+                  "subdivision_title": "Новая Рига",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_mozh",
+                  "is_few": false,
+                  "remains_amount": 484,
+                  "supply_amount": 0,
+                  "total_amount": 484,
+                  "subdivision_title": "Можайское шоссе",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_dmtr",
+                  "is_few": false,
+                  "remains_amount": 862,
+                  "supply_amount": 0,
+                  "total_amount": 862,
+                  "subdivision_title": "Дмитровское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_nvraz",
+                  "is_few": false,
+                  "remains_amount": 935,
+                  "supply_amount": 0,
+                  "total_amount": 935,
+                  "subdivision_title": "Новорязанское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_smfp",
+                  "is_few": false,
+                  "remains_amount": 1376,
+                  "supply_amount": 0,
+                  "total_amount": 1376,
+                  "subdivision_title": "Симферопольское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                }
+              ]
+            }
+          ],
+          "supply_to_stock": {
+            "title": "Привезем в магазины",
+            "list": [
+              {
+                "delivery_type": "date",
+                "request_date": 1796393700,
+                "request_date_title": "при заказе до 04/12 до 17:15",
+                "supply_date": 1796459400,
+                "supply_date_title": "05/12 в 11:30",
+                "total": 3173,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_par",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 935,
+                    "total_amount": 935,
+                    "subdivision_title": "Петрович Рядом Щелковская",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_an",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1376,
+                    "total_amount": 1376,
+                    "subdivision_title": "Петрович Рядом Аннино",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_vern",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1376,
+                    "total_amount": 1376,
+                    "subdivision_title": "Петрович Рядом Вернадского",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_mir",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 862,
+                    "total_amount": 862,
+                    "subdivision_title": "Петрович Рядом проспект Мира",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_sok",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 862,
+                    "total_amount": 862,
+                    "subdivision_title": "Петрович Рядом Сокол",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_pshk",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 862,
+                    "total_amount": 862,
+                    "subdivision_title": "Петрович Рядом Пушкино",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              },
+              {
+                "delivery_type": "date",
+                "request_date": 1796415300,
+                "request_date_title": "при заказе до 04/12 до 23:15",
+                "supply_date": 1796470200,
+                "supply_date_title": "05/12 в 14:30",
+                "total": 821,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_novorisz",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 821,
+                    "total_amount": 821,
+                    "subdivision_title": "Петрович Рядом Красногорск",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              }
+            ]
+          },
+          "supply_to_own_pickup_point": {
+            "title": "Привезем в мини-магазины Петрович.Рядом",
+            "list": [
+              {
+                "delivery_type": "date",
+                "request_date": 1796393700,
+                "request_date_title": "при заказе до 04/12 до 17:15",
+                "supply_date": 1796459400,
+                "supply_date_title": "05/12 в 11:30",
+                "total": 3173,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_par",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 935,
+                    "total_amount": 935,
+                    "subdivision_title": "Петрович Рядом Щелковская",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_an",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1376,
+                    "total_amount": 1376,
+                    "subdivision_title": "Петрович Рядом Аннино",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_vern",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1376,
+                    "total_amount": 1376,
+                    "subdivision_title": "Петрович Рядом Вернадского",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_mir",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 862,
+                    "total_amount": 862,
+                    "subdivision_title": "Петрович Рядом проспект Мира",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_sok",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 862,
+                    "total_amount": 862,
+                    "subdivision_title": "Петрович Рядом Сокол",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_pshk",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 862,
+                    "total_amount": 862,
+                    "subdivision_title": "Петрович Рядом Пушкино",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              },
+              {
+                "delivery_type": "date",
+                "request_date": 1796415300,
+                "request_date_title": "при заказе до 04/12 до 23:15",
+                "supply_date": 1796470200,
+                "supply_date_title": "05/12 в 14:30",
+                "total": 821,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_novorisz",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 821,
+                    "total_amount": 821,
+                    "subdivision_title": "Петрович Рядом Красногорск",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              }
+            ]
+          },
+          "supply_to_pickup_point": null,
+          "delivery": {
+            "title": "Доставка",
+            "list": [
+              {
+                "type": "today",
+                "title": "Сегодня",
+                "description": "Сегодня, 4776 шт",
+                "total": 4776,
+                "request_date": null,
+                "request_date_title": null,
+                "supply_date": 1796331600
+              }
+            ],
+            "condition": {
+              "title": "Опоздаем — доставка бесплатно"
+            }
+          },
+          "is_have_one_subdivision": false,
+          "self_delivery": {
+            "in_stock": {
+              "title_structure": [
+                {
+                  "title_part": "Сегодня из 6 магазинов",
+                  "is_clickable": false
+                }
+              ],
+              "total": 4776,
+              "subdivision_list": [
+                {
+                  "code": "msk_gorsh",
+                  "is_few": false,
+                  "remains_amount": 298,
+                  "supply_amount": 0,
+                  "total_amount": 298,
+                  "subdivision_title": "Горьковское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_newrg",
+                  "is_few": false,
+                  "remains_amount": 821,
+                  "supply_amount": 0,
+                  "total_amount": 821,
+                  "subdivision_title": "Новая Рига",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_mozh",
+                  "is_few": false,
+                  "remains_amount": 484,
+                  "supply_amount": 0,
+                  "total_amount": 484,
+                  "subdivision_title": "Можайское шоссе",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_dmtr",
+                  "is_few": false,
+                  "remains_amount": 862,
+                  "supply_amount": 0,
+                  "total_amount": 862,
+                  "subdivision_title": "Дмитровское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_nvraz",
+                  "is_few": false,
+                  "remains_amount": 935,
+                  "supply_amount": 0,
+                  "total_amount": 935,
+                  "subdivision_title": "Новорязанское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_smfp",
+                  "is_few": false,
+                  "remains_amount": 1376,
+                  "supply_amount": 0,
+                  "total_amount": 1376,
+                  "subdivision_title": "Симферопольское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                }
+              ],
+              "condition": {
+                "title": "Бесплатно"
+              }
+            },
+            "supply_to_stock": [
+              {
+                "title_structure": [
+                  {
+                    "title_part": "Завтра из 7 магазинов",
+                    "is_clickable": false
+                  }
+                ],
+                "total": 3994,
+                "list": [
+                  {
+                    "title_structure": [
+                      {
+                        "title_part": "В 11:30 при заказе сегодня до 17:15",
+                        "is_clickable": false
+                      }
+                    ],
+                    "request_date": 1796393700,
+                    "supply_date": 1796459400,
+                    "subdivision_list": [
+                      {
+                        "code": "msk_pvz_par",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 935,
+                        "total_amount": 935,
+                        "subdivision_title": "Петрович Рядом Щелковская",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_pvz_an",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 1376,
+                        "total_amount": 1376,
+                        "subdivision_title": "Петрович Рядом Аннино",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_vern",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 1376,
+                        "total_amount": 1376,
+                        "subdivision_title": "Петрович Рядом Вернадского",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_mir",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 862,
+                        "total_amount": 862,
+                        "subdivision_title": "Петрович Рядом проспект Мира",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_pvz_sok",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 862,
+                        "total_amount": 862,
+                        "subdivision_title": "Петрович Рядом Сокол",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_pvz_pshk",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 862,
+                        "total_amount": 862,
+                        "subdivision_title": "Петрович Рядом Пушкино",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      }
+                    ]
+                  },
+                  {
+                    "title_structure": [
+                      {
+                        "title_part": "В 14:30 при заказе сегодня до 23:15",
+                        "is_clickable": false
+                      }
+                    ],
+                    "request_date": 1796415300,
+                    "supply_date": 1796470200,
+                    "subdivision_list": [
+                      {
+                        "code": "msk_pvz_novorisz",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 821,
+                        "total_amount": 821,
+                        "subdivision_title": "Петрович Рядом Красногорск",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      }
+                    ]
+                  }
+                ],
+                "condition": {
+                  "title": "Бесплатно"
+                }
+              }
+            ],
+            "supply_to_pickup_point": null,
+            "summary_subdivisions": [
+              {
+                "code": "msk_gorsh",
+                "remains_amount": 298,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 298 шт",
+                "map_title": "298 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_newrg",
+                "remains_amount": 821,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 821 шт",
+                "map_title": "821 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_mozh",
+                "remains_amount": 484,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 484 шт",
+                "map_title": "484 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_dmtr",
+                "remains_amount": 862,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 862 шт",
+                "map_title": "862 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_nvraz",
+                "remains_amount": 935,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 935 шт",
+                "map_title": "935 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_smfp",
+                "remains_amount": 1376,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 1376 шт",
+                "map_title": "1376 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_par",
+                "remains_amount": 0,
+                "supply_amount": 935,
+                "icon": "clock",
+                "list_title": "Привезем 935 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_an",
+                "remains_amount": 0,
+                "supply_amount": 1376,
+                "icon": "clock",
+                "list_title": "Привезем 1376 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_vern",
+                "remains_amount": 0,
+                "supply_amount": 1376,
+                "icon": "clock",
+                "list_title": "Привезем 1376 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_mir",
+                "remains_amount": 0,
+                "supply_amount": 862,
+                "icon": "clock",
+                "list_title": "Привезем 862 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_sok",
+                "remains_amount": 0,
+                "supply_amount": 862,
+                "icon": "clock",
+                "list_title": "Привезем 862 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_pshk",
+                "remains_amount": 0,
+                "supply_amount": 862,
+                "icon": "clock",
+                "list_title": "Привезем 862 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_novorisz",
+                "remains_amount": 0,
+                "supply_amount": 821,
+                "icon": "clock",
+                "list_title": "Привезем 821 шт завтра при заказе сегодня до 23:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796415300,
+                "supply_date": 1796470200,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              }
+            ],
+            "sales_floors": {
+              "total": 0,
+              "subdivision_list": null,
+              "condition": "можно посмотреть и купить.",
+              "title": "Количество указано ориентировочно. Наличие в зале может отличаться."
+            },
+            "samples": {
+              "subdivision_list": null,
+              "title": "Не для продажи, можно посмотреть в зале."
+            }
+          },
+          "condition": null
+        },
+        "links": {
+          "calculation": "https://shopexpert.petrovich.ru/"
+        },
+        "rating": 4.4,
+        "review_count": 175,
+        "is_show_alt_unit_first": false,
+        "rent": {
+          "is_rent": false,
+          "rent_compliance_product_code": null,
+          "rent_days_limit": 999,
+          "rent_kits": []
+        },
+        "kit": {
+          "components": []
+        },
+        "has_analogues": true,
+        "badges": [],
+        "is_booster": false,
+        "is_age_restricted": false,
+        "price": {
+          "gold": 639,
+          "retail": 639,
+          "points": null,
+          "individual": null,
+          "previous_price_retail": null,
+          "previous_price_rent": null,
+          "price_rent": null,
+          "price_rent_deposit": null,
+          "price_rent_unreturn": null
+        },
+        "price_alt": {
+          "gold": null,
+          "retail": null,
+          "individual": null,
+          "previous_price_retail": null,
+          "price_rent": null,
+          "price_rent_deposit": null,
+          "price_rent_unreturn": null
+        },
+        "bonus": 0,
+        "attributes": null,
+        "is_not_in_stock": false,
+        "is_infinite_shelf": false,
+        "is_solitary_shipping": false,
+        "is_in_showroom": false,
+        "is_gift_certificate": false,
+        "gift": null,
+        "promos": null,
+        "supply_days": 4
+      },
+      {
+        "product_guid": "ce291f2c-ed9f-11e4-afe5-00259036a192",
+        "code": 144444,
+        "summary_description": null,
+        "images": [
+          "//cs.p-static.ru/image/61669228/original.jpg",
+          "//cs.p-static.ru/image/61669186/original.jpg"
+        ],
+        "panoramas": null,
+        "title": "Цемент ЦЕМРОС М500 Д20 ЦЕМ II А-Ш/Бш 42,5 Н 50 кг",
+        "section": {
+          "mobile_redirect": null,
+          "redirect_app_link": {
+            "type": "catalog_section",
+            "web_url": "https://moscow.petrovich.ru/catalog/12111/",
+            "path_params": {
+              "section_code": 12111
+            }
+          },
+          "section_guid": "e9e4a940-e397-11e6-95f7-00259036a192",
+          "code": 12111,
+          "title": "Цемент",
+          "cover_image": "//cs.p-static.ru/image/80424396/original.png",
+          "seo_link": null,
+          "product_qty": 0,
+          "image_top": null,
+          "view_types": [
+            "products"
+          ],
+          "is_rent": false,
+          "is_show_on_header_top": false,
+          "is_show_on_mobile_main_catalog": false,
+          "is_ecosystem_service": false,
+          "is_friends_club_prize": false
+        },
+        "cover_image": "//cs.p-static.ru/image/61669228/original.jpg",
+        "breadcrumbs": [
+          {
+            "mobile_redirect": null,
+            "redirect_app_link": {
+              "type": "catalog_section",
+              "web_url": "https://moscow.petrovich.ru/catalog/245635348/",
+              "path_params": {
+                "section_code": 245635348
+              }
+            },
+            "section_guid": "43b98880-2f29-11eb-80cb-00155dfe250f",
+            "code": 245635348,
+            "title": "Стройматериалы",
+            "cover_image": "//cs.p-static.ru/image/1221703/original.jpg",
+            "seo_link": null,
+            "product_qty": 0,
+            "image_top": "https://cs.p-static.ru/content/images/650/____________________________.png",
+            "view_types": [
+              "products"
+            ],
+            "is_rent": false,
+            "is_show_on_header_top": true,
+            "is_show_on_mobile_main_catalog": true,
+            "is_ecosystem_service": false,
+            "is_friends_club_prize": false
+          },
+          {
+            "mobile_redirect": null,
+            "redirect_app_link": {
+              "type": "catalog_section",
+              "web_url": "https://moscow.petrovich.ru/catalog/12110/",
+              "path_params": {
+                "section_code": 12110
+              }
+            },
+            "section_guid": "e9e4a939-e397-11e6-95f7-00259036a192",
+            "code": 12110,
+            "title": "Цемент и сыпучие материалы",
+            "cover_image": "//cs.p-static.ru/image/68770368/original.png",
+            "seo_link": null,
+            "product_qty": 0,
+            "image_top": null,
+            "view_types": [
+              "products"
+            ],
+            "is_rent": false,
+            "is_show_on_header_top": false,
+            "is_show_on_mobile_main_catalog": false,
+            "is_ecosystem_service": false,
+            "is_friends_club_prize": false
+          },
+          {
+            "mobile_redirect": null,
+            "redirect_app_link": {
+              "type": "catalog_section",
+              "web_url": "https://moscow.petrovich.ru/catalog/12111/",
+              "path_params": {
+                "section_code": 12111
+              }
+            },
+            "section_guid": "e9e4a940-e397-11e6-95f7-00259036a192",
+            "code": 12111,
+            "title": "Цемент",
+            "cover_image": "//cs.p-static.ru/image/80424396/original.png",
+            "seo_link": null,
+            "product_qty": 0,
+            "image_top": null,
+            "view_types": [
+              "products"
+            ],
+            "is_rent": false,
+            "is_show_on_header_top": false,
+            "is_show_on_mobile_main_catalog": false,
+            "is_ecosystem_service": false,
+            "is_friends_club_prize": false
+          }
+        ],
+        "checkout_type": "regular",
+        "type": "regular",
+        "planned_receipt_date_ts": null,
+        "has_alt_unit": false,
+        "is_service": false,
+        "is_wait_supply": false,
+        "is_active": true,
+        "is_calc": false,
+        "is_digital": false,
+        "is_can_buy": true,
+        "purchase_flow": "buy",
+        "is_city_defined": true,
+        "is_in_wizart": false,
+        "is_marked": false,
+        "is_limit_ten_meters": false,
+        "is_available_pickup_point": false,
+        "has_assoc_services": false,
+        "services": null,
+        "services_data": [],
+        "special_terms": null,
+        "unit_title": "шт",
+        "unit_title_alt": "т",
+        "unit_title_full": {
+          "tvorit": "штуками",
+          "vinit": "штуку",
+          "imenit": "штука"
+        },
+        "unit_time_title": null,
+        "unit_time_title_full": null,
+        "unit_ratio": 1,
+        "unit_ratio_alt": 0.05,
+        "weight": 50,
+        "properties": [
+          {
+            "key": "tip_tovara",
+            "slug": "tip_tovara",
+            "title": "Тип товара",
+            "value": [
+              {
+                "slug": "cement",
+                "title": "Цемент",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "brend",
+            "slug": "brend",
+            "title": "Бренд",
+            "value": [
+              {
+                "slug": "cemros",
+                "title": "ЦЕМРОС",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "primenenie",
+            "slug": "primenenie",
+            "title": "Применение",
+            "value": [
+              {
+                "slug": "dlya_styajki",
+                "title": "Для стяжки",
+                "link": null
+              },
+              {
+                "slug": "dlya_fundamenta",
+                "title": "Для фундамента",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "marka_prochnosti",
+            "slug": "marka_prochnosti",
+            "title": "Марка прочности",
+            "value": [
+              {
+                "slug": "m500",
+                "title": "М500",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "procent_dobavok",
+            "slug": "procent_dobavok",
+            "title": "Процент добавок",
+            "value": [
+              {
+                "slug": "d20",
+                "title": "Д20",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "cvet",
+            "slug": "cvet",
+            "title": "Цвет",
+            "value": [
+              {
+                "slug": "seryi",
+                "title": "Серый",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "klass_prochnosti",
+            "slug": "klass_prochnosti",
+            "title": "Класс прочности",
+            "value": [
+              {
+                "slug": "42.5",
+                "title": "42,5",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "nasypnaya_plotnost",
+            "slug": "nasypnaya_plotnost",
+            "title": "Насыпная плотность",
+            "value": [
+              {
+                "slug": "1280_kg_s_m3",
+                "title": "1280 кг/м3",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "temperatura_provedeniya_rabot|_s",
+            "slug": "temperatura_provedeniya_rabot",
+            "title": "Температура проведения работ",
+            "value": [
+              {
+                "slug": "ot_p_20_do_p25",
+                "title": "От + 20 до +25",
+                "link": null
+              }
+            ],
+            "unit": "°C",
+            "unit_data": {
+              "title": "°C",
+              "slug": "_s"
+            },
+            "unit_slug": "_s",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "kolichestvo_na_poddone",
+            "slug": "kolichestvo_na_poddone",
+            "title": "Количество на поддоне",
+            "value": [
+              {
+                "slug": "30_s_34_s_39_shtd",
+                "title": "30/34/39 шт.",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "deklaraciya_sootvetstviya",
+            "slug": "deklaraciya_sootvetstviya",
+            "title": "Декларация соответствия",
+            "value": [
+              {
+                "slug": "gost_31108m2020",
+                "title": "ГОСТ 31108-2020",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "stranamproizvoditel",
+            "slug": "stranamproizvoditel",
+            "title": "Страна-производитель",
+            "value": [
+              {
+                "slug": "rossiya",
+                "title": "Россия",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "chasto_ischut",
+            "slug": "chasto_ischut",
+            "title": "Часто ищут",
+            "value": [
+              {
+                "slug": "beton",
+                "title": "Бетон",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": false,
+            "is_description": false
+          },
+          {
+            "slug": "ves",
+            "title": "Вес",
+            "value": [
+              {
+                "slug": "50_kg",
+                "title": "50",
+                "link": null
+              }
+            ],
+            "unit": "кг",
+            "is_compare": true,
+            "is_description": true
+          }
+        ],
+        "height": 110,
+        "length": 400,
+        "width": 600,
+        "increment_step": 1,
+        "remains": {
+          "scheme": "default",
+          "isT1": false,
+          "is_t1": false,
+          "availability": "available",
+          "accessibility": "now",
+          "title": "Доступно сегодня",
+          "listing_title": "Доступно сегодня",
+          "page_title": "Доступно сегодня",
+          "description": null,
+          "icon": "available",
+          "is_needed_choose_rf_city": false,
+          "supply_ways": [
+            {
+              "supply_way_type": "in_stock",
+              "title": "Доступно со склада самовывоза",
+              "total": 6232,
+              "delivery_type": null,
+              "request_date": null,
+              "supply_date": null,
+              "is_show_remains_amount": true,
+              "subdivision_list": [
+                {
+                  "code": "msk_gorsh",
+                  "is_few": false,
+                  "remains_amount": 888,
+                  "supply_amount": 0,
+                  "total_amount": 888,
+                  "subdivision_title": "Горьковское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_newrg",
+                  "is_few": false,
+                  "remains_amount": 403,
+                  "supply_amount": 0,
+                  "total_amount": 403,
+                  "subdivision_title": "Новая Рига",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_mozh",
+                  "is_few": false,
+                  "remains_amount": 1015,
+                  "supply_amount": 0,
+                  "total_amount": 1015,
+                  "subdivision_title": "Можайское шоссе",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_dmtr",
+                  "is_few": false,
+                  "remains_amount": 1127,
+                  "supply_amount": 0,
+                  "total_amount": 1127,
+                  "subdivision_title": "Дмитровское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_nvraz",
+                  "is_few": false,
+                  "remains_amount": 1218,
+                  "supply_amount": 0,
+                  "total_amount": 1218,
+                  "subdivision_title": "Новорязанское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_smfp",
+                  "is_few": false,
+                  "remains_amount": 1581,
+                  "supply_amount": 0,
+                  "total_amount": 1581,
+                  "subdivision_title": "Симферопольское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                }
+              ]
+            }
+          ],
+          "supply_to_stock": {
+            "title": "Привезем в магазины",
+            "list": [
+              {
+                "delivery_type": "date",
+                "request_date": 1796393700,
+                "request_date_title": "при заказе до 04/12 до 17:15",
+                "supply_date": 1796459400,
+                "supply_date_title": "05/12 в 11:30",
+                "total": 3926,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_par",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1218,
+                    "total_amount": 1218,
+                    "subdivision_title": "Петрович Рядом Щелковская",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_an",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1581,
+                    "total_amount": 1581,
+                    "subdivision_title": "Петрович Рядом Аннино",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_vern",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1581,
+                    "total_amount": 1581,
+                    "subdivision_title": "Петрович Рядом Вернадского",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_mir",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1127,
+                    "total_amount": 1127,
+                    "subdivision_title": "Петрович Рядом проспект Мира",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_sok",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1127,
+                    "total_amount": 1127,
+                    "subdivision_title": "Петрович Рядом Сокол",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_pshk",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1127,
+                    "total_amount": 1127,
+                    "subdivision_title": "Петрович Рядом Пушкино",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              },
+              {
+                "delivery_type": "date",
+                "request_date": 1796415300,
+                "request_date_title": "при заказе до 04/12 до 23:15",
+                "supply_date": 1796470200,
+                "supply_date_title": "05/12 в 14:30",
+                "total": 403,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_novorisz",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 403,
+                    "total_amount": 403,
+                    "subdivision_title": "Петрович Рядом Красногорск",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              }
+            ]
+          },
+          "supply_to_own_pickup_point": {
+            "title": "Привезем в мини-магазины Петрович.Рядом",
+            "list": [
+              {
+                "delivery_type": "date",
+                "request_date": 1796393700,
+                "request_date_title": "при заказе до 04/12 до 17:15",
+                "supply_date": 1796459400,
+                "supply_date_title": "05/12 в 11:30",
+                "total": 3926,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_par",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1218,
+                    "total_amount": 1218,
+                    "subdivision_title": "Петрович Рядом Щелковская",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_an",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1581,
+                    "total_amount": 1581,
+                    "subdivision_title": "Петрович Рядом Аннино",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_vern",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1581,
+                    "total_amount": 1581,
+                    "subdivision_title": "Петрович Рядом Вернадского",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_mir",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1127,
+                    "total_amount": 1127,
+                    "subdivision_title": "Петрович Рядом проспект Мира",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_sok",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1127,
+                    "total_amount": 1127,
+                    "subdivision_title": "Петрович Рядом Сокол",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_pshk",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 1127,
+                    "total_amount": 1127,
+                    "subdivision_title": "Петрович Рядом Пушкино",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              },
+              {
+                "delivery_type": "date",
+                "request_date": 1796415300,
+                "request_date_title": "при заказе до 04/12 до 23:15",
+                "supply_date": 1796470200,
+                "supply_date_title": "05/12 в 14:30",
+                "total": 403,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_novorisz",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 403,
+                    "total_amount": 403,
+                    "subdivision_title": "Петрович Рядом Красногорск",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              }
+            ]
+          },
+          "supply_to_pickup_point": null,
+          "delivery": {
+            "title": "Доставка",
+            "list": [
+              {
+                "type": "today",
+                "title": "Сегодня",
+                "description": "Сегодня, 6232 шт",
+                "total": 6232,
+                "request_date": null,
+                "request_date_title": null,
+                "supply_date": 1796331600
+              }
+            ],
+            "condition": {
+              "title": "Опоздаем — доставка бесплатно"
+            }
+          },
+          "is_have_one_subdivision": false,
+          "self_delivery": {
+            "in_stock": {
+              "title_structure": [
+                {
+                  "title_part": "Сегодня из 6 магазинов",
+                  "is_clickable": false
+                }
+              ],
+              "total": 6232,
+              "subdivision_list": [
+                {
+                  "code": "msk_gorsh",
+                  "is_few": false,
+                  "remains_amount": 888,
+                  "supply_amount": 0,
+                  "total_amount": 888,
+                  "subdivision_title": "Горьковское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_newrg",
+                  "is_few": false,
+                  "remains_amount": 403,
+                  "supply_amount": 0,
+                  "total_amount": 403,
+                  "subdivision_title": "Новая Рига",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_mozh",
+                  "is_few": false,
+                  "remains_amount": 1015,
+                  "supply_amount": 0,
+                  "total_amount": 1015,
+                  "subdivision_title": "Можайское шоссе",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_dmtr",
+                  "is_few": false,
+                  "remains_amount": 1127,
+                  "supply_amount": 0,
+                  "total_amount": 1127,
+                  "subdivision_title": "Дмитровское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_nvraz",
+                  "is_few": false,
+                  "remains_amount": 1218,
+                  "supply_amount": 0,
+                  "total_amount": 1218,
+                  "subdivision_title": "Новорязанское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_smfp",
+                  "is_few": false,
+                  "remains_amount": 1581,
+                  "supply_amount": 0,
+                  "total_amount": 1581,
+                  "subdivision_title": "Симферопольское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                }
+              ],
+              "condition": {
+                "title": "Бесплатно"
+              }
+            },
+            "supply_to_stock": [
+              {
+                "title_structure": [
+                  {
+                    "title_part": "Завтра из 7 магазинов",
+                    "is_clickable": false
+                  }
+                ],
+                "total": 4329,
+                "list": [
+                  {
+                    "title_structure": [
+                      {
+                        "title_part": "В 11:30 при заказе сегодня до 17:15",
+                        "is_clickable": false
+                      }
+                    ],
+                    "request_date": 1796393700,
+                    "supply_date": 1796459400,
+                    "subdivision_list": [
+                      {
+                        "code": "msk_pvz_par",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 1218,
+                        "total_amount": 1218,
+                        "subdivision_title": "Петрович Рядом Щелковская",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_pvz_an",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 1581,
+                        "total_amount": 1581,
+                        "subdivision_title": "Петрович Рядом Аннино",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_vern",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 1581,
+                        "total_amount": 1581,
+                        "subdivision_title": "Петрович Рядом Вернадского",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_mir",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 1127,
+                        "total_amount": 1127,
+                        "subdivision_title": "Петрович Рядом проспект Мира",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_pvz_sok",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 1127,
+                        "total_amount": 1127,
+                        "subdivision_title": "Петрович Рядом Сокол",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_pvz_pshk",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 1127,
+                        "total_amount": 1127,
+                        "subdivision_title": "Петрович Рядом Пушкино",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      }
+                    ]
+                  },
+                  {
+                    "title_structure": [
+                      {
+                        "title_part": "В 14:30 при заказе сегодня до 23:15",
+                        "is_clickable": false
+                      }
+                    ],
+                    "request_date": 1796415300,
+                    "supply_date": 1796470200,
+                    "subdivision_list": [
+                      {
+                        "code": "msk_pvz_novorisz",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 403,
+                        "total_amount": 403,
+                        "subdivision_title": "Петрович Рядом Красногорск",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      }
+                    ]
+                  }
+                ],
+                "condition": {
+                  "title": "Бесплатно"
+                }
+              }
+            ],
+            "supply_to_pickup_point": null,
+            "summary_subdivisions": [
+              {
+                "code": "msk_gorsh",
+                "remains_amount": 888,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 888 шт",
+                "map_title": "888 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_newrg",
+                "remains_amount": 403,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 403 шт",
+                "map_title": "403 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_mozh",
+                "remains_amount": 1015,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 1015 шт",
+                "map_title": "1015 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_dmtr",
+                "remains_amount": 1127,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 1127 шт",
+                "map_title": "1127 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_nvraz",
+                "remains_amount": 1218,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 1218 шт",
+                "map_title": "1218 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_smfp",
+                "remains_amount": 1581,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 1581 шт",
+                "map_title": "1581 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_par",
+                "remains_amount": 0,
+                "supply_amount": 1218,
+                "icon": "clock",
+                "list_title": "Привезем 1218 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_an",
+                "remains_amount": 0,
+                "supply_amount": 1581,
+                "icon": "clock",
+                "list_title": "Привезем 1581 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_vern",
+                "remains_amount": 0,
+                "supply_amount": 1581,
+                "icon": "clock",
+                "list_title": "Привезем 1581 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_mir",
+                "remains_amount": 0,
+                "supply_amount": 1127,
+                "icon": "clock",
+                "list_title": "Привезем 1127 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_sok",
+                "remains_amount": 0,
+                "supply_amount": 1127,
+                "icon": "clock",
+                "list_title": "Привезем 1127 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_pshk",
+                "remains_amount": 0,
+                "supply_amount": 1127,
+                "icon": "clock",
+                "list_title": "Привезем 1127 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_novorisz",
+                "remains_amount": 0,
+                "supply_amount": 403,
+                "icon": "clock",
+                "list_title": "Привезем 403 шт завтра при заказе сегодня до 23:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796415300,
+                "supply_date": 1796470200,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              }
+            ],
+            "sales_floors": {
+              "total": 0,
+              "subdivision_list": null,
+              "condition": "можно посмотреть и купить.",
+              "title": "Количество указано ориентировочно. Наличие в зале может отличаться."
+            },
+            "samples": {
+              "subdivision_list": null,
+              "title": "Не для продажи, можно посмотреть в зале."
+            }
+          },
+          "condition": null
+        },
+        "links": {
+          "calculation": "https://shopexpert.petrovich.ru/"
+        },
+        "rating": 4.6,
+        "review_count": 45,
+        "is_show_alt_unit_first": false,
+        "rent": {
+          "is_rent": false,
+          "rent_compliance_product_code": null,
+          "rent_days_limit": 999,
+          "rent_kits": []
+        },
+        "kit": {
+          "components": []
+        },
+        "has_analogues": true,
+        "badges": [],
+        "is_booster": false,
+        "is_age_restricted": false,
+        "price": {
+          "gold": 609,
+          "retail": 609,
+          "points": null,
+          "individual": null,
+          "previous_price_retail": null,
+          "previous_price_rent": null,
+          "price_rent": null,
+          "price_rent_deposit": null,
+          "price_rent_unreturn": null
+        },
+        "price_alt": {
+          "gold": null,
+          "retail": null,
+          "individual": null,
+          "previous_price_retail": null,
+          "price_rent": null,
+          "price_rent_deposit": null,
+          "price_rent_unreturn": null
+        },
+        "bonus": 0,
+        "attributes": null,
+        "is_not_in_stock": false,
+        "is_infinite_shelf": false,
+        "is_solitary_shipping": false,
+        "is_in_showroom": false,
+        "is_gift_certificate": false,
+        "gift": null,
+        "promos": null,
+        "supply_days": 4
+      },
+      {
+        "product_guid": "a1396661-3c39-4ae7-a65b-789400c5b8d0",
+        "code": 903264,
+        "summary_description": null,
+        "images": [
+          "//cs.p-static.ru/image/34630209/original.jpg",
+          "//cs.p-static.ru/image/34630202/original.jpg"
+        ],
+        "panoramas": null,
+        "title": "Цемент Цементум М500 Д20 ЦЕМ II/A-И 42,5 40 кг",
+        "section": {
+          "mobile_redirect": null,
+          "redirect_app_link": {
+            "type": "catalog_section",
+            "web_url": "https://moscow.petrovich.ru/catalog/12111/",
+            "path_params": {
+              "section_code": 12111
+            }
+          },
+          "section_guid": "e9e4a940-e397-11e6-95f7-00259036a192",
+          "code": 12111,
+          "title": "Цемент",
+          "cover_image": "//cs.p-static.ru/image/80424396/original.png",
+          "seo_link": null,
+          "product_qty": 0,
+          "image_top": null,
+          "view_types": [
+            "products"
+          ],
+          "is_rent": false,
+          "is_show_on_header_top": false,
+          "is_show_on_mobile_main_catalog": false,
+          "is_ecosystem_service": false,
+          "is_friends_club_prize": false
+        },
+        "cover_image": "//cs.p-static.ru/image/34630209/original.jpg",
+        "breadcrumbs": [
+          {
+            "mobile_redirect": null,
+            "redirect_app_link": {
+              "type": "catalog_section",
+              "web_url": "https://moscow.petrovich.ru/catalog/245635348/",
+              "path_params": {
+                "section_code": 245635348
+              }
+            },
+            "section_guid": "43b98880-2f29-11eb-80cb-00155dfe250f",
+            "code": 245635348,
+            "title": "Стройматериалы",
+            "cover_image": "//cs.p-static.ru/image/1221703/original.jpg",
+            "seo_link": null,
+            "product_qty": 0,
+            "image_top": "https://cs.p-static.ru/content/images/650/____________________________.png",
+            "view_types": [
+              "products"
+            ],
+            "is_rent": false,
+            "is_show_on_header_top": true,
+            "is_show_on_mobile_main_catalog": true,
+            "is_ecosystem_service": false,
+            "is_friends_club_prize": false
+          },
+          {
+            "mobile_redirect": null,
+            "redirect_app_link": {
+              "type": "catalog_section",
+              "web_url": "https://moscow.petrovich.ru/catalog/12110/",
+              "path_params": {
+                "section_code": 12110
+              }
+            },
+            "section_guid": "e9e4a939-e397-11e6-95f7-00259036a192",
+            "code": 12110,
+            "title": "Цемент и сыпучие материалы",
+            "cover_image": "//cs.p-static.ru/image/68770368/original.png",
+            "seo_link": null,
+            "product_qty": 0,
+            "image_top": null,
+            "view_types": [
+              "products"
+            ],
+            "is_rent": false,
+            "is_show_on_header_top": false,
+            "is_show_on_mobile_main_catalog": false,
+            "is_ecosystem_service": false,
+            "is_friends_club_prize": false
+          },
+          {
+            "mobile_redirect": null,
+            "redirect_app_link": {
+              "type": "catalog_section",
+              "web_url": "https://moscow.petrovich.ru/catalog/12111/",
+              "path_params": {
+                "section_code": 12111
+              }
+            },
+            "section_guid": "e9e4a940-e397-11e6-95f7-00259036a192",
+            "code": 12111,
+            "title": "Цемент",
+            "cover_image": "//cs.p-static.ru/image/80424396/original.png",
+            "seo_link": null,
+            "product_qty": 0,
+            "image_top": null,
+            "view_types": [
+              "products"
+            ],
+            "is_rent": false,
+            "is_show_on_header_top": false,
+            "is_show_on_mobile_main_catalog": false,
+            "is_ecosystem_service": false,
+            "is_friends_club_prize": false
+          }
+        ],
+        "checkout_type": "regular",
+        "type": "regular",
+        "planned_receipt_date_ts": null,
+        "has_alt_unit": false,
+        "is_service": false,
+        "is_wait_supply": false,
+        "is_active": true,
+        "is_calc": false,
+        "is_digital": false,
+        "is_can_buy": true,
+        "purchase_flow": "buy",
+        "is_city_defined": true,
+        "is_in_wizart": false,
+        "is_marked": false,
+        "is_limit_ten_meters": false,
+        "is_available_pickup_point": false,
+        "has_assoc_services": false,
+        "services": null,
+        "services_data": [],
+        "special_terms": [
+          "is_min_vehicle_15"
+        ],
+        "unit_title": "шт",
+        "unit_title_alt": "т",
+        "unit_title_full": {
+          "tvorit": "штуками",
+          "vinit": "штуку",
+          "imenit": "штука"
+        },
+        "unit_time_title": null,
+        "unit_time_title_full": null,
+        "unit_ratio": 1,
+        "unit_ratio_alt": 0.04,
+        "weight": 40,
+        "properties": [
+          {
+            "key": "tip_tovara",
+            "slug": "tip_tovara",
+            "title": "Тип товара",
+            "value": [
+              {
+                "slug": "cement",
+                "title": "Цемент",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "brend",
+            "slug": "brend",
+            "title": "Бренд",
+            "value": [
+              {
+                "slug": "cementum",
+                "title": "Цементум",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "primenenie",
+            "slug": "primenenie",
+            "title": "Применение",
+            "value": [
+              {
+                "slug": "dlya_styajki",
+                "title": "Для стяжки",
+                "link": null
+              },
+              {
+                "slug": "dlya_fundamenta",
+                "title": "Для фундамента",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "marka_prochnosti",
+            "slug": "marka_prochnosti",
+            "title": "Марка прочности",
+            "value": [
+              {
+                "slug": "m500",
+                "title": "М500",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "procent_dobavok",
+            "slug": "procent_dobavok",
+            "title": "Процент добавок",
+            "value": [
+              {
+                "slug": "d20",
+                "title": "Д20",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "cvet",
+            "slug": "cvet",
+            "title": "Цвет",
+            "value": [
+              {
+                "slug": "seryi",
+                "title": "Серый",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "klass_prochnosti",
+            "slug": "klass_prochnosti",
+            "title": "Класс прочности",
+            "value": [
+              {
+                "slug": "42.5",
+                "title": "42,5",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "temperatura_provedeniya_rabot|_s",
+            "slug": "temperatura_provedeniya_rabot",
+            "title": "Температура проведения работ",
+            "value": [
+              {
+                "slug": "ot_p_20_do_p25",
+                "title": "От + 20 до +25",
+                "link": null
+              }
+            ],
+            "unit": "°C",
+            "unit_data": {
+              "title": "°C",
+              "slug": "_s"
+            },
+            "unit_slug": "_s",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "kolichestvo_na_poddone",
+            "slug": "kolichestvo_na_poddone",
+            "title": "Количество на поддоне",
+            "value": [
+              {
+                "slug": "35_shtd",
+                "title": "35 шт.",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "deklaraciya_sootvetstviya",
+            "slug": "deklaraciya_sootvetstviya",
+            "title": "Декларация соответствия",
+            "value": [
+              {
+                "slug": "gost_31108m2020",
+                "title": "ГОСТ 31108-2020",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "stranamproizvoditel",
+            "slug": "stranamproizvoditel",
+            "title": "Страна-производитель",
+            "value": [
+              {
+                "slug": "rossiya",
+                "title": "Россия",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "chasto_ischut",
+            "slug": "chasto_ischut",
+            "title": "Часто ищут",
+            "value": [
+              {
+                "slug": "beton",
+                "title": "Бетон",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": false,
+            "is_description": false
+          },
+          {
+            "slug": "ves",
+            "title": "Вес",
+            "value": [
+              {
+                "slug": "40_kg",
+                "title": "40",
+                "link": null
+              }
+            ],
+            "unit": "кг",
+            "is_compare": true,
+            "is_description": true
+          }
+        ],
+        "height": 110,
+        "length": 540,
+        "width": 370,
+        "increment_step": 1,
+        "remains": {
+          "scheme": "default",
+          "isT1": false,
+          "is_t1": false,
+          "availability": "available",
+          "accessibility": "now",
+          "title": "Доступно сегодня",
+          "listing_title": "Доступно сегодня",
+          "page_title": "Доступно сегодня",
+          "description": null,
+          "icon": "available",
+          "is_needed_choose_rf_city": false,
+          "supply_ways": [
+            {
+              "supply_way_type": "in_stock",
+              "title": "Доступно со склада самовывоза",
+              "total": 4094,
+              "delivery_type": null,
+              "request_date": null,
+              "supply_date": null,
+              "is_show_remains_amount": true,
+              "subdivision_list": [
+                {
+                  "code": "msk_gorsh",
+                  "is_few": false,
+                  "remains_amount": 923,
+                  "supply_amount": 0,
+                  "total_amount": 923,
+                  "subdivision_title": "Горьковское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_newrg",
+                  "is_few": false,
+                  "remains_amount": 884,
+                  "supply_amount": 0,
+                  "total_amount": 884,
+                  "subdivision_title": "Новая Рига",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_mozh",
+                  "is_few": false,
+                  "remains_amount": 303,
+                  "supply_amount": 0,
+                  "total_amount": 303,
+                  "subdivision_title": "Можайское шоссе",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_dmtr",
+                  "is_few": false,
+                  "remains_amount": 860,
+                  "supply_amount": 0,
+                  "total_amount": 860,
+                  "subdivision_title": "Дмитровское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_nvraz",
+                  "is_few": false,
+                  "remains_amount": 677,
+                  "supply_amount": 0,
+                  "total_amount": 677,
+                  "subdivision_title": "Новорязанское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_smfp",
+                  "is_few": false,
+                  "remains_amount": 447,
+                  "supply_amount": 0,
+                  "total_amount": 447,
+                  "subdivision_title": "Симферопольское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                }
+              ]
+            }
+          ],
+          "supply_to_stock": {
+            "title": "Привезем в магазины",
+            "list": [
+              {
+                "delivery_type": "date",
+                "request_date": 1796393700,
+                "request_date_title": "при заказе до 04/12 до 17:15",
+                "supply_date": 1796459400,
+                "supply_date_title": "05/12 в 11:30",
+                "total": 1984,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_par",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 677,
+                    "total_amount": 677,
+                    "subdivision_title": "Петрович Рядом Щелковская",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_an",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 447,
+                    "total_amount": 447,
+                    "subdivision_title": "Петрович Рядом Аннино",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_vern",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 447,
+                    "total_amount": 447,
+                    "subdivision_title": "Петрович Рядом Вернадского",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_mir",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 860,
+                    "total_amount": 860,
+                    "subdivision_title": "Петрович Рядом проспект Мира",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_sok",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 860,
+                    "total_amount": 860,
+                    "subdivision_title": "Петрович Рядом Сокол",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_pshk",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 860,
+                    "total_amount": 860,
+                    "subdivision_title": "Петрович Рядом Пушкино",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              },
+              {
+                "delivery_type": "date",
+                "request_date": 1796415300,
+                "request_date_title": "при заказе до 04/12 до 23:15",
+                "supply_date": 1796470200,
+                "supply_date_title": "05/12 в 14:30",
+                "total": 884,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_novorisz",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 884,
+                    "total_amount": 884,
+                    "subdivision_title": "Петрович Рядом Красногорск",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              }
+            ]
+          },
+          "supply_to_own_pickup_point": {
+            "title": "Привезем в мини-магазины Петрович.Рядом",
+            "list": [
+              {
+                "delivery_type": "date",
+                "request_date": 1796393700,
+                "request_date_title": "при заказе до 04/12 до 17:15",
+                "supply_date": 1796459400,
+                "supply_date_title": "05/12 в 11:30",
+                "total": 1984,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_par",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 677,
+                    "total_amount": 677,
+                    "subdivision_title": "Петрович Рядом Щелковская",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_an",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 447,
+                    "total_amount": 447,
+                    "subdivision_title": "Петрович Рядом Аннино",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_vern",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 447,
+                    "total_amount": 447,
+                    "subdivision_title": "Петрович Рядом Вернадского",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_mir",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 860,
+                    "total_amount": 860,
+                    "subdivision_title": "Петрович Рядом проспект Мира",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_sok",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 860,
+                    "total_amount": 860,
+                    "subdivision_title": "Петрович Рядом Сокол",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  },
+                  {
+                    "code": "msk_pvz_pshk",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 860,
+                    "total_amount": 860,
+                    "subdivision_title": "Петрович Рядом Пушкино",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              },
+              {
+                "delivery_type": "date",
+                "request_date": 1796415300,
+                "request_date_title": "при заказе до 04/12 до 23:15",
+                "supply_date": 1796470200,
+                "supply_date_title": "05/12 в 14:30",
+                "total": 884,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_novorisz",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 884,
+                    "total_amount": 884,
+                    "subdivision_title": "Петрович Рядом Красногорск",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              }
+            ]
+          },
+          "supply_to_pickup_point": null,
+          "delivery": {
+            "title": "Доставка",
+            "list": [
+              {
+                "type": "today",
+                "title": "Сегодня",
+                "description": "Сегодня, 4094 шт",
+                "total": 4094,
+                "request_date": null,
+                "request_date_title": null,
+                "supply_date": 1796331600
+              }
+            ],
+            "condition": {
+              "title": "Опоздаем — доставка бесплатно"
+            }
+          },
+          "is_have_one_subdivision": false,
+          "self_delivery": {
+            "in_stock": {
+              "title_structure": [
+                {
+                  "title_part": "Сегодня из 6 магазинов",
+                  "is_clickable": false
+                }
+              ],
+              "total": 4094,
+              "subdivision_list": [
+                {
+                  "code": "msk_gorsh",
+                  "is_few": false,
+                  "remains_amount": 923,
+                  "supply_amount": 0,
+                  "total_amount": 923,
+                  "subdivision_title": "Горьковское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_newrg",
+                  "is_few": false,
+                  "remains_amount": 884,
+                  "supply_amount": 0,
+                  "total_amount": 884,
+                  "subdivision_title": "Новая Рига",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_mozh",
+                  "is_few": false,
+                  "remains_amount": 303,
+                  "supply_amount": 0,
+                  "total_amount": 303,
+                  "subdivision_title": "Можайское шоссе",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_dmtr",
+                  "is_few": false,
+                  "remains_amount": 860,
+                  "supply_amount": 0,
+                  "total_amount": 860,
+                  "subdivision_title": "Дмитровское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_nvraz",
+                  "is_few": false,
+                  "remains_amount": 677,
+                  "supply_amount": 0,
+                  "total_amount": 677,
+                  "subdivision_title": "Новорязанское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_smfp",
+                  "is_few": false,
+                  "remains_amount": 447,
+                  "supply_amount": 0,
+                  "total_amount": 447,
+                  "subdivision_title": "Симферопольское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                }
+              ],
+              "condition": {
+                "title": "Бесплатно"
+              }
+            },
+            "supply_to_stock": [
+              {
+                "title_structure": [
+                  {
+                    "title_part": "Завтра из 7 магазинов",
+                    "is_clickable": false
+                  }
+                ],
+                "total": 2868,
+                "list": [
+                  {
+                    "title_structure": [
+                      {
+                        "title_part": "В 11:30 при заказе сегодня до 17:15",
+                        "is_clickable": false
+                      }
+                    ],
+                    "request_date": 1796393700,
+                    "supply_date": 1796459400,
+                    "subdivision_list": [
+                      {
+                        "code": "msk_pvz_par",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 677,
+                        "total_amount": 677,
+                        "subdivision_title": "Петрович Рядом Щелковская",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_pvz_an",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 447,
+                        "total_amount": 447,
+                        "subdivision_title": "Петрович Рядом Аннино",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_vern",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 447,
+                        "total_amount": 447,
+                        "subdivision_title": "Петрович Рядом Вернадского",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_mir",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 860,
+                        "total_amount": 860,
+                        "subdivision_title": "Петрович Рядом проспект Мира",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_pvz_sok",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 860,
+                        "total_amount": 860,
+                        "subdivision_title": "Петрович Рядом Сокол",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      },
+                      {
+                        "code": "msk_pvz_pshk",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 860,
+                        "total_amount": 860,
+                        "subdivision_title": "Петрович Рядом Пушкино",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      }
+                    ]
+                  },
+                  {
+                    "title_structure": [
+                      {
+                        "title_part": "В 14:30 при заказе сегодня до 23:15",
+                        "is_clickable": false
+                      }
+                    ],
+                    "request_date": 1796415300,
+                    "supply_date": 1796470200,
+                    "subdivision_list": [
+                      {
+                        "code": "msk_pvz_novorisz",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 884,
+                        "total_amount": 884,
+                        "subdivision_title": "Петрович Рядом Красногорск",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      }
+                    ]
+                  }
+                ],
+                "condition": {
+                  "title": "Бесплатно"
+                }
+              }
+            ],
+            "supply_to_pickup_point": null,
+            "summary_subdivisions": [
+              {
+                "code": "msk_gorsh",
+                "remains_amount": 923,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 923 шт",
+                "map_title": "923 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_newrg",
+                "remains_amount": 884,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 884 шт",
+                "map_title": "884 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_mozh",
+                "remains_amount": 303,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 303 шт",
+                "map_title": "303 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_dmtr",
+                "remains_amount": 860,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 860 шт",
+                "map_title": "860 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_nvraz",
+                "remains_amount": 677,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 677 шт",
+                "map_title": "677 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_smfp",
+                "remains_amount": 447,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 447 шт",
+                "map_title": "447 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_par",
+                "remains_amount": 0,
+                "supply_amount": 677,
+                "icon": "clock",
+                "list_title": "Привезем 677 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_an",
+                "remains_amount": 0,
+                "supply_amount": 447,
+                "icon": "clock",
+                "list_title": "Привезем 447 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_vern",
+                "remains_amount": 0,
+                "supply_amount": 447,
+                "icon": "clock",
+                "list_title": "Привезем 447 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_mir",
+                "remains_amount": 0,
+                "supply_amount": 860,
+                "icon": "clock",
+                "list_title": "Привезем 860 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_sok",
+                "remains_amount": 0,
+                "supply_amount": 860,
+                "icon": "clock",
+                "list_title": "Привезем 860 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_pshk",
+                "remains_amount": 0,
+                "supply_amount": 860,
+                "icon": "clock",
+                "list_title": "Привезем 860 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_novorisz",
+                "remains_amount": 0,
+                "supply_amount": 884,
+                "icon": "clock",
+                "list_title": "Привезем 884 шт завтра при заказе сегодня до 23:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796415300,
+                "supply_date": 1796470200,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              }
+            ],
+            "sales_floors": {
+              "total": 0,
+              "subdivision_list": null,
+              "condition": "можно посмотреть и купить.",
+              "title": "Количество указано ориентировочно. Наличие в зале может отличаться."
+            },
+            "samples": {
+              "subdivision_list": null,
+              "title": "Не для продажи, можно посмотреть в зале."
+            }
+          },
+          "condition": null
+        },
+        "links": {
+          "calculation": "https://shopexpert.petrovich.ru/"
+        },
+        "rating": 4.4,
+        "review_count": 21,
+        "is_show_alt_unit_first": false,
+        "rent": {
+          "is_rent": false,
+          "rent_compliance_product_code": null,
+          "rent_days_limit": 999,
+          "rent_kits": []
+        },
+        "kit": {
+          "components": []
+        },
+        "has_analogues": true,
+        "badges": [],
+        "is_booster": false,
+        "is_age_restricted": false,
+        "price": {
+          "gold": 589,
+          "retail": 603,
+          "points": null,
+          "individual": null,
+          "previous_price_retail": null,
+          "previous_price_rent": null,
+          "price_rent": null,
+          "price_rent_deposit": null,
+          "price_rent_unreturn": null
+        },
+        "price_alt": {
+          "gold": null,
+          "retail": null,
+          "individual": null,
+          "previous_price_retail": null,
+          "price_rent": null,
+          "price_rent_deposit": null,
+          "price_rent_unreturn": null
+        },
+        "bonus": 0,
+        "attributes": null,
+        "is_not_in_stock": false,
+        "is_infinite_shelf": false,
+        "is_solitary_shipping": false,
+        "is_in_showroom": false,
+        "is_gift_certificate": false,
+        "gift": null,
+        "promos": null,
+        "supply_days": 4
+      },
+      {
+        "product_guid": "9287b76e-e559-11ef-a2c1-00155dfcf142",
+        "code": 1130647,
+        "summary_description": null,
+        "images": [
+          "//cs.p-static.ru/image/81101661/original.jpg",
+          "//cs.p-static.ru/image/81101680/original.jpg"
+        ],
+        "panoramas": null,
+        "title": "Портландцемент вяжущее ПЦ500 Д0 50 кг",
+        "section": {
+          "mobile_redirect": null,
+          "redirect_app_link": {
+            "type": "catalog_section",
+            "web_url": "https://moscow.petrovich.ru/catalog/12111/",
+            "path_params": {
+              "section_code": 12111
+            }
+          },
+          "section_guid": "e9e4a940-e397-11e6-95f7-00259036a192",
+          "code": 12111,
+          "title": "Цемент",
+          "cover_image": "//cs.p-static.ru/image/80424396/original.png",
+          "seo_link": null,
+          "product_qty": 0,
+          "image_top": null,
+          "view_types": [
+            "products"
+          ],
+          "is_rent": false,
+          "is_show_on_header_top": false,
+          "is_show_on_mobile_main_catalog": false,
+          "is_ecosystem_service": false,
+          "is_friends_club_prize": false
+        },
+        "cover_image": "//cs.p-static.ru/image/81101661/original.jpg",
+        "breadcrumbs": [
+          {
+            "mobile_redirect": null,
+            "redirect_app_link": {
+              "type": "catalog_section",
+              "web_url": "https://moscow.petrovich.ru/catalog/245635348/",
+              "path_params": {
+                "section_code": 245635348
+              }
+            },
+            "section_guid": "43b98880-2f29-11eb-80cb-00155dfe250f",
+            "code": 245635348,
+            "title": "Стройматериалы",
+            "cover_image": "//cs.p-static.ru/image/1221703/original.jpg",
+            "seo_link": null,
+            "product_qty": 0,
+            "image_top": "https://cs.p-static.ru/content/images/650/____________________________.png",
+            "view_types": [
+              "products"
+            ],
+            "is_rent": false,
+            "is_show_on_header_top": true,
+            "is_show_on_mobile_main_catalog": true,
+            "is_ecosystem_service": false,
+            "is_friends_club_prize": false
+          },
+          {
+            "mobile_redirect": null,
+            "redirect_app_link": {
+              "type": "catalog_section",
+              "web_url": "https://moscow.petrovich.ru/catalog/12110/",
+              "path_params": {
+                "section_code": 12110
+              }
+            },
+            "section_guid": "e9e4a939-e397-11e6-95f7-00259036a192",
+            "code": 12110,
+            "title": "Цемент и сыпучие материалы",
+            "cover_image": "//cs.p-static.ru/image/68770368/original.png",
+            "seo_link": null,
+            "product_qty": 0,
+            "image_top": null,
+            "view_types": [
+              "products"
+            ],
+            "is_rent": false,
+            "is_show_on_header_top": false,
+            "is_show_on_mobile_main_catalog": false,
+            "is_ecosystem_service": false,
+            "is_friends_club_prize": false
+          },
+          {
+            "mobile_redirect": null,
+            "redirect_app_link": {
+              "type": "catalog_section",
+              "web_url": "https://moscow.petrovich.ru/catalog/12111/",
+              "path_params": {
+                "section_code": 12111
+              }
+            },
+            "section_guid": "e9e4a940-e397-11e6-95f7-00259036a192",
+            "code": 12111,
+            "title": "Цемент",
+            "cover_image": "//cs.p-static.ru/image/80424396/original.png",
+            "seo_link": null,
+            "product_qty": 0,
+            "image_top": null,
+            "view_types": [
+              "products"
+            ],
+            "is_rent": false,
+            "is_show_on_header_top": false,
+            "is_show_on_mobile_main_catalog": false,
+            "is_ecosystem_service": false,
+            "is_friends_club_prize": false
+          }
+        ],
+        "checkout_type": "regular",
+        "type": "regular",
+        "planned_receipt_date_ts": null,
+        "has_alt_unit": false,
+        "is_service": false,
+        "is_wait_supply": false,
+        "is_active": true,
+        "is_calc": false,
+        "is_digital": false,
+        "is_can_buy": true,
+        "purchase_flow": "buy",
+        "is_city_defined": true,
+        "is_in_wizart": false,
+        "is_marked": false,
+        "is_limit_ten_meters": false,
+        "is_available_pickup_point": false,
+        "has_assoc_services": false,
+        "services": null,
+        "services_data": [],
+        "special_terms": null,
+        "unit_title": "шт",
+        "unit_title_alt": "т",
+        "unit_title_full": {
+          "tvorit": "штуками",
+          "vinit": "штуку",
+          "imenit": "штука"
+        },
+        "unit_time_title": null,
+        "unit_time_title_full": null,
+        "unit_ratio": 1,
+        "unit_ratio_alt": 0.05,
+        "weight": 50,
+        "properties": [
+          {
+            "key": "artikul",
+            "slug": "artikul",
+            "title": "Артикул",
+            "value": [
+              {
+                "slug": "2311457",
+                "title": "2311457",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": false,
+            "is_description": true
+          },
+          {
+            "key": "tip_tovara",
+            "slug": "tip_tovara",
+            "title": "Тип товара",
+            "value": [
+              {
+                "slug": "portlandcementmvyajuschee",
+                "title": "Портландцемент-вяжущее",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "primenenie",
+            "slug": "primenenie",
+            "title": "Применение",
+            "value": [
+              {
+                "slug": "dlya_vnutrennih_rabot",
+                "title": "Для внутренних работ",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "marka_prochnosti",
+            "slug": "marka_prochnosti",
+            "title": "Марка прочности",
+            "value": [
+              {
+                "slug": "m500",
+                "title": "М500",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "procent_dobavok",
+            "slug": "procent_dobavok",
+            "title": "Процент добавок",
+            "value": [
+              {
+                "slug": "d0",
+                "title": "Д0",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "cvet",
+            "slug": "cvet",
+            "title": "Цвет",
+            "value": [
+              {
+                "slug": "seryi",
+                "title": "Серый",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "klass_prochnosti",
+            "slug": "klass_prochnosti",
+            "title": "Класс прочности",
+            "value": [
+              {
+                "slug": "42.5",
+                "title": "42,5",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "nasypnaya_plotnost",
+            "slug": "nasypnaya_plotnost",
+            "title": "Насыпная плотность",
+            "value": [
+              {
+                "slug": "1200_kg_s_m3",
+                "title": "1200 кг/м3",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "temperatura_provedeniya_rabot|_s",
+            "slug": "temperatura_provedeniya_rabot",
+            "title": "Температура проведения работ",
+            "value": [
+              {
+                "slug": "ot_p10_do_p30",
+                "title": "От +10 до +30",
+                "link": null
+              }
+            ],
+            "unit": "°C",
+            "unit_data": {
+              "title": "°C",
+              "slug": "_s"
+            },
+            "unit_slug": "_s",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "kolichestvo_na_poddone",
+            "slug": "kolichestvo_na_poddone",
+            "title": "Количество на поддоне",
+            "value": [
+              {
+                "slug": "25_shtd",
+                "title": "25 шт.",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "srok_godnosti|mes",
+            "slug": "srok_godnosti",
+            "title": "Срок годности",
+            "value": [
+              {
+                "slug": "6",
+                "title": "6",
+                "link": null
+              }
+            ],
+            "unit": "мес",
+            "unit_data": {
+              "title": "мес",
+              "slug": "mes"
+            },
+            "unit_slug": "mes",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "deklaraciya_sootvetstviya",
+            "slug": "deklaraciya_sootvetstviya",
+            "title": "Декларация соответствия",
+            "value": [
+              {
+                "slug": "gost_31358_2019",
+                "title": "ГОСТ 31358‑2019",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "stranamproizvoditel",
+            "slug": "stranamproizvoditel",
+            "title": "Страна-производитель",
+            "value": [
+              {
+                "slug": "rossiya",
+                "title": "Россия",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": true,
+            "is_description": true
+          },
+          {
+            "key": "chasto_ischut",
+            "slug": "chasto_ischut",
+            "title": "Часто ищут",
+            "value": [
+              {
+                "slug": "beton",
+                "title": "Бетон",
+                "link": null
+              }
+            ],
+            "unit": "",
+            "unit_data": {
+              "title": "",
+              "slug": ""
+            },
+            "unit_slug": "",
+            "is_compare": false,
+            "is_description": false
+          },
+          {
+            "slug": "ves",
+            "title": "Вес",
+            "value": [
+              {
+                "slug": "50_kg",
+                "title": "50",
+                "link": null
+              }
+            ],
+            "unit": "кг",
+            "is_compare": true,
+            "is_description": true
+          }
+        ],
+        "height": 110,
+        "length": 600,
+        "width": 500,
+        "increment_step": 1,
+        "remains": {
+          "scheme": "default",
+          "isT1": false,
+          "is_t1": false,
+          "availability": "available",
+          "accessibility": "now",
+          "title": "Доступно сегодня",
+          "listing_title": "Доступно сегодня",
+          "page_title": "Доступно сегодня",
+          "description": null,
+          "icon": "available",
+          "is_needed_choose_rf_city": false,
+          "supply_ways": [
+            {
+              "supply_way_type": "in_stock",
+              "title": "Доступно со склада самовывоза",
+              "total": 2034,
+              "delivery_type": null,
+              "request_date": null,
+              "supply_date": null,
+              "is_show_remains_amount": true,
+              "subdivision_list": [
+                {
+                  "code": "msk_gorsh",
+                  "is_few": false,
+                  "remains_amount": 193,
+                  "supply_amount": 0,
+                  "total_amount": 193,
+                  "subdivision_title": "Горьковское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_newrg",
+                  "is_few": false,
+                  "remains_amount": 243,
+                  "supply_amount": 0,
+                  "total_amount": 243,
+                  "subdivision_title": "Новая Рига",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_mozh",
+                  "is_few": false,
+                  "remains_amount": 58,
+                  "supply_amount": 0,
+                  "total_amount": 58,
+                  "subdivision_title": "Можайское шоссе",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_dmtr",
+                  "is_few": false,
+                  "remains_amount": 636,
+                  "supply_amount": 0,
+                  "total_amount": 636,
+                  "subdivision_title": "Дмитровское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_nvraz",
+                  "is_few": false,
+                  "remains_amount": 876,
+                  "supply_amount": 0,
+                  "total_amount": 876,
+                  "subdivision_title": "Новорязанское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_smfp",
+                  "is_few": true,
+                  "remains_amount": 28,
+                  "supply_amount": 0,
+                  "total_amount": 28,
+                  "subdivision_title": "Симферопольское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                }
+              ]
+            }
+          ],
+          "supply_to_stock": {
+            "title": "Привезем в магазины",
+            "list": [
+              {
+                "delivery_type": "date",
+                "request_date": 1796393700,
+                "request_date_title": "при заказе до 04/12 до 17:15",
+                "supply_date": 1796459400,
+                "supply_date_title": "05/12 в 11:30",
+                "total": 636,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_mir",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 636,
+                    "total_amount": 636,
+                    "subdivision_title": "Петрович Рядом проспект Мира",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              },
+              {
+                "delivery_type": "date",
+                "request_date": 1796415300,
+                "request_date_title": "при заказе до 04/12 до 23:15",
+                "supply_date": 1796470200,
+                "supply_date_title": "05/12 в 14:30",
+                "total": 243,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_novorisz",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 243,
+                    "total_amount": 243,
+                    "subdivision_title": "Петрович Рядом Красногорск",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              }
+            ]
+          },
+          "supply_to_own_pickup_point": {
+            "title": "Привезем в мини-магазины Петрович.Рядом",
+            "list": [
+              {
+                "delivery_type": "date",
+                "request_date": 1796393700,
+                "request_date_title": "при заказе до 04/12 до 17:15",
+                "supply_date": 1796459400,
+                "supply_date_title": "05/12 в 11:30",
+                "total": 636,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_mir",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 636,
+                    "total_amount": 636,
+                    "subdivision_title": "Петрович Рядом проспект Мира",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              },
+              {
+                "delivery_type": "date",
+                "request_date": 1796415300,
+                "request_date_title": "при заказе до 04/12 до 23:15",
+                "supply_date": 1796470200,
+                "supply_date_title": "05/12 в 14:30",
+                "total": 243,
+                "is_show_remains_amount": false,
+                "subdivision_list": [
+                  {
+                    "code": "msk_pvz_novorisz",
+                    "is_few": null,
+                    "remains_amount": 0,
+                    "supply_amount": 243,
+                    "total_amount": 243,
+                    "subdivision_title": "Петрович Рядом Красногорск",
+                    "is_show_on_map": true,
+                    "is_own_pickup_point": true,
+                    "is_around_the_clock": false
+                  }
+                ]
+              }
+            ]
+          },
+          "supply_to_pickup_point": null,
+          "delivery": {
+            "title": "Доставка",
+            "list": [
+              {
+                "type": "today",
+                "title": "Сегодня",
+                "description": "Сегодня, 2034 шт",
+                "total": 2034,
+                "request_date": null,
+                "request_date_title": null,
+                "supply_date": 1796331600
+              }
+            ],
+            "condition": {
+              "title": "Опоздаем — доставка бесплатно"
+            }
+          },
+          "is_have_one_subdivision": false,
+          "self_delivery": {
+            "in_stock": {
+              "title_structure": [
+                {
+                  "title_part": "Сегодня из 6 магазинов",
+                  "is_clickable": false
+                }
+              ],
+              "total": 2034,
+              "subdivision_list": [
+                {
+                  "code": "msk_gorsh",
+                  "is_few": false,
+                  "remains_amount": 193,
+                  "supply_amount": 0,
+                  "total_amount": 193,
+                  "subdivision_title": "Горьковское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_newrg",
+                  "is_few": false,
+                  "remains_amount": 243,
+                  "supply_amount": 0,
+                  "total_amount": 243,
+                  "subdivision_title": "Новая Рига",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_mozh",
+                  "is_few": false,
+                  "remains_amount": 58,
+                  "supply_amount": 0,
+                  "total_amount": 58,
+                  "subdivision_title": "Можайское шоссе",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_dmtr",
+                  "is_few": false,
+                  "remains_amount": 636,
+                  "supply_amount": 0,
+                  "total_amount": 636,
+                  "subdivision_title": "Дмитровское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_nvraz",
+                  "is_few": false,
+                  "remains_amount": 876,
+                  "supply_amount": 0,
+                  "total_amount": 876,
+                  "subdivision_title": "Новорязанское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                },
+                {
+                  "code": "msk_smfp",
+                  "is_few": true,
+                  "remains_amount": 28,
+                  "supply_amount": 0,
+                  "total_amount": 28,
+                  "subdivision_title": "Симферопольское ш.",
+                  "is_show_on_map": true,
+                  "is_own_pickup_point": false,
+                  "is_around_the_clock": true
+                }
+              ],
+              "condition": {
+                "title": "Бесплатно"
+              }
+            },
+            "supply_to_stock": [
+              {
+                "title_structure": [
+                  {
+                    "title_part": "Завтра из 2 магазинов",
+                    "is_clickable": false
+                  }
+                ],
+                "total": 879,
+                "list": [
+                  {
+                    "title_structure": [
+                      {
+                        "title_part": "В 11:30 при заказе сегодня до 17:15",
+                        "is_clickable": false
+                      }
+                    ],
+                    "request_date": 1796393700,
+                    "supply_date": 1796459400,
+                    "subdivision_list": [
+                      {
+                        "code": "msk_mir",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 636,
+                        "total_amount": 636,
+                        "subdivision_title": "Петрович Рядом проспект Мира",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      }
+                    ]
+                  },
+                  {
+                    "title_structure": [
+                      {
+                        "title_part": "В 14:30 при заказе сегодня до 23:15",
+                        "is_clickable": false
+                      }
+                    ],
+                    "request_date": 1796415300,
+                    "supply_date": 1796470200,
+                    "subdivision_list": [
+                      {
+                        "code": "msk_pvz_novorisz",
+                        "is_few": false,
+                        "remains_amount": 0,
+                        "supply_amount": 243,
+                        "total_amount": 243,
+                        "subdivision_title": "Петрович Рядом Красногорск",
+                        "is_show_on_map": true,
+                        "is_own_pickup_point": true,
+                        "is_around_the_clock": false
+                      }
+                    ]
+                  }
+                ],
+                "condition": {
+                  "title": "Бесплатно"
+                }
+              }
+            ],
+            "supply_to_pickup_point": null,
+            "summary_subdivisions": [
+              {
+                "code": "msk_gorsh",
+                "remains_amount": 193,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 193 шт",
+                "map_title": "193 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_newrg",
+                "remains_amount": 243,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 243 шт",
+                "map_title": "243 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_mozh",
+                "remains_amount": 58,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 58 шт",
+                "map_title": "58 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_dmtr",
+                "remains_amount": 636,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 636 шт",
+                "map_title": "636 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_nvraz",
+                "remains_amount": 876,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 876 шт",
+                "map_title": "876 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_smfp",
+                "remains_amount": 28,
+                "supply_amount": 0,
+                "icon": "check-circle",
+                "list_title": "На складе 28 шт",
+                "map_title": "28 шт",
+                "pin_color": "#05AD20",
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_mir",
+                "remains_amount": 0,
+                "supply_amount": 636,
+                "icon": "clock",
+                "list_title": "Привезем 636 шт завтра при заказе сегодня до 17:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796393700,
+                "supply_date": 1796459400,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              },
+              {
+                "code": "msk_pvz_novorisz",
+                "remains_amount": 0,
+                "supply_amount": 243,
+                "icon": "clock",
+                "list_title": "Привезем 243 шт завтра при заказе сегодня до 23:15",
+                "map_title": "Привезем",
+                "pin_color": "#FF8640",
+                "request_date": 1796415300,
+                "supply_date": 1796470200,
+                "sales_floor_amount": 0,
+                "has_samples": false
+              }
+            ],
+            "sales_floors": {
+              "total": 0,
+              "subdivision_list": null,
+              "condition": "можно посмотреть и купить.",
+              "title": "Количество указано ориентировочно. Наличие в зале может отличаться."
+            },
+            "samples": {
+              "subdivision_list": null,
+              "title": "Не для продажи, можно посмотреть в зале."
+            }
+          },
+          "condition": null
+        },
+        "links": {
+          "calculation": "https://shopexpert.petrovich.ru/"
+        },
+        "rating": 2.4,
+        "review_count": 12,
+        "is_show_alt_unit_first": false,
+        "rent": {
+          "is_rent": false,
+          "rent_compliance_product_code": null,
+          "rent_days_limit": 999,
+          "rent_kits": []
+        },
+        "kit": {
+          "components": []
+        },
+        "has_analogues": false,
+        "badges": [],
+        "is_booster": false,
+        "is_age_restricted": false,
+        "price": {
+          "gold": 565,
+          "retail": 583,
+          "points": null,
+          "individual": null,
+          "previous_price_retail": null,
+          "previous_price_rent": null,
+          "price_rent": null,
+          "price_rent_deposit": null,
+          "price_rent_unreturn": null
+        },
+        "price_alt": {
+          "gold": null,
+          "retail": null,
+          "individual": null,
+          "previous_price_retail": null,
+          "price_rent": null,
+          "price_rent_deposit": null,
+          "price_rent_unreturn": null
+        },
+        "bonus": 0,
+        "attributes": null,
+        "is_not_in_stock": false,
+        "is_infinite_shelf": false,
+        "is_solitary_shipping": false,
+        "is_in_showroom": false,
+        "is_gift_certificate": false,
+        "gift": null,
+        "promos": null,
+        "supply_days": 4
+      }
+    ],
+    "sort": [
+      {
+        "key": "price",
+        "title": "по цене",
+        "direction": [
+          "asc",
+          "desc"
+        ],
+        "direction_title": {
+          "asc": "Цена по возрастанию",
+          "desc": "Цена по убыванию"
+        },
+        "tooltip": {
+          "asc": "Цена по возрастанию",
+          "desc": "Цена по убыванию"
+        },
+        "active": null
+      },
+      {
+        "key": "natural",
+        "title": "по соответствию",
+        "direction": [
+          "desc"
+        ],
+        "direction_title": {
+          "desc": "По соответствию"
+        },
+        "tooltip": {
+          "desc": "Наиболее соответствующие вашему запросу"
+        },
+        "active": "desc"
+      },
+      {
+        "key": "rating",
+        "title": "по рейтингу",
+        "direction": [
+          "desc"
+        ],
+        "direction_title": {
+          "desc": "Рейтинг по убыванию"
+        },
+        "tooltip": {
+          "desc": "С самым высоким рейтингом"
+        },
+        "active": null
+      },
+      {
+        "key": "review",
+        "title": "по отзывам",
+        "direction": [
+          "desc"
+        ],
+        "direction_title": {
+          "desc": "Отзывы по убыванию"
+        },
+        "tooltip": {
+          "desc": "С большим количеством отзывов"
+        },
+        "active": null
+      }
+    ],
+    "pagination": {
+      "total": 9
+    },
+    "filters": [],
+    "title": null,
+    "section_tree": [],
+    "lowest_sections": [],
+    "redirect": null,
+    "has_zero_queries": false,
+    "taps": [
+      {
+        "tap": "цемрос",
+        "related_search": "цемент цемрос м500"
+      },
+      {
+        "tap": "50кг",
+        "related_search": "цемент м500 50кг"
+      },
+      {
+        "tap": "д0",
+        "related_search": "цемент м500 д0"
+      },
+      {
+        "tap": "по 25кг",
+        "related_search": "цемент м500 по 25кг"
+      },
+      {
+        "tap": "50",
+        "related_search": "цемент м500 50"
+      },
+      {
+        "tap": "25кг",
+        "related_search": "цемент м500 25кг"
+      },
+      {
+        "tap": "портландцемент",
+        "related_search": "цемент портландцемент м500"
+      }
+    ],
+    "correction": "цемент м500",
+    "filter_by_type": null
+  }
+}

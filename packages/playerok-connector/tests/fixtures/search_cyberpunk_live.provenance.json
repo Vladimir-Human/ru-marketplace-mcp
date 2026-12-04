@@ -1,0 +1,10 @@
+{
+  "url": "https://api.playerok.com/v1/catalog/items",
+  "captured_at": "2026-12-04",
+  "sha256": "67db02fdab97e8251ba97ff874496a678f502ffe1f0ab38a6f70c4bba006bf89",
+  "method": "real anonymous HTTP POST /v1/catalog/items (searchQuery='Cyberpunk 2077') captured live 2026-12-04; trimmed to 3 items and scrubbed",
+  "ground_truth": {
+    "note": "3 Cyberpunk 2077 items incl. rental 'Cyberpunk 2077 | Аренда на 3 дня' (price=90 RUB, rawPrice=90 -> no discount)."
+  },
+  "redaction_note": "2026-12-04: seller.username replaced with 'Продавец', seller.id anonymized, seller.avatarUrl cleared (R-FIXTURE-PERSONAL-DATA)"
+}

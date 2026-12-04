@@ -26,8 +26,8 @@ a connector test that patches its module's ``cffi.get`` on the seam it knows.
 # START_MODULE_CONTRACT
 # PURPOSE: Provide the shared connector assembly — pacing, refusal errors, capped reads and paced CDP extraction.
 # SCOPE: Mechanism only; per-source state stays in each connector, curl_cffi arrives as an argument and chrome_cdp imports lazily.
-# DEPENDS: mcp_core.pacing,errors; M-ATTEMPT-DEADLINE; stdlib asyncio,json,re,urllib.parse; the caller's curl_cffi get; M-CHROME-CDP inside render_json.
-# LINKS: M-KIT; M-PACING; M-ERRORS; M-ATTEMPT-DEADLINE; M-CHROME-CDP; R-TRANSPORT; R-INPUT-TRUST; R-CDP-NAV-TIMEOUT.dom-parsed; R-CDP-QUEUE-CREDIT; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs; R-OUTPUT-PAGE-URLS.
+# DEPENDS: mcp_core.challenge,pacing,errors; M-ATTEMPT-DEADLINE; stdlib asyncio,json,re,urllib.parse; the caller's curl_cffi get; M-CHROME-CDP inside render_json.
+# LINKS: M-KIT; M-CHALLENGE; M-PACING; M-ERRORS; M-ATTEMPT-DEADLINE; M-CHROME-CDP; R-TRANSPORT; R-INPUT-TRUST; R-CDP-NAV-TIMEOUT.dom-parsed; R-CDP-QUEUE-CREDIT; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs; R-OUTPUT-PAGE-URLS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # polite_wait: Enforce this source's pacing gap, reading the connector's live min_gap.
@@ -50,14 +50,17 @@ import urllib.parse
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from typing import Any
 
+from mcp_core.challenge import BOT_CHECK_PATH, on_bot_check_page
 from mcp_core.errors import ParserDriftError, TransportDownError, raise_tool_error
 from mcp_core.pacing import Pacer
 from mcp_core.transport.attempt_deadline import bounded_attempt
 
 __all__ = [
+    "BOT_CHECK_PATH",
     "blocked_error",
     "bounded_attempt",
     "host_checked_id",
+    "on_bot_check_page",
     "page_link",
     "polite_wait",
     "render_json",
@@ -93,49 +96,51 @@ def blocked_error(message: str, *, pacer: Pacer, detail: str = "", status_code: 
     return TransportDownError(message, status_code=status_code)
 
 
-# Lamoda, Megamarket and Cian put their anti-bot check (a picture slider a human
-# passes) under this path and keep the wanted page in `back_location`. Seen live on
-# all three; on Cian and Megamarket on 2026-11-16 (P0-2).
-BOT_CHECK_PATH = "/xpvnsulc/"
-
-
-def on_bot_check_page(url: object) -> bool:
-    """Whether ``url`` is the shared anti-bot check page rather than the page asked for.
-
-    Path-based on purpose: the wanted URL rides along percent-encoded in the
-    query, so only the path says where the browser actually is. Each source
-    navigates its own hosts only, so the host is the caller's concern.
-    """
-    if not isinstance(url, str) or not url:
-        return False
-    return urllib.parse.urlsplit(url).path.startswith(BOT_CHECK_PATH)
-
-
 # START_BLOCK_HOST_POLICY
+
+
+def _has_control_chars(text: str) -> bool:
+    return any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text)
 
 
 def url_on_hosts(url: str, hosts: Collection[str], *, allow_schemeless: bool = False) -> bool:
     """HTTP(S) on an exact host; only a leading-dot entry admits subdomains.
 
     Input checks and navigation share this rule (R-NAV-HOSTS.invariant).
-    Malformed authorities and browser-significant backslashes fail closed.
-    Only input parsers may opt into HTTPS for links with no scheme and no //;
-    navigation keeps requiring an explicit HTTP(S) scheme.
+    Malformed authorities, userinfo, control chars, leading/empty DNS labels,
+    and browser-significant backslashes fail closed. Only input parsers may
+    opt into HTTPS for links with no scheme and no //; navigation keeps
+    requiring an explicit HTTP(S) scheme.
     """
+    if not isinstance(url, str) or not url or _has_control_chars(url):
+        return False
     try:
         parts = urllib.parse.urlsplit(url)
         if allow_schemeless and not parts.scheme and "//" not in url:
             parts = urllib.parse.urlsplit("https://" + url)
         _ = parts.port
-        host = (parts.hostname or "").rstrip(".").lower()
+        raw_host = (parts.hostname or "").lower()
     except ValueError:
         return False
-    allowed = {item.lower().rstrip(".") for item in hosts}
+    if (
+        not raw_host
+        or raw_host.startswith(".")
+        or ".." in raw_host
+        or parts.username is not None
+        or parts.password is not None
+        or "@" in parts.netloc
+        or "\\" in parts.netloc
+    ):
+        return False
+    host = raw_host[:-1] if raw_host.endswith(".") else raw_host
+    allowed = {item.lower().removesuffix(".") for item in hosts}
     return (
         parts.scheme in {"http", "https"}
         and bool(host)
-        and "\\" not in parts.netloc
-        and (host in allowed or any(item.startswith(".") and host.endswith(item) for item in allowed))
+        and (
+            host in allowed
+            or any(item.startswith(".") and len(host) > len(item) and host.endswith(item) for item in allowed)
+        )
     )
 
 
@@ -144,9 +149,13 @@ def page_link(raw: object, site: str, hosts: Collection[str]) -> str:
 
     A site-relative path ("/catalog/...") becomes ``site`` + path; an https link on
     ``hosts`` (the registry's page_hosts) is kept; anything else - another host, plain
-    http, a scheme-relative "//host" or a bare path - is dropped as empty.
+    http, a scheme-relative "//host", control chars, userinfo or a bare path - is dropped as empty.
     """
-    path = raw.strip() if isinstance(raw, str) else ""
+    if not isinstance(raw, str):
+        return ""
+    path = raw.strip(" ")
+    if not path or _has_control_chars(path):
+        return ""
     if path.startswith("/") and not path.startswith("//") and "\\" not in path:
         return site.rstrip("/") + path
     return path if path.startswith("https://") and url_on_hosts(path, hosts) else ""

@@ -1,0 +1,102 @@
+{
+  "success": true,
+  "messages": [],
+  "body": {
+    "materialPrices": [
+      {
+        "productId": "402165412",
+        "price": {
+          "productId": "402165412",
+          "basePrice": 99990,
+          "salePrice": 99990,
+          "discounts": [],
+          "applyPersonalPrice": false,
+          "isFinalPrice": false,
+          "isSpasiboApplicable": false,
+          "isSpasiboAvailability": false
+        },
+        "bonusRubles": {
+          "productId": "402165412",
+          "total": 5000,
+          "breakdown": [
+            {
+              "promoName": "по программе M.Club",
+              "bonusType": "490001",
+              "total": 5000
+            }
+          ]
+        }
+      },
+      {
+        "productId": "401169208",
+        "price": {
+          "productId": "401169208",
+          "basePrice": 143440,
+          "salePrice": 117305,
+          "basePromoPrice": 117305,
+          "discounts": [
+            {
+              "type": "PRICE",
+              "promoId": "5000328928",
+              "promoName": "Скидка по акции",
+              "discount": 8606
+            },
+            {
+              "type": "YOUR_PRICE",
+              "promoId": "5200000010",
+              "promoName": "Твоя скидка",
+              "discount": 17529
+            }
+          ],
+          "applyPersonalPrice": false,
+          "isFinalPrice": false,
+          "isSpasiboApplicable": false,
+          "isSpasiboAvailability": false
+        },
+        "bonusRubles": {
+          "productId": "401169208",
+          "total": 5865,
+          "breakdown": [
+            {
+              "promoName": "по программе M.Club",
+              "bonusType": "490001",
+              "total": 5865
+            }
+          ]
+        }
+      },
+      {
+        "productId": "400839571",
+        "price": {
+          "productId": "400839571",
+          "basePrice": 79999,
+          "salePrice": 69999,
+          "basePromoPrice": 69999,
+          "discounts": [
+            {
+              "type": "PRICE",
+              "promoId": "5000103718",
+              "promoName": "Скидка по акции",
+              "discount": 10000
+            }
+          ],
+          "applyPersonalPrice": false,
+          "isFinalPrice": false,
+          "isSpasiboApplicable": false,
+          "isSpasiboAvailability": false
+        },
+        "bonusRubles": {
+          "productId": "400839571",
+          "total": 3500,
+          "breakdown": [
+            {
+              "promoName": "по программе M.Club",
+              "bonusType": "490001",
+              "total": 3500
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

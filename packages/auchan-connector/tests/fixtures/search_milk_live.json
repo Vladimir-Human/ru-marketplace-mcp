@@ -1,0 +1,522 @@
+{
+  "items": [
+    {
+      "id": null,
+      "name": null,
+      "products": [
+        {
+          "id": 4439,
+          "productId": 5170,
+          "code": "moloko-m-ultrapasterizovannoe-3-2-950-g",
+          "name": "Молоко ультрапастеризованное питьевое «М» нормализованное стерилизованное 3,2% БЗМЖ, 950 г",
+          "gimaId": "37640",
+          "categoryCodes": [
+            "moloko-syr-yayca",
+            "moloko-slivki-molochnye-kokteyli-i-sguschennoe-moloko",
+            "moloko"
+          ],
+          "categoryNames": [
+            "Молочные продукты, яйца",
+            "Молоко, сливки",
+            "Молоко"
+          ],
+          "basketStep": 1,
+          "active": true,
+          "isAdult": false,
+          "isB2b": true,
+          "is_new": false,
+          "stock": {
+            "qty": 1435,
+            "storeId": 18,
+            "not_available": false
+          },
+          "price": {
+            "value": 119.99,
+            "currency": "RUB",
+            "per": "item"
+          },
+          "image": {
+            "id": 36216561
+          },
+          "imageUrl": "https://www.auchan.ru/files/original/36216561",
+          "media": [
+            36216561
+          ],
+          "mediaUrls": [
+            "https://www.auchan.ru/files/original/36216561",
+            "https://www.auchan.ru/files/original/36216567",
+            "https://www.auchan.ru/files/original/36216576",
+            "https://www.auchan.ru/files/original/25003765"
+          ],
+          "brandName": "М",
+          "rate": {
+            "rating": 4.9,
+            "reviews_qnt": 238
+          },
+          "modifications": [],
+          "badges": [],
+          "in_combo": false,
+          "package_display": "950 мл"
+        },
+        {
+          "id": 5834,
+          "productId": 5174,
+          "code": "moloko-mu-u-ultrapasterizovannoe-3-2-925-ml",
+          "name": "Молоко ультрапастеризованное «МУ-У» стерилизованное 3,2% БЗМЖ, 925 мл",
+          "gimaId": "883651",
+          "categoryCodes": [
+            "moloko-syr-yayca",
+            "moloko-slivki-molochnye-kokteyli-i-sguschennoe-moloko",
+            "moloko"
+          ],
+          "categoryNames": [
+            "Молочные продукты, яйца",
+            "Молоко, сливки",
+            "Молоко"
+          ],
+          "basketStep": 1,
+          "active": true,
+          "isAdult": false,
+          "isB2b": true,
+          "is_new": false,
+          "stock": {
+            "qty": 265,
+            "storeId": 18,
+            "not_available": false
+          },
+          "price": {
+            "value": 99.99,
+            "currency": "RUB",
+            "per": "item"
+          },
+          "oldPrice": {
+            "value": 133.99,
+            "currency": "RUB",
+            "per": "item"
+          },
+          "discount": {
+            "id": 5834,
+            "value": 34,
+            "value_type": 2,
+            "change": 34,
+            "size": 25,
+            "date_start": "2026-11-25",
+            "date_end": "2026-12-09",
+            "is_pl_discount": true
+          },
+          "image": {
+            "id": 34003092
+          },
+          "imageUrl": "https://www.auchan.ru/files/original/34003092",
+          "media": [
+            34003092
+          ],
+          "mediaUrls": [
+            "https://www.auchan.ru/files/original/34003092",
+            "https://www.auchan.ru/files/original/34003095",
+            "https://www.auchan.ru/files/original/30625212"
+          ],
+          "brandName": "МУ-У",
+          "rate": {
+            "rating": 4.8,
+            "reviews_qnt": 163
+          },
+          "modifications": [],
+          "badges": [
+            {
+              "id": 8,
+              "code": "discount",
+              "type": "promo",
+              "rang": 20,
+              "description": null,
+              "image_link": null,
+              "adaptive_image_link": null,
+              "mobile_image_link": null,
+              "value": 0,
+              "value_text": null,
+              "quantity": null,
+              "meta": {
+                "id": 5834,
+                "is_pl_discount": true,
+                "change": 34,
+                "size": 25,
+                "value": 34,
+                "value_type": 2,
+                "date_start": "2026-11-25",
+                "date_end": "2026-12-09"
+              }
+            }
+          ],
+          "in_combo": false,
+          "package_display": "925 мл"
+        },
+        {
+          "id": 8934,
+          "productId": 9220,
+          "code": "moloko-ultrapasterizovannoe-mu-u-2-5-925-ml",
+          "name": "Молоко ультрапастеризованное питьевое «МУ-У» цельное обезжиренное стерилизованное 2,5% ГОСТ БЗМЖ, 950 г",
+          "gimaId": "120323",
+          "categoryCodes": [
+            "moloko-syr-yayca",
+            "moloko-slivki-molochnye-kokteyli-i-sguschennoe-moloko",
+            "moloko"
+          ],
+          "categoryNames": [
+            "Молочные продукты, яйца",
+            "Молоко, сливки",
+            "Молоко"
+          ],
+          "basketStep": 1,
+          "active": true,
+          "isAdult": false,
+          "isB2b": true,
+          "is_new": false,
+          "stock": {
+            "qty": 337,
+            "storeId": 18,
+            "not_available": false
+          },
+          "price": {
+            "value": 119.99,
+            "currency": "RUB",
+            "per": "item"
+          },
+          "oldPrice": {
+            "value": 133.99,
+            "currency": "RUB",
+            "per": "item"
+          },
+          "discount": {
+            "id": 8934,
+            "value": 14,
+            "value_type": 2,
+            "change": 14,
+            "size": 10,
+            "date_start": "2026-11-26",
+            "date_end": "2026-12-09",
+            "is_pl_discount": false
+          },
+          "image": {
+            "id": 34265952
+          },
+          "imageUrl": "https://www.auchan.ru/files/original/34265952",
+          "media": [
+            34265952
+          ],
+          "mediaUrls": [
+            "https://www.auchan.ru/files/original/34265952",
+            "https://www.auchan.ru/files/original/30614588",
+            "https://www.auchan.ru/files/original/30614620"
+          ],
+          "brandName": "МУ-У",
+          "rate": {
+            "rating": 4.9,
+            "reviews_qnt": 95
+          },
+          "modifications": [],
+          "badges": [
+            {
+              "id": 52,
+              "code": "progress_discount_1",
+              "type": "promo",
+              "rang": 10,
+              "description": null,
+              "image_link": null,
+              "adaptive_image_link": null,
+              "mobile_image_link": null,
+              "value": 29,
+              "value_text": null,
+              "quantity": 2,
+              "meta": {
+                "value": 29,
+                "quantity": 2
+              }
+            },
+            {
+              "id": 8,
+              "code": "discount",
+              "type": "promo",
+              "rang": 20,
+              "description": null,
+              "image_link": null,
+              "adaptive_image_link": null,
+              "mobile_image_link": null,
+              "value": 0,
+              "value_text": null,
+              "quantity": null,
+              "meta": {
+                "id": 8934,
+                "is_pl_discount": false,
+                "change": 14,
+                "size": 10,
+                "value": 14,
+                "value_type": 2,
+                "date_start": "2026-11-26",
+                "date_end": "2026-12-09"
+              }
+            }
+          ],
+          "in_combo": false,
+          "package_display": "950 мл"
+        },
+        {
+          "id": 20354209,
+          "productId": 314541,
+          "code": "kp-syr-tofu-klassicheskiy-250g",
+          "name": "Сыр растительный соевый Тофу Классический АШАН Красная птица Просто полезно Vegan кусок БЗМЖ, 250 г",
+          "gimaId": "122517",
+          "categoryCodes": [
+            "syry",
+            "rastitelnye_tofu"
+          ],
+          "categoryNames": [
+            "Сыр",
+            "Растительные, тофу"
+          ],
+          "basketStep": 1,
+          "active": true,
+          "isAdult": false,
+          "isB2b": true,
+          "is_new": false,
+          "stock": {
+            "qty": 25,
+            "storeId": 18,
+            "not_available": false
+          },
+          "price": {
+            "value": 129.99,
+            "currency": "RUB",
+            "per": "item"
+          },
+          "image": {
+            "id": 37199955
+          },
+          "imageUrl": "https://www.auchan.ru/files/original/37199955",
+          "media": [
+            37199955
+          ],
+          "mediaUrls": [
+            "https://www.auchan.ru/files/original/37199955",
+            "https://www.auchan.ru/files/original/30543936",
+            "https://www.auchan.ru/files/original/37966089",
+            "https://www.auchan.ru/files/original/37966092",
+            "https://www.auchan.ru/files/original/37966095"
+          ],
+          "brandName": "АШАН Красная птица",
+          "cashback": {
+            "point": null,
+            "percent": 5,
+            "limit_type": "шт",
+            "limit": 0,
+            "is_delayed": false
+          },
+          "rate": {
+            "rating": 4.4,
+            "reviews_qnt": 74
+          },
+          "modifications": [],
+          "badges": [
+            {
+              "id": 2,
+              "code": "cashback",
+              "type": "promo",
+              "rang": 40,
+              "description": null,
+              "image_link": null,
+              "adaptive_image_link": null,
+              "mobile_image_link": null,
+              "value": 0,
+              "value_text": null,
+              "quantity": null,
+              "meta": {
+                "point": null,
+                "points_type": "AUCH_PT",
+                "percent": 5,
+                "limit_type": "шт",
+                "limit": 0,
+                "is_delayed": false
+              }
+            },
+            {
+              "id": 23,
+              "code": "private_label",
+              "type": "promo",
+              "rang": 90,
+              "description": "Наша марка - создано АШАН",
+              "image_link": null,
+              "adaptive_image_link": null,
+              "mobile_image_link": null,
+              "value": 0,
+              "value_text": null,
+              "quantity": null,
+              "meta": null
+            }
+          ],
+          "in_combo": false,
+          "package_display": "250 г"
+        },
+        {
+          "id": 67320540,
+          "productId": 771870,
+          "code": "lakomo-syr-toplen-50-bzmzh-ves",
+          "name": "Сыр топленое молоко «Лакомо» 50% БЗМЖ, вес",
+          "gimaId": "572855",
+          "categoryCodes": [
+            "syry",
+            "polutverdye"
+          ],
+          "categoryNames": [
+            "Сыр",
+            "Полутвердые"
+          ],
+          "basketStep": 0.25,
+          "active": true,
+          "isAdult": false,
+          "isB2b": false,
+          "is_new": true,
+          "stock": {
+            "qty": 13.18,
+            "storeId": 18,
+            "not_available": false
+          },
+          "price": {
+            "value": 749.99,
+            "currency": "RUB",
+            "per": "weight_kg"
+          },
+          "image": {
+            "id": 38506231
+          },
+          "imageUrl": "https://www.auchan.ru/files/original/38506231",
+          "media": [
+            38506231
+          ],
+          "mediaUrls": [
+            "https://www.auchan.ru/files/original/38506231",
+            "https://www.auchan.ru/files/original/38506240"
+          ],
+          "brandName": "Лакомо",
+          "rate": {
+            "rating": 4.5,
+            "reviews_qnt": 11
+          },
+          "modifications": [],
+          "badges": [
+            {
+              "id": 20,
+              "code": "new",
+              "type": "promo",
+              "rang": 80,
+              "description": null,
+              "image_link": null,
+              "adaptive_image_link": null,
+              "mobile_image_link": null,
+              "value": 0,
+              "value_text": null,
+              "quantity": null,
+              "meta": null
+            }
+          ],
+          "in_combo": false,
+          "package_display": " "
+        },
+        {
+          "id": 4413506,
+          "productId": 56911,
+          "code": "syr_toplenoe_molochko_45_radvkusa",
+          "name": "Сыр полутвердый «Радость вкуса» Топленое молочко 45% БЗМЖ кусок, вес",
+          "gimaId": "469851",
+          "categoryCodes": [
+            "syry",
+            "polutverdye"
+          ],
+          "categoryNames": [
+            "Сыр",
+            "Полутвердые"
+          ],
+          "basketStep": 0.25,
+          "active": true,
+          "isAdult": false,
+          "isB2b": false,
+          "is_new": false,
+          "stock": {
+            "qty": 103.06,
+            "storeId": 18,
+            "not_available": false
+          },
+          "price": {
+            "value": 89.99,
+            "currency": "RUB",
+            "per": "weight_100g"
+          },
+          "oldPrice": {
+            "value": 96,
+            "currency": "RUB",
+            "per": "weight_100g"
+          },
+          "discount": {
+            "id": 4413506,
+            "value": 60.1,
+            "value_type": 2,
+            "change": 60,
+            "size": 6,
+            "date_start": "2026-11-25",
+            "date_end": "2026-12-09",
+            "is_pl_discount": false
+          },
+          "image": {
+            "id": 30765512
+          },
+          "imageUrl": "https://www.auchan.ru/files/original/30765512",
+          "media": [
+            30765512
+          ],
+          "mediaUrls": [
+            "https://www.auchan.ru/files/original/30765512",
+            "https://www.auchan.ru/files/original/30765524"
+          ],
+          "brandName": "Радость вкуса",
+          "rate": {
+            "rating": 4.7,
+            "reviews_qnt": 194
+          },
+          "modifications": [],
+          "badges": [
+            {
+              "id": 8,
+              "code": "discount",
+              "type": "promo",
+              "rang": 20,
+              "description": null,
+              "image_link": null,
+              "adaptive_image_link": null,
+              "mobile_image_link": null,
+              "value": 0,
+              "value_text": null,
+              "quantity": null,
+              "meta": {
+                "id": 4413506,
+                "is_pl_discount": false,
+                "change": 60,
+                "size": 6,
+                "value": 60.1,
+                "value_type": 2,
+                "date_start": "2026-11-25",
+                "date_end": "2026-12-09"
+              }
+            }
+          ],
+          "in_combo": false,
+          "package_display": " "
+        }
+      ]
+    }
+  ],
+  "filters": [],
+  "selectedFilters": {},
+  "sort": "default",
+  "meta": {
+    "digi_is_zero_query": false
+  },
+  "products_counter": 160
+}

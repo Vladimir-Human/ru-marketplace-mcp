@@ -1,0 +1,22 @@
+{
+  "url": "https://5ka.ru/product/moloko-s-nashey-fermy-ultrapasterizovannoe-3-2-bzm--3485660/",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine from #__NEXT_DATA__ productStore.product (default public store 35XY); demonstrates multi-buy promotional_primary (76.78 от 3 шт) vs unconditional single-unit promotional_secondary (94.99 за 1 шт) and regular_secondary (119.99)",
+  "ground_truth": {
+    "product_id": "3485660",
+    "title": "Молоко С Нашей Фермы ультрапастеризованное 3.2% БЗМЖ 925мл",
+    "brand": "С Нашей Фермы",
+    "price_rub": 94.99,
+    "old_price_rub": 119.99,
+    "card_price_rub": 76.78,
+    "promo_condition": "от 3 шт",
+    "unit": "шт",
+    "is_weighted": false,
+    "volume_ml": 925,
+    "weight_g": 925,
+    "rating": 4.94,
+    "review_count": 6431,
+    "is_available": true
+  },
+  "sha256": "c0685d7d7017d3a76582207ad0de80ae7f6dc32d4bbf6ed36e2e71de71957aa4"
+}

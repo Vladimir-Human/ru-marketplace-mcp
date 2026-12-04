@@ -132,3 +132,58 @@ def test_raise_tool_error_leaves_non_string_fields_untouched():
     assert payload["retry_after_s"] == 5.0
     assert payload["retryable"] is True
     assert payload["status_code"] == 429
+
+
+_OFFICIAL_SECRET_VARS = (
+    "WB_API_KEY",
+    "OZON_API_KEY",
+    "OZON_CLIENT_ID",
+    "YANDEX_MARKET_API_KEY",
+    "YANDEX_API_KEY",
+    "AVITO_CLIENT_ID",
+    "AVITO_CLIENT_SECRET",
+)
+
+
+@pytest.mark.req("R-OFFICIAL-API-OPTIN.secret-hygiene", "R-SECRET-ENV-VALUES")
+@pytest.mark.parametrize("env_var", _OFFICIAL_SECRET_VARS)
+def test_official_api_secret_env_vars_are_registered_and_redacted(caplog, monkeypatch, env_var):
+    from mcp_core.redact import SECRET_ENV_VARS, redact_error_text
+
+    assert env_var in SECRET_ENV_VARS
+    secret = f"opaque-{env_var.lower()}-value-987654"
+    monkeypatch.setenv(env_var, secret)
+
+    cleaned = redact_error_text(f"official API call failed with credential {secret}")
+    assert secret not in cleaned
+    assert "<redacted>" in cleaned
+
+    with caplog.at_level(logging.INFO, logger="mcp_connector"):
+        log_event("official_api.error", detail=f"leaked {secret}", env=env_var)
+    assert secret not in caplog.text
+
+    with pytest.raises(ToolError) as excinfo:
+        raise_tool_error(TransportDownError(f"upstream rejected {secret}", provider="official"))
+    assert secret not in str(excinfo.value)
+
+
+@pytest.mark.req("R-OFFICIAL-API-OPTIN.secret-hygiene", "R-SECRET-REDACTION")
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        ("Authorization: wbRawOpaqueToken99887766", "wbRawOpaqueToken99887766"),
+        ("Api-Key: ozon-api-key-secret-value-4455", "ozon-api-key-secret-value-4455"),
+        ("Client-Id: 9988776655", "9988776655"),
+        ("X-Client-Secret: wb-partner-secret-xyz", "wb-partner-secret-xyz"),
+        ("grant_type=client_credentials&client_secret=avitoSecret998877&scope=items", "avitoSecret998877"),
+        ('{"access_token": "avitoJsonRawTok112233", "expires_in": 86400}', "avitoJsonRawTok112233"),
+        ('{"client_secret": "avitoJsonClientSec445566"}', "avitoJsonClientSec445566"),
+    ],
+)
+def test_official_api_headers_and_form_secrets_are_redacted_idempotently(text, secret):
+    from mcp_core.redact import redact_error_text
+
+    once = redact_error_text(text)
+    assert secret not in once
+    assert "<redacted>" in once
+    assert redact_error_text(once) == once

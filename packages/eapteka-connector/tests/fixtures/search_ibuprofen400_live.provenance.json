@@ -1,0 +1,10 @@
+{
+  "url": "https://www.eapteka.ru/search/?q=%D0%B8%D0%B1%D1%83%D0%BF%D1%80%D0%BE%D1%84%D0%B5%D0%BD+400",
+  "captured_at": "2026-12-04",
+  "sha256": "1d3e1eba14f4e878bdbb4ff8cdb4de35e5181e3562999ceadac8812642b76165",
+  "method": "real anonymous HTTP GET captured live 2026-12-04, trimmed to nav decoy + 4 real listing-card articles + pagination",
+  "ground_truth": {
+    "note": "data-total=53; 4 articles: 517876 (81 RUB, МИГ, Ибупрофен, Новартис Нева ООО), 209706 (153 RUB), 519998 (114 RUB, old 136 RUB), 521594 (371 RUB). Nav decoy id227167 excluded."
+  },
+  "redaction_note": "2026-12-04: stripped inline SVGs, page chrome/scripts, and remaining 21 articles"
+}

@@ -1,0 +1,11 @@
+{
+  "url": "https://www.compday.ru/search/?q=xqjvpk8842",
+  "captured_at": "2026-12-03",
+  "sha256": "bd8a955bbbd959ae00f85859f5884fc1171d3cb2004c21fe6043b49a4439cd50",
+  "method": "real SSR empty-search page captured live 2026-12-03 via plain httpx GET, trimmed to <main>",
+  "ground_truth": {
+    "query": "xqjvpk8842",
+    "total_available": 0,
+    "items": 0
+  }
+}

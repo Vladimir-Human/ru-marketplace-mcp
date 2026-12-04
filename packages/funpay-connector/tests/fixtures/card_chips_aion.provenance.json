@@ -1,0 +1,10 @@
+{
+  "url": "https://funpay.com/chips/offer?id=19342145-6-6-1415-4",
+  "captured_at": "2026-12-04",
+  "sha256": "179a522f57de7df0cdd44fc003ce7661acc0dd151f770b071fd08c617e3c591b",
+  "method": "real anonymous HTTP GET /chips/offer?id=19342145-6-6-1415-4 captured live 2026-12-04; trimmed and privacy-scrubbed",
+  "ground_truth": {
+    "note": "offer_id='19342145-6-6-1415-4', offer_kind='chips', game='Aion (RU)', category='Кинары', price_rub=0.78, unit_label='1кк', delivery_type='Игровая валюта', server='Асгард', side='Элийцы', stock_amount='4000 кк кинар', availability='active', seller_rating=None ('?' из 5), seller_review_count=4."
+  },
+  "redaction_note": "2026-12-04: chat header, seller username, data-seller id, avatars, CSRF token and buyer reviews stripped/scrubbed (R-FIXTURE-PERSONAL-DATA)"
+}

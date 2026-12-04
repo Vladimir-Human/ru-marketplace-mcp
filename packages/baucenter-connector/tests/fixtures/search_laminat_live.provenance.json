@@ -1,0 +1,18 @@
+{
+  "url": "https://baucenter.ru/search/?query=%D0%BB%D0%B0%D0%BC%D0%B8%D0%BD%D0%B0%D1%82",
+  "captured_at": "2026-12-04",
+  "sha256": "e3df934cb46d71b8ded743411b899cc84129e01908f469aa3155f488a18179a6",
+  "method": "captured live on 2026-12-04 via anonymous Tier-1 GET; trimmed to __NEXT_DATA__ initialState['search-page'] first 3 laminate items showing dual m2 + pack prices",
+  "ground_truth": {
+    "query": "ламинат",
+    "total": 790,
+    "first_item": {
+      "article": "150000941",
+      "price_rub": 1290.0,
+      "price_unit": "м²",
+      "secondary_price_rub": 2720.61,
+      "secondary_price_unit": "упак.",
+      "in_stock": true
+    }
+  }
+}

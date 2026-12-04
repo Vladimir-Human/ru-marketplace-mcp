@@ -1,0 +1,15 @@
+{
+  "url": "https://www.compday.ru/komplektuyuszie/materinskie-platy/570621.htm",
+  "captured_at": "2026-12-03",
+  "sha256": "aa37b507bfaaeed99420be14612ac8ee5fd5bdf905b3e143d97f1e42ab3a1086",
+  "method": "real SSR product card captured live 2026-12-03 via plain httpx GET, trimmed to JSON-LD + #pageProductCard + first 2 spec groups preserving exact DOM nesting",
+  "ground_truth": {
+    "product_id": "570621",
+    "title": "ASUS TUF GAMING B850-E WIFI",
+    "price_rub": 23770.0,
+    "price_cash_rub": 20855.0,
+    "availability_text": "через 1-2 дня",
+    "in_stock": true
+  },
+  "redaction_note": "2026-12-03: store contact phone/email masked if present; product markup preserved verbatim"
+}

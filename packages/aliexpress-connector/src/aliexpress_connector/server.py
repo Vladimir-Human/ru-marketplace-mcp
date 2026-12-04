@@ -68,12 +68,17 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import (
+    ChallengeMatch,
+    classify_nav_blocked,
+    detect_challenge_page_payload,
+    detect_challenge_url,
+)
 from mcp_core.dom import JS_HELPERS, title_from_tile
 from mcp_core.errors import (
     BadRequestError,
     ChallengeRequiredError,
     ParserDriftError,
-    RateLimitedError,
     ToolError,
     TransportDownError,
     raise_tool_error,
@@ -101,7 +106,7 @@ from aliexpress_connector.shape_reference import SEARCH_REQUIRED_KEYS, SEARCH_SH
 
 _settings = get_settings()
 
-SERVER_VERSION = "2.12.0"
+SERVER_VERSION = "3.0.0"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 ALLOWED_HOSTS = BY_NAME["aliexpress"].page_hosts
@@ -181,16 +186,21 @@ def _extract_item_id(raw: str) -> str | None:
     return match.group(1) if match else None
 
 
+def _challenge_match(payload: dict[str, Any]) -> ChallengeMatch | None:
+    """Detect x5sec or any other positive anti-bot challenge on a rendered payload."""
+    return detect_challenge_page_payload(payload, default_type="x5sec")
+
+
 def _is_punish(payload: dict[str, Any]) -> bool:
-    """The x5sec challenge page is a transport verdict, not data."""
-    return bool(payload.get("punish")) or bool(payload.get("url") and "punish" in str(payload["url"]))
+    """The x5sec or anti-bot challenge page is a transport verdict, not data."""
+    return _challenge_match(payload) is not None
 
 
-def _challenge_error(detail: str = "") -> ChallengeRequiredError:
-    # A human must pass x5sec, so this is challenge_required (retryable_now
+def _challenge_error(detail: str = "", *, challenge_type: str = "x5sec") -> ChallengeRequiredError:
+    # A human must pass the challenge, so this is challenge_required (retryable_now
     # false), as for Taobao's x5sec (R-CHALLENGE-ACTION).
     message = (
-        "AliExpress challenged the session (x5sec). Open aliexpress.ru in the "
+        f"AliExpress challenged the session ({challenge_type}). Open aliexpress.ru in the "
         "scraping-profile Chrome, pass the check by hand, then retry; the "
         "connector never solves captchas itself."
     )
@@ -199,7 +209,7 @@ def _challenge_error(detail: str = "") -> ChallengeRequiredError:
         message += f" {hint}"
     if detail:
         message += f" Detail: {detail[:160]}"
-    return ChallengeRequiredError(message, provider="aliexpress")
+    return ChallengeRequiredError(message, provider="aliexpress", challenge_type=challenge_type)
 
 
 def _empty_page_summary(payload: dict[str, Any]) -> str:
@@ -283,7 +293,8 @@ _SEARCH_EXTRACT_TEMPLATE = """
             if (el.children.length) continue;
             const t = (el.textContent || '').replace(/\\s+/g, ' ').trim();
             if (!t || t.length > 400) continue;
-            if (DECOY_RE.test(t)) continue;
+            if (isNonRegularPriceKind(el, tile)) continue;
+            if (DECOY_RE.test(t) || (CONDITIONAL_PRICE_RE.test(t) && HAS_GLYPH.test(t))) continue;
             if (/с\\s+купоном/i.test(t) || /^[\\d\\s\\u00a0.,+-]+\\s*₽$/i.test(t)) continue;
             if (/купили$/i.test(t) || /^до\\s+\\d+\\s+дн/i.test(t) || /^(бесплатно|рекомендуем)$/i.test(t)) continue;
             const digits = ((t.match(/\\d/g) || []).length);
@@ -376,6 +387,8 @@ def _scored_prices(
     if not attached_raw:
         return regular, coupon
     for candidate in attached_raw:
+        if R.is_conditional_price_text(candidate):
+            continue
         text = str(candidate).strip().lower()
         if text.startswith("+"):
             continue
@@ -577,6 +590,13 @@ async def _cdp_card(url: str, ctx: Context | None) -> dict[str, Any]:
         async with open_page(
             _LANDING, wait_ms=9000, navigation_timeout_ms=TIMEOUT * 1000, allowed_hosts=ALLOWED_HOSTS
         ) as page:
+            if match := detect_challenge_url(getattr(page, "url", "")):
+                _pacer.record_refusal()
+                raise_tool_error(
+                    _challenge_error(
+                        f"the landing tab opened onto a challenge ({match.reason})", challenge_type=match.challenge_type
+                    )
+                )
             context = getattr(page, "context", None)
             if context is None:
                 # Raw CDP has no Playwright page context: open the item as a popup
@@ -755,61 +775,74 @@ async def aliexpress_search(
     log_event("aliexpress_search.start", query=query[:60])
     try:
         url = f"{SEARCH_URL}?SearchText={urllib.parse.quote(query.strip())}"
+
+        def _build_search(payload: dict[str, Any], tier: str) -> AliSearchResponse:
+            items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
+            if not items_raw:
+                raise_tool_error(
+                    ParserDriftError(
+                        "rendered search page yielded zero product tiles — either the query matched nothing "
+                        "or the DOM shape moved; verify manually" + _empty_page_summary(payload)
+                    )
+                )
+            items = []
+            coupon_seen = 0
+            for t in items_raw:
+                if not isinstance(t, dict):
+                    continue
+                price, old_price, coupon = _tile_prices(t)
+                if coupon is not None:
+                    coupon_seen += 1
+                items.append(_item_from_payload(t, price=price, old_price=old_price))
+            warnings: list[str] = []
+            if items and all(it.price_rub is None for it in items):
+                warnings.append("no_prices_on_page")
+            if len(items) >= 48:
+                warnings.append(
+                    "info:truncated_at_48: the grid exceeds the 48-tile cap — refine the query to see the rest"
+                )
+            if coupon_seen:
+                warnings.append(
+                    f"info:coupon_seen: {coupon_seen} tile(s) advertise a coupon price; price_rub carries the regular "
+                    f"price and the coupon value is not part of the response — treat 'cheapest' ranking with care"
+                )
+            drift = R.shape_drift_warning(payload, ((key,) for key in SEARCH_REQUIRED_KEYS), source="aliexpress_search")
+            if drift:
+                warnings.append(drift)
+            result = AliSearchResponse(query=query, tier_used=tier, count=len(items), items=items)
+            attached = R.attach_meta(
+                result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="aliexpress_search"
+            )
+            result.meta = MetaOut(**attached["_meta"])
+            return result
+
         cached = _cache.get(url)
         if cached is not None:
-            payload, tier = cached, "cache"
-        else:
+            return _build_search(cached, "cache")
+        async with _cache.single_flight(url):
+            cached = _cache.get(url)
+            if cached is not None:
+                return _build_search(cached, "cache")
             try:
                 payload = await _cdp_render_search(url, ctx)
             except NavBlocked as exc:
-                raise_tool_error(TransportDownError(f"AliExpress navigation blocked (HTTP {exc.status})."))
-            if _is_punish(payload):
-                _pacer.record_refusal()
-                raise_tool_error(_challenge_error())
-            tier = "cdp"
-        items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
-        if not items_raw:
-            raise_tool_error(
-                ParserDriftError(
-                    "rendered search page yielded zero product tiles — either the query matched nothing "
-                    "or the DOM shape moved; verify manually" + _empty_page_summary(payload)
+                if err := classify_nav_blocked(exc, provider="aliexpress", retry_after_s=30.0):
+                    _pacer.record_refusal()
+                    raise_tool_error(err)
+                raise_tool_error(
+                    TransportDownError(
+                        f"AliExpress navigation blocked (HTTP {exc.status}).",
+                        provider="aliexpress",
+                        status_code=exc.status,
+                    )
                 )
-            )
-        items = []
-        coupon_seen = 0
-        for t in items_raw:
-            if not isinstance(t, dict):
-                continue
-            price, old_price, coupon = _tile_prices(t)
-            if coupon is not None:
-                coupon_seen += 1
-            items.append(_item_from_payload(t, price=price, old_price=old_price))
-        warnings: list[str] = []
-        if items and all(it.price_rub is None for it in items):
-            warnings.append("no_prices_on_page")
-        if len(items) >= 48:
-            warnings.append("info:truncated_at_48: the grid exceeds the 48-tile cap — refine the query to see the rest")
-        if coupon_seen:
-            warnings.append(
-                f"info:coupon_seen: {coupon_seen} tile(s) advertise a coupon price; price_rub carries the regular "
-                f"price and the coupon value is not part of the response — treat 'cheapest' ranking with care"
-            )
-        # The selfcheck compares this payload against the captured
-        # required-key registry; the tool's own answer now carries the same
-        # drift signal, so an agent does not need a human running doctor to
-        # learn the shape moved. Zero tiles raise before this point, so the
-        # key check never runs on a vacuously empty payload.
-        drift = R.shape_drift_warning(payload, ((key,) for key in SEARCH_REQUIRED_KEYS), source="aliexpress_search")
-        if drift:
-            warnings.append(drift)
-        result = AliSearchResponse(query=query, tier_used=tier, count=len(items), items=items)
-        attached = R.attach_meta(
-            result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="aliexpress_search"
-        )
-        result.meta = MetaOut(**attached["_meta"])
-        if tier != "cache" and result.meta.healthy:
-            _cache.set(url, payload)
-        return result
+            if challenge := _challenge_match(payload):
+                _pacer.record_refusal()
+                raise_tool_error(_challenge_error(challenge.reason, challenge_type=challenge.challenge_type))
+            result = _build_search(payload, "cdp")
+            if result.meta.healthy:
+                _cache.set(url, payload)
+            return result
     except ToolError:
         raise
     except Exception as exc:
@@ -861,71 +894,80 @@ async def aliexpress_card(
         # Rebuilt from SITE_BASE: the page opens in the operator's own Chrome,
         # so the target host must come from us, never from the argument.
         url = f"{SITE_BASE}/item/{item_id}.html"
+
+        def _build_card(payload: dict[str, Any], tier: str) -> AliCardResponse:
+            title = R.flatten_text(payload.get("title"))
+            price, old_price = _card_prices(payload)
+            rating = R.coerce_rating(payload.get("rating_text"))
+            orders: int | None = None
+            meta_desc = payload.get("meta_description")
+            if orders is None and isinstance(meta_desc, str):
+                match = re.search(r"➜\s*([\d\s\u00a0]+)\s+заказ(?:ов|а)?\b", meta_desc)
+                if match:
+                    orders = R.coerce_int(match.group(1).replace("\u00a0", " ").replace(" ", ""))
+            if rating is None and isinstance(meta_desc, str):
+                match = re.search(r"Рейтинг\s*-\s*(\d[.,]\d)", meta_desc)
+                if match:
+                    rating = R.coerce_rating(match.group(1))
+            if title is None and price is None:
+                raise_tool_error(
+                    ParserDriftError(
+                        "rendered card has neither title nor price — the card shape moved; verify manually"
+                    )
+                )
+            warnings: list[str] = []
+            if price is None:
+                warnings.append(
+                    "price_missing: the price module did not render — treat availability of this field as unknown"
+                )
+            if orders is None:
+                warnings.append(
+                    "orders_count_missing: the SEO block it is read from was absent — drift-prone, not necessarily zero"
+                )
+            result = AliCardResponse(
+                item_id=item_id,
+                title=title,
+                price_rub=price,
+                old_price_rub=old_price,
+                rating=rating,
+                orders_count=orders,
+                url=url,
+                tier_used=tier,
+            )
+            attached = R.attach_meta(
+                result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="aliexpress_card"
+            )
+            result.meta = MetaOut(**attached["_meta"])
+            return result
+
         cached = _cache.get(url)
         if cached is not None:
-            payload, tier = cached, "cache"
-        else:
+            return _build_card(cached, "cache")
+        async with _cache.single_flight(url):
+            cached = _cache.get(url)
+            if cached is not None:
+                return _build_card(cached, "cache")
             try:
                 payload = await _cdp_card(url, ctx)
             except NavBlocked as exc:
-                if "punish" in (exc.final_url or ""):
+                if err := classify_nav_blocked(exc, provider="aliexpress", retry_after_s=30.0):
                     _pacer.record_refusal()
-                    raise_tool_error(_challenge_error("the item tab opened onto an x5sec challenge"))
-                if exc.status == 429:
-                    _pacer.record_refusal()
-                    raise_tool_error(
-                        RateLimitedError("AliExpress rate limited the item tab (HTTP 429).", retry_after_s=30.0)
+                    raise_tool_error(err)
+                raise_tool_error(
+                    TransportDownError(
+                        f"AliExpress navigation blocked (HTTP {exc.status}).",
+                        provider="aliexpress",
+                        status_code=exc.status,
                     )
-                raise_tool_error(TransportDownError(f"AliExpress navigation blocked (HTTP {exc.status})."))
-            if _is_punish(payload):
+                )
+            if challenge := _challenge_match(payload):
                 _pacer.record_refusal()
-                raise_tool_error(_challenge_error())
-            tier = "cdp"
-        title = R.flatten_text(payload.get("title"))
-        price, old_price = _card_prices(payload)
-        rating = R.coerce_rating(payload.get("rating_text"))
-        # Orders arrive from the SEO description block only: the extractor
-        # emits meta_description, and there is no dedicated orders field in the
-        # sticky/card modules measured so far.
-        orders: int | None = None
-        meta_desc = payload.get("meta_description")
-        if orders is None and isinstance(meta_desc, str):
-            match = re.search(r"➜\s*([\d\s\u00a0]+)\s+заказ(?:ов|а)?\b", meta_desc)
-            if match:
-                orders = R.coerce_int(match.group(1).replace("\u00a0", " ").replace(" ", ""))
-        if rating is None and isinstance(meta_desc, str):
-            match = re.search(r"Рейтинг\s*-\s*(\d[.,]\d)", meta_desc)
-            if match:
-                rating = R.coerce_rating(match.group(1))
-        if title is None and price is None:
-            raise_tool_error(
-                ParserDriftError("rendered card has neither title nor price — the card shape moved; verify manually")
-            )
-        warnings: list[str] = []
-        if price is None:
-            warnings.append(
-                "price_missing: the price module did not render — treat availability of this field as unknown"
-            )
-        if orders is None:
-            warnings.append(
-                "orders_count_missing: the SEO block it is read from was absent — drift-prone, not necessarily zero"
-            )
-        result = AliCardResponse(
-            item_id=item_id,
-            title=title,
-            price_rub=price,
-            old_price_rub=old_price,
-            rating=rating,
-            orders_count=orders,
-            url=url,
-            tier_used=tier,
-        )
-        attached = R.attach_meta(result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="aliexpress_card")
-        result.meta = MetaOut(**attached["_meta"])
-        # Keep partial-card responses unchanged, but let missing fields recover.
-        if tier != "cache" and title is not None and price is not None and result.meta.healthy:
-            _cache.set(url, payload)
-        return result
+                raise_tool_error(_challenge_error(challenge.reason, challenge_type=challenge.challenge_type))
+            result = _build_card(payload, "cdp")
+            # Keep partial-card responses unchanged, but let missing fields recover.
+            if result.title is not None and result.price_rub is not None and result.meta.healthy:
+                _cache.set(url, payload)
+            return result
     except ToolError:
         raise
     except Exception as exc:

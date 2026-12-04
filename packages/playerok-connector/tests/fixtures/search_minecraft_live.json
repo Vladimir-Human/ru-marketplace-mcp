@@ -1,0 +1,190 @@
+{
+  "items": [
+    {
+      "id": "1f195d96-92b8-6e20-c6ac-2093788ce896",
+      "slug": "2093788ce896-minecraft-java-bedrock-licenziya-polnyy-dostup-pochta",
+      "name": "❄️ Minecraft Java + Bedrock [Лицензия] ✅ | Полный доступ 🔐+ Почта🎄",
+      "price": 779,
+      "rawPrice": 999,
+      "feeMultiplier": 0.2,
+      "priority": "PREMIUM",
+      "priorityPosition": 10,
+      "sellerType": "USER",
+      "isOfficial": false,
+      "isAutomated": false,
+      "dealsCounter": 170,
+      "approvalDate": "2026-12-04T06:32:59.092Z",
+      "createdAt": "2026-08-11T23:07:23.009Z",
+      "attachment": {
+        "id": "1f0eeed7-bcc6-6ce0-6a2b-474cf720824d",
+        "url": "https://i.playerok.com/6kWiCVPhgYAOvnNavGdaefw0juwiWJ_zEb9OfrV0EVc/wm:0.8:soea:5:2:0.2/rs:fill:0:300:1/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFmMGVlZWQ3LWJjYzYtNmNlMC02YTJiLTQ3NGNmNzIwODI0ZC5qcGc.jpg"
+      },
+      "isAttachmentsForbidden": false,
+      "seller": {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "username": "Продавец",
+        "role": "USER",
+        "avatarUrl": "",
+        "rating": 4.96,
+        "testimonialCounter": 43639,
+        "createdAt": "2024-02-18T05:43:39.078Z"
+      },
+      "game": {
+        "id": "1ecc48ce-4f1a-6533-28cc-9d8eecf47287",
+        "name": "Minecraft",
+        "slug": "minecraft",
+        "type": "GAME",
+        "logo": {
+          "id": "1ecc48ce-4f1a-6534-c834-7d416ebad793",
+          "url": "https://i.playerok.com/I6fX4VN-aC7UFwgcDSQuLnVS6K4J5Im8g_FHBBqZtkk/rs:fill:0:360:0/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaWNvbnMvbWluZWNyYWZ0LnBuZw.png"
+        }
+      },
+      "category": {
+        "id": "1ed69d32-9194-6010-96ec-1c370f7de00c",
+        "name": "Лицензия",
+        "slug": "license",
+        "useCustomObtaining": true
+      }
+    },
+    {
+      "id": "1f1b778f-5133-6030-aadb-3591b9c69298",
+      "slug": "3591b9c69298-500-platnyh-igr-minecraft-gd-terraria-gta-poppy-fnaf-i-dr",
+      "name": "🎮1000+ ПЛАТНЫХ ИГР: Minecraft, GD, Terraria, GTA, Poppy, Fnaf и др.",
+      "price": 99,
+      "rawPrice": 299,
+      "feeMultiplier": 0.2,
+      "priority": "PREMIUM",
+      "priorityPosition": 10,
+      "sellerType": "USER",
+      "isOfficial": false,
+      "isAutomated": false,
+      "dealsCounter": 312,
+      "approvalDate": "2026-12-04T06:30:18.358Z",
+      "createdAt": "2026-09-23T18:02:36.083Z",
+      "attachment": {
+        "id": "1f1b77a7-80c9-6660-7d94-7fbb1c527edd",
+        "url": "https://i.playerok.com/-qEERWY1JHWhBpFai27zH4O9K046VraYGql5hUsfR6c/wm:0.8:soea:5:2:0.2/rs:fill:0:300:1/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFmMWI3N2E3LTgwYzktNjY2MC03ZDk0LTdmYmIxYzUyN2VkZC5wbmc.jpg"
+      },
+      "isAttachmentsForbidden": false,
+      "seller": {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "username": "Продавец",
+        "role": "USER",
+        "avatarUrl": "",
+        "rating": 4.91,
+        "testimonialCounter": 8905,
+        "createdAt": "2023-01-14T12:57:30.526Z"
+      },
+      "game": {
+        "id": "1ed63a4a-8d48-6600-b0ff-db87e79e7671",
+        "name": "Apple",
+        "slug": "apple",
+        "type": "APPLICATION",
+        "logo": {
+          "id": "1ed63a4a-8ac1-6670-adc6-ea1a3cba8f68",
+          "url": "https://i.playerok.com/OkDY68jdNK9NeIQz63GFxM2X52jazXETYYaupd7Ys0o/rs:fill:0:2000:0/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFmMThmM2MzLWRmZmEtNjU5MC0zNDU1LTBlOTYzZWU0MDdlMy5wbmc.jpg"
+        }
+      },
+      "category": {
+        "id": "1ed63a4b-31db-6b90-90ce-6cf217687377",
+        "name": "Аккаунты",
+        "slug": "accounts",
+        "useCustomObtaining": true
+      }
+    },
+    {
+      "id": "1f1b7783-7726-6b40-e8cd-c391d2c76cc2",
+      "slug": "c391d2c76cc2-500-platnyh-igr-minecraft-gd-terraria-gta-poppy-fnaf-i-dr",
+      "name": "🎮1000+ ПЛАТНЫХ ИГР: Minecraft, GD, Terraria, GTA, Poppy, Fnaf и др.",
+      "price": 99,
+      "rawPrice": 299,
+      "feeMultiplier": 0.2,
+      "priority": "PREMIUM",
+      "priorityPosition": 10,
+      "sellerType": "USER",
+      "isOfficial": false,
+      "isAutomated": false,
+      "dealsCounter": 309,
+      "approvalDate": "2026-12-04T06:29:26.139Z",
+      "createdAt": "2026-09-23T17:57:17.940Z",
+      "attachment": {
+        "id": "1f1b77ad-d6d3-6190-e15e-ae09bbbde66c",
+        "url": "https://i.playerok.com/529U8wO_MhAlL61yrJbzLO9nXbbGvmTeRbAORuhDGx4/wm:0.8:soea:5:2:0.2/rs:fill:0:300:1/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFmMWI3N2FkLWQ2ZDMtNjE5MC1lMTVlLWFlMDliYmJkZTY2Yy5wbmc.jpg"
+      },
+      "isAttachmentsForbidden": false,
+      "seller": {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "username": "Продавец",
+        "role": "USER",
+        "avatarUrl": "",
+        "rating": 4.91,
+        "testimonialCounter": 8905,
+        "createdAt": "2023-01-14T12:57:30.526Z"
+      },
+      "game": {
+        "id": "1ed63a4a-8d48-6600-b0ff-db87e79e7671",
+        "name": "Apple",
+        "slug": "apple",
+        "type": "APPLICATION",
+        "logo": {
+          "id": "1ed63a4a-8ac1-6670-adc6-ea1a3cba8f68",
+          "url": "https://i.playerok.com/OkDY68jdNK9NeIQz63GFxM2X52jazXETYYaupd7Ys0o/rs:fill:0:2000:0/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFmMThmM2MzLWRmZmEtNjU5MC0zNDU1LTBlOTYzZWU0MDdlMy5wbmc.jpg"
+        }
+      },
+      "category": {
+        "id": "1ed63a4b-31db-6b90-90ce-6cf217687377",
+        "name": "Аккаунты",
+        "slug": "accounts",
+        "useCustomObtaining": true
+      }
+    },
+    {
+      "id": "1f1b7792-2409-6660-5fef-f26496ad5467",
+      "slug": "f26496ad5467-500-platnyh-igr-minecraft-gd-terraria-gta-poppy-fnaf-i-dr",
+      "name": "🎮1000+ ПЛАТНЫХ ИГР: Minecraft, GD, Terraria, GTA, Poppy, Fnaf и др.",
+      "price": 99,
+      "rawPrice": 299,
+      "feeMultiplier": 0.2,
+      "priority": "PREMIUM",
+      "priorityPosition": 10,
+      "sellerType": "USER",
+      "isOfficial": false,
+      "isAutomated": false,
+      "dealsCounter": 314,
+      "approvalDate": "2026-12-04T06:25:56.744Z",
+      "createdAt": "2026-09-23T18:03:51.878Z",
+      "attachment": {
+        "id": "1f1b77a6-ad4a-6550-faaf-83b884ff0f71",
+        "url": "https://i.playerok.com/CdYUxmm2BlXKFW4GNLux8ecjQ9IvNG4VfI9Ttm2TW5w/wm:0.8:soea:5:2:0.2/rs:fill:0:300:1/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFmMWI3N2E2LWFkNGEtNjU1MC1mYWFmLTgzYjg4NGZmMGY3MS5wbmc.jpg"
+      },
+      "isAttachmentsForbidden": false,
+      "seller": {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "username": "Продавец",
+        "role": "USER",
+        "avatarUrl": "",
+        "rating": 4.91,
+        "testimonialCounter": 8905,
+        "createdAt": "2023-01-14T12:57:30.526Z"
+      },
+      "game": {
+        "id": "1ed63a4a-8d48-6600-b0ff-db87e79e7671",
+        "name": "Apple",
+        "slug": "apple",
+        "type": "APPLICATION",
+        "logo": {
+          "id": "1ed63a4a-8ac1-6670-adc6-ea1a3cba8f68",
+          "url": "https://i.playerok.com/OkDY68jdNK9NeIQz63GFxM2X52jazXETYYaupd7Ys0o/rs:fill:0:2000:0/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFmMThmM2MzLWRmZmEtNjU5MC0zNDU1LTBlOTYzZWU0MDdlMy5wbmc.jpg"
+        }
+      },
+      "category": {
+        "id": "1ed63a4b-31db-6b90-90ce-6cf217687377",
+        "name": "Аккаунты",
+        "slug": "accounts",
+        "useCustomObtaining": true
+      }
+    }
+  ],
+  "endCursor": "WzEwLDE3OTYzNjQxNjcxNDgsIjFmMWJmMWZhLTkwMmEtNjQxMC0zY2E3LWY1MGEwM2I3Mzg2MyJd",
+  "hasNextPage": true
+}

@@ -1,0 +1,254 @@
+{
+  "data": {
+    "search": {
+      "products": {
+        "total": 673,
+        "is_zero_tc": false,
+        "products": [
+          {
+            "id": 817032070,
+            "article": 82834,
+            "name": "Сыр Excelsior Маасдам 45%, ~400г",
+            "slug": "400g-syr-maasdam-45-excelsior-bzmzh",
+            "url": "/products/400g-syr-maasdam-45-excelsior-bzmzh",
+            "rating": 4,
+            "instamart_weight": 0.4,
+            "images": [
+              "https://cdn.metro-cc.ru/ru/ru_pim_565551001001_01.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_565551001001_02.png"
+            ],
+            "manufacturer": {
+              "id": 42398,
+              "name": "EXCELSIOR"
+            },
+            "packing": {
+              "size": 0.4,
+              "type": "кг",
+              "pack_factors": {
+                "instamart": 1
+              }
+            },
+            "stocks": [
+              {
+                "store_id": 10,
+                "value": 12.6,
+                "text": "Товара мало",
+                "scale": 50,
+                "eshop_availability": true,
+                "cashback_percentage": null,
+                "vat": 10,
+                "prices": {
+                  "price": 507.6,
+                  "old_price": 575.6,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 12,
+                  "levels": [
+                    {
+                      "count": 1.1,
+                      "price": 1199
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 1329,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                },
+                "prices_per_unit": {
+                  "price": 1269,
+                  "old_price": 1439,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 12,
+                  "levels": [
+                    {
+                      "count": 1.1,
+                      "price": 1199
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 1329,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": 639104007,
+            "article": 271822,
+            "name": "Сыр Mlekara Sabac Брынза сербская 40%, 450г",
+            "slug": "450g-syr-brynza-40-mlekara-sabac-serbskaya-bzmzh",
+            "url": "/products/450g-syr-brynza-40-mlekara-sabac-serbskaya-bzmzh",
+            "rating": 5,
+            "instamart_weight": 0.45,
+            "images": [
+              "https://cdn.metro-cc.ru/ru/ru_pim_246663001001_01.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_246663001001_02.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_246663001001_03.png"
+            ],
+            "manufacturer": {
+              "id": 9863,
+              "name": "MLEKARA SABAC"
+            },
+            "packing": {
+              "size": 1,
+              "type": "шт",
+              "pack_factors": {
+                "instamart": 1
+              }
+            },
+            "stocks": [
+              {
+                "store_id": 10,
+                "value": 188,
+                "text": "Товара много",
+                "scale": 100,
+                "eshop_availability": true,
+                "cashback_percentage": null,
+                "vat": 10,
+                "prices": {
+                  "price": 399,
+                  "old_price": null,
+                  "source": null,
+                  "is_promo": false,
+                  "discount": null,
+                  "levels": [
+                    {
+                      "count": 3,
+                      "price": 339
+                    },
+                    {
+                      "count": 6,
+                      "price": 299
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 369.01,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                },
+                "prices_per_unit": {
+                  "price": 399,
+                  "old_price": null,
+                  "source": null,
+                  "is_promo": false,
+                  "discount": null,
+                  "levels": [
+                    {
+                      "count": 3,
+                      "price": 339
+                    },
+                    {
+                      "count": 6,
+                      "price": 299
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 369.01,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": 647756615,
+            "article": 283506,
+            "name": "Сыр брынза Mlekara Sabac Mediterraneo 22%, 250г",
+            "slug": "250g-syr-brynza-22-mlekara-sabac-mediteraneo-bzmzh",
+            "url": "/products/250g-syr-brynza-22-mlekara-sabac-mediteraneo-bzmzh",
+            "rating": 4.75,
+            "instamart_weight": 0.25,
+            "images": [
+              "https://cdn.metro-cc.ru/ru/ru_pim_267208001001_01.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_267208001001_02.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_267208001001_03.png",
+              "https://cdn.metro-cc.ru/ru/ru_pim_267208001001_04.png"
+            ],
+            "manufacturer": {
+              "id": 9863,
+              "name": "MLEKARA SABAC"
+            },
+            "packing": {
+              "size": 1,
+              "type": "шт",
+              "pack_factors": {
+                "instamart": 1
+              }
+            },
+            "stocks": [
+              {
+                "store_id": 10,
+                "value": 113,
+                "text": "Товара много",
+                "scale": 100,
+                "eshop_availability": true,
+                "cashback_percentage": null,
+                "vat": 10,
+                "prices": {
+                  "price": 179,
+                  "old_price": 207,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 14,
+                  "levels": [
+                    {
+                      "count": 3,
+                      "price": 169
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 189,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                },
+                "prices_per_unit": {
+                  "price": 179,
+                  "old_price": 207,
+                  "source": null,
+                  "is_promo": true,
+                  "discount": 14,
+                  "levels": [
+                    {
+                      "count": 3,
+                      "price": 169
+                    }
+                  ],
+                  "online_levels": null,
+                  "offline": {
+                    "price": 189,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

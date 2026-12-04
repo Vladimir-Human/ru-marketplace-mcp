@@ -50,6 +50,7 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_nav_blocked, detect_challenge_page_payload
 from mcp_core.dom import JS_HELPERS, prices_from_tile, title_from_tile
 from mcp_core.errors import (
     BadRequestError,
@@ -64,7 +65,7 @@ from mcp_core.errors import (
 from mcp_core.kit import host_checked_id, page_link, polite_wait, render_json
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
-from mcp_core.pacing import Pacer
+from mcp_core.pacing import Pacer, host_cooldowns
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.sources import BY_NAME
@@ -83,7 +84,7 @@ from citilink_connector.shape_reference import SEARCH_REQUIRED_KEYS, SEARCH_SHAP
 
 _settings = get_settings()
 
-SERVER_VERSION = "2.12.0"
+SERVER_VERSION = "3.0.0"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 ALLOWED_HOSTS = BY_NAME["citilink"].page_hosts
@@ -202,19 +203,19 @@ _SEARCH_EXTRACT_TEMPLATE = """
         }
 
         // data-meta-price is exact and needs no parsing; keep the display strings
-        // as a fallback for the day the attribute goes away.
-        const metaPriceEl = card.querySelector('[data-meta-price]');
+        // as a fallback for the day the attribute goes away, skipping conditional/split siblings.
+        const metaPriceEl = selectRegularPriceEl(card, '[data-meta-price]', null, 'data-meta-price');
         const metaPrice = metaPriceEl ? metaPriceEl.getAttribute('data-meta-price') : null;
-        const priceEl = card.querySelector('[data-meta-name="Snippet__price"]');
-        const oldPriceEl = card.querySelector('[data-meta-name="Snippet__old-price"]');
+        const priceEl = selectRegularPriceEl(card, '[data-meta-name="Snippet__price"]');
+        const oldPriceEl = selectRegularPriceEl(card, '[data-meta-name="Snippet__old-price"]');
 
         const candidates = priceTextsIn(card);
         out.push({
             product_id: m[1],
             title: title,
             price_meta: metaPrice,
-            price_text: cleanText(priceEl),
-            old_price_text: cleanText(oldPriceEl),
+            price_text: cleanPriceText(priceEl),
+            old_price_text: cleanPriceText(oldPriceEl),
             price_texts: candidates,
             url: href
         });
@@ -264,13 +265,13 @@ _CARD_EXTRACT_TEMPLATE = """
     };
     const rawBuyBlock = document.querySelector('[data-meta-name="ProductHeader"], [data-meta-name="PriceBlock"], [class*="product-price"], [class*="price-block"], [itemprop="offers"]');
     const buyBlock = rawBuyBlock && !inRail(rawBuyBlock) ? rawBuyBlock : null;
-    const metaPriceEl = buyBlock ? buyBlock.querySelector('[data-meta-price]') : null;
+    const metaPriceEl = buyBlock ? selectRegularPriceEl(buyBlock, '[data-meta-price]', null, 'data-meta-price') : null;
     const metaPrice = metaPriceEl ? metaPriceEl.getAttribute('data-meta-price') : null;
     const priceEl = buyBlock
-        ? buyBlock.querySelector('[data-meta-name="PriceBlock__price"], [data-meta-name="Snippet__price"], [data-meta-name="ProductPrice__price"]')
+        ? selectRegularPriceEl(buyBlock, '[data-meta-name="PriceBlock__price"], [data-meta-name="Snippet__price"], [data-meta-name="ProductPrice__price"]')
         : null;
     const oldPriceEl = buyBlock
-        ? buyBlock.querySelector('[data-meta-name="PriceBlock__additional-price"], [data-meta-name="Snippet__old-price"], [data-meta-name="ProductPrice__old-price"]')
+        ? selectRegularPriceEl(buyBlock, '[data-meta-name="PriceBlock__additional-price"], [data-meta-name="Snippet__old-price"], [data-meta-name="ProductPrice__old-price"]')
         : null;
     const priceTexts = priceTextsIn(buyBlock);
 
@@ -283,14 +284,14 @@ _CARD_EXTRACT_TEMPLATE = """
     const bodyText = document.body ? (cleanTextWithout(document.body, ['script', 'style', railSel]) || (document.body.textContent ? '' : '')) : '';
     let available = null;
     if (buyBlock && /Нет в наличии|Под заказ|Закончился/i.test(buyText)) available = false;
-    else if (buyBlock && (basketBtn || metaPrice || cleanText(priceEl) || /В наличии|В корзину|Купить/i.test(buyText))) available = true;
+    else if (buyBlock && (basketBtn || metaPrice || cleanPriceText(priceEl) || /В наличии|В корзину|Купить/i.test(buyText))) available = true;
     else if (/Нет в наличии|Под заказ|Закончился/i.test(bodyText)) available = false;
 
     return JSON.stringify({
         title: title,
         price_meta: metaPrice,
-        price_text: cleanText(priceEl),
-        old_price_text: cleanText(oldPriceEl),
+        price_text: cleanPriceText(priceEl),
+        old_price_text: cleanPriceText(oldPriceEl),
         price_texts: priceTexts,
         is_available: available,
         page_title: document.title || '',
@@ -367,6 +368,7 @@ async def _warm_up_step(stage: str, url: str, extract_js: str, wait_ms: int) -> 
         if exc.status == 429:
             # Our own cooldown, not a Retry-After from Citilink (issue #342): a 429 still stood
             # 4.3 min later on 2026-12-03 and was gone after a plain 6.7-min wait on 2026-12-02.
+            host_cooldowns().record("www.citilink.ru", 600.0, reason="rate_limited", status_code=429)
             raise_tool_error(RateLimitedError("citilink", retry_after_s=600.0))
         raise
 
@@ -409,22 +411,19 @@ _UNFILLED_MSG = (
 
 def _is_qrator_wall(data: dict[str, Any]) -> bool:
     """Require positive challenge evidence, never an empty document title."""
-    # Cards keep the product title separate. Even a blank page_title is authoritative;
-    # search and legacy payloads store the document title under title instead.
-    title = str(data.get("page_title" if "page_title" in data else "title") or "").lower()
-    return "доступ ограничен" in title or "qrator" in title or data.get("qrator_wall") is True
+    return detect_challenge_page_payload(data, default_type="qrator") is not None
 
 
 def _reject_qrator_wall(payload: dict[str, Any], url: str) -> None:
     """Guard fresh and legacy cached payloads before any catalog mapping."""
-    if _is_qrator_wall(payload):
+    if match := detect_challenge_page_payload(payload, default_type="qrator"):
         _cache.invalidate(url)
         raise_tool_error(
             ChallengeRequiredError(
-                "Citilink requires user action: open citilink.ru in the scraping-profile Chrome, "
-                "pass the Qrator check, then retry.",
+                f"Citilink requires user action ({match.reason}): open citilink.ru in the scraping-profile Chrome, "
+                "pass the check, then retry.",
                 provider="citilink",
-                challenge_type="qrator",
+                challenge_type=match.challenge_type,
             )
         )
 
@@ -450,47 +449,55 @@ async def citilink_search(
         # citilink.ru reads the query from `text`; `?q=` renders the empty search
         # landing, which parses as zero tiles and looked like drift (#104).
         url = f"{SEARCH_URL}?text={urllib.parse.quote(query.strip())}"
+
+        def _build_search(payload: dict[str, Any], tier: str) -> CitilinkSearchResponse:
+            _reject_qrator_wall(payload, url)
+            items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
+            if not items_raw and _placeholder_tiles(payload):
+                raise_tool_error(TransportDownError(_UNFILLED_MSG.format(n=_placeholder_tiles(payload))))
+            if not items_raw:
+                raise_tool_error(
+                    ParserDriftError(
+                        "rendered search page yielded zero product tiles — either the query matched nothing or the DOM shape moved; verify manually"
+                    )
+                )
+            items = [_search_item_from_tile(it) for it in items_raw if isinstance(it, dict)]
+            warnings: list[str] = R.validate_items(
+                [it.model_dump() for it in items], require_title=True, absent_price="no_prices_on_page"
+            )
+            drift = R.shape_drift_warning(payload, ((key,) for key in SEARCH_REQUIRED_KEYS), source="citilink_search")
+            if drift:
+                warnings.append(drift)
+            result = CitilinkSearchResponse(query=query, tier_used=tier, count=len(items), items=items)
+            attached = R.attach_meta(
+                result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="citilink_search"
+            )
+            result.meta = MetaOut(**attached["_meta"])
+            return result
+
         cached = _cache.get(url)
         if cached is not None:
-            payload, tier = cached, "cache"
-        else:
+            return _build_search(cached, "cache")
+        async with _cache.single_flight(url):
+            cached = _cache.get(url)
+            if cached is not None:
+                return _build_search(cached, "cache")
             try:
                 payload = await _cdp_render(url, _SEARCH_EXTRACT_JS, wait_ms=8000, ctx=ctx)
             except NavBlocked as exc:
+                if err := classify_nav_blocked(exc, provider="citilink", retry_after_s=600.0):
+                    raise_tool_error(err)
                 raise_tool_error(
                     TransportDownError(
-                        f"Citilink navigation blocked (HTTP {exc.status}). The Qrator challenge must pass in the scraping-profile Chrome — open citilink.ru there once, then retry."
+                        f"Citilink navigation blocked (HTTP {exc.status}). The Qrator challenge must pass in the scraping-profile Chrome — open citilink.ru there once, then retry.",
+                        provider="citilink",
+                        status_code=exc.status,
                     )
                 )
-            tier = "cdp"
-        _reject_qrator_wall(payload, url)
-        items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
-        if not items_raw and _placeholder_tiles(payload):
-            raise_tool_error(TransportDownError(_UNFILLED_MSG.format(n=_placeholder_tiles(payload))))
-        if not items_raw:
-            raise_tool_error(
-                ParserDriftError(
-                    "rendered search page yielded zero product tiles — either the query matched nothing or the DOM shape moved; verify manually"
-                )
-            )
-        items = [_search_item_from_tile(it) for it in items_raw if isinstance(it, dict)]
-        warnings: list[str] = R.validate_items(
-            [it.model_dump() for it in items], require_title=True, absent_price="no_prices_on_page"
-        )
-        # The selfcheck compares this payload against the captured
-        # required-key registry; the tool's own answer now carries the same
-        # drift signal, so an agent does not need a human running doctor to
-        # learn the shape moved. Zero tiles raise before this point, so the
-        # key check never runs on a vacuously empty payload.
-        drift = R.shape_drift_warning(payload, ((key,) for key in SEARCH_REQUIRED_KEYS), source="citilink_search")
-        if drift:
-            warnings.append(drift)
-        result = CitilinkSearchResponse(query=query, tier_used=tier, count=len(items), items=items)
-        attached = R.attach_meta(result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="citilink_search")
-        result.meta = MetaOut(**attached["_meta"])
-        if tier == "cdp":
-            _cache.set(url, payload)
-        return result
+            result = _build_search(payload, "cdp")
+            if result.meta.healthy:
+                _cache.set(url, payload)
+            return result
     except ToolError:
         raise
     except Exception as exc:
@@ -539,49 +546,60 @@ async def citilink_card(
         # this page opens in the operator's own logged-in Chrome, so the target
         # host must come from us, never from the argument.
         url = f"{SITE_BASE}/product/{product_id}/"
+
+        def _build_card(payload: dict[str, Any], tier: str) -> CitilinkCardResponse:
+            _reject_qrator_wall(payload, url)
+            title = title_from_tile(payload)
+            price, old_price = prices_from_tile(payload)
+            if title is None and price is None:
+                raise_tool_error(
+                    ParserDriftError(
+                        "rendered card has neither title nor price — the card shape moved; verify manually"
+                    )
+                )
+            card_warnings: list[str] = []
+            if payload.get("is_available") and price is None:
+                card_warnings.append(
+                    "in_stock_no_price: card is available but no price block matched — "
+                    "the buy-block layout may have moved; verify manually"
+                )
+            result = CitilinkCardResponse(
+                product_id=product_id,
+                title=title,
+                price_rub=price,
+                old_price_rub=old_price,
+                is_available=payload.get("is_available"),
+                url=url,
+                tier_used=tier,
+            )
+            card = result.model_dump(by_alias=True, exclude={"meta"})
+            attached = R.attach_meta(card, [*R.validate_offer(card), *card_warnings], source="citilink_card")
+            result.meta = MetaOut(**attached["_meta"])
+            return result
+
         cached = _cache.get(url)
         if cached is not None:
-            payload, tier = cached, "cache"
-        else:
+            return _build_card(cached, "cache")
+        async with _cache.single_flight(url):
+            cached = _cache.get(url)
+            if cached is not None:
+                return _build_card(cached, "cache")
             try:
                 payload = await _cdp_render(url, _CARD_EXTRACT_JS, wait_ms=8000, ctx=ctx)
             except NavBlocked as exc:
-                raise_tool_error(TransportDownError(f"Citilink navigation blocked (HTTP {exc.status})."))
-            tier = "cdp"
-        _reject_qrator_wall(payload, url)
-        title = title_from_tile(payload)
-        price, old_price = prices_from_tile(payload)
-        if title is None and price is None:
-            raise_tool_error(
-                ParserDriftError("rendered card has neither title nor price — the card shape moved; verify manually")
-            )
-        # Canary for the silent-None hole: if the card says it is in stock but no
-        # price block matched any buy-block anchor, the layout most likely moved.
-        # Without this, the tool would hand back price_rub=None with no signal.
-        # (An unavailable card legitimately has no price block, so no warning there.)
-        card_warnings: list[str] = []
-        if payload.get("is_available") and price is None:
-            card_warnings.append(
-                "in_stock_no_price: card is available but no price block matched — "
-                "the buy-block layout may have moved; verify manually"
-            )
-        result = CitilinkCardResponse(
-            product_id=product_id,
-            title=title,
-            price_rub=price,
-            old_price_rub=old_price,
-            is_available=payload.get("is_available"),
-            url=url,
-            tier_used=tier,
-        )
-        # The card's own fields, plus the buy-block warning above; the offer
-        # invariants report a price that parsed into something unparseable.
-        card = result.model_dump(by_alias=True, exclude={"meta"})
-        attached = R.attach_meta(card, [*R.validate_offer(card), *card_warnings], source="citilink_card")
-        result.meta = MetaOut(**attached["_meta"])
-        if tier == "cdp":
-            _cache.set(url, payload)
-        return result
+                if err := classify_nav_blocked(exc, provider="citilink", retry_after_s=600.0):
+                    raise_tool_error(err)
+                raise_tool_error(
+                    TransportDownError(
+                        f"Citilink navigation blocked (HTTP {exc.status}).",
+                        provider="citilink",
+                        status_code=exc.status,
+                    )
+                )
+            result = _build_card(payload, "cdp")
+            if result.meta.healthy:
+                _cache.set(url, payload)
+            return result
     except ToolError:
         raise
     except Exception as exc:

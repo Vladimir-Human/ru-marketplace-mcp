@@ -1,0 +1,10 @@
+{
+  "url": "https://lavka.yandex.ru/api/v1/providers/search/v3/lavka",
+  "captured_at": "2026-12-04",
+  "method": "captured live over anonymous Tier-1 HTTPS at public central Moscow coordinates (Tverskaya Square); trimmed to 3 verbatim produce items (600 г packs) and scrubbed of request/trace/offer IDs",
+  "ground_truth": {
+    "query": "яблоки",
+    "count": 3
+  },
+  "sha256": "4ed7e2d8a9325e532783a41501f60292cfcb5c26caec93d5af132a92095d8bfc"
+}

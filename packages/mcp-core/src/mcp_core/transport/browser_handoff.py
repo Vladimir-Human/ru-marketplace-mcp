@@ -7,7 +7,7 @@ context manager alive; resuming never searches for tabs or navigates again.
 # PURPOSE: Retain and resume exact client-owned browser challenge pages.
 # SCOPE: Bounded process-local leases, immutable lifetime, idle expiry and snapshots.
 # DEPENDS: mcp_core.errors,transport.chrome_cdp; stdlib asyncio,hashlib,json,time.
-# LINKS: M-BROWSER-HANDOFF; M-CHROME-CDP; M-ERRORS; M-RUNTIME; R-NAV-HOSTS.invariant.
+# LINKS: M-BROWSER-HANDOFF; M-CHROME-CDP; M-ERRORS; M-RUNTIME; R-NAV-HOSTS.invariant; R-EARLY-BLOCK-HANDOFF.handoff.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # HandoffBusyError: Distinguish concurrent reads from a full retention registry.
@@ -149,6 +149,8 @@ class _Lease:
     last_used: float | None = None
     last_digest: str | None = None
     reads: int = 0
+    challenge_type: str | None = None
+    revealed: bool = False
 
 
 def _payload_digest(payload: dict[str, Any]) -> str:
@@ -183,6 +185,8 @@ def _resume_note(lease: _Lease, response: Result, *, resumed: bool, url: str) ->
         "reads": lease.reads,
         "challenge": "still_required" if still_challenged else "cleared",
         "challenge_cleared": not still_challenged,
+        "challenge_type": lease.challenge_type,
+        "revealed": lease.revealed,
         "data_changed": changed,
         "summary": _resume_summary(resumed=resumed, cleared=not still_challenged, changed=changed),
     }
@@ -228,6 +232,15 @@ def has_pending_handoff(*, scope: str | None, operation: str, url: str) -> bool:
     return _key(scope, operation, url) in _leases
 
 
+def _now() -> float:
+    return asyncio.get_running_loop().time()
+
+
+async def _wait_for_request(lease: _Lease, deadline: float) -> _Request:
+    async with asyncio.timeout_at(deadline):
+        return await lease.requests.get()
+
+
 def get_handoff_id(*, scope: str | None, operation: str, url: str) -> str | None:
     """Return an opaque handle only for this exact live operation's lease.
 
@@ -237,7 +250,7 @@ def get_handoff_id(*, scope: str | None, operation: str, url: str) -> str | None
     two functions answering one question with different answers (review 2026-09-18).
     """
     lease = _leases.get(_key(scope, operation, url)) if scope else None
-    if lease is None or lease.cleaning or _expired(lease, asyncio.get_running_loop().time()):
+    if lease is None or lease.cleaning or _expired(lease, _now()):
         return None
     return lease.handoff_id
 
@@ -248,8 +261,7 @@ async def _next_request(lease: _Lease) -> _Request:
     idle = _idle_s()
     if idle and lease.last_used is not None:
         deadline = min(deadline, lease.last_used + idle)
-    async with asyncio.timeout_at(deadline):
-        return await lease.requests.get()
+    return await _wait_for_request(lease, deadline)
 
 
 async def _run(key: Key, lease: _Lease, url: str, wait_ms: int) -> None:
@@ -281,7 +293,7 @@ async def _run(key: Key, lease: _Lease, url: str, wait_ms: int) -> None:
                                 page_origin=f"{parsed.scheme}://{origin_host}"
                                 + (f":{parsed.port}" if parsed.port else ""),
                             )
-                            lease.last_used = asyncio.get_running_loop().time()
+                            lease.last_used = _now()
                             current.result.set_result((payload, lease.expires_at))
                             del payload
                             current = None
@@ -290,13 +302,15 @@ async def _run(key: Key, lease: _Lease, url: str, wait_ms: int) -> None:
                             continue
                         blocked = current.challenge(payload)
                         if not blocked:
+                            lease.challenge_type = None
                             current.result.set_result((payload, None))
                             return
-                        await chrome_cdp.reveal_owned_page(page)
+                        lease.challenge_type = blocked
+                        lease.revealed = bool(await chrome_cdp.reveal_owned_page(page))
                         lease.busy = False
                         # Refresh idle before publishing the result and scheduling
                         # the next wait; the immutable lifetime is never extended.
-                        lease.last_used = asyncio.get_running_loop().time()
+                        lease.last_used = _now()
                         current.result.set_result((payload, lease.expires_at))
                         # Do not retain payloads, futures, or caller closures between requests.
                         del payload
@@ -378,7 +392,7 @@ def handoff_diagnostics() -> dict[str, Any]:
     different reasons and an operator acts on them differently.
     """
     try:
-        now = asyncio.get_running_loop().time()
+        now = _now()
     except RuntimeError:  # no running loop: fall back to the monotonic clock
         now = time.monotonic()
     idle = _idle_s()
@@ -401,6 +415,9 @@ def handoff_diagnostics() -> dict[str, Any]:
                 "cleaning": lease.cleaning,
                 "expired": _expired(lease, now),
                 "queued_requests": lease.requests.qsize(),
+                "reads": lease.reads,
+                "challenge_type": lease.challenge_type,
+                "revealed": lease.revealed,
                 "handoff_id": lease.handoff_id,
             }
         )
@@ -434,17 +451,17 @@ async def snapshot_handoff(*, scope: str | None, handoff_id: str) -> dict[str, A
         # Unknown or another session's handle. Deliberately not distinguished:
         # telling a caller that a handle exists elsewhere would be an oracle.
         raise NotFoundError("Browser handoff is unavailable")
-    if found.cleaning or _expired(found, loop.time()):
+    if found.cleaning or _expired(found, _now()):
         # This handle is the caller's own, so saying why it is gone costs no
         # secrecy and saves a pointless retry with the same id.
-        reason = "expired" if _expired(found, loop.time()) else "being released"
+        reason = "expired" if _expired(found, _now()) else "being released"
         raise NotFoundError(
             f"Browser handoff is no longer retained ({reason}); run the operation again to obtain a fresh page"
         )
     if found.busy:
         raise HandoffBusyError(reason="busy", retry_after_s=5.0)
     found.busy = True
-    found.last_used = loop.time()
+    found.last_used = _now()
     result: asyncio.Future[Result] = loop.create_future()
     found.requests.put_nowait(_Request(chrome_cdp.capture_owned_viewport, lambda _: None, found.hosts, result, True))
     try:
@@ -494,15 +511,16 @@ async def read_with_handoff(
     lease = _leases.get(key)
     if lease is not None and lease.busy:
         raise HandoffBusyError(reason="busy", retry_after_s=5.0)
-    if lease is not None and _expired(lease, loop.time()):
-        # Mark busy until cleanup completes: a concurrent retry must not open a duplicate.
+    if lease is not None and (lease.cleaning or _expired(lease, _now())):
+        # Mark busy until cleanup completes: a concurrent retry must not open a
+        # duplicate or enqueue a request onto a lease that already entered cleanup.
         lease.busy = True
         await _stop(lease)
         lease = None
     if lease is None:
         if len(_leases) >= _max_leases():
             raise HandoffBusyError(reason="registry_full")
-        now = loop.time()
+        now = _now()
         lease = _Lease(
             deadline=now + duration,
             expires_at=(datetime.now(UTC) + timedelta(seconds=duration)).isoformat(),

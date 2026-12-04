@@ -1,0 +1,32 @@
+{
+  "url": "https://www.regard.ru/api/site/goods/list",
+  "captured_at": "2026-12-03",
+  "sha256": "2a2537db210b0a66d37e4af066eb2a2127f21e2a94c8c032280faa0a3ac116a1",
+  "method": "captured live on 2026-12-03 via POST /api/site/goods/list with Chrome UA, Accept-Language: ru-RU, scope.search='Intel Core i5-14600K', scope.orderByCost='asc'; kept verbatim (5.1 KB)",
+  "ground_truth": {
+    "query": "Intel Core i5-14600K",
+    "sort": "price_asc",
+    "records_filtered": 2,
+    "displayed_items": [
+      {
+        "id": 83145,
+        "title": "Процессор Intel Core i5 - 14600KF OEM",
+        "price_rub": 21700.0,
+        "old_price_rub": null,
+        "in_stock": true,
+        "rating": 4.9,
+        "review_count": 31
+      },
+      {
+        "id": 83907,
+        "title": "Процессор Intel Core i5 - 14600K OEM",
+        "price_rub": 22830.0,
+        "old_price_rub": null,
+        "in_stock": true,
+        "rating": 5.0,
+        "review_count": 14
+      }
+    ],
+    "note": "Confirms native cost-ascending sort and accurate text filtering for hardware SKU queries."
+  }
+}

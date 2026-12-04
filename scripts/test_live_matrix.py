@@ -87,6 +87,45 @@ NATIVE_ID_FIELDS = {
     "citilink": "product_id",
     "aliexpress": "item_id",
     "cian": "offer_id",
+    "regard": "product_id",
+    "compday": "product_id",
+    "bit28": "product_id",
+    "mvideo": "product_id",
+    "eldorado": "product_id",
+    "priceru": "item_id",
+    "youla": "item_id",
+    "kns": "slug",
+    "nix": "good_id",
+    "onlinetrade": "product_id",
+    "vkusvill": "slug",
+    "globus": "product_id",
+    "magnit": "product_id",
+    "lenta": "product_id",
+    "auchan": "code",
+    "metro": "product_id",
+    "pyaterochka": "product_id",
+    "perekrestok": "product_id",
+    "av": "product_id",
+    "dixy": "product_id",
+    "lavka": "product_id",
+    "yandex_eda": "product_id",
+    "uteka": "product_id",
+    "zdravcity": "alias",
+    "eapteka": "goods_id",
+    "apteka": "product_id",
+    "chitaigorod": "product_id",
+    "petrovich": "product_id",
+    "vseinstrumenti": "product_id",
+    "goldapple": "item_id",
+    "domlenta": "product_id",
+    "baucenter": "product_id",
+    "maxidom": "product_id",
+    "lemanapro": "product_id",
+    "plati": "product_id",
+    "ggsel": "product_id",
+    "wmcentre": "product_id",
+    "funpay": "offer_id",
+    "playerok": "item_id",
 }
 LEAK = "PRIVATE_SENTINEL_Мария"
 PRIVATE_URL = "https://private.invalid/PRIVATE_SENTINEL_Мария"
@@ -99,7 +138,17 @@ def _native_listing(
     """Wire fields are read from the connector models, not the matrix's case file."""
     if ids is None:
         ids = tuple(str(101 + index) for index in range(len(prices)))
-    price_field = "price" if source == "ozon" else "price_cny" if source == "taobao" else "price_rub"
+    price_field = (
+        "price"
+        if source == "ozon"
+        else "price_cny"
+        if source == "taobao"
+        else "price_cash_rub"
+        if source == "compday"
+        else "min_price_rub"
+        if source in {"priceru", "uteka"}
+        else "price_rub"
+    )
     items = [
         {NATIVE_ID_FIELDS[source]: item_id, price_field: price, "title": LEAK, "message": PRIVATE_PATH}
         for item_id, price in zip(ids, prices, strict=True)
@@ -699,13 +748,15 @@ def test_stop_rule_drops_cards_by_highest_total_source_cost_until_plan_fits(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     edge = matrix_edges
-    # 26 baseline +3 Ozon +4 Avito +3 Lamoda +2 Yandex +2 Cian = 40.
-    # Total-source ranking: Ozon 7, Avito 6, Lamoda 5, Yandex/Cian 4.
-    # Drop Ozon's card (2): 38 still exceeds 36; then Avito's card (5): 33.
-    # Card-only ranking would incorrectly drop Avito first and retain Ozon.
-    costs = {source: (3, 1) if source == "ozon" else (1, 1) for source in SOURCE_NAMES}
-    costs.update(ozon=(5, 2), avito=(1, 5), lamoda=(1, 4), yandex_market=(2, 2), cian=(2, 2))
-    assert sum(listing + card for listing, card in costs.values()) == 40
+    # Run on a 15-source slice (containing ozon, avito, lamoda) whose baseline 2*15 + 2 = 32 fits <= 36;
+    # add +3 Ozon +4 Avito +2 Lamoda -> 41 over 36. Total-source ranking: Ozon 7, Avito 6, Lamoda 4.
+    # Drop Ozon's card (2): 39 still exceeds 36; then Avito's card (5): 34.
+    # Card-only ranking would incorrectly drop only Avito (5 -> 36) and retain Ozon.
+    subset = SOURCE_NAMES[:15]
+    costs = {source: (3, 1) if source == "ozon" else (1, 1) for source in subset}
+    costs.update(ozon=(5, 2), avito=(1, 5), lamoda=(1, 3))
+    expected_planned = len(subset) * 2 + 2 + 9
+    assert sum(listing + card for listing, card in costs.values()) == expected_planned
     edge.seed_history(
         [
             _history_row(source, listing_requests=listing, card_requests=card)
@@ -719,12 +770,16 @@ def test_stop_rule_drops_cards_by_highest_total_source_cost_until_plan_fits(
             for kind, cost in zip(("listing", "card"), pair, strict=True)
         }
     )
-    assert edge.run() == 0
-    current = edge.rows()[-12:]
-    assert {row["source"] for row in current} == set(SOURCE_NAMES)
+    assert edge.run("--only", ",".join(subset)) == 0
+    current = edge.rows()[-len(subset) :]
+    assert {row["source"] for row in current} == set(subset)
     assert {row["source"] for row in current if row["card"] is None} == {"ozon", "avito"}
-    assert sum(row["listing"]["requests"] + (row["card"]["requests"] if row["card"] else 0) for row in current) == 33
-    assert len(live_budget.Ledger(edge.root / "ledger.json").load()) == 33
+    expected_spent = expected_planned - 2 - 5
+    assert (
+        sum(row["listing"]["requests"] + (row["card"]["requests"] if row["card"] else 0) for row in current)
+        == expected_spent
+    )
+    assert len(live_budget.Ledger(edge.root / "ledger.json").load()) == expected_spent
     output = capsys.readouterr().out
     for dropped in ("ozon", "avito"):
         assert any(
@@ -796,8 +851,16 @@ def test_only_and_skip_select_canonical_sources(
     matrix_edges: MatrixEdges, argv: tuple[str, ...], selected: set[str]
 ) -> None:
     assert matrix_edges.run(*argv) == 0
-    assert {row["source"] for row in matrix_edges.rows()} == selected
-    assert {source for source, _, _ in matrix_edges.calls} == selected
+    rows = matrix_edges.rows()
+    assert {row["source"] for row in rows} == selected
+    called = {source for source, _, _ in matrix_edges.calls}
+    skipped = {row["source"] for row in rows if row["error_code"] == "budget_skipped"}
+    assert called <= selected
+    assert called | skipped == selected and not (called & skipped)
+    if len(selected) <= matrix_edges.matrix.PLAN_LIMIT:
+        assert called == selected
+    else:
+        assert len(called) == matrix_edges.matrix.PLAN_LIMIT
 
 
 @pytest.mark.req("R-LIVE-MATRIX")
@@ -848,14 +911,20 @@ def test_first_three_ids_are_saved_without_erasing_unselected_sources(matrix_edg
 @pytest.mark.req("R-LIVE-MATRIX.probes")
 def test_all_fixed_probes_run_native_listing_and_first_card_offline(matrix_edges: MatrixEdges) -> None:
     edge = matrix_edges
-    assert edge.run() == 0
-    assert len(edge.rows()) == 12
+    # Run in batches of at most 11 sources so each batch fits under PLAN_LIMIT=36
+    # with both listing and card probes intact for every registered marketplace.
+    batches = [SOURCE_NAMES[i : i + 11] for i in range(0, len(SOURCE_NAMES), 11)]
+    for batch in batches:
+        edge.seed_ledger([])
+        assert edge.run("--only", ",".join(batch)) == 0
+        expected_batch_requests = len(batch) * 2 + (2 if "ozon" in batch else 0)
+        assert len(live_budget.Ledger(edge.root / "ledger.json").load()) == expected_batch_requests
+    assert len(edge.rows()) == len(SOURCE_NAMES)
     assert all(row["state"] == "healthy" for row in edge.rows())
-    assert edge.events.count("preflight") == 1
+    assert edge.events.count("preflight") == len(batches)
     assert [(source, kind) for source, kind, _ in edge.calls] == [
         (source, kind) for source in SOURCE_NAMES for kind in ("listing", "card")
     ]
-    assert len(live_budget.Ledger(edge.root / "ledger.json").load()) == 26
     for source, kind, kwargs in edge.calls:
         case = edge.cases[source]
         if kind == "listing":
@@ -900,7 +969,7 @@ def test_fixed_queries_match_registry_and_accept_real_tool_signatures() -> None:
     assert isinstance(data, dict)
     cases = matrix.load_cases()
     assert isinstance(cases, dict) and cases == data["fixed_queries"]
-    assert set(cases) == set(SOURCE_NAMES) and len(cases) == 12
+    assert set(cases) == set(SOURCE_NAMES) and len(cases) == len(SOURCE_NAMES)
     expected_queries = {
         "wildberries": "наушники sony wh-1000xm5",
         "ozon": "iphone 16 128gb",

@@ -20,19 +20,22 @@ retrying a rate limit deepens the hole — and neither does any other 4xx, since
 repeat request cannot change a client error.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Read public endpoints politely with byte caps and bounded retries.
-# SCOPE: Anonymous HTTP clients; simple gateway retries or whole-operation budgets.
-# DEPENDS: httpx; stdlib asyncio,os,time,dataclasses,typing.
-# LINKS: M-HTTP-TIER; M-TRANSPORT; M-HTTP; M-PACING.
+# PURPOSE: Read public endpoints politely with byte caps, bounded retries, strict no-retry on 429, and shared host cooldown propagation.
+# SCOPE: Anonymous HTTP clients; simple gateway retries or whole-operation budgets; fast-fail active host cooldowns.
+# DEPENDS: httpx; mcp_core.errors,http,pacing; stdlib asyncio,os,time,dataclasses,typing,urllib.parse.
+# LINKS: M-HTTP-TIER; M-TRANSPORT; M-HTTP; M-PACING; R-CACHE-AND-FAULT-ISOLATION.no-retry-429; R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # proxy_from_env: Prefer connector proxy knobs, then conventional HTTPS/ALL proxy.
 # PoliteGate: Describe a caller-supplied asynchronous pacing interface.
 # RateLimiter: Serialize configured inter-request gaps.
 # BodyTooLargeError: Report a streamed body beyond its byte cap.
+# HttpResponse: Hold bounded raw bytes, encoding, status, and normalized response headers.
+# read_capped_bytes: Buffer raw response chunks only within the supplied byte limit.
 # read_capped_text: Buffer decoded chunks only within the supplied byte limit.
-# get_text_with_retries: Return status/text; retry transport faults and chosen statuses.
-# get_text_budgeted: Return status/text/error under one operation deadline.
+# request_with_retries: Generic bounded HTTP GET/POST helper with 429 no-retry, cooldowns, and timeout mapping.
+# get_text_with_retries: Return status/text; never retry 429; enforce and record host cooldowns.
+# get_text_budgeted: Return status/text/error under one operation deadline; enforce and record host cooldowns.
 # build_client: Construct an httpx client with redirect-following disabled by default.
 # END_MODULE_MAP
 
@@ -41,15 +44,24 @@ from __future__ import annotations
 import asyncio
 import os
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 import httpx
+
+from mcp_core.errors import RateLimitedError, UpstreamTimeoutError
+from mcp_core.http import parse_retry_after
+from mcp_core.pacing import HostCooldowns, host_cooldowns, normalize_host
+from mcp_core.redact import redact_error_text
 
 # Gateway/overload statuses worth one more attempt. 429 is deliberately absent:
 # retrying a rate limit makes it worse. 4xx are absent because a repeat request
 # cannot change a client error.
 RETRYABLE_STATUSES = frozenset({502, 503, 504})
+# Hard guard: 429 is stripped even if a caller passes a custom retry_statuses set.
+NON_RETRYABLE_STATUSES = frozenset({429})
 
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -110,12 +122,33 @@ class BodyTooLargeError(Exception):
         super().__init__(f"response body exceeded {limit_bytes} bytes")
 
 
-async def read_capped_text(response: httpx.Response, max_bytes: int) -> str:
-    """Stream ``response`` into text, refusing to buffer past ``max_bytes``.
+@dataclass(frozen=True, slots=True)
+class HttpResponse:
+    """Bounded response payload and normalized lowercase headers returned by ``request_with_retries``."""
 
-    The response must have been issued with ``stream=True`` semantics (i.e. via
-    ``client.send(..., stream=True)`` or ``client.stream(...)``).
-    """
+    status_code: int
+    raw_bytes: bytes
+    encoding: str = ""
+    headers: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def text(self) -> str:
+        try:
+            return self.raw_bytes.decode(self.encoding or "utf-8", errors="replace")
+        except (LookupError, TypeError):
+            return self.raw_bytes.decode("utf-8", errors="replace")
+
+    @property
+    def retry_after_s(self) -> float | None:
+        return parse_retry_after(self.headers.get("retry-after"))
+
+    @property
+    def location(self) -> str:
+        return self.headers.get("location") or ""
+
+
+async def read_capped_bytes(response: httpx.Response, max_bytes: int) -> bytes:
+    """Stream ``response`` into raw bytes, refusing to buffer past ``max_bytes``."""
     chunks: list[bytes] = []
     total = 0
     async for chunk in response.aiter_bytes():
@@ -123,61 +156,134 @@ async def read_capped_text(response: httpx.Response, max_bytes: int) -> str:
         if total > max_bytes:
             raise BodyTooLargeError(max_bytes)
         chunks.append(chunk)
+    return b"".join(chunks)
+
+
+async def read_capped_text(response: httpx.Response, max_bytes: int) -> str:
+    """Stream ``response`` into text, refusing to buffer past ``max_bytes``.
+
+    The response must have been issued with ``stream=True`` semantics (i.e. via
+    ``client.send(..., stream=True)`` or ``client.stream(...)``).
+    """
+    raw = await read_capped_bytes(response, max_bytes)
     encoding = response.encoding or "utf-8"
-    return b"".join(chunks).decode(encoding, errors="replace")
+    try:
+        return raw.decode(encoding, errors="replace")
+    except (LookupError, TypeError):
+        return raw.decode("utf-8", errors="replace")
 
 
-# START_CONTRACT: get_text_with_retries
-# PURPOSE: Fetch capped text with bounded transport and configured status retries.
-# INPUTS: AsyncClient, URL, byte caps, retry/backoff policy and optional limiter/headers.
-# OUTPUTS: Status/text tuple; raises body-cap or exhausted transport errors.
-# SIDE_EFFECTS: Send GETs, consume/close responses, wait on limiter and retry backoff.
-# END_CONTRACT: get_text_with_retries
-async def get_text_with_retries(
+def _url_host(url: str) -> str:
+    try:
+        return normalize_host(urlsplit(url).hostname or "")
+    except ValueError:
+        return ""
+
+
+def _check_host_cooldown(url: str, cooldowns: HostCooldowns, *, provider: str | None = None) -> str:
+    host = _url_host(url)
+    if host:
+        entry = cooldowns.active(host)
+        if entry is not None:
+            raise RateLimitedError(provider or host, retry_after_s=entry.remaining_s)
+    return host
+
+
+def _note_http_outcome(
+    host: str,
+    status_code: int,
+    headers: Any,
+    cooldowns: HostCooldowns,
+    default_429_cooldown_s: float,
+) -> None:
+    if not host:
+        return
+    if status_code == 429:
+        raw_retry_after = headers.get("retry-after") if headers is not None and hasattr(headers, "get") else None
+        delay = parse_retry_after(raw_retry_after if isinstance(raw_retry_after, str) else None)
+        cooldown_s = delay if (delay is not None and delay > 0) else default_429_cooldown_s
+        if cooldown_s > 0:
+            cooldowns.record(host, cooldown_s, reason="rate_limited", status_code=429)
+    elif 200 <= status_code < 300:
+        cooldowns.clear(host)
+
+
+def _normalize_headers(raw_headers: Any) -> dict[str, str]:
+    if raw_headers is None or not hasattr(raw_headers, "items"):
+        return {}
+    return {str(key).lower(): str(val) for key, val in raw_headers.items()}
+
+
+# START_CONTRACT: request_with_retries
+# PURPOSE: Execute a bounded HTTP request (GET/POST/etc.) with strict 429 no-retry, HostCooldowns, and timeout mapping.
+# INPUTS: AsyncClient, method, URL, byte caps, optional params/json/data/headers, retry/backoff, limiter, cooldowns, provider/label.
+# OUTPUTS: HttpResponse; raises RateLimitedError on active host cooldown, UpstreamTimeoutError on exhausted timeout (when map_timeout=True), BodyTooLargeError, or httpx.TransportError.
+# SIDE_EFFECTS: Check/update host cooldowns, send HTTP requests, consume/close responses, wait on limiter and retry backoff.
+# END_CONTRACT: request_with_retries
+async def request_with_retries(
     client: httpx.AsyncClient,
+    method: str,
     url: str,
     *,
     max_bytes: int,
+    params: Mapping[str, Any] | None = None,
+    json: Any = None,
+    data: Any = None,
+    headers: dict[str, str] | None = None,
     retries: int = 2,
     backoff_s: float = 0.6,
-    limiter: RateLimiter | None = None,
-    headers: dict[str, str] | None = None,
+    limiter: PoliteGate | None = None,
     error_body_max_bytes: int | None = 64_000,
     retry_statuses: frozenset[int] | None = RETRYABLE_STATUSES,
-) -> tuple[int, str]:
-    """GET ``url`` and return ``(status_code, body_text)``.
+    cooldowns: HostCooldowns | None = None,
+    default_429_cooldown_s: float = 0.0,
+    provider: str | None = None,
+    label: str | None = None,
+    map_timeout: bool = True,
+) -> HttpResponse:
+    """Send ``method`` to ``url`` and return a bounded ``HttpResponse``.
 
-    Retries genuine transport faults (``httpx.TransportError``) and, by default,
-    the gateway statuses in ``RETRYABLE_STATUSES`` — a 502 from an overloaded
-    upstream is a transient blip, and Detsky Mir emits them regularly.
-
-    Notably absent from that set: **429**. Retrying a rate-limit response digs the
-    hole deeper, so it is always returned to the caller, which is expected to
-    surface it as ``RateLimitedError``. Same for every other 4xx: a retry cannot
-    change the answer. Pass ``retry_statuses=None`` to disable status retries.
-
-    Error responses are truncated to ``error_body_max_bytes`` by default, since a
-    4xx/5xx body is only ever read for diagnostics. Pass ``None`` when an error
-    status can still carry real content — Detsky Mir's search route, for one,
-    answers 404 while rendering a full page of results.
+    Centralises tier-1 retry, byte-cap, strict 429 no-retry, ``HostCooldowns``
+    enforcement/propagation, and ``TimeoutException -> UpstreamTimeoutError``
+    mapping across GET/POST JSON, form, and raw-byte connectors.
     """
-    retryable = retry_statuses or frozenset()
+    active_cooldowns = host_cooldowns() if cooldowns is None else cooldowns
+    host = _check_host_cooldown(url, active_cooldowns, provider=provider)
+    retryable = (retry_statuses or frozenset()) - NON_RETRYABLE_STATUSES
     attempt = 0
     last_exc: Exception | None = None
-    last_result: tuple[int, str] | None = None
+    last_result: HttpResponse | None = None
+
+    build_kwargs: dict[str, Any] = {}
+    if headers is not None:
+        build_kwargs["headers"] = headers
+    if params is not None:
+        build_kwargs["params"] = params
+    if json is not None:
+        build_kwargs["json"] = json
+    if data is not None:
+        build_kwargs["data"] = data
+
     while attempt <= retries:
         if limiter is not None:
             await limiter.wait()
         try:
-            request = client.build_request("GET", url, headers=headers)
+            request = client.build_request(method, url, **build_kwargs)
             response = await client.send(request, stream=True)
             try:
+                resp_headers = getattr(response, "headers", None)
+                _note_http_outcome(host, response.status_code, resp_headers, active_cooldowns, default_429_cooldown_s)
                 if response.status_code >= 400 and error_body_max_bytes is not None:
                     limit = min(max_bytes, error_body_max_bytes)
                 else:
                     limit = max_bytes
-                text = await read_capped_text(response, limit)
-                result = (response.status_code, text)
+                raw = await read_capped_bytes(response, limit)
+                result = HttpResponse(
+                    status_code=response.status_code,
+                    raw_bytes=raw,
+                    encoding=getattr(response, "encoding", None) or "",
+                    headers=_normalize_headers(resp_headers),
+                )
             finally:
                 await response.aclose()
 
@@ -193,18 +299,67 @@ async def get_text_with_retries(
                 break
             await asyncio.sleep(backoff_s * (2**attempt))
             attempt += 1
+
     if last_result is not None:
-        # Retries exhausted on a retryable status: hand the caller the real
-        # response so it can classify the failure precisely.
         return last_result
+    if isinstance(last_exc, httpx.TimeoutException) and map_timeout:
+        detail = redact_error_text(str(last_exc)).strip() or "(timeout)"
+        prefix = f"{label}: " if label else ""
+        raise UpstreamTimeoutError(
+            f"{prefix}{type(last_exc).__name__}: {detail}",
+            provider=provider or host or None,
+        ) from last_exc
     raise last_exc if last_exc else RuntimeError("request failed without an exception")
 
 
+# START_CONTRACT: get_text_with_retries
+# PURPOSE: Fetch capped text with bounded transport and configured status retries, strict no-retry on 429, and host cooldown propagation.
+# INPUTS: AsyncClient, URL, byte caps, retry/backoff policy, optional limiter/headers, and optional HostCooldowns registry.
+# OUTPUTS: Status/text tuple; raises RateLimitedError on active host cooldown, body-cap, or exhausted transport errors.
+# SIDE_EFFECTS: Check/update host cooldowns, send GETs, consume/close responses, wait on limiter and retry backoff.
+# END_CONTRACT: get_text_with_retries
+async def get_text_with_retries(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    max_bytes: int,
+    retries: int = 2,
+    backoff_s: float = 0.6,
+    limiter: PoliteGate | None = None,
+    headers: dict[str, str] | None = None,
+    error_body_max_bytes: int | None = 64_000,
+    retry_statuses: frozenset[int] | None = RETRYABLE_STATUSES,
+    cooldowns: HostCooldowns | None = None,
+    default_429_cooldown_s: float = 0.0,
+) -> tuple[int, str]:
+    """GET ``url`` and return ``(status_code, body_text)``.
+
+    Thin GET-text wrapper over :func:`request_with_retries` preserving raw
+    ``httpx.TransportError`` propagation for legacy callers.
+    """
+    resp = await request_with_retries(
+        client,
+        "GET",
+        url,
+        max_bytes=max_bytes,
+        headers=headers,
+        retries=retries,
+        backoff_s=backoff_s,
+        limiter=limiter,
+        error_body_max_bytes=error_body_max_bytes,
+        retry_statuses=retry_statuses,
+        cooldowns=cooldowns,
+        default_429_cooldown_s=default_429_cooldown_s,
+        map_timeout=False,
+    )
+    return resp.status_code, resp.text
+
+
 # START_CONTRACT: get_text_budgeted
-# PURPOSE: Bound all GET attempts and retry waits by one wall-clock deadline.
-# INPUTS: AsyncClient, URL, positive byte cap, operation budget and optional retry gate.
-# OUTPUTS: Status/text/error tuple; HTTP statuses return without retries.
-# SIDE_EFFECTS: Stream/close responses and wait on transport backoff; gate runs before retries only.
+# PURPOSE: Bound all GET attempts and retry waits by one wall-clock deadline with host cooldown propagation.
+# INPUTS: AsyncClient, URL, positive byte cap, operation budget, optional retry gate, and optional HostCooldowns registry.
+# OUTPUTS: Status/text/error tuple; HTTP statuses return without retries; active host cooldown raises RateLimitedError before I/O.
+# SIDE_EFFECTS: Check/update host cooldowns, stream/close responses and wait on transport backoff; gate runs before retries only.
 # END_CONTRACT: get_text_budgeted
 async def get_text_budgeted(
     client: httpx.AsyncClient,
@@ -217,6 +372,8 @@ async def get_text_budgeted(
     limiter: PoliteGate | None = None,
     headers: dict[str, str] | None = None,
     chunk_size: int = 64 * 1024,
+    cooldowns: HostCooldowns | None = None,
+    default_429_cooldown_s: float = 0.0,
 ) -> tuple[int, str | None, str | None]:
     """GET ``url`` under a hard wall-clock budget, returning ``(status, text, err)``.
 
@@ -241,10 +398,13 @@ async def get_text_budgeted(
     has already signalled trouble — the surest way to earn an IP ban.
 
     HTTP statuses are never retried here, deliberately. Retrying a 429 deepens a
-    rate limit, and no repeat request changes a 4xx. Gateway-status retries are
-    ``get_text_with_retries``' business; this function hands every status straight
-    back to the caller.
+    rate limit, and no repeat request changes a 4xx. An active host cooldown
+    fast-fails with ``RateLimitedError`` before any request is sent, and a 429
+    carrying ``Retry-After`` records the host cooldown for subsequent HTTP and
+    CDP callers.
     """
+    active_cooldowns = host_cooldowns() if cooldowns is None else cooldowns
+    host = _check_host_cooldown(url, active_cooldowns)
     deadline = time.monotonic() + wall_timeout_s
     budget_exhausted = f"timeout: global {wall_timeout_s}s budget exhausted"
     last_exc: Exception | None = None
@@ -255,6 +415,13 @@ async def get_text_budgeted(
             return 0, None, budget_exhausted
 
         async def _drain(response: Any) -> tuple[int, str | None, str | None]:
+            _note_http_outcome(
+                host,
+                response.status_code,
+                getattr(response, "headers", None),
+                active_cooldowns,
+                default_429_cooldown_s,
+            )
             chunks: list[bytes] = []
             total = 0
             async for chunk in response.aiter_bytes(chunk_size=chunk_size):
@@ -288,7 +455,16 @@ async def get_text_budgeted(
         try:
             return await asyncio.wait_for(_once(), timeout=remaining)
         except httpx.HTTPStatusError as exc:
-            status_code = getattr(getattr(exc, "response", None), "status_code", 0) or 0
+            resp = getattr(exc, "response", None)
+            status_code = getattr(resp, "status_code", 0) or 0
+            if status_code == 429:
+                _note_http_outcome(
+                    host,
+                    429,
+                    getattr(resp, "headers", None),
+                    active_cooldowns,
+                    default_429_cooldown_s,
+                )
             return status_code, None, f"http_status: {exc.__class__.__name__}: {exc}"
         except (TimeoutError, httpx.TransportError) as exc:
             last_exc = exc

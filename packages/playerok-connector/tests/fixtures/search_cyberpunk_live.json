@@ -1,0 +1,144 @@
+{
+  "items": [
+    {
+      "id": "1f1ef936-3cd5-6cb0-b244-f47f73984a1e",
+      "slug": "f47f73984a1e-cyberpunk-2077-arenda-na-3-dnya",
+      "name": "Cyberpunk 2077 🌃 | Аренда на 3 дня",
+      "price": 90,
+      "rawPrice": 90,
+      "feeMultiplier": 0.2,
+      "priority": "PREMIUM",
+      "priorityPosition": 10,
+      "sellerType": "USER",
+      "isOfficial": false,
+      "isAutomated": false,
+      "dealsCounter": 1,
+      "approvalDate": "2026-12-04T06:29:38.512Z",
+      "createdAt": "2026-12-04T03:32:53.884Z",
+      "attachment": {
+        "id": "1f1ef936-3a40-62c0-1e3b-1ec37e67bc65",
+        "url": "https://i.playerok.com/irNVoNgF81QbfHlEjyvKDunYUQZFZ4MURf-6o4gzYDs/wm:0.8:soea:5:2:0.2/rs:fill:0:300:1/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFmMWVmOTM2LTNhNDAtNjJjMC0xZTNiLTFlYzM3ZTY3YmM2NS5wbmc.jpg"
+      },
+      "isAttachmentsForbidden": false,
+      "seller": {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "username": "Продавец",
+        "role": "USER",
+        "avatarUrl": "",
+        "rating": 5,
+        "testimonialCounter": 4,
+        "createdAt": "2026-11-05T15:49:20.050Z"
+      },
+      "game": {
+        "id": "1ed5d47b-9a93-6a10-d915-0da02db1fb84",
+        "name": "Cyberpunk 2077",
+        "slug": "cyberpunk-2077",
+        "type": "GAME",
+        "logo": {
+          "id": "1ed5d47b-970c-64f0-7435-3ea526e4a813",
+          "url": "https://i.playerok.com/3_UxAziRgtNdVSCiQIcB532SHAjgACQp4_EwHo9JBsw/rs:fill:0:2000:0/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFlZGU0ODAxLTY3MjQtNmRkMC1hYWNiLWNjYzAyYjE0ZGYxNi5qcGc.png"
+        }
+      },
+      "category": {
+        "id": "1eebe9ba-48ce-6710-6a85-138d09de3541",
+        "name": "Аренда",
+        "slug": "rent",
+        "useCustomObtaining": true
+      }
+    },
+    {
+      "id": "1f1eed1a-db34-6aa0-55f7-c3731bc4cb71",
+      "slug": "c3731bc4cb71-igra-cyberpunk-2077-v-arendu-na-168-chasov-nedelyu",
+      "name": "〽️ игра cyberpunk 2077 в аренду на 168 часов ( неделю) 〽️",
+      "price": 139,
+      "rawPrice": 139,
+      "feeMultiplier": 0.2,
+      "priority": "PREMIUM",
+      "priorityPosition": 10,
+      "sellerType": "USER",
+      "isOfficial": false,
+      "isAutomated": false,
+      "dealsCounter": 1,
+      "approvalDate": "2026-12-04T06:18:11.682Z",
+      "createdAt": "2026-12-03T04:26:15.498Z",
+      "attachment": {
+        "id": "1f1eed1a-d8de-6850-3277-ffc0b306a306",
+        "url": "https://i.playerok.com/xZS-LSnICuhyUv6nXr0MgcaDRA6YG_oQmJQmku-MjEQ/wm:0.8:soea:5:2:0.2/rs:fill:0:300:1/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFmMWVlZDFhLWQ4ZGUtNjg1MC0zMjc3LWZmYzBiMzA2YTMwNi5wbmc.jpg"
+      },
+      "isAttachmentsForbidden": false,
+      "seller": {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "username": "Продавец",
+        "role": "USER",
+        "avatarUrl": "",
+        "rating": 5,
+        "testimonialCounter": 21,
+        "createdAt": "2025-09-23T10:55:18.193Z"
+      },
+      "game": {
+        "id": "1ed58b63-6b3f-6950-e0e3-4737cfc604a0",
+        "name": "Steam",
+        "slug": "steam",
+        "type": "APPLICATION",
+        "logo": {
+          "id": "1ed58b63-66f7-6640-2123-0da12023b087",
+          "url": "https://i.playerok.com/GkqtiyQKUyVN8lDvVLQzbD6IPssvO4fyPisiHo26aa8/rs:fill:0:2000:0/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFmMWVjZTgyLWMzMjctNmM3MC03OWJmLTZlYTM4YWEzMTRmMS5wbmc.png"
+        }
+      },
+      "category": {
+        "id": "1eeb9fed-ab46-6030-0462-20bc00f4c09e",
+        "name": "Аренда",
+        "slug": "rent",
+        "useCustomObtaining": true
+      }
+    },
+    {
+      "id": "1f1ed146-976a-6cb0-504e-5921023c5e5c",
+      "slug": "5921023c5e5c-rossiya-sng-cyberpunk-2077-momentalno-steam-gift",
+      "name": "РОССИЯ+СНГ🤖 Cyberpunk 2077 🤖 Моментально 🔑 Steam Gift 🔑",
+      "price": 1759,
+      "rawPrice": 2499,
+      "feeMultiplier": 0.1,
+      "priority": "PREMIUM",
+      "priorityPosition": 10,
+      "sellerType": "USER",
+      "isOfficial": false,
+      "isAutomated": false,
+      "dealsCounter": 35,
+      "approvalDate": "2026-12-04T06:09:31.464Z",
+      "createdAt": "2026-11-30T23:18:54.971Z",
+      "attachment": {
+        "id": "1f1ed146-94d5-62c0-28ba-077b853d74f4",
+        "url": "https://i.playerok.com/RJViYYu0shopE6H2NwqOpoK60u8m16XLC_iS4hvJA7M/wm:0.8:soea:5:2:0.2/rs:fill:0:300:1/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFmMWVkMTQ2LTk0ZDUtNjJjMC0yOGJhLTA3N2I4NTNkNzRmNC5wbmc.jpg"
+      },
+      "isAttachmentsForbidden": false,
+      "seller": {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "username": "Продавец",
+        "role": "USER",
+        "avatarUrl": "",
+        "rating": 4.96,
+        "testimonialCounter": 2928,
+        "createdAt": "2025-07-21T22:55:35.916Z"
+      },
+      "game": {
+        "id": "1ed5d47b-9a93-6a10-d915-0da02db1fb84",
+        "name": "Cyberpunk 2077",
+        "slug": "cyberpunk-2077",
+        "type": "GAME",
+        "logo": {
+          "id": "1ed5d47b-970c-64f0-7435-3ea526e4a813",
+          "url": "https://i.playerok.com/3_UxAziRgtNdVSCiQIcB532SHAjgACQp4_EwHo9JBsw/rs:fill:0:2000:0/g:no/quality:99/czM6Ly9wbGF5ZXJvay8vaW1hZ2VzLzFlZGU0ODAxLTY3MjQtNmRkMC1hYWNiLWNjYzAyYjE0ZGYxNi5qcGc.png"
+        }
+      },
+      "category": {
+        "id": "1ed5d47c-768d-61b0-ac45-06c92b16aac2",
+        "name": "Ключи",
+        "slug": "keys",
+        "useCustomObtaining": true
+      }
+    }
+  ],
+  "endCursor": "WzEwLDE3OTYzNjQzMjM5ODAsIjFmMWRkZjJlLWYzZWYtNjIyMC1jN2IyLWNmMTAzMjIzYzY2OCJd",
+  "hasNextPage": true
+}

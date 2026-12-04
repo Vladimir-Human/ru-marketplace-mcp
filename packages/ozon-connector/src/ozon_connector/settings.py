@@ -57,6 +57,10 @@ class OzonSettings(BaseSettings):
             "and only the outbound fetch ever unwraps it."
         ),
     )
+    api_mode: str = Field(
+        default="auto",
+        description="Official API routing mode (OZON_API_MODE): 'auto', 'official', or 'web' (validated on call).",
+    )
 
 
 @lru_cache(maxsize=1)

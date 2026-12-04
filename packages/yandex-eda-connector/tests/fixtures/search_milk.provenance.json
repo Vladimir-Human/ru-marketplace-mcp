@@ -1,0 +1,10 @@
+{
+  "url": "https://eda.yandex.ru/eats/v1/full-text-search/v1/search",
+  "captured_at": "2026-12-04",
+  "method": "captured live over anonymous Tier-1 HTTPS at public central Moscow coordinates; trimmed to 2 retail grocery chains (max 3 verbatim items each) and scrubbed of pagination tokens and analytics",
+  "ground_truth": {
+    "query": "молоко",
+    "business": "shop"
+  },
+  "sha256": "0c444bd6667500bff042510cdff106aaa95bd42aa9dd0d9bbb737c8361b1384c"
+}

@@ -1,0 +1,10 @@
+{
+  "url": "https://playerok.com/graphql",
+  "captured_at": "2026-12-04",
+  "sha256": "e30767d4802e8b5c83a3421e236d979b53bf2719672a40f5f6fdfe43ebd57086",
+  "method": "real anonymous HTTP POST /graphql (operationName='item', slug='2093788ce896-minecraft-java-bedrock-licenziya-polnyy-dostup-pochta') captured live 2026-12-04",
+  "ground_truth": {
+    "note": "id='1f195d96-92b8-6e20-c6ac-2093788ce896', price=779 RUB, rawPrice=999 RUB (discount=22%), status='APPROVED' -> active/in_stock=True, obtainingType='Аккаунт с лицензией', attributes platform=pc & publication=standard, user.rating=5, testimonialCounter=43639."
+  },
+  "redaction_note": "2026-12-04: GraphQL query requests only non-personal aggregate seller role/rating/testimonialCounter/createdAt (no username, user id or avatar) (R-FIXTURE-PERSONAL-DATA)"
+}

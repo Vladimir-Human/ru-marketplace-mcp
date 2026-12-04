@@ -78,6 +78,7 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_nav_blocked, detect_challenge_page_payload
 from mcp_core.dom import JS_HELPERS, prices_from_tile
 from mcp_core.errors import (
     BadRequestError,
@@ -119,7 +120,7 @@ from taobao_connector.shape_reference import (
 # START_BLOCK_CONFIG_AND_INPUTS
 _settings = get_settings()
 
-SERVER_VERSION = "2.12.0"
+SERVER_VERSION = "3.0.0"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 ALLOWED_HOSTS = BY_NAME["taobao"].page_hosts
@@ -279,16 +280,16 @@ _SEARCH_EXTRACT_TEMPLATE = """
         // Reassemble the display parts; Python's coerce_price still does the
         // parsing. Without a priceInt node, fall back to the shared glyph hunt
         // (the older layout renders one glyph-attached price node).
-        const priceRoot = card.querySelector('[class*="priceWrapper"], [class*="PriceWrapper"]') || card;
+        const priceRoot = selectRegularPriceRoot(card, '[class*="priceWrapper"], [class*="PriceWrapper"]') || card;
         let price_texts = priceTextsIn(priceRoot);
-        const intEl = priceRoot.querySelector('[class*="priceInt"]');
+        const intEl = selectRegularPriceEl(priceRoot, '[class*="priceInt"]');
         if (intEl) {
-            const intPart = cleanText(intEl);
+            const intPart = cleanPriceText(intEl);
             if (intPart) {
-                const unitEl = priceRoot.querySelector('[class*="unit"]');
-                const floatEl = priceRoot.querySelector('[class*="priceFloat"]');
-                const unit = unitEl && cleanText(unitEl) ? cleanText(unitEl) : '';
-                const floatPart = floatEl && cleanText(floatEl) ? cleanText(floatEl) : '';
+                const unitEl = selectRegularPriceRoot(priceRoot, '[class*="unit"]');
+                const floatEl = selectRegularPriceEl(priceRoot, '[class*="priceFloat"]');
+                const unit = unitEl && cleanPriceText(unitEl) ? cleanPriceText(unitEl) : '';
+                const floatPart = floatEl && cleanPriceText(floatEl) ? cleanPriceText(floatEl) : '';
                 price_texts = {
                     attached: [unit + intPart + floatPart].concat(price_texts.attached),
                     other: price_texts.other
@@ -393,13 +394,16 @@ _CARD_EXTRACT_TEMPLATE = """
     // price lands among the weak candidates. Reassemble the display parts;
     // Python's coerce_price still does the parsing. Without those blocks, fall
     // back to the shared glyph hunt (older layouts).
-    const priceRoot = document.querySelector('[class*="priceWrap"], [class*="PriceWrap"]') || document.body;
+    const priceRoot = selectRegularPriceRoot(document, '[class*="priceWrap"], [class*="PriceWrap"]') || document.body;
     let priceTexts = priceTextsIn(priceRoot);
     const assembled = [];
     let hasHighlight = false;
     for (const blockSel of ['[class*="highlightPrice"]', '[class*="subPrice"]']) {
         for (const block of priceRoot.querySelectorAll(blockSel)) {
-            const spans = Array.from(block.querySelectorAll('[class*="symbol"], [class*="text"]'));
+            if (isNonRegularPriceKind(block, priceRoot)) continue;
+            if (block.children.length === 0 && isNonRegularPriceText(cleanText(block))) continue;
+            const spans = Array.from(block.querySelectorAll('[class*="symbol"], [class*="text"]'))
+                .filter(s => !isNonRegularPriceKind(s, block));
             if (!spans.length) continue;
             const parts = [];
             for (let i = 0; i < spans.length; i++) {
@@ -411,11 +415,11 @@ _CARD_EXTRACT_TEMPLATE = """
                         sib = sib.nextSibling;
                     }
                 }
-                const t = cleanText(spans[i]);
+                const t = cleanPriceText(spans[i]);
                 if (t) parts.push(t);
             }
             const joined = parts.join('');
-            if (joined && /\\d/.test(joined)) {
+            if (joined && /\\d/.test(joined) && !isNonRegularPriceText(joined)) {
                 if (blockSel.includes('highlightPrice')) hasHighlight = true;
                 assembled.push(joined);
             }
@@ -744,6 +748,8 @@ def _anti_bot_challenge(data: dict[str, Any]) -> bool:
     items = data.get("items")
     if isinstance(items, list) and items:
         return False
+    if detect_challenge_page_payload(data) is not None:
+        return True
     snippet_field = "challenge_snippet" if "page_title" in data and "challenge_snippet" in data else "body_snippet"
     snippet = data.get(snippet_field)
     return isinstance(snippet, str) and bool(_CHALLENGE_TEXT_RE.search(snippet))
@@ -784,85 +790,83 @@ async def taobao_search(
     try:
         url = _search_url(query, page)
         pending = has_pending_handoff(scope=current_client_scope(ctx), operation="taobao_search", url=url)
-        cached = None if pending else _cache.get(url)
-        if cached is not None:
-            payload, tier = cached, "cache"
-        else:
-            try:
-                payload = await _cdp_render(url, _SEARCH_EXTRACT_JS, wait_ms=6000, ctx=ctx)
-            except NavBlocked as exc:
-                raise_tool_error(
-                    TransportDownError(
-                        f"Taobao navigation blocked (HTTP {exc.status}). Check the scraping-profile Chrome and retry."
+        async with _cache.single_flight(url):
+            cached = None if pending else _cache.get(url)
+            if cached is not None:
+                payload, tier = cached, "cache"
+            else:
+                try:
+                    payload = await _cdp_render(url, _SEARCH_EXTRACT_JS, wait_ms=6000, ctx=ctx)
+                except NavBlocked as exc:
+                    if err := classify_nav_blocked(exc, provider="taobao"):
+                        raise_tool_error(err)
+                    raise_tool_error(
+                        TransportDownError(
+                            f"Taobao navigation blocked (HTTP {exc.status}). Check the scraping-profile Chrome and retry.",
+                            provider="taobao",
+                            status_code=exc.status,
+                        )
                     )
-                )
-            tier = "cdp"
+                tier = "cdp"
 
-        wall_markers = _login_wall_markers(payload)
-        if wall_markers:
-            log_event("taobao_search.login_wall", markers=",".join(wall_markers))
-            raise_tool_error(
-                ChallengeRequiredError(
-                    "Taobao requires user action in the Chrome scraping profile. Complete the "
-                    "login/CAPTCHA challenge there, then call this tool again after the user confirms it is done.",
-                    provider="taobao",
-                    challenge_type="login_or_captcha",
-                    handoff_expires_at=payload.get("_handoff_expires_at"),
-                    handoff_id=payload.get("_handoff_id"),
-                )
-            )
-        if _anti_bot_challenge(payload):
-            raise_tool_error(
-                ChallengeRequiredError(
-                    "Taobao requires CAPTCHA completion in the Chrome scraping profile, then call this "
-                    "tool again after the user confirms it is done.",
-                    provider="taobao",
-                    handoff_expires_at=payload.get("_handoff_expires_at"),
-                    handoff_id=payload.get("_handoff_id"),
-                )
-            )
-        items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
-        if not items_raw:
-            if _grid_still_loading(payload):
-                # The grid was still rendering when the read deadline passed:
-                # nothing drifted, the page simply had no products yet. A
-                # retryable timeout, not parser_drift (owner brief 2026-10-30).
+            wall_markers = _login_wall_markers(payload)
+            if wall_markers:
+                log_event("taobao_search.login_wall", markers=",".join(wall_markers))
                 raise_tool_error(
-                    UpstreamTimeoutError(
-                        "Taobao's search grid was still loading when the read deadline passed — "
-                        "the rendered page carried no products yet; retry the search",
+                    ChallengeRequiredError(
+                        "Taobao requires user action in the Chrome scraping profile. Complete the "
+                        "login/CAPTCHA challenge there, then call this tool again after the user confirms it is done.",
                         provider="taobao",
+                        challenge_type="login_or_captcha",
+                        handoff_expires_at=payload.get("_handoff_expires_at"),
+                        handoff_id=payload.get("_handoff_id"),
                     )
                 )
-            raise_tool_error(
-                ParserDriftError(
-                    "rendered search page yielded zero items — either the query genuinely matched nothing or the DOM shape moved; verify manually before quoting"
+            if _anti_bot_challenge(payload):
+                raise_tool_error(
+                    ChallengeRequiredError(
+                        "Taobao requires CAPTCHA completion in the Chrome scraping profile, then call this "
+                        "tool again after the user confirms it is done.",
+                        provider="taobao",
+                        handoff_expires_at=payload.get("_handoff_expires_at"),
+                        handoff_id=payload.get("_handoff_id"),
+                    )
                 )
+            items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
+            if not items_raw:
+                if _grid_still_loading(payload):
+                    raise_tool_error(
+                        UpstreamTimeoutError(
+                            "Taobao's search grid was still loading when the read deadline passed — "
+                            "the rendered page carried no products yet; retry the search",
+                            provider="taobao",
+                        )
+                    )
+                raise_tool_error(
+                    ParserDriftError(
+                        "rendered search page yielded zero items — either the query genuinely matched nothing or the DOM shape moved; verify manually before quoting"
+                    )
+                )
+            items = [_search_item_from_tile(it) for it in items_raw if isinstance(it, dict)]
+            item_warnings: list[str] = R.validate_items(
+                [it.model_dump() for it in items],
+                require_title=True,
+                price_key="price_cny",
+                absent_price="no_prices_on_page",
             )
-        items = [_search_item_from_tile(it) for it in items_raw if isinstance(it, dict)]
-        # Taobao prices are yuan, so the shared validator needs the field name.
-        item_warnings: list[str] = R.validate_items(
-            [it.model_dump() for it in items],
-            require_title=True,
-            price_key="price_cny",
-            absent_price="no_prices_on_page",
-        )
-        warnings = list(item_warnings)
-        # The selfcheck's family registry now also guards the tool's own
-        # answer: a payload that lost a whole key family (a price alias or a
-        # structural wall marker) is drift the agent must see, not only a
-        # human running doctor. Zero items raise before this point, so the
-        # family check never runs on a vacuously empty payload.
-        drift = R.shape_drift_warning(payload, SEARCH_REQUIRED_FAMILIES, source="taobao_search")
-        if drift:
-            warnings.append(drift)
-        result = TaobaoSearchResponse(query=query, page=page, tier_used=tier, count=len(items), items=items)
-        attached = R.attach_meta(result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="taobao_search")
-        result.meta = MetaOut(**attached["_meta"])
-        cache_ok = result.meta.healthy or ("body_snippet" not in payload and not R.health_warnings(item_warnings))
-        if tier == "cdp" and cache_ok:
-            _cache.set(url, payload)
-        return result
+            warnings = list(item_warnings)
+            drift = R.shape_drift_warning(payload, SEARCH_REQUIRED_FAMILIES, source="taobao_search")
+            if drift:
+                warnings.append(drift)
+            result = TaobaoSearchResponse(query=query, page=page, tier_used=tier, count=len(items), items=items)
+            attached = R.attach_meta(
+                result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="taobao_search"
+            )
+            result.meta = MetaOut(**attached["_meta"])
+            cache_ok = result.meta.healthy or ("body_snippet" not in payload and not R.health_warnings(item_warnings))
+            if tier == "cdp" and cache_ok:
+                _cache.set(url, payload)
+            return result
     except ToolError:
         raise
     except Exception as exc:
@@ -907,102 +911,100 @@ async def taobao_card(
             )
         url = f"{ITEM_BASE}?id={item_id}"
         pending = has_pending_handoff(scope=current_client_scope(ctx), operation="taobao_card", url=url)
-        cached = None if pending else _cache.get(url)
-        if cached is not None:
-            payload, tier = cached, "cache"
-        else:
-            try:
-                payload = await _cdp_render(url, _CARD_EXTRACT_JS, wait_ms=6000, ctx=ctx)
-            except NavBlocked as exc:
-                raise_tool_error(
-                    TransportDownError(
-                        f"Taobao navigation blocked (HTTP {exc.status}). Check the scraping-profile Chrome and retry."
+        async with _cache.single_flight(url):
+            cached = None if pending else _cache.get(url)
+            if cached is not None:
+                payload, tier = cached, "cache"
+            else:
+                try:
+                    payload = await _cdp_render(url, _CARD_EXTRACT_JS, wait_ms=6000, ctx=ctx)
+                except NavBlocked as exc:
+                    if err := classify_nav_blocked(exc, provider="taobao"):
+                        raise_tool_error(err)
+                    raise_tool_error(
+                        TransportDownError(
+                            f"Taobao navigation blocked (HTTP {exc.status}). Check the scraping-profile Chrome and retry.",
+                            provider="taobao",
+                            status_code=exc.status,
+                        )
                     )
-                )
-            except NavigationPolicyError as exc:
-                if _is_tmall_url(exc.final_url):
-                    # Taobao answers a Tmall item id with a redirect to
-                    # detail.tmall.com, which this card's host policy refuses.
-                    # That is a known, non-retryable limitation — say it.
-                    log_event("taobao_card.tmall_refused", final_url=exc.final_url[:120])
-                    raise_tool_error(BadRequestError(_TMALL_CARD_MESSAGE))
-                raise_tool_error(
-                    TransportDownError(
-                        f"Taobao navigation left the allowed host policy ({_redact(exc.final_url)[:120]}); "
-                        "check the scraping-profile Chrome and retry."
+                except NavigationPolicyError as exc:
+                    if _is_tmall_url(exc.final_url):
+                        log_event("taobao_card.tmall_refused", final_url=exc.final_url[:120])
+                        raise_tool_error(BadRequestError(_TMALL_CARD_MESSAGE))
+                    raise_tool_error(
+                        TransportDownError(
+                            f"Taobao navigation left the allowed host policy ({_redact(exc.final_url)[:120]}); "
+                            "check the scraping-profile Chrome and retry."
+                        )
                     )
-                )
-            tier = "cdp"
+                tier = "cdp"
 
-        wall_markers = _login_wall_markers(payload)
-        if wall_markers:
-            log_event("taobao_card.login_wall", markers=",".join(wall_markers))
-            raise_tool_error(
-                ChallengeRequiredError(
-                    "Taobao requires user action in the Chrome scraping profile. Complete the "
-                    "login/CAPTCHA challenge there, then call this tool again after the user confirms it is done.",
-                    provider="taobao",
-                    challenge_type="login_or_captcha",
-                    handoff_expires_at=payload.get("_handoff_expires_at"),
-                    handoff_id=payload.get("_handoff_id"),
+            wall_markers = _login_wall_markers(payload)
+            if wall_markers:
+                log_event("taobao_card.login_wall", markers=",".join(wall_markers))
+                raise_tool_error(
+                    ChallengeRequiredError(
+                        "Taobao requires user action in the Chrome scraping profile. Complete the "
+                        "login/CAPTCHA challenge there, then call this tool again after the user confirms it is done.",
+                        provider="taobao",
+                        challenge_type="login_or_captcha",
+                        handoff_expires_at=payload.get("_handoff_expires_at"),
+                        handoff_id=payload.get("_handoff_id"),
+                    )
                 )
+            if _anti_bot_challenge(payload):
+                raise_tool_error(
+                    ChallengeRequiredError(
+                        "Taobao requires CAPTCHA completion in the Chrome scraping profile, then call this "
+                        "tool again after the user confirms it is done.",
+                        provider="taobao",
+                        handoff_expires_at=payload.get("_handoff_expires_at"),
+                        handoff_id=payload.get("_handoff_id"),
+                    )
+                )
+            title = payload.get("title")
+            page_title = str(payload.get("page_title") or "")
+            if "不存在" in page_title or "很抱歉" in page_title:
+                raise_tool_error(NotFoundError(f"Taobao item {item_id} reports itself gone ({page_title[:60]})."))
+            price, _old = prices_from_tile(payload)
+            if price is None:
+                price = R.coerce_price(payload.get("price_cny"))
+            if title is None and price is None:
+                raise_tool_error(
+                    ParserDriftError(
+                        "rendered card has neither title nor price — the item page shape moved; verify manually"
+                    )
+                )
+            card_warnings: list[str] = []
+            raw_desc_images = payload.get("description_images")
+            desc_images = R.coerce_int(raw_desc_images)
+            if desc_images is None:
+                desc_images = 0
+                if raw_desc_images not in (None, 0, 0.0, ""):
+                    card_warnings.append(
+                        f"description_images: expected a count, got {str(raw_desc_images)[:40]!r}; reported 0"
+                    )
+            result = TaobaoCardResponse(
+                item_id=item_id,
+                title=title,
+                price_cny=price,
+                shop_name=payload.get("shop_name"),
+                sales=payload.get("sales"),
+                description_images=desc_images,
+                url=url,
+                tier_used=tier,
             )
-        if _anti_bot_challenge(payload):
-            raise_tool_error(
-                ChallengeRequiredError(
-                    "Taobao requires CAPTCHA completion in the Chrome scraping profile, then call this "
-                    "tool again after the user confirms it is done.",
-                    provider="taobao",
-                    handoff_expires_at=payload.get("_handoff_expires_at"),
-                    handoff_id=payload.get("_handoff_id"),
-                )
+            card = result.model_dump(by_alias=True, exclude={"meta"})
+            attached = R.attach_meta(
+                card,
+                [*R.validate_offer(card, require_title=True, price_key="price_cny"), *card_warnings],
+                source="taobao_card",
             )
-        title = payload.get("title")
-        page_title = str(payload.get("page_title") or "")
-        if "不存在" in page_title or "很抱歉" in page_title:
-            raise_tool_error(NotFoundError(f"Taobao item {item_id} reports itself gone ({page_title[:60]})."))
-        price, _old = prices_from_tile(payload)
-        if price is None:
-            price = R.coerce_price(payload.get("price_cny"))
-        if title is None and price is None:
-            raise_tool_error(
-                ParserDriftError(
-                    "rendered card has neither title nor price — the item page shape moved; verify manually"
-                )
-            )
-        # A decorative count drifting to a non-number must not kill an otherwise
-        # readable card, and it is not a transport event — degrade to 0 and name
-        # the drift in meta.warnings instead of leaking it to the catch-all,
-        # which would misreport it as transport_down.
-        card_warnings: list[str] = []
-        raw_desc_images = payload.get("description_images")
-        desc_images = R.coerce_int(raw_desc_images)
-        if desc_images is None:
-            desc_images = 0
-            if raw_desc_images not in (None, 0, 0.0, ""):
-                card_warnings.append(
-                    f"description_images: expected a count, got {str(raw_desc_images)[:40]!r}; reported 0"
-                )
-        result = TaobaoCardResponse(
-            item_id=item_id,
-            title=title,
-            price_cny=price,
-            shop_name=payload.get("shop_name"),
-            sales=payload.get("sales"),
-            description_images=desc_images,
-            url=url,
-            tier_used=tier,
-        )
-        card = result.model_dump(by_alias=True, exclude={"meta"})
-        attached = R.attach_meta(
-            card,
-            [*R.validate_offer(card, require_title=True, price_key="price_cny"), *card_warnings],
-            source="taobao_card",
-        )
-        result.meta = MetaOut(**attached["_meta"])
-        if tier == "cdp" and result.meta.healthy and result.price_cny is not None:
-            _cache.set(url, payload)
-        return result
+            result.meta = MetaOut(**attached["_meta"])
+            if tier == "cdp" and result.meta.healthy and result.price_cny is not None:
+                _cache.set(url, payload)
+            return result
     except ToolError:
         raise
     except Exception as exc:

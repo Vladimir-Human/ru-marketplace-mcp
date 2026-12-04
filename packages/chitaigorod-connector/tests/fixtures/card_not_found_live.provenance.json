@@ -1,0 +1,10 @@
+{
+  "url": "https://web-agr.chitai-gorod.ru/web/api/v1/products/slug/nonexistent-book-999999999",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET for nonexistent slug (HTTP 404); kept verbatim",
+  "ground_truth": {
+    "http_status": 404,
+    "message": "товар не найден"
+  },
+  "sha256": "cef39a780295fd969018b4694222176aba9e0df2b8f0d2220f65fad2ae34a43d"
+}

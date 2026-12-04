@@ -1,0 +1,16 @@
+{
+  "sha256": "0a8fec309e953c2130f0f444a0246747264d7874d6c833823b1833786306770e",
+  "url": "https://www.eldorado.ru/search.data?q=dyson%20v15",
+  "captured_at": "2026-12-03T19:30:00+00:00",
+  "method": "Plain anonymous HTTPS GET (httpx) to React Router single-fetch .data endpoint; unmodified upstream turbo-stream JSON array",
+  "ground_truth": {
+    "total": 7,
+    "returned": 7,
+    "first_sku": 400444019,
+    "first_title": "Пылесос ручной Dyson V15 Detect Absolute Yellow Nickel",
+    "first_price_rub": 111848,
+    "first_old_price_label": "199 999 ₽",
+    "first_bonus_rubles": 5592,
+    "traps": "bonus (M.Club bonus rubles) is separate from customerPrice and must NEVER be subtracted from price_rub."
+  }
+}

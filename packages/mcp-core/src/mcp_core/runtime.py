@@ -19,16 +19,16 @@ Two rules this module exists to enforce, both protocol- or security-critical:
    profiles between tenants. Each tenant needs its own process and profile.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Resolve and launch stdio or authenticated HTTP-family MCP servers.
-# SCOPE: Transport startup/cleanup and one outgoing error enrichment/redaction boundary.
-# DEPENDS: FastMCP; mcp_types protocol versions; mcp_core.logging/errors/redact/sources; loaded handoffs; stdlib.
-# LINKS: M-RUNTIME; M-LOGGING; M-BROWSER-HANDOFF; M-ERRORS; M-SOURCES; R-ERROR-NEXT-STEP.
+# PURPOSE: Resolve and launch stdio or authenticated HTTP-family MCP servers with opt-in CORS/PNA.
+# SCOPE: Transport startup/cleanup, opt-in CORS/PNA middleware mounting, and one outgoing error enrichment/redaction boundary.
+# DEPENDS: FastMCP; mcp_types protocol versions; mcp_core.http_cors/logging/errors/redact/sources; loaded handoffs; stdlib.
+# LINKS: M-RUNTIME; M-HTTP-CORS; M-LOGGING; M-BROWSER-HANDOFF; M-ERRORS; M-SOURCES; R-ERROR-NEXT-STEP; R-HTTP-CORS-PNA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # STDIO_CLIENT_SCOPE: Stand in for the one stdio client on sessionless connections.
 # current_client_scope: Resolve the calling client per protocol era, or None.
 # browser_handoff_lifespan: Close already-loaded handoffs on server shutdown.
-# TransportConfig: Hold transport and loopback/default endpoint configuration.
+# TransportConfig: Hold transport, endpoint, and opt-in CORS/PNA configuration.
 # BearerAuthMiddleware: Compare bearer token and optional static tenant identity.
 # ToolErrorRedactionMiddleware: Redact all ToolErrors and enrich connector errors with the next call.
 # _error_source: Resolve the provider/alias or the requested tool's registry source.
@@ -39,8 +39,9 @@ Two rules this module exists to enforce, both protocol- or security-critical:
 # _parse_host: Trim the bind host or select loopback.
 # _parse_path: Normalize the HTTP endpoint's leading slash.
 # resolve_transport: Build configuration without launching or logging.
-# run_server: Require exposure credentials, add middleware and dispatch FastMCP.
+# run_server: Require exposure credentials, add auth/error/CORS middleware and dispatch FastMCP.
 # _warn_if_exposed: Emit stderr warning for a non-loopback HTTP bind.
+# _warn_if_cors_wildcard: Emit stderr warning when literal wildcard '*' CORS is configured.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -51,10 +52,10 @@ import math
 import os
 import secrets
 import sys
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any, Literal
 
 from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_context, get_http_request
@@ -62,6 +63,20 @@ from fastmcp.server.middleware import Middleware
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 
 from mcp_core.errors import ErrorCode, error_next_step, needs_a_person
+from mcp_core.http_cors import (
+    ENV_HTTP_CORS as ENV_HTTP_CORS,
+)
+from mcp_core.http_cors import (
+    ENV_HTTP_CORS_ORIGINS as ENV_HTTP_CORS_ORIGINS,
+)
+from mcp_core.http_cors import (
+    ENV_HTTP_CORS_PNA as ENV_HTTP_CORS_PNA,
+)
+from mcp_core.http_cors import (
+    CorsConfig,
+    build_cors_middleware,
+    resolve_cors_config,
+)
 from mcp_core.logging import log_event
 from mcp_core.redact import redact_error_text
 from mcp_core.sources import ALIASES, BY_NAME, SOURCES, SourceSpec
@@ -141,14 +156,16 @@ _LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "::1", "localhost"})
 class TransportConfig:
     """Resolved transport selection for one server launch.
 
-    ``host``/``port``/``path`` are only meaningful when ``transport`` is an
-    HTTP-family transport; for stdio they are left at their defaults and unused.
+    ``host``/``port``/``path``/``cors`` are only meaningful when ``transport``
+    is an HTTP-family transport; for stdio they are left at their defaults and
+    unused.
     """
 
     transport: Transport
     host: str = DEFAULT_HTTP_HOST
     port: int = DEFAULT_HTTP_PORT
     path: str = DEFAULT_HTTP_PATH
+    cors: CorsConfig = field(default_factory=CorsConfig)
 
     @property
     def is_http(self) -> bool:
@@ -359,7 +376,7 @@ def _parse_path(raw: str | None) -> str:
     return path
 
 
-def resolve_transport(env: dict[str, str] | None = None) -> TransportConfig:
+def resolve_transport(env: Mapping[str, str] | None = None) -> TransportConfig:
     """Resolve the transport selection from the environment.
 
     Pure and side-effect-free (no sockets, no logging) so it can be unit-tested
@@ -371,8 +388,8 @@ def resolve_transport(env: dict[str, str] | None = None) -> TransportConfig:
 
     transport = _parse_transport(source.get(ENV_TRANSPORT))
     if transport == "stdio":
-        # Host/port/path are irrelevant to stdio; do not parse them, so a stray
-        # MCP_HTTP_PORT typo cannot fail a stdio launch that never uses it.
+        # Host/port/path/CORS are irrelevant to stdio; do not parse them, so a
+        # stray MCP_HTTP_* typo cannot fail a stdio launch that never uses it.
         return TransportConfig(transport=transport)
 
     return TransportConfig(
@@ -380,11 +397,18 @@ def resolve_transport(env: dict[str, str] | None = None) -> TransportConfig:
         host=_parse_host(source.get(ENV_HTTP_HOST)),
         port=_parse_port(source.get(ENV_HTTP_PORT)),
         path=_parse_path(source.get(ENV_HTTP_PATH)),
+        cors=resolve_cors_config(source),
     )
 
 
-def run_server(mcp: FastMCP, *, server_name: str) -> int:
-    """Run ``mcp`` on the transport selected by the environment.
+def _fastmcp_host_origin_protection_enabled() -> bool:
+    import fastmcp
+
+    return bool(getattr(fastmcp.settings, "http_host_origin_protection", False))
+
+
+def run_server(mcp: FastMCP, *, server_name: str, config: TransportConfig | None = None) -> int:
+    """Run ``mcp`` on the transport selected by ``config`` or the environment.
 
     Returns a process exit code so callers can ``sys.exit(run_server(...))``.
     ``KeyboardInterrupt`` and ``BrokenPipeError`` are treated as normal
@@ -394,7 +418,7 @@ def run_server(mcp: FastMCP, *, server_name: str) -> int:
     Diagnostics go to stderr only; on stdio nothing is emitted before handing
     stdout to the JSON-RPC stream.
     """
-    config = resolve_transport()
+    resolved = resolve_transport() if config is None else config
 
     # Installed before anything can run, on every transport: this is the only
     # boundary that sees the ToolError FastMCP builds from an unexpected
@@ -402,31 +426,44 @@ def run_server(mcp: FastMCP, *, server_name: str) -> int:
     install_tool_error_middleware(mcp)
 
     try:
-        if config.is_http:
+        if resolved.is_http:
             auth_token = os.environ.get(ENV_HTTP_AUTH_TOKEN, "").strip()
             tenant_id = os.environ.get(ENV_HTTP_TENANT_ID, "").strip() or None
-            if not config.is_loopback and not auth_token:
+            if not resolved.is_loopback and not auth_token:
                 raise ValueError(
-                    f"{ENV_HTTP_AUTH_TOKEN} must be set when {ENV_HTTP_HOST}={config.host!r} is not loopback"
+                    f"{ENV_HTTP_AUTH_TOKEN} must be set when {ENV_HTTP_HOST}={resolved.host!r} is not loopback"
                 )
-            if not config.is_loopback and tenant_id is None:
+            if not resolved.is_loopback and tenant_id is None:
                 raise ValueError(
-                    f"{ENV_HTTP_TENANT_ID} must be set when {ENV_HTTP_HOST}={config.host!r} is not loopback"
+                    f"{ENV_HTTP_TENANT_ID} must be set when {ENV_HTTP_HOST}={resolved.host!r} is not loopback"
                 )
             if auth_token:
                 mcp.add_middleware(BearerAuthMiddleware(auth_token, tenant_id))
-            _warn_if_exposed(config, server_name=server_name)
+            _warn_if_exposed(resolved, server_name=server_name)
+            _warn_if_cors_wildcard(resolved, server_name=server_name)
             log_event(
                 "server_start",
                 server=server_name,
-                transport=config.transport,
-                host=config.host,
-                port=config.port,
-                path=config.path,
+                transport=resolved.transport,
+                host=resolved.host,
+                port=resolved.port,
+                path=resolved.path,
+                cors=resolved.cors.enabled,
+                cors_pna=resolved.cors.pna if resolved.cors.enabled else False,
             )
-            # host/port/path flow through FastMCP.run(**transport_kwargs) into
-            # run_http_async; verified against the installed signature.
-            mcp.run(transport=config.transport, host=config.host, port=config.port, path=config.path)
+            # host/port/path (and optional Starlette middleware when CORS is on)
+            # flow through FastMCP.run(**transport_kwargs) into run_http_async.
+            run_kwargs: dict[str, Any] = {
+                "transport": resolved.transport,
+                "host": resolved.host,
+                "port": resolved.port,
+                "path": resolved.path,
+            }
+            if resolved.cors.enabled:
+                run_kwargs["middleware"] = [build_cors_middleware(resolved.cors)]
+                if _fastmcp_host_origin_protection_enabled():
+                    run_kwargs["allowed_origins"] = list(resolved.cors.origins)
+            mcp.run(**run_kwargs)
         else:
             # stdio: emit nothing here — stdout is the JSON-RPC stream and even
             # a stderr line is unnecessary noise for the common path.
@@ -457,5 +494,22 @@ def _warn_if_exposed(config: TransportConfig, *, server_name: str) -> None:
         message=(
             "HTTP transport is bound beyond loopback with bearer authentication and a static tenant id. "
             "Use TLS for remote access and a separate process/browser profile per tenant."
+        ),
+    )
+
+
+def _warn_if_cors_wildcard(config: TransportConfig, *, server_name: str) -> None:
+    """Log a warning when explicit wildcard '*' CORS allows any browser origin."""
+    if not (config.cors.enabled and config.cors.has_wildcard):
+        return
+    log_event(
+        "http_cors_wildcard",
+        level=logging.WARNING,
+        server=server_name,
+        host=config.host,
+        port=config.port,
+        message=(
+            "HTTP CORS wildcard '*' allows any browser origin without credentials. "
+            "Prefer explicit origin patterns in MCP_HTTP_CORS_ORIGINS."
         ),
     )

@@ -1,0 +1,9 @@
+{
+  "url": "https://price.ru/v4/search?region_id=1&page=1&per_page=10",
+  "captured_at": "2026-12-04",
+  "sha256": "0c8c12338d59b40075abfea704c350325b77a09f8693d43d7874e8567f07610f",
+  "method": "real anonymous HTTP POST /v4/search captured live 2026-12-04 (query 'zzzznonexistent987654xyz', Moscow region_id=1)",
+  "ground_truth": {
+    "note": "honest empty search response: total=0, items=[], page=1, per_page=10"
+  }
+}

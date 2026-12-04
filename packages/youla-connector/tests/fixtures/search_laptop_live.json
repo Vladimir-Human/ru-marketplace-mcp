@@ -1,0 +1,228 @@
+{
+  "data": {
+    "feed": {
+      "items": [
+        {
+          "__typename": "LocationLabelPlacementItem"
+        },
+        {
+          "__typename": "ProductItem",
+          "product": {
+            "id": "6b11cace8f7ed4310e03b165",
+            "categoryId": 15,
+            "subcategoryId": 1504,
+            "price": {
+              "origPrice": {
+                "price": 8700000
+              },
+              "realPrice": {
+                "price": 8700000
+              },
+              "realPriceText": "87 000 ₽",
+              "discount": 0
+            },
+            "url": "/moskva/kompyutery/noutbuki/microsoft-surface-laptop-6-for-business-6b11cace8f7ed4310e03b165",
+            "images": [
+              {
+                "id": "6b11c970fe420858ba0b7f14-2",
+                "num": 1,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11c970fe420858ba0b7f14-2.jpg"
+              },
+              {
+                "id": "6b11c97088525e076c0e1a7a-2",
+                "num": 2,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11c97088525e076c0e1a7a-2.jpg"
+              },
+              {
+                "id": "6b11c97058f8ac53f80c6d14-2",
+                "num": 3,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11c97058f8ac53f80c6d14-2.jpg"
+              },
+              {
+                "id": "6b11c9705551ae40760703df-2",
+                "num": 4,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11c9705551ae40760703df-2.jpg"
+              },
+              {
+                "id": "6b11c9701ffc3571ba09262e-2",
+                "num": 5,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11c9701ffc3571ba09262e-2.jpg"
+              },
+              {
+                "id": "6b11c9702995b56e890c57a0-2",
+                "num": 6,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11c9702995b56e890c57a0-2.jpg"
+              }
+            ],
+            "name": "Microsoft Surface Laptop 6 (For Business)",
+            "location": {
+              "cityName": "Москва",
+              "city": "576d0612d53f3d80945f8b5d",
+              "addressText": "",
+              "description": "",
+              "latitude": 0,
+              "longitude": 0
+            },
+            "distanceText": "Москва",
+            "isPromoted": false,
+            "deliveryAvailable": false,
+            "paymentAvailable": false,
+            "branding": null,
+            "salaryText": ""
+          }
+        },
+        {
+          "__typename": "ProductItem",
+          "product": {
+            "id": "6b11814296a9cbeb4104bd44",
+            "categoryId": 15,
+            "subcategoryId": 1504,
+            "price": {
+              "origPrice": {
+                "price": 14700000
+              },
+              "realPrice": {
+                "price": 14700000
+              },
+              "realPriceText": "147 000 ₽",
+              "discount": 0
+            },
+            "url": "/moskva/kompyutery/noutbuki/noutbuk-msi-creatorpro-x17-a12uks-6b11814296a9cbeb4104bd44",
+            "images": [
+              {
+                "id": "6b11805f66241abac701872c-2",
+                "num": 1,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11805f66241abac701872c-2.jpg"
+              },
+              {
+                "id": "6b11805fd759e8f0e509b6d7-2",
+                "num": 2,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11805fd759e8f0e509b6d7-2.jpg"
+              },
+              {
+                "id": "6b11805f615aa10675022d1f-2",
+                "num": 3,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11805f615aa10675022d1f-2.jpg"
+              },
+              {
+                "id": "6b11805ffa240034a608dbbb-2",
+                "num": 4,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11805ffa240034a608dbbb-2.jpg"
+              },
+              {
+                "id": "6b11805f57e552126c071431-2",
+                "num": 5,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11805f57e552126c071431-2.jpg"
+              },
+              {
+                "id": "6b11805fe560b4316f04e5cd-2",
+                "num": 6,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11805fe560b4316f04e5cd-2.jpg"
+              },
+              {
+                "id": "6b11805fd1c1c90fea0d92ea-2",
+                "num": 7,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11805fd1c1c90fea0d92ea-2.jpg"
+              },
+              {
+                "id": "6b11805f32e1992bfc04b085-2",
+                "num": 8,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b11805f32e1992bfc04b085-2.jpg"
+              }
+            ],
+            "name": "Ноутбук MSI CreatorPro X17 A12UKS",
+            "location": {
+              "cityName": "Москва",
+              "city": "576d0612d53f3d80945f8b5d",
+              "addressText": "",
+              "description": "",
+              "latitude": 0,
+              "longitude": 0
+            },
+            "distanceText": "Москва",
+            "isPromoted": false,
+            "deliveryAvailable": false,
+            "paymentAvailable": false,
+            "branding": null,
+            "salaryText": ""
+          }
+        },
+        {
+          "__typename": "ProductItem",
+          "product": {
+            "id": "6b117f24bcc76c65480181b4",
+            "categoryId": 15,
+            "subcategoryId": 1504,
+            "price": {
+              "origPrice": {
+                "price": 1350000
+              },
+              "realPrice": {
+                "price": 1350000
+              },
+              "realPriceText": "13 500 ₽",
+              "discount": 0
+            },
+            "url": "/moskva/kompyutery/noutbuki/noutbuk-asus-a540l-6b117f24bcc76c65480181b4",
+            "images": [
+              {
+                "id": "6b117d703814c0122f05ace0-2",
+                "num": 1,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b117d703814c0122f05ace0-2.jpg"
+              },
+              {
+                "id": "6b117d70615aa10675022d1b-2",
+                "num": 2,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b117d70615aa10675022d1b-2.jpg"
+              },
+              {
+                "id": "6b117d70f089091baa09e58c-2",
+                "num": 3,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b117d70f089091baa09e58c-2.jpg"
+              },
+              {
+                "id": "6b117d706418b21feb0f5436-2",
+                "num": 4,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b117d706418b21feb0f5436-2.jpg"
+              },
+              {
+                "id": "6b117d705ef47eff4e0ad908-2",
+                "num": 5,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b117d705ef47eff4e0ad908-2.jpg"
+              },
+              {
+                "id": "6b117d708d6fe57ffa04728d-2",
+                "num": 6,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b117d708d6fe57ffa04728d-2.jpg"
+              },
+              {
+                "id": "6b117d71727980c4210a2fdb-2",
+                "num": 7,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/11/6b117d71727980c4210a2fdb-2.jpg"
+              }
+            ],
+            "name": "Ноутбук asus A540L",
+            "location": {
+              "cityName": "Москва",
+              "city": "576d0612d53f3d80945f8b5d",
+              "addressText": "",
+              "description": "",
+              "latitude": 0,
+              "longitude": 0
+            },
+            "distanceText": "Москва",
+            "isPromoted": false,
+            "deliveryAvailable": false,
+            "paymentAvailable": false,
+            "branding": null,
+            "salaryText": ""
+          }
+        }
+      ],
+      "pageInfo": {
+        "cursor": "{\"page\":0,\"totalProductsCount\":30,\"dateUpdatedTo\":1796347283}",
+        "hasNextPage": true
+      }
+    }
+  }
+}

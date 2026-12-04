@@ -1,0 +1,14 @@
+{
+  "url": "https://av.ru/occ/api/products/388097",
+  "captured_at": "2026-12-04",
+  "method": "captured live from av.ru /occ/api/products/ via Chrome CDP on the owner's machine; buyer reviews[] (alias/user/userPK PII) and personal cart/favorite keys removed",
+  "ground_truth": {
+    "product_id": "388097",
+    "price_rub": 229.0,
+    "old_price_rub": 294.0,
+    "is_available": true,
+    "is_weighted": false,
+    "weight_g": 125
+  },
+  "sha256": "ed536c3d8d5c8a6398f0b21f102f377772e8a1240dd8653152f633805ccaa5a1"
+}

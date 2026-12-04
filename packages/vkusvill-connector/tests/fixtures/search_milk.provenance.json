@@ -1,0 +1,26 @@
+{
+  "url": "https://vkusvill.ru/search/?q=%D0%BC%D0%BE%D0%BB%D0%BE%D0%BA%D0%BE+3.2%25",
+  "captured_at": "2026-12-03",
+  "method": "Real HTTPS GET (UTF-8) trimmed to first 3 .ProductCard tiles inside #section_lvl2 and .ProductCards__Pagination",
+  "ground_truth": {
+    "total_available": 264,
+    "page_count": 11,
+    "has_next_page": true,
+    "items_in_fixture": 3,
+    "first_item": {
+      "product_id": "49759",
+      "slug": "moloko-3-49759",
+      "title": "Молоко 3,2% с крышкой,1 л",
+      "price_rub": 115.0,
+      "price_unit": "шт",
+      "weight_text": "1 л",
+      "volume_ml": 1000.0,
+      "unit_price_rub": 115.0,
+      "unit_price_unit": "л",
+      "rating": 4.8,
+      "in_stock": true
+    }
+  },
+  "redaction_note": "Removed header/footer/analytics scripts and inline SVG icon paths; ProductCard and pagination DOM preserved verbatim",
+  "sha256": "0d6bb927d21020e7a54261604b59ea0df74615730d1f82299784ad0c388eb8d2"
+}

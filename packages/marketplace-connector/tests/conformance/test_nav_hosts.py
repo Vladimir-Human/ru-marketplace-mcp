@@ -53,10 +53,11 @@ def _cases():
         for tool in registered_tools(module.mcp):
             for parameter in _url_parameters(tool):
                 if spec.kind == "profile":
-                    # compare_verify_offer routes its URL into each source's real card tool.
+                    # compare_verify_offer takes source=..., while compare_from_url resolves source from url.
+                    has_source = "source" in tool.parameters.get("properties", {})
                     for target in SOURCES:
                         if target.card_tool:
-                            yield module, tool, parameter, target, {"source": target.name}
+                            yield module, tool, parameter, target, ({"source": target.name} if has_source else {})
                 else:
                     yield module, tool, parameter, spec, {}
 
@@ -114,7 +115,11 @@ async def test_foreign_url_arguments_never_reach_transport(case, transport_spies
     _module, tool, parameter, spec, args = case
     # On the old registry use its existing landing URL, so the red run does not
     # fail merely because SourceSpec.hosts has not been implemented yet.
-    host = (getattr(spec, "hosts", ()) or (spec.unblock_page or "https://www.wildberries.ru").split("/")[2:3])[0]
+    host = (
+        getattr(spec, "page_hosts", ())
+        or getattr(spec, "hosts", ())
+        or (spec.unblock_page or "https://www.wildberries.ru").split("/")[2:3]
+    )[0]
     host = host.lstrip(".")
     cross_host = "wildberries.ru" if spec.name == "ozon" else "ozon.ru"
     foreign = [
@@ -165,17 +170,49 @@ async def test_foreign_url_arguments_never_reach_transport(case, transport_spies
 async def test_valid_source_input_can_reach_the_transport(case, transport_spies):
     """A reject-everything implementation must fail the same conformance suite."""
     _module, tool, parameter, spec, args = case
-    host = (getattr(spec, "hosts", ()) or (spec.unblock_page or "https://www.wildberries.ru").split("/")[2:3])[0]
+    host = (
+        getattr(spec, "page_hosts", ())
+        or getattr(spec, "hosts", ())
+        or (spec.unblock_page or "https://www.wildberries.ru").split("/")[2:3]
+    )[0]
     paths = (
         "/product/123456789/",
+        "/products/12345678",
         "/p/mp002xm0vy5m/",
+        "/p69ee08d398da3b020102cd9d",
         "/item/1005010003103368.html?id=123456789012",
         "/sale/flat/123456789/",
         "/brands/abc123",
         "/catalog/123456789/detail.aspx",
+        "/catalogue/p-123456.html",
+        "/autocatalog/processors/item_123456.html",
+        "/komplektuyuszie/protsessory/482304.htm",
+        "/protsessor-amd-ryzen-7-9700x/",
         "/product/index/id/123456789/",
+        "/goods/moloko-3-49759/",
+        "/products/moloko-viola-uht-32-973ml-713696_ST",
+        "/product/moloko--4333821/",
+        "/product/moloko--2059346",
+        "/i/232715/",
+        "/product/banany-spelye-10e0074360/",
+        "/good/moloko-1-liter",
+        "/retail/perekryostok/product/09fe3ce5-77db-4edd-ab53-18beabd501ba?placeSlug=perekryostok_dn3hm",
+        "/p_nekst-348881.html",
+        "/goods/id519998/",
+        "/product/ibuprofen-5e3bb2c6f5a9ae000140a341/",
+        "/3216800006-test",
+        "/catalog/dreli/1001234567/",
+        "/product/p-12345678/",
+        "/itm/4758641",
+        "/catalog/product/3992406",
+        "/item/cyberpunk-3564688",
+        "/lots/offer?id=79229752",
+        "/products/284f4e7a3b2f-minecraft",
     )
-    candidates = [f"https://{host.lstrip('.')}{path}" for path in paths] + ["123456789012"]
+    candidates = [f"https://{host.lstrip('.')}{path}" for path in paths] + [
+        "123456789012",
+        "69ee08d398da3b020102cd9d",
+    ]
     for value in candidates:
         transport_spies.clear()
         try:
@@ -211,6 +248,15 @@ PAGE_HOST_BASELINES = {
     "avito": ("www.avito.ru", "avito.ru"),
     "wildberries": ("www.wildberries.ru", "wildberries.ru"),
     "detsky_mir": ("www.detmir.ru", "detmir.ru"),
+    "youla": ("youla.ru", "www.youla.ru", "m.youla.ru"),
+    "metro": ("online.metro-cc.ru", "www.metro-cc.ru", "metro-cc.ru"),
+    "pyaterochka": ("5ka.ru", "www.5ka.ru"),
+    "perekrestok": ("www.perekrestok.ru", "perekrestok.ru"),
+    "chitaigorod": ("www.chitai-gorod.ru", "chitai-gorod.ru"),
+    "petrovich": ("moscow.petrovich.ru", "spb.petrovich.ru", "petrovich.ru"),
+    "plati": ("plati.market", "www.plati.market", "plati.ru", "www.plati.ru"),
+    "ggsel": ("ggsel.net", "www.ggsel.net"),
+    "playerok": ("playerok.com", "www.playerok.com"),
 }
 
 

@@ -1,0 +1,10 @@
+{
+  "url": "https://price.ru/v4/models/8681101/offers?region_id=1&page=1&per_page=10",
+  "captured_at": "2026-12-04",
+  "sha256": "e62631ca6a8cee7cbd43ad8e1a57cff394ebf01eac2a10c83889c8b45c82c51f",
+  "method": "real anonymous HTTP POST /v4/models/8681101/offers captured live 2026-12-04 (Samsung S26, Moscow region_id=1), trimmed to 2 discounted + 1 regular offer; tracking tokens redacted",
+  "ground_truth": {
+    "note": "Quke.ru offer 2015908720: price_rub=65490.0, discount.price_before=101790.0, discount.percent=36 (в наличии, новый). 2centru offer 2015406435: price_rub=61490.0, discount.price_before=70099.0, discount.percent=12. KLICKNET offer 2015615323: price_rub=61290.0, discount=None."
+  },
+  "redaction_note": "2026-12-04: click_url/view_url tracking tokens shortened to placeholder"
+}

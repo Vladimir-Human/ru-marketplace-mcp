@@ -1,0 +1,10 @@
+{
+  "url": "https://dixy.ru/ajax/listing-json.php?block=product-list&sid=0&perPage=30&page=1&searchQuery=zzzxxyy99887766qqq&getFullData&gl_filter=&useTracking=true&collect_stat",
+  "captured_at": "2026-12-04",
+  "method": "captured live via Chrome CDP on the owner's machine for zero-match query; preserves externalResult[0].search_info.empty=true alongside 2 fallback recommendation cards that parser must suppress",
+  "ground_truth": {
+    "empty": true,
+    "count": 0
+  },
+  "sha256": "8983117d622b6c60a245ec310b149d13e1d5b25ed9aefc993633a4ae118830a9"
+}

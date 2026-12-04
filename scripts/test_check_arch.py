@@ -291,6 +291,25 @@ def test_removed_baseline_entries_fail_instead_of_rotting(tmp_path, kind):
         "def decide():\n    import httpx\n",
         "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import socket\n",
         "async def decide():\n    await value()\n",
+        "import playwright\n",
+        "import curl_cffi\n",
+        "import urllib.request\n",
+        "from urllib import request\n",
+        "import http.client\n",
+        "import requests\n",
+        "import aiohttp\n",
+        "import os\n",
+        "import pathlib\n",
+        "import importlib\n",
+        "def f():\n    return open('x.txt')\n",
+        "def f():\n    return eval('1+1')\n",
+        "def f():\n    return exec('x=1')\n",
+        "def f():\n    return __import__('json')\n",
+        "def f(x):\n    return x.environ\n",
+        "import time\ndef f():\n    return time.time()\n",
+        "import datetime\ndef f():\n    return datetime.datetime.now()\n",
+        "from datetime import datetime\ndef f():\n    return datetime.now()\n",
+        "from datetime import date\ndef f():\n    return date.today()\n",
     ],
 )
 def test_pure_module_rejects_banned_imports_and_await(tmp_path, source):
@@ -463,6 +482,80 @@ def test_loader_aliases_keywords_and_registry_provenance_do_not_bypass_rules(tmp
     path = _plant(tmp_path, owner, source)
     _baseline(tmp_path, pure=[path] if rule == "purity" else [])
     _assert_failure(_cli(tmp_path), path, rule, line)
+
+
+@pytest.mark.req("R-ARCH-GATE", "R-ARCH-GATE.boundary")
+def test_sources_registry_with_symbolic_non_mount_fields_and_new_package_passes(tmp_path):
+    """Adding a SourceSpec with symbolic constants on unrelated fields must not crash check_arch."""
+    _plant(
+        tmp_path,
+        "mcp_core",
+        "DEFAULT_GAP = 1.0\n"
+        "REGARD_HOSTS = ('www.regard.ru',)\n"
+        "EXTRA = {'currency': 'rub'}\n"
+        "def SourceSpec(**kw): return kw\n"
+        "SOURCES = (\n"
+        "    SourceSpec(name='regard', mount='regard', module='regard_connector.server',\n"
+        "               hosts=REGARD_HOSTS, min_gap=DEFAULT_GAP, **EXTRA),\n"
+        ")\n",
+        filename="sources.py",
+    )
+    _plant(tmp_path, "regard_connector", "import mcp_core\n")
+    _plant(
+        tmp_path,
+        "marketplace_connector",
+        "import importlib\n"
+        "MOUNTS = (('regard', 'regard_connector.server'),)\n"
+        "def load():\n"
+        "    for _name, mod in MOUNTS:\n"
+        "        importlib.import_module(mod)\n",
+    )
+    _baseline(tmp_path)
+    result = _cli(tmp_path)
+    assert result.returncode == 0, _output(result)
+
+    # Cross-connector import from the new package is still rejected.
+    bad = _plant(tmp_path, "regard_connector", "import wb_connector\n")
+    _assert_failure(_cli(tmp_path), bad, "boundary", 1)
+
+
+@pytest.mark.req("R-ARCH-GATE", "R-ARCH-GATE.boundary")
+def test_split_sources_registry_modules_resolve_in_unified_order(tmp_path):
+    """Splitting SourceSpec tuples into sources_*.py siblings preserves exact unified mount-order validation."""
+    _plant(
+        tmp_path,
+        "mcp_core",
+        "from mcp_core.source_spec import SourceSpec\n"
+        "CORE = (SourceSpec(name='wb', mount='wb', module='wb_connector.server'),)\n",
+        filename="sources_core.py",
+    )
+    _plant(
+        tmp_path,
+        "mcp_core",
+        "from mcp_core.source_spec import SourceSpec\n"
+        "GROC = (SourceSpec(name='vv', mount='vv', module='vv_connector.server'),)\n",
+        filename="sources_grocery.py",
+    )
+    _plant(
+        tmp_path,
+        "mcp_core",
+        "from mcp_core.sources_core import CORE\nfrom mcp_core.sources_grocery import GROC\nSOURCES = (*CORE, *GROC)\n",
+        filename="sources.py",
+    )
+    _plant(tmp_path, "wb_connector", "import mcp_core\n")
+    _plant(tmp_path, "vv_connector", "import mcp_core\n")
+    _plant(
+        tmp_path,
+        "marketplace_connector",
+        "import importlib\n"
+        "MOUNTS = (('wb', 'wb_connector.server'), ('vv', 'vv_connector.server'))\n"
+        "def load():\n"
+        "    for _name, mod in MOUNTS:\n"
+        "        importlib.import_module(mod)\n",
+    )
+    _baseline(tmp_path)
+    result = _cli(tmp_path)
+    assert result.returncode == 0, _output(result)
 
 
 # END_BLOCK_LOADER_REGRESSIONS

@@ -1,0 +1,12 @@
+{
+  "url": "https://lavka.yandex.ru/api/v1/providers/v1/product",
+  "captured_at": "2026-12-04",
+  "method": "captured live over anonymous Tier-1 HTTPS at public central Moscow coordinates (Tverskaya Square); verbatim product with discount_for_beginners (-50% first-order promo 49 RUB vs everyday 99 RUB)",
+  "ground_truth": {
+    "slug": "moloko-25percent-domik-v-derevne-pasterizovannoe-930-millilitre",
+    "price_rub": 99.0,
+    "old_price_rub": null,
+    "first_order_price_rub": 49.0
+  },
+  "sha256": "7bd61de3c6fb462d7b65e46b188c2625fe4e5774e9df614eca015763beb1e375"
+}

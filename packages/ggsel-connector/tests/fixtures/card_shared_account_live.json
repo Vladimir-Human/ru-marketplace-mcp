@@ -1,0 +1,110 @@
+{
+  "data": {
+    "id_goods": 104192897,
+    "name": "Cyberpunk 2077 (Steam) (Общий Аккаунт)",
+    "url": "cyberpunk-2077-steam-obshhii-akkaunt-104192897",
+    "localized_urls": {
+      "ru": "cyberpunk-2077-steam-obshhii-akkaunt-104192897",
+      "en": null
+    },
+    "info": "<p>🔥 Приветствую Вас мой уважаемый покупатель.\n<br />🔥 Я рад, что Вы посетили наш Магазин.\n<br />🔥 Мы продаем только лучшие товары по самым низким ценам.</p>\n\n<p>🌟 Да, Вы правильно все поняли, игра со Всеми Дополнениями/DLC! Хватит покупать мусорные базы и брут аккаунты к которым можете потерять доступ в любой момент. Наши товары премиум сегмента.</p>\n\n<p>✅ После покупки вы получаете:\n<br />📌 Лицензионный аккаунт с игрой\n<br />📌 Постоянный доступ [При соблюдении инструкции]\n<br />📌 Ваш личный прогресс прохождения\n<br />📌 Доступ к игре только в Оффлайн режиме\n<br />📌 Платформа: Steam\n</p>",
+    "add_info": null,
+    "agency_fee": null,
+    "price": 0,
+    "price_brl": 90,
+    "price_wmr": 90,
+    "price_wmz": 1.0939,
+    "price_wme": 0.9967,
+    "prices": {
+      "RUB": {
+        "old_price": 0,
+        "price": 0,
+        "discount": 0,
+        "basic_price": 90
+      },
+      "USD": {
+        "old_price": 0,
+        "price": 0,
+        "discount": 0,
+        "basic_price": 1.0939
+      },
+      "EUR": {
+        "old_price": 0,
+        "price": 0,
+        "discount": 0,
+        "basic_price": 0.9967
+      }
+    },
+    "rating": 4.9,
+    "cnt_sell": 3,
+    "cnt_goodresponses": 1,
+    "cnt_badresponses": null,
+    "cnt_digi_responses": null,
+    "images": "https://img.ggsel.net/104192897/original/250x250/2af07f30678b15fcb537ba9199de882e.webp",
+    "options": [],
+    "discounts": null,
+    "sale": null,
+    "payment_methods": [
+      "СБП",
+      "Card (EUR)",
+      "Карта РФ (МИР)",
+      "ERIP (USD)"
+    ],
+    "old_price": null,
+    "prices_unit": null,
+    "is_preorder": false,
+    "options_check": null,
+    "payment_code": null,
+    "payment_name": null,
+    "autoselling": false,
+    "category": {
+      "url": "other-games-accounts-steam",
+      "content_type_id": 1,
+      "title": "{section} – {sub_section} для {platform}",
+      "breadcrumbs_title": "Steam",
+      "max_cnt_sell": null,
+      "discount": 0,
+      "forbidden_type": 0,
+      "parent": {
+        "url": "other-games-accounts",
+        "title": "{section} – {sub_section}",
+        "breadcrumbs_title": "Аккаунты",
+        "parent": {
+          "url": "other-games",
+          "title": "Все для {section}",
+          "breadcrumbs_title": "Другие игры",
+          "parent": {
+            "url": "igry-po-nazvaniyu",
+            "title": "Купить игры дешево и с гарантией",
+            "breadcrumbs_title": "Игры",
+            "parent": null
+          }
+        }
+      }
+    },
+    "instruction": null,
+    "seller": {
+      "id_seller": 120175511,
+      "name_seller": "AlexanderPlay",
+      "date_registration": "2026-02-10 06:59:45+03",
+      "attestat": "Персональный аттестат",
+      "rating": 4.9,
+      "attestat_type": "Персональный аттестат",
+      "cnt_sell": 95,
+      "statistics": {
+        "rating": 4.9,
+        "count_sell": 95,
+        "count_goods": 72,
+        "count_bad_responses": 1,
+        "count_good_responses": 19
+      }
+    },
+    "is_active": true,
+    "is_noindex": false,
+    "in_favorites": false,
+    "promo_code_banner": null
+  },
+  "success": true,
+  "is_region_unavailable": false,
+  "is_russian_ip": true
+}

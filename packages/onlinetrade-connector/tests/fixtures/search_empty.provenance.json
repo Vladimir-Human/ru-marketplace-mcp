@@ -1,0 +1,11 @@
+{
+  "url": "https://www.onlinetrade.ru/sitesearch.html?query=zzzznonexistent99999xyz",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine; trimmed of header, navigation, footer and analytics script — empty-search notice markup is verbatim",
+  "ground_truth": {
+    "query": "zzzznonexistent99999xyz",
+    "items": [],
+    "empty_notice": true
+  },
+  "sha256": "bde26566899ba246d3ca41eec15d743c14821043e75fcb20750b13f187596651"
+}

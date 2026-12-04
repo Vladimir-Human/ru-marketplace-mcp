@@ -1,0 +1,17 @@
+{
+  "url": "https://api.ggsel.com/goods/3992406?lang=ru",
+  "captured_at": "2026-12-04",
+  "sha256": "54eb780a6bb622e570698a10e020b003a4d46c6b64ca1bf73c578b04aa46d635",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET to api.ggsel.com/goods/3992406; emails scrubbed if any",
+  "ground_truth": {
+    "product_id": "3992406",
+    "price_rub": 851.0,
+    "price_usd": 10.2731,
+    "in_stock": true,
+    "delivery_type": "gift",
+    "seller_name": "KEYBD",
+    "sales_count": 16152,
+    "good_feedback": 4428,
+    "rating": 4.9
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "url": "https://www.vseinstrumenti.ru/product/x-15894524/",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine; trimmed to verbatim 404 breadcrumb + [data-qa=not-found-error-to-main] block plus verbatim cart-personal-products-content decoy tile (7 999 ₽)",
+  "ground_truth": {
+    "not_found": true,
+    "decoy_price_rub": 7999
+  },
+  "sha256": "6bcf668eb0ddd6448d9db4356611a0079549082b366e83e894311abbc59862ea"
+}

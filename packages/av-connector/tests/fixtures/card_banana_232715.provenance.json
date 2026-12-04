@@ -1,0 +1,14 @@
+{
+  "url": "https://av.ru/occ/api/products/232715",
+  "captured_at": "2026-12-04",
+  "method": "captured live from av.ru /occ/api/products/ via Chrome CDP on the owner's machine; buyer reviews[] (alias/user/userPK PII) and personal cart/favorite keys removed",
+  "ground_truth": {
+    "product_id": "232715",
+    "price_rub": 278.0,
+    "unit_price_rub": 278.0,
+    "is_available": true,
+    "is_weighted": true,
+    "weight_g": 1000
+  },
+  "sha256": "85f78defdbc56601c638d23314d6dd38b4c7ca8061b85fd358211141ed82ae71"
+}

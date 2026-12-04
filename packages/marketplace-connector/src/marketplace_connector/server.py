@@ -56,6 +56,7 @@ from typing import Any
 from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core.logging import log_event
+from mcp_core.mcp_prompts import register_prompts
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.redact import redact_error_text
 from mcp_core.resources import mount_child, register_reference_resources
@@ -123,7 +124,7 @@ class MarketplaceHealthResponse(BaseModel):
     server_version: str = Field(default="", description="Unified server version.")
 
 
-SERVER_VERSION = "2.12.0"
+SERVER_VERSION = "3.0.0"
 
 mcp = FastMCP(
     "marketplace",
@@ -183,6 +184,45 @@ def _mount_all() -> None:
         ("citilink", "citilink_connector.server"),
         ("aliexpress", "aliexpress_connector.server"),
         ("cian", "cian_connector.server"),
+        ("regard", "regard_connector.server"),
+        ("compday", "compday_connector.server"),
+        ("bit28", "bit28_connector.server"),
+        ("mvideo", "mvideo_connector.server"),
+        ("eldorado", "eldorado_connector.server"),
+        ("priceru", "priceru_connector.server"),
+        ("youla", "youla_connector.server"),
+        ("kns", "kns_connector.server"),
+        ("nix", "nix_connector.server"),
+        ("onlinetrade", "onlinetrade_connector.server"),
+        ("vkusvill", "vkusvill_connector.server"),
+        ("globus", "globus_connector.server"),
+        ("magnit", "magnit_connector.server"),
+        ("lenta", "lenta_connector.server"),
+        ("auchan", "auchan_connector.server"),
+        ("metro", "metro_connector.server"),
+        ("pyaterochka", "pyaterochka_connector.server"),
+        ("perekrestok", "perekrestok_connector.server"),
+        ("av", "av_connector.server"),
+        ("dixy", "dixy_connector.server"),
+        ("lavka", "lavka_connector.server"),
+        ("yandex_eda", "yandex_eda_connector.server"),
+        ("uteka", "uteka_connector.server"),
+        ("zdravcity", "zdravcity_connector.server"),
+        ("eapteka", "eapteka_connector.server"),
+        ("apteka", "apteka_connector.server"),
+        ("chitaigorod", "chitaigorod_connector.server"),
+        ("petrovich", "petrovich_connector.server"),
+        ("vseinstrumenti", "vseinstrumenti_connector.server"),
+        ("goldapple", "goldapple_connector.server"),
+        ("domlenta", "domlenta_connector.server"),
+        ("baucenter", "baucenter_connector.server"),
+        ("maxidom", "maxidom_connector.server"),
+        ("lemanapro", "lemanapro_connector.server"),
+        ("plati", "plati_connector.server"),
+        ("ggsel", "ggsel_connector.server"),
+        ("wmcentre", "wmcentre_connector.server"),
+        ("funpay", "funpay_connector.server"),
+        ("playerok", "playerok_connector.server"),
         ("compare", "compare_connector.server"),
     )
     chosen = selected()
@@ -390,3 +430,5 @@ apply_compact_output_schemas(mcp)
 # (guide://<source>/<tool>) and the error taxonomy as marketplace://errors, so
 # the agent pays for them when it reads them instead of on every request.
 register_reference_resources(mcp)
+if "compare" not in _MOUNTED:
+    register_prompts(mcp)

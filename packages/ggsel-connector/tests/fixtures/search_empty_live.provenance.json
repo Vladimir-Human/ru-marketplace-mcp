@@ -1,0 +1,11 @@
+{
+  "url": "https://api.ggsel.com/elastic/goods/query",
+  "captured_at": "2026-12-04",
+  "sha256": "aca44257b6c11a5234ffdd3ef9d586eaad0a332ca931b2513012e8e9d451cdf0",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS POST for nonexistent query; kept verbatim",
+  "ground_truth": {
+    "query": "zzzznonexistent99999",
+    "total": 0,
+    "items_count": 0
+  }
+}

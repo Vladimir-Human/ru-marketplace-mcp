@@ -1,0 +1,17 @@
+{
+  "url": "https://goldapple.ru/front/api/catalog/product-card/base?locale=ru&itemId=3216800006&cityId=0c5b2444-70a0-4932-980c-b4dc0d3f02b5",
+  "captured_at": "2026-12-04",
+  "method": "captured live via in-page fetch() in Chrome CDP on the owner's machine; trimmed to first 2 shade variants (3216800006 and 3216800001) and 2 imageUrls per variant (zero PII)",
+  "ground_truth": {
+    "item_id": "3216800006",
+    "brand": "VIVIENNE SABO",
+    "name": "Cabaret premiere",
+    "price_rub": 339,
+    "old_price_rub": 629,
+    "card_price_rub": null,
+    "discount_percent": 46,
+    "in_stock": true,
+    "variant_count": 2
+  },
+  "sha256": "198924c723da7d54a2fa5bc567a9cc044bc72d47b019c28d9436d766ed563587"
+}

@@ -1,6 +1,6 @@
 [project]
 name = "marketplace-connector"
-version = "2.12.0"
+version = "3.0.0"
 description = "Unified marketplace MCP server — mounts every installed connector as one namespaced toolset"
 requires-python = ">=3.12"
 license = { text = "MIT" }
@@ -13,7 +13,7 @@ dependencies = [
     # unrelated project. Unpinned, a wheel installed straight from a GitHub
     # Release resolves to that stranger's package and the server dies on
     # import. A pin turns a silent wrong install into a loud resolve failure.
-"mcp-core==2.12.0",
+"mcp-core==3.0.0",
     "fastmcp>=4.2.1,<5",
     "pydantic>=2.12",
     "wb-connector",
@@ -28,6 +28,45 @@ dependencies = [
     "citilink-connector",
     "aliexpress-connector",
     "cian-connector",
+    "regard-connector",
+    "compday-connector",
+    "bit28-connector",
+    "mvideo-connector",
+    "eldorado-connector",
+    "priceru-connector",
+    "youla-connector",
+    "kns-connector",
+    "nix-connector",
+    "onlinetrade-connector",
+    "vkusvill-connector",
+    "globus-connector",
+    "magnit-connector",
+    "lenta-connector",
+    "auchan-connector",
+    "metro-connector",
+    "pyaterochka-connector",
+    "perekrestok-connector",
+    "av-connector",
+    "dixy-connector",
+    "lavka-connector",
+    "yandex-eda-connector",
+    "uteka-connector",
+    "zdravcity-connector",
+    "eapteka-connector",
+    "apteka-connector",
+    "chitaigorod-connector",
+    "petrovich-connector",
+    "vseinstrumenti-connector",
+    "goldapple-connector",
+    "domlenta-connector",
+    "baucenter-connector",
+    "maxidom-connector",
+    "lemanapro-connector",
+    "plati-connector",
+    "ggsel-connector",
+    "wmcentre-connector",
+    "funpay-connector",
+    "playerok-connector",
     "compare-connector",
 ]
 
@@ -55,4 +94,43 @@ dns-connector = { workspace = true }
 citilink-connector = { workspace = true }
 aliexpress-connector = { workspace = true }
 cian-connector = { workspace = true }
+regard-connector = { workspace = true }
+compday-connector = { workspace = true }
+bit28-connector = { workspace = true }
+mvideo-connector = { workspace = true }
+eldorado-connector = { workspace = true }
+priceru-connector = { workspace = true }
+youla-connector = { workspace = true }
+kns-connector = { workspace = true }
+nix-connector = { workspace = true }
+onlinetrade-connector = { workspace = true }
+vkusvill-connector = { workspace = true }
+globus-connector = { workspace = true }
+magnit-connector = { workspace = true }
+lenta-connector = { workspace = true }
+auchan-connector = { workspace = true }
+metro-connector = { workspace = true }
+pyaterochka-connector = { workspace = true }
+perekrestok-connector = { workspace = true }
+av-connector = { workspace = true }
+dixy-connector = { workspace = true }
+lavka-connector = { workspace = true }
+yandex-eda-connector = { workspace = true }
+uteka-connector = { workspace = true }
+zdravcity-connector = { workspace = true }
+eapteka-connector = { workspace = true }
+apteka-connector = { workspace = true }
+chitaigorod-connector = { workspace = true }
+petrovich-connector = { workspace = true }
+vseinstrumenti-connector = { workspace = true }
+goldapple-connector = { workspace = true }
+domlenta-connector = { workspace = true }
+baucenter-connector = { workspace = true }
+maxidom-connector = { workspace = true }
+lemanapro-connector = { workspace = true }
+plati-connector = { workspace = true }
+ggsel-connector = { workspace = true }
+wmcentre-connector = { workspace = true }
+funpay-connector = { workspace = true }
+playerok-connector = { workspace = true }
 compare-connector = { workspace = true }

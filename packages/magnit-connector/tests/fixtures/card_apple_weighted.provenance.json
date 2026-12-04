@@ -1,0 +1,21 @@
+{
+  "url": "https://magnit.ru/webgate/v2/goods/9039215501/stores/992301?storetype=1&catalogtype=1",
+  "captured_at": "2026-12-04",
+  "method": "Real anonymous HTTPS GET JSON, verbatim weighted produce card (800g shelf step + 1kg unit price + 'По карте')",
+  "ground_truth": {
+    "product_id": "9039215501",
+    "title": "Яблоки новый урожай",
+    "price_rub": null,
+    "card_price_rub": 47.99,
+    "price_kind": "loyalty_card",
+    "is_weighted": true,
+    "unit": "800г",
+    "weight_g": 800,
+    "unit_price_rub": null,
+    "card_unit_price_rub": 59.99,
+    "unit_price_label": "1кг",
+    "in_stock": true
+  },
+  "redaction_note": "Verbatim upstream JSON; no personal data present.",
+  "sha256": "1d17cabbaa4fafa27afe450ea97a4cc74549de07aaaaad9eae5c21d67e17db92"
+}

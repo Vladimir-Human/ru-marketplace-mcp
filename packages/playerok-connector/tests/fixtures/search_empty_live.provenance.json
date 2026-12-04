@@ -1,0 +1,10 @@
+{
+  "url": "https://api.playerok.com/v1/catalog/items",
+  "captured_at": "2026-12-04",
+  "sha256": "56f9e806e9fc26d84d069358807a2072bbc5e2e2a2b42fa401b1336792357bfe",
+  "method": "real anonymous HTTP POST /v1/catalog/items (searchQuery='zzzqqqnonexistent987654') captured live 2026-12-04",
+  "ground_truth": {
+    "note": "Honest empty search envelope: items=[], endCursor='', hasNextPage=False."
+  },
+  "redaction_note": "2026-12-04: empty catalog envelope; contains no personal data (R-FIXTURE-PERSONAL-DATA)"
+}

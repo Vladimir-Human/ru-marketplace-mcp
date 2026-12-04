@@ -28,17 +28,20 @@ shipping.
 # PURPOSE: Declare every shipped source once and derive the tables its callers read.
 # SCOPE: Static source data, page/fetch host policies, configuration-aware routes and shared schema descriptions;
 #        no imports of connectors and no changes to source selection or public types.
-# DEPENDS: stdlib dataclasses,os,typing.
-# LINKS: M-SOURCES; M-SOURCE-SELECTION; M-CAPABILITIES; M-UNBLOCK; M-MARKETPLACE; M-COMPARE;
-#        R-COMPARE-SOURCE-SELECTION.descriptions; R-MARKETPLACE-PRICE-WORDING; R-ERROR-NEXT-STEP; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs.
+# DEPENDS: mcp_core.source_spec, mcp_core.sources_core, mcp_core.sources_grocery, mcp_core.sources_verticals, mcp_core.sources_digital; stdlib os,collections.abc,typing.
+# LINKS: M-SOURCES; M-SOURCE-SPEC; M-SOURCES-CORE; M-SOURCES-GROCERY; M-SOURCES-VERTICALS; M-SOURCES-DIGITAL; M-SOURCE-SELECTION; M-CAPABILITIES; M-UNBLOCK; M-MARKETPLACE; M-COMPARE;
+#        R-COMPARE-SOURCE-SELECTION.descriptions; R-SOURCE-CATEGORY-PRESETS.registry; R-MARKETPLACE-PRICE-WORDING; R-ERROR-NEXT-STEP; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# SourceSpec: One shipped server's identity, wiring and access facts; page hosts default centrally to fetch hosts.
+# SourceSpec: Re-exported from mcp_core.source_spec.
 # SOURCES: The registry, in unified mount order.
 # BY_NAME: Registry lookup by canonical source name.
 # MOUNTS: (mount name, module path) rows the unified server mounts.
 # MOUNTABLE: Canonical names MARKETPLACE_SOURCES may select.
 # CAPABILITIES: Per-source access tier, CDP/login needs, currency and text search.
+# KNOWN_CATEGORIES: Canonical category preset vocabulary (including grocery ready for incoming grocery stores).
+# SOURCE_CATEGORIES: Marketplace name -> declared category tuple.
+# CATEGORY_PRESETS: Category name -> canonical marketplace tuple derived from SOURCES.
 # source_route: The route a source takes now, following its configuration.
 # wb_route: The route WB takes with a given transport and fallback setting.
 # ALIASES: Accepted spellings mapped to canonical source names.
@@ -58,25 +61,33 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
 from typing import Any
+
+from mcp_core.source_spec import SourceSpec
+from mcp_core.sources_core import CORE_MARKETPLACE_SOURCES
+from mcp_core.sources_digital import DIGITAL_SOURCES
+from mcp_core.sources_grocery import GROCERY_SOURCES
+from mcp_core.sources_verticals import VERTICAL_SOURCES
 
 __all__ = [
     "ALIASES",
     "BY_NAME",
     "CAPABILITIES",
     "CARD_TOOL_NAMES",
+    "CATEGORY_PRESETS",
     "COMPARE_SOURCES",
     "COMPARE_SOURCE_NAMES",
     "CONFIG_SERVERS",
     "DRIFT_PROBE_SOURCES",
     "FOREIGN_CURRENCY_SOURCES",
+    "KNOWN_CATEGORIES",
     "LOGIN_UNBLOCK_SOURCES",
     "MARKETPLACE_PRICE_WORDING",
     "MOUNTABLE",
     "MOUNTS",
     "SELFCHECKS",
     "SOURCES",
+    "SOURCE_CATEGORIES",
     "UNBLOCK_PAGES",
     "SourceSpec",
     "source_route",
@@ -85,394 +96,14 @@ __all__ = [
 
 
 # START_BLOCK_SOURCE_REGISTRY
-@dataclass(frozen=True)
-class SourceSpec:
-    """What the project knows about one shipped server.
-
-    ``name`` is the canonical vocabulary: it is what ``MARKETPLACE_SOURCES``
-    accepts (through ``aliases``), what compare reports as a source, what
-    ``doctor`` prints and what ``UNBLOCK_PAGES`` is keyed by. The unified server
-    mounts under ``mount`` instead, because its table predates that vocabulary
-    (``yandex``, ``detmir``) and renaming it would rename mounted tools.
-
-    Facts that only one caller needs still live here, because the point of the
-    registry is that adding the seventeenth source is one record rather than
-    seventeen edits: ``tools`` is the model-facing tool count the stdio check
-    and the CI inventory assert, ``note`` is the one line the per-source client
-    config prints, ``drift_probe`` says whether ``scripts/diagnose_drift.py``
-    can probe it.
-    """
-
-    name: str
-    package: str
-    module: str
-    console_script: str
-    # The prefix every tool of this server carries. It is the name its tools
-    # were named in, which for three sources is neither the canonical name nor
-    # the mount name (wb_, detmir_, yandex_), so it is recorded, not derived.
-    tool_prefix: str = ""
-    # Every fetch host; only a leading dot admits subdomains (R-NAV-HOSTS.invariant).
-    hosts: tuple[str, ...] = ()
-    # User links, browser navigation and redirects; an unset policy equals hosts.
-    page_hosts: tuple[str, ...] = ()
-    aliases: tuple[str, ...] = ()
-    kind: str = "marketplace"
-    # Unified mount name; None means this server is not mounted as a source.
-    mount: str | None = None
-    # Per-source client config key (`marketplace-mcp install --per-source`).
-    config_key: str | None = None
-    selfcheck: str | None = None
-    card_tool: str | None = None
-    tools: int = 0
-    # Error recovery reads these attributes of the already-loaded source module;
-    # mcp_core never imports a connector or copies its configurable pacing value.
-    pacing_floor_paths: tuple[str, ...] = ("_min_gap",)
-    listing_tool: str | None = None
-    auth_setting: str | None = None
-    # False where a rate limit is the source's policy rather than a pause to wait
-    # out (Citilink's 429, #249): the error's next step says not to retry.
-    retry_rate_limit: bool = True
-    # Access metadata, present for kind="marketplace" only.
-    access: str = ""
-    # The browser is unavoidable for this source: it cannot answer without it.
-    requires_cdp: bool = False
-
-    requires_login: bool = False
-    currency: str = ""
-    text_search: bool = False
-    unblock_page: str | None = None
-    login_wall: bool = False
-    drift_probe: bool = False
-    # Classifieds: a search row never states new or used, only the card does (R-COMPARE-CONDITION-ON-CARD).
-    condition_on_card: bool = False
-    note: str = ""
-
-    def __post_init__(self) -> None:
-        if not self.page_hosts:
-            object.__setattr__(self, "page_hosts", self.hosts)
-
-
 # Registry order is unified mount order: the operator-facing tables derived
 # below keep the order their callers already printed, and a new source is added
 # here in the position its tools should appear.
 SOURCES: tuple[SourceSpec, ...] = (
-    SourceSpec(
-        name="wildberries",
-        hosts=(
-            "www.wildberries.ru",
-            "wildberries.ru",
-            "card.wb.ru",
-            "search.wb.ru",
-            "catalog.wb.ru",
-            "feedbacks2.wb.ru",
-            "feedbacks1.wb.ru",
-            "questions.wildberries.ru",
-            "search-goods.wildberries.ru",
-            ".wbbasket.ru",  # SKU-dependent basket-N hosts and static-basket mirrors serve JSON.
-        ),
-        page_hosts=("www.wildberries.ru", "wildberries.ru"),
-        listing_tool="wb_search",
-        pacing_floor_paths=("_min_gap", "_settings.dom_min_gap"),
-        aliases=("wb",),
-        package="wb-connector",
-        module="wb_connector.server",
-        console_script="wb-mcp",
-        tool_prefix="wb_",
-        mount="wildberries",
-        config_key="wildberries",
-        selfcheck="wb_selfcheck",
-        card_tool="wb_card",
-        tools=8,
-        access="anonymous_http",
-        currency="rub",
-        text_search=True,
-        # WB's route is CONFIGURABLE (WB_TRANSPORT / WB_DOM_FALLBACK): the
-        # browser is not part of its static tier, so the inventory follows the
-        # mode instead of this column (source_route).
-        note="anonymous HTTP — availability depends on your network",
-    ),
-    SourceSpec(
-        name="ozon",
-        hosts=(
-            "ozon.ru",
-            ".ozon.ru",  # Inputs on any ozon.ru subdomain were accepted before P1-13 (mobile/regional links).
-        ),
-        listing_tool="ozon_search",
-        package="ozon-connector",
-        module="ozon_connector.server",
-        console_script="ozon-mcp",
-        tool_prefix="ozon_",
-        mount="ozon",
-        config_key="ozon",
-        selfcheck="ozon_selfcheck",
-        card_tool="ozon_card",
-        tools=3,
-        access="http_or_cdp",
-        currency="rub",
-        text_search=True,
-        # The browser tier opens the site root and fetches the search JSON from
-        # inside that page (ozon_connector/server.py).
-        unblock_page="https://www.ozon.ru/",
-        note="needs your Chrome for tier 2 — see docs/CDP_SETUP.md",
-    ),
-    SourceSpec(
-        name="yandex_market",
-        hosts=("market.yandex.ru",),
-        listing_tool="yandex_search",
-        pacing_floor_paths=("_limiter.min_gap_s",),
-        aliases=("yandex", "ym"),
-        package="yandex-connector",
-        module="yandex_connector.server",
-        console_script="yandex-mcp",
-        tool_prefix="yandex_",
-        mount="yandex",
-        config_key="yandex-market",
-        selfcheck="yandex_selfcheck",
-        card_tool="yandex_card",
-        tools=2,
-        access="anonymous_http",
-        currency="rub",
-        text_search=True,
-        note="anonymous HTTP",
-    ),
-    SourceSpec(
-        name="detsky_mir",
-        hosts=(
-            "api.detmir.ru",
-            "www.detmir.ru",
-            "detmir.ru",  # Existing canonical card-URL alias accepted by the compare router.
-        ),
-        page_hosts=("www.detmir.ru", "detmir.ru"),
-        listing_tool="detmir_category",
-        pacing_floor_paths=("_limiter.min_gap_s",),
-        aliases=("detmir",),
-        package="detmir-connector",
-        module="detmir_connector.server",
-        console_script="detmir-mcp",
-        tool_prefix="detmir_",
-        mount="detmir",
-        config_key="detsky-mir",
-        selfcheck="detmir_selfcheck",
-        card_tool="detmir_card",
-        tools=3,
-        access="anonymous_http",
-        currency="rub",
-        text_search=False,
-        note="anonymous HTTP",
-    ),
-    SourceSpec(
-        name="avito",
-        hosts=(
-            "www.avito.ru",
-            "avito.ru",
-            ".img.avito.st",  # Opt-in listing-photo HTTP reads use these image CDN subdomains.
-        ),
-        page_hosts=("www.avito.ru", "avito.ru"),
-        listing_tool="avito_search",
-        package="avito-connector",
-        module="avito_connector.server",
-        console_script="avito-mcp",
-        tool_prefix="avito_",
-        mount="avito",
-        config_key="avito",
-        selfcheck="avito_selfcheck",
-        card_tool="avito_card",
-        condition_on_card=True,
-        tools=3,
-        access="cdp",
-        requires_cdp=True,
-        currency="rub",
-        text_search=True,
-        # The items API is fetched from a page opened at the root.
-        unblock_page="https://www.avito.ru/",
-        note="needs your Chrome — IP firewall",
-    ),
-    SourceSpec(
-        name="taobao",
-        hosts=(
-            "taobao.com",
-            ".taobao.com",  # Inputs on any taobao.com subdomain were accepted before P1-13 (mobile/regional links).
-        ),
-        listing_tool="taobao_search",
-        package="taobao-connector",
-        module="taobao_connector.server",
-        console_script="taobao-mcp",
-        tool_prefix="taobao_",
-        mount="taobao",
-        config_key="taobao",
-        selfcheck="taobao_selfcheck",
-        card_tool="taobao_card",
-        tools=2,
-        access="cdp",
-        requires_cdp=True,
-        requires_login=True,
-        # Yuan sources rank separately from ruble ones: a baked-in CNY→RUB rate
-        # would go silently stale, and ranking a stale conversion against live
-        # ruble prices fabricates bargains (compare.FOREIGN_CURRENCY_SOURCES).
-        currency="cny",
-        text_search=True,
-        # The wall is a login, so the human goes straight to the login page.
-        unblock_page="https://login.taobao.com/member/login.jhtml",
-        login_wall=True,
-        drift_probe=True,
-        note="needs your Chrome — signed API",
-    ),
-    SourceSpec(
-        name="megamarket",
-        hosts=(
-            "megamarket.ru",
-            ".megamarket.ru",  # The pre-P1-13 card parser accepted own-domain subdomain links too.
-        ),
-        listing_tool="megamarket_search",
-        package="megamarket-connector",
-        module="megamarket_connector.server",
-        console_script="megamarket-mcp",
-        tool_prefix="megamarket_",
-        mount="megamarket",
-        config_key="megamarket",
-        selfcheck="megamarket_selfcheck",
-        card_tool="megamarket_card",
-        tools=2,
-        access="cdp",
-        requires_cdp=True,
-        requires_login=True,
-        currency="rub",
-        text_search=True,
-        # The wall is an unauthenticated session; the home page carries the
-        # login entry point.
-        unblock_page="https://megamarket.ru/",
-        login_wall=True,
-        drift_probe=True,
-        note="needs your Chrome — ServicePipe",
-    ),
-    SourceSpec(
-        name="lamoda",
-        hosts=(
-            "www.lamoda.ru",
-            "lamoda.ru",
-            ".lamoda.ru",  # The pre-P1-13 SKU parser accepted own-domain subdomain links too.
-        ),
-        listing_tool="lamoda_search",
-        package="lamoda-connector",
-        module="lamoda_connector.server",
-        console_script="lamoda-mcp",
-        tool_prefix="lamoda_",
-        mount="lamoda",
-        config_key="lamoda",
-        selfcheck="lamoda_selfcheck",
-        card_tool="lamoda_card",
-        tools=2,
-        access="graphql_or_cdp",
-        currency="rub",
-        text_search=True,
-        # Search is rendered in Chrome at this URL.
-        unblock_page="https://www.lamoda.ru/catalogsearch/result/?q=%D0%BA%D1%80%D0%BE%D1%81%D1%81%D0%BE%D0%B2%D0%BA%D0%B8",
-        drift_probe=True,
-        note="cards anonymous; search needs your Chrome",
-    ),
-    SourceSpec(
-        name="dns",
-        hosts=(
-            "dns-shop.ru",
-            ".dns-shop.ru",  # Inputs on any dns-shop.ru subdomain were accepted before P1-13 (mobile/regional links).
-        ),
-        listing_tool="dns_search",
-        package="dns-connector",
-        module="dns_connector.server",
-        console_script="dns-mcp",
-        tool_prefix="dns_",
-        mount="dns",
-        config_key="dns",
-        selfcheck="dns_selfcheck",
-        card_tool="dns_card",
-        tools=2,
-        access="cdp",
-        requires_cdp=True,
-        currency="rub",
-        text_search=True,
-        # The selfcheck renders this search URL.
-        unblock_page="https://www.dns-shop.ru/search/?q=%D0%BD%D0%BE%D1%83%D1%82%D0%B1%D1%83%D0%BA",
-        drift_probe=True,
-        note="needs your Chrome — Qrator proof-of-work",
-    ),
-    SourceSpec(
-        name="citilink",
-        hosts=(
-            "citilink.ru",
-            ".citilink.ru",  # Inputs on any citilink.ru subdomain were accepted before P1-13 (mobile/regional links).
-        ),
-        listing_tool="citilink_search",
-        retry_rate_limit=False,
-        package="citilink-connector",
-        module="citilink_connector.server",
-        console_script="citilink-mcp",
-        tool_prefix="citilink_",
-        mount="citilink",
-        config_key="citilink",
-        selfcheck="citilink_selfcheck",
-        card_tool="citilink_card",
-        tools=2,
-        access="cdp",
-        requires_cdp=True,
-        currency="rub",
-        text_search=True,
-        # The selfcheck renders this search URL.
-        unblock_page="https://www.citilink.ru/search/?text=%D0%BD%D0%BE%D1%83%D1%82%D0%B1%D1%83%D0%BA",
-        drift_probe=True,
-        note="needs your Chrome — Qrator",
-    ),
-    SourceSpec(
-        name="aliexpress",
-        hosts=(
-            "aliexpress.ru",
-            ".aliexpress.ru",  # Inputs on any aliexpress.ru subdomain were accepted before P1-13 (mobile/regional links).
-        ),
-        listing_tool="aliexpress_search",
-        aliases=("ali",),
-        package="aliexpress-connector",
-        module="aliexpress_connector.server",
-        console_script="aliexpress-mcp",
-        tool_prefix="aliexpress_",
-        mount="aliexpress",
-        config_key="aliexpress",
-        selfcheck="aliexpress_selfcheck",
-        card_tool="aliexpress_card",
-        tools=2,
-        access="cdp",
-        requires_cdp=True,
-        currency="rub",
-        text_search=True,
-        # The selfcheck renders this landing page.
-        unblock_page="https://aliexpress.ru/wholesale?SearchText=%D1%87%D0%B0%D1%81%D1%8B",
-        note="needs your Chrome — AliExpress Russia",
-    ),
-    SourceSpec(
-        name="cian",
-        hosts=(
-            "www.cian.ru",
-            "cian.ru",
-            ".cian.ru",  # Existing www-to-regional redirects and the api.cian.ru search endpoint.
-        ),
-        listing_tool="cian_search",
-        package="cian-connector",
-        module="cian_connector.server",
-        console_script="cian-mcp",
-        tool_prefix="cian_",
-        mount="cian",
-        config_key="cian",
-        selfcheck="cian_selfcheck",
-        tools=2,
-        access="cdp",
-        requires_cdp=True,
-        currency="rub",
-        # Real estate, not goods: search is by filters (deal, type, region,
-        # rooms, price, area), never by text, and it takes no part in
-        # compare_prices.
-        text_search=False,
-        # Search POSTs to api.cian.ru from a page opened at the root.
-        unblock_page="https://www.cian.ru/",
-        note="real estate; needs your Chrome — WAF by IP",
-    ),
+    *CORE_MARKETPLACE_SOURCES,
+    *GROCERY_SOURCES,
+    *VERTICAL_SOURCES,
+    *DIGITAL_SOURCES,
     SourceSpec(
         name="compare",
         kind="profile",
@@ -482,7 +113,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         tool_prefix="compare_",
         mount="compare",
         config_key="compare-prices",
-        tools=4,
+        tools=9,
         note="fans out across all of the above",
     ),
     # The project's own faces: no marketplace of their own, not selectable by
@@ -496,7 +127,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         module="marketplace_connector.server",
         console_script="marketplace-mcp",
         tool_prefix="",
-        tools=39,
+        tools=122,
     ),
 )
 
@@ -576,6 +207,36 @@ CAPABILITIES: dict[str, dict[str, Any]] = {
     }
     for spec in SOURCES
     if spec.kind == "marketplace"
+}
+
+# R-SOURCE-CATEGORY-PRESETS: canonical category vocabulary and derived preset map.
+# "grocery" is registered up front so @grocery works cleanly as grocery connectors land.
+_BASE_CATEGORIES: tuple[str, ...] = (
+    "general",
+    "hardware",
+    "electronics",
+    "fashion",
+    "kids",
+    "classifieds",
+    "real_estate",
+    "cross_border",
+    "aggregator",
+    "grocery",
+    "pharmacy",
+    "books",
+    "diy",
+    "beauty",
+    "digital",
+)
+KNOWN_CATEGORIES: tuple[str, ...] = tuple(
+    dict.fromkeys((*_BASE_CATEGORIES, *(category for spec in SOURCES for category in spec.categories)))
+)
+SOURCE_CATEGORIES: dict[str, tuple[str, ...]] = {
+    spec.name: spec.categories for spec in SOURCES if spec.kind == "marketplace"
+}
+CATEGORY_PRESETS: dict[str, tuple[str, ...]] = {
+    category: tuple(spec.name for spec in SOURCES if spec.kind == "marketplace" and category in spec.categories)
+    for category in KNOWN_CATEGORIES
 }
 # The static table above says what a source's TIER is. Whether the browser is
 # actually involved is a configuration question, so it lives in the effective

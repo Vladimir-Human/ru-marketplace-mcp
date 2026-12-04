@@ -1,0 +1,16 @@
+{
+  "url": "https://wmcentre.su/item/cyberpunk-2077-ps4-rus-p3-aktivatsiya-3564688",
+  "captured_at": "2026-12-04",
+  "sha256": "f892095e8dd20a87d7dc47ab20ad9da15081123a04bed6bea36a8bc7cb6ba2b9",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET; trimmed to <article class='node'> + aggregate .good_st/.bad_st counters (individual buyer reviews stripped)",
+  "ground_truth": {
+    "product_id": "3564688",
+    "price_rub": 650.0,
+    "currency": "RUB",
+    "in_stock": true,
+    "delivery_type": "offline_activation",
+    "good_feedback": 7,
+    "bad_feedback": 0,
+    "seller_name": "MegaGame"
+  }
+}

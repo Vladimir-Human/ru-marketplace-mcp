@@ -240,9 +240,14 @@ async def _check_cdp() -> _PreflightResult:
         return _PreflightResult("failed", f"{reason}; run: {commands}")
     # Extra advice is best-effort: a broken CDP import must not mask the original failure.
     with contextlib.suppress(Exception):
-        from mcp_core.transport.chrome_cdp import cdp_port_conflict
+        from mcp_core.transport import chrome_cdp
 
-        if conflict := cdp_port_conflict():
+        before_url = chrome_cdp.CDP_URL
+        conflict = chrome_cdp.cdp_port_conflict()
+        if before_url != chrome_cdp.CDP_URL:
+            await _probe_cdp()
+            return _PreflightResult("fixed", f"using fallback CDP endpoint {chrome_cdp.CDP_URL}")
+        if conflict:
             return _PreflightResult("failed", conflict)
     return _PreflightResult("failed", f"{reason}; run: marketplace-mcp browser start")
 

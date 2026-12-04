@@ -1,0 +1,310 @@
+{
+  "search_query_id": "f99dc793-8bba-4d47-8657-f7cc8509156b",
+  "query_type": "strict",
+  "products": [
+    {
+      "plu": 4333821,
+      "name": "Молоко Лебедяньмолоко 3.2% БЗМЖ",
+      "image_links": {
+        "small": [
+          "https://catalog-images.x5static.net/product/1603237-main/320x320.jpeg?updated_at=2025-03-14T10:11:16.537Z"
+        ],
+        "normal": [
+          "https://catalog-images.x5static.net/product/1603237-main/800x800.jpeg?updated_at=2025-03-14T10:11:16.537Z"
+        ]
+      },
+      "uom": "шт",
+      "step": "1.0",
+      "rating": {
+        "rating_average": 4.95,
+        "rates_count": 11863
+      },
+      "promo": null,
+      "prices": {
+        "regular": "159.99",
+        "discount": null,
+        "cpd_promo_price": null,
+        "cpd_promo_price_from_sum_cart": null
+      },
+      "labels": null,
+      "cpd_labels": null,
+      "property_clarification": "1.4 л",
+      "price_unit_label": null,
+      "package_quantity": "1.4 л",
+      "has_age_restriction": false,
+      "stock_limit": "25.00",
+      "median_price": null,
+      "product_advert": null,
+      "is_large_card": null,
+      "boost_type": null,
+      "media": {
+        "image_links": {
+          "small": [
+            "https://catalog-images.x5static.net/product/1603237-main/320x320.jpeg?updated_at=2025-03-14T10:11:16.537Z"
+          ],
+          "normal": [
+            "https://catalog-images.x5static.net/product/1603237-main/800x800.jpeg?updated_at=2025-03-14T10:11:16.537Z"
+          ]
+        },
+        "vertical_image_links": {
+          "product_card": "https://catalog-images.x5static.net/product/f7929194ca65d96139d6c71064d50461-main_v2/1125x1688.jpeg"
+        },
+        "video_links": {
+          "product_card": "https://storage.okolo.app/files/content/videos/products/card/OzknDHLdwNQ2NiH8hMfduhkCmQNdNN1786974397051.mp4",
+          "listing": null
+        }
+      },
+      "promo_progressive_labels": null,
+      "badges": [],
+      "initial_weight_step": "1.0",
+      "min_weight": "1.0",
+      "max_qty_per_order": null,
+      "orange_loyalty_points": 70,
+      "is_available": true,
+      "price_piece_unit": null,
+      "stickers": null,
+      "features": null,
+      "badge_groups": null,
+      "media_analytic": null,
+      "is_inout": false
+    },
+    {
+      "plu": 4089125,
+      "name": "Молоко Станция Молочная 3.3-6.0% БЗМЖ",
+      "image_links": {
+        "small": [
+          "https://catalog-images.x5static.net/product/1208312-main/320x320.jpeg?updated_at=2026-11-25T14:29:22.590Z"
+        ],
+        "normal": [
+          "https://catalog-images.x5static.net/product/1208312-main/800x800.jpeg?updated_at=2026-11-25T14:29:22.590Z",
+          "https://catalog-images.x5static.net/product/1942dbd708212a32573e7e488a5fd249-additional/800x800.jpeg"
+        ]
+      },
+      "uom": "шт",
+      "step": "1.0",
+      "rating": {
+        "rating_average": 4.94,
+        "rates_count": 16349
+      },
+      "promo": null,
+      "prices": {
+        "regular": "84.99",
+        "discount": null,
+        "cpd_promo_price": null,
+        "cpd_promo_price_from_sum_cart": null
+      },
+      "labels": null,
+      "cpd_labels": null,
+      "property_clarification": "930 мл",
+      "price_unit_label": null,
+      "package_quantity": "930 мл",
+      "has_age_restriction": false,
+      "stock_limit": "22.00",
+      "median_price": null,
+      "product_advert": null,
+      "is_large_card": null,
+      "boost_type": null,
+      "media": {
+        "image_links": {
+          "small": [
+            "https://catalog-images.x5static.net/product/1208312-main/320x320.jpeg?updated_at=2026-11-25T14:29:22.590Z"
+          ],
+          "normal": [
+            "https://catalog-images.x5static.net/product/1208312-main/800x800.jpeg?updated_at=2026-11-25T14:29:22.590Z",
+            "https://catalog-images.x5static.net/product/1942dbd708212a32573e7e488a5fd249-additional/800x800.jpeg"
+          ]
+        },
+        "vertical_image_links": {
+          "product_card": "https://catalog-images.x5static.net/product/0d2aa2dd819e3a5db9bb364ee5cfd913-main_v2/1125x1688.jpeg"
+        },
+        "video_links": null
+      },
+      "promo_progressive_labels": null,
+      "badges": [],
+      "initial_weight_step": "1.0",
+      "min_weight": "1.0",
+      "max_qty_per_order": null,
+      "orange_loyalty_points": 59,
+      "is_available": true,
+      "price_piece_unit": null,
+      "stickers": null,
+      "features": null,
+      "badge_groups": null,
+      "media_analytic": null,
+      "is_inout": false
+    },
+    {
+      "plu": 4395494,
+      "name": "Молоко Станция Молочная ультрапастеризованное 3.2% БЗМЖ",
+      "image_links": {
+        "small": [
+          "https://catalog-images.x5static.net/product/2018466-main/320x320.jpeg?updated_at=2026-11-12T15:55:51.073Z"
+        ],
+        "normal": [
+          "https://catalog-images.x5static.net/product/2018466-main/800x800.jpeg?updated_at=2026-11-12T15:55:51.073Z",
+          "https://catalog-images.x5static.net/product/5227b449b8ddab835304f4a9eec54725-additional/800x800.jpeg"
+        ]
+      },
+      "uom": "шт",
+      "step": "1.0",
+      "rating": {
+        "rating_average": 4.93,
+        "rates_count": 40737
+      },
+      "promo": {
+        "rebate": {
+          "units_to_activate": 3
+        }
+      },
+      "prices": {
+        "regular": "99.99",
+        "discount": null,
+        "cpd_promo_price": "82.99",
+        "cpd_promo_price_from_sum_cart": null
+      },
+      "labels": [
+        {
+          "label": "% от 3 шт",
+          "bg_color": "#FFD700",
+          "text_color": "#302E33"
+        }
+      ],
+      "cpd_labels": null,
+      "property_clarification": "970 мл",
+      "price_unit_label": null,
+      "package_quantity": "970 мл",
+      "has_age_restriction": false,
+      "stock_limit": "133.00",
+      "median_price": null,
+      "product_advert": null,
+      "is_large_card": null,
+      "boost_type": null,
+      "media": {
+        "image_links": {
+          "small": [
+            "https://catalog-images.x5static.net/product/2018466-main/320x320.jpeg?updated_at=2026-11-12T15:55:51.073Z"
+          ],
+          "normal": [
+            "https://catalog-images.x5static.net/product/2018466-main/800x800.jpeg?updated_at=2026-11-12T15:55:51.073Z",
+            "https://catalog-images.x5static.net/product/5227b449b8ddab835304f4a9eec54725-additional/800x800.jpeg"
+          ]
+        },
+        "vertical_image_links": {
+          "product_card": "https://catalog-images.x5static.net/product/9bb9a8f145fe7efc0362a458d85cc7ee-main_v2/1125x1688.jpeg"
+        },
+        "video_links": null
+      },
+      "promo_progressive_labels": null,
+      "badges": [],
+      "initial_weight_step": "1.0",
+      "min_weight": "1.0",
+      "max_qty_per_order": null,
+      "orange_loyalty_points": null,
+      "is_available": true,
+      "price_piece_unit": null,
+      "stickers": null,
+      "features": null,
+      "badge_groups": null,
+      "media_analytic": null,
+      "is_inout": false
+    },
+    {
+      "plu": 3485660,
+      "name": "Молоко С Нашей Фермы ультрапастеризованное 3.2% БЗМЖ",
+      "image_links": {
+        "small": [
+          "https://catalog-images.x5static.net/product/1175971-main/320x320.jpeg?updated_at=2026-08-18T09:56:53.055Z"
+        ],
+        "normal": [
+          "https://catalog-images.x5static.net/product/1175971-main/800x800.jpeg?updated_at=2026-08-18T09:56:53.055Z",
+          "https://catalog-images.x5static.net/product/90e18bd838e4f86b0f43a13f44ea32b9-additional/800x800.jpeg",
+          "https://catalog-images.x5static.net/product/f72aea7fe4cb250ffd3fb3d8dba984f5-additional/800x800.jpeg"
+        ]
+      },
+      "uom": "шт",
+      "step": "1.0",
+      "rating": {
+        "rating_average": 4.94,
+        "rates_count": 6431
+      },
+      "promo": {
+        "rebate": {
+          "units_to_activate": 3
+        }
+      },
+      "prices": {
+        "regular": "119.99",
+        "discount": "94.99",
+        "cpd_promo_price": "76.78",
+        "cpd_promo_price_from_sum_cart": null
+      },
+      "labels": [
+        {
+          "label": "% от 3 шт",
+          "bg_color": "#FFD700",
+          "text_color": "#302E33"
+        }
+      ],
+      "cpd_labels": null,
+      "property_clarification": "925 мл",
+      "price_unit_label": null,
+      "package_quantity": "925 мл",
+      "has_age_restriction": false,
+      "stock_limit": "60.00",
+      "median_price": null,
+      "product_advert": null,
+      "is_large_card": null,
+      "boost_type": null,
+      "media": {
+        "image_links": {
+          "small": [
+            "https://catalog-images.x5static.net/product/1175971-main/320x320.jpeg?updated_at=2026-08-18T09:56:53.055Z"
+          ],
+          "normal": [
+            "https://catalog-images.x5static.net/product/1175971-main/800x800.jpeg?updated_at=2026-08-18T09:56:53.055Z",
+            "https://catalog-images.x5static.net/product/90e18bd838e4f86b0f43a13f44ea32b9-additional/800x800.jpeg",
+            "https://catalog-images.x5static.net/product/f72aea7fe4cb250ffd3fb3d8dba984f5-additional/800x800.jpeg"
+          ]
+        },
+        "vertical_image_links": {
+          "product_card": "https://catalog-images.x5static.net/product/b9cfbca5a9cf611f37323297da47f675-main_v2/1125x1688.jpeg"
+        },
+        "video_links": {
+          "product_card": "https://storage.okolo.app/files/content/videos/products/card/uuFLd8ONajdaT2OmhuMN4OHjnFmwkM1786969640415.mp4",
+          "listing": null
+        }
+      },
+      "promo_progressive_labels": null,
+      "badges": [],
+      "initial_weight_step": "1.0",
+      "min_weight": "1.0",
+      "max_qty_per_order": null,
+      "orange_loyalty_points": null,
+      "is_available": true,
+      "price_piece_unit": null,
+      "stickers": null,
+      "features": null,
+      "badge_groups": null,
+      "media_analytic": null,
+      "is_inout": false
+    }
+  ],
+  "categories": [
+    {
+      "id": "73C2444",
+      "type": "subcategory",
+      "name": "Молоко",
+      "parent_name": "Молочные продукты и яйцо",
+      "parent_id": "73C2336",
+      "main_name": "Молочные продукты и яйцо"
+    },
+    {
+      "id": "73C11797",
+      "type": "subcategory",
+      "name": "Качество и выгода от Пятёрочки",
+      "parent_name": "Молочные продукты и яйцо",
+      "parent_id": "73C2336",
+      "main_name": "Молочные продукты и яйцо"
+    }
+  ]
+}

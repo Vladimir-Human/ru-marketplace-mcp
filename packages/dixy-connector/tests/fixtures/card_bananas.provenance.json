@@ -1,0 +1,16 @@
+{
+  "url": "https://dixy.ru/product/banany-spelye-10e0074360/",
+  "captured_at": "2026-12-04",
+  "method": "captured live via Chrome CDP on the owner's machine; trimmed to title, ld+json Product script, h1 and module.initElementData({...}) with store address & renderedButton, tracking scripts and YMAPS config removed",
+  "ground_truth": {
+    "slug": "banany-spelye-10e0074360",
+    "xml_id": "10E0074360",
+    "price_rub": 139.99,
+    "old_price_rub": 144.99,
+    "is_weighted": true,
+    "unit": "кг",
+    "min_order_quantum": 0.7
+  },
+  "sha256": "9c539ef5f9fb49ebdc023490a1a55d31ceee5b2edb2ee4b48f9825c77d7be20e",
+  "notes": "Scrubbed item.renderedButton HTML (store pickup address popup) from module.initElementData JSON."
+}

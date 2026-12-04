@@ -16,45 +16,55 @@ a Cyrillic character as 1/3 token and any other character as 1/4.
 
 | Profile | Console script | Tools | `tools/list` bytes | Tokens (≈) |
 | --- | --- | ---: | ---: | ---: |
-| compare | `compare-mcp` | 4 | 6885 | ≈1.7k |
-| decision | `decision-mcp` | 5 | 7931 | ≈2.0k |
-| full | `marketplace-mcp` | 39 | 52667 | ≈13.1k |
+| compare | `compare-mcp` | 9 | 15782 | ≈3.9k |
+| decision | `decision-mcp` | 10 | 16828 | ≈4.2k |
+| full | `marketplace-mcp` | 122 | 180146 | ≈44.7k |
 
 ## compare — `compare-mcp`
 
-4 tools, 6885 `tools/list` bytes (≈1.7k tokens).
+9 tools, 15782 `tools/list` bytes (≈3.9k tokens).
 
-Resources (5): `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `marketplace://errors`.
+Resources (10): `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_from_url`, `guide://compare/compare_price_history`, `guide://compare/compare_prices`, `guide://compare/compare_review_signals`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compare/compare_watchlist`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
 and the error mapping that used to sit in the description; `marketplace://errors` lists
 every error code.
 
-### compare — `compare_*` (4 tools)
+### compare — `compare_*` (9 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
+| `compare_basket` | `items: array[string], sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket. |
 | `compare_browser_snapshot` | `handoff_id: string, include_image: boolean = null` | Return a retained page's viewport as an MCP image for the client's native vision. |
-| `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false` | Price one product across every configured Russian marketplace at once. |
+| `compare_from_url` | `url: string, sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, eur_rub_rate: number = null` | Inspect a marketplace product URL and find cheaper comparable offers across other stores. |
+| `compare_price_history` | `source: string, product_id: string, variant_id: string = "", current_price_rub: number = null, claimed_old_price_rub: number = null` | Read opt-in local SQLite price history and flag factual fake-discount anomalies. |
+| `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Price one product across every configured Russian marketplace at once. |
+| `compare_review_signals` | `reviews: array[object]` | Compute pure statistical review anomalies (date bursts, duplicates, short 5-star share, skew, defect counts). |
 | `compare_sources` | `—` | Report which marketplaces this installation can actually query. |
 | `compare_verify_offer` | `source: string, product_id_or_url: string, expected_price_rub: number = null, expected_identity: object = null, expected_variant_id: string = null` | Verify one compared offer through its marketplace card tool. |
+| `compare_watchlist` | `action: string (one of "list", "add", "remove", "evaluate") = "list", query: string = null, target_price_rub: number = null, sources: array[string] = null, sort_by: string (one of "price", "unit_price") = "price", product_link: string = null, note: string = "", watch_id: integer = null, current_best_rub: number = null, current_source: string = "", current_title: string = "", current_link: string = "", historical_min_rub: number = null` | Manage opt-in local SQLite price-drop watches (list/add/remove/evaluate; zero writes when unset). |
 
 ## decision — `decision-mcp`
 
-5 tools, 7931 `tools/list` bytes (≈2.0k tokens).
+10 tools, 16828 `tools/list` bytes (≈4.2k tokens).
 
-Resources (6): `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://decision/decision_inspect`, `marketplace://errors`.
+Resources (11): `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_from_url`, `guide://compare/compare_price_history`, `guide://compare/compare_prices`, `guide://compare/compare_review_signals`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compare/compare_watchlist`, `guide://decision/decision_inspect`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
 and the error mapping that used to sit in the description; `marketplace://errors` lists
 every error code.
 
-### compare — `compare_*` (4 tools)
+### compare — `compare_*` (9 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
+| `compare_basket` | `items: array[string], sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket. |
 | `compare_browser_snapshot` | `handoff_id: string, include_image: boolean = null` | Return a retained page's viewport as an MCP image for the client's native vision. |
-| `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false` | Price one product across every configured Russian marketplace at once. |
+| `compare_from_url` | `url: string, sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, eur_rub_rate: number = null` | Inspect a marketplace product URL and find cheaper comparable offers across other stores. |
+| `compare_price_history` | `source: string, product_id: string, variant_id: string = "", current_price_rub: number = null, claimed_old_price_rub: number = null` | Read opt-in local SQLite price history and flag factual fake-discount anomalies. |
+| `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Price one product across every configured Russian marketplace at once. |
+| `compare_review_signals` | `reviews: array[object]` | Compute pure statistical review anomalies (date bursts, duplicates, short 5-star share, skew, defect counts). |
 | `compare_sources` | `—` | Report which marketplaces this installation can actually query. |
 | `compare_verify_offer` | `source: string, product_id_or_url: string, expected_price_rub: number = null, expected_identity: object = null, expected_variant_id: string = null` | Verify one compared offer through its marketplace card tool. |
+| `compare_watchlist` | `action: string (one of "list", "add", "remove", "evaluate") = "list", query: string = null, target_price_rub: number = null, sources: array[string] = null, sort_by: string (one of "price", "unit_price") = "price", product_link: string = null, note: string = "", watch_id: integer = null, current_best_rub: number = null, current_source: string = "", current_title: string = "", current_link: string = "", historical_min_rub: number = null` | Manage opt-in local SQLite price-drop watches (list/add/remove/evaluate; zero writes when unset). |
 
 ### decision — `decision_*` (1 tool)
 
@@ -64,9 +74,9 @@ every error code.
 
 ## full — `marketplace-mcp`
 
-39 tools, 52667 `tools/list` bytes (≈13.1k tokens).
+122 tools, 180146 `tools/list` bytes (≈44.7k tokens).
 
-Resources (40): `guide://aliexpress/aliexpress_card`, `guide://aliexpress/aliexpress_search`, `guide://avito/avito_card`, `guide://avito/avito_search`, `guide://avito/avito_seller`, `guide://cian/cian_card`, `guide://cian/cian_search`, `guide://citilink/citilink_card`, `guide://citilink/citilink_search`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://detmir/detmir_card`, `guide://detmir/detmir_categories`, `guide://detmir/detmir_category`, `guide://dns/dns_card`, `guide://dns/dns_search`, `guide://lamoda/lamoda_card`, `guide://lamoda/lamoda_search`, `guide://marketplace/marketplace_health`, `guide://marketplace/marketplace_sources`, `guide://megamarket/megamarket_card`, `guide://megamarket/megamarket_search`, `guide://ozon/ozon_card`, `guide://ozon/ozon_reviews`, `guide://ozon/ozon_search`, `guide://taobao/taobao_card`, `guide://taobao/taobao_search`, `guide://wb/wb_card`, `guide://wb/wb_categories`, `guide://wb/wb_category_products`, `guide://wb/wb_questions`, `guide://wb/wb_reviews`, `guide://wb/wb_root_info`, `guide://wb/wb_search`, `guide://wb/wb_seller`, `guide://yandex/yandex_card`, `guide://yandex/yandex_search`, `marketplace://errors`.
+Resources (123): `guide://aliexpress/aliexpress_card`, `guide://aliexpress/aliexpress_search`, `guide://apteka/apteka_card`, `guide://apteka/apteka_search`, `guide://auchan/auchan_card`, `guide://auchan/auchan_search`, `guide://av/av_card`, `guide://av/av_search`, `guide://avito/avito_card`, `guide://avito/avito_search`, `guide://avito/avito_seller`, `guide://baucenter/baucenter_card`, `guide://baucenter/baucenter_search`, `guide://bit28/bit28_card`, `guide://bit28/bit28_search`, `guide://chitaigorod/chitaigorod_card`, `guide://chitaigorod/chitaigorod_search`, `guide://cian/cian_card`, `guide://cian/cian_search`, `guide://citilink/citilink_card`, `guide://citilink/citilink_search`, `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_from_url`, `guide://compare/compare_price_history`, `guide://compare/compare_prices`, `guide://compare/compare_review_signals`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compare/compare_watchlist`, `guide://compday/compday_card`, `guide://compday/compday_search`, `guide://detmir/detmir_card`, `guide://detmir/detmir_categories`, `guide://detmir/detmir_category`, `guide://dixy/dixy_card`, `guide://dixy/dixy_search`, `guide://dns/dns_card`, `guide://dns/dns_search`, `guide://domlenta/domlenta_card`, `guide://domlenta/domlenta_search`, `guide://eapteka/eapteka_card`, `guide://eapteka/eapteka_search`, `guide://eldorado/eldorado_card`, `guide://eldorado/eldorado_search`, `guide://funpay/funpay_card`, `guide://funpay/funpay_search`, `guide://ggsel/ggsel_card`, `guide://ggsel/ggsel_search`, `guide://globus/globus_card`, `guide://globus/globus_search`, `guide://goldapple/goldapple_card`, `guide://goldapple/goldapple_search`, `guide://kns/kns_card`, `guide://kns/kns_search`, `guide://lamoda/lamoda_card`, `guide://lamoda/lamoda_search`, `guide://lavka/lavka_card`, `guide://lavka/lavka_search`, `guide://lemanapro/lemanapro_card`, `guide://lemanapro/lemanapro_search`, `guide://lenta/lenta_card`, `guide://lenta/lenta_search`, `guide://magnit/magnit_card`, `guide://magnit/magnit_search`, `guide://marketplace/marketplace_health`, `guide://marketplace/marketplace_sources`, `guide://maxidom/maxidom_card`, `guide://maxidom/maxidom_search`, `guide://megamarket/megamarket_card`, `guide://megamarket/megamarket_search`, `guide://metro/metro_card`, `guide://metro/metro_search`, `guide://mvideo/mvideo_card`, `guide://mvideo/mvideo_search`, `guide://nix/nix_card`, `guide://nix/nix_search`, `guide://onlinetrade/onlinetrade_card`, `guide://onlinetrade/onlinetrade_search`, `guide://ozon/ozon_card`, `guide://ozon/ozon_reviews`, `guide://ozon/ozon_search`, `guide://perekrestok/perekrestok_card`, `guide://perekrestok/perekrestok_search`, `guide://petrovich/petrovich_card`, `guide://petrovich/petrovich_search`, `guide://plati/plati_card`, `guide://plati/plati_search`, `guide://playerok/playerok_card`, `guide://playerok/playerok_search`, `guide://priceru/priceru_card`, `guide://priceru/priceru_search`, `guide://pyaterochka/pyaterochka_card`, `guide://pyaterochka/pyaterochka_search`, `guide://regard/regard_card`, `guide://regard/regard_search`, `guide://taobao/taobao_card`, `guide://taobao/taobao_search`, `guide://uteka/uteka_card`, `guide://uteka/uteka_search`, `guide://vkusvill/vkusvill_card`, `guide://vkusvill/vkusvill_search`, `guide://vseinstrumenti/vseinstrumenti_card`, `guide://vseinstrumenti/vseinstrumenti_search`, `guide://wb/wb_card`, `guide://wb/wb_categories`, `guide://wb/wb_category_products`, `guide://wb/wb_questions`, `guide://wb/wb_reviews`, `guide://wb/wb_root_info`, `guide://wb/wb_search`, `guide://wb/wb_seller`, `guide://wmcentre/wmcentre_card`, `guide://wmcentre/wmcentre_search`, `guide://yandex/yandex_card`, `guide://yandex/yandex_eda_card`, `guide://yandex/yandex_eda_search`, `guide://yandex/yandex_search`, `guide://youla/youla_card`, `guide://youla/youla_search`, `guide://zdravcity/zdravcity_card`, `guide://zdravcity/zdravcity_search`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
 and the error mapping that used to sit in the description; `marketplace://errors` lists
 every error code.
@@ -78,6 +88,27 @@ every error code.
 | `aliexpress_card` | `item_id_or_url: string` | Fetch one AliExpress product card, rendered in the operator's Chrome. |
 | `aliexpress_search` | `query: string` | Search AliExpress, rendered in the operator's Chrome. |
 
+### apteka — `apteka_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `apteka_card` | `product_id_or_url: string` | Read an Apteka.ru product card matched strictly to the requested pack SKU. |
+| `apteka_search` | `query: string, limit: integer = 20` | Search Apteka.ru over Chrome CDP for Russian online pharmacy catalog prices. |
+
+### auchan — `auchan_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `auchan_card` | `slug_or_url: string, merchant_id: integer = null` | Fetch full detail for one Auchan grocery product: prices, unit price, nutrition, specs, stock. |
+| `auchan_search` | `query: string, limit: integer = 20, merchant_id: integer = null` | Search Auchan (auchan.ru) grocery hypermarket catalog over anonymous HTTPS JSON. |
+
+### av — `av_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `av_card` | `product_id_or_url: string` | Fetch one Azbuka Vkusa (av.ru) product card via OCC JSON over CDP. |
+| `av_search` | `query: string, page: integer = 1, sort: string (one of "popular", "price_asc", "price_desc", "new") = "popular"` | Search Azbuka Vkusa (av.ru) groceries in the operator's Chrome over CDP. |
+
 ### avito — `avito_*` (3 tools)
 
 | Tool | Parameters | Description |
@@ -85,6 +116,27 @@ every error code.
 | `avito_card` | `item_id_or_url: string, photos: integer = 0` | Read an Avito item over CDP: Product JSON-LD first, item-view DOM fallback. |
 | `avito_search` | `query: string, page: integer = 1, location_id: string = null, category_id: string = null, include_inactive: boolean = true` | Search Avito listings via the internal js/items API. |
 | `avito_seller` | `seller_id_or_url: string` | Read an Avito seller's rendered profile page over paced, allowlisted CDP. |
+
+### baucenter — `baucenter_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `baucenter_card` | `article_or_url: string` | Fetch full product detail from Baucenter (baucenter.ru): live dual-unit price, stock, and specs. |
+| `baucenter_search` | `query: string, page: integer = 1, limit: integer = 12` | Search Baucenter (baucenter.ru) DIY & building materials catalog via Next.js SSR data. |
+
+### bit28 — `bit28_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `bit28_card` | `product_id_or_url: string, include_reviews: boolean = true` | Read one 28BIT.ru product card with buy-panel pricing, stock, specs and reviews. |
+| `bit28_search` | `query: string, page: integer = 1, limit: integer = 15` | Search 28BIT.ru (Moscow PC hardware discounter) over anonymous HTTPS. |
+
+### chitaigorod — `chitaigorod_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `chitaigorod_card` | `product_id_or_url: string` | Fetch full book detail from Chitai-gorod (chitai-gorod.ru): ISBN, authors, publisher, binding, stock, and prices. |
+| `chitaigorod_search` | `query: string, page: integer = 1, limit: integer = 12, sort: string (one of "relevance", "price_asc", "price_desc", "newest") = "relevance"` | Search Chitai-gorod (chitai-gorod.ru) books and stationery via its public anonymous JSON API. |
 
 ### cian — `cian_*` (2 tools)
 
@@ -100,14 +152,26 @@ every error code.
 | `citilink_card` | `product_url: string` | Fetch one Citilink product card. |
 | `citilink_search` | `query: string` | Search Citilink, rendered in the operator's Chrome. |
 
-### compare — `compare_*` (4 tools)
+### compare — `compare_*` (9 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
+| `compare_basket` | `items: array[string], sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket. |
 | `compare_browser_snapshot` | `handoff_id: string, include_image: boolean = null` | Return a retained page's viewport as an MCP image for the client's native vision. |
-| `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false` | Price one product across every configured Russian marketplace at once. |
+| `compare_from_url` | `url: string, sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, eur_rub_rate: number = null` | Inspect a marketplace product URL and find cheaper comparable offers across other stores. |
+| `compare_price_history` | `source: string, product_id: string, variant_id: string = "", current_price_rub: number = null, claimed_old_price_rub: number = null` | Read opt-in local SQLite price history and flag factual fake-discount anomalies. |
+| `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Price one product across every configured Russian marketplace at once. |
+| `compare_review_signals` | `reviews: array[object]` | Compute pure statistical review anomalies (date bursts, duplicates, short 5-star share, skew, defect counts). |
 | `compare_sources` | `—` | Report which marketplaces this installation can actually query. |
 | `compare_verify_offer` | `source: string, product_id_or_url: string, expected_price_rub: number = null, expected_identity: object = null, expected_variant_id: string = null` | Verify one compared offer through its marketplace card tool. |
+| `compare_watchlist` | `action: string (one of "list", "add", "remove", "evaluate") = "list", query: string = null, target_price_rub: number = null, sources: array[string] = null, sort_by: string (one of "price", "unit_price") = "price", product_link: string = null, note: string = "", watch_id: integer = null, current_best_rub: number = null, current_source: string = "", current_title: string = "", current_link: string = "", historical_min_rub: number = null` | Manage opt-in local SQLite price-drop watches (list/add/remove/evaluate; zero writes when unset). |
+
+### compday — `compday_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `compday_card` | `product_id_or_url: string` | Read one CompDay.ru product card with regular card price, cash price and specs. |
+| `compday_search` | `query: string, page: integer = 1, limit: integer = 15` | Search CompDay.ru (Moscow PC hardware retailer) over anonymous HTTPS. |
 
 ### detmir — `detmir_*` (3 tools)
 
@@ -117,12 +181,75 @@ every error code.
 | `detmir_categories` | `parent: string = "top", limit: integer = 30, region: string = ""` | Browse the Detsky Mir catalog tree and get the aliases `detmir_category` needs. |
 | `detmir_category` | `alias: string, limit: integer = 20, offset: integer = 0, region: string = ""` | List products in a Detsky Mir category, with the total match count. |
 
+### dixy — `dixy_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `dixy_card` | `product_slug_or_url: string` | Fetch one Dixy (dixy.ru) product card via SSR initElementData over CDP. |
+| `dixy_search` | `query: string, page: integer = 1, limit: integer = 30` | Search Dixy (dixy.ru) groceries in the operator's Chrome over CDP. |
+
 ### dns — `dns_*` (2 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
 | `dns_card` | `product_url: string` | Fetch one DNS-Shop product card. |
 | `dns_search` | `query: string` | Search DNS-Shop, rendered in the operator's Chrome. |
+
+### domlenta — `domlenta_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `domlenta_card` | `product_id_or_url: string, region_id: integer = 1` | Fetch full offer detail from DOM Лента / ex-OBI (new.domlenta.ru) by product_id or URL. |
+| `domlenta_search` | `query: string, page: integer = 1, limit: integer = 12, sort: string (one of "relevance", "price_asc", "popular", "name") = "relevance", region_id: integer = 1` | Search DOM Лента / ex-OBI (new.domlenta.ru) DIY and home-improvement catalog via its public JSON API. |
+
+### eapteka — `eapteka_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `eapteka_card` | `goods_id_or_url: string` | Read an EApteka product card with everyday price and catalog facts. |
+| `eapteka_search` | `query: string, page: integer = 1, limit: integer = 20` | Search EApteka (eapteka.ru) for Russian online pharmacy catalog prices. |
+
+### eldorado — `eldorado_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `eldorado_card` | `product_url: string` | Fetch one Eldorado product card with regular price, old price, bonus rubles, stock, specs and reviews. |
+| `eldorado_search` | `query: string, limit: integer = 24` | Search the Eldorado electronics catalog via its public single-fetch search endpoint. |
+
+### funpay — `funpay_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `funpay_card` | `offer_id_or_url: string` | Read one FunPay.com offer card with verified offer id, delivery clarity and aggregate rating. |
+| `funpay_search` | `query: string = "", section_id: integer = null, section_type: string (one of "lots", "chips") = "lots", auto_delivery_only: boolean = false, sort: string = "default", limit: integer = 20` | Search FunPay.com games/sections and return concrete C2C digital offers. |
+
+### ggsel — `ggsel_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `ggsel_card` | `product_id_or_url: string, currency: string (one of "RUB", "USD", "EUR") = "RUB"` | Fetch full digital product details from GGSel (ggsel.net) via its public product API. |
+| `ggsel_search` | `query: string, limit: integer = 12, sort: string (one of "popularity", "sales", "price_asc", "price_desc", "rating") = "popularity", currency: string (one of "RUB", "USD", "EUR") = "RUB", cursor: string = null` | Search GGSel (ggsel.net) digital goods (keys, gifts, subscriptions, top-ups, accounts). |
+
+### globus — `globus_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `globus_card` | `product_id_or_url: string` | Read one Globus product card with brand, EAN, КБЖУ nutrition, specs and separated prices. |
+| `globus_search` | `query: string, page: integer = 1, limit: integer = 20, sort: string = "default"` | Search Globus hypermarket groceries over anonymous HTTPS (default Moscow/MO online store). |
+
+### goldapple — `goldapple_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `goldapple_card` | `item_id_or_url: string` | Fetch one Gold Apple (goldapple.ru) product card with shade/volume variants over Chrome CDP. |
+| `goldapple_search` | `query: string, limit: integer = 10` | Search Gold Apple (goldapple.ru) beauty catalog via Chrome CDP in-page GET API. |
+
+### kns — `kns_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `kns_card` | `slug_or_url: string` | Fetch full detail for one KNS product: retail/club prices, VAT note, stock, delivery, ratings. |
+| `kns_search` | `query: string, page: integer = 1, limit: integer = 20` | Search KNS (kns.ru), a Moscow PC hardware and electronics discounter. |
 
 ### lamoda — `lamoda_*` (2 tools)
 
@@ -131,6 +258,34 @@ every error code.
 | `lamoda_card` | `sku_or_url: string` | Fetch a GraphQL card over HTTPS, falling back to an in-page Chrome POST. |
 | `lamoda_search` | `query: string` | Search Lamoda, rendered in the operator's Chrome (discovery is blocked tier 1). |
 
+### lavka — `lavka_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `lavka_card` | `product_id_or_url: string` | Fetch one Yandex Lavka product card with everyday price, weight, ingredients and nutrition. |
+| `lavka_search` | `query: string, limit: integer = 20` | Search Yandex Lavka (lavka.yandex.ru) grocery catalog over anonymous HTTPS. |
+
+### lemanapro — `lemanapro_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `lemanapro_card` | `product_id_or_url: string` | Fetch full product detail from Lemana PRO (lemanapro.ru) via Chrome CDP. |
+| `lemanapro_search` | `query: string, page: integer = 1, limit: integer = 12, sort: string (one of "default", "price_asc", "price_desc", "rating", "discount") = "default"` | Search Lemana PRO (lemanapro.ru) DIY & building materials catalog via Chrome CDP. |
+
+### lenta — `lenta_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `lenta_card` | `product_id_or_url: string` | Fetch full detail for one Lenta product via Chrome CDP: prices, nutrition, ingredients, stock. |
+| `lenta_search` | `query: string, offset: integer = 0, limit: integer = 20` | Search Lenta (lenta.com) grocery catalog through the operator's Chrome over CDP. |
+
+### magnit — `magnit_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `magnit_card` | `product_id_or_url: string, store_code: string = null` | Fetch full product details from Magnit: prices, weight/unit, nutrition, composition, stock. |
+| `magnit_search` | `query: string, offset: integer = 0, limit: integer = 20, store_code: string = null` | Search Magnit (magnit.ru) grocery catalog via public webgate v2 JSON API. |
+
 ### marketplace — `marketplace_*` (2 tools)
 
 | Tool | Parameters | Description |
@@ -138,12 +293,47 @@ every error code.
 | `marketplace_health` | `—` | Report transport health from local state, spending no navigation. |
 | `marketplace_sources` | `—` | List which connectors this unified server actually mounted. |
 
+### maxidom — `maxidom_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `maxidom_card` | `product_id_or_url: string` | Fetch full product card detail from Maxidom (www.maxidom.ru): price, unit, stock, MPN, and specs. |
+| `maxidom_search` | `query: string, page: integer = 1, limit: integer = 12` | Search Maxidom (www.maxidom.ru) DIY & home improvement catalog over anonymous HTTPS. |
+
 ### megamarket — `megamarket_*` (2 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
 | `megamarket_card` | `item_id_or_url: string` | Fetch one Megamarket product card. |
 | `megamarket_search` | `query: string` | Search the Megamarket catalog via the mobile API, inside the operator's Chrome. |
+
+### metro — `metro_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `metro_card` | `item_id_or_url: string, store_id: integer = null` | Fetch full detail for one Metro product: single-unit price, wholesale tiers, specs, barcodes, reviews. |
+| `metro_search` | `query: string, page: integer = 1, limit: integer = 20, sort: string = "relevance", store_id: integer = null` | Search Metro Cash & Carry Russia (online.metro-cc.ru) over anonymous HTTPS GraphQL. |
+
+### mvideo — `mvideo_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `mvideo_card` | `product_url: string` | Fetch one M.Video product card with regular price, old price, bonus rubles, stock flags and specs. |
+| `mvideo_search` | `query: string, limit: integer = 24, offset: integer = 0` | Search the M.Video electronics catalog via its public BFF JSON API. |
+
+### nix — `nix_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `nix_card` | `good_id_or_url: string` | Fetch full detail for one NIX product: retail/superprice/corporate prices, stock, and hardware specs. |
+| `nix_search` | `query: string, page: integer = 1, limit: integer = 20` | Search NIX (nix.ru), a Moscow PC hardware supermarket, via FastSearch. |
+
+### onlinetrade — `onlinetrade_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `onlinetrade_card` | `product_id_or_url: string` | Fetch one OnlineTrade.ru product card in the operator's Chrome over CDP. |
+| `onlinetrade_search` | `query: string` | Search OnlineTrade.ru, rendered in the operator's Chrome over CDP. |
 
 ### ozon — `ozon_*` (3 tools)
 
@@ -153,12 +343,82 @@ every error code.
 | `ozon_reviews` | `sku_or_path: string, limit: integer = 20, sort: string = "recent"` | Fetch Ozon product review texts + star distribution via composer-api.bx. |
 | `ozon_search` | `query: string, page: integer = 1` | Search Ozon catalog. Tier-1 curl_cffi → Tier-2 CDP fallback. |
 
+### perekrestok — `perekrestok_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `perekrestok_card` | `product_id_or_url: string` | Fetch one Perekrestok (www.perekrestok.ru) product card via Chrome CDP. |
+| `perekrestok_search` | `query: string, page: integer = 1, limit: integer = 20, sort: string = "relevance"` | Search Perekrestok (www.perekrestok.ru) grocery catalog via Chrome CDP. |
+
+### petrovich — `petrovich_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `petrovich_card` | `product_id_or_url: string` | Fetch full product detail from Petrovich (petrovich.ru): prices, club price, brand, MPN, unit, and specs. |
+| `petrovich_search` | `query: string, page: integer = 1, limit: integer = 12, sort: string (one of "relevance", "price_asc", "price_desc") = "relevance"` | Search Petrovich (petrovich.ru) DIY tools and building materials via Chrome CDP v5 JSON API. |
+
+### plati — `plati_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `plati_card` | `product_id_or_url: string, currency: string (one of "RUB", "USD", "EUR") = "RUB"` | Fetch full digital product details from Plati.market via Digiseller's public product API. |
+| `plati_search` | `query: string, page: integer = 1, limit: integer = 12, sort: string (one of "popularity", "price_asc", "price_desc") = "popularity", currency: string (one of "RUB", "USD", "EUR") = "RUB"` | Search Plati.market / Plati.ru digital goods (keys, gifts, subscriptions, top-ups, software). |
+
+### playerok — `playerok_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `playerok_card` | `item_id_or_url: string` | Read one Playerok.com listing card via GraphQL with verified identity, status and delivery terms. |
+| `playerok_search` | `query: string, sort: string = "default", cursor: string = "", has_discount: boolean = false, only_official: boolean = false, limit: integer = 20` | Search Playerok.com digital & gaming C2C listings via the public catalog REST API. |
+
+### priceru — `priceru_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `priceru_card` | `item_id_or_url: string, region_id: integer = null, offers_limit: integer = 10, include_reviews: boolean = false` | Read a Price.ru model card with concrete store offers or a standalone single-shop offer. |
+| `priceru_search` | `query: string, page: integer = 1, limit: integer = 20, region_id: integer = null, sort: string = "popularity"` | Search Price.ru for aggregated multi-shop models and standalone store offers. |
+
+### pyaterochka — `pyaterochka_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `pyaterochka_card` | `product_id_or_url: string` | Fetch one Pyaterochka (5ka.ru) product card via Chrome CDP. |
+| `pyaterochka_search` | `query: string, limit: integer = 20` | Search Pyaterochka (5ka.ru) grocery catalog via Chrome CDP. |
+
+### regard — `regard_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `regard_card` | `product_id_or_url: string` | Fetch full product detail from Regard (regard.ru): prices, stock, MPN, and technical specs. |
+| `regard_search` | `query: string, page: integer = 1, limit: integer = 12, sort: string (one of "popularity", "price_asc", "price_desc") = "popularity", include_out_of_stock: boolean = false` | Search Regard (regard.ru) PC hardware and electronics catalog via its public JSON API. |
+
 ### taobao — `taobao_*` (2 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
 | `taobao_card` | `item_id_or_url: string` | Fetch one Taobao item card. |
 | `taobao_search` | `query: string, page: integer = 1` | Search Taobao and Tmall listings, rendered in the operator's Chrome. |
+
+### uteka — `uteka_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `uteka_card` | `product_id_or_url: string, offers_limit: integer = 15` | Read a Uteka product card with per-chain pharmacy quotes and catalog facts. |
+| `uteka_search` | `query: string, page: integer = 1, limit: integer = 20` | Search Uteka (uteka.ru) for Russian pharmacy catalog prices across chains. |
+
+### vkusvill — `vkusvill_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `vkusvill_card` | `slug_or_url: string` | Fetch full detail for one VkusVill product: prices, weight/unit rate, KBJU nutrition, composition, shelf life. |
+| `vkusvill_search` | `query: string, page: integer = 1, limit: integer = 20` | Search VkusVill (vkusvill.ru) fresh groceries and supermarket catalog. |
+
+### vseinstrumenti — `vseinstrumenti_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `vseinstrumenti_card` | `product_id_or_url: string` | Fetch one VseInstrumenti.ru product card in the operator's Chrome over CDP. |
+| `vseinstrumenti_search` | `query: string` | Search VseInstrumenti.ru DIY & hardware catalog in the operator's Chrome over CDP. |
 
 ### wb — `wb_*` (8 tools)
 
@@ -173,9 +433,32 @@ every error code.
 | `wb_search` | `query: string, dest: string = "-1257786", page: integer = 1` | Search WB catalog by text query. |
 | `wb_seller` | `supplier_id: integer` | Look up the registered legal entity behind a WB seller. |
 
-### yandex — `yandex_*` (2 tools)
+### wmcentre — `wmcentre_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `wmcentre_card` | `product_id_or_url: string` | Fetch full digital product details from WMCentre (wmcentre.net / wmcentre.su). |
+| `wmcentre_search` | `query: string, page: integer = 1, limit: integer = 12` | Search WMCentre (wmcentre.net / wmcentre.su) digital goods via anonymous SSR HTML. |
+
+### yandex — `yandex_*` (4 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
 | `yandex_card` | `product_id: string, include_reviews: boolean = true` | Fetch full detail for a Yandex Market product: prices, rating breakdown, reviews. |
+| `yandex_eda_card` | `product_id_or_url: string, place_slug: string = null` | Fetch one Yandex Eda retail product card via Chrome CDP (/api/v2/menu/product). |
+| `yandex_eda_search` | `query: string, limit: integer = 20, place_slug: string = null` | Search Moscow retail grocery stores on Yandex Eda (eda.yandex.ru) over anonymous HTTPS. |
 | `yandex_search` | `query: string, page: integer = 1, limit: integer = 12` | Search Yandex Market and return products with both prices, ratings and sellers. |
+
+### youla — `youla_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `youla_card` | `item_id_or_url: string` | Read one Youla.ru classifieds listing card with condition, availability and deal terms. |
+| `youla_search` | `query: string, city_id: string = null, cursor: string = "", sort: string = "default", limit: integer = 20` | Search Youla.ru classifieds listings via the public GraphQL catalog board. |
+
+### zdravcity — `zdravcity_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `zdravcity_card` | `alias_or_url: string` | Read a Zdravcity product card with order/booking prices and catalog facts. |
+| `zdravcity_search` | `query: string, page: integer = 1, limit: integer = 20` | Search Zdravcity (zdravcity.ru) for Russian online pharmacy catalog prices. |

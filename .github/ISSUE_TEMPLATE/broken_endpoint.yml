@@ -11,7 +11,7 @@ body:
         The one fact that resolves most reports is **where your traffic comes from**. A geo
         block reads as `inconclusive` and says nothing about parser health, so the IP question
         below is required. See [docs/ANTI_BOT.md](https://github.com/Vladimir-Human/ru-marketplace-mcp/blob/main/docs/ANTI_BOT.md)
-        for what each source does from where.
+        for what each of the 51 stores does from where.
 
   - type: checkboxes
     id: ran_selfcheck
@@ -25,21 +25,60 @@ body:
     id: connector
     attributes:
       label: Connector
-      description: Which server exposes the failing tool?
+      description: Which of the 51 stores or compare server exposes the failing tool?
       options:
+        - Compare (compare-mcp / decision-mcp)
         - Wildberries
         - Ozon
         - Yandex Market
-        - Detsky Mir
-        - Avito
-        - Taobao
         - Megamarket
-        - Lamoda
         - DNS
         - Citilink
+        - OnlineTrade
+        - Regard
+        - CompDay
+        - 28bit
+        - KNS
+        - NIX
+        - M.Video
+        - Eldorado
+        - Price.ru
+        - VkusVill
+        - Globus
+        - Magnit
+        - Lenta
+        - Auchan
+        - Metro
+        - Pyaterochka (5ka)
+        - Perekrestok
+        - Azbuka Vkusa (av.ru)
+        - Dixy
+        - Yandex Lavka
+        - Yandex Eda
+        - Uteka
+        - Zdravcity
+        - EApteka
+        - Apteka.ru
+        - Chitai-Gorod
+        - Petrovich
+        - VseInstrumenti
+        - Gold Apple
+        - DOM Lenta (ex-OBI)
+        - Baucenter
+        - Maxidom
+        - Lemana PRO
+        - Plati.market
+        - GGSel
+        - WMCentre
+        - FunPay
+        - Playerok
+        - Lamoda
+        - Detsky Mir
         - AliExpress
-        - Cian
-        - Compare
+        - Taobao
+        - Avito
+        - Youla
+        - Cian (real estate)
     validations:
       required: true
 
@@ -50,7 +89,7 @@ body:
       description: >
         The ru-marketplace-mcp version you run: the `ru-marketplace-mcp@X.Y.Z` pin in your MCP
         client config, or `pip show ru-marketplace-mcp`, or `uv tool list`.
-      placeholder: 2.9.3
+      placeholder: 2.12.0
     validations:
       required: true
 
@@ -58,7 +97,7 @@ body:
     id: tool
     attributes:
       label: Tool name
-      description: The exact tool that failed, e.g. wb_search, ozon_card, yandex_card, detmir_category, compare_prices.
+      description: The exact tool that failed, e.g. wb_search, ozon_card, vkusvill_search, compare_prices, compare_basket.
       placeholder: wb_search
     validations:
       required: true
@@ -68,8 +107,8 @@ body:
     attributes:
       label: Where are you connecting from?
       description: >
-        This is usually the deciding factor. Ozon rejects datacenter traffic, and any geo block
-        surfaces as `inconclusive`, which is not a parser bug. Say where your requests originate.
+        This is usually the deciding factor. Ozon and several CDP sources reject datacenter traffic,
+        and any geo block surfaces as `inconclusive`, which is not a parser bug. Say where your requests originate.
       options:
         - Russian residential IP
         - Datacenter IP (cloud host, server)
@@ -85,9 +124,8 @@ body:
       label: "`marketplace-mcp doctor` output"
       description: >
         Paste the verbatim output of `marketplace-mcp doctor <source>` for the failing source
-        (e.g. `marketplace-mcp doctor ozon`; sources: wildberries, ozon, yandex_market,
-        detsky_mir, avito, taobao, megamarket, lamoda, dns, citilink, aliexpress, cian).
-        With `uvx`: `uvx ru-marketplace-mcp doctor <source>`. Do not paraphrase.
+        (e.g. `marketplace-mcp doctor ozon` or `uvx ru-marketplace-mcp doctor vkusvill`; run
+        `marketplace-mcp doctor --local` to list all 51 canonical source names). Do not paraphrase.
       render: text
     validations:
       required: true
@@ -98,12 +136,13 @@ body:
       label: Error code seen
       description: >
         The `error` field in the tool's JSON, or the status `doctor` printed. `parser_drift` means the
-        data changed shape; `transport_down` / `rate_limited` mean we were refused, not that the
-        product is absent.
+        data changed shape; `transport_down` / `rate_limited` / `challenge_required` mean we were refused,
+        not that the product is absent.
       options:
         - parser_drift
         - transport_down
         - rate_limited
+        - challenge_required
         - not_found
         - "doctor: drift_detected"
         - "doctor: inconclusive"
@@ -124,6 +163,6 @@ body:
     id: repro
     attributes:
       label: How to reproduce
-      description: The exact call and arguments, e.g. `wb_search("кроссовки мужские", page=1)`. Note anything non-default in your environment variables.
+      description: The exact call and arguments, e.g. `compare_prices("молоко 3.2%", sources=["@grocery"])`. Note anything non-default in your environment variables.
     validations:
       required: false

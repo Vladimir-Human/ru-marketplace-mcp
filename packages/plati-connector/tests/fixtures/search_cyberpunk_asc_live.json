@@ -1,0 +1,227 @@
+{
+  "retval": 0,
+  "retdesc": null,
+  "errors": null,
+  "content": {
+    "page": 1,
+    "count": 5,
+    "has_next_page": true,
+    "has_previous_page": false,
+    "total_count": 668,
+    "total_pages": 67,
+    "items": [
+      {
+        "product_id": 5961222,
+        "name": [
+          {
+            "locale": "ru-RU",
+            "value": "Автовыдача | Cyberpunk 2077 | Online | Аренда Steam аккаунта"
+          },
+          {
+            "locale": "en-US",
+            "value": "Auto-delivery | Cyberpunk 2077 | Online | Steam Account Rental"
+          }
+        ],
+        "name_url": "auto-delivery-cyberpunk-2077-online-steam-account-rental",
+        "images_count": 1,
+        "video_count": 0,
+        "price": 16.0,
+        "currency": "RUB",
+        "month_sales": 0,
+        "month_sales_exceeded": true,
+        "three_month_sales_exceeded": true,
+        "half_year_sales_exceeded": true,
+        "three_month_sales": 0,
+        "total_sales": 0,
+        "hide_total_sales": -1,
+        "seller_rating": 4.7976,
+        "half_year_sales": 0,
+        "seller_id": 1456743,
+        "seller_name": "GamerCore",
+        "owner_id": 1,
+        "owner_section_id": 22764,
+        "hide_agent": false,
+        "percent": 10.0,
+        "fee": 1.6,
+        "individual_percent": null,
+        "individual_fee": null,
+        "price_before_discount": 0.0,
+        "discount_percent": null,
+        "added_in_category": null,
+        "added_in_store": null,
+        "ticks_last_change": 848178688,
+        "Score": 31.228596
+      },
+      {
+        "product_id": 6229714,
+        "name": [
+          {
+            "locale": "ru-RU",
+            "value": "👾Cyberpunk 2077 | АРЕНДА | МОМЕНТАЛЬНАЯ ВЫДАЧА👾"
+          },
+          {
+            "locale": "en-US",
+            "value": "👾Cyberpunk 2077 | RENT | INSTANT DELIVERY👾"
+          }
+        ],
+        "name_url": "cyberpunk-2077-rent-instant-delivery",
+        "images_count": 1,
+        "video_count": 0,
+        "price": 17.0,
+        "currency": "RUB",
+        "month_sales": 1,
+        "month_sales_exceeded": false,
+        "three_month_sales_exceeded": false,
+        "half_year_sales_exceeded": false,
+        "three_month_sales": 3,
+        "total_sales": 3,
+        "hide_total_sales": 100,
+        "seller_rating": 1.5806,
+        "half_year_sales": 3,
+        "seller_id": 1450022,
+        "seller_name": "blurreddays",
+        "owner_id": 1,
+        "owner_section_id": 22764,
+        "hide_agent": false,
+        "percent": 4.0,
+        "fee": 0.68,
+        "individual_percent": null,
+        "individual_fee": null,
+        "price_before_discount": 0.0,
+        "discount_percent": null,
+        "added_in_category": null,
+        "added_in_store": null,
+        "ticks_last_change": 844718111,
+        "Score": 36.004387
+      },
+      {
+        "product_id": 5663695,
+        "name": [
+          {
+            "locale": "ru-RU",
+            "value": "Cyberpunk 2077 +Raft+GAMES (ONLINE) ®✔️Steam (GLOBAL)🟣"
+          },
+          {
+            "locale": "en-US",
+            "value": "Cyberpunk 2077 +Raft+GAMES (ONLINE) ®✔️Steam (GLOBAL)🟣"
+          }
+        ],
+        "name_url": "cyberpunk-2077-raft-games-online-steam-global",
+        "images_count": 4,
+        "video_count": 0,
+        "price": 20.0,
+        "currency": "RUB",
+        "month_sales": 0,
+        "month_sales_exceeded": false,
+        "three_month_sales_exceeded": false,
+        "half_year_sales_exceeded": false,
+        "three_month_sales": 3,
+        "total_sales": 13,
+        "hide_total_sales": 100,
+        "seller_rating": 71.8846,
+        "half_year_sales": 8,
+        "seller_id": 186848,
+        "seller_name": "Keks12",
+        "owner_id": 1,
+        "owner_section_id": 22764,
+        "hide_agent": false,
+        "percent": 10.0,
+        "fee": 2.0,
+        "individual_percent": null,
+        "individual_fee": null,
+        "price_before_discount": 0.0,
+        "discount_percent": null,
+        "added_in_category": null,
+        "added_in_store": null,
+        "ticks_last_change": 822755399,
+        "Score": 31.45733
+      },
+      {
+        "product_id": 6333239,
+        "name": [
+          {
+            "locale": "ru-RU",
+            "value": "Cyberpunk 2077 — аренда Steam аккаунта от 1 дня, АВТОВЫДАЧА"
+          },
+          {
+            "locale": "en-US",
+            "value": "Cyberpunk 2077 — Steam account rental from 1 day, INSTANT DELIVERY"
+          }
+        ],
+        "name_url": "cyberpunk-2077-steam-account-rental-from-1-day-instant-delivery",
+        "images_count": 1,
+        "video_count": 0,
+        "price": 28.5900057,
+        "currency": "RUB",
+        "month_sales": 0,
+        "month_sales_exceeded": false,
+        "three_month_sales_exceeded": false,
+        "half_year_sales_exceeded": false,
+        "three_month_sales": 0,
+        "total_sales": 0,
+        "hide_total_sales": null,
+        "seller_rating": 0.1307,
+        "half_year_sales": 0,
+        "seller_id": 926931,
+        "seller_name": "Falcon Blade",
+        "owner_id": 1,
+        "owner_section_id": 22764,
+        "hide_agent": true,
+        "percent": 0.0,
+        "fee": 0.0,
+        "individual_percent": null,
+        "individual_fee": null,
+        "price_before_discount": 0.0,
+        "discount_percent": null,
+        "added_in_category": null,
+        "added_in_store": null,
+        "ticks_last_change": 849570833,
+        "Score": 29.990568
+      },
+      {
+        "product_id": 6243533,
+        "name": [
+          {
+            "locale": "ru-RU",
+            "value": "🔥 CYBERPUNK 2077 💥 | STEAM-АККАУНТ ✅"
+          },
+          {
+            "locale": "en-US",
+            "value": "🔥 CYBERPUNK 2077 💥 | STEAM ACCOUNT ✅"
+          }
+        ],
+        "name_url": "cyberpunk-2077-steam-account",
+        "images_count": 1,
+        "video_count": 0,
+        "price": 45.71,
+        "currency": "RUB",
+        "month_sales": 3,
+        "month_sales_exceeded": false,
+        "three_month_sales_exceeded": false,
+        "half_year_sales_exceeded": false,
+        "three_month_sales": 3,
+        "total_sales": 3,
+        "hide_total_sales": null,
+        "seller_rating": 2.8901,
+        "half_year_sales": 3,
+        "seller_id": 1465109,
+        "seller_name": "ProMarketss",
+        "owner_id": 1,
+        "owner_section_id": 22764,
+        "hide_agent": false,
+        "percent": 1.0,
+        "fee": 0.4,
+        "individual_percent": null,
+        "individual_fee": null,
+        "price_before_discount": 0.0,
+        "discount_percent": null,
+        "added_in_category": null,
+        "added_in_store": null,
+        "ticks_last_change": 845837006,
+        "Score": 38.15031
+      }
+    ],
+    "aggregation_attributes": [],
+    "prices_threasholds": null
+  }
+}

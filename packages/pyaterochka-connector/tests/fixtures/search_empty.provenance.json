@@ -1,0 +1,11 @@
+{
+  "url": "https://5d.5ka.ru/api/catalog/v2/stores/35XY/search?mode=delivery&include_restrict=true&q=zzzxxyy99887766qqq&limit=12",
+  "captured_at": "2026-12-04",
+  "method": "captured live verbatim through Chrome over CDP on the owner's machine (default public store 35XY)",
+  "ground_truth": {
+    "query": "zzzxxyy99887766qqq",
+    "items": [],
+    "count": 0
+  },
+  "sha256": "6ee6a6fa4a1aa0af63acafa3c7634d64af6f7bf72a571f664d75a1a24db82159"
+}

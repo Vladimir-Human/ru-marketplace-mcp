@@ -1,0 +1,15 @@
+{
+  "url": "https://api.ggsel.com/elastic/goods/query",
+  "captured_at": "2026-12-04",
+  "sha256": "783fd511d7d50bcbed21720643c2239bbb661936126358ea95382c41fc27a4df",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS POST (search_term='Cyberpunk 2077', sort='sortByRec', currency='RUB', limit=5); kept verbatim",
+  "ground_truth": {
+    "query": "Cyberpunk 2077",
+    "total": 772,
+    "items_count": 5,
+    "first_id": "3992406",
+    "first_price_rub": 851.0,
+    "first_old_price_rub": 3770.0,
+    "first_content_type_id": 48
+  }
+}

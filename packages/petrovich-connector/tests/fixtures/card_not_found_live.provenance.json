@@ -1,0 +1,11 @@
+{
+  "url": "https://api.petrovich.ru/catalog/v5/products/999999999?city_code=msk&client_id=pet_site",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via read-only Chrome CDP in-page fetch for nonexistent code 999999999 (HTTP 404); kept verbatim",
+  "ground_truth": {
+    "http_status": 404,
+    "state_code": 20200,
+    "title": "Ничего не найдено"
+  },
+  "sha256": "a484880313b311e617029d298df3e0c9005bab7ebec617a86d7d50a634f1659e"
+}

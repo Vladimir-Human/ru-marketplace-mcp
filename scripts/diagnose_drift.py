@@ -38,6 +38,7 @@ SOURCES: dict[str, tuple[str, str]] = {
     "dns": ("https://www.dns-shop.ru/search/?q={q}", "/product/"),
     "lamoda": ("https://www.lamoda.ru/catalogsearch/result/?q={q}", "/p/"),
     "taobao": ("https://s.taobao.com/search?q={q}", "item.taobao.com"),
+    "onlinetrade": ("https://www.onlinetrade.ru/sitesearch.html?query={q}", "/catalogue/"),
 }
 
 # Megamarket is not in SOURCES: it answers JSON over CDP rather than rendering
@@ -50,6 +51,7 @@ DEFAULT_QUERY = {
     "lamoda": "кроссовки",
     "taobao": "手机",
     "megamarket": "стиральная машина",
+    "onlinetrade": "Intel Core i5-14600K",
 }
 
 # Structure only. No innerText, no attribute values beyond hrefs we already

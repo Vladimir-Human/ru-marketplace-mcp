@@ -1,0 +1,12 @@
+{
+  "url": "https://www.nix.ru/scripts/action.php/FastSearch/goods (keywords=B850, store=msk-0_1721_1, page=1)",
+  "captured_at": "2026-12-03",
+  "method": "Real POST FastSearch/goods JSON trimmed to 3 rows (including one immediate-stock 'ЕСТЬ' row) + multi-page fs_pages HTML",
+  "ground_truth": {
+    "total": 140,
+    "has_next_page": true,
+    "includes_immediate_stock_row": true
+  },
+  "redaction_note": "Dropped unrelated navigation/extra metadata; kept exact table HTML and row markup verbatim",
+  "sha256": "e8c42280619f2ce79564783b52a519feadb5a4e63ca2e186e55752d1a2051e46"
+}

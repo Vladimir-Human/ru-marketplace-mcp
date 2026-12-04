@@ -34,6 +34,7 @@ def test_a_stale_pin_is_reported(tmp_path, monkeypatch) -> None:
     (fixtures / "page.provenance.json").write_text(json.dumps({"sha256": "0" * 64}), encoding="utf-8")
     monkeypatch.setattr(gate, "ROOT", tmp_path)
     monkeypatch.setattr(gate, "KNOWN_STALE", {})
+    monkeypatch.setattr(gate, "KNOWN_EXCEPTIONS", {})
 
     problems = gate.check()
 
@@ -52,6 +53,7 @@ def test_a_matching_pin_is_silent(tmp_path, monkeypatch) -> None:
     )
     monkeypatch.setattr(gate, "ROOT", tmp_path)
     monkeypatch.setattr(gate, "KNOWN_STALE", {})
+    monkeypatch.setattr(gate, "KNOWN_EXCEPTIONS", {})
 
     assert gate.check() == []
 
@@ -68,6 +70,7 @@ def test_a_quarantined_pin_that_starts_matching_is_reported(tmp_path, monkeypatc
     rel = "packages/demo-connector/tests/fixtures/page.provenance.json"
     monkeypatch.setattr(gate, "ROOT", tmp_path)
     monkeypatch.setattr(gate, "KNOWN_STALE", {rel: "dated reason"})
+    monkeypatch.setattr(gate, "KNOWN_EXCEPTIONS", {})
 
     problems = gate.check()
 

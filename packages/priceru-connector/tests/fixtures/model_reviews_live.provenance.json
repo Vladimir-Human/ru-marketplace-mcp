@@ -1,0 +1,10 @@
+{
+  "url": "https://price.ru/v4/models/131846/reviews?region_id=1&page=1&per_page=10",
+  "captured_at": "2026-12-04",
+  "sha256": "91cfb76c1be8f199a4a1baaaf8154941ba53727c1200a3520a9f2914f2bc7942",
+  "method": "real anonymous HTTP GET /v4/models/131846/reviews captured live 2026-12-04 (Moscow region_id=1); reviewer author names replaced with fixed placeholder 'Покупатель'",
+  "ground_truth": {
+    "note": "total=3 user reviews for Delonghi ECAM 22.110, scores on 0..100 scale (100=5.0 stars), pros/cons/review text present; runtime parser omits author per R-NO-PERSONAL-DATA"
+  },
+  "redaction_note": "2026-12-04: reviewer author names scrubbed to 'Покупатель' (R-FIXTURE-PERSONAL-DATA)"
+}

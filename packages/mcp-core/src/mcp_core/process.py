@@ -21,11 +21,11 @@ no business seeing tokens that happen to sit in the parent environment.
 # is_windows: Select Windows process/environment rules.
 # safe_child_env: Allowlist environment names with Windows case folding.
 # worker_process_kwargs: Isolate a worker in a new group/session.
-# windows_system_dir: Resolve a trusted system directory without environment input.
+# windows_system_dir: Resolve a trusted system directory without environment input, guarding buffer truncation.
 # taskkill_cmd: Return the absolute trusted taskkill executable path.
-# taskkill_env: Supply only trusted system-directory environment variables.
-# kill_process_group: Signal a POSIX group or reject unavailable primitives.
-# terminate_process_tree: Kill live workers, close pipes and bound the reap wait.
+# taskkill_env: Supply only trusted system-directory environment variables (including SystemDrive and PATH).
+# kill_process_group: Signal a POSIX group (never the caller's own group) or reject unavailable primitives.
+# terminate_process_tree: Kill live workers (falling back to proc.kill on taskkill error/timeout), close pipes and bound reap wait.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -130,9 +130,13 @@ def windows_system_dir() -> PureWindowsPath:
         try:
             import ctypes
 
+            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
             buf = ctypes.create_unicode_buffer(260)
-            size = ctypes.windll.kernel32.GetSystemDirectoryW(buf, len(buf))  # type: ignore[attr-defined]
-            if size:
+            size = kernel32.GetSystemDirectoryW(buf, len(buf))
+            if size >= len(buf):
+                buf = ctypes.create_unicode_buffer(size)
+                size = kernel32.GetSystemDirectoryW(buf, len(buf))
+            if 0 < size < len(buf) and buf.value:
                 return PureWindowsPath(buf.value)
         except Exception:
             pass
@@ -145,9 +149,21 @@ def taskkill_cmd() -> str:
 
 
 def taskkill_env() -> dict[str, str]:
-    """Minimal environment for ``taskkill`` itself."""
-    root = str(windows_system_dir().parent)
-    return {"SystemRoot": root, "WINDIR": root}
+    """Minimal trusted environment for ``taskkill`` itself.
+
+    Supplying trusted ``SystemDrive`` and ``PATH`` (``System32``, ``Windows``,
+    ``System32\\Wbem`` — all derived from ``GetSystemDirectoryW``, never from
+    ``os.environ``) avoids multi-second WMI/DLL lookup stalls in ``taskkill``
+    on Windows 11 while staying immune to environment hijacking.
+    """
+    sysdir = windows_system_dir()
+    root = str(sysdir.parent)
+    return {
+        "SystemRoot": root,
+        "WINDIR": root,
+        "SystemDrive": sysdir.drive,
+        "PATH": f"{sysdir};{root};{sysdir / 'Wbem'}",
+    }
 
 
 def kill_process_group(pid: int) -> None:
@@ -162,37 +178,52 @@ def kill_process_group(pid: int) -> None:
     2. Tests cannot monkeypatch an attribute the module does not have, so a
        literal reference makes the POSIX branch untestable on Windows.
 
-    Raises ``AttributeError`` where process groups are unavailable; the caller
-    already degrades that to ``proc.kill()``.
+    Refuses to signal the caller's own process group (e.g., if a child was
+    spawned without ``start_new_session=True``). Raises ``AttributeError`` where
+    process groups are unavailable or ``ProcessLookupError`` when the target
+    shares our process group; the caller degrades both to ``proc.kill()``.
     """
     getpgid = getattr(os, "getpgid", None)
     killpg = getattr(os, "killpg", None)
     sigkill = getattr(signal, "SIGKILL", None)
     if getpgid is None or killpg is None or sigkill is None:
         raise AttributeError("process-group signalling is POSIX-only")
-    killpg(getpgid(pid), sigkill)
+    pgid = getpgid(pid)
+    getpgrp = getattr(os, "getpgrp", None)
+    if getpgrp is not None and pgid == getpgrp():
+        raise ProcessLookupError(f"refusing to signal caller's own process group ({pgid})")
+    killpg(pgid, sigkill)
+
+
+_TASKKILL_TIMEOUT_S = 5.0
+_TASKKILL_FAILED = object()
 
 
 def terminate_process_tree(proc: subprocess.Popen) -> None:
     """Kill ``proc`` and any children it spawned, then close its pipes.
 
     Best-effort by design: this runs on cleanup paths where raising would mask
-    the original error. Every failure mode degrades to ``proc.kill()``.
+    the original error. Every failure mode — including a non-zero ``taskkill``
+    exit code while ``proc`` is still running — degrades to ``proc.kill()``.
     """
     if proc.poll() is None:
         if is_windows():
+            result: Any = None
             try:
-                subprocess.run(
+                result = subprocess.run(
                     [taskkill_cmd(), "/PID", str(proc.pid), "/T", "/F"],
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
-                    timeout=1,
+                    timeout=_TASKKILL_TIMEOUT_S,
                     env=taskkill_env(),
                     creationflags=_CREATE_NO_WINDOW,
                     check=False,
                 )
             except Exception:
+                result = _TASKKILL_FAILED
+            failed = result is _TASKKILL_FAILED or (result is not None and getattr(result, "returncode", 0) != 0)
+            if failed and proc.poll() is None:
                 try:
                     proc.kill()
                 except Exception:

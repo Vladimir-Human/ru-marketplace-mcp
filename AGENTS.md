@@ -6,9 +6,9 @@ everything else here applies to whoever does the work, agent or human.
 ## Do not break
 
 - Protect the public tool contract and data truth; [REVIEW.md](REVIEW.md) lists the invariants to check.
-- The runtime stays read-only and keyless, with no model at runtime. Only the owner enters keys or passwords.
+- The runtime stays read-only and keyless by default, with no model at runtime. Opt-in read-only official/partner APIs ([docs/OFFICIAL_APIS.md](docs/OFFICIAL_APIS.md)) read credentials strictly from runtime `os.environ` (never `.env` files or disk) and scrub every secret from errors and logs. Only the owner enters keys or passwords.
 - No CAPTCHA solving: a human clears challenges. The transport options already shipped stay as they are (tier-1 TLS impersonation for Ozon and Avito, the `*_PROXY` settings, opt-in `OZON_CHROME_COMPAT`); a new way around a block needs the owner's yes.
-- New sources are frozen. [docs/ADDING_A_SOURCE.md](docs/ADDING_A_SOURCE.md) is reference, not permission to add one.
+- New sources require explicit owner authorization (the new-source freeze was lifted on 2026-12-03 for the owner-approved expansion to 51 stores across general marketplaces, PC hardware/electronics, groceries, DIY, pharmacies, digital goods, books, beauty, classifieds, and aggregators; any further source still requires explicit owner authorization, [docs/ADDING_A_SOURCE.md](docs/ADDING_A_SOURCE.md), and the 5-question anonymous probe first).
 - Read [SECURITY.md](SECURITY.md) before changing input, output or browser trust boundaries.
 - No daily or weekly live matrix, public status feed or scheduler: every tool call reports the truth at run time, and `marketplace-mcp doctor` checks each user's own setup.
 - No outreach: no invitations, pinned discussions or new directory submissions. Replying to issues and reviewing PRs people open themselves is routine.

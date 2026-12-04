@@ -994,3 +994,27 @@ async def test_unhealthy_search_and_card_responses_are_not_cached(monkeypatch):
     c_res = await server.cian_card("331002424")
     assert c_res.meta.healthy is False
     assert len(server._cache) == 0
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_as_float_rejects_non_finite_and_overflow():
+    assert server._as_float(float("inf")) is None
+    assert server._as_float(float("nan")) is None
+    assert server._as_float("inf") is None
+    assert server._as_float("nan") is None
+    assert server._as_float(10**400) is None
+    assert server._as_float("38,5") == 38.5
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_parse_offers_does_not_fabricate_zero_total_from_boolean():
+    assert server._parse_offers({"data": {"offersSerialized": [], "aggregatedCount": False}}) == ([], None)
+    assert server._parse_offers({"data": {"offersSerialized": [], "aggregatedCount": True}}) == ([], None)
+    assert server._parse_offers({"data": {"offersSerialized": [], "aggregatedCount": 0}}) == ([], 0)
+
+
+def test_extract_offer_id_rejects_oversized_digit_strings_and_zero() -> None:
+    huge = "9" * 5000
+    assert server._extract_offer_id(huge) is None
+    assert server._extract_offer_id(f"https://www.cian.ru/sale/flat/{huge}/") is None
+    assert server._extract_offer_id("000000") is None

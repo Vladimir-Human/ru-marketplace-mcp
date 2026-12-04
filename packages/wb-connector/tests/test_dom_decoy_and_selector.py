@@ -76,6 +76,22 @@ def test_dom_prices_in_rejects_plus_and_emdash_surcharges(line: str) -> None:
     assert dom_transport.prices_in(line) == []
 
 
+@pytest.mark.req("R-NO-FABRICATION")
+def test_dom_prices_in_rejects_non_finite_overflow() -> None:
+    assert dom_transport.prices_in("9" * 400 + " ₽") == []
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_dom_rating_parsers_reject_out_of_range_scores() -> None:
+    assert dom_transport.parse_rating(["9.5 · 222 оценки"]) == (None, None)
+    assert dom_transport.parse_rating(["8,5", "·", "10 оценок"]) == (None, None)
+    assert dom_transport.parse_rating(["4,9 · 222 оценки"]) == (4.9, 222)
+    assert dom_transport._store_from_buy_block(["завтра", "Магазин", "7,8"], 0) == ("Магазин", None)
+    assert dom_transport._store_from_buy_block(["завтра", "Магазин", "4,8"], 0) == ("Магазин", 4.8)
+    assert dom_transport._store_from_seller_texts(["Магазин 8,9"]) == ("Магазин 8,9", None)
+    assert dom_transport._store_from_seller_texts(["Магазин 8,9", "Магазин Б 4,9"]) == ("Магазин Б", 4.9)
+
+
 @pytest.mark.req("R-WB-DOM-NAVIGATION-RETRY")
 async def test_dom_render_rechecks_cache_inside_lock(monkeypatch: pytest.MonkeyPatch) -> None:
     from mcp_core.transport import chrome_cdp

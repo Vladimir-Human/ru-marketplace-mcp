@@ -1,0 +1,493 @@
+"""Offline tool-layer tests for the NIX MCP connector.
+
+Only HTTP transport seams (``_ensure_anon_cookie``, ``_post_fast_search``,
+``_get_bytes_with_retries``) are replaced; real fixtures, real cp1251 decoding,
+real parsers, real validation, real caching, and real MCP client schemas run.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import httpx
+import mcp_core
+import pytest
+from fastmcp import Client
+from fastmcp.exceptions import ToolError
+from mcp_core.errors import RateLimitedError
+from mcp_core.output_schema import registered_tools
+from mcp_core.pacing import host_cooldowns
+from nix_connector import __version__, server
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def load_text(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+def error_payload(exc: ToolError) -> dict[str, Any]:
+    return json.loads(str(exc))
+
+
+@pytest.fixture(autouse=True)
+def reset_state(monkeypatch: pytest.MonkeyPatch):
+    server._cache.clear()
+    host_cooldowns().reset()
+    monkeypatch.setattr(server, "_anon_cookie", "")
+    monkeypatch.setattr(server._limiter, "min_gap_s", 0.0)
+    yield
+    server._cache.clear()
+    host_cooldowns().reset()
+
+
+def stub_search(
+    monkeypatch: pytest.MonkeyPatch,
+    replies: list[tuple[int, str]],
+    *,
+    anon_cookie: str = "a" * 32,
+) -> list[dict[str, Any]]:
+    calls: list[dict[str, Any]] = []
+    idx = 0
+
+    async def fake_cookie(client: Any, *, force_refresh: bool = False) -> str:
+        calls.append({"session_refresh": force_refresh})
+        return anon_cookie
+
+    async def fake_post(client: Any, s: str, query: str, page: int, store: str) -> tuple[int, str]:
+        nonlocal idx
+        calls.append({"cookie": s, "query": query, "page": page, "store": store})
+        reply = replies[min(idx, len(replies) - 1)]
+        idx += 1
+        return reply
+
+    monkeypatch.setattr(server, "_ensure_anon_cookie", fake_cookie)
+    monkeypatch.setattr(server, "_post_fast_search", fake_post)
+    return calls
+
+
+def stub_get_bytes(
+    monkeypatch: pytest.MonkeyPatch,
+    mapping: dict[str, tuple[int, bytes, str, str]],
+) -> list[str]:
+    calls: list[str] = []
+
+    async def fake_get(client: Any, url: str, **kwargs: Any) -> tuple[int, bytes, str, str]:
+        calls.append(url)
+        for needle, reply in mapping.items():
+            if needle in url:
+                return reply
+        raise AssertionError(f"unexpected URL requested: {url}")
+
+    monkeypatch.setattr(server, "_get_bytes_with_retries", fake_get)
+    return calls
+
+
+# ----------------------------------------------------------- contract/meta ----
+
+
+@pytest.mark.req("R-TOOL-SCHEMA")
+async def test_version_tools_annotations_and_guide_pointers() -> None:
+    pyproject = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
+    assert pyproject["project"]["version"] == server.SERVER_VERSION == __version__ == mcp_core.__version__
+
+    async with Client(server.mcp) as client:
+        tools = await client.list_tools()
+
+    assert {t.name for t in tools} == {"nix_search", "nix_card"}
+    for tool in tools:
+        assert isinstance(tool.title, str) and tool.title.strip()
+        assert tool.annotations is not None
+        assert tool.annotations.title is None
+        assert tool.annotations.readOnlyHint is True
+        assert tool.annotations.destructiveHint is False
+        assert tool.annotations.idempotentHint is True
+        assert tool.annotations.openWorldHint is True
+        desc = tool.description or ""
+        assert len(desc) <= 1600
+        assert f"Full field list and error codes: `guide://nix/{tool.name}`." in desc
+        assert "## Return Format" not in desc and "## Error Format" not in desc
+        for param, prop in tool.inputSchema.get("properties", {}).items():
+            assert isinstance(prop.get("description"), str) and prop["description"].strip(), f"{tool.name}.{param}"
+
+
+@pytest.mark.req("R-NO-PERSONAL-DATA")
+def test_output_models_contain_no_sensitive_personal_field_names() -> None:
+    from fastmcp.tools import Tool
+
+    sensitive = re.compile(
+        r"user|author|name|phone|e_?mail|contact|reviewer|owner|^(?:seller|vendor|merchant|shop|agent|publisher)$|(?:^|_)inn$",
+        re.IGNORECASE,
+    )
+    for tool in registered_tools(server.mcp):
+        schema = Tool.from_function(tool.fn).output_schema or {}
+        stack: list[Any] = [schema]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, dict):
+                for prop_name in node.get("properties", {}):
+                    assert not sensitive.search(prop_name), f"{tool.name}: sensitive field {prop_name!r}"
+                stack.extend(node.values())
+            elif isinstance(node, list):
+                stack.extend(node)
+
+
+# ------------------------------------------------------------------ search ----
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-NIX-CONNECTOR", "R-NIX-CONNECTOR.isolation")
+async def test_search_returns_parsed_items_from_real_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_search(monkeypatch, [(200, load_text("search_i5_14600k.json"))])
+
+    res = await server.nix_search(query="i5-14600K", limit=10)
+
+    assert res.returned == 3
+    assert res.total_available == 35
+    assert res.meta.healthy is True
+    assert res.meta.extraction == "fast_search"
+    assert res.items[0].price_rub == 28509.0
+    assert res.items[0].superprice_rub == 27655.0
+    assert res.items[1].price_rub == 162145.0
+    assert res.items[1].superprice_rub is None
+
+
+async def test_search_refreshes_expired_session_once_on_null_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = stub_search(monkeypatch, [(200, "null"), (200, load_text("search_i5_14600k.json"))])
+
+    res = await server.nix_search(query="i5-14600K")
+
+    assert res.returned == 3
+    assert any(c.get("session_refresh") is True for c in calls)
+
+
+async def test_search_empty_fixture_is_healthy(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_search(monkeypatch, [(200, load_text("search_empty.json"))])
+
+    res = await server.nix_search(query="zzxxqq998877")
+
+    assert res.returned == 0
+    assert res.total_available == 0
+    assert res.meta.healthy is True
+    assert any(w.startswith("info:no_results:") for w in res.meta.warnings)
+
+
+# -------------------------------------------------------------------- card ----
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+async def test_card_resolves_numeric_id_and_decodes_cp1251_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
+    cp1251_bytes = load_text("card_i5_14600k.html").encode("cp1251", errors="replace")
+    stub_get_bytes(
+        monkeypatch,
+        {
+            "/goods.php?good_id=756942": (
+                301,
+                b"",
+                "",
+                "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html",
+            ),
+            "/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html": (
+                200,
+                cp1251_bytes,
+                "windows-1251",
+                "",
+            ),
+        },
+    )
+
+    card = await server.nix_card(good_id_or_url="756942")
+
+    assert card.good_id == "756942"
+    assert card.title == "Процессор Intel Core i5 14600K OEM (CM8071504821015)"
+    assert card.price_rub == 28509.0
+    assert card.superprice_rub == 27655.0
+    assert card.corporate_price_rub == 29363.0
+    assert card.in_stock is True
+    assert card.meta.healthy is True
+
+
+async def test_card_unknown_good_id_redirect_to_price_index_raises_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_get_bytes(
+        monkeypatch,
+        {"/goods.php?good_id=321164": (301, b"", "", "https://www.nix.ru/price/index.html")},
+    )
+
+    with pytest.raises(ToolError) as exc_info:
+        await server.nix_card(good_id_or_url="321164")
+
+    assert error_payload(exc_info.value)["error"] == "not_found"
+    assert error_payload(exc_info.value)["retryable"] is False
+
+
+@pytest.mark.req("R-INPUT-TRUST")
+@pytest.mark.parametrize(
+    "hostile",
+    [
+        "https://example.com/autocatalog/intel/CPU_756942.html",
+        "http://127.0.0.1:9222/json/version",
+        "https://www.nix.ru@example.com/autocatalog/intel/CPU_756942.html",
+        "file:///autocatalog/intel/CPU_756942.html",
+        "../../etc/passwd",
+    ],
+)
+async def test_card_rejects_hostile_input_before_network(monkeypatch: pytest.MonkeyPatch, hostile: str) -> None:
+    async def must_not_run(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("rejected input must never reach transport")
+
+    monkeypatch.setattr(server, "_get_bytes_with_retries", must_not_run)
+
+    with pytest.raises(ToolError) as exc_info:
+        await server.nix_card(good_id_or_url=hostile)
+
+    assert error_payload(exc_info.value)["error"] == "bad_request"
+
+
+# --------------------------------------------------- errors & cache hygiene ----
+
+
+@pytest.mark.req("R-CACHE-VALIDATED")
+async def test_rejected_card_is_not_cached_and_recovered_card_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+    good_bytes = load_text("card_i5_14600k.html").encode("cp1251", errors="replace")
+
+    async def flaky_get(client: Any, url: str, **kwargs: Any) -> tuple[int, bytes, str, str]:
+        nonlocal calls
+        calls += 1
+        return (
+            (200, b"<html><body>broken</body></html>", "cp1251", "")
+            if calls == 1
+            else (200, good_bytes, "windows-1251", "")
+        )
+
+    monkeypatch.setattr(server, "_get_bytes_with_retries", flaky_get)
+    url = "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html"
+
+    with pytest.raises(ToolError) as exc_info:
+        await server.nix_card(good_id_or_url=url)
+    assert error_payload(exc_info.value)["error"] == "parser_drift"
+    assert len(server._cache) == 0
+
+    recovered = await server.nix_card(good_id_or_url=url)
+    assert recovered.price_rub == 28509.0
+    assert calls == 2 and len(server._cache) == 1
+
+    cached = await server.nix_card(good_id_or_url=url)
+    assert cached.price_rub == 28509.0
+    assert calls == 2
+
+
+async def test_http_error_classification_429_502_and_transport(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_search(monkeypatch, [(429, "limit")])
+    with pytest.raises(ToolError) as e429:
+        await server.nix_search(query="i5-14600K")
+    assert error_payload(e429.value)["error"] == "rate_limited"
+    assert error_payload(e429.value)["retryable"] is True
+
+    stub_search(monkeypatch, [(502, "bad gateway")])
+    with pytest.raises(ToolError) as e502:
+        await server.nix_search(query="i5-14600K")
+    assert error_payload(e502.value)["error"] == "transport_down"
+
+    async def raise_timeout(*args: Any, **kwargs: Any) -> Any:
+        raise httpx.ReadTimeout("")
+
+    monkeypatch.setattr(server, "_post_fast_search", raise_timeout)
+    with pytest.raises(ToolError) as eto:
+        await server.nix_search(query="i5-14600K")
+    payload = error_payload(eto.value)
+    assert payload["error"] == "timeout"
+    assert "ReadTimeout" in payload["message"]
+
+    async def raise_connect(*args: Any, **kwargs: Any) -> Any:
+        raise httpx.ConnectError("refused")
+
+    monkeypatch.setattr(server, "_post_fast_search", raise_connect)
+    with pytest.raises(ToolError) as econ:
+        await server.nix_search(query="i5-14600K")
+    assert error_payload(econ.value)["error"] == "transport_down"
+
+
+# -------------------------------------------------------- tri-state selfcheck ----
+
+
+@pytest.mark.req("R-SELFCHECK-GATES-PRICE")
+async def test_selfcheck_tri_state_healthy_drift_and_inconclusive(monkeypatch: pytest.MonkeyPatch) -> None:
+    card_bytes = load_text("card_i5_14600k.html").encode("cp1251", errors="replace")
+
+    # 1) Healthy baseline
+    stub_search(monkeypatch, [(200, load_text("search_i5_14600k.json"))])
+    stub_get_bytes(monkeypatch, {"CPU-Intel-Core-i5-14600K-LGA1700_756942.html": (200, card_bytes, "windows-1251", "")})
+    ok = await server.nix_selfcheck()
+    assert ok.status == "success"
+    assert ok.checks["search"].state == "healthy"
+    assert ok.checks["card"].state == "healthy"
+    assert ok.tool_count == 2
+
+    # 2) Priceless listing -> drift_detected with reason="no_prices" (NO manual cache clear!)
+    payload = json.loads(load_text("search_i5_14600k.json"))
+    payload["goods"]["html"] = re.sub(r">(\d[\d&nbsp; ]{3,})<", ">no-price<", payload["goods"]["html"])
+    stub_search(monkeypatch, [(200, json.dumps(payload, ensure_ascii=False))])
+    drift = await server.nix_selfcheck()
+    assert drift.status == "drift_detected"
+    assert drift.checks["search"].state == "drift"
+    assert drift.checks["search"].model_dump().get("reason") == "no_prices"
+    assert len(server._cache) == 0
+
+    # 3) Recovery back to healthy without clearing cache
+    stub_search(monkeypatch, [(200, load_text("search_i5_14600k.json"))])
+    stub_get_bytes(monkeypatch, {"CPU-Intel-Core-i5-14600K-LGA1700_756942.html": (200, card_bytes, "windows-1251", "")})
+    recovered = await server.nix_selfcheck()
+    assert recovered.status == "success"
+    assert recovered.checks["search"].state == "healthy"
+    assert len(server._cache) == 0
+
+    # 4) Transport/429 block -> inconclusive (NEVER drift!)
+    stub_search(monkeypatch, [(429, "rate limited")])
+    inc = await server.nix_selfcheck()
+    assert inc.status == "inconclusive"
+    assert inc.checks["search"].state == "inconclusive"
+    assert inc.checks["card"].state == "inconclusive"
+
+
+@pytest.mark.req("R-CACHE-VALIDATED")
+async def test_priceless_search_and_instock_card_never_poison_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    # 1) Priceless search returns healthy=False and does NOT enter _cache
+    good_text = load_text("search_i5_14600k.json")
+    bad_payload = json.loads(good_text)
+    bad_payload["goods"]["html"] = re.sub(r">(\d[\d&nbsp; ]{3,})<", ">no-price<", bad_payload["goods"]["html"])
+    bad_text = json.dumps(bad_payload, ensure_ascii=False)
+    calls = 0
+
+    async def fake_cookie(*args: Any, **kwargs: Any) -> str:
+        return "test_cookie"
+
+    async def flaky_search(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        nonlocal calls
+        calls += 1
+        return 200, (bad_text if calls == 1 else good_text)
+
+    monkeypatch.setattr(server, "_ensure_anon_cookie", fake_cookie)
+    monkeypatch.setattr(server, "_post_fast_search", flaky_search)
+
+    bad_res = await server.nix_search(query="i5-14600K")
+    assert bad_res.meta.healthy is False
+    assert len(server._cache) == 0
+
+    good_res = await server.nix_search(query="i5-14600K")
+    assert good_res.meta.healthy is True
+    assert good_res.items[0].price_rub == 28509.0
+    assert calls == 2 and len(server._cache) == 1
+
+    # 2) Priceless in-stock card returns healthy=False and does NOT enter _cache
+    server._cache.clear()
+    good_html = load_text("card_i5_14600k.html")
+    priceless_html = re.sub(r"28(?:&nbsp;|[\s\u00a0])?509", "", good_html)
+    good_bytes = good_html.encode("cp1251", errors="replace")
+    priceless_bytes = priceless_html.encode("cp1251", errors="replace")
+    card_calls = 0
+
+    async def flaky_card(client: Any, url: str) -> tuple[int, bytes, str, str]:
+        nonlocal card_calls
+        card_calls += 1
+        return 200, (priceless_bytes if card_calls == 1 else good_bytes), "windows-1251", ""
+
+    monkeypatch.setattr(server, "_get_bytes_with_retries", flaky_card)
+    url = "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html"
+
+    bad_card = await server.nix_card(good_id_or_url=url)
+    assert bad_card.price_rub is None
+    assert bad_card.meta.healthy is False
+    assert len(server._cache) == 0
+
+    ok_card = await server.nix_card(good_id_or_url=url)
+    assert ok_card.price_rub == 28509.0
+    assert ok_card.meta.healthy is True
+    assert card_calls == 2 and len(server._cache) == 1
+
+    # 3) Honest out-of-stock card without price (keeping #add_to_cart pc-component-used "Добавлено" div intact)
+    server._cache.clear()
+    oos_html = re.sub(
+        r'<div\b[^>]*class=["\']price pc-component-non-used[^"\']*["\'][^>]*>.*?</div>',
+        "",
+        priceless_html,
+        flags=re.S,
+    ).replace("http://schema.org/InStock", "http://schema.org/OutOfStock")
+    assert "pc-component-used" in oos_html and "Добавлено" in oos_html
+    oos_bytes = oos_html.encode("cp1251", errors="replace")
+    oos_calls = 0
+
+    async def get_oos(client: Any, url: str) -> tuple[int, bytes, str, str]:
+        nonlocal oos_calls
+        oos_calls += 1
+        return 200, oos_bytes, "windows-1251", ""
+
+    monkeypatch.setattr(server, "_get_bytes_with_retries", get_oos)
+    o1 = await server.nix_card(good_id_or_url=url)
+    o2 = await server.nix_card(good_id_or_url=url)
+    assert o1.in_stock is False and o1.price_rub is None and o1.meta.healthy is True
+    assert o2.price_rub is None and oos_calls == 1 and len(server._cache) == 1
+
+
+@pytest.mark.req("R-INPUT-TRUST")
+async def test_card_refuses_off_host_and_unexpected_redirects_as_transport_down(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stub_get_bytes(
+        monkeypatch,
+        {
+            "good_id=756942": (302, b"", "utf-8", "https://evil.example/autocatalog/intel/CPU_756942.html"),
+            "good_id=756943": (302, b"", "utf-8", "https://www.nix.ru/other/unexpected.html"),
+            "good_id=321164": (301, b"", "utf-8", "https://www.nix.ru/price/index.html"),
+        },
+    )
+
+    with pytest.raises(ToolError) as e_off:
+        await server.nix_card(good_id_or_url="756942")
+    p_off = error_payload(e_off.value)
+    assert p_off["error"] == "transport_down"
+    assert p_off["retryable"] is True
+
+    with pytest.raises(ToolError) as e_unexp:
+        await server.nix_card(good_id_or_url="756943")
+    assert error_payload(e_unexp.value)["error"] == "transport_down"
+
+    with pytest.raises(ToolError) as e_nf:
+        await server.nix_card(good_id_or_url="321164")
+    assert error_payload(e_nf.value)["error"] == "not_found"
+
+
+@pytest.mark.req("R-SELFCHECK-GATES-PRICE")
+async def test_selfcheck_empty_search_reports_empty_search_reason(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_search(monkeypatch, [(200, load_text("search_empty.json"))])
+    res = await server.nix_selfcheck()
+    assert res.status == "drift_detected"
+    assert res.checks["search"].state == "drift"
+    assert res.checks["search"].model_dump().get("reason") == "empty_search"
+    assert res.checks["card"].state == "inconclusive"
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+async def test_nix_http_helpers_respect_host_cooldowns(monkeypatch: pytest.MonkeyPatch) -> None:
+    hits = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal hits
+        hits += 1
+        return httpx.Response(429, text="slow down", headers={"Retry-After": "30"})
+
+    monkeypatch.setattr(server._settings, "net_retries", 0)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        status, _raw, _enc, _loc = await server._get_bytes_with_retries(
+            client, f"{server.SITE_BASE}/goods.php?good_id=1"
+        )
+        assert status == 429
+        assert hits == 1
+
+        with pytest.raises(RateLimitedError):
+            await server._post_fast_search(client, "cookie", "cpu", 1, "moscow")
+        assert hits == 1, "active HostCooldowns window recorded by GET must fast-fail POST without hitting upstream"

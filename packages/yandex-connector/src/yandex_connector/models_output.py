@@ -47,9 +47,13 @@ class MetaOut(MetaOutBase):
     extraction: str = Field(
         default="",
         description=(
-            "How data was extracted: 'ssr' (widget state), 'zone' (first-screen snippet payloads, no brand) "
-            "or 'ld+json' (degraded fallback, conditional Pay/Plus price only)."
+            "How data was extracted: 'ssr' (widget state), 'zone' (first-screen snippet payloads, no brand), "
+            "'ld+json' (degraded fallback, conditional Pay/Plus price only) or 'official_api'."
         ),
+    )
+    source_tier: str = Field(
+        default="",
+        description="Transport tier when opt-in official API handled the request ('official_api'), else empty.",
     )
 
 

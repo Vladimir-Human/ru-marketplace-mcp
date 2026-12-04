@@ -63,7 +63,7 @@ async def test_compare_descriptions_name_every_compare_source(surface: str) -> N
     expected = {source.name for source in SOURCES if source.card_tool is not None and source.text_search}
     excluded = {source.name for source in SOURCES if source.kind == "marketplace"} - expected
     for description in descriptions:
-        words = set(re.findall(r"\b[a-z_]+\b", description.lower()))
+        words = set(re.findall(r"\b[a-z0-9_]+\b", description.lower()))
         assert expected <= words, (surface, sorted(expected - words), description)
         assert not excluded & words, (surface, sorted(excluded & words), description)
 

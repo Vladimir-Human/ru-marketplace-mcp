@@ -1,0 +1,317 @@
+[
+  {
+    "title": null,
+    "class": null,
+    "pagenData": {
+      "element_count": "136",
+      "page": 1,
+      "pages_count": 5,
+      "page_size": 30,
+      "pagen_text": "Показать ещё 106 товаров",
+      "isLastPage": false,
+      "navigation": [
+        {
+          "num": 1,
+          "active": true,
+          "url": "?q=бананы&page=1"
+        },
+        {
+          "num": 2,
+          "active": false,
+          "url": "?q=бананы&page=2"
+        },
+        {
+          "num": 3,
+          "active": false,
+          "url": "?q=бананы&page=3"
+        },
+        {
+          "num": 4,
+          "active": false,
+          "url": "?q=бананы&page=4"
+        },
+        {
+          "num": 5,
+          "active": false,
+          "url": "?q=бананы&page=5"
+        }
+      ]
+    },
+    "cards": [
+      {
+        "id": "209399",
+        "stamp": 1796368559,
+        "xml_id": "10E0074360",
+        "title": "Бананы спелые",
+        "weight": "1000 гр",
+        "url": "/product/banany-spelye-10e0074360/",
+        "ratio": 0.7,
+        "realRatio": 0.7,
+        "src": "/upload/iblock/2dd/0wcoui6ltf6ia71jh1ljj76ejeiadv03.webp",
+        "amount": 123.39,
+        "symbol": "кг",
+        "realSymbol": "кг",
+        "quantity": 0,
+        "isAlko": null,
+        "isGift": false,
+        "isEnergyDrink": false,
+        "hideAlko": false,
+        "hideEnergy": false,
+        "canBeFavorite": false,
+        "canBeFavoriteListing": false,
+        "section": "Фрукты",
+        "section_id": "39",
+        "parent_section": "",
+        "index": 1,
+        "variant": "весовой",
+        "brand": null,
+        "type": "Бананы",
+        "rating": "4.8",
+        "rating_listing": "4.8",
+        "is_limit_favorites": null,
+        "isWUI": null,
+        "recQuantum": "0.7",
+        "showBlur": false,
+        "detail_src": "/local/templates/dixy_ru/images/img-product.webp",
+        "canBuy": true,
+        "hidePrice": false,
+        "showNoticeInfo": false,
+        "isEnoughText": "В наличии достаточно",
+        "bskFields": "209399 0.7 123.39 кг 0",
+        "status": "in-time",
+        "oldPrice": "144.<span>99</span><span class='rub'>руб.</span>",
+        "price": "139.<span>99</span><span class='rub'>руб.</span>",
+        "badges": [
+          {
+            "class": "yellow",
+            "num": "-3%",
+            "title": "по акции"
+          },
+          {
+            "class": "grey",
+            "title": "до 06.12.2026"
+          }
+        ],
+        "crossPrice": true,
+        "priceSimple": "139.99",
+        "oldPriceSimple": "144.99",
+        "priceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "oldPriceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "subTitle": ""
+      },
+      {
+        "id": "224420",
+        "stamp": 1796368559,
+        "xml_id": "ЦТ0018010",
+        "title": "Нектар Фруто банановый с мякотью 0,5л",
+        "weight": "545 гр",
+        "url": "/product/nektar-frutonyanya-bananovyy-s-myakotyu-05l-tst0018010/",
+        "ratio": 1,
+        "realRatio": 1,
+        "src": "/upload/iblock/99e/p3s3kb7cxucyzh5nizzh6z32pse7gj2i.webp",
+        "amount": 5,
+        "symbol": "шт",
+        "realSymbol": "шт",
+        "quantity": 0,
+        "isAlko": null,
+        "isGift": false,
+        "isEnergyDrink": false,
+        "hideAlko": false,
+        "hideEnergy": false,
+        "canBeFavorite": false,
+        "canBeFavoriteListing": false,
+        "section": "Напитки детские",
+        "section_id": "638",
+        "parent_section": "",
+        "index": 2,
+        "variant": "штучный",
+        "brand": "Фруто",
+        "type": "Нектар",
+        "rating": "5",
+        "rating_listing": "5",
+        "is_limit_favorites": null,
+        "isWUI": null,
+        "recQuantum": null,
+        "showBlur": false,
+        "detail_src": "/local/templates/dixy_ru/images/img-product.webp",
+        "canBuy": true,
+        "hidePrice": false,
+        "showNoticeInfo": false,
+        "isEnoughText": "Товар скоро закончится",
+        "bskFields": "224420 1 5 шт 0",
+        "status": "in-time",
+        "oldPrice": "112.<span>99</span><span class='rub'>руб.</span>",
+        "price": "99.<span>99</span><span class='rub'>руб.</span>",
+        "badges": [
+          {
+            "class": "yellow",
+            "num": "-11%",
+            "title": "по акции"
+          }
+        ],
+        "crossPrice": true,
+        "priceSimple": "99.99",
+        "oldPriceSimple": "112.99",
+        "priceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "oldPriceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "subTitle": ""
+      },
+      {
+        "id": "231650",
+        "stamp": 1796368559,
+        "xml_id": "2000532453",
+        "title": "Мини-хлебцы рисовые ФрутоНяня Яблоко, клубника и банан, 30г",
+        "weight": "45 гр",
+        "url": "/product/mini-khlebtsy-risovye-frutonyanya-yabloko-klubnika-i-banan-30g-2000532453/",
+        "ratio": 1,
+        "realRatio": 1,
+        "src": "/upload/iblock/dbc/2fr5dswge1udfy4fd14xsvm50igisrbr.webp",
+        "amount": 12,
+        "symbol": "шт",
+        "realSymbol": "шт",
+        "quantity": 0,
+        "isAlko": null,
+        "isGift": false,
+        "isEnergyDrink": false,
+        "hideAlko": false,
+        "hideEnergy": false,
+        "canBeFavorite": false,
+        "canBeFavoriteListing": false,
+        "section": "Перекусы",
+        "section_id": "2114",
+        "parent_section": "",
+        "index": 15,
+        "variant": "штучный",
+        "brand": "Фрутоняня",
+        "type": "Хлебцы",
+        "rating": "4.8",
+        "rating_listing": "4.8",
+        "is_limit_favorites": null,
+        "isWUI": null,
+        "recQuantum": null,
+        "showBlur": false,
+        "detail_src": "/local/templates/dixy_ru/images/img-product.webp",
+        "canBuy": true,
+        "hidePrice": false,
+        "showNoticeInfo": false,
+        "isEnoughText": "В наличии достаточно",
+        "bskFields": "231650 1 12 шт 0",
+        "oldPrice": "69.<span>99</span><span class='rub'>руб.</span>",
+        "price": "49.<span>99</span><span class='rub'>руб.</span>",
+        "status": "kdd",
+        "badges": [
+          {
+            "class": "violet violet-title",
+            "title": "-28% по карте"
+          },
+          {
+            "class": "grey",
+            "title": "до 06.12.2026"
+          }
+        ],
+        "crossPrice": true,
+        "priceSimple": "49.99",
+        "oldPriceSimple": "69.99",
+        "priceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "oldPriceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "subTitle": ""
+      }
+    ],
+    "externalResult": [
+      {
+        "search_info": {
+          "taps": [
+            {
+              "title": "спелые",
+              "href": "/catalog/?q=бананы спелые"
+            },
+            {
+              "title": "яблоко",
+              "href": "/catalog/?q=яблоко банан"
+            },
+            {
+              "title": "15г",
+              "href": "/catalog/?q=банан 15г"
+            },
+            {
+              "title": "фрукты",
+              "href": "/catalog/?q=бананы фрукты"
+            },
+            {
+              "title": "манго",
+              "href": "/catalog/?q=манго банан"
+            },
+            {
+              "title": "с мякотью",
+              "href": "/catalog/?q=банан с мякотью"
+            },
+            {
+              "title": "клубника",
+              "href": "/catalog/?q=банан клубника"
+            },
+            {
+              "title": "персик",
+              "href": "/catalog/?q=персик банан"
+            },
+            {
+              "title": "пауч",
+              "href": "/catalog/?q=банан пауч"
+            },
+            {
+              "title": "агуша",
+              "href": "/catalog/?q=агуша банан"
+            }
+          ],
+          "sts": [
+            {
+              "title": "бананы",
+              "href": "/catalog/?q=бананы"
+            },
+            {
+              "title": "бананы спелые",
+              "href": "/catalog/?q=бананы спелые"
+            },
+            {
+              "title": "батончик агуша полезный перекус яблоко банан 15г с 12месяцев",
+              "href": "/catalog/?q=батончик агуша полезный перекус яблоко банан 15г с 12месяцев"
+            },
+            {
+              "title": "молоко банановое",
+              "href": "/catalog/?q=молоко банановое"
+            },
+            {
+              "title": "бананы фрукты",
+              "href": "/catalog/?q=бананы фрукты"
+            },
+            {
+              "title": "творог агуша яблоко персик банан пауч 4 0 80г с 6 месяцев",
+              "href": "/catalog/?q=творог агуша яблоко персик банан пауч 4 0 80г с 6 месяцев"
+            },
+            {
+              "title": "коктейль молочный агуша банан клубника 2 0 190мл с 12месяцев",
+              "href": "/catalog/?q=коктейль молочный агуша банан клубника 2 0 190мл с 12месяцев"
+            },
+            {
+              "title": "сок агуша яблоко манго банан с мякотью 500мл с 3 лет",
+              "href": "/catalog/?q=сок агуша яблоко манго банан с мякотью 500мл с 3 лет"
+            },
+            {
+              "title": "сок агуша яблоко манго банан с мякотью 200мл с 6 месяцев",
+              "href": "/catalog/?q=сок агуша яблоко манго банан с мякотью 200мл с 6 месяцев"
+            },
+            {
+              "title": "сок агуша яблоко банан клубника арония киви с мякотью 500мл с 3лет",
+              "href": "/catalog/?q=сок агуша яблоко банан клубника арония киви с мякотью 500мл с 3лет"
+            }
+          ],
+          "query": "бананы",
+          "isCorrection": false,
+          "incomingQuery": "бананы",
+          "empty": false,
+          "redirect": null,
+          "redirectMobile": null
+        }
+      }
+    ]
+  }
+]

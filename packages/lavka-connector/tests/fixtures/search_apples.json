@@ -1,0 +1,281 @@
+{
+  "subcategories": [],
+  "widgets": [],
+  "layoutItems": [
+    {
+      "type": "good",
+      "id": "43aeaa65aadc4f87b1013c1d258e7329000200010001",
+      "height": 4,
+      "width": 2,
+      "properties": {
+        "showComboUpsale": false,
+        "hasUpsale": false
+      },
+      "items": [],
+      "isHero": false,
+      "isSupermarket": false,
+      "depotCustomTags": [],
+      "depotType": "regular"
+    },
+    {
+      "type": "good",
+      "id": "e4bd5336601a4c969853a2ef311ea798000300010000",
+      "height": 4,
+      "width": 2,
+      "properties": {
+        "showComboUpsale": false,
+        "hasUpsale": false
+      },
+      "items": [],
+      "isHero": false,
+      "isSupermarket": false,
+      "depotCustomTags": [],
+      "depotType": "regular"
+    },
+    {
+      "type": "good",
+      "id": "eb8b092d51394c66815df6c55a29f146000300020000",
+      "height": 4,
+      "width": 2,
+      "properties": {
+        "showComboUpsale": false,
+        "hasUpsale": false
+      },
+      "items": [],
+      "isHero": false,
+      "isSupermarket": false,
+      "depotCustomTags": [],
+      "depotType": "regular"
+    }
+  ],
+  "cacheProducts": [
+    {
+      "type": "good",
+      "id": "43aeaa65aadc4f87b1013c1d258e7329000200010001",
+      "assortmentType": "regular",
+      "isMarkdown": false,
+      "deepLink": "yabloki-red-chif-600-gram",
+      "title": "Яблоки Ред Чиф",
+      "longTitle": "Яблоки Ред Чиф",
+      "stickersV2": [
+        {
+          "stickerId": "discount",
+          "text": "−50%"
+        }
+      ],
+      "amount": "600 г",
+      "snippetImage": {
+        "url": "https://avatars.mds.yandex.net/get-grocery-goods/15712601/d05a0daa-34de-43b5-b0af-33ad966deb19/{w}x{h}",
+        "substrated": false
+      },
+      "isFavorite": false,
+      "discountPricing": {
+        "labelColor": "#fc5230",
+        "discountCategory": "discount_for_beginners",
+        "discountAnalyticsCategories": [
+          {
+            "percentageValue": "50",
+            "category": "discount_for_beginners",
+            "discountType": "menu_discount_for_beginners",
+            "discountId": "896263"
+          }
+        ],
+        "promoLabels": {
+          "unifier": " + ",
+          "items": [
+            {
+              "shortLabel": "",
+              "longLabel": "скидка на первый заказ",
+              "labelColor": "#e14138"
+            }
+          ]
+        },
+        "priceTemplate": "79 $SIGN$$CURRENCY$",
+        "price": "79"
+      },
+      "currentPrice": 79,
+      "currentPriceSigned": "159",
+      "currentPriceTemplate": "79 $SIGN$$CURRENCY$",
+      "oldPrice": 159,
+      "oldPriceSigned": "159",
+      "oldPriceTemplate": "159 $SIGN$$CURRENCY$",
+      "isExpiring": false,
+      "adult": false,
+      "requiredRestriction": null,
+      "available": true,
+      "comingSoon": false,
+      "showAvailableAnalogs": false,
+      "quantityLimit": "3",
+      "maxAmount": 3,
+      "baseStep": 1,
+      "incrementStep": 1,
+      "isLowStock": false,
+      "productTags": [],
+      "rewardedProductSamplingInfos": [],
+      "hasMultipleImages": true,
+      "options": {
+        "pricePerCount": "1",
+        "incrementStep": "600",
+        "quantityType": "unit",
+        "docsRequired": false
+      },
+      "hasModifiers": false,
+      "children": []
+    },
+    {
+      "type": "good",
+      "id": "e4bd5336601a4c969853a2ef311ea798000300010000",
+      "assortmentType": "regular",
+      "isMarkdown": false,
+      "deepLink": "yabloki-pink-ledi-600-gram",
+      "title": "Яблоки Пинк Леди",
+      "longTitle": "Яблоки Пинк Леди",
+      "stickersV2": [
+        {
+          "stickerId": "discount",
+          "text": "−50%"
+        }
+      ],
+      "amount": "600 г",
+      "snippetImage": {
+        "url": "https://avatars.mds.yandex.net/get-grocery-goods/5485741/e9137cce-116d-44da-90d2-7f5779521f82/{w}x{h}",
+        "substrated": false
+      },
+      "isFavorite": false,
+      "discountPricing": {
+        "labelColor": "#fc5230",
+        "discountCategory": "discount_for_beginners",
+        "discountAnalyticsCategories": [
+          {
+            "percentageValue": "50",
+            "category": "discount_for_beginners",
+            "discountType": "menu_discount_for_beginners",
+            "discountId": "896263"
+          }
+        ],
+        "promoLabels": {
+          "unifier": " + ",
+          "items": [
+            {
+              "shortLabel": "",
+              "longLabel": "скидка на первый заказ",
+              "labelColor": "#e14138"
+            }
+          ]
+        },
+        "priceTemplate": "104 $SIGN$$CURRENCY$",
+        "price": "104"
+      },
+      "currentPrice": 104,
+      "currentPriceSigned": "209",
+      "currentPriceTemplate": "104 $SIGN$$CURRENCY$",
+      "oldPrice": 209,
+      "oldPriceSigned": "209",
+      "oldPriceTemplate": "209 $SIGN$$CURRENCY$",
+      "isExpiring": false,
+      "adult": false,
+      "requiredRestriction": null,
+      "available": true,
+      "comingSoon": false,
+      "showAvailableAnalogs": false,
+      "quantityLimit": "6",
+      "maxAmount": 6,
+      "baseStep": 1,
+      "incrementStep": 1,
+      "isLowStock": false,
+      "productTags": [],
+      "rewardedProductSamplingInfos": [],
+      "hasMultipleImages": true,
+      "options": {
+        "pricePerCount": "1",
+        "incrementStep": "600",
+        "quantityType": "unit",
+        "docsRequired": false
+      },
+      "hasModifiers": false,
+      "children": []
+    },
+    {
+      "type": "good",
+      "id": "eb8b092d51394c66815df6c55a29f146000300020000",
+      "assortmentType": "regular",
+      "isMarkdown": false,
+      "deepLink": "yabloki-malinka-iz-lavki-600-gram",
+      "privateLabelBrand": "lavka",
+      "title": "Яблоки Малин­ка <notr>Из Лавки</notr>",
+      "longTitle": "Яблоки Малинка «Из Лавки»",
+      "stickersV2": [
+        {
+          "stickerId": "discount",
+          "text": "−50%"
+        }
+      ],
+      "amount": "600 г",
+      "snippetImage": {
+        "url": "https://avatars.mds.yandex.net/get-grocery-goods/15712601/4fa93776-6438-44e7-9b53-e14410de75c4/{w}x{h}",
+        "substrated": false
+      },
+      "isFavorite": false,
+      "discountPricing": {
+        "labelColor": "#fc5230",
+        "discountCategory": "discount_for_beginners",
+        "discountAnalyticsCategories": [
+          {
+            "percentageValue": "50",
+            "category": "discount_for_beginners",
+            "discountType": "menu_discount_for_beginners",
+            "discountId": "896263"
+          }
+        ],
+        "promoLabels": {
+          "unifier": " + ",
+          "items": [
+            {
+              "shortLabel": "",
+              "longLabel": "скидка на первый заказ",
+              "labelColor": "#e14138"
+            }
+          ]
+        },
+        "priceTemplate": "129 $SIGN$$CURRENCY$",
+        "price": "129"
+      },
+      "currentPrice": 129,
+      "currentPriceSigned": "259",
+      "currentPriceTemplate": "129 $SIGN$$CURRENCY$",
+      "oldPrice": 259,
+      "oldPriceSigned": "259",
+      "oldPriceTemplate": "259 $SIGN$$CURRENCY$",
+      "isExpiring": false,
+      "adult": false,
+      "requiredRestriction": null,
+      "available": true,
+      "comingSoon": false,
+      "showAvailableAnalogs": false,
+      "quantityLimit": "3",
+      "maxAmount": 3,
+      "baseStep": 1,
+      "incrementStep": 1,
+      "isLowStock": false,
+      "productTags": [
+        "lavka"
+      ],
+      "rewardedProductSamplingInfos": [],
+      "withVideo": true,
+      "hasMultipleImages": true,
+      "options": {
+        "attributes": {
+          "promoTags": [
+            "lavka"
+          ]
+        },
+        "pricePerCount": "1",
+        "incrementStep": "600",
+        "quantityType": "unit",
+        "docsRequired": false
+      },
+      "hasModifiers": false,
+      "children": []
+    }
+  ]
+}

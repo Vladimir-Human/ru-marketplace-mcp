@@ -1,0 +1,10 @@
+{
+  "url": "https://apteka.ru/product/ibuprofen-kanon-400-mg-20-sht-kapsuly-6311fa7f67328a6d3bd4bf4b/",
+  "captured_at": "2026-12-04",
+  "sha256": "68ba94f329be5ae847cd8a2067159bc70e40afdbed46f99351182e329a61727b",
+  "method": "real read-only Chrome CDP render captured live 2026-12-04, trimmed to JSON-LD Product (both variant offers preserved), buy panel, h1, manufacturer row, and related NeuroCard decoy",
+  "ground_truth": {
+    "note": "sku=6311fa7f67328a6d3bd4bf4b, 'Ибупрофен Канон 400 мг 20 шт. капсулы', price_rub=260.0, old_price_rub=288.89, in_stock=True, dosage='400 мг', release_form='капсулы', pack_count=20, active_substance='Ибупрофен', manufacturer='Канонфарма продакшн ЗАО', rating=4.9, review_count=230. Decoy offer[0] (200 мг, 239 RUB, OutOfStock) and NeuroCard excluded."
+  },
+  "redaction_note": "2026-12-04: removed clinical indications from JSON-LD description, scrubbed review author names to 'Покупатель', stripped page chrome and inline SVGs"
+}

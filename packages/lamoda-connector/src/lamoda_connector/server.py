@@ -52,6 +52,12 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import (
+    classify_nav_blocked,
+    classify_non_json_response,
+    detect_challenge_page_payload,
+    detect_challenge_url,
+)
 from mcp_core.dom import JS_HELPERS, prices_from_tile, title_from_tile
 from mcp_core.errors import (
     BadRequestError,
@@ -60,6 +66,7 @@ from mcp_core.errors import (
     ErrorCode,
     NotFoundError,
     ParserDriftError,
+    RateLimitedError,
     ToolError,
     TransportDownError,
     raise_tool_error,
@@ -68,7 +75,7 @@ from mcp_core.errors import (
 from mcp_core.kit import bounded_attempt, polite_wait, url_on_hosts
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
-from mcp_core.pacing import Pacer
+from mcp_core.pacing import Pacer, host_cooldowns
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.runtime import browser_handoff_lifespan, current_client_scope
@@ -95,7 +102,7 @@ from lamoda_connector.shape_reference import (
 
 _settings = get_settings()
 
-SERVER_VERSION = "2.12.0"
+SERVER_VERSION = "3.0.0"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 ALLOWED_HOSTS = BY_NAME["lamoda"].page_hosts
@@ -226,19 +233,19 @@ _SEARCH_EXTRACT_TEMPLATE = """
         // into the weak candidates, and the largest of them gets promoted to
         // the strikethrough — a 3.5e16-rouble "old price". Same framing
         // doctrine as the Citilink PriceBlock scope.
-        const priceRoot = card.querySelector('[class*="price-wrap"]') || card;
+        const priceRoot = selectRegularPriceRoot(card, '[class*="price-wrap"]') || card;
         // A price block with Lamoda's own current-price markup marks its struck price
         // too: read it only from that element, never from another amount (#304).
-        const oldPriceEl = priceRoot.querySelector('[class*="__price-old"], [class*="d-card__old-price"]');
-        const oldPriceMarked = !!priceRoot.querySelector(
+        const oldPriceEl = selectRegularPriceEl(priceRoot, '[class*="__price-old"], [class*="d-card__old-price"]');
+        const oldPriceMarked = Array.from(priceRoot.querySelectorAll(
             '[class*="__price-new"], [class*="__price-single"], [class*="d-card__current-price"]'
-        );
+        )).some(el => !isNonRegularPriceKind(el, priceRoot));
         const brandEl = card.querySelector('[class*="brand-name"]');
         out.push({
             sku: m[1],
             title: title,
             brand: cleanText(brandEl),
-            old_price_text: cleanText(oldPriceEl),
+            old_price_text: cleanPriceText(oldPriceEl),
             old_price_marked: oldPriceMarked,
             price_texts: priceTextsIn(priceRoot),
             url: href
@@ -291,6 +298,7 @@ def _refusal_page(data: dict[str, Any]) -> bool:
 def _refusal_error() -> ConnectorError:
     """The refusal as a timed wait: a human step cannot lift it (R-LAMODA-REFUSAL-HONEST)."""
     _pacer.record_refusal()
+    host_cooldowns().record("www.lamoda.ru", _REFUSAL_RETRY_S, reason="refusal page", status_code=403)
     return ConnectorError(
         ErrorCode.RATE_LIMITED,
         "Lamoda refused this browser: its page says 'Запрос отклонен' (HTTP 403) and offers no check "
@@ -315,6 +323,8 @@ def _anti_bot_challenge(data: dict[str, Any]) -> bool:
     if _refusal_page(data):
         return False
     if str(data.get("title") or "") == "__BLOCKED__":
+        return True
+    if detect_challenge_page_payload(data) is not None:
         return True
     snippet = data.get("body_snippet")
     return isinstance(snippet, str) and bool(_CHALLENGE_TEXT_RE.search(snippet))
@@ -392,7 +402,8 @@ async def _graphql_via_cdp(query: str, ctx: Context | None) -> tuple[int, str]:
             snippet = await asyncio.wait_for(page.evaluate(_JS_BODY_SNIPPET), timeout=10.0)
             if isinstance(snippet, str) and _REFUSAL_TEXT_RE.search(snippet):
                 raise_tool_error(_refusal_error())
-            if _CHALLENGE_PATH in str(page.url) or (
+            url_match = detect_challenge_url(page.url)
+            if url_match is not None or (
                 isinstance(snippet, str) and len(snippet) < 1000 and _CHALLENGE_TEXT_RE.search(snippet)
             ):
                 raise_tool_error(
@@ -400,6 +411,7 @@ async def _graphql_via_cdp(query: str, ctx: Context | None) -> tuple[int, str]:
                         "Lamoda requires user action in the connected Chrome. Complete the challenge "
                         "on lamoda.ru, then call this tool again after the user confirms it is done.",
                         provider="lamoda",
+                        challenge_type=url_match.challenge_type if url_match else "captcha",
                     )
                 )
             raw = await asyncio.wait_for(
@@ -423,6 +435,9 @@ async def _graphql_card(sku: str, ctx: Context | None) -> dict[str, Any]:
     cached = _cache.get(cache_key)
     if cached is not None:
         return cached
+    active_cd = host_cooldowns().active("www.lamoda.ru")
+    if active_cd is not None:
+        raise_tool_error(RateLimitedError("lamoda", retry_after_s=round(active_cd.remaining_s, 1)))
     await _polite_wait()
     query = _GRAPHQL_QUERY % json.dumps(sku)
     tier = "graphql"
@@ -432,6 +447,10 @@ async def _graphql_card(sku: str, ctx: Context | None) -> dict[str, Any]:
     except httpx.TransportError as exc:
         status_code, text = 0, ""
         https_outcome = f"{type(exc).__name__} over HTTPS: {_redact(str(exc))}"
+    if status_code == 429:
+        _pacer.record_refusal()
+        host_cooldowns().record("www.lamoda.ru", 30.0, reason="http 429", status_code=429)
+        raise_tool_error(RateLimitedError("lamoda", retry_after_s=30.0))
     if status_code != 200:
         tier = "graphql_cdp"
         try:
@@ -440,6 +459,10 @@ async def _graphql_card(sku: str, ctx: Context | None) -> dict[str, Any]:
             raise
         except Exception as exc:
             status_code, text = 0, _redact(f"{type(exc).__name__}: {exc}")
+        if status_code == 429:
+            _pacer.record_refusal()
+            host_cooldowns().record("www.lamoda.ru", 30.0, reason="cdp 429", status_code=429)
+            raise_tool_error(RateLimitedError("lamoda", retry_after_s=30.0))
         if status_code != 200:
             chrome_outcome = f"HTTP {status_code} via Chrome" if status_code else "transport failure via Chrome"
             raise_tool_error(
@@ -455,6 +478,11 @@ async def _graphql_card(sku: str, ctx: Context | None) -> dict[str, Any]:
     try:
         payload = json.loads(text)
     except json.JSONDecodeError:
+        if _REFUSAL_TEXT_RE.search(text):
+            raise_tool_error(_refusal_error())
+        if err := classify_non_json_response(text, provider="lamoda", what="GraphQL card", tier=tier):
+            _pacer.record_refusal()
+            raise_tool_error(err)
         raise_tool_error(ParserDriftError(f"non-JSON GraphQL body; preview: {text[:200]}"))
     # Lamoda does not use the standard GraphQL envelope. Captured live in July
     # 2026 against the real endpoint:
@@ -574,52 +602,59 @@ async def lamoda_search(
     """
     log_event("lamoda_search.start", query=query[:60])
     try:
-        try:
-            payload = await _cdp_render_search(query.strip(), ctx)
-        except NavBlocked as exc:
-            raise_tool_error(
-                TransportDownError(f"Lamoda navigation blocked (HTTP {exc.status}).", status_code=exc.status or None)
-            )
-        if _refusal_page(payload):
-            raise_tool_error(_refusal_error())
-        if _anti_bot_challenge(payload):
-            raise_tool_error(
-                ChallengeRequiredError(
-                    "Lamoda requires user action in the connected Chrome. Complete the challenge on "
-                    "lamoda.ru, then call this tool again after the user confirms it is done.",
-                    provider="lamoda",
-                    handoff_expires_at=payload.get("_handoff_expires_at"),
-                    handoff_id=payload.get("_handoff_id"),
-                )
-            )
-        items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
-        if not items_raw:
-            raise_tool_error(
-                ParserDriftError(
-                    "rendered search page yielded zero SKUs — either the query matched nothing or the tile shape moved; verify manually"
-                )
-            )
-        items = [_search_item_from_tile(it) for it in items_raw if isinstance(it, dict)]
-        item_warnings: list[str] = R.validate_items(
-            [it.model_dump() for it in items], require_title=True, absent_price="no_prices_on_page"
-        )
-        warnings = list(item_warnings)
-        # The selfcheck's family registry now also guards the tool's own
-        # answer: a payload that lost a whole key family is drift the agent
-        # must see, not only a human running doctor. The four render-based
-        # connectors raise on zero items before this point, so the family
-        # check never runs on a vacuously empty payload.
-        drift = R.shape_drift_warning(payload, SEARCH_REQUIRED_FAMILIES, source="lamoda_search")
-        if drift:
-            warnings.append(drift)
-        result = LamodaSearchResponse(query=query, tier_used="cdp", count=len(items), items=items)
-        attached = R.attach_meta(result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="lamoda_search")
-        result.meta = MetaOut(**attached["_meta"])
         key = f"search:{query.strip()}"
-        cache_ok = result.meta.healthy or ("body_snippet" not in payload and not R.health_warnings(item_warnings))
-        if cache_ok and _cache.get(key) is None:
-            _cache.set(key, payload)
-        return result
+        async with _cache.single_flight(key):
+            try:
+                payload = await _cdp_render_search(query.strip(), ctx)
+            except NavBlocked as exc:
+                if err := classify_nav_blocked(exc, provider="lamoda"):
+                    _pacer.record_refusal()
+                    raise_tool_error(err)
+                raise_tool_error(
+                    TransportDownError(
+                        f"Lamoda navigation blocked (HTTP {exc.status}).",
+                        provider="lamoda",
+                        status_code=exc.status or None,
+                    )
+                )
+            if _refusal_page(payload):
+                raise_tool_error(_refusal_error())
+            if _anti_bot_challenge(payload):
+                match = detect_challenge_page_payload(payload)
+                raise_tool_error(
+                    ChallengeRequiredError(
+                        "Lamoda requires user action in the connected Chrome. Complete the challenge on "
+                        "lamoda.ru, then call this tool again after the user confirms it is done.",
+                        provider="lamoda",
+                        challenge_type=match.challenge_type if match else "captcha",
+                        handoff_expires_at=payload.get("_handoff_expires_at"),
+                        handoff_id=payload.get("_handoff_id"),
+                    )
+                )
+            items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
+            if not items_raw:
+                raise_tool_error(
+                    ParserDriftError(
+                        "rendered search page yielded zero SKUs — either the query matched nothing or the tile shape moved; verify manually"
+                    )
+                )
+            items = [_search_item_from_tile(it) for it in items_raw if isinstance(it, dict)]
+            item_warnings: list[str] = R.validate_items(
+                [it.model_dump() for it in items], require_title=True, absent_price="no_prices_on_page"
+            )
+            warnings = list(item_warnings)
+            drift = R.shape_drift_warning(payload, SEARCH_REQUIRED_FAMILIES, source="lamoda_search")
+            if drift:
+                warnings.append(drift)
+            result = LamodaSearchResponse(query=query, tier_used="cdp", count=len(items), items=items)
+            attached = R.attach_meta(
+                result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="lamoda_search"
+            )
+            result.meta = MetaOut(**attached["_meta"])
+            cache_ok = result.meta.healthy or ("body_snippet" not in payload and not R.health_warnings(item_warnings))
+            if cache_ok and _cache.get(key) is None:
+                _cache.set(key, payload)
+            return result
     except ToolError:
         raise
     except Exception as exc:
@@ -654,35 +689,37 @@ async def lamoda_card(
             raise_tool_error(
                 BadRequestError(f"could not extract a SKU from {sku_or_url!r}; pass MP… or a lamoda.ru product URL")
             )
-        product = await _graphql_card(sku, ctx)
-        sizes_field = product.get("sizes")
-        sizes_raw: list[Any] = sizes_field if isinstance(sizes_field, list) else []
-        sizes = [
-            LamodaSizeOut(size=s.get("size"), is_available=s.get("is_available"))
-            for s in sizes_raw
-            if isinstance(s, dict)
-        ]
-        result = LamodaCardResponse(
-            sku=sku,
-            title=product.get("name"),
-            brand=product.get("brand_name"),
-            price_rub=R.coerce_price(product.get("price_amount")),
-            old_price_rub=R.coerce_price(R.first_present(product, "old_price_amount", "old_price")),
-            is_available=product.get("is_available"),
-            sizes=sizes,
-            url=f"{SITE_BASE}/p/{sku.lower()}/",
-            tier_used=product.get("_tier_used", "graphql"),
-        )
-        card = result.model_dump(by_alias=True, exclude={"meta", "sizes"})
-        attached = R.attach_meta(
-            card,
-            R.validate_offer({**card, "in_stock": card.get("is_available")}, require_title=True),
-            source="lamoda_card",
-        )
-        result.meta = MetaOut(**attached["_meta"])
-        if result.meta.healthy and _cache.get(f"graphql:{sku}") is None:
-            _cache.set(f"graphql:{sku}", product)
-        return result
+        sku_key = f"graphql:{sku}"
+        async with _cache.single_flight(sku_key):
+            product = await _graphql_card(sku, ctx)
+            sizes_field = product.get("sizes")
+            sizes_raw: list[Any] = sizes_field if isinstance(sizes_field, list) else []
+            sizes = [
+                LamodaSizeOut(size=s.get("size"), is_available=s.get("is_available"))
+                for s in sizes_raw
+                if isinstance(s, dict)
+            ]
+            result = LamodaCardResponse(
+                sku=sku,
+                title=product.get("name"),
+                brand=product.get("brand_name"),
+                price_rub=R.coerce_price(product.get("price_amount")),
+                old_price_rub=R.coerce_price(R.first_present(product, "old_price_amount", "old_price")),
+                is_available=product.get("is_available"),
+                sizes=sizes,
+                url=f"{SITE_BASE}/p/{sku.lower()}/",
+                tier_used=product.get("_tier_used", "graphql"),
+            )
+            card = result.model_dump(by_alias=True, exclude={"meta", "sizes"})
+            attached = R.attach_meta(
+                card,
+                R.validate_offer({**card, "in_stock": card.get("is_available")}, require_title=True),
+                source="lamoda_card",
+            )
+            result.meta = MetaOut(**attached["_meta"])
+            if result.meta.healthy and _cache.get(sku_key) is None:
+                _cache.set(sku_key, product)
+            return result
     except ToolError:
         raise
     except Exception as exc:

@@ -89,7 +89,7 @@ from mcp_core.sources import wb_route
 from mcp_core.transport import get_text_budgeted, proxy_from_env
 from pydantic import Field
 
-from wb_connector import dom_transport
+from wb_connector import dom_transport, official_api
 from wb_connector.models_output import (
     MetaOut,
     WbCardItem,
@@ -116,21 +116,25 @@ from wb_connector.parse import (
     _decode_mojibake,
     _expect_json_object,
     _extract_price_rub,  # noqa: F401 - re-exported, read as server._extract_price_rub
+    _extract_v9_products,
+    _fallback_failure_text,
     _find_menu_subtree,
     _kopeck_to_rub,  # noqa: F401 - re-exported, read as server._kopeck_to_rub
     _menu_node,
-    _normalise_ws,
+    _normalise_ws,  # noqa: F401 - re-exported
+    _parse_question_row,
     _recover_search_ids,
     _require_object,
     _single_product_color,  # noqa: F401 - re-exported, read as server._single_product_color
-    _wb_review_date_ts,
+    _sort_and_slice_reviews,
+    _wb_review_date_ts,  # noqa: F401 - re-exported
 )
 from wb_connector.settings import get_settings
 from wb_connector.shape_reference import SEARCH_REQUIRED_FAMILIES
 
 _settings = get_settings()
 
-SERVER_VERSION = "2.12.0"
+SERVER_VERSION = "3.0.0"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 mcp = FastMCP(
@@ -544,9 +548,9 @@ async def _fresh_get_text(client: httpx.AsyncClient, url: str) -> tuple[int, str
 # START_BLOCK_VALIDATED_CACHE
 
 
-def _cache_validated(url: str, text: str | None) -> None:
-    """Store a 200 response its tool has parsed and validated, unless it came from the cache."""
-    if _cache.get(url) is None:
+def _cache_validated(url: str, text: str | None, *, healthy: bool = True) -> None:
+    """Store a healthy 200 response its tool has parsed and validated, unless cached."""
+    if healthy and _cache.get(url) is None:
         _cache.set(url, (200, text, None))
 
 
@@ -554,59 +558,34 @@ def _cache_validated(url: str, text: str | None) -> None:
 
 
 async def _safe_get_text(client: httpx.AsyncClient, url: str) -> tuple[int, str | None, str | None]:
-    """GET with body cap, wall-clock budget, and bounded transient-network retry.
+    """GET with body cap, wall-clock budget, single-flight coalescing, and transient-network retry.
 
-    Thin delegation to ``mcp_core.transport.get_text_budgeted``. That function is
-    WB's own logic promoted into the shared runtime, so behaviour is unchanged:
-    ``(status, text, err)`` with the same ``timeout:`` / ``network:`` /
-    ``http_status:`` classification, retries only on transport faults (never on an
-    HTTP status, so rate-limit handling stays the caller's explicit decision), the
-    whole operation bounded by ``WB_WALL_TIMEOUT``, and the polite gate re-entered
-    before each retry.
-
-    The module-level knobs are read at call time, not captured at import, because
-    tests patch them per scenario.
-
-    **Nothing is stored here** (R-CACHE-VALIDATED): a 200 with a body can still be
-    a payload the tool rejects, so each tool stores its response with
-    ``_cache_validated`` only after parsing and output validation, and this
-    function answers from what was stored. A failure is never stored either:
-    caching a transient ConnectTimeout would keep failing the tool for the whole
-    TTL window even though the very next attempt would have succeeded.
+    Delegates to ``get_text_budgeted`` (never retries HTTP statuses); stores nothing here
+    (tools call ``_cache_validated`` after parsing/validation). A 429 from impersonated
+    transport is returned immediately without falling back to a second HTTP request.
     """
     cached = _cache.get(url)
     if cached is not None:
         return cached
+    async with _cache.single_flight(url):
+        cached = _cache.get(url)
+        if cached is not None:
+            return cached
+        if _needs_impersonation(url):
+            result = await _impersonated_get_text(url)
+            if not _is_usable(result) and result[0] != 429:
+                fallback = await _budgeted_get_text(client, url)
+                if _is_usable(fallback) or result[0] == 0:
+                    result = fallback
+        else:
+            result = await _budgeted_get_text(client, url)
 
-    if _needs_impersonation(url):
-        # Preferring impersonation must not mean depending on it. Measured on
-        # 2026-09-21 from a second address: search.wb.ru v9 answered the default
-        # client with 130 KB while the impersonated path timed out at 15 s, and
-        # card.wb.ru refused both transports with the same wall. The split is not
-        # a property of the host; it moves with the address and the hour. So the
-        # gated hosts try impersonation first and fall back once, through the same
-        # polite gate and wall-clock budget as any other read.
-        result = await _impersonated_get_text(url)
-        if not _is_usable(result):
-            fallback = await _budgeted_get_text(client, url)
-            # Prefer the fallback when it worked, or when the impersonated attempt
-            # produced no status at all: a 403 wall tells the reader more than a
-            # bare timeout does.
-            if _is_usable(fallback) or result[0] == 0:
-                result = fallback
-    else:
-        result = await _budgeted_get_text(client, url)
-
-    status, text, err = result
-    if err is None and status == 200 and text is not None and not _is_edge_wall(text):
-        _pacer.record_success()
-    elif err is None and (status in _REFUSAL_STATUSES or _is_edge_wall(text)):
-        # Hand the refusal to the pacer so its longer post-refusal gap and its
-        # rotation hint can fire for this source. Read through the live module
-        # attribute, like every other pacer seam here. A wall served with HTTP 200
-        # counts: it is a refusal that arrived wearing a success status code.
-        _pacer.record_refusal()
-    return result
+        status, text, err = result
+        if err is None and status == 200 and text is not None and not _is_edge_wall(text):
+            _pacer.record_success()
+        elif err is None and (status in _REFUSAL_STATUSES or _is_edge_wall(text)):
+            _pacer.record_refusal()
+        return result
 
 
 async def _polite_wait() -> None:
@@ -809,8 +788,15 @@ async def wb_card(
         log_event("wb_card.validation_failed", reason="non_positive_nm_ids")
         raise_tool_error(BadRequestError("nm_ids must be positive integers"))
 
+    official, official_note = await official_api.try_card(_settings, nm_ids, dest, proxy=_proxy())
+    if official is not None:
+        return official
+
     if _settings.transport == "dom":
-        return await _wb_card_dom(nm_ids, dest, ctx)
+        res = await _wb_card_dom(nm_ids, dest, ctx)
+        if official_note:
+            res.meta.warnings.append(official_note)
+        return res
 
     nm_param = ";".join(str(n) for n in nm_ids)
     params = httpx.QueryParams(
@@ -874,7 +860,6 @@ async def wb_card(
         if shape_error:
             log_event("wb_card.shape_error", error=_redact(shape_error.get("message", "")))
             raise_tool_error(ParserDriftError(shape_error.get("message", ""), provider="wb"))
-        data = _require_object(data, "wb_card response")
         products, products_error = _card_products_checked(data)
         if products_error:
             log_event("wb_card.shape_error", error=products_error)
@@ -885,6 +870,8 @@ async def wb_card(
                 continue  # non-object product entry must not crash (audit wave-2)
             item_dicts.append(_card_item_dict(p))
         warnings = _aggregate_offer_warnings(item_dicts)
+        if official_note:
+            warnings.append(official_note)
         log_event("wb_card.done", nm_count=len(nm_ids), items=len(item_dicts))
         result = WbCardResponse(
             dest=dest,
@@ -892,7 +879,7 @@ async def wb_card(
             items=[WbCardItem(**d) for d in item_dicts],
             meta=MetaOut(source="wb_card", healthy=not R.health_warnings(warnings), warnings=warnings),
         )
-        _cache_validated(url, text)
+        _cache_validated(url, text, healthy=result.meta.healthy)
         return result
     except ToolError:
         raise
@@ -995,7 +982,7 @@ async def wb_root_info(
             host_used=host,
             meta=MetaOut(source="wb_root_info", healthy=True, warnings=[]),
         )
-        _cache_validated(url, text)
+        _cache_validated(url, text, healthy=result.meta.healthy)
         return result
     except ToolError:
         raise
@@ -1071,6 +1058,9 @@ async def wb_reviews(
                 f"sort must be one of {sorted(_WB_REVIEW_SORT_ALIASES)} or {sorted(_WB_REVIEW_SORTS)} — got {sort!r}"
             )
         )
+    official, official_note = await official_api.try_reviews(_settings, imt_id, limit, sort_mode, proxy=_proxy())
+    if official is not None:
+        return official
     await _polite_wait()
 
     try:
@@ -1113,31 +1103,7 @@ async def wb_reviews(
                 )
             pool = [f for f in feedbacks_raw if isinstance(f, dict)]
 
-            # WB returns the pool newest-first. Apply client-side reorder for
-            # best/worst BEFORE slicing to limit, so "worst" actually surfaces the
-            # lowest-rated reviews from the whole returned pool, not just page 1.
-            # productValuation is coerced (audit: a string '5' crashed unary minus).
-            def _val(f: dict) -> int:
-                v = R.coerce_int(f.get("productValuation"))
-                return v if v is not None else 0
-
-            if sort_mode == "worst":
-                pool.sort(key=lambda f: (_val(f) or 99, -_wb_review_date_ts(f.get("createdDate"))))
-            elif sort_mode == "best":
-                pool.sort(key=lambda f: (-_val(f), -_wb_review_date_ts(f.get("createdDate"))))
-            # "recent": leave as returned (already newest-first)
-
-            feedbacks: list[dict[str, Any]] = []
-            for f in pool[:limit]:
-                feedbacks.append(
-                    {
-                        "rating": f.get("productValuation"),
-                        "text": _decode_mojibake(f.get("text", ""))[:1500],
-                        "pros": _decode_mojibake(f.get("pros", ""))[:500],
-                        "cons": _decode_mojibake(f.get("cons", ""))[:500],
-                        "date": f.get("createdDate"),
-                    }
-                )
+            feedbacks = _sort_and_slice_reviews(pool, limit, sort_mode)
             warnings = R.validate_review_block(
                 {
                     "returned": len(feedbacks),
@@ -1146,6 +1112,8 @@ async def wb_reviews(
                     "valuation": data.get("valuation"),
                 }
             )
+            if official_note:
+                warnings.append(official_note)
             log_event("wb_reviews.done", imt_id=imt_id, host=host, returned=len(feedbacks), pool=len(feedbacks_raw))
             result = WbReviewsResponse(
                 imt_id=imt_id,
@@ -1158,7 +1126,7 @@ async def wb_reviews(
                 host_used=host,
                 meta=MetaOut(source="wb_reviews", healthy=not R.health_warnings(warnings), warnings=warnings),
             )
-            _cache_validated(url, text)
+            _cache_validated(url, text, healthy=result.meta.healthy)
             return result
 
         message = (
@@ -1242,6 +1210,12 @@ async def wb_questions(
         log_event("wb_questions.validation_failed", reason="bad_skip", skip=skip)
         raise_tool_error(BadRequestError("skip must be >= 0"))
 
+    official, official_note = await official_api.try_questions(
+        _settings, imt_id, limit, skip, answered_only, proxy=_proxy()
+    )
+    if official is not None:
+        return official
+
     try:
         collected: list[dict[str, Any]] = []
         pending_cache: list[tuple[str, str | None]] = []
@@ -1321,22 +1295,9 @@ async def wb_questions(
             for raw in page:
                 if len(collected) >= limit:
                     break
-                answer = raw.get("answer")
-                answer = answer if isinstance(answer, dict) else {}
-                answer_text = _normalise_ws(_decode_mojibake(answer.get("text")))
-                if answered_only and not answer_text:
-                    continue
-                collected.append(
-                    {
-                        "question_id": str(raw.get("id") or ""),
-                        "text": _normalise_ws(_decode_mojibake(raw.get("text")))[:1500],
-                        "date": raw.get("createdDate"),
-                        "answered": bool(answer_text),
-                        "answer_text": answer_text[:1500],
-                        "answer_date": answer.get("createDate"),
-                        "nm_id": R.coerce_int(raw.get("nmId")),
-                    }
-                )
+                row = _parse_question_row(raw, answered_only)
+                if row is not None:
+                    collected.append(row)
 
             offset += len(page)
             # A short page means the pool is exhausted; so does reaching the
@@ -1348,6 +1309,8 @@ async def wb_questions(
         warnings: list[str] = []
         if answered_only and not collected and total_available:
             warnings.append(f"none of the {total_available} question(s) on this product have a seller answer yet")
+        if official_note:
+            warnings.append(official_note)
 
         log_event(
             "wb_questions.done",
@@ -1367,36 +1330,13 @@ async def wb_questions(
             meta=MetaOut(source="wb_questions", healthy=not R.health_warnings(warnings), warnings=warnings),
         )
         for cache_url, cache_text in pending_cache:
-            _cache_validated(cache_url, cache_text)
+            _cache_validated(cache_url, cache_text, healthy=result.meta.healthy)
         return result
     except ToolError:
         raise
     except Exception as exc:
         log_event("wb_questions.error", error=_redact(str(exc)), exc_type=type(exc).__name__)
         raise_tool_error_from(exc, _redact(str(exc)), provider="wb")
-
-
-def _fallback_failure_text(exc: Exception) -> str:
-    """Name a fallback failure by code and message, never by a raw envelope.
-
-    A ``ConnectorError`` stringifies to its message, while a ToolError raised by
-    ``raise_tool_error`` carries a JSON payload; its ``error`` and ``message``
-    say what happened in a warning-sized form.
-    """
-    if isinstance(exc, ToolError):
-        try:
-            decoded = json.loads(str(exc))
-        except (ValueError, RecursionError):
-            pass
-        else:
-            if isinstance(decoded, dict):
-                code = decoded.get("error")
-                message = decoded.get("message")
-                if isinstance(code, str) and isinstance(message, str):
-                    return f"{code}: {message}"
-                if isinstance(code, str):
-                    return code
-    return str(exc)
 
 
 @mcp.tool(
@@ -1450,20 +1390,18 @@ async def wb_search(
         log_event("wb_search.validation_failed", reason="bad_page", page=page)
         raise_tool_error(BadRequestError("page 1..20"))
 
+    official, official_note = await official_api.try_search(_settings, query, dest, page, proxy=_proxy())
+    if official is not None:
+        return official
+
     if _settings.transport == "dom":
-        return await _wb_search_dom(query, dest, page, ctx)
+        res = await _wb_search_dom(query, dest, page, ctx)
+        if official_note and res.meta is not None:
+            res.meta.warnings.append(official_note)
+        return res
 
     try:
-        # PRIMARY: search.wb.ru v9 returns fully-populated product objects — same
-        # shape as card/v4 — in a single request, so prices and stock come straight
-        # from the search index.
-        #
-        # This replaced a two-step search-goods -> card/v4 pipeline (fixed Jul 2026).
-        # search-goods.wildberries.ru serves a *stale* id list: for "кроссовки
-        # мужские" every id it returned was a delisted SKU with totalQuantity=0 and
-        # price=null, while v9 returned 100 in-stock products with real prices. The
-        # old path produced technically-valid responses in which nothing had a
-        # price — worse than an error, because it looked like an answer.
+        # PRIMARY: search.wb.ru v9 returns fully-populated product objects in one request.
         v9_params = httpx.QueryParams(
             {
                 "appType": "1",
@@ -1524,18 +1462,9 @@ async def wb_search(
                     if v9_shape_error or v9_obj is None:
                         v9_error = ParserDriftError("wb_search v9: unexpected response shape", provider="wb")
                     else:
-                        raw_products = v9_obj.get("products")
-                        if not isinstance(raw_products, list):
-                            nested = v9_obj.get("data")
-                            if isinstance(nested, dict) and isinstance(nested.get("products"), list):
-                                raw_products = nested["products"]
-                        if isinstance(raw_products, list):
-                            products = raw_products
-                            total_found = R.coerce_int(v9_obj.get("total"))
-                            if total_found is None:
-                                metadata = v9_obj.get("metadata")
-                                if isinstance(metadata, dict):
-                                    total_found = R.coerce_int(metadata.get("total"))
+                        raw_products, parsed_total = _extract_v9_products(v9_obj)
+                        if raw_products is not None:
+                            products, total_found = raw_products, parsed_total
                         else:
                             v9_error = ParserDriftError("wb_search v9: no products array in response", provider="wb")
         except ToolError:
@@ -1582,11 +1511,14 @@ async def wb_search(
                     warnings=[
                         "fallback_failed: v9 reported no products and the legacy search-goods fallback "
                         f"failed too ({_redact(_fallback_failure_text(fallback_error))[:160]}), so this empty "
-                        "answer is unconfirmed — the query may still have matches"
+                        "answer is unconfirmed — the query may still have matches",
+                        *([official_note] if official_note else []),
                     ],
                 )
+            elif official_note:
+                empty_meta = MetaOut(source="wb_search", healthy=True, warnings=[official_note])
             empty_result = WbNoResultsResponse(query=query, page=page, total_ids=total_found, meta=empty_meta)
-            if v9_error is None:
+            if v9_error is None and empty_meta is None:
                 _cache_validated(v9_url, text)
             return empty_result
 
@@ -1630,6 +1562,8 @@ async def wb_search(
         priced = sum(1 for d in item_dicts if d["price_rub"] is not None)
         if item_dicts and priced == 0:
             warnings.append("no_prices: every result lacks a price, which usually means the whole page is delisted")
+        if official_note:
+            warnings.append(official_note)
 
         log_event(
             "wb_search.done",
@@ -1649,7 +1583,7 @@ async def wb_search(
             items=[WbCardItem(**d) for d in item_dicts],
             meta=MetaOut(source="wb_search", healthy=not R.health_warnings(warnings), warnings=warnings),
         )
-        if v9_error is None:
+        if v9_error is None and result.meta.healthy:
             _cache_validated(v9_url, text)
         return result
     except ToolError:
@@ -1992,7 +1926,9 @@ async def wb_categories(
         host_used=host_used,
         meta=MetaOut(source="wb_categories", healthy=not R.health_warnings(warnings), warnings=warnings),
     )
-    _cache_validated(f"https://{host_used}/vol0/data/main-menu-ru-ru-v3.json", json.dumps(data))
+    _cache_validated(
+        f"https://{host_used}/vol0/data/main-menu-ru-ru-v3.json", json.dumps(data), healthy=result.meta.healthy
+    )
     return result
 
 
@@ -2198,7 +2134,7 @@ async def wb_category_products(
             items=[WbCardItem(**d) for d in item_dicts],
             meta=MetaOut(source="wb_category_products", healthy=not R.health_warnings(warnings), warnings=warnings),
         )
-        _cache_validated(url, text)
+        _cache_validated(url, text, healthy=result.meta.healthy)
         return result
     except ToolError:
         raise

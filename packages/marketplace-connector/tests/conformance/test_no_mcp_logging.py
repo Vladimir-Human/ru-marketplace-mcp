@@ -93,6 +93,8 @@ async def test_fixture_search_has_no_mcp_logging_warning(adapter: Adapter, monke
         tool, args, rows = "detmir_category", {"alias": "pups"}, "items"
     elif adapter.source == "cian":
         tool, args, rows = "cian_search", {"deal": "sale"}, "items"
+    elif adapter.source == "funpay":
+        tool, args, rows = "funpay_search", {"query": "Steam"}, "items"
     else:
         tool, args, rows = BY_NAME[adapter.source].tool_prefix + "search", {"query": "fixture query"}, "items"
     with warnings.catch_warnings():

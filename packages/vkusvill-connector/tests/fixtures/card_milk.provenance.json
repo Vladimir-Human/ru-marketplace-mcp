@@ -1,0 +1,27 @@
+{
+  "url": "https://vkusvill.ru/goods/moloko-3-49759/",
+  "captured_at": "2026-12-03",
+  "method": "Real HTTPS GET (UTF-8) trimmed to JSON-LD (BreadcrumbList + Product), Product__col--content, and 1 real trailing recommendation ProductCard",
+  "ground_truth": {
+    "product_id": "49759",
+    "slug": "moloko-3-49759",
+    "title": "Молоко 3,2% с крышкой,1 л",
+    "brand": "ВкусВилл",
+    "category": "Молоко, сливки, сгущёнка",
+    "price_rub": 115.0,
+    "price_unit": "шт",
+    "weight_text": "1 л",
+    "volume_ml": 1000.0,
+    "unit_price_rub": 115.0,
+    "unit_price_unit": "л",
+    "in_stock": true,
+    "rating": 4.8,
+    "review_count": 11754,
+    "kcal_100g": 59.6,
+    "proteins_100g": 3.0,
+    "fats_100g": 3.2,
+    "carbs_100g": 4.7
+  },
+  "redaction_note": "Removed JSON-LD 'review' array (contained real buyer names; R-FIXTURE-PERSONAL-DATA), page chrome, analytics scripts, and SVG paths",
+  "sha256": "82c3e20da176c74ddb9a27854cd32dc9864a0113317f5c41275c7ba00e203a64"
+}

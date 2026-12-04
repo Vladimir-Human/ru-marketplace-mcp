@@ -1,0 +1,9 @@
+{
+  "url": "https://api-gw.youla.ru/graphql",
+  "captured_at": "2026-12-04",
+  "sha256": "47fea168dcaa5360b9870a7a518e620a1ea2d8f29966c76eaba897181637fd0e",
+  "method": "real anonymous HTTP POST GraphQL catalogProductsBoard captured live 2026-12-04 (query 'отдам даром', Moscow), trimmed to 2 free ProductItems",
+  "ground_truth": {
+    "note": "Both listings carry origPrice.price=0, realPrice.price=0, realPriceText='Бесплатно'. Parser MUST emit price_rub=None (NEVER 0) so free ads never rank as 0 RUB purchases."
+  }
+}

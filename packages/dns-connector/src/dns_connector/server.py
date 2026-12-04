@@ -49,6 +49,7 @@ from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
+from mcp_core.challenge import classify_nav_blocked, detect_challenge_page_payload
 from mcp_core.dom import JS_HELPERS
 from mcp_core.errors import (
     BadRequestError,
@@ -82,7 +83,7 @@ from dns_connector.shape_reference import SEARCH_REQUIRED_KEYS, SEARCH_SHAPE_REF
 
 _settings = get_settings()
 
-SERVER_VERSION = "2.12.0"
+SERVER_VERSION = "3.0.0"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 ALLOWED_HOSTS = BY_NAME["dns"].page_hosts
@@ -248,12 +249,13 @@ _SEARCH_EXTRACT_TEMPLATE = """
             || nameEl.getAttribute('title')
             || null;
 
-        // Current price: the price node minus the strikethrough child and minus
-        // the instalment sub-line. `.product-buy__sub` is the "от N ₽/ мес." decoy.
-        const priceEl = tile.querySelector('.product-buy__price')
-            || tile.querySelector('[class*="product-buy__price"]');
-        const priceText = cleanTextWithout(priceEl, ['.product-buy__prev', '.product-buy__sub', '.product-buy__hint']);
-        const oldPriceText = cleanText(tile.querySelector('.product-buy__prev'));
+        // Current price: skip adjacent card/split siblings and drop the
+        // strikethrough child plus the "от N ₽/ мес." instalment sub-line.
+        const priceDrop = ['.product-buy__prev', '.product-buy__sub', '.product-buy__hint'];
+        const priceEl = selectRegularPriceEl(tile, '.product-buy__price', priceDrop)
+            || selectRegularPriceEl(tile, '[class*="product-buy__price"]', priceDrop);
+        const priceText = cleanPriceText(priceEl, priceDrop);
+        const oldPriceText = cleanPriceText(selectRegularPriceEl(tile, '.product-buy__prev'));
         const availText = cleanText(tile.querySelector('.available')) || cleanText(tile.querySelector('[class*="available"]'));
 
         out.push({
@@ -302,10 +304,32 @@ _CARD_EXTRACT_TEMPLATE = """
         }
         return null;
     };
-    const priceEl = pickScoped('.product-buy__price')
-        || pickScoped('[class*="product-buy__price"]');
-    const priceText = cleanTextWithout(priceEl, ['.product-buy__prev', '.product-buy__sub', '.product-buy__hint']);
-    const oldPriceText = cleanText(pickScoped('.product-buy__prev'));
+    const pickScopedPrice = (sel, dropSelectors) => {
+        let fallback = null;
+        for (const el of scope.querySelectorAll(sel)) {
+            if (!top) {
+                let inRail = false;
+                for (let n = el; n; n = n.parentElement) {
+                    if (n.matches && n.matches(railSel)) { inRail = true; break; }
+                }
+                if (inRail) continue;
+            }
+            if (isNonRegularPriceKind(el, scope)) continue;
+            const text = cleanPriceText(el, dropSelectors);
+            if (!text) continue;
+            if (isNonRegularPriceText(text)) {
+                if (!fallback) fallback = el;
+                continue;
+            }
+            return el;
+        }
+        return fallback;
+    };
+    const priceDrop = ['.product-buy__prev', '.product-buy__sub', '.product-buy__hint'];
+    const priceEl = pickScopedPrice('.product-buy__price', priceDrop)
+        || pickScopedPrice('[class*="product-buy__price"]', priceDrop);
+    const priceText = cleanPriceText(priceEl, priceDrop);
+    const oldPriceText = cleanPriceText(pickScopedPrice('.product-buy__prev'));
 
     const availEl = pickScoped('.order-avail-wrap .available')
         || pickScoped('.available');
@@ -425,9 +449,21 @@ async def _render_search(url: str, ctx: Context | None) -> dict[str, Any]:
 
 def _is_qrator_wall(data: dict[str, Any]) -> bool:
     """Require positive wall evidence; a missing title can be parser drift."""
-    title_field = "page_title" if "page_title" in data else "title"
-    title = str(data.get(title_field) or "").lower()
-    return "доступ ограничен" in title or "qrator" in title or data.get("qrator_wall") is True
+    return detect_challenge_page_payload(data, default_type="qrator") is not None
+
+
+def _reject_challenge_wall(payload: dict[str, Any], url: str) -> None:
+    """Reject Qrator or any other positive anti-bot challenge before catalog mapping."""
+    if match := detect_challenge_page_payload(payload, default_type="qrator"):
+        _cache.invalidate(url)
+        raise_tool_error(
+            ChallengeRequiredError(
+                f"DNS requires user action ({match.reason}). Open dns-shop.ru in the scraping-profile Chrome, "
+                "pass the check, then retry.",
+                provider="dns",
+                challenge_type=match.challenge_type,
+            )
+        )
 
 
 @mcp.tool(
@@ -449,55 +485,53 @@ async def dns_search(
     log_event("dns_search.start", query=query[:60])
     try:
         url = f"{SEARCH_URL}?q={urllib.parse.quote(query.strip())}"
+
+        def _build_search(payload: dict[str, Any], tier: str) -> DnsSearchResponse:
+            _reject_challenge_wall(payload, url)
+            items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
+            if not items_raw:
+                raise_tool_error(
+                    ParserDriftError(
+                        "rendered search page yielded zero product tiles — either the query matched nothing or the DOM shape moved; verify manually"
+                    )
+                )
+            items = [_search_item_from_tile(it) for it in items_raw if isinstance(it, dict)]
+            warnings: list[str] = R.validate_items(
+                [it.model_dump() for it in items], require_title=True, absent_price="no_prices_on_page"
+            )
+            drift = R.shape_drift_warning(payload, ((key,) for key in SEARCH_REQUIRED_KEYS), source="dns_search")
+            if drift:
+                warnings.append(drift)
+            result = DnsSearchResponse(query=query, tier_used=tier, count=len(items), items=items)
+            attached = R.attach_meta(result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="dns_search")
+            result.meta = MetaOut(**attached["_meta"])
+            return result
+
         cached = _cache.get(url)
         if cached is not None:
-            payload, tier = cached, "cache"
-        else:
+            return _build_search(cached, "cache")
+        async with _cache.single_flight(url):
+            cached = _cache.get(url)
+            if cached is not None:
+                return _build_search(cached, "cache")
             try:
                 payload = await _render_search(url, ctx)
             except NavBlocked as exc:
+                if err := classify_nav_blocked(exc, provider="dns", allow_rate_limit=False):
+                    raise_tool_error(err)
                 raise_tool_error(
                     TransportDownError(
                         f"DNS navigation blocked (HTTP {exc.status}). "
                         "If the Qrator check does not clear on its own within about 10 s, "
-                        "open dns-shop.ru in the scraping-profile Chrome, pass the check, then retry."
+                        "open dns-shop.ru in the scraping-profile Chrome, pass the check, then retry.",
+                        provider="dns",
+                        status_code=exc.status,
                     )
                 )
-            tier = "cdp"
-        if _is_qrator_wall(payload):
-            _cache.invalidate(url)
-            raise_tool_error(
-                ChallengeRequiredError(
-                    "DNS requires user action. Open dns-shop.ru in the scraping-profile Chrome, pass the Qrator check, then retry.",
-                    provider="dns",
-                    challenge_type="qrator",
-                )
-            )
-        items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
-        if not items_raw:
-            raise_tool_error(
-                ParserDriftError(
-                    "rendered search page yielded zero product tiles — either the query matched nothing or the DOM shape moved; verify manually"
-                )
-            )
-        items = [_search_item_from_tile(it) for it in items_raw if isinstance(it, dict)]
-        warnings: list[str] = R.validate_items(
-            [it.model_dump() for it in items], require_title=True, absent_price="no_prices_on_page"
-        )
-        # The selfcheck compares this payload against the captured
-        # required-key registry; the tool's own answer now carries the same
-        # drift signal, so an agent does not need a human running doctor to
-        # learn the shape moved. Zero tiles raise before this point, so the
-        # key check never runs on a vacuously empty payload.
-        drift = R.shape_drift_warning(payload, ((key,) for key in SEARCH_REQUIRED_KEYS), source="dns_search")
-        if drift:
-            warnings.append(drift)
-        result = DnsSearchResponse(query=query, tier_used=tier, count=len(items), items=items)
-        attached = R.attach_meta(result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="dns_search")
-        result.meta = MetaOut(**attached["_meta"])
-        if tier == "cdp" and result.meta.healthy:
-            _cache.set(url, payload)
-        return result
+            result = _build_search(payload, "cdp")
+            if result.meta.healthy:
+                _cache.set(url, payload)
+            return result
     except ToolError:
         raise
     except Exception as exc:
@@ -546,55 +580,62 @@ async def dns_card(
         # this page opens in the operator's own logged-in Chrome, so the target
         # host must come from us, never from the argument.
         url = f"{SITE_BASE}/product/{product_id}/"
+
+        def _build_card(payload: dict[str, Any], tier: str) -> DnsCardResponse:
+            _reject_challenge_wall(payload, url)
+            title = R.flatten_text(payload.get("title"))
+            price = R.price_from_texts(payload.get("price_text"), payload.get("price_rub"))
+            old_price = R.price_from_texts(payload.get("old_price_text"), payload.get("old_price_rub"))
+            if price is not None and old_price is not None and old_price <= price:
+                old_price = None
+            doc_title = str(payload.get("page_title") or "")
+            if price is None and any("страница не найдена" in s.lower() for s in (title or "", doc_title)):
+                raise_tool_error(NotFoundError(f"DNS product {product_id} not found", provider="dns"))
+            if title is None and price is None:
+                raise_tool_error(
+                    ParserDriftError(
+                        "rendered card has neither title nor price — the card shape moved; verify manually"
+                    )
+                )
+            result = DnsCardResponse(
+                product_id=product_id,
+                title=title,
+                price_rub=price,
+                old_price_rub=old_price,
+                is_available=payload.get("is_available"),
+                url=url,
+                tier_used=tier,
+            )
+            card = result.model_dump(by_alias=True, exclude={"meta"})
+            attached = R.attach_meta(
+                card, R.validate_offer({**card, "in_stock": card.get("is_available")}), source="dns_card"
+            )
+            result.meta = MetaOut(**attached["_meta"])
+            return result
+
         cached = _cache.get(url)
         if cached is not None:
-            payload, tier = cached, "cache"
-        else:
+            return _build_card(cached, "cache")
+        async with _cache.single_flight(url):
+            cached = _cache.get(url)
+            if cached is not None:
+                return _build_card(cached, "cache")
             try:
                 payload = await _cdp_render(url, _CARD_EXTRACT_JS, wait_ms=8000, ctx=ctx)
             except NavBlocked as exc:
-                raise_tool_error(TransportDownError(f"DNS navigation blocked (HTTP {exc.status})."))
-            tier = "cdp"
-        if _is_qrator_wall(payload):
-            _cache.invalidate(url)
-            raise_tool_error(
-                ChallengeRequiredError(
-                    "DNS requires user action. Open dns-shop.ru in the scraping-profile Chrome, pass the Qrator check, then retry.",
-                    provider="dns",
-                    challenge_type="qrator",
+                if err := classify_nav_blocked(exc, provider="dns", allow_rate_limit=False):
+                    raise_tool_error(err)
+                raise_tool_error(
+                    TransportDownError(
+                        f"DNS navigation blocked (HTTP {exc.status}).",
+                        provider="dns",
+                        status_code=exc.status,
+                    )
                 )
-            )
-        title = R.flatten_text(payload.get("title"))
-        # price_text is what the current extractor returns; price_rub keeps a
-        # cache entry written by an older build readable.
-        price = R.price_from_texts(payload.get("price_text"), payload.get("price_rub"))
-        old_price = R.price_from_texts(payload.get("old_price_text"), payload.get("old_price_rub"))
-        if price is not None and old_price is not None and old_price <= price:
-            old_price = None
-        doc_title = str(payload.get("page_title") or "")
-        if price is None and any("страница не найдена" in s.lower() for s in (title or "", doc_title)):
-            raise_tool_error(NotFoundError(f"DNS product {product_id} not found", provider="dns"))
-        if title is None and price is None:
-            raise_tool_error(
-                ParserDriftError("rendered card has neither title nor price — the card shape moved; verify manually")
-            )
-        result = DnsCardResponse(
-            product_id=product_id,
-            title=title,
-            price_rub=price,
-            old_price_rub=old_price,
-            is_available=payload.get("is_available"),
-            url=url,
-            tier_used=tier,
-        )
-        card = result.model_dump(by_alias=True, exclude={"meta"})
-        attached = R.attach_meta(
-            card, R.validate_offer({**card, "in_stock": card.get("is_available")}), source="dns_card"
-        )
-        result.meta = MetaOut(**attached["_meta"])
-        if tier == "cdp" and result.meta.healthy:
-            _cache.set(url, payload)
-        return result
+            result = _build_card(payload, "cdp")
+            if result.meta.healthy:
+                _cache.set(url, payload)
+            return result
     except ToolError:
         raise
     except Exception as exc:

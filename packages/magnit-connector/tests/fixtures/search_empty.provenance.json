@@ -1,0 +1,11 @@
+{
+  "url": "https://magnit.ru/webgate/v2/goods/search",
+  "captured_at": "2026-12-04",
+  "method": "Real anonymous HTTPS POST JSON (term='zzzxqnonexistent998877', storeCode='992301', storeType='1', catalogType='1'), verbatim zero-match response",
+  "ground_truth": {
+    "total_count": 0,
+    "items_in_fixture": 0
+  },
+  "redaction_note": "Verbatim upstream zero-result JSON; no personal data present.",
+  "sha256": "485cfc96edfbc66e223b91d25eb64fd9fc9457a3b8c0e7dca4ce43c8829d0fbf"
+}

@@ -1,0 +1,19 @@
+{
+  "url": "https://www.auchan.ru/v1/catalog/product-detail?code=moloko-m-ultrapasterizovannoe-3-2-950-g&merchantId=1",
+  "captured_at": "2026-12-03",
+  "method": "Real anonymous HTTPS GET JSON trimmed on stock.shops (127 -> 2) preserving all product fields",
+  "ground_truth": {
+    "code": "moloko-m-ultrapasterizovannoe-3-2-950-g",
+    "product_id": "5170",
+    "title": "Молоко ультрапастеризованное питьевое «М» нормализованное стерилизованное 3,2% БЗМЖ, 950 г",
+    "brand": "М",
+    "price_rub": 119.99,
+    "card_price_rub": null,
+    "in_stock": true,
+    "rating": 4.9,
+    "review_count": 238,
+    "ean": "4600949010359"
+  },
+  "redaction_note": "Trimmed stock.shops from 127 stores to 2 and dropped shop addresses/contacts; product metadata preserved verbatim",
+  "sha256": "fdcc4c0fcdea85464c22b92421f43cd170ccd3199fafd357102d5e3ea12efab9"
+}

@@ -1,0 +1,15 @@
+{
+  "content": {
+    "items": [],
+    "paginator": {
+      "step": 12,
+      "current": 1,
+      "nextPageExists": false
+    },
+    "currentSorting": {
+      "orderBy": "relevance",
+      "orderDirection": "desc"
+    },
+    "searchType": "strict"
+  }
+}

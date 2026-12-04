@@ -1,0 +1,10 @@
+{
+  "url": "https://apteka.ru/search/?q=zzzznonexistent987654xyz",
+  "captured_at": "2026-12-04",
+  "sha256": "42c229b96996352006918acc41916d09c8c2527933be7036f6c2fd2e0f77d42e",
+  "method": "real read-only Chrome CDP render captured live 2026-12-04 for nonsense query returning 0 matches",
+  "ground_truth": {
+    "note": "Empty search banner 'Увы, ничего не найдено' -> items=[], promo cards inside .SearchNotFound ignored."
+  },
+  "redaction_note": "2026-12-04: stripped page chrome, scripts, and inline SVGs"
+}

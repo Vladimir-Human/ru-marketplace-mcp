@@ -1,12 +1,16 @@
 # ru-marketplace-mcp for DeepSeek Harness
 
-Read-only MCP servers for 12 Russian and Chinese marketplaces and classifieds:
-prices, stock, ratings, reviews, Cian real estate, and cross-marketplace price
-comparison. This bundle ships 14 Agent Skills plus three mutually exclusive MCP
-server rows that are **off by default**. (Using Claude, Cursor, VS Code,
-Windsurf, Antigravity, Gemini CLI, or Codex instead? Run `uvx ru-marketplace-mcp setup`
-or `marketplace-mcp install <client>` — see [docs/QUICKSTART.md](../docs/QUICKSTART.md)
-and [llms-install.md](../llms-install.md).)
+Read-only AI-agent price-comparison & shopping intelligence MCP servers across
+**51 Russian and Chinese stores**: general marketplaces, PC hardware &
+electronics, 12 grocery & express chains, 6 DIY chains, 4 pharmacies, 5 digital
+goods/gaming stores, books, beauty, fashion, kids, classifieds, and Cian real
+estate — 122 unified tools and 6 built-in MCP prompts. This bundle ships **53
+Agent Skills** plus three mutually exclusive MCP server rows that are **off by
+default**. (Using Claude, Cursor, VS Code, Windsurf, Antigravity, Gemini CLI,
+or Codex instead? Run `uvx ru-marketplace-mcp setup` or
+`marketplace-mcp install <client>` — see
+[docs/QUICKSTART.md](../docs/QUICKSTART.md) and
+[llms-install.md](../llms-install.md).)
 
 ## Why off by default
 
@@ -19,10 +23,10 @@ from each server's `tools/list` by `scripts/gen_tools_doc.py` (the estimate
 <!-- tools-cost-dsh:start -->
 | Mode | Cost while mounted | Model-facing tools |
 |---|---|---|
-| Skills only (default) | 14 skill catalog entries; no MCP schemas | 0 |
-| `compare-mcp` (recommended) | ~1.7k tokens per request | 4 |
-| `decision-mcp` (shortlist inspection) | ~2.0k tokens per request | 5 |
-| `marketplace-mcp` (full) | ~13.1k tokens per request | 39 |
+| Skills only (default) | 53 skill catalog entries; no MCP schemas | 0 |
+| `compare-mcp` (recommended) | ~3.9k tokens per request | 9 |
+| `decision-mcp` (shortlist inspection) | ~4.2k tokens per request | 10 |
+| `marketplace-mcp` (full) | ~44.7k tokens per request | 122 |
 <!-- tools-cost-dsh:end -->
 
 The per-source `*_selfcheck` probes are CLI-only (`marketplace-mcp doctor`);
@@ -49,7 +53,7 @@ only model-facing tools are published over MCP. You can also print the raw
    dsh plugin --profile web add github:Vladimir-Human/ru-marketplace-mcp#path:/dsh
    ```
 
-   The 14 skills appear immediately. No MCP server starts yet.
+   The 53 skills appear immediately. No MCP server starts yet.
 
 2. Clone the server and install its locked environment once:
 
@@ -73,8 +77,10 @@ only model-facing tools are published over MCP. You can also print the raw
    ```
 
    With only `RU_MARKETPLACE_MCP_DIR` set, the recommended compare mode
-   activates: `compare_prices`, `compare_sources`, `compare_verify_offer`, and
-   `compare_browser_snapshot` (under the client's `rumarket` namespace).
+   activates: 9 tools (`compare_prices`, `compare_basket`, `compare_from_url`,
+   `compare_price_history`, `compare_review_signals`, `compare_watchlist`,
+   `compare_sources`, `compare_verify_offer`, and `compare_browser_snapshot`)
+   plus 6 prompts under the client's `rumarket` namespace.
 
 ## Middle profile and native vision
 
@@ -101,10 +107,10 @@ $env:RU_MARKETPLACE_MCP_FULL = "1"   # PowerShell
 export RU_MARKETPLACE_MCP_FULL=1     # POSIX shell
 ```
 
-The enabled row then changes from `compare-mcp` (4 tools) to `marketplace-mcp`
-(39 tools). All three rows share `serverName: rumarket`, and their `disabled`
-conditions are mutually exclusive, so exactly one server instance runs at a
-time.
+The enabled row then changes from `compare-mcp` (9 tools) to `marketplace-mcp`
+(122 tools; narrow via `MARKETPLACE_SOURCES` and `@category` presets). All
+three rows share `serverName: rumarket`, and their `disabled` conditions are
+mutually exclusive, so exactly one server instance runs at a time.
 
 ## Uninstall
 
@@ -135,13 +141,13 @@ published GHCR image instead of a local clone:
       - run
       - --rm
       - -i
-      - ghcr.io/vladimir-human/ru-marketplace-mcp:2.12.0
+      - ghcr.io/vladimir-human/ru-marketplace-mcp:3.0.0
       - compare-mcp
     failOnStartupError: false
 ```
 
-Omit `compare-mcp` to run the default 39-tool unified server (`marketplace-mcp`),
-or pass `decision-mcp` (5 tools). Its tool set matches that release tag;
+Omit `compare-mcp` to run the default 122-tool unified server (`marketplace-mcp`),
+or pass `decision-mcp` (10 tools). Its tool set matches that release tag;
 unreleased tools in this source checkout are not present in older images.
 
 ## Health check & browser unblock

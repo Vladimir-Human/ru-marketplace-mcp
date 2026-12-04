@@ -1,0 +1,22 @@
+{
+  "url": "https://5ka.ru/product/syr-natura-slivochnyy-polutvyordyy-45-bzmzh--4282139/",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine from #__NEXT_DATA__ productStore.product (default public store 35XY); demonstrates per-100g pricing (price_unit_label='100 г', property_clarification='Цена за 100 г') despite uom='кг' and attribute Вес=1.0 кг",
+  "ground_truth": {
+    "product_id": "4282139",
+    "title": "Сыр Natura Сливочный полутвёрдый 45% БЗМЖ",
+    "brand": "Natura",
+    "price_rub": 89.9,
+    "old_price_rub": 144.9,
+    "card_price_rub": null,
+    "unit": "100 г",
+    "is_weighted": true,
+    "weight_g": null,
+    "volume_ml": null,
+    "is_available": true,
+    "traps": {
+      "uom_kg_vs_price_per_100g": "89.90 is per 100 g, NOT per 1 kg"
+    }
+  },
+  "sha256": "69844ad2b757c388cfccf94b9336254ada4fee65d3355b93750420dfa996e9eb"
+}

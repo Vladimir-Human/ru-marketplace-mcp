@@ -1,8 +1,8 @@
 {
   "name": "ru-marketplace-mcp",
-  "displayName": "RU Marketplace MCP (12 площадок РФ и Китая)",
-  "version": "2.12.0",
-  "description": "Двенадцать площадок РФ и Китая (Wildberries, Ozon, Яндекс Маркет, Авито, Циан, AliExpress, Taobao, Детский мир, Мегамаркет, Lamoda, DNS, Ситилинк) как MCP-серверы и 14 Agent Skills. Сравнение цен без ключей API. | 12 Russian and Chinese marketplaces and classifieds as read-only MCP servers and 14 Agent Skills.",
+  "displayName": "RU Marketplace MCP (51 площадка РФ и Китая)",
+  "version": "3.0.0",
+  "description": "51 площадка РФ и Китая (маркетплейсы, ПК-железо, 12 продуктовых, 6 DIY, 4 аптеки, 5 цифровых, книги, косметика, объявления и Циан) — 122 MCP-инструмента, 6 промптов и 53 Agent Skills. | Honest read-only price-comparison & shopping MCP engine across 51 RU/CN stores (122 tools, 6 prompts, 53 Agent Skills).",
   "author": {
     "name": "Vladimir-Human",
     "url": "https://github.com/Vladimir-Human"
@@ -15,15 +15,20 @@
     "mcp",
     "mcp-server",
     "agent-skills",
+    "price-comparison",
+    "shopping-assistant",
     "wildberries",
     "ozon",
     "yandex-market",
     "avito",
+    "dns",
     "cian",
     "aliexpress",
     "taobao",
+    "grocery",
+    "diy",
+    "pharmacy",
     "ecommerce",
-    "price-comparison",
     "russia"
   ],
   "skills": "./skills/",

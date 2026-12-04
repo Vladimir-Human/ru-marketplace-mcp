@@ -19,7 +19,31 @@ import json
 from pathlib import Path
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
-BANNED = ("asyncio", "httpx", "fastmcp", "subprocess", "socket", "mcp_core.transport", "mcp_core.http")
+BANNED = (
+    "asyncio",
+    "httpx",
+    "fastmcp",
+    "subprocess",
+    "socket",
+    "playwright",
+    "curl_cffi",
+    "websockets",
+    "urllib.request",
+    "http.client",
+    "requests",
+    "aiohttp",
+    "os",
+    "pathlib",
+    "importlib",
+    "mcp_core.transport",
+    "mcp_core.http",
+    "mcp_core.official_api",
+)
+_PURE_BANNED_BUILTINS = frozenset({"open", "eval", "exec", "compile", "__import__"})
+_PURE_BANNED_TIME_CALLS = frozenset(
+    {"time", "time_ns", "monotonic", "monotonic_ns", "perf_counter", "perf_counter_ns", "sleep"}
+)
+_PURE_BANNED_DATE_CALLS = frozenset({"now", "utcnow", "today"})
 
 # START_BLOCK_CHECKER
 
@@ -92,6 +116,115 @@ def imports(node, package, registry, env, scope=""):
         yield from imports(child, package, registry, env, scope)
 
 
+def _source_mount_pair(call: ast.Call) -> tuple[str, str] | None:
+    values: dict[str, str] = {}
+    for kw in call.keywords:
+        if kw.arg in {"mount", "module"}:
+            try:
+                value = ast.literal_eval(kw.value)
+            except (TypeError, ValueError):
+                return None
+            if isinstance(value, str):
+                values[kw.arg] = value
+    mount, module = values.get("mount"), values.get("module")
+    return (mount, module) if mount and module else None
+
+
+def _purity_violations(tree: ast.AST, path: str) -> list[tuple[str, str, str]]:
+    """Detect non-import impurity constructs in a module listed under baseline['pure']."""
+    found: list[tuple[str, str, str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Await):
+            found.append((f"{path}:{node.lineno}", "purity", "await in pure module"))
+        elif isinstance(node, ast.Attribute) and node.attr == "environ":
+            found.append((f"{path}:{node.lineno}", "purity", f"forbidden env access {ast.unparse(node)}"))
+        elif isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Name) and func.id in _PURE_BANNED_BUILTINS:
+                found.append((f"{path}:{node.lineno}", "purity", f"forbidden call {func.id}()"))
+            elif isinstance(func, ast.Attribute):
+                attr = func.attr
+                base = ast.unparse(func.value)
+                if attr in _PURE_BANNED_BUILTINS and base in {"builtins", "io"}:
+                    found.append((f"{path}:{node.lineno}", "purity", f"forbidden call {base}.{attr}()"))
+                elif (attr in _PURE_BANNED_TIME_CALLS and base == "time") or (
+                    attr in _PURE_BANNED_DATE_CALLS
+                    and (base in {"datetime", "date"} or base.endswith(".datetime") or base.endswith(".date"))
+                ):
+                    found.append((f"{path}:{node.lineno}", "purity", f"forbidden wall-clock call {base}.{attr}()"))
+                elif attr == "import_module":
+                    found.append((f"{path}:{node.lineno}", "purity", f"forbidden dynamic import {base}.{attr}()"))
+    return found
+
+
+def _collect_registry_mounts(root: Path) -> str | None:
+    """Resolve (mount, module) pairs in unified SOURCES order across sources.py and sibling sources_*.py."""
+    registry_path = root / "packages/mcp-core/src/mcp_core/sources.py"
+    if not registry_path.exists():
+        return None
+    tree = ast.parse(registry_path.read_text(encoding="utf-8"))
+    imported_consts: dict[str, tuple[Path, str]] = {}
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and node.module:
+            mod = node.module.split(".")[-1]
+            if mod.startswith("sources_"):
+                sibling = registry_path.with_name(f"{mod}.py")
+                if sibling.is_file():
+                    for alias in node.names:
+                        imported_consts[alias.asname or alias.name] = (sibling, alias.name)
+
+    sibling_cache: dict[Path, dict[str, list[tuple[str, str]]]] = {}
+
+    def _sibling_pairs(path: Path, name: str) -> list[tuple[str, str]]:
+        if path not in sibling_cache:
+            sib_tree = ast.parse(path.read_text(encoding="utf-8"))
+            mapping: dict[str, list[tuple[str, str]]] = {}
+            for item in sib_tree.body:
+                target_id: str | None = None
+                value: ast.expr | None = None
+                if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+                    target_id, value = item.target.id, item.value
+                elif isinstance(item, ast.Assign) and len(item.targets) == 1 and isinstance(item.targets[0], ast.Name):
+                    target_id, value = item.targets[0].id, item.value
+                if target_id and isinstance(value, (ast.Tuple, ast.List)):
+                    mapping[target_id] = [
+                        pair
+                        for elt in value.elts
+                        if isinstance(elt, ast.Call)
+                        and ast.unparse(elt.func) == "SourceSpec"
+                        and (pair := _source_mount_pair(elt)) is not None
+                    ]
+            sibling_cache[path] = mapping
+        return sibling_cache[path].get(name, [])
+
+    sources_value: ast.expr | None = None
+    for item in tree.body:
+        if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name) and item.target.id == "SOURCES":
+            sources_value = item.value
+            break
+        if isinstance(item, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "SOURCES" for t in item.targets):
+            sources_value = item.value
+            break
+
+    pairs: list[tuple[str, str]] = []
+    if isinstance(sources_value, (ast.Tuple, ast.List)):
+        for elt in sources_value.elts:
+            if isinstance(elt, ast.Starred) and isinstance(elt.value, ast.Name) and elt.value.id in imported_consts:
+                sib_path, sib_name = imported_consts[elt.value.id]
+                pairs.extend(_sibling_pairs(sib_path, sib_name))
+            elif (
+                isinstance(elt, ast.Call)
+                and ast.unparse(elt.func) == "SourceSpec"
+                and (pair := _source_mount_pair(elt)) is not None
+            ):
+                pairs.append(pair)
+    else:
+        rows = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func) == "SourceSpec"]
+        pairs = [pair for n in rows if (pair := _source_mount_pair(n)) is not None]
+    registry = tuple(pairs)
+    return ast.dump(ast.parse(repr(registry), mode="eval").body) if registry else None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
@@ -100,15 +233,7 @@ def main():
     root = (args := parser.parse_args()).root.resolve()
     baseline = json.loads((root / "scripts/arch_baseline.json").read_text(encoding="utf-8"))
     files, functions, failures = {}, {}, []
-    registry_path = root / "packages/mcp-core/src/mcp_core/sources.py"
-    registry_nodes = ast.walk(ast.parse(registry_path.read_text(encoding="utf-8"))) if registry_path.exists() else []
-    rows = [n for n in registry_nodes if isinstance(n, ast.Call) and ast.unparse(n.func) == "SourceSpec"]
-    registry = tuple(
-        (kw["mount"], kw["module"])
-        for n in rows
-        if (kw := {k.arg: ast.literal_eval(k.value) for k in n.keywords}).get("mount")
-    )
-    registry = ast.dump(ast.parse(repr(registry), mode="eval").body) if registry else None
+    registry = _collect_registry_mounts(root)
     for source in sorted(root.glob("packages/*/src/**/*.py")):
         path = source.relative_to(root).as_posix()
         tree = ast.parse(text := source.read_text(encoding="utf-8"), filename=path)
@@ -126,9 +251,8 @@ def main():
                     failures.append((f"{path}:{node.lineno}", "boundary", f"load {name or ast.unparse(node)}"))
                 if path in baseline["pure"] and any(name == b or name.startswith(b + ".") for b in BANNED):
                     failures.append((f"{path}:{node.lineno}", "purity", f"forbidden import {name}"))
-        for node in ast.walk(tree):
-            if path in baseline["pure"] and isinstance(node, ast.Await):
-                failures.append((f"{path}:{node.lineno}", "purity", "await in pure module"))
+        if path in baseline["pure"]:
+            failures.extend(_purity_violations(tree, path))
     for kind, measured, limit, slack in (("files", files, 1200, 100), ("functions", functions, 150, 20)):
         for key, (size, line) in measured.items():
             path = key.split("::")[0] + (f":{line}" if line else "")

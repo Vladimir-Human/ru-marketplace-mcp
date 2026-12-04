@@ -1,0 +1,10 @@
+{
+  "url": "https://price.ru/v4/models/131846/offers?region_id=1&page=1&per_page=20",
+  "captured_at": "2026-12-04",
+  "sha256": "39e46471aaae659c595c4b840297b269c77b16e825ba413ccb88bf1ee108fa43",
+  "method": "real anonymous HTTP POST /v4/models/131846/offers captured live 2026-12-04 (Moscow region_id=1), trimmed from 6 to 3 offers (cheapest OnlyBt 33157, Регард 42090, Ti-store 57510); tracking tokens redacted",
+  "ground_truth": {
+    "note": "offer_count=6, price_min=33157.0, price_max=57510.0, shop_name_price_min='OnlyBt'. Concrete offers: OnlyBt 33157.0 ₽ (в наличии, новый), Регард 42090.0 ₽ (в наличии, новый, merchant_rating=4.9, proved_merchant=True), Ti-store 57510.0 ₽ (в наличии, новый)."
+  },
+  "redaction_note": "2026-12-04: click_url/view_url tracking tokens shortened to placeholder"
+}

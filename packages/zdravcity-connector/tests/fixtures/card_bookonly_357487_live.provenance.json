@@ -1,0 +1,10 @@
+{
+  "url": "https://zdravcity.ru/p_ibuprofen-tabletki-pokrytye-plenochnoj-obolochkoj-400mg-20sht-0272867.html",
+  "captured_at": "2026-12-04",
+  "sha256": "ec184d5760559a4d8fd23ec4a35e5a4642a07801cc3ce4a2a33c6759c6d18eb3",
+  "method": "real anonymous HTTP GET captured live 2026-12-04, Next.js __NEXT_DATA__ productV2 trimmed",
+  "ground_truth": {
+    "note": "sku=357487, 'Ибупрофен таблетки, покрытые пленочной оболочкой 400мг 20шт', booking_only=True, price_rub=None, booking_price_rub=179.0 (deliveries=['booking']), mnns=['Ибупрофен'], rating=None."
+  },
+  "redaction_note": "2026-12-04: removed clinical instructions/indications, manufacturer contact phone/email (feedback), pharmacy map list, and scrubbed reviewer username to 'Покупатель'"
+}

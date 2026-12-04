@@ -1,0 +1,9 @@
+{
+  "url": "https://price.ru/v4/site/page_lookup?slug=kofevarki-i-kofemashiny/delonghi-ecam-22.110&region_id=1",
+  "captured_at": "2026-12-04",
+  "sha256": "a10f3e9c69542cb0f4abc50fbc4c6613e8087a6e86be8789c0b83b802d78944f",
+  "method": "real anonymous HTTP GET /v4/site/page_lookup captured live 2026-12-04; SEO blocks/text trimmed",
+  "ground_truth": {
+    "note": "page.type='model', page.is_active=True, page.context.model_id=131846, region.id=1"
+  }
+}

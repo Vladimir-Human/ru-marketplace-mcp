@@ -101,6 +101,45 @@ LISTING_FIXTURES = {
     "citilink": ("search_grid.html",),
     "aliexpress": ("search_grid.html",),
     "cian": ("search_sale_live.json", "search_rent_live.json", "search_daily_live.json"),
+    "regard": ("search_ryzen_live.json", "search_i5_cost_live.json", "search_discount_live.json"),
+    "compday": ("search_9700x.html",),
+    "bit28": ("search_9700x.html", "search_rtx3060_oos.html"),
+    "mvideo": ("prices.json",),
+    "eldorado": ("search_data.json",),
+    "priceru": ("search_dyson_live.json",),
+    "youla": ("search_laptop_live.json",),
+    "kns": ("search_i5_14600k.html",),
+    "nix": ("search_i5_14600k.json", "search_b850.json"),
+    "onlinetrade": ("search_grid.html",),
+    "vkusvill": ("search_milk.html",),
+    "globus": ("search_milk_live.html",),
+    "magnit": ("search_milk.json",),
+    "lenta": ("search_milk.json",),
+    "auchan": ("search_milk_live.json",),
+    "metro": ("search_milk_live.json",),
+    "pyaterochka": ("search_milk.json",),
+    "perekrestok": ("search_coffee.json",),
+    "av": ("search_milk.json",),
+    "dixy": ("search_milk.json",),
+    "lavka": ("search_milk.json",),
+    "yandex_eda": ("search_milk.json",),
+    "uteka": ("search_ibuprofen400_live.html",),
+    "zdravcity": ("search_ibuprofen400_live.html",),
+    "eapteka": ("search_ibuprofen400_live.html",),
+    "apteka": ("search_grid_live.html",),
+    "chitaigorod": ("search_master_live.json",),
+    "petrovich": ("search_makita_live.json",),
+    "vseinstrumenti": ("search_grid.html",),
+    "goldapple": ("search_vivienne.json",),
+    "domlenta": ("search_drill_live.json",),
+    "baucenter": ("search_drill_live.html",),
+    "maxidom": ("search_drill_live.html",),
+    "lemanapro": ("search_drill_live.html",),
+    "plati": ("search_cyberpunk_live.json",),
+    "ggsel": ("search_cyberpunk_live.json",),
+    "wmcentre": ("search_cyberpunk_live.html",),
+    "funpay": ("lots_steam_keys.html",),
+    "playerok": ("search_minecraft_live.json",),
 }
 
 
@@ -115,6 +154,8 @@ def listing_samples() -> tuple[Sample, ...]:
                 args = {"deal": "sale" if "sale" in name else "rent"}
                 if "daily" in name:
                     args["deal"] = "daily"
+            elif source.name == "funpay":
+                args = {"query": "Steam"}
             assert source.listing_tool is not None
             samples.append(Sample(source.name, source.listing_tool, name, args))
     return tuple(samples)
@@ -157,6 +198,129 @@ CARD_SAMPLES = (
         "card",
     ),
     Sample("aliexpress", "aliexpress_card", "card.html", {"item_id_or_url": "1005010003103368"}, "card"),
+    Sample("regard", "regard_card", "card_ryzen_live.json", {"product_id_or_url": "702624"}, "card"),
+    Sample(
+        "compday",
+        "compday_card",
+        "card_482304.html",
+        {"product_id_or_url": "https://www.compday.ru/komplektuyuszie/protsessory/482304.htm"},
+        "card",
+    ),
+    Sample(
+        "bit28",
+        "bit28_card",
+        "card_9700x.html",
+        {"product_id_or_url": "https://28bit.ru/protsessor-amd-ryzen-7-9700x-oem-100-000001404/"},
+        "card",
+    ),
+    Sample("mvideo", "mvideo_card", "card.json", {"product_url": "400839571"}, "card"),
+    Sample("eldorado", "eldorado_card", "card_data.json", {"product_url": "400451018"}, "card"),
+    Sample("priceru", "priceru_card", "model_card_live.json", {"item_id_or_url": "131846"}, "card"),
+    Sample("youla", "youla_card", "card_dyson_live.json", {"item_id_or_url": "69ee08d398da3b020102cd9d"}, "card"),
+    Sample(
+        "kns",
+        "kns_card",
+        "card_i5_14600kf.html",
+        {"slug_or_url": "processor-intel-core-i5-14600kf-oem"},
+        "card",
+    ),
+    Sample(
+        "nix",
+        "nix_card",
+        "card_i5_14600k.html",
+        {"good_id_or_url": "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K_756942.html"},
+        "card",
+    ),
+    Sample("onlinetrade", "onlinetrade_card", "card.html", {"product_id_or_url": "3954067"}, "card"),
+    Sample("vkusvill", "vkusvill_card", "card_milk.html", {"slug_or_url": "moloko-3-49759"}, "card"),
+    Sample(
+        "globus",
+        "globus_card",
+        "card_viola_live.html",
+        {"product_id_or_url": "https://www.globus.ru/products/moloko-viola-uht-32-973ml-713696_ST"},
+        "card",
+    ),
+    Sample("magnit", "magnit_card", "card_coffee_regular.json", {"product_id_or_url": "8000008410"}, "card"),
+    Sample("lenta", "lenta_card", "card_milk.json", {"product_id_or_url": "359472"}, "card"),
+    Sample(
+        "auchan",
+        "auchan_card",
+        "card_milk_live.json",
+        {"slug_or_url": "moloko-m-ultrapasterizovannoe-3-2-950-g"},
+        "card",
+    ),
+    Sample(
+        "metro",
+        "metro_card",
+        "card_milk_tiers_live.json",
+        {"item_id_or_url": "3-2-prof-line-ekoniva-bzmzh-1l"},
+        "card",
+    ),
+    Sample("pyaterochka", "pyaterochka_card", "card_milk.json", {"product_id_or_url": "4333821"}, "card"),
+    Sample("perekrestok", "perekrestok_card", "card_milk.json", {"product_id_or_url": "2059346"}, "card"),
+    Sample("av", "av_card", "card_banana_232715.json", {"product_id_or_url": "232715"}, "card"),
+    Sample(
+        "dixy",
+        "dixy_card",
+        "card_milk.html",
+        {"product_slug_or_url": "moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819"},
+        "card",
+    ),
+    Sample(
+        "lavka",
+        "lavka_card",
+        "card_milk.json",
+        {"product_id_or_url": "c6d535a8d64041f6879dc3c82b4642a8000100010001"},
+        "card",
+    ),
+    Sample(
+        "yandex_eda",
+        "yandex_eda_card",
+        "card_milk.json",
+        {"product_id_or_url": "perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba"},
+        "card",
+    ),
+    Sample("uteka", "uteka_card", "card_ibuprofen_381556_live.html", {"product_id_or_url": "381556"}, "card"),
+    Sample(
+        "zdravcity",
+        "zdravcity_card",
+        "card_nekst_348881_live.html",
+        {"alias_or_url": "nekst-uno-jekspress-forte-kapsuly-400mg-20sht-0225578"},
+        "card",
+    ),
+    Sample("eapteka", "eapteka_card", "card_ibuprofen_519998_live.html", {"goods_id_or_url": "519998"}, "card"),
+    Sample(
+        "apteka",
+        "apteka_card",
+        "card_ibuprofen_kanon_live.html",
+        {"product_id_or_url": "6311fa7f67328a6d3bd4bf4b"},
+        "card",
+    ),
+    Sample("chitaigorod", "chitaigorod_card", "card_master_live.json", {"product_id_or_url": "2926100"}, "card"),
+    Sample("petrovich", "petrovich_card", "card_makita_live.json", {"product_id_or_url": "612668"}, "card"),
+    Sample("vseinstrumenti", "vseinstrumenti_card", "card.html", {"product_id_or_url": "1712"}, "card"),
+    Sample("goldapple", "goldapple_card", "card_sale.json", {"item_id_or_url": "3216800006"}, "card"),
+    Sample("domlenta", "domlenta_card", "card_drill_live.json", {"product_id_or_url": "5859"}, "card"),
+    Sample("baucenter", "baucenter_card", "card_drill_live.html", {"article_or_url": "706000602"}, "card"),
+    Sample(
+        "maxidom",
+        "maxidom_card",
+        "card_drill_live.html",
+        {"product_id_or_url": "https://www.maxidom.ru/catalog/dreli-shurupoverty-setevye/1001604252/"},
+        "card",
+    ),
+    Sample("lemanapro", "lemanapro_card", "card_drill_live.html", {"product_id_or_url": "89348554"}, "card"),
+    Sample("plati", "plati_card", "card_cyberpunk_rub_live.json", {"product_id_or_url": "4758641"}, "card"),
+    Sample("ggsel", "ggsel_card", "card_cyberpunk_live.json", {"product_id_or_url": "3992406"}, "card"),
+    Sample("wmcentre", "wmcentre_card", "card_cyberpunk_ps4_live.html", {"product_id_or_url": "3564688"}, "card"),
+    Sample("funpay", "funpay_card", "card_steam_key_auto.html", {"offer_id_or_url": "82796224"}, "card"),
+    Sample(
+        "playerok",
+        "playerok_card",
+        "card_minecraft_live.json",
+        {"item_id_or_url": "2093788ce896-minecraft-java-bedrock-licenziya-polnyy-dostup-pochta"},
+        "card",
+    ),
     *(Sample("cian", "cian_card", f"card_{deal}_live.json", {}, "card") for deal in ("sale", "rent", "daily")),
     *(
         Sample("avito", "avito_card", f"{stem}_{item_id}.html", {"item_id_or_url": str(item_id), "photos": 0}, "card")
@@ -282,16 +446,140 @@ BUDGETS: dict[str, Budget] = {
     "cian_card": Budget(
         2362, "card_rent_live.json", "Sale/rent/daily captures only; no all-description/history-length bound."
     ),
+    "regard_search": Budget(
+        1474,
+        "search_discount_live.json",
+        "Short captured search listings (1-2 items); limit=48 replays captured rows without padding.",
+    ),
+    "regard_card": Budget(
+        4390,
+        "card_ryzen_live.json",
+        "Captured product card JSON with grouped specs; no all-card spec-length bound.",
+    ),
+    "compday_search": Budget(
+        1974,
+        "search_9700x.html",
+        "Trimmed 3-item search capture; limit=50 replays captured rows without padding.",
+    ),
+    "compday_card": Budget(
+        956,
+        "card_482304.html",
+        "Captured product card HTML with specs; no all-card spec-length bound.",
+    ),
+    "bit28_search": Budget(
+        2089,
+        "search_9700x.html",
+        "Trimmed 3-item search capture; limit=32 replays captured rows without padding.",
+    ),
+    "bit28_card": Budget(
+        5264,
+        "card_9700x.html",
+        "Captured product card HTML with specs and 3 author-free reviews; no all-card length bound.",
+    ),
+    "mvideo_search": Budget(
+        1917,
+        "prices.json",
+        "Captured BFF search/details/prices slice; limit=48 replays captured rows without padding.",
+    ),
+    "mvideo_card": Budget(
+        3332,
+        "card.json",
+        "Captured BFF product detail and prices JSON; no all-card property-length bound.",
+    ),
+    "eldorado_search": Budget(
+        3655,
+        "search_data.json",
+        "Captured /search.data single-fetch chunk; limit=60 replays captured rows without padding.",
+    ),
+    "eldorado_card": Budget(
+        3212,
+        "card_data.json",
+        "Captured /products/<id>.data card with specs and author-free reviews; no all-card bound.",
+    ),
+    "priceru_search": Budget(
+        2037,
+        "search_dyson_live.json",
+        "Captured /v4/search JSON; limit=50 replays captured rows without padding.",
+    ),
+    "priceru_card": Budget(
+        2815,
+        "model_card_live.json",
+        "Captured /v4/models card with concrete offers; no all-card offer/review length bound.",
+    ),
+    "youla_search": Budget(
+        1924,
+        "search_laptop_live.json",
+        "Captured GraphQL search page; limit=30 replays captured rows without padding.",
+    ),
+    "youla_card": Budget(
+        1211,
+        "card_dyson_live.json",
+        "Captured v1 product card JSON; no all-card description/param bound.",
+    ),
+    "kns_search": Budget(
+        1828,
+        "search_i5_14600k.html",
+        "Trimmed 3-item search HTML capture; limit=32 replays captured rows without padding.",
+    ),
+    "kns_card": Budget(
+        2110,
+        "card_i5_14600kf.html",
+        "Captured KNS product card HTML; no all-card description length bound.",
+    ),
+    "nix_search": Budget(
+        1472,
+        "search_b850.json",
+        "Captured FastSearch JSON page; limit=50 replays captured rows without padding.",
+    ),
+    "nix_card": Budget(
+        1393,
+        "card_i5_14600k.html",
+        "Captured NIX cp1251 product card HTML with specs; no all-card spec-length bound.",
+    ),
+    "onlinetrade_search": Budget(
+        1165,
+        "search_grid.html",
+        "Short captured search grid HTML; no full-page fixture.",
+    ),
+    "onlinetrade_card": Budget(
+        494,
+        "card.html",
+        "Captured OnlineTrade card HTML; no all-card length bound.",
+    ),
     "compare_prices": Budget(
-        27818,
-        "wildberries/search_v9_live.json + ozon/search_composer_live.json + yandex_market/search_washer.html + avito/js_items_live.json + taobao/search_grid_iphone15_live.html + megamarket/search_live.json + lamoda/search_grid_live.html + dns/search_grid.html + citilink/search_grid.html + aliexpress/search_grid.html",
+        39613,
+        "wildberries/search_v9_live.json + ozon/search_composer_live.json + yandex_market/search_washer.html + avito/js_items_live.json + taobao/search_grid_iphone15_live.html + megamarket/search_live.json + lamoda/search_grid_live.html + dns/search_grid.html + citilink/search_grid.html + aliexpress/search_grid.html + regard/search_discount_live.json + compday/search_9700x.html + bit28/search_9700x.html + mvideo/prices.json + eldorado/search_data.json + priceru/search_dyson_live.json + youla/search_laptop_live.json + kns/search_i5_14600k.html + nix/search_b850.json + onlinetrade/search_grid.html + vkusvill/search_milk.html + globus/search_milk_live.html + magnit/search_milk.json + lenta/search_milk.json + auchan/search_milk_live.json + metro/search_milk_live.json + pyaterochka/search_milk.json + perekrestok/search_coffee.json + av/search_milk.json + dixy/search_milk.json + lavka/search_milk.json + yandex_eda/search_milk.json + uteka/search_ibuprofen400_live.html + zdravcity/search_ibuprofen400_live.html + eapteka/search_ibuprofen400_live.html + apteka/search_grid_live.html + chitaigorod/search_master_live.json + petrovich/search_makita_live.json + vseinstrumenti/search_grid.html + goldapple/search_vivienne.json + domlenta/search_drill_live.json + baucenter/search_drill_live.html + maxidom/search_drill_live.html + lemanapro/search_drill_live.html + plati/search_cyberpunk_live.json + ggsel/search_cyberpunk_live.json + wmcentre/search_cyberpunk_live.html + funpay/lots_steam_keys.html + playerok/search_minecraft_live.json",
         "per_source_limit=20, but short native fixtures cannot supply 20 offers each; only the largest-native-fixture combination is measured "
-        "(30 offers, about 680 characters each, about 7,200 outside offers): 20 offers from each of 10 sources would be about "
-        "143,000 characters, so the answer leaves whole offers out at 40,000 (compare-connector tests/test_answer_size.py).",
+        "(49 searchable sources, capped at 40,000 by _fit_answer; compare-connector tests/test_answer_size.py).",
+    ),
+    "compare_basket": Budget(
+        None,
+        "",
+        "Multi-item fan-out across 2..15 queries over compare_prices; bounded to 40,000 characters by fit_basket_response (compare-connector tests/test_basket.py).",
+    ),
+    "compare_from_url": Budget(
+        None,
+        "",
+        "Delegates to one native card read plus compare_prices (bounded to 40,000 characters by _fit_answer; compare-connector tests/test_url_compare.py).",
+    ),
+    "compare_price_history": Budget(
+        None,
+        "",
+        "Local opt-in SQLite history query bounded by retention and limit (mcp-core tests/test_price_history.py).",
+    ),
+    "compare_review_signals": Budget(
+        None,
+        "",
+        "Pure summary statistics over at most 1,000 review records with capped cluster samples (compare-connector tests/test_review_signals.py).",
+    ),
+    "compare_watchlist": Budget(
+        None,
+        "",
+        "Local opt-in SQLite price-drop watchlist and alert evaluator (mcp-core tests/test_watchlist.py).",
     ),
     "compare_verify_offer": Budget(
-        2341,
-        "item_page_dom_7931870037.html",
+        5410,
+        "card_9700x.html",
         "Only sources with captured native cards are measured; Ozon/Lamoda/Megamarket cards lack fixtures.",
     ),
     "wb_root_info": Budget(None, "", "No committed basket info fixture."),
@@ -311,6 +599,296 @@ BUDGETS: dict[str, Budget] = {
     ),
     "compare_sources": Budget(None, "", "Local inventory, not a fixture-backed listing/card response."),
     "compare_browser_snapshot": Budget(None, "", "Browser/image tool, excluded: no browser or screenshot permitted."),
+    "vkusvill_search": Budget(
+        2225,
+        "search_milk.html",
+        "Trimmed captured listing (3 rows); page=20 replays a first-page capture.",
+    ),
+    "vkusvill_card": Budget(
+        1383,
+        "card_milk.html",
+        "Captured single VkusVill product card fixture.",
+    ),
+    "globus_search": Budget(
+        2751,
+        "search_milk_live.html",
+        "Trimmed captured __NEXT_DATA__ listing; page=20 replays a first-page capture.",
+    ),
+    "globus_card": Budget(
+        1691,
+        "card_viola_live.html",
+        "Captured single Globus product card fixture.",
+    ),
+    "magnit_search": Budget(
+        3925,
+        "search_milk.json",
+        "Trimmed captured webgate v2 listing (4 rows); offset=1000 replays a first-page capture.",
+    ),
+    "magnit_card": Budget(
+        1557,
+        "card_coffee_regular.json",
+        "Captured single Magnit product card fixture.",
+    ),
+    "lenta_search": Budget(
+        2627,
+        "search_milk.json",
+        "Trimmed captured api-gateway v1 listing (3 rows); offset=1000 replays a first-page capture.",
+    ),
+    "lenta_card": Budget(
+        2334,
+        "card_milk.json",
+        "Captured single Lenta product card fixture.",
+    ),
+    "auchan_search": Budget(
+        6037,
+        "search_milk_live.json",
+        "Trimmed captured /v1/search listing (6 rows); limit=60 replays a trimmed capture.",
+    ),
+    "auchan_card": Budget(
+        3047,
+        "card_milk_live.json",
+        "Captured single Auchan product card fixture.",
+    ),
+    "metro_search": Budget(
+        4561,
+        "search_milk_live.json",
+        "Trimmed captured Supergraph listing (4 rows); page=20 replays a first-page capture.",
+    ),
+    "metro_card": Budget(
+        3969,
+        "card_milk_tiers_live.json",
+        "Captured single Metro product card fixture with wholesale tiers.",
+    ),
+    "pyaterochka_search": Budget(
+        2183,
+        "search_milk.json",
+        "Trimmed captured #__NEXT_DATA__ v2 listing; limit=50 replays a trimmed capture.",
+    ),
+    "pyaterochka_card": Budget(
+        792,
+        "card_milk.json",
+        "Captured single Pyaterochka product card fixture.",
+    ),
+    "perekrestok_search": Budget(
+        1979,
+        "search_coffee.json",
+        "Trimmed captured customer feed listing (3 rows); page=20 replays a first-page capture.",
+    ),
+    "perekrestok_card": Budget(
+        1679,
+        "card_milk.json",
+        "Captured single Perekrestok product card fixture.",
+    ),
+    "av_search": Budget(
+        1822,
+        "search_milk.json",
+        "Trimmed captured #__NUXT_DATA__ listing; page=50 replays a first-page capture.",
+    ),
+    "av_card": Budget(
+        1321,
+        "card_banana_232715.json",
+        "Captured single Azbuka Vkusa OCC card fixture.",
+    ),
+    "dixy_search": Budget(
+        2477,
+        "search_milk.json",
+        "Trimmed captured listing-json.php response; page=50 replays a first-page capture.",
+    ),
+    "dixy_card": Budget(
+        1329,
+        "card_milk.html",
+        "Captured single Dixy initElementData product card fixture.",
+    ),
+    "lavka_search": Budget(
+        2548,
+        "search_milk.json",
+        "Trimmed captured Lavka search listing; limit=50 replays a trimmed capture.",
+    ),
+    "lavka_card": Budget(
+        1277,
+        "card_milk.json",
+        "Captured single Lavka product card fixture.",
+    ),
+    "yandex_eda_search": Budget(
+        5916,
+        "search_milk.json",
+        "Trimmed captured multi-store retail listing; limit=50 replays a trimmed capture.",
+    ),
+    "yandex_eda_card": Budget(
+        1422,
+        "card_milk.json",
+        "Captured single Yandex Eda retail product card fixture.",
+    ),
+    "uteka_search": Budget(
+        3373,
+        "search_ibuprofen400_live.html",
+        "Trimmed captured Uteka search HTML; page=50 replays a first-page capture.",
+    ),
+    "uteka_card": Budget(
+        1796,
+        "card_ibuprofen_381556_live.html",
+        "Captured single Uteka product card HTML with pharmacy-chain quotes.",
+    ),
+    "zdravcity_search": Budget(
+        2904,
+        "search_ibuprofen400_live.html",
+        "Trimmed captured Zdravcity search HTML; page=50 replays a first-page capture.",
+    ),
+    "zdravcity_card": Budget(
+        999,
+        "card_nekst_348881_live.html",
+        "Captured single Zdravcity product card HTML fixture.",
+    ),
+    "eapteka_search": Budget(
+        2802,
+        "search_ibuprofen400_live.html",
+        "Trimmed captured EApteka search HTML; page=50 replays a first-page capture.",
+    ),
+    "eapteka_card": Budget(
+        713,
+        "card_ibuprofen_519998_live.html",
+        "Captured single EApteka product card HTML fixture.",
+    ),
+    "apteka_search": Budget(
+        2517,
+        "search_grid_live.html",
+        "Trimmed captured Apteka.ru search grid HTML fixture.",
+    ),
+    "apteka_card": Budget(
+        873,
+        "card_ibuprofen_kanon_live.html",
+        "Captured single Apteka.ru product card HTML fixture.",
+    ),
+    "chitaigorod_search": Budget(
+        4805,
+        "search_master_live.json",
+        "Trimmed captured Chitai-gorod JSON:API search response; page=30 replays a first-page capture.",
+    ),
+    "chitaigorod_card": Budget(
+        3877,
+        "card_master_live.json",
+        "Captured single Chitai-gorod product card JSON fixture.",
+    ),
+    "petrovich_search": Budget(
+        2982,
+        "search_makita_live.json",
+        "Trimmed captured Petrovich catalog JSON response; page=30 replays a first-page capture.",
+    ),
+    "petrovich_card": Budget(
+        2465,
+        "card_makita_live.json",
+        "Captured single Petrovich product card JSON fixture.",
+    ),
+    "vseinstrumenti_search": Budget(
+        1781,
+        "search_grid.html",
+        "Short captured VseInstrumenti search grid HTML fixture.",
+    ),
+    "vseinstrumenti_card": Budget(
+        2036,
+        "card.html",
+        "Captured single VseInstrumenti product card HTML fixture.",
+    ),
+    "goldapple_search": Budget(
+        2945,
+        "search_vivienne.json",
+        "Captured Gold Apple search autocomplete JSON fixture.",
+    ),
+    "goldapple_card": Budget(
+        2391,
+        "card_sale.json",
+        "Captured single Gold Apple product card JSON fixture.",
+    ),
+    "domlenta_search": Budget(
+        2293,
+        "search_drill_live.json",
+        "Trimmed captured DOM Лента offers JSON response; page=30 replays a first-page capture.",
+    ),
+    "domlenta_card": Budget(
+        890,
+        "card_drill_live.json",
+        "Captured single DOM Лента product card JSON fixture.",
+    ),
+    "baucenter_search": Budget(
+        2348,
+        "search_drill_live.html",
+        "Trimmed captured Baucenter search HTML fixture; page=30 replays a first-page capture.",
+    ),
+    "baucenter_card": Budget(
+        2855,
+        "card_drill_live.html",
+        "Captured Baucenter merged card + article-search price HTML fixtures.",
+    ),
+    "maxidom_search": Budget(
+        2468,
+        "search_drill_live.html",
+        "Trimmed captured Maxidom search HTML fixture; page=30 replays a first-page capture.",
+    ),
+    "maxidom_card": Budget(
+        1355,
+        "card_drill_live.html",
+        "Captured single Maxidom product card HTML fixture.",
+    ),
+    "lemanapro_search": Budget(
+        2379,
+        "search_drill_live.html",
+        "Trimmed captured Lemana PRO search HTML fixture; page=20 replays a first-page capture.",
+    ),
+    "lemanapro_card": Budget(
+        4399,
+        "card_drill_live.html",
+        "Captured single Lemana PRO product card HTML fixture.",
+    ),
+    "plati_search": Budget(
+        2871,
+        "search_cyberpunk_live.json",
+        "Trimmed captured Plati.market Digiseller search JSON fixture; page=30 replays a first-page capture.",
+    ),
+    "plati_card": Budget(
+        4200,
+        "card_cyberpunk_rub_live.json",
+        "Captured single Plati.market product card JSON fixture.",
+    ),
+    "ggsel_search": Budget(
+        3173,
+        "search_cyberpunk_live.json",
+        "Trimmed captured GGSel search JSON fixture; limit=60 replays a trimmed capture.",
+    ),
+    "ggsel_card": Budget(
+        4067,
+        "card_cyberpunk_live.json",
+        "Captured single GGSel product card JSON fixture.",
+    ),
+    "wmcentre_search": Budget(
+        4923,
+        "search_cyberpunk_live.html",
+        "Trimmed captured WMCentre search HTML fixture; page=20 replays a first-page capture.",
+    ),
+    "wmcentre_card": Budget(
+        2736,
+        "card_cyberpunk_ps4_live.html",
+        "Captured single WMCentre product card HTML fixture.",
+    ),
+    "funpay_search": Budget(
+        6618,
+        "lots_steam_keys.html",
+        "Trimmed captured FunPay section listing HTML fixture; limit=50 replays a trimmed capture.",
+    ),
+    "funpay_card": Budget(
+        2899,
+        "card_steam_key_auto.html",
+        "Captured single FunPay offer card HTML fixture.",
+    ),
+    "playerok_search": Budget(
+        4226,
+        "search_minecraft_live.json",
+        "Trimmed captured Playerok GraphQL search JSON fixture; limit=36 replays a trimmed capture.",
+    ),
+    "playerok_card": Budget(
+        2081,
+        "card_minecraft_live.json",
+        "Captured single Playerok product card JSON fixture.",
+    ),
 }
 
 # END_BLOCK_MEASUREMENTS
@@ -321,6 +899,10 @@ DOM_SEARCH_URLS = {
     "dns": "https://www.dns-shop.ru/search/?q=fixture",
     "citilink": "https://www.citilink.ru/catalog/noutbuki/",
     "aliexpress": "https://aliexpress.ru/wholesale?SearchText=fixture",
+    "onlinetrade": "https://www.onlinetrade.ru/sitesearch.html?query=Intel+Core+i5-14600K",
+    "apteka": "https://apteka.ru/search/?q=ibuprofen",
+    "vseinstrumenti": "https://www.vseinstrumenti.ru/search/?what=shurupovert",
+    "lemanapro": "https://lemanapro.ru/search/?q=shurupovert",
 }
 
 
@@ -349,6 +931,8 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
     monkeypatch.setattr(module, "_cache", TTLCache(ttl_s=300, max_entries=64))
     if hasattr(module, "_min_gap"):
         monkeypatch.setattr(module, "_min_gap", 0.0)
+    if hasattr(module, "_limiter"):
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
     if sample.source == "wildberries":
         monkeypatch.setattr(module._settings, "transport", "api")
         # A page-1 fingerprint left by an earlier test would make the replayed
@@ -365,10 +949,27 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
     if sample.kind == "wb-api":
         args["nm_ids"] = [row["id"] for row in payload.get("products", payload.get("data", {}).get("products", []))]
         assert args["nm_ids"], "the captured batch must contain real ids, never duplicated padding"
-    if sample.source in {"taobao", "dns", "citilink", "aliexpress"}:
+    if sample.source in {
+        "taobao",
+        "dns",
+        "citilink",
+        "aliexpress",
+        "onlinetrade",
+        "apteka",
+        "vseinstrumenti",
+        "lemanapro",
+    }:
         url = args.get("product_url") or (
             f"https://item.taobao.com/item.htm?id={args['item_id_or_url']}"
             if sample.source == "taobao"
+            else f"https://www.onlinetrade.ru/catalogue/p-{args['product_id_or_url']}.html"
+            if sample.source == "onlinetrade"
+            else f"https://apteka.ru/product/ibuprofen-kanon-{args['product_id_or_url']}/"
+            if sample.source == "apteka"
+            else f"https://www.vseinstrumenti.ru/product/perforator-bosch-{args['product_id_or_url']}/"
+            if sample.source == "vseinstrumenti"
+            else f"https://lemanapro.ru/product/drel-{args['product_id_or_url']}/"
+            if sample.source == "lemanapro"
             else f"https://aliexpress.ru/item/{args['item_id_or_url']}.html"
         )
         payload = _extract(module, sample, url, "_CARD_EXTRACT_JS")
@@ -378,6 +979,66 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
             return 200, json.dumps(payload), None
         if sample.source == "avito":
             return 200, text, "cdp"
+        if sample.source in {
+            "regard",
+            "eldorado",
+            "youla",
+            "kns",
+            "vkusvill",
+            "globus",
+            "magnit",
+            "auchan",
+            "metro",
+            "zdravcity",
+            "eapteka",
+            "petrovich",
+        }:
+            return 200, text
+        if sample.source == "uteka":
+            return 200, text, "https://uteka.ru/product/ibuprofen-381556/"
+        if sample.source == "goldapple":
+            return 200, text, False
+        if sample.source in {"domlenta", "plati", "ggsel"}:
+            return 200, text, None
+        if sample.source == "wmcentre":
+            return 200, text, None, None
+        if sample.source in {"maxidom", "funpay"}:
+            return text
+        if sample.source == "lenta":
+            return 200, text, ""
+        if sample.source == "perekrestok":
+            return 200, text, "https://www.perekrestok.ru/api/customer/1.4.1.0/catalog/product/plu2059346"
+        if sample.source == "pyaterochka":
+            return {
+                "page_url": "https://5ka.ru/product/moloko--4333821/",
+                "page_title": "Пятёрочка",
+                "next_page": "/product/[pluWithSlug]",
+                "is_not_found": False,
+                "servicepipe_wall": False,
+                "parse_error": False,
+                "search_result": None,
+                "product": payload,
+            }
+        if sample.source == "av":
+            return {
+                "status": 200,
+                "retry_after": None,
+                "content_type": "application/json",
+                "final_url": "https://av.ru/occ/api/products/232715",
+                "text": text,
+                "body_cap_exceeded": False,
+            }
+        if sample.source == "dixy":
+            return {
+                "status": 200,
+                "retry_after": None,
+                "content_type": "text/html; charset=utf-8",
+                "final_url": "https://dixy.ru/product/moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819/",
+                "text": text,
+                "body_cap_exceeded": False,
+            }
+        if sample.source == "nix":
+            return 200, text.encode("cp1251", errors="replace"), "windows-1251", ""
         return payload
 
     seam = {
@@ -390,8 +1051,68 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
         "citilink": "_cdp_render",
         "aliexpress": "_cdp_card",
         "cian": "_fetch_card",
+        "regard": "get_text_with_retries",
+        "compday": "_fetch_html",
+        "bit28": "_fetch_html",
+        "mvideo": "_request_json",
+        "eldorado": "_fetch_text",
+        "priceru": "_request_raw",
+        "youla": "_request_raw",
+        "kns": "get_text_with_retries",
+        "nix": "_get_bytes_with_retries",
+        "onlinetrade": "_cdp_render",
+        "vkusvill": "get_text_with_retries",
+        "globus": "_fetch_raw",
+        "magnit": "_send_request",
+        "lenta": "_cdp_api_call",
+        "auchan": "_request_raw",
+        "metro": "_request_raw",
+        "pyaterochka": "_cdp_render",
+        "perekrestok": "_cdp_fetch",
+        "av": "_cdp_fetch",
+        "dixy": "_cdp_fetch",
+        "lavka": "_post_json",
+        "yandex_eda": "_cdp_fetch_card",
+        "uteka": "_request_raw",
+        "zdravcity": "_request_raw",
+        "eapteka": "_request_raw",
+        "apteka": "_cdp_render",
+        "chitaigorod": "_get_api_json",
+        "petrovich": "_cdp_fetch_json",
+        "vseinstrumenti": "_cdp_render",
+        "goldapple": "_cdp_fetch_json",
+        "domlenta": "_post_json_with_retries",
+        "baucenter": "_fetch_html",
+        "maxidom": "_fetch_html",
+        "lemanapro": "_cdp_render",
+        "plati": "_get_text_with_retries",
+        "ggsel": "_request_text_with_retries",
+        "wmcentre": "_get_html_once",
+        "funpay": "_fetch_html",
+        "playerok": "_request_json",
     }[sample.source]
-    if sample.source == "cian":
+    if sample.source == "baucenter":
+        article_html = fixture_path("baucenter", "search_by_article_live.html").read_text(encoding="utf-8")
+
+        async def baucenter_card_reply(url: str, label: str) -> str:
+            return article_html if "query=" in url else text
+
+        monkeypatch.setattr(module, seam, baucenter_card_reply)
+    elif sample.source == "mvideo":
+        prices_payload = json.loads(fixture_path("mvideo", "prices.json").read_text(encoding="utf-8"))
+
+        async def mvideo_card_reply(method: str, url: str, label: str, **kw: Any) -> Any:
+            return prices_payload if "/bff/products/prices" in url else payload
+
+        monkeypatch.setattr(module, seam, mvideo_card_reply)
+    elif sample.source == "priceru":
+        offers_text = fixture_path("priceru", "model_offers_live.json").read_text(encoding="utf-8")
+
+        async def priceru_card_reply(method: str, url: str, **kw: Any) -> tuple[int, str]:
+            return (200, offers_text) if "/offers" in url else (200, text)
+
+        monkeypatch.setattr(module, seam, priceru_card_reply)
+    elif sample.source == "cian":
         # As in test_cache_validated: the capture is offerData, while the browser
         # seam wraps it with kind=ok. No offer field is fabricated or changed.
         provenance = json.loads(
