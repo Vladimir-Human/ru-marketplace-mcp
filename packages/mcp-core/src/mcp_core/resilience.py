@@ -500,7 +500,7 @@ def coerce_rating(value: Any) -> float | None:
         m = re.search(r"\d+(?:[.,]\d+)?", s)
         if not m or len(m.group(0)) > _MAX_INT_DIGITS:
             return None
-        if s[: m.start()].rstrip(" \t\u00a0\u2009\u202f").endswith(("+", "\uff0b", "-", "\u2212", "\u2013", "\u2014")):
+        if s[: m.start()].rstrip().endswith(("+", "\uff0b", "-", "\u2212", "\u2013", "\u2014")):
             return None
         try:
             v = float(m.group(0).replace(",", "."))

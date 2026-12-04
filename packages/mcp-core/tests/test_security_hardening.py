@@ -156,6 +156,8 @@ def test_validate_review_block_handles_malformed_reviews() -> None:
         "Дoлями 1 250 ₽",
         "Бoнусы 500",
         "1 990 ₽/\u202eсем",
+        "1 990 ₽/м\ufe0fес",
+        "1 990 ₽/м\U000e0100ес",
     ],
 )
 def test_coerce_price_rejects_homoglyph_zwsp_and_bidi_decoys(text: str) -> None:
@@ -180,7 +182,7 @@ def test_conditional_price_catches_cash_only_and_homoglyphs(text: str) -> None:
 # ------------------------------------------- coerce_rating sign / currency ----
 
 
-@pytest.mark.parametrize("text", ["-4.9", "-1", "−4.5", "цена 4 ₽", "4,500", "\u202e9.4"])
+@pytest.mark.parametrize("text", ["-4.9", "-1", "−4.5", "-\n4.9", "-\r\n4.9", "цена 4 ₽", "4,500", "\u202e9.4"])
 def test_coerce_rating_rejects_signed_currency_and_comma_counts(text: str) -> None:
     assert coerce_rating(text) is None
 

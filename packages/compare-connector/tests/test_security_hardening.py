@@ -25,8 +25,10 @@ def test_identity_model_mismatch_no_exponential_redos() -> None:
     assert identity.model_mismatch("a" * 1200 + "я", "x") is None
     assert identity.model_mismatch("1" * 1200 + "я", "x") is None
     assert identity.model_mismatch("a1-" * 400 + "a1я", "x") is None
+    assert identity.model_mismatch("iPhone 16", "1" * 6000) == "missing iphone"
+    assert identity.model_mismatch("iPhone 16", "1" * 6000 + "я") == "missing iphone"
     elapsed_long = time.perf_counter() - t1
-    assert elapsed_long < 0.05, f"non-linear ReDoS on 1200 chars: {elapsed_long:.3f}s"
+    assert elapsed_long < 0.05, f"non-linear ReDoS on long inputs: {elapsed_long:.3f}s"
 
 
 # ------------------------------------------ homoglyph / ZWSP / bidi bypass ----
@@ -35,10 +37,12 @@ def test_identity_model_mismatch_no_exponential_redos() -> None:
 @pytest.mark.parametrize(
     ("query", "title"),
     [
-        # Model suffixes with Cyrillic lookalikes, ZWSP, or RLO
+        # Model suffixes with Cyrillic lookalikes, ZWSP, variation selectors, or RLO
         ("iPhone 16", "Apple iPhone 16 Pr\u043e"),
         ("iPhone 16", "Apple iPhone 16 M\u0430x"),
+        ("iPhone 16", "Apple iPhone 16 \u041c\u0430x"),
         ("iPhone 16", "Apple iPhone 16 Pr\u200bo"),
+        ("iPhone 16", "Apple iPhone 16 Pr\ufe0fo"),
         ("RTX 4070", "Gigabyte RTX 4070 \u0422i"),
         ("iPhone 16", "iPhone 16 \u202eorP"),
         # Copy / accessory / condition bypasses
@@ -46,11 +50,14 @@ def test_identity_model_mismatch_no_exponential_redos() -> None:
         ("iPhone 16", "К\u200bопия Apple iPhone 16"),
         ("iPhone 16", "Чeхол iPhone 16"),
         ("iPhone 16", "Чех\u200bол iPhone 16"),
+        ("iPhone 16", "Ч\ufe0fехол iPhone 16"),
         ("iPhone 16", "Вoсстановленный iPhone 16"),
         ("iPhone 16", "Б\u200b/у iPhone 16"),
+        ("iPhone 16", "Б\ufe0f/у iPhone 16"),
         # Variant conflicts with homoglyphs
         ("iPhone 16 256GB", "Apple iPhone 16 128G\u0412"),
         ("Ryzen 5 7500F BOX", "AMD Ryzen 5 7500F \u041eEM"),
+        ("Ryzen 5 7500F OEM", "AMD Ryzen 5 7500F B\u041e\u0425"),
         ("iPhone 16 black", "Apple iPhone 16 whit\u0435"),
     ],
 )

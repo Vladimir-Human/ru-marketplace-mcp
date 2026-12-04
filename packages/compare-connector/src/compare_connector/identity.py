@@ -68,7 +68,7 @@ def _text(value: Any) -> str:
     # particular, 400638133393.1 must never become a valid GTIN after cleanup.
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         return ""
-    return unicodedata.normalize("NFC", normalize_text(str(value).strip()))
+    return unicodedata.normalize("NFC", normalize_text(str(value).strip(), prefer="latin"))
 
 
 def normalize_mpn(value: Any) -> str:
@@ -457,11 +457,11 @@ _RUNS = re.compile(rf"[a-z]+|{_DECIMAL_RUN}|[0-9]+")
 _ALIASES = (
     (re.compile(rf"(?<![{_WORD_EDGE}])(?:playstation|ps)[\s-]?5(?![{_WORD_EDGE}])"), "ps5"),
     (re.compile(rf"(?<=[0-9a-z])\+(?![{_WORD_EDGE}])"), " plus"),
-    (re.compile(rf"(\d+)(?=(?:шт|л|мл|кг|г|м|см|мм)(?![{_WORD_EDGE}]))"), r"\1 "),
-    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*ti[\s-]*super(?![{_WORD_EDGE}])"), r"\1tisuper"),
-    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*x[\s-]*3d(?![{_WORD_EDGE}])"), r"\1x3d"),
-    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]+(xtx|xt|kf|ks|gt|gre|ti|super|[kfg])(?![{_WORD_EDGE}])"), r"\1\2"),
-    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]+x(?![{_WORD_EDGE}])(?!\s+\d{{3,4}}(?![.,{_WORD_EDGE}]))"), r"\1x"),
+    (re.compile(rf"(?<!\d)(\d++)(?=(?:шт|л|мл|кг|г|м|см|мм)(?![{_WORD_EDGE}]))"), r"\1 "),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*+ti[\s-]*+super(?![{_WORD_EDGE}])"), r"\1tisuper"),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*+x[\s-]*+3d(?![{_WORD_EDGE}])"), r"\1x3d"),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]++(xtx|xt|kf|ks|gt|gre|ti|super|[kfg])(?![{_WORD_EDGE}])"), r"\1\2"),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]++x(?![{_WORD_EDGE}])(?!\s+\d{{3,4}}(?![.,{_WORD_EDGE}]))"), r"\1x"),
 )
 _HARDWARE_SUPER_BASE = re.compile(r"\d{3,}(?:ti)?$")
 _HARDWARE_K_BASE = re.compile(r"\d{3,}k$")
@@ -514,7 +514,7 @@ _NEXT_WORD = re.compile(r"[\s-]*([0-9a-zа-яё]+)")
 
 
 def _fold(text: str) -> str:
-    folded = unicodedata.normalize("NFKC", normalize_text(text)).casefold()
+    folded = unicodedata.normalize("NFKC", normalize_text(text, prefer="latin")).casefold()
     for pattern, spelling in _ALIASES:
         folded = pattern.sub(spelling, folded)
     return folded

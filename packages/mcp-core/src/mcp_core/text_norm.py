@@ -35,7 +35,7 @@ __all__ = [
 _RLO = "\u202e"
 _PDF = "\u202c"
 _BIDI_OVERRIDES = frozenset("\u202a\u202b\u202d\u202e\u2066\u2067\u2068")
-_EXTRA_INVISIBLE = frozenset("\u034f")
+_EXTRA_INVISIBLE_CODES = frozenset((0x034F, 0x180B, 0x180C, 0x180D))
 
 _LETTER_RUN_RE = re.compile(r"[A-Za-zА-Яа-яЁёІіЈјЅѕ]+")
 
@@ -103,11 +103,21 @@ def has_bidi_override(text: str) -> bool:
     return not text.isascii() and any(ch in _BIDI_OVERRIDES for ch in text)
 
 
+def _is_invisible(ch: str) -> bool:
+    code = ord(ch)
+    return (
+        unicodedata.category(ch) == "Cf"
+        or 0xFE00 <= code <= 0xFE0F
+        or 0xE0100 <= code <= 0xE01EF
+        or code in _EXTRA_INVISIBLE_CODES
+    )
+
+
 def strip_invisible(text: str) -> str:
-    """Remove invisible Unicode format (Cf) characters while preserving spaces (Zs)."""
+    """Remove invisible Unicode format (Cf) and variation-selector characters while preserving spaces (Zs)."""
     if text.isascii():
         return text
-    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf" and ch not in _EXTRA_INVISIBLE)
+    return "".join(ch for ch in text if not _is_invisible(ch))
 
 
 def _resolve_rlo(text: str) -> str:
@@ -166,9 +176,7 @@ def normalize_text(text: str, *, prefer: str = "majority") -> str:
     """Resolve RLO overrides, drop invisible Cf controls, and fold mixed-script confusables."""
     if text.isascii():
         return text
-    cleaned = "".join(
-        ch for ch in text if ch in (_RLO, _PDF) or (unicodedata.category(ch) != "Cf" and ch not in _EXTRA_INVISIBLE)
-    )
+    cleaned = "".join(ch for ch in text if ch in (_RLO, _PDF) or not _is_invisible(ch))
     if _RLO in cleaned:
         cleaned = _resolve_rlo(cleaned)
     cleaned = cleaned.replace(_PDF, "")
