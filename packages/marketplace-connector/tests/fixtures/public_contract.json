@@ -506,6 +506,18 @@
     "parameters": {
       "additionalProperties": false,
       "properties": {
+        "eur_rub_rate": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "in_stock_only": {
           "default": false,
           "type": "boolean"

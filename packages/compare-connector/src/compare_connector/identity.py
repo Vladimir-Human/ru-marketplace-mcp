@@ -1,17 +1,19 @@
 """Conservative product and offer identity helpers."""
 # START_MODULE_CONTRACT
-# PURPOSE: Extract and compare product identifiers, capacity tokens, size/model lists and query model tokens.
+# PURPOSE: Extract and compare product identifiers, capacity/packaging/color tokens, size/model lists and query model tokens.
 # SCOPE: Pure text/identifier helpers with no I/O, network or browser access.
 # DEPENDS: Pydantic; stdlib re, unicodedata, collections.abc, typing.
-# LINKS: M-COMPARE; M-COMPARE-DECIDE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-SIZE-LIST; R-COMPARE-MODEL-LIST;
-#        R-COMPARE-MODEL-TOKENS; R-COMPARE-DEEP-TRAPS.
+# LINKS: M-COMPARE; M-COMPARE-DECIDE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-SIZE-LIST;
+#        R-COMPARE-MODEL-LIST; R-COMPARE-MODEL-TOKENS; R-COMPARE-DEEP-TRAPS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ProductIdentity/OfferEvidence/IdentityMatch: Typed product and offer identity models.
 # extract_size_tokens/sizes_conflict/lists_sizes: Capacity extraction, conflict checks and multi-size list detection.
+# extract_packaging_tokens/packaging_conflict: Conservative OEM/Tray/MPK vs BOX packaging checks.
+# extract_color_tokens/colors_conflict/format_variant_tokens: Canonical EN/RU color checks with stem and brand guards.
 # lists_models: Multi-model family and compact slash list detection.
 # match_product_identity: Conservative GTIN/MPN/model/variant matching.
-# model_mismatch: Query model token, suffix, sub-brand, decimal and accessory-window checks.
+# model_mismatch: Query model token, hardware/model suffix, sub-brand, decimal and accessory-window checks.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -329,6 +331,82 @@ def format_size_tokens(sizes: Iterable[str]) -> str:
     return "/".join(sorted(sizes, key=lambda token: (_size_in_gb(token), token)))
 
 
+# START_BLOCK_PACKAGING_AND_COLORS
+# R-COMPARE-HARDWARE-VARIANTS: positive-evidence-on-both-sides packaging (OEM/Tray/MPK vs BOX)
+# and canonical EN/RU colors with exact Russian hard/soft adjective stems and brand/product-line guards.
+_VARIANT_EDGE = "0-9a-zа-яё"
+_NON_PACKAGING_BOX = re.compile(
+    rf"(?<![{_VARIANT_EDGE}])(?:"
+    r"(?:open|tv|mi|android|smart|set-top|music|lunch|gift|mystery|тв|ланч|подарочн[а-яё]*|мистери|органайзер)[\s-]+(?:box|бокс)"
+    rf"|бокс\s+(?:для|под)|akai[\s-]+mpk)(?![{_VARIANT_EDGE}])",
+    re.IGNORECASE,
+)
+_PACKAGING_OEM = re.compile(rf"(?<![{_VARIANT_EDGE}])(?:oem|оем|tray|трей|mpk)(?![{_VARIANT_EDGE}])", re.IGNORECASE)
+_PACKAGING_BOX = re.compile(rf"(?<![{_VARIANT_EDGE}])(?:box|бокс)(?![{_VARIANT_EDGE}])", re.IGNORECASE)
+
+_NON_COLOR_BRANDS = re.compile(
+    rf"(?<![{_VARIANT_EDGE}])(?:"
+    r"wd[\s-]+(?:black|blue|red|green|gold|purple)"
+    r"|80\s*(?:\+|plus)\s*(?:bronze|silver|gold|platinum|titanium)"
+    r"|(?:black|white)[\s-]+shark|red[\s-]+magic|blue[\s-]+yeti"
+    rf")(?![{_VARIANT_EDGE}])",
+    re.IGNORECASE,
+)
+_RU_HARD_ADJ = r"(?:ый|ой|ая|ое|ые|ого|ому|ым|ом|ую|ых|ыми)"
+_RU_SOFT_ADJ = r"(?:ий|яя|ее|ие|его|ей|ему|им|ем|юю|их|ими)"
+_COLOR_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (bucket, re.compile(rf"(?<![{_VARIANT_EDGE}])(?:{expr})(?![{_VARIANT_EDGE}])", re.IGNORECASE))
+    for bucket, expr in (
+        ("white", rf"white|бел{_RU_HARD_ADJ}|белоснежн{_RU_HARD_ADJ}|бело(?=-)"),
+        ("black", rf"black|ч[её]рн{_RU_HARD_ADJ}|ч[её]рно(?=-)"),
+        ("silver", rf"silver|серебрист{_RU_HARD_ADJ}|серебрян{_RU_HARD_ADJ}|серебро"),
+        ("gray", rf"gr[ae]y|сер{_RU_HARD_ADJ}|серо(?=-)"),
+        ("red", rf"red|красн{_RU_HARD_ADJ}|красно(?=-)"),
+        ("blue", rf"blue|син{_RU_SOFT_ADJ}|сине(?=-)|голуб{_RU_HARD_ADJ}|голубо(?=-)"),
+        ("green", rf"green|зел[её]н{_RU_HARD_ADJ}|зелено(?=-)"),
+        ("gold", rf"gold|золот{_RU_HARD_ADJ}|золотист{_RU_HARD_ADJ}|золото"),
+        ("pink", rf"pink|розов{_RU_HARD_ADJ}|розово(?=-)"),
+        ("purple", rf"purple|фиолетов{_RU_HARD_ADJ}|фиолетово(?=-)"),
+        ("titanium", rf"titanium|титан|титанов{_RU_HARD_ADJ}"),
+    )
+)
+
+
+def extract_packaging_tokens(value: Any) -> frozenset[str]:
+    """Canonical packaging tokens (``OEM`` or ``BOX``) stated in text; non-packaging box phrases are masked."""
+    text = _NON_PACKAGING_BOX.sub(" ", unicodedata.normalize("NFKC", _text(value)))
+    tokens: set[str] = set()
+    if _PACKAGING_OEM.search(text):
+        tokens.add("OEM")
+    if _PACKAGING_BOX.search(text):
+        tokens.add("BOX")
+    return frozenset(tokens)
+
+
+def packaging_conflict(asked: frozenset[str], stated: frozenset[str]) -> bool:
+    """Positive-evidence-on-both-sides packaging conflict: abstains whenever either side states neither."""
+    return bool(asked and stated and not (asked & stated))
+
+
+def extract_color_tokens(value: Any) -> frozenset[str]:
+    """Canonical EN/RU color buckets stated in text; guarded brand/product lines yield nothing."""
+    text = _NON_COLOR_BRANDS.sub(" ", unicodedata.normalize("NFKC", _text(value)))
+    return frozenset(bucket for bucket, pattern in _COLOR_PATTERNS if pattern.search(text))
+
+
+def colors_conflict(asked: frozenset[str], stated: frozenset[str]) -> bool:
+    """Positive-evidence-on-both-sides color conflict: abstains when either side omits color or shares one."""
+    return bool(asked and stated and not (asked & stated))
+
+
+def format_variant_tokens(tokens: Iterable[str]) -> str:
+    """Sorted slash-joined variant labels for compact identity_mismatch warnings."""
+    return "/".join(sorted(set(tokens)))
+
+
+# END_BLOCK_PACKAGING_AND_COLORS
+
+
 def match_product_identity(expected: ProductIdentity, observed: ProductIdentity) -> IdentityMatch:
     """Match identifiers first, then conservatively use model/variant evidence."""
     left, right = _variants(expected.variant_attributes), _variants(observed.variant_attributes)
@@ -373,11 +451,24 @@ _DECIMAL_RUN = r"[0-9]+(?:[.,][0-9]+)+"
 _LATIN_PART = rf"(?:[a-z]+|{_DECIMAL_RUN}|[0-9]+)+"
 _LATIN_TOKEN = re.compile(rf"(?<![{_WORD_EDGE}]){_LATIN_PART}(?:[-]{_LATIN_PART})*(?![{_WORD_EDGE}])")
 _RUNS = re.compile(rf"[a-z]+|{_DECIMAL_RUN}|[0-9]+")
-# One spelling per product line: titles write "PS5", "PS 5" and "PlayStation 5", and "S25+" / "S25 Plus".
+# One spelling per product line: titles write "PS5", "PS 5" and "PlayStation 5", "S25+" / "S25 Plus",
+# and hardware suffixes attached ("14600KF", "4070Ti"), hyphenated ("14600-KF") or spaced ("14600 KF").
 _ALIASES = (
     (re.compile(rf"(?<![{_WORD_EDGE}])(?:playstation|ps)[\s-]?5(?![{_WORD_EDGE}])"), "ps5"),
     (re.compile(rf"(?<=[0-9a-z])\+(?![{_WORD_EDGE}])"), " plus"),
     (re.compile(rf"(\d+)(?=(?:шт|л|мл|кг|г|м|см|мм)(?![{_WORD_EDGE}]))"), r"\1 "),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*ti[\s-]*super(?![{_WORD_EDGE}])"), r"\1tisuper"),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*x[\s-]*3d(?![{_WORD_EDGE}])"), r"\1x3d"),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]+(xtx|xt|kf|ks|gt|gre|ti|super|[kfg])(?![{_WORD_EDGE}])"), r"\1\2"),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]+x(?![{_WORD_EDGE}])(?!\s+\d{{3,4}}(?![.,{_WORD_EDGE}]))"), r"\1x"),
+)
+_HARDWARE_SUPER_BASE = re.compile(r"\d{3,}(?:ti)?$")
+_HARDWARE_K_BASE = re.compile(r"\d{3,}k$")
+_HARDWARE_X_BASE = re.compile(r"\d{3,}x$")
+_LATIN_VARIANT_STRIP = re.compile(
+    rf"(?P<keep>{_NON_PACKAGING_BOX.pattern}|{_NON_COLOR_BRANDS.pattern})"
+    rf"|(?<![{_WORD_EDGE}])(?:oem|tray|mpk|box|white|black|silver|gr[ae]y|red|blue|green|gold|pink|purple|titanium)(?![{_WORD_EDGE}])",
+    re.IGNORECASE,
 )
 # Words that name the kind of goods or a sales claim, not the model: the DNS title of
 # the 990 PRO says "NVMe накопитель", not "SSD"; Russian titles name the category in
@@ -439,7 +530,8 @@ def _strip_sizes(text: str) -> str:
         lambda m: " " if int(m[1]) > 0 and int(m[2]) >= _RAM_RATIO * int(m[1]) else m[0],
         cleaned,
     )
-    return _SIZE_TOKEN.sub(" ", cleaned)
+    cleaned = _SIZE_TOKEN.sub(" ", cleaned)
+    return _LATIN_VARIANT_STRIP.sub(lambda m: m.group("keep") or " ", cleaned)
 
 
 def _model_tokens(query: str) -> list[str]:
@@ -521,6 +613,17 @@ def model_mismatch(query: str, title: str, brand: str = "") -> str | None:
                 and token[-1].isdigit()
                 and word in _DIGIT_LETTER_SUFFIXES
                 and word not in asked_words
+            ):
+                return f"{token} {word}"
+            if (
+                "." not in token
+                and "," not in token
+                and word not in asked_words
+                and (
+                    (word == "super" and _HARDWARE_SUPER_BASE.search(token))
+                    or (word in {"f", "s"} and _HARDWARE_K_BASE.search(token))
+                    or (word == "3d" and _HARDWARE_X_BASE.search(token))
+                )
             ):
                 return f"{token} {word}"
     for subbrand in _SUBBRANDS:

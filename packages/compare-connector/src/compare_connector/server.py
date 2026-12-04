@@ -32,10 +32,10 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # START_MODULE_CONTRACT
 # PURPOSE: Compare marketplace offers and verify shortlisted source-native cards (R-COMPARE-FOREIGN-DETAIL).
 # SCOPE: Read-only sources; everyday RUB ranking; Unicode relevance with bounded bundle-prefix modifiers/suffix phrases and direct negation; identity.
-# REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT.
-# DEPENDS: FastMCP; mcp_core runtime/source_selection/sources (registry-driven descriptions); decide (the ranking decision); source_error (a failed source's error fields); identity; models_output; vision_policy; source servers.
+# REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT.
+# DEPENDS: FastMCP; mcp_core runtime/source_selection/sources (registry-driven descriptions); customs (RF duty math); decide (the ranking decision); source_error (a failed source's error fields); identity; models_output; vision_policy; source servers.
 # SCHEMA: R-COMPARE-SOURCE-SELECTION.descriptions names only registry sources supporting comparison text search.
-# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; M-COMPARE; M-COMPARE-DECIDE; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
+# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-DECIDE; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _available_sources: Apply selection before defensive imports; report unavailable connectors.
@@ -94,6 +94,7 @@ from compare_connector.adapt import (
     _stock_from_label,
     _wb_product_url,
 )
+from compare_connector.customs import CustomsDutyEstimate, ozon_duty_decision, resolve_eur_rub_rate
 from compare_connector.decide import (  # noqa: F401
     ResponseOptions,
     _dedupe,
@@ -112,16 +113,8 @@ from compare_connector.decide import (  # noqa: F401
     decide_conditional_price,
     pick_card_candidate,
 )
-from compare_connector.identity import (
-    ProductIdentity,
-    identity_from_mapping,
-    match_product_identity,
-)
-from compare_connector.models_output import (
-    CompareResponse,
-    MarketOffer,
-    SourceOutcome,
-)
+from compare_connector.identity import ProductIdentity, identity_from_mapping, match_product_identity
+from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
 from compare_connector.source_error import _source_error
 from compare_connector.vision_policy import client_vision_hint, resolve_image_delivery
 
@@ -310,48 +303,45 @@ async def _search_yandex(query: str, limit: int) -> list[MarketOffer]:
 OZON_CARD_MARGIN_S = 3.0
 OZON_CARD_MIN_S = 5.0
 _IN_STOCK_ONLY: ContextVar[bool] = ContextVar("compare_in_stock_only", default=False)
+_EUR_RUB_RATE: ContextVar[float | None] = ContextVar("compare_eur_rub_rate", default=None)
+_CUSTOMS_AS_OF: ContextVar[datetime.date | None] = ContextVar("compare_customs_as_of", default=None)
 
 
-async def _read_ozon_card(server: Any, sku: str, seconds: float) -> tuple[float | None, float | None, bool | None, str]:
-    """The everyday price, card price and availability on one Ozon card, or why they were not read.
+def _today_utc() -> datetime.date:
+    return datetime.datetime.now(datetime.UTC).date()
 
-    R-OZON-CUSTOMS-DUTY: a card whose price leaves out a customs payment gives no rankable everyday price;
-    the reason starts with "customs_duty:" and names the payment and the estimated total.
-    """
+
+async def _read_ozon_card(
+    server: Any, sku: str, seconds: float
+) -> tuple[float | None, float | None, bool | None, CustomsDutyEstimate | None, str]:
+    """Everyday price, card price, stock, customs estimate and warning/error from one Ozon card."""
     if seconds < OZON_CARD_MIN_S:
-        return None, None, None, f"the {SOURCE_TIMEOUT_S:.0f}s source timeout is nearly spent"
+        return None, None, None, None, f"the {SOURCE_TIMEOUT_S:.0f}s source timeout is nearly spent"
     try:
         card = await asyncio.wait_for(server.ozon_card(sku_or_path=sku), timeout=seconds)
     except TimeoutError:
-        return None, None, None, f"no answer within {seconds:.0f}s"
+        return None, None, None, None, f"no answer within {seconds:.0f}s"
     except Exception as exc:
         error = _source_error(exc)
-        return None, None, None, str(error.get("error_code") or error.get("status") or "error")
+        return None, None, None, None, str(error.get("error_code") or error.get("status") or "error")
     avail = getattr(card, "is_available", None)
     card_in_stock = avail if isinstance(avail, bool) else None
     everyday = _as_price(getattr(card, "price", None))
     if everyday is None:
-        return None, None, card_in_stock, "the card shows no everyday price"
+        return None, None, card_in_stock, None, "the card shows no everyday price"
     duty = _as_price(getattr(card, "customs_duty_rub", None))
-    if duty is not None or any(str(w).startswith("customs_duty:") for w in getattr(card.meta, "warnings", None) or []):
-        return None, None, card_in_stock, customs_duty_note(sku, everyday, duty)
-    return everyday, _as_price(getattr(card, "card_price", None)), card_in_stock, ""
+    card_warnings = getattr(card.meta, "warnings", None) or []
+    if duty is not None or any(str(w).startswith("customs_duty:") for w in card_warnings):
+        as_of = _CUSTOMS_AS_OF.get() or _today_utc()
+        est, note = ozon_duty_decision(sku, everyday, duty, as_of=as_of, eur_rub_rate=_EUR_RUB_RATE.get())
+        if est is None:
+            return None, None, card_in_stock, None, note
+        return everyday, _as_price(getattr(card, "card_price", None)), card_in_stock, est, note
+    return everyday, _as_price(getattr(card, "card_price", None)), card_in_stock, None, ""
 
 
 async def _search_ozon(query: str, limit: int, *, in_stock_only: bool | None = None) -> list[MarketOffer]:
-    """Adapt ``ozon_search`` results.
-
-    This adapter was previously written blind — Ozon refuses datacenter IPs — and
-    it guessed wrong: it read fields ``OzonSearchItemOut`` does not declare, and
-    every one silently resolved to ``None``. Reading typed attributes makes that a type failure.
-
-    R-COMPARE-CONDITIONAL-PRICE.ozon-card: an Ozon search tile quotes the Ozon
-    Card price whatever its style (a CARD_PRICE badge, and a plain tile measured
-    at the card's card_price in audit cycle 1, 2026-11-17), so every tile is
-    conditional-only. The card of the cheapest tile worth it is read for its
-    everyday price, within what is left of the source's timeout, and that offer
-    ranks by it; when the read fails, every tile stays unranked and says why.
-    """
+    """Adapt ``ozon_search`` results; one card read ranks the cheapest comparable tile by everyday/landed price."""
     started = time.monotonic()
     server = SOURCES["ozon"]
     response = await server.ozon_search(query=query)
@@ -364,13 +354,12 @@ async def _search_ozon(query: str, limit: int, *, in_stock_only: bool | None = N
         ((tile_sku, item.title or "", price, _stock_from_label(item.stock)) for item, tile_sku, price in tiles),
         in_stock_only=_IN_STOCK_ONLY.get() if in_stock_only is None else in_stock_only,
     )
-    everyday, card_price, card_in_stock, problem = None, None, None, ""
+    everyday, card_price, card_in_stock, customs_est, problem = None, None, None, None, ""
     if sku is not None:
         seconds = SOURCE_TIMEOUT_S - (time.monotonic() - started) - OZON_CARD_MARGIN_S
-        everyday, card_price, card_in_stock, problem = await _read_ozon_card(server, sku, seconds)
+        everyday, card_price, card_in_stock, customs_est, problem = await _read_ozon_card(server, sku, seconds)
     card_applied = False
     for item, tile_sku, price in tiles:
-        # One card ranks one tile, even when Ozon lists the same sku twice.
         verified_tile = tile_sku == sku and not card_applied
         if verified_tile:
             card_applied = True
@@ -382,17 +371,20 @@ async def _search_ozon(query: str, limit: int, *, in_stock_only: bool | None = N
         else:
             decision = decide_conditional_price("ozon", tile_sku, None, price, "card")
         tile_stock = _stock_from_label(item.stock)
+        est = customs_est if ranked else None
         batch.append(
             MarketOffer(
                 source="ozon",
                 product_id=tile_sku,
                 title=item.title or "",
-                # Search rows carry neither brand nor seller; left empty, not invented.
                 brand="",
                 seller="",
-                price_rub=decision.rank_price_rub,
+                price_rub=est.landed_price_rub if est is not None else decision.rank_price_rub,
                 price_native=everyday if ranked else price,
                 price_kind=None if ranked or price is None else "card",
+                customs_duty_rub=est.duty_rub if est is not None else None,
+                landed_price_rub=est.landed_price_rub if est is not None else None,
+                customs_regime=est.regime if est is not None else None,
                 rating=R.coerce_rating(item.rating),
                 rating_count=_as_count(item.rating_count),
                 in_stock=card_in_stock if (verified_tile and card_in_stock is not None) else tile_stock,
@@ -405,7 +397,7 @@ async def _search_ozon(query: str, limit: int, *, in_stock_only: bool | None = N
     if problem:
         batch.warnings.append(
             problem
-            if problem.startswith("customs_duty:")
+            if problem.startswith(("customs_duty:", "info:customs_duty_"))
             else f"ozon_card_unread: ozon/{sku}: {problem}; Ozon tiles quote the Ozon Card price, so none is ranked"
         )
     return batch
@@ -748,6 +740,15 @@ async def compare_prices(
         bool,
         Field(default=False, description="Rank only offers whose marketplace explicitly reports them in stock."),
     ] = False,
+    eur_rub_rate: Annotated[
+        float | None,
+        Field(
+            default=None,
+            gt=0,
+            allow_inf_nan=False,
+            description="EUR/RUB rate for pre-2027 cross-border duty; falls back to COMPARE_EUR_RUB_RATE.",
+        ),
+    ] = None,
     ctx: Context | None = None,
 ) -> CompareResponse:
     """Price one product across every configured Russian marketplace at once.
@@ -777,29 +778,23 @@ async def compare_prices(
     text = (query or "").strip()
     if len(text) < 2:
         raise_tool_error(BadRequestError("query must be at least 2 characters"))
-
+    rate, rate_error, rate_warning = resolve_eur_rub_rate(eur_rub_rate, os.environ.get("COMPARE_EUR_RUB_RATE"))
+    if rate_error:
+        raise_tool_error(BadRequestError(rate_error))
+    as_of = _CUSTOMS_AS_OF.get() or _today_utc()
     chosen = selected()
     if sources:
-        # An explicit list is validated strictly: naming a marketplace that does
-        # not exist is a caller mistake worth surfacing, not silently dropping.
-        # Declared aliases and mount names (wb, ym, yandex) resolve to the
-        # canonical name first: marketplace_sources lists mount names (#197).
         requested = list(dict.fromkeys(canonical(name) for name in sources if name and name.strip()))
         unknown = [name for name in requested if name not in _SEARCH_IMPLS]
         if unknown:
             raise_tool_error(BadRequestError(f"unknown source(s) {unknown}: valid options are {sorted(_SEARCH_IMPLS)}"))
         _require_selected(requested, chosen)
     else:
-        # Default: every searchable marketplace that is actually wired up. Reading
-        # from _SEARCH_IMPLS rather than the static tuple keeps this honest when
-        # implementations are added or, in tests, replaced.
         requested = [name for name in _SEARCH_IMPLS if name in SEARCHABLE] or list(_SEARCH_IMPLS)
         if chosen is not None:
             requested = [name for name in requested if name in chosen]
-
     active = [name for name in requested if name in SOURCES]
     missing = [name for name in requested if name not in SOURCES]
-
     if not active:
         raise_tool_error(
             BadRequestError(
@@ -807,25 +802,23 @@ async def compare_prices(
                 "Install the matching connector package, e.g. 'ozon-connector' for Ozon."
             )
         )
-
     log_event("compare_prices.start", query=text, sources=active, limit=per_source_limit, in_stock_only=in_stock_only)
-
-    stock_token = _IN_STOCK_ONLY.set(in_stock_only)
+    stock_token, rate_token = _IN_STOCK_ONLY.set(in_stock_only), _EUR_RUB_RATE.set(rate)
     try:
         results = await asyncio.gather(*(_run_source(name, text, per_source_limit) for name in active))
     finally:
         _IN_STOCK_ONLY.reset(stock_token)
-
-    return build_response(
-        text,
-        results,
-        ResponseOptions(
-            active=active,
-            missing=missing,
-            in_stock_only=in_stock_only,
-            server_version=SERVER_VERSION,
-        ),
+        _EUR_RUB_RATE.reset(rate_token)
+    options = ResponseOptions(
+        active=active,
+        missing=missing,
+        in_stock_only=in_stock_only,
+        server_version=SERVER_VERSION,
+        eur_rub_rate=rate,
+        as_of=as_of,
+        eur_rub_rate_warning=rate_warning,
     )
+    return build_response(text, results, options)
 
 
 async def _call_card_tool(name: str, product_id_or_url: str, *, include_reviews: bool = False) -> tuple[Any, str]:
