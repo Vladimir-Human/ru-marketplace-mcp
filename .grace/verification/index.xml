@@ -865,6 +865,21 @@
   <requirement id="R-HEALTH-CONTRACT" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_attach_meta_keeps_an_informational_note_out_of_health" requirements="R-HEALTH-CONTRACT" title="R-ITEM-HONESTY: healthy is False for any doubt about the data, and an" />
   </requirement>
+  <requirement id="R-HTTP-CORS-PNA" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_main.py" name="test_compare_and_decision_entrypoints_accept_http_cors_flags" requirements="R-HTTP-CORS-PNA.cli-flags" />
+    <test file="packages/marketplace-connector/tests/test_main.py" name="test_compare_and_decision_zero_args_stay_stdio_and_help_exits_zero" requirements="R-HTTP-CORS-PNA.cli-flags" />
+    <test file="packages/marketplace-connector/tests/test_main.py" name="test_marketplace_serve_and_server_flags_launch_http_cors" requirements="R-HTTP-CORS-PNA.cli-flags" />
+    <test file="packages/mcp-core/tests/test_http_cors.py" name="test_cors_off_by_default_emits_no_cors_headers" requirements="R-HTTP-CORS-PNA.opt-in-default" title="Default HTTP server emits zero Access-Control-* headers even when origins env is set." />
+    <test file="packages/mcp-core/tests/test_http_cors.py" name="test_cors_pna_preflight_and_authenticated_mcp_roundtrip" requirements="R-HTTP-CORS-PNA.http-auth-and-mcp,R-HTTP-CORS-PNA.preflight-and-pna" title="OPTIONS preflight passes 204 before BearerAuth; authenticated MCP POST succeeds with CORS/PNA." />
+    <test file="packages/mcp-core/tests/test_http_cors.py" name="test_invalid_or_overbroad_cors_origin_patterns_fail_loudly" requirements="R-HTTP-CORS-PNA.origin-and-credentials" />
+    <test file="packages/mcp-core/tests/test_http_cors.py" name="test_loopback_default_origins_and_non_browser_client_over_loopback_http" requirements="R-HTTP-CORS-PNA.origin-and-credentials,R-HTTP-CORS-PNA.preflight-and-pna" title="Default origins allow loopback browser origins, reject remote origins, and pass originless clients." />
+    <test file="packages/mcp-core/tests/test_http_cors.py" name="test_origin_matching_and_credentials_invariants" requirements="R-HTTP-CORS-PNA.origin-and-credentials" />
+    <test file="packages/mcp-core/tests/test_http_cors.py" name="test_preflight_allow_headers_sanitizes_injection_and_merges_vary" requirements="R-HTTP-CORS-PNA.preflight-and-pna" />
+    <test file="packages/mcp-core/tests/test_http_cors.py" name="test_resolve_cors_config_defaults_and_opt_in_guards" requirements="R-HTTP-CORS-PNA.opt-in-default" />
+    <test file="packages/mcp-core/tests/test_http_cors.py" name="test_run_server_cors_wiring_keeps_non_loopback_auth_and_warns_on_wildcard" requirements="R-HTTP-CORS-PNA.http-auth-and-mcp,R-HTTP-CORS-PNA.opt-in-default" />
+    <test file="packages/mcp-core/tests/test_http_cors.py" name="test_runtime_cli_flag_parsing_env_merging_and_validation" requirements="R-HTTP-CORS-PNA.cli-flags" />
+    <test file="packages/mcp-core/tests/test_http_cors.py" name="test_wildcard_cors_never_emits_allow_credentials_and_pna_can_be_disabled" requirements="R-HTTP-CORS-PNA.origin-and-credentials" title="Explicit '*' emits literal '*' with NO Allow-Credentials; MCP_HTTP_CORS_PNA=0 omits PNA header." />
+  </requirement>
   <requirement id="R-INPUT-TRUST" kind="rule" state="tested">
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_photo_host_allowlist" requirements="R-INPUT-TRUST" />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_photo_urls_come_from_the_captured_gallery" requirements="R-INPUT-TRUST" />

@@ -27,6 +27,9 @@ so they behave identically.
 | `MCP_HTTP_PATH` | `/mcp` | Endpoint path. HTTP only. |
 | `MCP_HTTP_AUTH_TOKEN` | unset | Bearer token. Required for non-loopback HTTP binds. |
 | `MCP_HTTP_TENANT_ID` | unset | Required for non-loopback binds. With bearer auth enabled, matched against `X-MCP-Tenant`; use one process/profile per tenant. |
+| `MCP_HTTP_CORS` | `0` (off) | Opt-in browser CORS + Chrome Private Network Access middleware (`1`/`true`/`yes`). Off by default; zero `Access-Control-*` headers when disabled. |
+| `MCP_HTTP_CORS_ORIGINS` | loopback (`http://localhost:*`, `http://127.0.0.1:*`, `http://[::1]:*`) | Comma-separated allowed origins when CORS is enabled: exact origins, subdomain wildcards (`https://*.trycloudflare.com`), port wildcards (`http://localhost:*`), or explicit `*` (never sends `Allow-Credentials`). |
+| `MCP_HTTP_CORS_PNA` | `1` (when CORS is on) | Sets `Access-Control-Allow-Private-Network: true` for allowed origins so HTTPS web apps can reach loopback HTTP in Chrome. Set `0` (or `--no-pna`) to disable. |
 
 An unset or empty `MCP_TRANSPORT` is stdio. An unrecognised value is rejected at
 startup rather than falling back, because a silent fallback would start a stdio
@@ -195,6 +198,56 @@ X-MCP-Tenant: <value of MCP_HTTP_TENANT_ID>
 
 A successful MCP initialize returns the server info. A bare `GET /mcp` is not
 a health check: it does not perform the MCP initialization/session exchange.
+
+### CLI flags and browser clients (CORS + Chrome PNA)
+
+`marketplace-mcp serve` and the server entrypoints (`marketplace-mcp`,
+`compare-mcp`, `decision-mcp`) also accept CLI transport and CORS flags.
+Zero-argument invocations still start **stdio** unchanged.
+
+| Flag | Equivalent env var | Notes |
+|---|---|---|
+| `--transport <mode>` | `MCP_TRANSPORT` | `stdio`, `http`, `streamable-http`, or `sse`. `serve` and any HTTP/CORS flag imply `http` when unset. |
+| `--host <host>` | `MCP_HTTP_HOST` | Loopback `127.0.0.1` by default. |
+| `--port <port>` | `MCP_HTTP_PORT` | Default `8000`. |
+| `--path <path>` | `MCP_HTTP_PATH` | Default `/mcp`. |
+| `--cors` | `MCP_HTTP_CORS=1` | Enables opt-in CORS + Chrome PNA middleware. |
+| `--cors-origins <list>` | `MCP_HTTP_CORS_ORIGINS` | Comma-separated allowlist (implies `--cors`). |
+| `--no-pna` | `MCP_HTTP_CORS_PNA=0` | Omits `Access-Control-Allow-Private-Network: true`. |
+
+Examples:
+
+```bash
+# Local browser WebUI (default loopback origins: http://localhost:*, http://127.0.0.1:*, http://[::1]:*)
+marketplace-mcp serve --port 8765 --cors
+
+# Remote HTTPS browser client (e.g. Llama Chat WebUI over a Cloudflare tunnel)
+compare-mcp --transport http --port 8765 --cors \
+  --cors-origins "https://*.trycloudflare.com,http://localhost:*"
+```
+
+CORS is **off by default**. When enabled:
+
+- **Loopback-only default allowlist:** if `MCP_HTTP_CORS_ORIGINS` / `--cors-origins`
+  is omitted, only loopback origins are allowed. Public tunnel domains (such as
+  `https://*.trycloudflare.com`) are never trusted by default because any third
+  party can register a subdomain and reach a local MCP server (and its scraping
+  Chrome profile). Allowlist remote origins explicitly and pair them with
+  `MCP_HTTP_AUTH_TOKEN` when exposing sensitive tools.
+- **Credentials guard:** `Access-Control-Allow-Credentials: true` is sent only
+  for explicitly matched allowlisted origins. Explicit `*` emits literal
+  `Access-Control-Allow-Origin: *` and never sends `Allow-Credentials: true`.
+  Disallowed or malformed origins (including `Origin: null`) are rejected with
+  HTTP 403 and no `Access-Control-Allow-*` headers.
+- **Preflight before bearer auth:** `OPTIONS` preflight requests for allowed
+  origins are answered with HTTP 204 (including `Access-Control-Expose-Headers:
+  Mcp-Session-Id, MCP-Protocol-Version, Content-Type` and
+  `Access-Control-Allow-Private-Network: true`) before `BearerAuthMiddleware`
+  runs, because browsers never attach `Authorization` on preflights. All MCP
+  `POST`/`GET`/`DELETE` calls still require the configured bearer token and
+  `X-MCP-Tenant` header.
+- **Non-loopback auth unchanged:** enabling CORS never relaxes the requirement
+  that non-loopback binds set both `MCP_HTTP_AUTH_TOKEN` and `MCP_HTTP_TENANT_ID`.
 
 ## Security posture
 

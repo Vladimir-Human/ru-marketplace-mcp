@@ -40,7 +40,7 @@ The verbs cover the moments an operator actually needs help with:
 # PURPOSE: Operator CLI — write or print a client config, show usage, report per-source health with one next step, inspect or start the scraping Chrome, open unblock pages, and run the end-to-end setup flow.
 # SCOPE: setup (detect clients, write configs, start Chrome, health, unblock offer), install (claude, cursor, vscode, windsurf, antigravity, gemini, claude-code, codex, dsh; --profile compare|decision|full), doctor (selfchecks + optional status file), browser (status, show, start), unblock, help.
 # DEPENDS: mcp_core.build_age; mcp_core.logging; mcp_core.source_selection; mcp_core.sources (source registry; per-source tables derived there); mcp_core.transport.chrome_cdp (browser verbs, setup); local capabilities (static source table); local unblock map.
-# LINKS: M-MARKETPLACE; M-UNBLOCK; M-BUILD-AGE; R-CLI-INSTALL-PROFILE; R-CLI-INSTALL-UVX; R-CLI-SETUP; R-DOCTOR-EXIT-CODES; R-CDP-PORT-OWNER; R-OLD-BUILD-INFO.
+# LINKS: M-MARKETPLACE; M-UNBLOCK; M-BUILD-AGE; M-RUNTIME-CLI; R-CLI-INSTALL-PROFILE; R-CLI-INSTALL-UVX; R-CLI-SETUP; R-DOCTOR-EXIT-CODES; R-CDP-PORT-OWNER; R-OLD-BUILD-INFO; R-HTTP-CORS-PNA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _config_block: Today's per-source mcpServers block (kept for --per-source).
@@ -162,6 +162,7 @@ Usage:
   marketplace-mcp browser show     bring the scraping Chrome window on-screen
   marketplace-mcp browser start    launch the scraping Chrome on-screen (--hidden: off-screen)
   marketplace-mcp unblock [source] open the page a human passes, wait, then re-check
+  marketplace-mcp serve [opts]     serve over HTTP (--port, --cors, --cors-origins)
   marketplace-mcp help             show this text
 
 Examples:
@@ -170,7 +171,6 @@ Examples:
   marketplace-mcp doctor wildberries
   marketplace-mcp browser start
   marketplace-mcp unblock ozon --dry-run
-  marketplace-mcp help
 
 Doctor exits: 0 healthy, 1 drift, 2 blocked/inconclusive, 3 status-write failure,
               4 checker/setup/usage failure.
@@ -1976,7 +1976,11 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_browser(rest)
     if command == "unblock":
         return cmd_unblock(rest)
-    print(f"unknown command {command!r}; expected setup, install, doctor, browser or unblock", file=sys.stderr)
+    if command == "serve":
+        from marketplace_connector.__main__ import serve_cli
+
+        return serve_cli(rest, prog="marketplace-mcp serve", default_http=True)
+    print(f"unknown command {command!r}; expected setup, install, doctor, browser, unblock or serve", file=sys.stderr)
     print(usage, file=sys.stderr)
     log_event("marketplace.cli.unknown", command=command)
     return 2
