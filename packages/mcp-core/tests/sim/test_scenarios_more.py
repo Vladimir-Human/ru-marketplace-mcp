@@ -10,10 +10,14 @@ START_MODULE_MAP
   test_s3_403_self_reload: One public search survives a real 403 Refresh and returns captured products.
   test_s5_signal_held_challenge: The waiting call survives a committed refusal until the origin's success is signalled.
   test_s6_cross_host_redirect: Refuse a foreign redirect before the foreign host is requested.
+  test_s6_chained_same_host_then_foreign_redirect: Follow an allowed same-host hop, then block the foreign hop.
   test_s6_foreign_url_opens_no_tab: Reject a foreign URL with a valid product path before creating any target.
   test_s7_ten_refusals_open_breaker: Ten actual refused navigations open the shared breaker; later calls send no request.
   test_s8_foreign_tab_untouched: An independently owned tab never navigates/closes or changes identity, URL or title.
+  test_s9_cancelled_hanging_navigation_closes_tab_and_recovers: Cancelling a hung navigation closes its tab and frees the permit.
+  test_s9_navigation_deadline_expiration_leaves_no_orphan_tab: A bounded_attempt timeout on a hung page leaves no tab or permit leak.
   test_s10_closed_target_between_calls: Close the first owned transport target externally; the next tool call is bounded.
+  test_s10_target_closed_mid_read_fails_cleanly_and_recovers: Mid-read external target loss fails boundedly and the next search recovers.
 END_MODULE_MAP
 """
 
@@ -27,7 +31,9 @@ import pytest
 from fastmcp import Client
 from mcp_core.pacing import Pacer
 from mcp_core.transport import cdp_budget, chrome_cdp
+from mcp_core.transport.attempt_deadline import bounded_attempt
 
+from .chrome import assert_targets_settle
 from .fixture_server import Reply
 from .observe import browser_channel, owned_tab, target_info
 from .test_scenarios import QUERY, search
@@ -143,6 +149,32 @@ async def test_s6_cross_host_redirect(cdp_sim, connector):
     assert state is None or (state["refusals"] == 0 and not state["open"]), (
         "our host-policy refusal must not blame the source"
     )
+
+
+@pytest.mark.req("R-CDP-SIM-S6.redirect", "R-CDP-REDIRECT-GUARD")
+async def test_s6_chained_same_host_then_foreign_redirect(cdp_sim, connector):
+    """S6: An allowed same-host 302 continues, then its second-hop 302 to a foreign host is blocked before dispatch."""
+    hop1 = f"https://{HOST}/search-step2/"
+    foreign_dest = "https://foreign.invalid/search/"
+    cdp_sim.server.route(HOST, "/search/", Reply("dns_search", 302, (("Location", hop1),)))
+    cdp_sim.server.route(HOST, "/search-step2/", Reply("dns_search", 302, (("Location", foreign_dest),)))
+    cdp_sim.server.route("foreign.invalid", "/search/", Reply("dns_search"))
+    async with asyncio.timeout(25):
+        result = await search(connector("dns").module, "dns", raise_on_error=False)
+    assert result.is_error
+    error = json.loads(result.content[0].text)
+    assert error["error"] == "transport_down"
+    assert "allowed host policy" in error["message"]
+    hop1_hits = [e for e in cdp_sim.server.requests if e.host == HOST and e.path == "/search/"]
+    hop2_hits = [e for e in cdp_sim.server.requests if e.host == HOST and e.path == "/search-step2/"]
+    foreign_hits = [e for e in cdp_sim.server.requests if e.host == "foreign.invalid"]
+    assert len(hop1_hits) == 1 and hop1_hits[0].status == 302
+    assert len(hop2_hits) == 1 and hop2_hits[0].status == 302
+    assert foreign_hits == [], "second-hop foreign target must never be requested"
+    state = cdp_budget.navigation_budget().snapshot()["hosts"].get(HOST)
+    assert state is None or (state["refusals"] == 0 and not state["open"])
+    cdp_sim.targets_checked_by_test = True
+    await assert_targets_settle(cdp_sim, cdp_sim.before)
 
 
 @pytest.mark.req("R-CDP-SIM-S6.input")
@@ -303,6 +335,116 @@ async def test_s10_closed_target_between_calls(cdp_sim, connector):
                 assert owned[0] not in await cdp_sim.targets(), "the discarded target must not be reused/resurrected"
     # Retained headed-only challenge targets have a distinct unproven recovery
     # case; this test does not manufacture reuse that open_page does not have.
+
+
+@pytest.mark.req("R-CDP-SIM-S10.closed-target")
+async def test_s10_target_closed_mid_read_fails_cleanly_and_recovers(cdp_sim, connector):
+    """S10: Externally close the owned target mid-read; evaluate fails boundedly, teardown stays clean, next search passes."""
+    first_url = f"https://{HOST}/s10-mid-read"
+    cdp_sim.server.route(HOST, "/s10-mid-read", Reply("dns_search"))
+    cdp_sim.server.route(HOST, "/search/", Reply("dns_search"))
+    async with browser_channel(cdp_sim) as browser:
+        async with asyncio.timeout(25):
+            async with chrome_cdp.open_page(
+                first_url, wait_ms=0, allowed_hosts={HOST}, navigation_timeout_ms=3000
+            ) as page:
+                assert (
+                    await page.evaluate("() => document.title") == "Ноутбуки — купить ноутбук в интернет-магазине DNS"
+                )
+                targets = (await browser.send("Target.getTargets"))["targetInfos"]
+                owned = [
+                    target["targetId"] for target in targets if target["type"] == "page" and target["url"] == first_url
+                ]
+                assert len(owned) == 1 and owned[0] not in cdp_sim.before
+                assert (await browser.send("Target.closeTarget", {"targetId": owned[0]}))["success"]
+                async with asyncio.timeout(5):
+                    while owned[0] in await cdp_sim.targets():
+                        await asyncio.sleep(0.05)
+                # Mid-read evaluate against the destroyed target must fail boundedly, never hang or fabricate text.
+                from playwright.async_api import Error as PlaywrightError
+
+                mid_read_errors = (
+                    PlaywrightError,
+                    RuntimeError,
+                    OSError,
+                    chrome_cdp._websockets.exceptions.WebSocketException,
+                )
+                async with asyncio.timeout(5):
+                    with pytest.raises(mid_read_errors):
+                        await page.evaluate("() => document.title")
+            cdp_sim.targets_checked_by_test = True
+            await assert_targets_settle(cdp_sim, cdp_sim.before)
+            assert cdp_budget.navigation_budget().snapshot()["in_flight"] == 0
+            result = await search(connector("dns").module, "dns", raise_on_error=False)
+            assert_dns_results(result)
+
+
+@pytest.mark.req("R-CDP-SIM-S9", "R-CDP-SIM-S4")
+async def test_s9_cancelled_hanging_navigation_closes_tab_and_recovers(cdp_sim, connector):
+    """S9/S4: Cancelling an in-flight hung navigation tears down its owned tab, frees the permit and recovers."""
+    arrived = threading.Event()
+    cdp_sim.server.route(HOST, "/search/", Reply("dns_search", hang=True, arrived=arrived))
+
+    async def _nav() -> None:
+        async with chrome_cdp.open_page(
+            f"https://{HOST}/search/?q=cancel",
+            wait_ms=0,
+            allowed_hosts={HOST},
+            navigation_timeout_ms=15_000,
+            wait_for_dom_parsed=True,
+        ):
+            pytest.fail("cancelled navigation must not yield a page")
+
+    task = asyncio.create_task(_nav())
+    try:
+        async with asyncio.timeout(10):
+            assert await asyncio.to_thread(arrived.wait, 8), "Chrome never sent the hanging request"
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    finally:
+        if not task.done():
+            task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    cdp_sim.server.reset()
+    cdp_sim.targets_checked_by_test = True
+    await assert_targets_settle(cdp_sim, cdp_sim.before)
+    assert cdp_budget.navigation_budget().snapshot()["in_flight"] == 0
+
+    cdp_sim.server.route(HOST, "/search/", Reply("dns_search"))
+    async with asyncio.timeout(25):
+        result = await search(connector("dns").module, "dns", raise_on_error=False)
+    assert_dns_results(result)
+
+
+@pytest.mark.req("R-CDP-SIM-S9", "R-CDP-QUEUE-CREDIT")
+async def test_s9_navigation_deadline_expiration_leaves_no_orphan_tab(cdp_sim):
+    """S9: A bounded_attempt deadline expiring during a hung navigation aborts fast with zero leaked tabs or permits."""
+    arrived = threading.Event()
+    cdp_sim.server.route("www.citilink.ru", "/search/", Reply("citilink_search", hang=True, arrived=arrived))
+
+    async def _attempt() -> None:
+        async with chrome_cdp.open_page(
+            "https://www.citilink.ru/search/?text=deadline",
+            wait_ms=0,
+            allowed_hosts={"www.citilink.ru"},
+            navigation_timeout_ms=15_000,
+            wait_for_dom_parsed=True,
+        ):
+            pytest.fail("timed-out attempt must not yield a page")
+
+    start = asyncio.get_running_loop().time()
+    async with asyncio.timeout(10):
+        with pytest.raises(TimeoutError):
+            await bounded_attempt(_attempt(), timeout_s=1.5)
+    elapsed = asyncio.get_running_loop().time() - start
+    assert elapsed < 10.0, f"bounded_attempt took {elapsed:.2f}s instead of expiring around 1.5s"
+    assert arrived.is_set(), "Chrome must have actually initiated the hanging navigation"
+    cdp_sim.server.reset()
+    cdp_sim.targets_checked_by_test = True
+    await assert_targets_settle(cdp_sim, cdp_sim.before)
+    assert cdp_budget.navigation_budget().snapshot()["in_flight"] == 0
 
 
 # END_BLOCK_TARGET_OWNERSHIP_AND_RECOVERY

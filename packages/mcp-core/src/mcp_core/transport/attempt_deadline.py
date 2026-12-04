@@ -24,18 +24,20 @@ with a credit, and ``NavigationBudget.acquire`` is the only spender.
 # START_MODULE_CONTRACT
 # PURPOSE: Run a browser attempt under one deadline and lend the wait for a navigation permit back to it.
 # SCOPE: The attempt deadline and its queue credit; no browser, no budget, no connector state.
-# DEPENDS: stdlib asyncio,collections.abc,contextvars,dataclasses,typing.
+# DEPENDS: stdlib asyncio,collections.abc,contextvars,dataclasses,inspect,math,typing.
 # LINKS: M-ATTEMPT-DEADLINE; M-CDP-BUDGET; R-CDP-QUEUE-CREDIT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# AttemptCredit: Carry the attempt's deadline and the credit it may still lend out.
+# AttemptCredit: Carry the attempt's deadline, remaining credit and absolute 2x cap.
 # current_attempt_credit: Read the credit of the attempt running in this task, if any.
-# bounded_attempt: Run one browser attempt under a timeout that the queue may extend.
+# bounded_attempt: Run one browser attempt under a finite timeout that the queue may extend up to 2x.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
 import asyncio
+import inspect
+import math
 from collections.abc import Awaitable
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
@@ -49,17 +51,24 @@ class AttemptCredit:
 
     ``left_s`` is the number of seconds the attempt may still add to its own
     deadline; it starts as the attempt's timeout and only ever shrinks.
+    ``max_deadline`` bounds ``move_deadline`` so concurrent tasks sharing the
+    inherited context can never stretch an attempt past twice its timeout.
     """
 
     timeout: asyncio.Timeout
     left_s: float
+    max_deadline: float | None = None
 
     def move_deadline(self, when: float) -> None:
-        """Move the attempt's deadline, unless that deadline already fired.
+        """Move the attempt's deadline, unless that deadline already fired or ``when`` is non-finite.
 
         A timeout that has fired is on its way to becoming a ``TimeoutError``;
         there is no deadline left to move, and the attempt is already leaving.
         """
+        if not math.isfinite(when):
+            return
+        if self.max_deadline is not None:
+            when = min(when, self.max_deadline)
         try:
             self.timeout.reschedule(when)
         except RuntimeError:
@@ -86,8 +95,15 @@ async def bounded_attempt[T](attempt: Awaitable[T], timeout_s: float) -> T:
     total. A timeout still raises ``TimeoutError``, exactly as
     ``asyncio.wait_for`` does, so every caller's own message stays true.
     """
-    async with asyncio.timeout(timeout_s) as deadline:
-        credit = AttemptCredit(timeout=deadline, left_s=float(timeout_s))
+    if isinstance(timeout_s, bool) or not math.isfinite(timeout_s):
+        if inspect.iscoroutine(attempt):
+            attempt.close()
+        raise ValueError(f"bounded_attempt requires a finite timeout_s, got {timeout_s!r}")
+    credit_s = max(0.0, float(timeout_s))
+    async with asyncio.timeout(credit_s) as deadline:
+        initial_when = deadline.when()
+        max_when = initial_when + credit_s if initial_when is not None else None
+        credit = AttemptCredit(timeout=deadline, left_s=credit_s, max_deadline=max_when)
         token: Token[AttemptCredit | None] = _CREDIT.set(credit)
         try:
             return await attempt

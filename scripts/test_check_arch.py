@@ -465,4 +465,39 @@ def test_loader_aliases_keywords_and_registry_provenance_do_not_bypass_rules(tmp
     _assert_failure(_cli(tmp_path), path, rule, line)
 
 
+@pytest.mark.req("R-ARCH-GATE", "R-ARCH-GATE.boundary")
+def test_sources_registry_with_symbolic_non_mount_fields_and_new_package_passes(tmp_path):
+    """Adding a SourceSpec with symbolic constants on unrelated fields must not crash check_arch."""
+    _plant(
+        tmp_path,
+        "mcp_core",
+        "DEFAULT_GAP = 1.0\n"
+        "REGARD_HOSTS = ('www.regard.ru',)\n"
+        "EXTRA = {'currency': 'rub'}\n"
+        "def SourceSpec(**kw): return kw\n"
+        "SOURCES = (\n"
+        "    SourceSpec(name='regard', mount='regard', module='regard_connector.server',\n"
+        "               hosts=REGARD_HOSTS, min_gap=DEFAULT_GAP, **EXTRA),\n"
+        ")\n",
+        filename="sources.py",
+    )
+    _plant(tmp_path, "regard_connector", "import mcp_core\n")
+    _plant(
+        tmp_path,
+        "marketplace_connector",
+        "import importlib\n"
+        "MOUNTS = (('regard', 'regard_connector.server'),)\n"
+        "def load():\n"
+        "    for _name, mod in MOUNTS:\n"
+        "        importlib.import_module(mod)\n",
+    )
+    _baseline(tmp_path)
+    result = _cli(tmp_path)
+    assert result.returncode == 0, _output(result)
+
+    # Cross-connector import from the new package is still rejected.
+    bad = _plant(tmp_path, "regard_connector", "import wb_connector\n")
+    _assert_failure(_cli(tmp_path), bad, "boundary", 1)
+
+
 # END_BLOCK_LOADER_REGRESSIONS

@@ -190,3 +190,55 @@ async def test_a_credited_attempt_gives_every_permit_back():
         permit = await budget.acquire(HOST)
         permit.ok()
         permit.release()
+
+
+@pytest.mark.req("R-CDP-QUEUE-CREDIT")
+@pytest.mark.parametrize("bad_timeout", [float("nan"), float("inf"), float("-inf")])
+async def test_bounded_attempt_rejects_non_finite_timeout_and_closes_coroutine(bad_timeout: float):
+    """Non-finite timeouts must fail fast with ValueError without leaking an unawaited coroutine."""
+    ran = False
+
+    async def never_runs() -> str:
+        nonlocal ran
+        ran = True
+        return "never"
+
+    coro = never_runs()
+    with pytest.raises(ValueError, match="finite"):
+        await bounded_attempt(coro, timeout_s=bad_timeout)
+    assert not ran
+    assert coro.cr_frame is None, "coroutine must be closed to avoid unawaited-coroutine RuntimeWarning"
+
+
+@pytest.mark.req("R-CDP-QUEUE-CREDIT")
+async def test_attempt_credit_caps_reschedule_at_twice_timeout_and_ignores_non_finite():
+    """Concurrent child tasks inheriting ContextVar credit must never push the deadline beyond 2x timeout."""
+    from mcp_core.transport.attempt_deadline import current_attempt_credit
+
+    async def inspect_cap() -> tuple[float, float]:
+        credit = current_attempt_credit()
+        assert credit is not None
+        initial_when = credit.timeout.when()
+        assert initial_when is not None
+        # Attempt to push far past 2x timeout and with non-finite values.
+        credit.move_deadline(float("nan"))
+        credit.move_deadline(float("inf"))
+        credit.move_deadline(initial_when + 100.0)
+        capped_when = credit.timeout.when()
+        assert capped_when is not None
+        return initial_when, capped_when
+
+    initial_when, capped_when = await bounded_attempt(inspect_cap(), timeout_s=TIMEOUT_S)
+    assert capped_when == pytest.approx(initial_when + TIMEOUT_S, abs=1e-6)
+
+
+@pytest.mark.req("R-CDP-QUEUE-CREDIT")
+async def test_negative_timeout_clamps_credit_to_zero_and_times_out():
+    """A negative timeout must never leave negative credit or stretch the deadline."""
+
+    async def work() -> str:
+        await asyncio.sleep(0.1)
+        return "never"
+
+    with pytest.raises(TimeoutError):
+        await bounded_attempt(work(), timeout_s=-1.0)

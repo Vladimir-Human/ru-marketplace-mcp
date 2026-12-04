@@ -133,6 +133,35 @@ async def test_apply_promotes_and_deduplicates_tool_annotations_title():
     assert "title" not in wire["annotations"]
 
 
+@pytest.mark.req("R-TOOL-SCHEMA")
+async def test_apply_preserves_distinct_tool_and_annotation_titles():
+    """When Tool.title and annotations.title intentionally differ, neither is overwritten."""
+    from mcp.types import ToolAnnotations
+
+    app = FastMCP("distinct-titles")
+
+    @app.tool(
+        name="custom",
+        title="Canonical Title",
+        annotations=ToolAnnotations(
+            title="Annotation Title",
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=True,
+        ),
+    )
+    async def custom() -> _Named:
+        return _Named(title="x")
+
+    assert apply_compact_output_schemas(app) == 1
+    async with Client(app) as client:
+        tools = await client.list_tools()
+    assert tools[0].title == "Canonical Title"
+    assert tools[0].annotations is not None
+    assert tools[0].annotations.title == "Annotation Title"
+
+
 def test_registered_tool_reaches_clients_with_a_compact_schema():
     app = _heavy_tool()
 

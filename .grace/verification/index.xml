@@ -34,6 +34,7 @@
     <test file="scripts/test_check_arch.py" name="test_relative_import_crosses_connector_in_a_valid_shared_namespace" requirements="R-ARCH-GATE,R-ARCH-GATE.boundary" />
     <test file="scripts/test_check_arch.py" name="test_removed_baseline_entries_fail_instead_of_rotting" requirements="R-ARCH-GATE,R-ARCH-GATE.size" />
     <test file="scripts/test_check_arch.py" name="test_report_counts_sizes_conformance_and_non_release_multi_package_changes" requirements="R-ARCH-GATE,R-ARCH-GATE.size" />
+    <test file="scripts/test_check_arch.py" name="test_sources_registry_with_symbolic_non_mount_fields_and_new_package_passes" requirements="R-ARCH-GATE,R-ARCH-GATE.boundary" title="Adding a SourceSpec with symbolic constants on unrelated fields must not crash check_arch." />
   </requirement>
   <requirement id="R-AVITO-IDENTITY-NO-SKU" kind="requirement" state="tested">
     <test file="packages/avito-connector/tests/test_item_page.py" name="test_a_canonical_url_without_an_id_and_a_product_without_a_sku_is_drift" requirements="R-AVITO-IDENTITY-NO-SKU" title="No id in the URL means no proof of identity: the same mismatch branch." />
@@ -340,19 +341,28 @@
   <requirement id="R-CDP-QUEUE-CREDIT" kind="requirement" state="tested">
     <test file="packages/avito-connector/tests/test_cdp_queue_credit.py" name="test_search_completes_while_it_waits_for_a_navigation_permit" requirements="R-CDP-QUEUE-CREDIT" title="The queue wait must not be charged to Avito's own timeout." />
     <test file="packages/marketplace-connector/tests/conformance/test_cdp_queue_credit.py" name="test_no_connector_bounds_a_browser_attempt_with_a_bare_wait_for" requirements="R-CDP-QUEUE-CREDIT.invariant" title="R-CDP-QUEUE-CREDIT: a browser attempt must run under the shared helper." />
+    <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s9_navigation_deadline_expiration_leaves_no_orphan_tab" requirements="R-CDP-QUEUE-CREDIT" title="S9: A bounded_attempt deadline expiring during a hung navigation aborts fast with zero leaked tabs or permits." />
     <test file="packages/mcp-core/tests/test_attempt_deadline.py" name="test_a_credited_attempt_gives_every_permit_back" requirements="R-CDP-QUEUE-CREDIT" title="A queued attempt that timed out must not leak the permits it took." />
     <test file="packages/mcp-core/tests/test_attempt_deadline.py" name="test_an_attempt_never_runs_longer_than_twice_its_timeout" requirements="R-CDP-QUEUE-CREDIT" title="The credit is one timeout, so the whole attempt is bounded by two." />
     <test file="packages/mcp-core/tests/test_attempt_deadline.py" name="test_an_attempt_that_queued_longer_than_its_timeout_still_completes" requirements="R-CDP-QUEUE-CREDIT" title="The queue wait must not eat the attempt's own timeout." />
     <test file="packages/mcp-core/tests/test_attempt_deadline.py" name="test_an_open_breaker_still_refuses_a_queued_attempt" requirements="R-CDP-QUEUE-CREDIT" title="The credit changes the deadline, never the refusal: an open breaker" />
+    <test file="packages/mcp-core/tests/test_attempt_deadline.py" name="test_attempt_credit_caps_reschedule_at_twice_timeout_and_ignores_non_finite" requirements="R-CDP-QUEUE-CREDIT" title="Concurrent child tasks inheriting ContextVar credit must never push the deadline beyond 2x timeout." />
+    <test file="packages/mcp-core/tests/test_attempt_deadline.py" name="test_bounded_attempt_rejects_non_finite_timeout_and_closes_coroutine" requirements="R-CDP-QUEUE-CREDIT" title="Non-finite timeouts must fail fast with ValueError without leaking an unawaited coroutine." />
+    <test file="packages/mcp-core/tests/test_attempt_deadline.py" name="test_negative_timeout_clamps_credit_to_zero_and_times_out" requirements="R-CDP-QUEUE-CREDIT" title="A negative timeout must never leave negative credit or stretch the deadline." />
     <test file="packages/mcp-core/tests/test_attempt_deadline.py" name="test_the_queue_credit_never_exceeds_the_timeout" requirements="R-CDP-QUEUE-CREDIT" title="Three timeouts of queue wait is more than the credit: the attempt fails." />
     <test file="packages/mcp-core/tests/test_attempt_deadline.py" name="test_without_the_helper_a_queued_attempt_still_times_out" requirements="R-CDP-QUEUE-CREDIT" title="A direct tool call has no credit: the old behaviour must stay untouched." />
     <test file="packages/mcp-core/tests/test_attempt_deadline.py" name="test_work_time_over_the_timeout_still_fails" requirements="R-CDP-QUEUE-CREDIT" title="Only the queue is lent back: an attempt that works too long still fails." />
   </requirement>
   <requirement id="R-CDP-REDIRECT-GUARD" kind="requirement" state="tested" gaps="G-NAV-HOSTS-REDIRECT-LOADS">
+    <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s6_chained_same_host_then_foreign_redirect" requirements="R-CDP-REDIRECT-GUARD" title="S6: An allowed same-host 302 continues, then its second-hop 302 to a foreign host is blocked before dispatch." />
     <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_playwright_cleanup_that_hangs_does_not_hold_the_call" requirements="R-CDP-REDIRECT-GUARD" title="Real Chrome (sim S9): after a timed-out navigation Fetch.disable and detach may not answer; exit stays bounded." />
     <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_playwright_continues_an_allowed_hop_and_a_foreign_sub_frame" requirements="R-CDP-REDIRECT-GUARD" title="Allowed hosts and sub-frame documents pass untouched." />
     <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_playwright_disables_the_interception_after_the_main_document" requirements="R-CDP-REDIRECT-GUARD" title="The interception is off once the main document answered." />
     <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_playwright_fails_a_foreign_redirect_hop_before_chrome_sends_it" requirements="R-CDP-REDIRECT-GUARD" title="A 302 to a foreign host is failed with BlockedByClient, never continued." />
+    <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_playwright_guard_bounds_hanging_cdp_session_and_frame_tree_setup" requirements="R-CDP-REDIRECT-GUARD" title="Setup calls (new_cdp_session and Page.getFrameTree) must honor COMMAND_TIMEOUT_S rather than hanging forever." />
+    <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_playwright_guard_cancels_pending_answer_tasks_and_removes_listener_before_disable" requirements="R-CDP-REDIRECT-GUARD" title="Lingering Fetch.continueRequest tasks must be cancelled on exit rather than leaked past teardown." />
+    <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_playwright_guard_never_enables_fetch_when_listener_registration_fails" requirements="R-CDP-REDIRECT-GUARD" title="Enabling Fetch without a Fetch.requestPaused listener would deadlock every navigation in Chrome." />
+    <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_playwright_guard_still_registers_listener_when_get_frame_tree_fails" requirements="R-CDP-REDIRECT-GUARD" title="If Page.getFrameTree raises, the listener must still register before Fetch.enable so Chrome never deadlocks." />
     <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_playwright_navigates_when_the_interception_cannot_be_switched_on" requirements="R-CDP-REDIRECT-GUARD" title="A refused Fetch.enable keeps today's behaviour and says so." />
     <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_raw_continues_an_allowed_hop_and_a_foreign_sub_frame" requirements="R-CDP-REDIRECT-GUARD" title="Allowed hosts and sub-frame documents pass untouched on the raw path." />
     <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_raw_disables_the_interception_after_the_main_document" requirements="R-CDP-REDIRECT-GUARD" title="The interception is off once the main document answered." />
@@ -373,6 +383,7 @@
   </requirement>
   <requirement id="R-CDP-SIM-S10" kind="requirement" state="tested" gaps="G-CDP-SIM-RETAINED-TARGET">
     <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s10_closed_target_between_calls" requirements="R-CDP-SIM-S10.closed-target" title="S10: Externally close a successfully read owned target; the next real public search never hangs." />
+    <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s10_target_closed_mid_read_fails_cleanly_and_recovers" requirements="R-CDP-SIM-S10.closed-target" title="S10: Externally close the owned target mid-read; evaluate fails boundedly, teardown stays clean, next search passes." />
   </requirement>
   <requirement id="R-CDP-SIM-S2" kind="requirement" state="tested">
     <test file="packages/mcp-core/tests/sim/test_scenarios.py" name="test_s2_401_self_reload" requirements="R-CDP-SIM-S2" title="S2: DNS's 401 main document self-reloads to 200; the waiting public call succeeds." />
@@ -382,6 +393,7 @@
   </requirement>
   <requirement id="R-CDP-SIM-S4" kind="requirement" state="tested">
     <test file="packages/mcp-core/tests/sim/test_scenarios.py" name="test_s4_429_fail_fast" requirements="R-CDP-SIM-S4" title="S4: A 429 whose body never finishes is refused before parsing/settling, within 12 seconds, and its tab closes." />
+    <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s9_cancelled_hanging_navigation_closes_tab_and_recovers" requirements="R-CDP-SIM-S4" title="S9/S4: Cancelling an in-flight hung navigation tears down its owned tab, frees the permit and recovers." />
     <test file="packages/mcp-core/tests/test_chrome_cdp.py" name="test_raw_page_close_confirms_and_retries_when_chrome_keeps_the_tab" requirements="R-CDP-SIM-S4" title="R-CDP-SIM-S4: _RawCdpPage.close() re-checks Target.getTargets and closes again if Chrome kept the tab." />
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_403_response_waits_for_commit_and_antibot_recheck" requirements="R-CDP-SIM-S4" />
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_shielded_cleanup_completes_target_close_when_caller_cancels" requirements="R-CDP-SIM-S4" />
@@ -392,11 +404,15 @@
     <test file="packages/mcp-core/tests/test_raw_targets.py" name="test_a_failing_command_ends_the_close_without_raising" requirements="R-CDP-SIM-S4" />
     <test file="packages/mcp-core/tests/test_raw_targets.py" name="test_a_tab_that_never_goes_stops_after_the_attempts" requirements="R-CDP-SIM-S4" />
     <test file="packages/mcp-core/tests/test_raw_targets.py" name="test_an_answer_without_a_target_list_is_not_taken_as_closed" requirements="R-CDP-SIM-S4" />
+    <test file="packages/mcp-core/tests/test_raw_targets.py" name="test_empty_target_id_returns_false_without_sending_cdp_commands" requirements="R-CDP-SIM-S4" />
+    <test file="packages/mcp-core/tests/test_raw_targets.py" name="test_negative_recheck_delay_is_clamped_to_zero" requirements="R-CDP-SIM-S4" />
+    <test file="packages/mcp-core/tests/test_raw_targets.py" name="test_non_positive_or_non_finite_timeout_returns_false_without_sending" requirements="R-CDP-SIM-S4" />
   </requirement>
   <requirement id="R-CDP-SIM-S5" kind="requirement" state="tested" gaps="G-CDP-SIM-HANDOFF-WAITING">
     <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s5_signal_held_challenge" requirements="R-CDP-SIM-S5.waiting" title="S5: Signal the origin only while a committed refusal still holds the waiting call." />
   </requirement>
   <requirement id="R-CDP-SIM-S6" kind="requirement" state="tested" gaps="G-NAV-HOSTS-REDIRECT-LOADS">
+    <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s6_chained_same_host_then_foreign_redirect" requirements="R-CDP-SIM-S6.redirect" title="S6: An allowed same-host 302 continues, then its second-hop 302 to a foreign host is blocked before dispatch." />
     <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s6_cross_host_redirect" requirements="R-CDP-SIM-S6.redirect" title="S6: A foreign redirect is refused before its otherwise valid DNS tiles can become results." />
     <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s6_foreign_url_opens_no_tab" requirements="R-CDP-SIM-S6.input" title="S6: A valid-looking card path on a foreign host fails before even transient tab creation." />
   </requirement>
@@ -408,6 +424,8 @@
   </requirement>
   <requirement id="R-CDP-SIM-S9" kind="requirement" state="tested">
     <test file="packages/mcp-core/tests/sim/test_scenarios.py" name="test_s9_hang_timeout" requirements="R-CDP-SIM-S9" title="S9: A real never-responding HTTPS origin hits the navigation budget, not the outer watchdog." />
+    <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s9_cancelled_hanging_navigation_closes_tab_and_recovers" requirements="R-CDP-SIM-S9" title="S9/S4: Cancelling an in-flight hung navigation tears down its owned tab, frees the permit and recovers." />
+    <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s9_navigation_deadline_expiration_leaves_no_orphan_tab" requirements="R-CDP-SIM-S9" title="S9: A bounded_attempt deadline expiring during a hung navigation aborts fast with zero leaked tabs or permits." />
   </requirement>
   <requirement id="R-CHALLENGE-ACTION" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_card_popup_challenge_is_json_with_the_challenge_contract" requirements="R-CHALLENGE-ACTION" title="The x5sec verdict must reach the agent through the public card tool as the" />
@@ -820,7 +838,13 @@
     <test file="packages/ozon-connector/tests/test_search_count_contract.py" name="test_a_magnitude_review_count_is_not_read_as_a_plausible_integer" requirements="R-COUNT-PARSE" title="R05: &quot;1.2K отзывов&quot; must not become 12." />
   </requirement>
   <requirement id="R-CREDENTIALS" kind="rule" state="gap" gaps="G-CREDENTIALS-UNTESTED" />
-  <requirement id="R-CROSS-PLATFORM" kind="rule" state="gap" gaps="G-CROSS-PLATFORM-UNTESTED" />
+  <requirement id="R-CROSS-PLATFORM" kind="rule" state="tested" gaps="G-CROSS-PLATFORM-UNTESTED">
+    <test file="packages/mcp-core/tests/test_process.py" name="test_kill_process_group_refuses_to_signal_the_callers_own_group" requirements="R-CROSS-PLATFORM" title="A child spawned without start_new_session shares our PGID; never SIGKILL ourselves." />
+    <test file="packages/mcp-core/tests/test_process.py" name="test_taskkill_env_supplies_trusted_system_drive_and_path_without_hijack" requirements="R-CROSS-PLATFORM" title="Trusted SystemDrive and PATH avoid multi-second Windows taskkill stalls without trusting os.environ." />
+    <test file="packages/mcp-core/tests/test_process.py" name="test_terminate_process_tree_falls_back_to_kill_when_taskkill_returns_nonzero" requirements="R-CROSS-PLATFORM" title="Chrome 158 on Windows can cause taskkill /T /F to exit 255 without killing the parent; proc.kill must run." />
+    <test file="packages/mcp-core/tests/test_process.py" name="test_terminate_process_tree_reaps_a_real_child_and_grandchild_and_closes_pipes" requirements="R-CROSS-PLATFORM" title="Real OS process-tree proof (no mocked taskkill/killpg): both child and grandchild die and pipes close." />
+    <test file="packages/mcp-core/tests/test_process.py" name="test_windows_system_dir_ignores_truncated_buffer_size_and_falls_back" requirements="R-CROSS-PLATFORM" title="GetSystemDirectoryW returns required size &gt;= len(buf) without writing buf; must not return empty relative path." />
+  </requirement>
   <requirement id="R-DECISION-INSPECT-REVIEWS" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_ozon_keeps_only_reviews_attributed_to_the_requested_sku_in_native_order" requirements="R-DECISION-INSPECT-REVIEWS.samples" />
     <test file="packages/compare-connector/tests/test_decision_inspect_reviews.py" name="test_ozon_partial_sample_keeps_native_stop_reason" requirements="R-DECISION-INSPECT-REVIEWS.fail-soft" />
@@ -847,6 +871,7 @@
   </requirement>
   <requirement id="R-DOCS-TOOLS" kind="requirement" state="tested">
     <test file="scripts/test_gen_tools_doc.py" name="test_check_rejects_a_stale_docs_file_and_accepts_a_fresh_one" requirements="R-DOCS-TOOLS" />
+    <test file="scripts/test_gen_tools_doc.py" name="test_dsh_readme_counts_skill_catalog_entries_dynamically" requirements="R-DOCS-TOOLS" title="Adding a new skill directory must update the dsh README skill count instead of hardcoding 14." />
     <test file="scripts/test_gen_tools_doc.py" name="test_every_tool_of_each_profile_appears_exactly_once" requirements="R-DOCS-TOOLS" />
     <test file="scripts/test_gen_tools_doc.py" name="test_generated_docs_are_deterministic_between_runs" requirements="R-DOCS-TOOLS" />
     <test file="scripts/test_gen_tools_doc.py" name="test_parameter_rendering_covers_required_default_enum_and_array" requirements="R-DOCS-TOOLS" />
@@ -873,6 +898,8 @@
   <requirement id="R-DRIFT" kind="rule" state="tested" gaps="G-LIVE-SMOKE-STRENGTH">
     <test file="packages/lamoda-connector/tests/test_server.py" name="test_selfcheck_reports_graphql_parser_drift_and_refusal_page_blocked" requirements="R-DRIFT" />
     <test file="packages/mcp-core/tests/test_kit.py" name="test_render_json_refusals_are_json_errors" requirements="R-DRIFT" title="Every render_json refusal must carry the shared error JSON the agent reads" />
+    <test file="packages/mcp-core/tests/test_models.py" name="test_selfcheck_entry_base_preserves_extra_diagnostics_on_round_trip" requirements="R-DRIFT" />
+    <test file="packages/mcp-core/tests/test_models.py" name="test_selfcheck_response_base_defaults_and_typed_subclass_round_trip" requirements="R-DRIFT" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_selfcheck_result_all_healthy_is_success" requirements="R-DRIFT" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_selfcheck_result_drift_dominates" requirements="R-DRIFT" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_selfcheck_result_inconclusive_beats_all_healthy" requirements="R-DRIFT" />
@@ -922,6 +949,7 @@
   <requirement id="R-ERROR-PASSTHROUGH" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_connector_error_passthrough.py" name="test_a_busy_handoff_keeps_its_status_and_retry_delay" requirements="R-ERROR-PASSTHROUGH" title="409 and the delay are what the caller acts on: they must survive." />
     <test file="packages/compare-connector/tests/test_connector_error_passthrough.py" name="test_compare_keeps_the_busy_delay_of_a_source" requirements="R-ERROR-PASSTHROUGH" title="Through compare, the machine fields reach the outcome as well." />
+    <test file="packages/mcp-core/tests/test_errors.py" name="test_raise_tool_error_and_passthrough_json_redaction_and_old_build" requirements="R-ERROR-PASSTHROUGH" />
     <test file="packages/yandex-connector/tests/test_ldjson_and_403_truth.py" name="test_unexpected_internal_error_wraps_into_tool_error" requirements="R-ERROR-PASSTHROUGH" />
   </requirement>
   <requirement id="R-ERRORS" kind="rule" state="tested">
@@ -933,6 +961,10 @@
     <test file="packages/avito-connector/tests/test_item_closed.py" name="test_a_page_without_any_state_still_falls_back_to_the_visible_text" requirements="R-ERRORS" />
     <test file="packages/avito-connector/tests/test_item_closed.py" name="test_closed_state_reads_service_data_only" requirements="R-ERRORS" />
     <test file="packages/avito-connector/tests/test_item_state.py" name="test_a_missing_or_removed_ad_stays_not_found" requirements="R-ERRORS" title="The contract of main: a missing or removed ad is not_found, never a healthy card." />
+    <test file="packages/mcp-core/tests/test_errors.py" name="test_all_error_codes_and_retryable_partition_are_pinned" requirements="R-ERRORS" />
+    <test file="packages/mcp-core/tests/test_errors.py" name="test_every_connector_error_subclass_serializes_expected_wire_fields" requirements="R-ERRORS" />
+    <test file="packages/mcp-core/tests/test_errors.py" name="test_raise_tool_error_and_passthrough_json_redaction_and_old_build" requirements="R-ERRORS" />
+    <test file="packages/mcp-core/tests/test_http.py" name="test_classify_http_error_covers_every_status_family" requirements="R-ERRORS" />
     <test file="packages/mcp-core/tests/test_kit.py" name="test_render_json_refusals_are_json_errors" requirements="R-ERRORS" title="Every render_json refusal must carry the shared error JSON the agent reads" />
   </requirement>
   <requirement id="R-FIRST-RUN-PROBE" kind="requirement" state="tested">
@@ -993,6 +1025,7 @@
     <test file="scripts/test_grace_index.py" name="test_failed_gate_is_recorded_and_both_evidence_modes_fail" requirements="R-GRACE-INDEX.evidence" />
     <test file="scripts/test_grace_index.py" name="test_function_method_and_class_markers_union_without_importing_tests" requirements="R-GRACE-INDEX" />
     <test file="scripts/test_grace_index.py" name="test_gates_find_their_basetemp_parent" requirements="R-GRACE-INDEX.evidence" title="pytest makes --basetemp but not its parent: run_gates must create .tmp/evidence first." />
+    <test file="scripts/test_grace_index.py" name="test_new_workspace_package_tests_are_discovered_automatically" requirements="R-GRACE-INDEX" title="A newly added workspace package under packages/&lt;new&gt;/tests/ is traced without editing grace_index.py." />
     <test file="scripts/test_grace_index.py" name="test_stale_index_bytes_fail_without_rewriting_committed_file" requirements="R-GRACE-INDEX" />
     <test file="scripts/test_grace_index.py" name="test_two_writes_are_byte_identical_sorted_and_lf_only" requirements="R-GRACE-INDEX" />
     <test file="scripts/test_grace_index.py" name="test_unknown_requirement_and_invariant_ids_are_all_named" requirements="R-GRACE-INDEX" />
@@ -1408,6 +1441,8 @@
     <test file="packages/mcp-core/tests/test_build_age.py" name="test_error_reference_documents_optional_age_info" requirements="R-OLD-BUILD-INFO" />
     <test file="packages/mcp-core/tests/test_build_age.py" name="test_release_date_is_declared_as_iso_metadata" requirements="R-OLD-BUILD-INFO" />
     <test file="packages/mcp-core/tests/test_build_age.py" name="test_tool_error_adds_only_optional_old_build_and_preserves_all_other_fields" requirements="R-OLD-BUILD-INFO" />
+    <test file="packages/mcp-core/tests/test_errors.py" name="test_raise_tool_error_and_passthrough_json_redaction_and_old_build" requirements="R-OLD-BUILD-INFO.error" />
+    <test file="packages/mcp-core/tests/test_facades.py" name="test_mcp_core_facade_exports_and_release_metadata" requirements="R-OLD-BUILD-INFO" />
     <test file="scripts/test_bump_version.py" name="test_an_existing_core_package_must_declare_its_release_date" requirements="R-OLD-BUILD-INFO" />
     <test file="scripts/test_bump_version.py" name="test_release_date_is_a_separate_declared_site_bumped_to_today" requirements="R-OLD-BUILD-INFO" />
   </requirement>
@@ -1606,6 +1641,7 @@
   <requirement id="R-RELEASE-BUMP" kind="requirement" state="tested">
     <test file="scripts/test_bump_version.py" name="test_a_bad_version_exits_2" requirements="R-RELEASE-BUMP" />
     <test file="scripts/test_bump_version.py" name="test_a_failed_post_write_check_makes_the_bump_fail" requirements="R-RELEASE-BUMP" />
+    <test file="scripts/test_bump_version.py" name="test_adding_a_new_workspace_package_with_varied_core_pin_shapes_is_bumped_and_checked" requirements="R-RELEASE-BUMP" title="New workspace packages must be discovered dynamically regardless of TOML pin formatting or comments." />
     <test file="scripts/test_bump_version.py" name="test_dry_run_prints_the_plan_and_writes_nothing" requirements="R-RELEASE-BUMP" />
     <test file="scripts/test_bump_version.py" name="test_every_site_family_is_bumped" requirements="R-RELEASE-BUMP" />
     <test file="scripts/test_bump_version.py" name="test_server_json_advertises_pypi_and_oci_within_registry_meta_budget" requirements="R-RELEASE-BUMP" />
@@ -1630,6 +1666,8 @@
   <requirement id="R-SECRET-REDACTION" kind="requirement" state="tested">
     <test file="packages/aliexpress-connector/tests/test_server.py" name="test_search_extract_drift_is_json_with_a_redacted_preview" requirements="R-SECRET-REDACTION" title="A failed extract must reach the agent as the shared JSON error, not a bare" />
     <test file="packages/avito-connector/tests/test_server.py" name="test_fetch_debug_never_leaks_tier1_exception_secrets" requirements="R-SECRET-REDACTION" />
+    <test file="packages/mcp-core/tests/test_errors.py" name="test_raise_tool_error_and_passthrough_json_redaction_and_old_build" requirements="R-SECRET-REDACTION" />
+    <test file="packages/mcp-core/tests/test_logging.py" name="test_log_event_emits_redacted_json_to_stderr_and_zero_bytes_to_stdout" requirements="R-SECRET-REDACTION" title="Real subprocess pipe capture: stdout stays completely empty while stderr carries valid redacted JSON." />
     <test file="packages/mcp-core/tests/test_redact.py" name="test_redacting_twice_changes_nothing" requirements="R-SECRET-REDACTION" title="The logging and error functions redact their input even when a caller" />
     <test file="packages/mcp-core/tests/test_redaction_guarantees.py" name="test_log_event_redacts_a_raw_secret_field" requirements="R-SECRET-REDACTION" />
     <test file="packages/mcp-core/tests/test_redaction_guarantees.py" name="test_raise_tool_error_redacts_the_raw_message" requirements="R-SECRET-REDACTION" />
@@ -1724,8 +1762,14 @@
     <test file="scripts/test_e2e_stdio_check.py" name="test_sources_accept_complete_current_state" requirements="R-STDIO-PROBE.version" />
     <test file="scripts/test_e2e_stdio_check.py" name="test_sources_reject_incomplete_or_stale_state" requirements="R-STDIO-PROBE.version" />
     <test file="scripts/test_e2e_stdio_check.py" name="test_sources_reject_missing_or_malformed_payload" requirements="R-STDIO-PROBE.version" />
+    <test file="scripts/test_stdio_probe.py" name="test_docker_probe_derives_expected_surface_from_sources_registry" requirements="R-STDIO-PROBE.version" title="Docker probe stays stdlib-only and tracks newly mounted sources instead of hardcoding counts." />
   </requirement>
-  <requirement id="R-STDOUT" kind="rule" state="gap" gaps="G-STDOUT-UNTESTED" />
+  <requirement id="R-STDOUT" kind="rule" state="tested">
+    <test file="packages/mcp-core/tests/test_logging.py" name="test_log_event_emits_redacted_json_to_stderr_and_zero_bytes_to_stdout" requirements="R-STDOUT" title="Real subprocess pipe capture: stdout stays completely empty while stderr carries valid redacted JSON." />
+    <test file="packages/mcp-core/tests/test_logging.py" name="test_make_stderr_logger_reuses_single_handler_without_propagation" requirements="R-STDOUT" />
+    <test file="scripts/test_check_no_print.py" name="test_check_no_print_allows_stderr_logging_and_operator_cli_entrypoints" requirements="R-STDOUT" />
+    <test file="scripts/test_check_no_print.py" name="test_check_no_print_rejects_stdout_writes" requirements="R-STDOUT" />
+  </requirement>
   <requirement id="R-TAOBAO-GRID-LOADING" kind="requirement" state="tested">
     <test file="packages/taobao-connector/tests/test_search_loading.py" name="test_a_page_with_login_routes_is_never_polled_as_a_loading_grid" requirements="R-TAOBAO-GRID-LOADING" title="Pre-release audit 2026-10-30: «加载中» alone used to turn this page into a retryable timeout." />
   </requirement>
@@ -1763,6 +1807,9 @@
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_the_advertised_photos_argument_is_capped_at_three_and_off_by_default" requirements="R-TOOL-SCHEMA" title="Review #199: the cap is 3, not 5; the description is short and points to the guide." />
     <test file="packages/kns-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
     <test file="packages/marketplace-connector/tests/conformance/test_tool_annotations.py" name="test_every_advertised_tool_has_complete_deduplicated_annotations" requirements="R-TOOL-SCHEMA" />
+    <test file="packages/mcp-core/tests/test_models.py" name="test_meta_out_base_defaults_isolation_and_subclassing" requirements="R-TOOL-SCHEMA" />
+    <test file="packages/mcp-core/tests/test_models.py" name="test_selfcheck_response_base_defaults_and_typed_subclass_round_trip" requirements="R-TOOL-SCHEMA" />
+    <test file="packages/mcp-core/tests/test_output_schema.py" name="test_apply_preserves_distinct_tool_and_annotation_titles" requirements="R-TOOL-SCHEMA" title="When Tool.title and annotations.title intentionally differ, neither is overwritten." />
     <test file="packages/mcp-core/tests/test_output_schema.py" name="test_apply_promotes_and_deduplicates_tool_annotations_title" requirements="R-TOOL-SCHEMA" />
     <test file="packages/mcp-core/tests/test_output_schema.py" name="test_compact_returns_fresh_empty_object_schema_copies" requirements="R-TOOL-SCHEMA" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
@@ -1779,6 +1826,12 @@
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_photos_zero_makes_no_extra_request_and_returns_the_plain_card" requirements="R-TRANSPORT" title="Review #199: photos=0 (the default) must not fetch anything beyond the card page." />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_sync_photo_get_disables_redirects_and_rechecks_host" requirements="R-TRANSPORT" />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_the_first_refusal_stops_the_photo_loop_with_its_status" requirements="R-TRANSPORT" title="Review #199: a photos_status for every outcome; the loop stops at the first one, no retry." />
+    <test file="packages/mcp-core/tests/test_facades.py" name="test_transport_facade_exports_and_imports_without_optional_browser_packages" requirements="R-TRANSPORT" />
+    <test file="packages/mcp-core/tests/test_http.py" name="test_get_timeout_options_and_cache_behavior" requirements="R-TRANSPORT" />
+    <test file="packages/mcp-core/tests/test_http.py" name="test_parse_retry_after_absent_or_junk_is_none" requirements="R-TRANSPORT" />
+    <test file="packages/mcp-core/tests/test_http.py" name="test_parse_retry_after_never_returns_a_non_finite_or_negative_delay" requirements="R-TRANSPORT" title="The Retry-After header is wire-authored: a hostile or drifted ``1e999``" />
+    <test file="packages/mcp-core/tests/test_http.py" name="test_parse_retry_after_parses_http_dates_in_utc" requirements="R-TRANSPORT" title="HTTP-date values (future GMT, past GMT, and naive dates without timezone) use UTC and clamp past dates to 0.0." />
+    <test file="packages/mcp-core/tests/test_http.py" name="test_parse_retry_after_reads_seconds" requirements="R-TRANSPORT" />
   </requirement>
   <requirement id="R-TRANSPORT-HEALTH" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_health.py" name="test_health_is_advertised_as_read_only" requirements="R-TRANSPORT-HEALTH" />
@@ -1794,6 +1847,8 @@
     <test file="packages/marketplace-connector/tests/test_health.py" name="test_needs_cdp_reads_a_mount_name_through_its_canonical_source" requirements="R-TRANSPORT-HEALTH" title="A mount name that differs from its capability key still finds its row." />
   </requirement>
   <requirement id="R-VERSION" kind="rule" state="tested">
+    <test file="packages/mcp-core/tests/test_facades.py" name="test_mcp_core_facade_exports_and_release_metadata" requirements="R-VERSION" />
+    <test file="scripts/test_bump_version.py" name="test_adding_a_new_workspace_package_with_varied_core_pin_shapes_is_bumped_and_checked" requirements="R-VERSION" title="New workspace packages must be discovered dynamically regardless of TOML pin formatting or comments." />
     <test file="scripts/test_bump_version.py" name="test_deleting_one_plugin_manifest_fails_the_version_check" requirements="R-VERSION" title="Deleting one of the 5 plugin manifests must fail check_versions, not shrink the table." />
     <test file="scripts/test_bump_version.py" name="test_server_json_advertises_pypi_and_oci_within_registry_meta_budget" requirements="R-VERSION" />
     <test file="scripts/test_bump_version.py" name="test_server_json_pypi_key_order_and_strict_root_version" requirements="R-VERSION" />

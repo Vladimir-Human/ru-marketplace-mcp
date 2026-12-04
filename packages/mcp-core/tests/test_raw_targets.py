@@ -94,3 +94,26 @@ def test_an_answer_without_a_target_list_is_not_taken_as_closed(answer: Any) -> 
     browser = FakeBrowser(ignored=0, answer=answer)
     assert _close(browser) is False
     assert browser.methods() == ["Target.closeTarget", "Target.getTargets"]
+
+
+@pytest.mark.req("R-CDP-SIM-S4")
+@pytest.mark.parametrize("target_id", ["", "   "])
+def test_empty_target_id_returns_false_without_sending_cdp_commands(target_id: str) -> None:
+    browser = FakeBrowser(ignored=0)
+    assert asyncio.run(raw_targets.close_target(browser.send, target_id, timeout_s=8.0, recheck_s=0)) is False
+    assert browser.calls == []
+
+
+@pytest.mark.req("R-CDP-SIM-S4")
+@pytest.mark.parametrize("bad_timeout", [0.0, -1.0, float("nan"), float("inf")])
+def test_non_positive_or_non_finite_timeout_returns_false_without_sending(bad_timeout: float) -> None:
+    browser = FakeBrowser(ignored=0)
+    assert asyncio.run(raw_targets.close_target(browser.send, "T1", timeout_s=bad_timeout, recheck_s=0)) is False
+    assert browser.calls == []
+
+
+@pytest.mark.req("R-CDP-SIM-S4")
+def test_negative_recheck_delay_is_clamped_to_zero() -> None:
+    browser = FakeBrowser(ignored=0)
+    assert asyncio.run(raw_targets.close_target(browser.send, "T1", timeout_s=8.0, recheck_s=-1.0)) is True
+    assert browser.methods() == ["Target.closeTarget", "Target.getTargets"]

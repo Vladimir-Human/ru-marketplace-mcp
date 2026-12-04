@@ -263,3 +263,21 @@ def test_the_printed_token_numbers_follow_the_stated_rule(measurements: tuple[ge
         label = gen.DSH_MODE_LABELS[measurement.profile.name]
         assert f"| {label} | ~{printed} tokens per request | {measurement.tool_count} |" in dsh_readme
         assert f"(≈{printed} tokens)" in docs
+
+
+@pytest.mark.req("R-DOCS-TOOLS")
+def test_dsh_readme_counts_skill_catalog_entries_dynamically(
+    tmp_path: Path, measurements: tuple[gen.Measurement, ...]
+) -> None:
+    """Adding a new skill directory must update the dsh README skill count instead of hardcoding 14."""
+    (tmp_path / "README.md").write_text(STALE_README, encoding="utf-8", newline="\n")
+    _seed_readme_en(tmp_path)
+    _seed_dsh_readme(tmp_path)
+    for name in ("skill-a", "skill-b", "skill-c"):
+        skill = tmp_path / "dsh" / "skills" / name / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("# skill\n", encoding="utf-8")
+
+    outputs = gen.render_outputs(tmp_path)
+    dsh_text = outputs[tmp_path / gen.DSH_README_PATH]
+    assert "| Skills only (default) | 3 skill catalog entries; no MCP schemas | 0 |" in dsh_text
