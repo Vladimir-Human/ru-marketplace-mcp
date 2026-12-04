@@ -1,0 +1,12 @@
+{
+  "url": "https://web-agr.chitai-gorod.ru/web/api/v2/search/product?customerCityId=213&products[page]=1&products[per-page]=5&phrase=zzzzzxq9918273notexist",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET web-agr.chitai-gorod.ru/web/api/v2/search/product for nonsense query; kept verbatim",
+  "ground_truth": {
+    "query": "zzzzzxq9918273notexist",
+    "total": 0,
+    "displayed_items": [],
+    "note": "Honest zero-match search proving genuine upstream text filtering."
+  },
+  "sha256": "da1c96ade08f93177c00bb5f82cc6ec13c9b9adb163abad9a3c0cc36196b0c33"
+}

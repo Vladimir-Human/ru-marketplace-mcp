@@ -1,0 +1,12 @@
+{
+  "url": "https://web-agr.chitai-gorod.ru/web/api/v2/search/product?customerCityId=213&products[page]=1&products[per-page]=5&sortPreset=priceAsc&phrase=%D0%B4%D1%8E%D0%BD%D0%B0",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET with sortPreset=priceAsc; kept verbatim",
+  "ground_truth": {
+    "query": "дюна",
+    "sort": "priceAsc",
+    "first_price_rub": 65.0,
+    "note": "Ascending price sort verified live: 65, 159, 159, 159, 189 RUB."
+  },
+  "sha256": "985e16908be98d426de10e32b4b8c2afcca51dd5385bb410cd4e416599fbb4a5"
+}

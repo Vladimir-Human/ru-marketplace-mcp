@@ -1,0 +1,21 @@
+{
+  "url": "https://api.petrovich.ru/catalog/v5/search-d?q=%D0%BA%D0%B5%D1%80%D0%B0%D0%BC%D0%BE%D0%B3%D1%80%D0%B0%D0%BD%D0%B8%D1%82&limit=5&offset=0&sort=natural_desc&city_code=msk&client_id=pet_site",
+  "captured_at": "2026-12-04",
+  "method": "captured live on 2026-12-04 via read-only Chrome CDP in-page fetch on moscow.petrovich.ru; kept first 4 tile products (trimmed filters/assoc_bundles)",
+  "ground_truth": {
+    "query": "керамогранит",
+    "displayed_items": [
+      {
+        "code": 1084188,
+        "unit": "упак",
+        "price_rub": 1699.68,
+        "card_price_rub": 1650.48,
+        "alt_unit": "м2",
+        "alt_unit_price_rub": 1071.0,
+        "alt_unit_card_price_rub": 1040.0
+      }
+    ],
+    "note": "Proves primary pack unit price ('упак') and alternate per-m2 price ('м2') stay cleanly separated alongside club-card pricing."
+  },
+  "sha256": "6d6a681a6b4cc319c34ab5f619873a538358b9696955a78011a32633fe9f4149"
+}
