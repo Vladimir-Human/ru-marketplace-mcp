@@ -240,6 +240,24 @@
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_shielded_cleanup_completes_target_close_when_caller_cancels" requirements="R-CDP-NAV-TIMEOUT.qrator-429" />
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_stalled_429_fails_fast_before_commit_and_confirms_target_close" requirements="R-CDP-NAV-TIMEOUT.qrator-429" />
   </requirement>
+  <requirement id="R-CDP-PORT-FALLBACK" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_cli_cdp_port_owner.py" name="test_cli_start_status_doctor_and_health_reuse_persisted_fallback_port" requirements="R-CDP-PORT-FALLBACK.persisted-reuse" title="CLI browser start/status, doctor, and marketplace_health all follow a READY persisted fallback port." />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_concurrent_autostart_falls_back_once_and_all_attach" requirements="R-CDP-PORT-FALLBACK.concurrent-autostart" />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_explicit_port_disabled_fallback_and_remote_keep_strict_refusal" requirements="R-CDP-PORT-FALLBACK.explicit-strict" />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_failed_fallback_launch_does_not_persist_dead_port_or_leak_profile" requirements="R-CDP-PORT-FALLBACK.free-port-launch" />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_fallback_skips_unrelated_ready_devtools_browser_in_range" requirements="R-CDP-PORT-FALLBACK.free-port-launch" title="SECURITY.md: never hijack an unrelated DevTools browser on another port." />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_fallback_uses_ephemeral_port_when_range_is_exhausted" requirements="R-CDP-PORT-FALLBACK.free-port-launch" />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_malformed_or_non_loopback_port_files_are_ignored_safely" requirements="R-CDP-PORT-FALLBACK.persisted-reuse" />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_open_page_uses_persisted_fallback_port_when_primary_is_held" requirements="R-CDP-PORT-FALLBACK.persisted-reuse" title="Connector open_page attaches to the persisted READY fallback port instead of failing on held 9222." />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_persisted_port_is_reused_across_all_entry_points_without_spawning" requirements="R-CDP-PORT-FALLBACK.persisted-reuse" />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_persisted_port_is_reused_when_primary_port_is_unreachable" requirements="R-CDP-PORT-FALLBACK.persisted-reuse" title="If everyday Chrome later closed (9222 free), still reuse our running fallback Chrome." />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_range_parsing_and_bounds" requirements="R-CDP-PORT-FALLBACK.free-port-launch" />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_start_browser_falls_back_to_free_port_and_persists" requirements="R-CDP-PORT-FALLBACK.free-port-launch" />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_symlink_port_file_is_refused_for_read_and_write" requirements="R-CDP-PORT-FALLBACK.persisted-reuse" />
+    <test file="packages/mcp-core/tests/test_cdp_port_fallback.py" name="test_unset_env_port_falls_back_from_default_and_default_launch_clears_stale_file" requirements="R-CDP-PORT-FALLBACK.free-port-launch" title="Unset CHROME_CDP_PORT triggers fallback when default port is held, and clears stale file on default launch." />
+    <test file="scripts/test_live_check_cdp_port_owner.py" name="test_preflight_connects_to_persisted_fallback_port_when_primary_is_held" requirements="R-CDP-PORT-FALLBACK.persisted-reuse" />
+    <test file="scripts/test_start_chrome_cdp.py" name="test_launchers_support_automatic_fallback_and_port_file_persistence" requirements="R-CDP-PORT-FALLBACK.launchers" />
+  </requirement>
   <requirement id="R-CDP-PORT-OWNER" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_cli_cdp_port_owner.py" name="test_browser_start_cli_refuses_the_404_listener" requirements="R-CDP-PORT-OWNER.start" />
     <test file="packages/marketplace-connector/tests/test_cli_cdp_port_owner.py" name="test_browser_status_and_show_give_port_advice_instead_of_a_start_hint" requirements="R-CDP-PORT-OWNER.status" />
