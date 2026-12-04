@@ -1,0 +1,27 @@
+{
+  "url": "https://dixy.ru/ajax/listing-json.php?block=product-list&sid=0&perPage=30&page=1&searchQuery=%D0%BC%D0%BE%D0%BB%D0%BE%D0%BA%D0%BE&getFullData&gl_filter=&useTracking=true&collect_stat",
+  "captured_at": "2026-12-04",
+  "method": "captured live via Chrome CDP on the owner's machine; trimmed to 3 items (regular 2000066819, everyday promo 2000271385, Клуб Друзей Дикси status=kdd 2000335387); store address and preview arrays stripped",
+  "ground_truth": {
+    "total_results": 399,
+    "regular": {
+      "xml_id": "2000066819",
+      "price_rub": 129.99,
+      "old_price_rub": null,
+      "card_price_rub": null
+    },
+    "promo": {
+      "xml_id": "2000271385",
+      "price_rub": 89.99,
+      "old_price_rub": 99.99,
+      "card_price_rub": null
+    },
+    "kdd_club": {
+      "xml_id": "2000335387",
+      "price_rub": 189.9,
+      "old_price_rub": null,
+      "card_price_rub": 159.9
+    }
+  },
+  "sha256": "0dfbc5021aaa81588174845c40fc46558cff68f5a4f1ac49436ff4cb6e207f23"
+}

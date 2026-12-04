@@ -1,0 +1,329 @@
+{
+  "results": [
+    {
+      "code": "382717",
+      "name": "Сыр мягкий Буррата 47%, «Наши Фермы», Россия БЗМЖ",
+      "url": "/i/382717/",
+      "images": [
+        {
+          "imageType": "PRIMARY",
+          "format": "product",
+          "url": "https://images.av.ru/av.ru/product/h45/h3d/8943901605918.jpg"
+        }
+      ],
+      "active": true,
+      "sellingRestrictionData": {
+        "stopAlcohol": false,
+        "stopSmoking": false,
+        "hideCartButton": false,
+        "hidePrice": false,
+        "showPassport": false,
+        "nonListing": false,
+        "nonCollection": false,
+        "nonChangeQuantity": false,
+        "eighteenPlus": false,
+        "showAgeConfirmPopup": false
+      },
+      "productOnOrder": false,
+      "thresholds": [],
+      "isStampProduct": false,
+      "farmLink": "italianskie-tradicii",
+      "commissionProduct": false,
+      "priceData": {
+        "price": 1494,
+        "pricePerWeight": 2490
+      },
+      "stockData": {
+        "stockLevel": 99,
+        "status": {
+          "code": "inStock",
+          "type": "StockLevelStatus"
+        }
+      },
+      "labelsData": [
+        {
+          "colorCss": "#E3BD8A",
+          "textColorCss": "#FFFFFF",
+          "type": "FARM",
+          "text": "фермерский продукт",
+          "frozenIcon": false,
+          "imageUrl": "",
+          "altText": "",
+          "placements": [
+            "TITLE"
+          ]
+        }
+      ],
+      "unitSummary": {
+        "productType": "PIECE_WEIGHT",
+        "showUnit": "100 г",
+        "formattedUnit": "600 г",
+        "weightStep": 0,
+        "standardWeight": 600,
+        "maxWeight": 600
+      },
+      "reviewSummary": {
+        "averageRating": 4.6,
+        "numberOfReviews": 9
+      },
+      "analytics": {
+        "categories": [
+          "Молочная продукция",
+          "Сыры",
+          "Свежие"
+        ]
+      },
+      "gift": false
+    },
+    {
+      "code": "269320",
+      "name": "Сыр мягкий Моцарелла Мини 45%, «Наши Фермы», Россия БЗМЖ",
+      "url": "/i/269320/",
+      "images": [
+        {
+          "imageType": "PRIMARY",
+          "format": "product",
+          "url": "https://images.av.ru/av.ru/product/h23/h18/8879066710046.jpg"
+        }
+      ],
+      "active": true,
+      "sellingRestrictionData": {
+        "stopAlcohol": false,
+        "stopSmoking": false,
+        "hideCartButton": false,
+        "hidePrice": false,
+        "showPassport": false,
+        "nonListing": false,
+        "nonCollection": false,
+        "nonChangeQuantity": false,
+        "eighteenPlus": false,
+        "showAgeConfirmPopup": false
+      },
+      "productOnOrder": false,
+      "thresholds": [],
+      "isStampProduct": false,
+      "farmLink": "Syrovarnya-Volzhanka",
+      "commissionProduct": false,
+      "priceData": {
+        "price": 238,
+        "pricePerWeight": 1190
+      },
+      "stockData": {
+        "stockLevel": 99000,
+        "status": {
+          "code": "inStock",
+          "type": "StockLevelStatus"
+        }
+      },
+      "labelsData": [
+        {
+          "colorCss": "#E3BD8A",
+          "textColorCss": "#FFFFFF",
+          "type": "FARM",
+          "text": "фермерский продукт",
+          "frozenIcon": false,
+          "imageUrl": "",
+          "altText": "",
+          "placements": [
+            "TITLE"
+          ]
+        }
+      ],
+      "unitSummary": {
+        "productType": "WEIGHT",
+        "showUnit": "100 г",
+        "formattedUnit": "200 г",
+        "weightStep": 200,
+        "standardWeight": 200
+      },
+      "reviewSummary": {
+        "averageRating": 4.6,
+        "numberOfReviews": 19
+      },
+      "analytics": {
+        "categories": [
+          "Молочная продукция",
+          "Сыры",
+          "Свежие"
+        ]
+      },
+      "gift": false
+    },
+    {
+      "code": "223214",
+      "name": "Сыр твердый Грюйер 49%, «Margot Fromages», Швейцария БЗМЖ",
+      "url": "/i/223214/",
+      "images": [
+        {
+          "imageType": "PRIMARY",
+          "format": "product",
+          "url": "https://images.av.ru/av.ru/product/h77/h44/9878432579614.jpg"
+        }
+      ],
+      "active": true,
+      "sellingRestrictionData": {
+        "stopAlcohol": false,
+        "stopSmoking": false,
+        "hideCartButton": false,
+        "hidePrice": false,
+        "showPassport": false,
+        "nonListing": false,
+        "nonCollection": false,
+        "nonChangeQuantity": false,
+        "eighteenPlus": false,
+        "showAgeConfirmPopup": false
+      },
+      "productOnOrder": false,
+      "thresholds": [],
+      "isStampProduct": false,
+      "farmLink": "Margot-Fromages",
+      "commissionProduct": false,
+      "priceData": {
+        "price": 998
+      },
+      "stockData": {
+        "stockLevel": 99,
+        "status": {
+          "code": "inStock",
+          "type": "StockLevelStatus"
+        }
+      },
+      "labelsData": [
+        {
+          "colorCss": "#E3BD8A",
+          "textColorCss": "#FFFFFF",
+          "type": "FARM",
+          "text": "фермерский продукт",
+          "frozenIcon": false,
+          "imageUrl": "",
+          "altText": "",
+          "placements": [
+            "TITLE"
+          ]
+        }
+      ],
+      "unitSummary": {
+        "productType": "PIECE",
+        "showUnit": "Единица",
+        "formattedUnit": "200 г",
+        "weightStep": 0,
+        "standardWeight": 200
+      },
+      "reviewSummary": {
+        "averageRating": 4,
+        "numberOfReviews": 3
+      },
+      "analytics": {
+        "categories": [
+          "Молочная продукция",
+          "Сыры",
+          "Твердый и полутвердый"
+        ]
+      },
+      "gift": false
+    },
+    {
+      "code": "388097",
+      "name": "Сыр мягкий Бри 45%, «Ришелье», Россия БЗМЖ",
+      "url": "/i/388097/",
+      "images": [
+        {
+          "imageType": "PRIMARY",
+          "format": "product",
+          "url": "https://images.av.ru/av.ru/product/hb7/h90/9729215660062.jpg"
+        }
+      ],
+      "active": true,
+      "sellingRestrictionData": {
+        "stopAlcohol": false,
+        "stopSmoking": false,
+        "hideCartButton": false,
+        "hidePrice": false,
+        "showPassport": false,
+        "nonListing": false,
+        "nonCollection": false,
+        "nonChangeQuantity": false,
+        "eighteenPlus": false,
+        "showAgeConfirmPopup": false
+      },
+      "productOnOrder": false,
+      "thresholds": [],
+      "isStampProduct": false,
+      "commissionProduct": false,
+      "priceData": {
+        "price": 229,
+        "oldPrice": 294
+      },
+      "stockData": {
+        "stockLevel": 99,
+        "status": {
+          "code": "inStock",
+          "type": "StockLevelStatus"
+        }
+      },
+      "labelsData": [
+        {
+          "colorCss": "#e40043",
+          "textColorCss": "#FFFFFF",
+          "type": "PRICE",
+          "text": "заманчивая цена",
+          "frozenIcon": false,
+          "imageUrl": "",
+          "altText": "",
+          "placements": [
+            "TOP"
+          ]
+        }
+      ],
+      "unitSummary": {
+        "productType": "PIECE",
+        "showUnit": "Единица",
+        "formattedUnit": "125 г",
+        "weightStep": 0,
+        "standardWeight": 125
+      },
+      "reviewSummary": {
+        "averageRating": 5,
+        "numberOfReviews": 3
+      },
+      "analytics": {
+        "categories": [
+          "Молочная продукция",
+          "Сыры",
+          "С белой плесенью"
+        ]
+      },
+      "gift": false
+    }
+  ],
+  "sorts": [
+    {
+      "code": "acbestseller",
+      "name": "По популярности",
+      "selected": true
+    },
+    {
+      "code": "price-asc",
+      "name": "Сначала недорогие",
+      "selected": false
+    },
+    {
+      "code": "price-desc",
+      "name": "Сначала дорогие",
+      "selected": false
+    },
+    {
+      "code": "onlineDate",
+      "name": "По новизне",
+      "selected": false
+    }
+  ],
+  "pagination": {
+    "pageSize": 42,
+    "currentPage": 0,
+    "sort": "acbestseller",
+    "numberOfPages": 4,
+    "totalNumberOfResults": 137
+  },
+  "freeTextSearch": "сыр"
+}

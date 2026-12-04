@@ -1,0 +1,259 @@
+{
+  "results": [
+    {
+      "code": "354681",
+      "name": "Молоко 3,5-6% пастер. цельное, «Наши Фермы», Россия БЗМЖ",
+      "url": "/i/354681/",
+      "images": [
+        {
+          "imageType": "PRIMARY",
+          "format": "product",
+          "url": "https://images.av.ru/av.ru/product/hb6/hc0/10003124453406.jpg"
+        }
+      ],
+      "active": true,
+      "sellingRestrictionData": {
+        "stopAlcohol": false,
+        "stopSmoking": false,
+        "hideCartButton": false,
+        "hidePrice": false,
+        "showPassport": false,
+        "nonListing": false,
+        "nonCollection": false,
+        "nonChangeQuantity": false,
+        "eighteenPlus": false,
+        "showAgeConfirmPopup": false
+      },
+      "productOnOrder": false,
+      "thresholds": [],
+      "isStampProduct": false,
+      "farmLink": "valeriy-siirovatsky",
+      "commissionProduct": false,
+      "priceData": {
+        "price": 260
+      },
+      "stockData": {
+        "stockLevel": 99,
+        "status": {
+          "code": "inStock",
+          "type": "StockLevelStatus"
+        },
+        "preOrderInfo": {
+          "preOrder": false,
+          "preOrderDate": "2026-12-09T00:00:00+0300"
+        }
+      },
+      "labelsData": [
+        {
+          "colorCss": "#E3BD8A",
+          "textColorCss": "#FFFFFF",
+          "type": "FARM",
+          "text": "фермерский продукт",
+          "frozenIcon": false,
+          "imageUrl": "",
+          "altText": "",
+          "placements": [
+            "TITLE"
+          ]
+        }
+      ],
+      "unitSummary": {
+        "productType": "PIECE",
+        "showUnit": "Единица",
+        "formattedUnit": "1 кг",
+        "weightStep": 0,
+        "standardWeight": 1000
+      },
+      "reviewSummary": {
+        "averageRating": 3.9,
+        "numberOfReviews": 20
+      },
+      "analytics": {
+        "categories": [
+          "Молочная продукция",
+          "Молоко, масло, яйца",
+          "Молоко"
+        ]
+      },
+      "gift": false
+    },
+    {
+      "code": "463858",
+      "name": "Молоко Comfort 1,8% ультрапаст. безлактозное, «Parmalat», Россия БЗМЖ",
+      "url": "/i/463858/",
+      "images": [
+        {
+          "imageType": "PRIMARY",
+          "format": "product",
+          "url": "https://images.av.ru/av.ru/product/h11/h28/9847326277662.jpg"
+        }
+      ],
+      "active": true,
+      "sellingRestrictionData": {
+        "stopAlcohol": false,
+        "stopSmoking": false,
+        "hideCartButton": false,
+        "hidePrice": false,
+        "showPassport": false,
+        "nonListing": false,
+        "nonCollection": false,
+        "nonChangeQuantity": false,
+        "eighteenPlus": false,
+        "showAgeConfirmPopup": false
+      },
+      "productOnOrder": false,
+      "thresholds": [],
+      "isStampProduct": false,
+      "commissionProduct": false,
+      "priceData": {
+        "price": 59.9,
+        "oldPrice": 75
+      },
+      "stockData": {
+        "stockLevel": 99,
+        "status": {
+          "code": "inStock",
+          "type": "StockLevelStatus"
+        }
+      },
+      "labelsData": [
+        {
+          "colorCss": "#e40043",
+          "textColorCss": "#FFFFFF",
+          "type": "PRICE",
+          "text": "заманчивая цена",
+          "frozenIcon": false,
+          "imageUrl": "",
+          "altText": "",
+          "placements": [
+            "TOP"
+          ]
+        }
+      ],
+      "unitSummary": {
+        "productType": "PIECE",
+        "showUnit": "Единица",
+        "formattedUnit": "200 г",
+        "weightStep": 0,
+        "standardWeight": 200
+      },
+      "reviewSummary": {
+        "numberOfReviews": 0
+      },
+      "analytics": {
+        "categories": [
+          "Молочная продукция",
+          "Молоко, масло, яйца",
+          "Молоко"
+        ]
+      },
+      "gift": false
+    },
+    {
+      "code": "418105",
+      "name": "Молоко козье 3,5-4,8% ультрапаст. цельное, «Дар Гор», Россия БЗМЖ",
+      "url": "/i/418105/",
+      "images": [
+        {
+          "imageType": "PRIMARY",
+          "format": "product",
+          "url": "https://images.av.ru/av.ru/product/hf0/hf8/9729216446494.jpg"
+        }
+      ],
+      "active": true,
+      "sellingRestrictionData": {
+        "stopAlcohol": false,
+        "stopSmoking": false,
+        "hideCartButton": false,
+        "hidePrice": false,
+        "showPassport": false,
+        "nonListing": false,
+        "nonCollection": false,
+        "nonChangeQuantity": false,
+        "eighteenPlus": false,
+        "showAgeConfirmPopup": false
+      },
+      "productOnOrder": false,
+      "thresholds": [],
+      "isStampProduct": false,
+      "commissionProduct": false,
+      "priceData": {
+        "price": 110
+      },
+      "stockData": {
+        "stockLevel": 0,
+        "status": {
+          "code": "outOfStock",
+          "type": "StockLevelStatus"
+        },
+        "preOrderInfo": {
+          "preOrder": false,
+          "preOrderDate": "2026-12-12T00:00:00+0300"
+        }
+      },
+      "labelsData": [
+        {
+          "colorCss": "#E3BD8A",
+          "textColorCss": "#FFFFFF",
+          "type": "FARM",
+          "text": "фермерский продукт",
+          "frozenIcon": false,
+          "imageUrl": "",
+          "altText": "",
+          "placements": [
+            "TITLE"
+          ]
+        }
+      ],
+      "unitSummary": {
+        "productType": "PIECE",
+        "showUnit": "Единица",
+        "formattedUnit": "200 г",
+        "weightStep": 0,
+        "standardWeight": 200
+      },
+      "reviewSummary": {
+        "averageRating": 3.8,
+        "numberOfReviews": 5
+      },
+      "analytics": {
+        "categories": [
+          "Молочная продукция",
+          "Молоко, масло, яйца",
+          "Молоко"
+        ]
+      },
+      "gift": false
+    }
+  ],
+  "sorts": [
+    {
+      "code": "acbestseller",
+      "name": "По популярности",
+      "selected": true
+    },
+    {
+      "code": "price-asc",
+      "name": "Сначала недорогие",
+      "selected": false
+    },
+    {
+      "code": "price-desc",
+      "name": "Сначала дорогие",
+      "selected": false
+    },
+    {
+      "code": "onlineDate",
+      "name": "По новизне",
+      "selected": false
+    }
+  ],
+  "pagination": {
+    "pageSize": 42,
+    "currentPage": 0,
+    "sort": "acbestseller",
+    "numberOfPages": 3,
+    "totalNumberOfResults": 122
+  },
+  "freeTextSearch": "молоко"
+}

@@ -1,0 +1,10 @@
+{
+  "url": "https://av.ru/search?freeText=zzzxxyy99887766qqq",
+  "captured_at": "2026-12-04",
+  "method": "captured live from av.ru SSR __NUXT_DATA__ via Chrome CDP on the owner's machine for zero-match nonsense query",
+  "ground_truth": {
+    "total_results": 0,
+    "count": 0
+  },
+  "sha256": "3613e31f759d9faa8aa9cfa8e2ab8ccc40761fd3f918d3e21651b0327c9da4d6"
+}

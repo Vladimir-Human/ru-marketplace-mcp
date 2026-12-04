@@ -1,0 +1,218 @@
+[
+  {
+    "title": null,
+    "class": null,
+    "pagenData": {
+      "element_count": "30",
+      "page": 1,
+      "pages_count": 1,
+      "page_size": 30,
+      "pagen_text": "Показать ещё 0 товаров",
+      "isLastPage": true
+    },
+    "cards": [
+      {
+        "id": "237789",
+        "stamp": 1796368564,
+        "xml_id": "2000275240",
+        "title": "Минибагет Оригинальный с чесночным маслом",
+        "weight": "150 гр",
+        "url": "/product/minibaget-originalnyy-s-chesnochnym-maslom-2000275240/",
+        "ratio": 1,
+        "realRatio": 1,
+        "src": "/upload/iblock/8ef/373gpyo7aw5uxcyeusr63tzksdmpjeda.webp",
+        "amount": 1,
+        "symbol": "шт",
+        "realSymbol": "шт",
+        "quantity": 0,
+        "isAlko": null,
+        "isGift": false,
+        "isEnergyDrink": false,
+        "hideAlko": false,
+        "hideEnergy": false,
+        "canBeFavorite": false,
+        "canBeFavoriteListing": false,
+        "section": "Выпечка",
+        "section_id": "772",
+        "parent_section": "",
+        "index": 1,
+        "variant": "штучный",
+        "brand": "Хлебный дом",
+        "type": "Багет",
+        "rating": "3.3",
+        "rating_listing": "",
+        "is_limit_favorites": null,
+        "isWUI": null,
+        "recQuantum": null,
+        "showBlur": false,
+        "detail_src": "/local/templates/dixy_ru/images/img-product.webp",
+        "canBuy": true,
+        "hidePrice": false,
+        "showNoticeInfo": false,
+        "isEnoughText": "Товар скоро закончится",
+        "bskFields": "237789 1 1 шт 0",
+        "status": "in-time",
+        "oldPrice": "69.<span>99</span><span class='rub'>руб.</span>",
+        "price": "59.<span>99</span><span class='rub'>руб.</span>",
+        "badges": [
+          {
+            "class": "yellow",
+            "num": "-14%",
+            "title": "по акции"
+          }
+        ],
+        "crossPrice": true,
+        "priceSimple": "59.99",
+        "oldPriceSimple": "69.99",
+        "priceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "oldPriceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "subTitle": ""
+      },
+      {
+        "id": "227461",
+        "stamp": 1796368564,
+        "xml_id": "2000220293",
+        "title": "Хлеб Хлебный Дом Стройный рецепт бездрожжевой нарезка 350г",
+        "weight": "350 гр",
+        "url": "/product/khleb-khlebnyy-dom-stroynyy-retsept-bezdrojjevoy-narezka-350g-2000220293/",
+        "ratio": 1,
+        "realRatio": 1,
+        "src": "/upload/iblock/bae/22mlh0jhjebgrbkd2ktr38jzoa5k1ure.webp",
+        "amount": 1,
+        "symbol": "шт",
+        "realSymbol": "шт",
+        "quantity": 0,
+        "isAlko": null,
+        "isGift": false,
+        "isEnergyDrink": false,
+        "hideAlko": false,
+        "hideEnergy": false,
+        "canBeFavorite": false,
+        "canBeFavoriteListing": false,
+        "section": "Чёрный, серый хлеб",
+        "section_id": "765",
+        "parent_section": "",
+        "index": 2,
+        "variant": "штучный",
+        "brand": "Fazer",
+        "type": "Хлеб",
+        "rating": "4.9",
+        "rating_listing": "4.9",
+        "is_limit_favorites": null,
+        "isWUI": null,
+        "recQuantum": null,
+        "showBlur": false,
+        "detail_src": "/local/templates/dixy_ru/images/img-product.webp",
+        "canBuy": true,
+        "hidePrice": false,
+        "showNoticeInfo": false,
+        "isEnoughText": "Товар скоро закончится",
+        "bskFields": "227461 1 1 шт 0",
+        "price": "80.<span>99</span><span class='rub'>руб.</span>",
+        "crossPrice": false,
+        "priceSimple": "80.99",
+        "oldPriceSimple": "80.99",
+        "priceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "oldPriceAll": "0.<span>00</span><span class='rub'>руб.</span>",
+        "oldPrice": "80.<span>99</span><span class='rub'>руб.</span>",
+        "subTitle": ""
+      }
+    ],
+    "externalResult": [
+      {
+        "search_info": {
+          "taps": [
+            {
+              "title": "молоко",
+              "href": "/catalog/?q=молоко"
+            },
+            {
+              "title": "сыр",
+              "href": "/catalog/?q=сыр"
+            },
+            {
+              "title": "зубная",
+              "href": "/catalog/?q=зубная"
+            },
+            {
+              "title": "порошок",
+              "href": "/catalog/?q=порошок"
+            },
+            {
+              "title": "жидкое",
+              "href": "/catalog/?q=жидкое"
+            },
+            {
+              "title": "творог",
+              "href": "/catalog/?q=творог"
+            },
+            {
+              "title": "хлеб",
+              "href": "/catalog/?q=хлеб"
+            },
+            {
+              "title": "kinder",
+              "href": "/catalog/?q=kinder"
+            },
+            {
+              "title": "прокладки",
+              "href": "/catalog/?q=прокладки"
+            },
+            {
+              "title": "шампунь",
+              "href": "/catalog/?q=шампунь"
+            }
+          ],
+          "sts": [
+            {
+              "title": "молоко",
+              "href": "/catalog/?q=молоко"
+            },
+            {
+              "title": "сыр",
+              "href": "/catalog/?q=сыр"
+            },
+            {
+              "title": "зубная щетка",
+              "href": "/catalog/?q=зубная щетка"
+            },
+            {
+              "title": "жидкое мыло",
+              "href": "/catalog/?q=жидкое мыло"
+            },
+            {
+              "title": "порошок стиральный автомат",
+              "href": "/catalog/?q=порошок стиральный автомат"
+            },
+            {
+              "title": "творог",
+              "href": "/catalog/?q=творог"
+            },
+            {
+              "title": "хлеб",
+              "href": "/catalog/?q=хлеб"
+            },
+            {
+              "title": "kinder",
+              "href": "/catalog/?q=kinder"
+            },
+            {
+              "title": "прокладки ежедневные",
+              "href": "/catalog/?q=прокладки ежедневные"
+            },
+            {
+              "title": "шампунь headshoulders",
+              "href": "/catalog/?q=шампунь headshoulders"
+            }
+          ],
+          "query": "",
+          "isCorrection": false,
+          "incomingQuery": "",
+          "empty": true,
+          "redirect": null,
+          "redirectMobile": null
+        }
+      }
+    ]
+  }
+]

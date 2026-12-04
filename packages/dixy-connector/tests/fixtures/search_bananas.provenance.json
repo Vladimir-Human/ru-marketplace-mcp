@@ -1,0 +1,23 @@
+{
+  "url": "https://dixy.ru/ajax/listing-json.php?block=product-list&sid=0&perPage=30&page=1&searchQuery=%D0%B1%D0%B0%D0%BD%D0%B0%D0%BD%D1%8B&getFullData&gl_filter=&useTracking=true&collect_stat",
+  "captured_at": "2026-12-04",
+  "method": "captured live via Chrome CDP on the owner's machine; trimmed to 3 items (weighted produce 10E0074360 per-kg with 0.7kg quantum, packaged ЦТ0018010, Клуб Друзей Дикси kdd 2000532453); store address stripped",
+  "ground_truth": {
+    "total_results": 136,
+    "weighted": {
+      "xml_id": "10E0074360",
+      "price_rub": 139.99,
+      "old_price_rub": 144.99,
+      "unit": "кг",
+      "is_weighted": true,
+      "min_order_quantum": 0.7
+    },
+    "kdd": {
+      "xml_id": "2000532453",
+      "price_rub": 69.99,
+      "card_price_rub": 49.99,
+      "old_price_rub": null
+    }
+  },
+  "sha256": "5e6de924936bf6db72f95deda049a66bbfd067cf58638599a9b2e052758fa2e9"
+}
