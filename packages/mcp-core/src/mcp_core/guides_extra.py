@@ -228,9 +228,12 @@ cheapest full-coverage store, or `null` when no store covers all items.
 `split_basket_total_rub` sums each item's `best_offer.price_rub` across all
 queried stores (`split_complete=false` and `split_missing_items` when any item
 has no comparable match); `split_savings_rub` is `best_single_store_total_rub`
-minus `split_basket_total_rub`, or `null` if no store covers all items.
-Oversized answers trim non-essential per-item details to stay under 40,000
-characters while keeping all numeric totals intact (`info:basket_trimmed:`).
+minus `split_basket_total_rub`, or `null` if no store covers all items or if
+`sort_by='unit_price'` selects differing package sizes across stores
+(`unit_price_pack_mismatch:` warning — never clamped from a negative delta to `0`).
+Oversized answers drop whole non-essential fields/rows (never slicing URLs or
+titles) to stay under 40,000 characters while keeping all numeric totals intact
+(`info:basket_trimmed:`).
 
 ## Error Format
 

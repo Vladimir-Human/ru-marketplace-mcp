@@ -156,7 +156,12 @@ _CAPACITY_BEFORE = re.compile(
     re.IGNORECASE,
 )
 _RANGE_AFTER = re.compile(rf"\s*[-–—]\s*{_NUM}\s*(?:{_UNIT_ALT})(?![{_EDGE}])", re.IGNORECASE)
-_YEAR_V_AFTER = re.compile(rf"\s*в\.?(?![{_EDGE}])", re.IGNORECASE)
+_YEAR_V_AFTER = re.compile(rf"^\.?\s*в\.?(?![{_EDGE}])", re.IGNORECASE)
+_HORSEPOWER_AFTER = re.compile(rf"^\.?\s*с(?:\.|(?![{_EDGE}]))", re.IGNORECASE)
+_COMPOUND_DENOM_AFTER = re.compile(
+    rf"^\s*/\s*(?:[a-zа-яё]|{_NUM}\s*(?:ч(?:ас\w*)?|мин\w*|сек\w*|сут\w*|дн\w*|км|м[23]?|см[23]?)(?![{_EDGE}]))",
+    re.IGNORECASE,
+)
 
 # Single-letter attached Latin 'g'/'G' tech specs (cellular bands & memory/VRAM powers).
 _TECH_ATTACHED_G_NUMS = frozenset(
@@ -190,13 +195,22 @@ def _is_false_positive(
 ) -> bool:
     before = text[max(0, start - 64) : start]
     after = text[end : end + 48]
-    if _RANGE_BEFORE.search(before) or _CAPACITY_BEFORE.search(before) or _RANGE_AFTER.match(after):
+    if (
+        _RANGE_BEFORE.search(before)
+        or _CAPACITY_BEFORE.search(before)
+        or _RANGE_AFTER.match(after)
+        or _COMPOUND_DENOM_AFTER.match(after)
+    ):
         return True
 
     unit_lower = raw_unit.lower()
     norm_num = raw_num.replace(",", ".")
 
-    # Attached single-letter Latin 'g'/'G': ignore 5G/4G/2.4G, 12G/128G, Ryzen 5600G/8700G, etc.
+    # Horsepower ("3.5 л.с.", "7 л. с.") must not parse as litres while keeping "1 л с крышкой".
+    if unit_lower == "л" and (dot or after.startswith(".")) and _HORSEPOWER_AFTER.match(after):
+        return True
+
+    # Attached single-letter Latin 'g'/'G': ignore 5G/4G/2.4G, 12G/128G, Ryzen 5600G/8500G/3000G, etc.
     if unit_lower == "g" and not gap:
         if norm_num in _TECH_ATTACHED_G_NUMS:
             return True
@@ -204,10 +218,10 @@ def _is_false_positive(
             has_lower = any(ch.islower() for ch in text)
             if has_lower:
                 return True
-            if norm_num.isdigit() and len(norm_num) <= 9 and int(norm_num) > 2000 and int(norm_num) % 500 != 0:
+            if norm_num.isdigit() and len(norm_num) <= 9 and int(norm_num) >= 2000:
                 return True
 
-    # Single-letter Cyrillic 'г': ignore years like "2024 г.", "2025 г", "2025 г.в.".
+    # Single-letter Cyrillic 'г': ignore years like "2024 г.", "2025 г", "2000 г.в.".
     if unit_lower == "г" and norm_num.isdigit() and len(norm_num) == 4:
         year = int(norm_num)
         if 1950 <= year <= 2099 and (year != 2000 or dot or _YEAR_V_AFTER.match(after)):

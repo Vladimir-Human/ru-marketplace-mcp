@@ -99,6 +99,7 @@ class ResponseOptions:
     as_of: date | None = None
     eur_rub_rate_warning: str | None = None
     sort_by: SortBy = "price"
+    fit_answer: bool = True
 
 
 def _dedupe(offers: Iterable[MarketOffer]) -> list[MarketOffer]:
@@ -1066,19 +1067,18 @@ def build_response(
         ok_sources=len(ok_sources),
         failed=len(failed_sources),
     )
-    return _fit_answer(
-        CompareResponse(
-            query=query,
-            sources_queried=options.active,
-            sources_ok=ok_sources,
-            complete=not failed_sources,
-            total_offers=len(ranked),
-            cheapest=cheapest,
-            cheapest_comparable=cheapest_comparable,
-            price_spread_rub=price_spread,
-            offers=ranked,
-            source_outcomes=outcomes,
-            warnings=warnings,
-            server_version=options.server_version,
-        )
+    response = CompareResponse(
+        query=query,
+        sources_queried=options.active,
+        sources_ok=ok_sources,
+        complete=not failed_sources,
+        total_offers=len(ranked),
+        cheapest=cheapest,
+        cheapest_comparable=cheapest_comparable,
+        price_spread_rub=price_spread,
+        offers=ranked,
+        source_outcomes=outcomes,
+        warnings=warnings,
+        server_version=options.server_version,
     )
+    return _fit_answer(response) if options.fit_answer else response

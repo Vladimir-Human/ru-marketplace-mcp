@@ -573,8 +573,11 @@
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_sets_savings_none_when_no_store_covers_all_items" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_basket_models_guard_overflow_and_runner_cancels_siblings_on_failure" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_compare_basket_bounds_concurrency_supports_presets_and_exposes_mcp_contract" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.tool" />
+    <test file="packages/compare-connector/tests/test_basket.py" name="test_compare_basket_keeps_all_stores_when_verbose_offers_exceed_single_item_answer_limit" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math,R-COMPARE-BASKET.tool" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_compare_basket_rejects_invalid_items_before_io" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.tool" />
+    <test file="packages/compare-connector/tests/test_basket.py" name="test_compare_basket_unit_price_pack_mismatch_reports_null_savings_and_warns" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_fit_basket_response_bounds_oversized_payload_under_40k" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.tool" />
+    <test file="packages/compare-connector/tests/test_basket.py" name="test_fit_basket_response_preserves_full_urls_and_respects_exact_boundary_limit" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.tool" />
   </requirement>
   <requirement id="R-COMPARE-BENCHMARK-REPLAY" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/benchmark/test_replay.py" name="test_a_recorded_avito_region_reaches_the_replayed_outcome" requirements="R-COMPARE-BENCHMARK-REPLAY.replay" />
@@ -765,8 +768,10 @@
     <test file="packages/marketplace-connector/tests/conformance/test_schema_descriptions.py" name="test_compare_descriptions_name_every_compare_source" requirements="R-COMPARE-SOURCE-SELECTION.descriptions" title="R-COMPARE-SOURCE-SELECTION.descriptions: name exactly the queryable sources." />
   </requirement>
   <requirement id="R-COMPARE-UNIT-PRICE" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_unit_price.py" name="test_all_caps_apu_models_are_not_parsed_as_kg_or_stripped_from_model_tokens" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.conflict,R-COMPARE-UNIT-PRICE.extract" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_extract_quantity_ignores_tech_specs_ranges_years_and_ambiguity" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.extract" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_extract_quantity_parses_weights_volumes_packs_and_multipacks" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.extract" />
+    <test file="packages/compare-connector/tests/test_unit_price.py" name="test_horsepower_compound_rates_and_2000_gv_are_never_parsed_as_package_quantities" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.extract" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_offer_unit_price_fields_populated_without_fabrication" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.offer-fields" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_quantity_conflict_rejects_wrong_weight_and_pack_but_accepts_equivalent" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.conflict" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_sort_by_unit_price_beats_shrinkflation_while_default_stays_unchanged" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.sort-by" />
@@ -1059,6 +1064,7 @@
     <test file="packages/compare-connector/tests/test_answer_size.py" name="test_the_code_uses_the_requirement_limit" requirements="R-INTERFACE-GUARDS.output-size" />
     <test file="packages/compare-connector/tests/test_answer_size.py" name="test_the_tool_answer_on_the_wire_stays_within_the_limit" requirements="R-INTERFACE-GUARDS.output-size" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_fit_basket_response_bounds_oversized_payload_under_40k" requirements="R-INTERFACE-GUARDS.output-size" />
+    <test file="packages/compare-connector/tests/test_basket.py" name="test_fit_basket_response_preserves_full_urls_and_respects_exact_boundary_limit" requirements="R-INTERFACE-GUARDS.output-size" />
     <test file="packages/marketplace-connector/tests/conformance/test_output_size.py" name="test_every_listed_tool_has_a_measured_budget_or_declared_gap" requirements="R-INTERFACE-GUARDS.output-size" />
     <test file="packages/marketplace-connector/tests/conformance/test_output_size.py" name="test_fixture_output_stays_within_its_measured_budget" requirements="R-INTERFACE-GUARDS.output-size" />
     <test file="packages/marketplace-connector/tests/conformance/test_output_size.py" name="test_output_guard_rejects_a_planted_oversize_tool_answer" requirements="R-INTERFACE-GUARDS.output-size" />
@@ -1353,6 +1359,7 @@
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_ranks_full_coverage_first_and_computes_split_savings" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_sets_savings_none_when_no_store_covers_all_items" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_basket_models_guard_overflow_and_runner_cancels_siblings_on_failure" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_basket.py" name="test_compare_basket_unit_price_pack_mismatch_reports_null_savings_and_warns" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_card_verification_records.py" name="test_wb_wallet_only_price_is_not_certified" requirements="R-NO-FABRICATION" title="R-COMPARE-CONDITIONAL-PRICE.verify, R-NO-FABRICATION: a DOM card whose price_rub" />
     <test file="packages/compare-connector/tests/test_conditional_prices.py" name="test_wallet_only_price_cannot_win" requirements="R-NO-FABRICATION" title="R-COMPARE-CONDITIONAL-PRICE: old code crowns the 900-RUB Wallet row, not the 950-RUB rival." />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_pre_2027_without_rate_keeps_price_and_warns_unestimated" requirements="R-NO-FABRICATION" />

@@ -296,21 +296,21 @@ def _offer_ref(offer: MarketOffer) -> BasketOfferRef:
     )
 
 
-def _store_best_comparable_prices(
+def _store_best_comparable_offers(
     query: str,
     response: CompareResponse,
     *,
     in_stock_only: bool,
     sort_by: SortBy,
-) -> dict[str, float]:
-    """Best comparable checkout price per store for one item, never substituting 0 for missing stores."""
+) -> dict[str, MarketOffer]:
+    """Best comparable offer per store for one item, never substituting 0 for missing stores."""
     comparable = comparable_offers(query, response.offers, in_stock_only=in_stock_only, sort_by=sort_by)
-    per_store: dict[str, float] = {}
+    per_store: dict[str, MarketOffer] = {}
     for offer in comparable:
         if offer.source in per_store:
             continue
         if offer.price_rub is not None and math.isfinite(offer.price_rub) and offer.price_rub > 0:
-            per_store[offer.source] = offer.price_rub
+            per_store[offer.source] = offer
     winner = response.cheapest_comparable
     if (
         winner is not None
@@ -320,14 +320,67 @@ def _store_best_comparable_prices(
         and math.isfinite(winner.price_rub)
         and winner.price_rub > 0
     ):
-        per_store[winner.source] = winner.price_rub
+        per_store[winner.source] = winner
     return per_store
+
+
+def _same_pack_spec(left: MarketOffer, right: BasketOfferRef) -> bool:
+    if left.unit_price_unit is None and right.unit_price_unit is None:
+        return True
+    if left.unit_price_unit != right.unit_price_unit:
+        return False
+    if left.package_quantity is None or right.package_quantity is None:
+        return left.package_quantity is None and right.package_quantity is None
+    return math.isclose(left.package_quantity, right.package_quantity, rel_tol=1e-3, abs_tol=1e-6)
+
+
+def _compute_split_savings(
+    *,
+    best_single: StoreBasketTotal | None,
+    split_complete: bool,
+    split_total: float | None,
+    summaries: Sequence[BasketItemSummary],
+    store_item_offers: dict[str, dict[str, MarketOffer]],
+    sort_by: SortBy,
+) -> tuple[float | None, str | None]:
+    if best_single is None or best_single.total_rub is None or not split_complete or split_total is None:
+        return None, None
+    if sort_by == "unit_price":
+        single_offers = store_item_offers.get(best_single.source, {})
+        mismatched = [
+            summary.query
+            for summary in summaries
+            if summary.best_offer is not None
+            and summary.query in single_offers
+            and not _same_pack_spec(single_offers[summary.query], summary.best_offer)
+        ]
+        if mismatched:
+            return (
+                None,
+                "unit_price_pack_mismatch: sort_by='unit_price' selected different package sizes across stores "
+                f"({', '.join(mismatched[:5])}); single-store and split checkout totals are not directly comparable "
+                "and split_savings_rub is null",
+            )
+    delta = round(best_single.total_rub - split_total, 2)
+    if delta < 0:
+        if sort_by == "unit_price":
+            return (
+                None,
+                "unit_price_pack_mismatch: split basket checkout total exceeds best_single_store_total_rub under "
+                "sort_by='unit_price'; checkout totals are not directly comparable and split_savings_rub is null",
+            )
+        return (
+            None,
+            "split_savings_unavailable: split basket checkout total exceeds best_single_store_total_rub; "
+            "split_savings_rub is null",
+        )
+    return delta, None
 
 
 # START_CONTRACT: aggregate_basket
 # PURPOSE: R-COMPARE-BASKET.math / R-NO-FABRICATION: purely compute single-store totals, coverage flags and optimal split basket.
 # INPUTS: Normalized item queries, aligned per-item CompareResponse objects, queried source list, in_stock_only, sort_by, server_version.
-# OUTPUTS: BasketResponse with full-coverage stores ranked first, split_basket_total_rub and split_savings_rub (None without full store).
+# OUTPUTS: BasketResponse with full-coverage stores ranked first, split_basket_total_rub and split_savings_rub (None without full store or on pack-size mismatch).
 # SIDE_EFFECTS: None; zero I/O, never substitutes 0 for missing items.
 def aggregate_basket(
     items: Sequence[str],
@@ -341,13 +394,16 @@ def aggregate_basket(
     """Aggregate per-item CompareResponse objects into single-store and optimal split-store totals."""
     ordered_sources = list(dict.fromkeys(sources_queried))
     summaries: list[BasketItemSummary] = []
-    store_item_prices: dict[str, dict[str, float]] = {source: {} for source in ordered_sources}
+    store_item_offers: dict[str, dict[str, MarketOffer]] = {source: {} for source in ordered_sources}
     partial_items: list[str] = []
 
     for query, response in zip(items, responses, strict=True):
-        per_store = _store_best_comparable_prices(query, response, in_stock_only=in_stock_only, sort_by=sort_by)
-        for source, price in per_store.items():
-            store_item_prices.setdefault(source, {})[query] = price
+        per_store_offers = _store_best_comparable_offers(query, response, in_stock_only=in_stock_only, sort_by=sort_by)
+        per_store_prices = {
+            source: offer.price_rub for source, offer in per_store_offers.items() if offer.price_rub is not None
+        }
+        for source, offer in per_store_offers.items():
+            store_item_offers.setdefault(source, {})[query] = offer
         failed = [outcome.source for outcome in response.source_outcomes if outcome.status != "ok"]
         if not response.complete:
             partial_items.append(query)
@@ -357,7 +413,7 @@ def aggregate_basket(
             BasketItemSummary(
                 query=query,
                 best_offer=best_ref,
-                store_prices_rub=per_store,
+                store_prices_rub=per_store_prices,
                 complete=response.complete,
                 sources_failed=failed,
                 warnings=list(response.warnings[:3]),
@@ -365,9 +421,10 @@ def aggregate_basket(
         )
 
     store_totals: list[StoreBasketTotal] = []
-    all_sources = list(dict.fromkeys([*ordered_sources, *store_item_prices.keys()]))
+    all_sources = list(dict.fromkeys([*ordered_sources, *store_item_offers.keys()]))
     for source in all_sources:
-        prices = store_item_prices.get(source, {})
+        offers_map = store_item_offers.get(source, {})
+        prices = {q: offer.price_rub for q, offer in offers_map.items() if offer.price_rub is not None}
         matched = [query for query in items if query in prices]
         missing = [query for query in items if query not in prices]
         raw_total = sum(prices[query] for query in matched) if matched else None
@@ -410,9 +467,14 @@ def aggregate_basket(
     best_single_source = best_single.source if best_single is not None else None
     best_single_total = best_single.total_rub if best_single is not None else None
 
-    split_savings: float | None = None
-    if best_single_total is not None and split_complete and split_total is not None:
-        split_savings = round(max(0.0, best_single_total - split_total), 2)
+    split_savings, savings_warning = _compute_split_savings(
+        best_single=best_single,
+        split_complete=split_complete,
+        split_total=split_total,
+        summaries=summaries,
+        store_item_offers=store_item_offers,
+        sort_by=sort_by,
+    )
 
     warnings: list[str] = []
     if partial_items:
@@ -430,6 +492,8 @@ def aggregate_basket(
             f"incomplete_coverage: no single store matched all {len(items)} items; "
             "single_store_totals list matched sums only and split_savings_rub is null"
         )
+    if savings_warning is not None:
+        warnings.append(savings_warning)
 
     return BasketResponse(
         items=summaries,
@@ -455,13 +519,24 @@ def _basket_json_size(response: BasketResponse) -> int:
     return len(json.dumps(response.model_dump(mode="json"), ensure_ascii=False))
 
 
+def _with_trim_note(current: BasketResponse, trim_notes: Sequence[str], limit: int) -> BasketResponse:
+    if not trim_notes:
+        return current
+    note = f"info:basket_trimmed: {', '.join(trim_notes)} to stay under {limit} characters"
+    return current.model_copy(update={"warnings": [*current.warnings, note]})
+
+
 def fit_basket_response(response: BasketResponse, limit: int = ANSWER_CHAR_LIMIT) -> BasketResponse:
-    """Keep BasketResponse within ``limit`` JSON characters without altering numeric totals."""
+    """Keep BasketResponse within ``limit`` JSON characters without altering numeric totals or slicing URLs/titles."""
     if _basket_json_size(response) <= limit:
         return response
 
     trim_notes: list[str] = []
     current = response
+
+    def _fits(cand: BasketResponse, notes: Sequence[str]) -> tuple[bool, BasketResponse]:
+        annotated = _with_trim_note(cand, notes, limit)
+        return _basket_json_size(annotated) <= limit, annotated
 
     # Stage 1: drop per-item warning copies (top-level warnings stay).
     if any(item.warnings for item in current.items):
@@ -469,23 +544,12 @@ def fit_basket_response(response: BasketResponse, limit: int = ANSWER_CHAR_LIMIT
             update={"items": [item.model_copy(update={"warnings": []}) for item in current.items]}
         )
         trim_notes.append("per-item warnings omitted")
+        ok, annotated = _fits(current, trim_notes)
+        if ok:
+            return annotated
 
-    # Stage 2: shorten long offer titles/URLs while preserving ids, prices and unit fields.
-    if _basket_json_size(current) > limit:
-        short_items: list[BasketItemSummary] = []
-        for item in current.items:
-            if item.best_offer is not None:
-                ref = item.best_offer.model_copy(
-                    update={"title": item.best_offer.title[:100], "url": item.best_offer.url[:140]}
-                )
-                short_items.append(item.model_copy(update={"best_offer": ref}))
-            else:
-                short_items.append(item)
-        current = current.model_copy(update={"items": short_items})
-        trim_notes.append("offer titles/URLs shortened")
-
-    # Stage 3: drop duplicated per-item price maps inside single_store_totals (totals/matched/missing stay intact).
-    if _basket_json_size(current) > limit:
+    # Stage 2: drop duplicated per-item price maps inside single_store_totals (totals/matched/missing stay intact).
+    if any(row.item_prices_rub for row in current.single_store_totals):
         current = current.model_copy(
             update={
                 "single_store_totals": [
@@ -494,29 +558,59 @@ def fit_basket_response(response: BasketResponse, limit: int = ANSWER_CHAR_LIMIT
             }
         )
         trim_notes.append("per-store item_prices_rub omitted")
+        ok, annotated = _fits(current, trim_notes)
+        if ok:
+            return annotated
 
-    # Stage 4: drop store_prices_rub on items if still huge.
-    if _basket_json_size(current) > limit:
+    # Stage 3: drop store_prices_rub on items if still huge.
+    if any(item.store_prices_rub for item in current.items):
         current = current.model_copy(
             update={"items": [item.model_copy(update={"store_prices_rub": {}}) for item in current.items]}
         )
         trim_notes.append("per-item store_prices_rub omitted")
+        ok, annotated = _fits(current, trim_notes)
+        if ok:
+            return annotated
 
-    # Stage 5: drop lowest-ranked store rows from the tail while preserving best_single_store.
+    # Stage 4: drop lowest-ranked store rows from the tail while preserving best_single_store (index 0).
     totals = list(current.single_store_totals)
     omitted_stores = 0
-    while len(totals) > 1 and _basket_json_size(current.model_copy(update={"single_store_totals": totals})) > limit:
+    while len(totals) > 1:
+        extra = [f"{omitted_stores} trailing store row(s) omitted"] if omitted_stores else []
+        ok, annotated = _fits(current.model_copy(update={"single_store_totals": totals}), [*trim_notes, *extra])
+        if ok:
+            return annotated
         totals.pop()
         omitted_stores += 1
     if omitted_stores:
         current = current.model_copy(update={"single_store_totals": totals})
         trim_notes.append(f"{omitted_stores} trailing store row(s) omitted")
+        ok, annotated = _fits(current, trim_notes)
+        if ok:
+            return annotated
 
-    note = f"info:basket_trimmed: {', '.join(trim_notes)} to stay under {limit} characters"
-    candidate = current.model_copy(update={"warnings": [*current.warnings, note]})
-    while len(candidate.warnings) > 1 and _basket_json_size(candidate) > limit:
-        candidate = candidate.model_copy(update={"warnings": [*candidate.warnings[:-2], note]})
-    return candidate
+    # Stage 5: drop non-trim top-level warnings while keeping the trim note.
+    if current.warnings:
+        current = current.model_copy(update={"warnings": []})
+        ok, annotated = _fits(current, trim_notes)
+        if ok:
+            return annotated
+
+    # Stage 6: drop trailing whole item rows (never slicing URLs/titles) if still above limit.
+    items_list = list(current.items)
+    omitted_items = 0
+    while len(items_list) > 1:
+        extra = [f"{omitted_items} trailing item row(s) omitted"] if omitted_items else []
+        ok, annotated = _fits(current.model_copy(update={"items": items_list}), [*trim_notes, *extra])
+        if ok:
+            return annotated
+        items_list.pop()
+        omitted_items += 1
+    if omitted_items:
+        current = current.model_copy(update={"items": items_list})
+        trim_notes.append(f"{omitted_items} trailing item row(s) omitted")
+
+    return _with_trim_note(current, trim_notes, limit)
 
 
 # END_BLOCK_PURE_VALIDATION_AND_AGGREGATION

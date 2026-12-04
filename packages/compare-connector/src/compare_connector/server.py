@@ -355,6 +355,53 @@ async def _run_source(name: str, query: str, limit: int) -> tuple[SourceOutcome,
 # END_BLOCK_SOURCE_OUTCOME
 
 
+async def _compare_prices_core(
+    query: str,
+    *,
+    per_source_limit: int,
+    sources: list[str] | None,
+    in_stock_only: bool,
+    sort_by: Literal["price", "unit_price"],
+    eur_rub_rate: float | None,
+    fit_answer: bool = True,
+) -> CompareResponse:
+    """Shared comparison execution for ``compare_prices`` and ``compare_basket``."""
+    text = (query or "").strip()
+    if len(text) < 2:
+        raise_tool_error(BadRequestError("query must be at least 2 characters"))
+    if sort_by not in ("price", "unit_price"):
+        raise_tool_error(BadRequestError("sort_by must be 'price' or 'unit_price'"))
+    rate, rate_error, rate_warning = resolve_eur_rub_rate(eur_rub_rate, os.environ.get("COMPARE_EUR_RUB_RATE"))
+    if rate_error:
+        raise_tool_error(BadRequestError(rate_error))
+    as_of = _CUSTOMS_AS_OF.get() or _today_utc()
+    chosen = selected()
+    active, missing = _resolve_compare_sources(sources, chosen)
+    log_event("compare_prices.start", query=text, sources=active, limit=per_source_limit, in_stock_only=in_stock_only)
+    stock_token, rate_token = _IN_STOCK_ONLY.set(in_stock_only), _EUR_RUB_RATE.set(rate)
+    try:
+        results = await gather_sources(
+            active,
+            lambda name: _run_source(name, text, per_source_limit),
+            overall_timeout_s=OVERALL_TIMEOUT_S,
+        )
+    finally:
+        _IN_STOCK_ONLY.reset(stock_token)
+        _EUR_RUB_RATE.reset(rate_token)
+    options = ResponseOptions(
+        active=active,
+        missing=missing,
+        in_stock_only=in_stock_only,
+        server_version=SERVER_VERSION,
+        eur_rub_rate=rate,
+        as_of=as_of,
+        eur_rub_rate_warning=rate_warning,
+        sort_by=sort_by,
+        fit_answer=fit_answer,
+    )
+    return build_response(text, results, options)
+
+
 @mcp.tool(
     name="compare_prices",
     annotations=ToolAnnotations(
@@ -433,39 +480,15 @@ async def compare_prices(
 
     Full field list and error codes: `guide://compare/compare_prices`.
     """
-    text = (query or "").strip()
-    if len(text) < 2:
-        raise_tool_error(BadRequestError("query must be at least 2 characters"))
-    if sort_by not in ("price", "unit_price"):
-        raise_tool_error(BadRequestError("sort_by must be 'price' or 'unit_price'"))
-    rate, rate_error, rate_warning = resolve_eur_rub_rate(eur_rub_rate, os.environ.get("COMPARE_EUR_RUB_RATE"))
-    if rate_error:
-        raise_tool_error(BadRequestError(rate_error))
-    as_of = _CUSTOMS_AS_OF.get() or _today_utc()
-    chosen = selected()
-    active, missing = _resolve_compare_sources(sources, chosen)
-    log_event("compare_prices.start", query=text, sources=active, limit=per_source_limit, in_stock_only=in_stock_only)
-    stock_token, rate_token = _IN_STOCK_ONLY.set(in_stock_only), _EUR_RUB_RATE.set(rate)
-    try:
-        results = await gather_sources(
-            active,
-            lambda name: _run_source(name, text, per_source_limit),
-            overall_timeout_s=OVERALL_TIMEOUT_S,
-        )
-    finally:
-        _IN_STOCK_ONLY.reset(stock_token)
-        _EUR_RUB_RATE.reset(rate_token)
-    options = ResponseOptions(
-        active=active,
-        missing=missing,
+    return await _compare_prices_core(
+        query,
+        per_source_limit=per_source_limit,
+        sources=sources,
         in_stock_only=in_stock_only,
-        server_version=SERVER_VERSION,
-        eur_rub_rate=rate,
-        as_of=as_of,
-        eur_rub_rate_warning=rate_warning,
         sort_by=sort_by,
+        eur_rub_rate=eur_rub_rate,
+        fit_answer=True,
     )
-    return build_response(text, results, options)
 
 
 @mcp.tool(
@@ -548,14 +571,16 @@ async def compare_basket(
     )
 
     async def _price_item(item_query: str) -> CompareResponse:
-        return await compare_prices(
-            query=item_query,
+        # fit_answer=False keeps every valid store's offers intact before basket aggregation;
+        # compare_basket enforces ANSWER_CHAR_LIMIT on its own response via fit_basket_response.
+        return await _compare_prices_core(
+            item_query,
             per_source_limit=per_source_limit,
             sources=queried,
             in_stock_only=in_stock_only,
             sort_by=sort_by,
             eur_rub_rate=eur_rub_rate,
-            ctx=ctx,
+            fit_answer=False,
         )
 
     return await run_compare_basket(

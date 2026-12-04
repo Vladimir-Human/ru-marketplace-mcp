@@ -368,4 +368,128 @@ async def test_basket_models_guard_overflow_and_runner_cancels_siblings_on_failu
     assert cancelled is True
 
 
+@pytest.mark.req("R-COMPARE-BASKET", "R-COMPARE-BASKET.tool", "R-COMPARE-BASKET.math")
+async def test_compare_basket_keeps_all_stores_when_verbose_offers_exceed_single_item_answer_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 12 stores x 10 verbose offers each (~120 offers) exceeds ANSWER_CHAR_LIMIT (40_000) in a single
+    # CompareResponse; compare_basket must NOT let per-item _fit_answer drop valid stores before aggregating.
+    store_names = [f"s{idx:02d}" for idx in range(12)]
+    impls = {}
+    for s_idx, store in enumerate(store_names):
+
+        async def _search(query: str, limit: int, _store: str = store, _s_idx: int = s_idx) -> list[MarketOffer]:
+            return [
+                MarketOffer(
+                    source=_store,
+                    product_id=f"{_store}-{i}",
+                    title=f"{query} премиум серия {_store} модель {i} " + ("описание " * 25),
+                    price_rub=1000.0 + _s_idx * 50.0 + i,
+                    url=f"https://example.invalid/{_store}/item/{i}/" + ("x" * 120),
+                )
+                for i in range(limit)
+            ]
+
+        impls[store] = _search
+
+    monkeypatch.setattr(server, "_SEARCH_IMPLS", impls)
+    monkeypatch.setattr(server, "SOURCES", dict.fromkeys(store_names, object()))
+    monkeypatch.delenv("MARKETPLACE_SOURCES", raising=False)
+
+    basket = await server.compare_basket(
+        items=["Кофе арабика 1 кг", "Молоко 1 л"],
+        sources=store_names,
+        per_source_limit=10,
+    )
+    assert len(basket.single_store_totals) == 12
+    assert all(row.complete_coverage is True for row in basket.single_store_totals)
+    assert all(row.missing_items == [] for row in basket.single_store_totals)
+    assert basket.best_single_store == "s00"
+
+
+@pytest.mark.req("R-COMPARE-BASKET", "R-COMPARE-BASKET.tool", "R-INTERFACE-GUARDS.output-size")
+def test_fit_basket_response_preserves_full_urls_and_respects_exact_boundary_limit() -> None:
+    long_url = "https://www.wildberries.ru/catalog/" + ("a" * 180) + "-123456789/detail.aspx"
+    items = [f"Позиция {i}" for i in range(10)]
+    stores = [f"store_{s}" for s in range(12)]
+    responses = [
+        CompareResponse(
+            query=q,
+            sources_queried=stores,
+            sources_ok=stores,
+            complete=True,
+            offers=[
+                MarketOffer(
+                    source=s,
+                    product_id=f"{s}-{idx}",
+                    title=f"{q} " + ("подробное описание " * 8),
+                    price_rub=100.0 + idx + s_idx,
+                    url=long_url,
+                )
+                for s_idx, s in enumerate(stores)
+            ],
+            cheapest_comparable=MarketOffer(
+                source=stores[0],
+                product_id=f"{stores[0]}-{idx}",
+                title=f"{q} " + ("подробное описание " * 8),
+                price_rub=100.0 + idx,
+                url=long_url,
+            ),
+            source_outcomes=[SourceOutcome(source=s, status="ok") for s in stores],
+            warnings=[f"source_warning:s{w}: " + ("w" * 240) for w in range(3)],
+        )
+        for idx, q in enumerate(items)
+    ]
+    raw = basket.aggregate_basket(items, responses, sources_queried=stores)
+
+    # Repro 1: trimming must NEVER slice URLs or titles mid-string.
+    trimmed = basket.fit_basket_response(raw, limit=8_000)
+    assert len(json.dumps(trimmed.model_dump(mode="json"), ensure_ascii=False)) <= 8_000
+    for item in trimmed.items:
+        if item.best_offer is not None:
+            assert item.best_offer.url == long_url
+            assert item.best_offer.url.endswith("-123456789/detail.aspx")
+
+    # Repro 2: exact boundary just above stage-1 size (where appending info:basket_trimmed used to push over limit).
+    without_item_warnings = raw.model_copy(
+        update={"items": [item.model_copy(update={"warnings": []}) for item in raw.items]}
+    )
+    stage1_size = len(json.dumps(without_item_warnings.model_dump(mode="json"), ensure_ascii=False))
+    boundary_limit = stage1_size + 10
+    at_boundary = basket.fit_basket_response(raw, limit=boundary_limit)
+    actual_size = len(json.dumps(at_boundary.model_dump(mode="json"), ensure_ascii=False))
+    assert actual_size <= boundary_limit
+    assert any(w.startswith("info:basket_trimmed:") for w in at_boundary.warnings)
+
+
+@pytest.mark.req("R-COMPARE-BASKET", "R-COMPARE-BASKET.math", "R-NO-FABRICATION")
+async def test_compare_basket_unit_price_pack_mismatch_reports_null_savings_and_warns(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_ozon(query: str, limit: int) -> list[MarketOffer]:
+        if "кофе" in query:
+            return [MarketOffer(source="ozon", product_id="o-c", title="Кофе зерновой 1 кг", price_rub=1000.0)]
+        return [MarketOffer(source="ozon", product_id="o-m", title="Молоко 1 л", price_rub=100.0)]
+
+    async def fake_wb(query: str, limit: int) -> list[MarketOffer]:
+        if "кофе" in query:
+            return [MarketOffer(source="wildberries", product_id="w-c", title="Кофе зерновой 250 г", price_rub=300.0)]
+        return [MarketOffer(source="wildberries", product_id="w-m", title="Молоко 1 л", price_rub=100.0)]
+
+    monkeypatch.setattr(server, "_SEARCH_IMPLS", {"ozon": fake_ozon, "wildberries": fake_wb})
+    monkeypatch.setattr(server, "SOURCES", {"ozon": object(), "wildberries": object()})
+    monkeypatch.delenv("MARKETPLACE_SOURCES", raising=False)
+
+    basket = await server.compare_basket(
+        items=["кофе зерновой", "молоко 1 л"],
+        sources=["ozon", "wildberries"],
+        sort_by="unit_price",
+    )
+    assert basket.best_single_store == "wildberries"
+    assert basket.best_single_store_total_rub == 400.0
+    assert basket.split_basket_total_rub == 1100.0
+    assert basket.split_savings_rub is None
+    assert any(w.startswith("unit_price_pack_mismatch:") for w in basket.warnings)
+
+
 # END_BLOCK_TOOL_AND_WIRE_TESTS

@@ -25,6 +25,7 @@ import time
 import pytest
 from compare_connector import server
 from compare_connector.decide import pick_card_candidate
+from compare_connector.identity import model_mismatch
 from compare_connector.models_output import MarketOffer
 from compare_connector.unit_price import (
     QuantitySpec,
@@ -353,6 +354,42 @@ def test_unit_price_handles_invisible_chars_extreme_inputs_and_upstream_unit_pri
     assert enriched[0].unit_price_rub == 3409.0
     assert enriched[0].unit_price_unit == "kg"
     assert enriched[0].package_quantity is None
+
+
+@pytest.mark.req("R-COMPARE-UNIT-PRICE", "R-COMPARE-UNIT-PRICE.extract", "R-COMPARE-UNIT-PRICE.conflict")
+@pytest.mark.parametrize(
+    "title",
+    [
+        "AMD RYZEN 5 8500G",
+        "AMD RYZEN 5 5500G",
+        "AMD ATHLON 3000G",
+    ],
+)
+def test_all_caps_apu_models_are_not_parsed_as_kg_or_stripped_from_model_tokens(title: str) -> None:
+    assert extract_quantities(title) == {}
+    assert model_mismatch("AMD RYZEN 5 8500G", "AMD RYZEN 5 7600X") is not None
+    assert model_mismatch("AMD RYZEN 5 8500G", "AMD RYZEN 5 5500G") is not None
+
+
+@pytest.mark.req("R-COMPARE-UNIT-PRICE", "R-COMPARE-UNIT-PRICE.extract")
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Триммер бензиновый 3.5 л.с.",
+        "Мотоблок 7 л.с.",
+        "Бумага офисная А4 80 г/м2 500 листов",
+        "Увлажнитель воздуха 300 мл/ч",
+        "Утюг паровой 20 г/мин",
+        "Насос 50 л/мин",
+        "Автомобиль 2000 г.в.",
+    ],
+)
+def test_horsepower_compound_rates_and_2000_gv_are_never_parsed_as_package_quantities(title: str) -> None:
+    assert extract_quantities(title) == {}
+    # Positive controls: real quantities adjacent to Cyrillic 'с' or bulk weights stay intact.
+    assert extract_quantities("Молоко 1 л с крышкой") == {"l": 1.0}
+    assert extract_quantities("Кофе в зернах 2000 г") == {"kg": 2.0}
+    assert extract_quantities("LAVAZZA 1000G") == {"kg": 1.0}
 
 
 # END_BLOCK_SORT_BY_TESTS
