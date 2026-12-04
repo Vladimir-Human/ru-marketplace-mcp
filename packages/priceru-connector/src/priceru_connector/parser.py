@@ -144,7 +144,10 @@ def parse_rating_100(raw: Any) -> float | None:
     if raw is None or isinstance(raw, bool):
         return None
     if isinstance(raw, (int, float)):
-        val = float(raw)
+        try:
+            val = float(raw)
+        except OverflowError:
+            return None
     elif isinstance(raw, str):
         s = raw.strip().replace(",", ".")
         try:
@@ -179,7 +182,10 @@ def _coerce_nonneg_float(raw: Any) -> float | None:
     if raw is None or isinstance(raw, bool):
         return None
     if isinstance(raw, (int, float)):
-        val = float(raw)
+        try:
+            val = float(raw)
+        except OverflowError:
+            return None
         return val if math.isfinite(val) and val >= 0 else None
     if isinstance(raw, str):
         s = raw.strip().replace(",", ".")

@@ -51,9 +51,10 @@ __all__ = [
 BOT_CHECK_PATH = "/xpvnsulc/"
 
 _HTML_PREFIX_LIMIT = 32_768
-_TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
-_STRIP_BLOCKS_RE = re.compile(r"<(?:script|style|noscript)\b[^>]*>.*?</(?:script|style|noscript)>", re.I | re.S)
-_STRIP_TAGS_RE = re.compile(r"<[^>]+>")
+_TITLE_OPEN_RE = re.compile(r"<title\b[^<>]*>", re.IGNORECASE)
+_TITLE_CLOSE_RE = re.compile(r"</title\s*>", re.IGNORECASE)
+_BLOCK_OPEN_RE = re.compile(r"<(script|style|noscript)\b[^<>]*>", re.IGNORECASE)
+_STRIP_TAGS_RE = re.compile(r"<[^<>]+>")
 _HTML_LOOKALIKE_RE = re.compile(r"<!doctype\s+html|<html\b|<head\b|<title\b|<body\b", re.IGNORECASE)
 
 # Positive URL path/query signatures for challenge interstitials.
@@ -73,7 +74,7 @@ _SMARTCAPTCHA_HTML_RE = re.compile(
     re.IGNORECASE,
 )
 _QRATOR_HTML_RE = re.compile(
-    r"qrator_jsid|<script[^>]+src=[\"'][^\"']*qrator|\b(?:id|class)=[\"']qrator",
+    r"qrator_jsid|<script\s[^<>]*?\bsrc=[\"'][^\"'<>]*qrator|\b(?:id|class)=[\"']qrator",
     re.IGNORECASE,
 )
 _X5SEC_HTML_RE = re.compile(r"x5secdata=|_____tmd_____/punish|rgv587_flag", re.IGNORECASE)
@@ -209,14 +210,43 @@ def detect_challenge_url(url: object) -> ChallengeMatch | None:
 
 
 def _extract_title(html: str) -> str:
-    match = _TITLE_RE.search(html)
-    if not match:
+    open_m = _TITLE_OPEN_RE.search(html)
+    if not open_m:
         return ""
-    return re.sub(r"\s+", " ", match.group(1)).strip()
+    close_m = _TITLE_CLOSE_RE.search(html, open_m.end())
+    if not close_m:
+        return ""
+    return re.sub(r"\s+", " ", html[open_m.end() : close_m.start()]).strip()
+
+
+def _strip_blocks(html: str) -> str:
+    lower = html.lower()
+    out: list[str] = []
+    cursor = 0
+    missing_close: set[str] = set()
+    for open_m in _BLOCK_OPEN_RE.finditer(html):
+        if open_m.start() < cursor:
+            continue
+        tag = open_m.group(1).lower()
+        if tag in missing_close:
+            continue
+        close_idx = lower.find(f"</{tag}", open_m.end())
+        if close_idx < 0:
+            missing_close.add(tag)
+            continue
+        close_end = html.find(">", close_idx)
+        if close_end < 0:
+            missing_close.add(tag)
+            continue
+        out.append(html[cursor : open_m.start()])
+        out.append(" ")
+        cursor = close_end + 1
+    out.append(html[cursor:])
+    return "".join(out)
 
 
 def _visible_html_text(html: str) -> str:
-    cleaned = _STRIP_BLOCKS_RE.sub(" ", html)
+    cleaned = _strip_blocks(html)
     return re.sub(r"\s+", " ", _STRIP_TAGS_RE.sub(" ", cleaned)).strip()
 
 
@@ -264,7 +294,7 @@ def detect_challenge_html(body: str | None, *, url: str = "") -> ChallengeMatch 
         return ChallengeMatch("x5sec", "x5sec challenge HTML")
     if _SERVICEPIPE_HTML_RE.search(head):
         return ChallengeMatch("servicepipe", "ServicePipe challenge HTML")
-    if _QRATOR_HTML_RE.search(head):
+    if "qrator" in head.lower() and _QRATOR_HTML_RE.search(head):
         return ChallengeMatch("qrator", "Qrator challenge HTML")
 
     if (title_match := _match_title(title, include_generic=False)) and not _LAMODA_REFUSAL_RE.search(title):
@@ -319,6 +349,8 @@ def detect_challenge_page_payload(
     document.title in ``page_title``, so only ``page_title`` is inspected when present.
     Generic titles and body snippets are consulted only when no items/product were extracted.
     """
+    if not isinstance(data, Mapping):
+        return detect_challenge_url(url) if url else None
     page_url = url or str(data.get("url") or "")
     if url_match := detect_challenge_url(page_url):
         return url_match

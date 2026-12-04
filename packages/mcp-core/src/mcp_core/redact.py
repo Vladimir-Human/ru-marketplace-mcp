@@ -154,8 +154,11 @@ def redact_url(url: str) -> str:
     return _strip_userinfo(redacted)
 
 
-def redact_value(value: Any) -> Any:
-    """Redact every string inside a JSON-shaped value.
+_MAX_REDACT_DEPTH = 40
+
+
+def redact_value(value: Any, *, _depth: int = 0) -> Any:
+    """Redact every string inside a JSON-shaped value, depth-bounded against recursion.
 
     Containers are rebuilt rather than mutated; non-string leaves are returned
     unchanged, so an int, bool or float field is never turned into text. This is
@@ -164,14 +167,16 @@ def redact_value(value: Any) -> Any:
     """
     if isinstance(value, str):
         return redact_error_text(value)
+    if _depth >= _MAX_REDACT_DEPTH and isinstance(value, (dict, list, tuple, set, frozenset)):
+        return "<truncated>"
     if isinstance(value, dict):
-        return {key: redact_value(item) for key, item in value.items()}
+        return {key: redact_value(item, _depth=_depth + 1) for key, item in value.items()}
     if isinstance(value, list):
-        return [redact_value(item) for item in value]
+        return [redact_value(item, _depth=_depth + 1) for item in value]
     if isinstance(value, tuple):
-        return tuple(redact_value(item) for item in value)
+        return tuple(redact_value(item, _depth=_depth + 1) for item in value)
     if isinstance(value, set):
-        return {redact_value(item) for item in value}
+        return {redact_value(item, _depth=_depth + 1) for item in value}
     if isinstance(value, frozenset):
-        return frozenset(redact_value(item) for item in value)
+        return frozenset(redact_value(item, _depth=_depth + 1) for item in value)
     return value

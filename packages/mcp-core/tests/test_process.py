@@ -296,22 +296,38 @@ def test_kill_process_group_refuses_to_signal_the_callers_own_group(monkeypatch)
 @pytest.mark.req("R-CROSS-PLATFORM")
 def test_terminate_process_tree_reaps_a_real_child_and_grandchild_and_closes_pipes(tmp_path):
     """Real OS process-tree proof (no mocked taskkill/killpg): both child and grandchild die and pipes close."""
+    import ctypes
+    import os
     import subprocess
     import sys
     import time
 
-    heartbeat = tmp_path / "grandchild.beat"
-    grandchild_code = (
-        f"import pathlib, time; p = pathlib.Path({str(heartbeat)!r}); "
-        "end = time.monotonic() + 30\n"
-        "while time.monotonic() < end:\n"
-        "    p.write_text(str(time.monotonic()), encoding='utf-8')\n"
-        "    time.sleep(0.05)\n"
-    )
+    def wait_pid_exit(pid: int, timeout_s: float) -> bool:
+        if sys.platform == "win32":
+            synchronize = 0x00100000
+            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+            handle = kernel32.OpenProcess(synchronize, False, pid)
+            if not handle:
+                return True
+            try:
+                return kernel32.WaitForSingleObject(handle, int(timeout_s * 1000)) == 0
+            finally:
+                kernel32.CloseHandle(handle)
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return True
+            except PermissionError:
+                return False
+            time.sleep(0.01)
+        return False
+
+    grandchild_code = "import os, time; print(f'ready {os.getpid()}', flush=True); time.sleep(30)"
     parent_code = (
         f"import subprocess, sys, time; "
         f"subprocess.Popen([sys.executable, '-u', '-c', {grandchild_code!r}]); "
-        "print('spawned', flush=True); "
         "time.sleep(30)"
     )
 
@@ -323,13 +339,13 @@ def test_terminate_process_tree_reaps_a_real_child_and_grandchild_and_closes_pip
         env=process.safe_child_env(),
         **process.worker_process_kwargs(),
     )
+    grandchild_pid: int | None = None
     try:
         assert proc.stdout is not None
-        assert proc.stdout.readline().strip() == b"spawned"
-        deadline = time.monotonic() + 5.0
-        while not heartbeat.exists() and time.monotonic() < deadline:
-            time.sleep(0.05)
-        assert heartbeat.exists(), "grandchild never started writing heartbeat"
+        ready_line = proc.stdout.readline().decode("utf-8", errors="replace").strip()
+        assert ready_line.startswith("ready "), f"grandchild never signalled readiness: {ready_line!r}"
+        grandchild_pid = int(ready_line.split()[1])
+        assert not wait_pid_exit(grandchild_pid, 0.0), "grandchild exited before terminate_process_tree"
 
         process.terminate_process_tree(proc)
 
@@ -337,13 +353,13 @@ def test_terminate_process_tree_reaps_a_real_child_and_grandchild_and_closes_pip
         assert proc.stdin is not None and proc.stdin.closed
         assert proc.stdout.closed
         assert proc.stderr is not None and proc.stderr.closed
-
-        # Allow a brief settle for OS teardown, then prove the grandchild stopped updating the file.
-        time.sleep(0.2)
-        frozen = heartbeat.read_text(encoding="utf-8")
-        time.sleep(0.25)
-        assert heartbeat.read_text(encoding="utf-8") == frozen, "grandchild process survived terminate_process_tree"
+        assert wait_pid_exit(grandchild_pid, 5.0), "grandchild process survived terminate_process_tree"
     finally:
         if proc.poll() is None:
             proc.kill()
             proc.wait(timeout=3)
+        if grandchild_pid is not None and not wait_pid_exit(grandchild_pid, 0.0):
+            try:
+                os.kill(grandchild_pid, 9)
+            except OSError:
+                pass

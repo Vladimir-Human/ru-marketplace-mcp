@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import gc
 import weakref
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -185,14 +185,51 @@ async def test_idle_expiry_closes_owned_page_without_further_requests(browser, m
 
 @pytest.mark.parametrize("request_kind", ["read", "snapshot"])
 async def test_idle_budget_restarts_after_completed_read_or_snapshot(browser, monkeypatch, request_kind):
-    monkeypatch.setenv("CHROME_CHALLENGE_HANDOFF_IDLE_S", "0.05")
+    monkeypatch.setenv("CHROME_CHALLENGE_HANDOFF_S", "300")
+    monkeypatch.setenv("CHROME_CHALLENGE_HANDOFF_IDLE_S", "5")
+    now = [asyncio.get_running_loop().time()]
+    clock_changed = asyncio.Event()
+    deadlines: list[float] = []
+
+    def advance(seconds: float) -> None:
+        now[0] += seconds
+        clock_changed.set()
+
+    async def wait_for_request(lease: handoff._Lease, deadline: float):
+        deadlines.append(deadline)
+        get_task = asyncio.create_task(lease.requests.get())
+        try:
+            while True:
+                if get_task.done():
+                    return get_task.result()
+                if now[0] >= deadline:
+                    raise TimeoutError
+                clock_changed.clear()
+                tick = asyncio.create_task(clock_changed.wait())
+                try:
+                    await asyncio.wait({get_task, tick}, return_when=asyncio.FIRST_COMPLETED)
+                finally:
+                    tick.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await tick
+        finally:
+            if not get_task.done():
+                get_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await get_task
+
+    monkeypatch.setattr(handoff, "_now", lambda: now[0])
+    monkeypatch.setattr(handoff, "_wait_for_request", wait_for_request)
+
     _, expiry = await call()
     lease = next(iter(handoff._leases.values()))
     deadline = lease.deadline
+    initial_last_used = lease.last_used
+    assert initial_last_used is not None
 
     async def slow_read(page):
         # Idle time bounds waiting for requests, not a read already in flight.
-        await asyncio.sleep(0.1)
+        advance(10.0)
         return await blocked(page)
 
     if request_kind == "read":
@@ -200,7 +237,7 @@ async def test_idle_budget_restarts_after_completed_read_or_snapshot(browser, mo
     else:
 
         async def slow_capture(page):
-            await asyncio.sleep(0.1)
+            advance(10.0)
             return {"image_data": "encoded"}
 
         monkeypatch.setattr(chrome_cdp, "capture_owned_viewport", slow_capture)
@@ -209,9 +246,12 @@ async def test_idle_budget_restarts_after_completed_read_or_snapshot(browser, mo
 
     assert lease.deadline == deadline
     assert len(browser) == 1 and not browser[0].closed
-    assert lease.last_used + handoff._idle_s() > asyncio.get_running_loop().time()
+    assert lease.last_used == pytest.approx(initial_last_used + 10.0)
+    assert lease.last_used + handoff._idle_s() > now[0]
+    advance(5.0)
     await asyncio.wait_for(browser[0].released.wait(), timeout=1)
     await asyncio.wait_for(lease.task, timeout=1)
+    assert deadlines[-1] == pytest.approx(lease.last_used + handoff._idle_s())
     assert browser[0].closed
     assert not handoff._leases
     assert not chrome_cdp._HANDOFF_VISIBILITY_GUARDS

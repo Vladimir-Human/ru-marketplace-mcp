@@ -40,6 +40,7 @@
     "packages/mcp-core/src/mcp_core/guides.py",
     "packages/mcp-core/src/mcp_core/guides_extra.py",
     "packages/mcp-core/src/mcp_core/models.py",
+    "packages/mcp-core/src/mcp_core/text_norm.py",
     "packages/mvideo-connector/src/mvideo_connector/parser.py",
     "packages/nix-connector/src/nix_connector/parser.py",
     "packages/onlinetrade-connector/src/onlinetrade_connector/extract.py",

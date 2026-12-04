@@ -14,7 +14,7 @@ architecture gate's pure list.
 # PURPOSE: R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-COMPARE-MODEL-TOKENS; R-COMPARE-COMPARABLE-OUTLIER; R-NO-FABRICATION: rank everyday/landed-ruble and unit-price offers, warn about accessories, conditions, outliers, other models and variant/quantity conflicts, and build the comparison answer.
 # SCOPE: Pure decisions over the results a comparison gathered; no source access, no browser, no model, no stdout.
 # REQUIREMENTS: R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-OZON-CUSTOMS-DUTY; R-COMPARE-MODEL-TOKENS; R-COMPARE-COMPARABLE-OUTLIER; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-INTERFACE-GUARDS.output-size.
-# DEPENDS: compare_connector.customs; compare_connector.identity; compare_connector.models_output (CompareResponse, MarketOffer, SourceOutcome); compare_connector.unit_price; mcp_core.logging (stderr events); stdlib datetime, json, math, re, collections.abc, dataclasses, typing.
+# DEPENDS: compare_connector.customs; compare_connector.identity; compare_connector.models_output (CompareResponse, MarketOffer, SourceOutcome); compare_connector.unit_price; mcp_core.logging (stderr events); mcp_core.text_norm; stdlib datetime, json, math, re, collections.abc, dataclasses, typing.
 # SCHEMA: CompareResponse keeps its fields, types and meanings; this module only fills them.
 # LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-LOGGING; R-STDOUT; R-NO-MCP-LOGGING; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE.
 # END_MODULE_CONTRACT
@@ -53,6 +53,7 @@ from datetime import date
 
 from mcp_core.logging import log_event
 from mcp_core.sources import BY_NAME
+from mcp_core.text_norm import normalize_text
 
 from compare_connector.customs import apply_aliexpress_customs
 from compare_connector.identity import (
@@ -405,8 +406,8 @@ def _positive_marker_text(text: str, pattern: re.Pattern[str], *, bundles: bool)
 # SIDE_EFFECTS: None; no source I/O, title exceptions or ranking mutations.
 def _has_unrequested_marker(title: str, query: str, markers: tuple[str, ...], *, bundles: bool = False) -> bool:
     pattern = _marker_pattern(markers)
-    title = _positive_marker_text(title, pattern, bundles=bundles)
-    query = _positive_marker_text(query, pattern, bundles=bundles)
+    title = _positive_marker_text(normalize_text(title, prefer="cyrillic"), pattern, bundles=bundles)
+    query = _positive_marker_text(normalize_text(query, prefer="cyrillic"), pattern, bundles=bundles)
     for marker in markers:
         word_pattern = _marker_pattern((marker,))
         if word_pattern.search(title) and not word_pattern.search(query):
@@ -437,7 +438,7 @@ def _condition_unstated(source: str, query: str) -> bool:
     if not (spec and spec.condition_on_card):
         return False
     pattern = _marker_pattern(_CONDITION_MARKERS)
-    return not pattern.search(_positive_marker_text(query, pattern, bundles=False))
+    return not pattern.search(_positive_marker_text(normalize_text(query, prefer="cyrillic"), pattern, bundles=False))
 
 
 def _looks_like_an_accessory(title: str, query: str) -> bool:
@@ -451,7 +452,9 @@ def _looks_like_an_accessory(title: str, query: str) -> bool:
     These rules also apply to queries, without exempting whole titles or treating
     a bundled accessory as a standalone-accessory request.
     """
-    return _has_unrequested_marker(_mask_own_charging_case(title), query, _ACCESSORY_MARKERS, bundles=True)
+    return _has_unrequested_marker(
+        _mask_own_charging_case(normalize_text(title, prefer="cyrillic")), query, _ACCESSORY_MARKERS, bundles=True
+    )
 
 
 def _size_mismatch_warning(count: int, stated: Iterable[frozenset[str]], asked: frozenset[str]) -> str:

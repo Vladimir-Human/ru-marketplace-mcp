@@ -15,7 +15,7 @@ Set ``*_CACHE_TTL=0`` (per connector) to disable caching entirely.
 # START_MODULE_CONTRACT
 # PURPOSE: Cache idempotent reads with bounded LRU capacity, TTL expiry, normalized keys, and per-key single-flight coalescing.
 # SCOPE: Process-local values (including None), counters, and per-key locks; no disk persistence or network policy.
-# DEPENDS: stdlib asyncio,collections,contextlib,dataclasses,time,typing.
+# DEPENDS: stdlib asyncio,collections,contextlib,dataclasses,math,time,typing.
 # LINKS: M-CACHE; M-CORE; R-CACHE-VALIDATED; R-CACHE-AND-FAULT-ISOLATION.cache.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -30,6 +30,7 @@ Set ``*_CACHE_TTL=0`` (per connector) to disable caching entirely.
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Awaitable, Callable, Hashable, Mapping
@@ -43,7 +44,10 @@ __all__ = ["CacheStats", "TTLCache", "normalize_cache_key"]
 
 
 # START_BLOCK_KEY_NORMALIZATION
-def _canonical_part(value: Any) -> Hashable:
+_MAX_KEY_DEPTH = 40
+
+
+def _canonical_part(value: Any, *, _depth: int = 0) -> Hashable:
     if value is None:
         return ("none",)
     if isinstance(value, bool):
@@ -51,17 +55,21 @@ def _canonical_part(value: Any) -> Hashable:
     if isinstance(value, int):
         return ("int", value)
     if isinstance(value, float):
+        if math.isnan(value):
+            return ("float", "nan")
         return ("float", value)
     if isinstance(value, str):
         collapsed = " ".join(value.strip().split()).casefold()
         return ("str", collapsed)
+    if _depth >= _MAX_KEY_DEPTH:
+        return ("truncated", type(value).__name__)
     if isinstance(value, Mapping):
-        items = sorted((str(k), _canonical_part(v)) for k, v in value.items())
+        items = sorted((str(k), _canonical_part(v, _depth=_depth + 1)) for k, v in value.items())
         return ("map", tuple(items))
     if isinstance(value, (list, tuple)):
-        return ("seq", tuple(_canonical_part(v) for v in value))
+        return ("seq", tuple(_canonical_part(v, _depth=_depth + 1) for v in value))
     if isinstance(value, (set, frozenset)):
-        items_set = sorted((_canonical_part(v) for v in value), key=repr)
+        items_set = sorted((_canonical_part(v, _depth=_depth + 1) for v in value), key=repr)
         return ("set", tuple(items_set))
     return (type(value).__name__, str(value))
 

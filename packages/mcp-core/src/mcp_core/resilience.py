@@ -22,7 +22,7 @@ step, not something already in place.
 # START_MODULE_CONTRACT
 # PURPOSE: Normalize drifting upstream values and report structural health honestly.
 # SCOPE: Offline coercion, validation, shape fingerprints and tri-state canaries.
-# DEPENDS: stdlib json,math,re,collections.abc,typing; M-ERRORS,M-REDACT; FastMCP ToolError; no I/O.
+# DEPENDS: stdlib json,math,re,collections.abc,typing; M-ERRORS,M-REDACT,M-TEXT-NORM; FastMCP ToolError; no I/O.
 # LINKS: M-RESILIENCE; M-DOM; M-MODELS; R-OZON-SEARCH-NUMERIC; R-SELFCHECK-GATES-PRICE; R-SELFCHECK-ERROR-REASON.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -65,6 +65,22 @@ from fastmcp.exceptions import ToolError
 
 from mcp_core.errors import ConnectorError, ErrorCode
 from mcp_core.redact import redact_error_text
+from mcp_core.text_norm import has_bidi_override, normalize_text, strip_invisible
+
+# Cap string-to-int digit runs just above the 309-digit float ceiling and well below Python's 4300-digit limit.
+_MAX_INT_DIGITS = 310
+_CURRENCY_GLYPH_RE = re.compile(r"[₽$€¥￥£₸₴₺₹₩]")
+_PRICE_STRIP_TAIL = " \t\r\n\v\f\u00a0\u2009\u202f₽$€¥£￥₸₴.,"
+
+
+def _bounded_int(digits: str) -> int | None:
+    if not digits or len(digits) > _MAX_INT_DIGITS:
+        return None
+    try:
+        return int(digits)
+    except ValueError:
+        return None
+
 
 # A non-value sentinel distinct from None, so callers can tell "key absent"
 # from "key present but null". Most callers just want the coalesced value, but
@@ -142,25 +158,15 @@ def coerce_int(value: Any) -> int | None:
         # whole tool instead of degrading to "no data" for that field.
         return int(value) if math.isfinite(value) else None
     if isinstance(value, str):
-        s = value.strip()
-        # Reject ambiguous forms instead of fabricating: a sign, a decimal
-        # separator between digits, a magnitude letter in any script
-        # (K/M/тыс/万) or a currency glyph ('24 088₽' is a price, not a count).
-        if any(ch.isalpha() for ch in s):  # any letter → unit/suffix → ambiguous
+        if has_bidi_override(value):
             return None
-        if re.search(r"[₽$€¥￥£₸₴₺₹₩]", s):
+        s = strip_invisible(value).strip()
+        if any(ch.isalpha() for ch in s) or _CURRENCY_GLYPH_RE.search(s):
             return None
-        # signed → drop-sign would lie. Must cover the unicode minus (U+2212)
-        # and the en/em dashes (U+2013/U+2014) a marketplace renders ranges
-        # with ('1 000–2 000'): ASCII-only [-+] let a range digit-concatenate
-        # into a fabricated count (10002000) — the very bug this guard exists
-        # to prevent, inherited from coerce_price's range rejection.
-        if re.search(r"[-+\u2212\u2013\u2014]\s*\d", s):
+        # Reject signs, unicode minus, and range dashes ('1 000–2 000') to prevent digit concatenation.
+        if re.search(r"[-+\u2212\u2013\u2014]\s*\d", s) or re.search(r"\d[.,]\d", s):
             return None
-        if re.search(r"\d[.,]\d", s):  # decimal between digits → not an int
-            return None
-        digits = re.sub(r"[^\d]", "", s)
-        return int(digits) if digits else None
+        return _bounded_int(re.sub(r"[^\d]", "", s))
     return None
 
 
@@ -192,20 +198,12 @@ def coerce_count(value: Any) -> int | None:
         return value
     if isinstance(value, float):
         return int(value) if math.isfinite(value) else None
-    if not isinstance(value, str):
+    if not isinstance(value, str) or has_bidi_override(value):
         return None
-    text = _strip_count_label(value)
-    if not text:
+    text = _strip_count_label(normalize_text(value))
+    if not text or any(ch.isalpha() for ch in text) or _CURRENCY_GLYPH_RE.search(text):
         return None
-    # Any leftover letter (a magnitude suffix, a currency word, a stray
-    # symbol) means the text does not name exactly one plain number.
-    if any(ch.isalpha() for ch in text):
-        return None
-    if re.search(r"[₽$€¥￥£₸₴₺₹₩]", text):
-        return None
-    # A sign, a range dash or a tilde: dropping the sign would fabricate a
-    # count, and a range is two numbers. The unicode minus (U+2212) and the
-    # en/em dashes (U+2013/U+2014) count as signs.
+    # Reject signs, range dashes, and tildes to avoid fabricating a count from ranges.
     if re.search(r"[-+−–—~]", text):
         return None
     return _parse_grouped_count(text)
@@ -249,8 +247,7 @@ def _parse_grouped_count(text: str) -> int | None:
             return None
     elif not re.fullmatch(r"\d{1,3}", groups[0]) or not all(re.fullmatch(r"\d{3}", g) for g in groups[1:]):
         return None
-    digits = re.sub(r"[^\d]", "", normalized)
-    return int(digits) if digits else None
+    return _bounded_int(re.sub(r"[^\d]", "", normalized))
 
 
 def coerce_price(value: Any) -> float | None:
@@ -358,18 +355,24 @@ CONDITIONAL_PRICE_MARKERS: tuple[str, ...] = (
     "с кошельком",
     "с wb кошельком",
     "клубная цена",
+    "при оплате наличными",
+    "только наличными",
 )
 _CONDITIONAL_PRICE_RE = re.compile("|".join(re.escape(m) for m in CONDITIONAL_PRICE_MARKERS), re.IGNORECASE)
 
 
 def is_conditional_price_text(value: Any) -> bool:
-    """True when display text names a conditional price (card/promo/subscription)."""
-    return isinstance(value, str) and bool(_CONDITIONAL_PRICE_RE.search(" ".join(value.split())))
+    """True when display text names a conditional price (card/promo/subscription/cash-only)."""
+    return isinstance(value, str) and bool(
+        _CONDITIONAL_PRICE_RE.search(" ".join(normalize_text(value, prefer="cyrillic").split()))
+    )
 
 
 def is_decoy_price_text(value: Any) -> bool:
     """True when display text carries a shared non-price decoy marker."""
-    return isinstance(value, str) and bool(_DECOY_RE.search(_NON_FEE_CLAUSE_RE.sub(" ", " ".join(value.split()))))
+    return isinstance(value, str) and bool(
+        _DECOY_RE.search(_NON_FEE_CLAUSE_RE.sub(" ", " ".join(normalize_text(value, prefer="cyrillic").split())))
+    )
 
 
 # Magnitude shorthands make the digits a different number than they read:
@@ -393,36 +396,20 @@ def _parse_money_string(s: str) -> float | None:
     monthly instalment) or contains MORE THAN ONE number / an inconsistent
     grouping, so the caller fails loud instead of concatenating unrelated digits.
     """
-    if not s:
+    if not s or has_bidi_override(s):
         return None
-    # Normalize unicode spaces to plain space, drop non-price decoys (DECOY_MARKERS;
-    # "от" stays a real price — shared with the DOM extractor's JavaScript regex).
-    t = s.replace("\u2009", " ").replace("\u00a0", " ").replace("\u202f", " ")
+    # Normalize spoofed text and unicode spaces; drop non-price decoys (shared with mcp_core.dom).
+    t = normalize_text(s, prefer="cyrillic").replace("\u2009", " ").replace("\u00a0", " ").replace("\u202f", " ")
     if _DECOY_RE.search(_NON_FEE_CLAUSE_RE.sub(" ", t)):
         return None
-    # Find number-like tokens: digits with optional grouping and one decimal tail.
     matches = list(re.finditer(r"\d[\d \.\,]*\d|\d", t))
-    # A leading minus makes this a delta, not a price. Marketplaces render the
-    # discount badge as "-500 ₽" right beside the real price, and the token regex
-    # below sees only digits — so without this the badge parses to 500 and, being
-    # the smaller number, wins any "cheapest" ranking. Same bug class as the
-    # instalment payment that once landed in five connectors' price fields. The
-    # numeric branch above already rejects negatives; this is the string half of
-    # the same promise. Covers ASCII hyphen, U+2212 minus and the dashes that
-    # marketplaces use interchangeably.
+    # Reject signed deltas ("-500 ₽", "+100 ₽") in O(N) without trailing-regex backtracking.
     if matches:
-        before = re.sub(r"[\s₽$€¥£￥₸₴.,]+$", "", t[: matches[0].start()])
+        before = t[: matches[0].start()].rstrip(_PRICE_STRIP_TAIL)
         if before.endswith(("+", "\uff0b", "-", "\u2212", "\u2013", "\u2014")):
             return None
-    tokens = [m.group(0).strip() for m in matches]
-    tokens = [tok for tok in tokens if tok]
-    if len(tokens) != 1:
-        return None  # zero or multiple numbers → ambiguous → fail loud
-    # A magnitude suffix right after the number makes the digits a different
-    # number than they read ('12万' is 120 000, '1.2K' is 1 200, '15 тыс.' is
-    # 15 000); returning the digits alone would understate the price, so it is
-    # refused exactly as coerce_int refuses a magnitude letter.
-    if _MAGNITUDE_SUFFIX_RE.match(t, matches[0].end()):
+    tokens = [tok for m in matches if (tok := m.group(0).strip())]
+    if len(tokens) != 1 or _MAGNITUDE_SUFFIX_RE.match(t, matches[0].end()):
         return None
     return _parse_money_token(tokens[0])
 
@@ -452,14 +439,14 @@ def _parse_money_token(tok: str) -> float | None:
             return None
     elif not re.fullmatch(r"\d{1,3}", groups[0]) or not all(re.fullmatch(r"\d{3}", g) for g in groups[1:]):
         return None  # a short non-final group is another number, not a separator
-    intpart = re.sub(r"[^\d]", "", tok)
-    if not intpart:
+    whole = _bounded_int(re.sub(r"[^\d]", "", tok))
+    if whole is None:
         return None
     try:
-        return float(int(intpart)) + frac
+        val = float(whole) + frac
     except OverflowError:
-        # A digit run past the float ceiling is not a price; degrade, don't raise.
         return None
+    return val if math.isfinite(val) else None
 
 
 def coerce_rating(value: Any) -> float | None:
@@ -497,32 +484,29 @@ def coerce_rating(value: Any) -> float | None:
             return None
         return v if 0 <= v <= 5 else None
     if isinstance(value, str):
-        s = value.strip()
-        # Explicit denominator: accept only /5 or 'из 5'; reject /10, из 10, etc.
-        dm = re.search(r"\d[.,]?\d*\s*(?:/|из)\s*(\d+)", s, re.IGNORECASE)
-        if dm and dm.group(1) != "5":
+        if has_bidi_override(value):
             return None
-        # A count-like blob ("4,500 reviews", "1 234 отзыва") is not a rating.
-        if re.search(r"[A-Za-zА-Яа-я]", s) and re.search(r"\d[ ,]\d{3}\b", s):
+        s = strip_invisible(value).strip()
+        if not s or _CURRENCY_GLYPH_RE.search(s):
             return None
-        # A thousands-grouped count ("1 299", "12 345") is not a rating even
-        # without letters: a rating selector that lands on the review counter
-        # must not fabricate an in-range rating out of the first group. The
-        # space, not the letters, is what betrays the count — plain, no-break
-        # (U+00A0), narrow no-break (U+202F) and thin (U+2009) alike. A comma
-        # without letters keeps its old reading ('4,9' stays a rating). Three or
-        # more digits after the space: a word boundary let '1 2999' (a longer
-        # counter missing its own separator) through as a fabricated 1.0.
-        if re.search(r"\d[ \u00a0\u202f\u2009]\d{3,}", s):
+        # Pre-check denominator markers before regex to avoid O(N^2) backtracking on digit runs.
+        if "/" in s or "из" in s.lower():
+            dm = re.search(r"(?<!\d)\d++(?:[.,]\d++)?\s*(?:/|из)\s*(\d+)", s, re.IGNORECASE)
+            if dm and dm.group(1) != "5":
+                return None
+        # Reject thousands-grouped counts (space-grouped or 3-digit comma-grouped like "4,500").
+        if re.search(r"\d[ \u00a0\u202f\u2009]\d{3,}", s) or re.search(r"(?<!\d)\d{1,3},\d{3}(?!\d)", s):
             return None
-        m = re.search(r"\d+[.,]?\d*", s)
-        if not m:
+        m = re.search(r"\d+(?:[.,]\d+)?", s)
+        if not m or len(m.group(0)) > _MAX_INT_DIGITS:
+            return None
+        if s[: m.start()].rstrip().endswith(("+", "\uff0b", "-", "\u2212", "\u2013", "\u2014")):
             return None
         try:
             v = float(m.group(0).replace(",", "."))
         except ValueError:
             return None
-        return v if 0 <= v <= 5 else None
+        return v if math.isfinite(v) and 0 <= v <= 5 else None
     return None
 
 
@@ -723,16 +707,18 @@ REVIEW_TEXT_DRIFT_MIN_SAMPLE = 10
 
 def validate_review_block(block: dict) -> list[str]:
     """Invariant checks on a reviews response (ozon_reviews / wb_reviews shape)."""
+    if not isinstance(block, dict):
+        return [f"reviews_malformed: block is {type(block).__name__}, expected dict (schema drift)"]
     warnings: list[str] = []
     returned = block.get("returned")
-    # Presence-based alias (not truthiness): an EXPLICIT empty primary list must
-    # NOT be silently replaced by a secondary pool (audit 2026-06-01 — `reviews or
-    # feedbacks` let an empty primary `reviews=[]` fall through to `feedbacks`,
-    # masking real drift). first_present preserves [] and 0.
+    # Presence-based alias: an explicit empty primary list must not fall through to secondary pool.
     reviews = first_present(block, "reviews", "feedbacks", default=[])
     count = first_present(block, "reviews_count", "feedback_count", default=None)
     raw_score = first_present(block, "rating_score", "valuation", default=None)
     score = coerce_rating(raw_score)
+    if reviews is not None and not isinstance(reviews, list):
+        warnings.append(f"reviews_malformed: reviews is {type(reviews).__name__}, expected list (schema drift)")
+        reviews = []
 
     if count and not reviews:
         warnings.append(f"reviews_empty: count={count} but zero review texts returned (list widget drift)")
@@ -740,14 +726,12 @@ def validate_review_block(block: dict) -> list[str]:
     if returned is not None and reviews is not None and returned != len(reviews):
         warnings.append(f"returned_mismatch: returned={returned} != len(reviews)={len(reviews)}")
 
-    # Rating-only reviews are normal on mass-market cards, so a small all-empty
-    # sample says nothing about the parser (issue #111). Only a sample of at
-    # least REVIEW_TEXT_DRIFT_MIN_SAMPLE reviews with zero text is drift.
     if reviews and len(reviews) >= REVIEW_TEXT_DRIFT_MIN_SAMPLE:
         texts_present = sum(
             1
             for r in reviews
-            if (r.get("text") or r.get("positive") or r.get("negative") or r.get("cons") or r.get("pros"))
+            if isinstance(r, dict)
+            and (r.get("text") or r.get("positive") or r.get("negative") or r.get("cons") or r.get("pros"))
         )
         if texts_present == 0:
             warnings.append(
@@ -1132,25 +1116,13 @@ def selfcheck_result(
     return result
 
 
-def flatten_text(value: Any, *keys: str) -> str | None:
-    """Reduce a value upstream ships as EITHER a string OR an object to text.
+def flatten_text(value: Any, *keys: str, _depth: int = 0, _max_depth: int = 40) -> str | None:
+    """Reduce a value upstream ships as EITHER a string OR an object to text (depth-bounded).
 
-    Audit 2026-07-28 (CONFIRMED live): Avito's ``js/items`` returns ``location``
-    as a nested object (``{"id": 637640, "name": "Москва", ...}``), while the
-    output model declares ``location: str | None``. Passing the dict through
-    ``first_present`` unchanged made Pydantic raise ``ValidationError`` and took
-    the whole ``avito_search`` call down — a page of perfectly good listings lost
-    to one field that grew a level of nesting.
-
-    The rule this encodes: a display field must degrade to a name or to an honest
-    ``None``, never to ``str(dict)``. ``"{'id': 637640, 'name': 'Москва'}"`` is
-    not a location, and shipping it would put Python repr syntax in front of a
-    user while passing validation — silent-wrong, which is worse than the crash.
-
-    Lists take their first usable element, because upstream sometimes wraps a
-    single value in an array.
+    Degrades nested dicts to a named scalar field or None (never ``str(dict)``), and
+    takes the first usable element from lists/tuples within ``_max_depth``.
     """
-    if value is None:
+    if value is None or _depth > _max_depth:
         return None
     if isinstance(value, str):
         stripped = value.strip()
@@ -1169,7 +1141,7 @@ def flatten_text(value: Any, *keys: str) -> str | None:
         return None
     if isinstance(value, (list, tuple)):
         for element in value:
-            text = flatten_text(element, *keys)
+            text = flatten_text(element, *keys, _depth=_depth + 1, _max_depth=_max_depth)
             if text:
                 return text
         return None

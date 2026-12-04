@@ -224,3 +224,8 @@ def test_extract_lookup_model_id() -> None:
     lookup = _load("page_lookup_live.json")
     assert parser.extract_lookup_model_id(lookup) == 131846
     assert parser.extract_lookup_model_id({"page": {"type": "category", "context": {"category_id": 1}}}) is None
+
+
+def test_numeric_coercers_survive_huge_int_overflow() -> None:
+    assert parser.parse_rating_100(10**400) is None
+    assert parser._coerce_nonneg_float(10**400) is None

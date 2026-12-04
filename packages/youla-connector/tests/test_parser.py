@@ -211,3 +211,7 @@ def test_privacy_allows_commercial_shop_and_hides_private_person() -> None:
     assert privacy.public_shop_name({"name": "ООО Ромашка", "is_shop": False, "type": "company"}) == "ООО Ромашка"
     assert privacy.public_shop_name({"name": "Иван Петров", "is_shop": False, "type": "person"}) is None
     assert privacy.public_shop_name({"name": "Неизвестный"}) is None
+
+
+def test_kopecks_to_rub_survives_huge_int_overflow() -> None:
+    assert parser.kopecks_to_rub(10**400) is None

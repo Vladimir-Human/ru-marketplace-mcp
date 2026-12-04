@@ -291,7 +291,7 @@ async def gather_sources(
     async def _invoke(source_name: str) -> tuple[SourceOutcome, list[MarketOffer]]:
         return await runner(source_name)
 
-    for name in names:
+    for name in dict.fromkeys(names):
         skipped = preflight_outcome(name, cooldowns=cooldowns, budget=budget)
         if skipped is not None:
             results[name] = skipped
@@ -299,7 +299,7 @@ async def gather_sources(
         tasks[name] = asyncio.create_task(_invoke(name), name=f"compare:{name}")
 
     if not tasks:
-        return [results[name] for name in names]
+        return [(results[name][0], list(results[name][1])) for name in names]
 
     try:
         if overall_timeout_s is not None and overall_timeout_s > 0:
@@ -361,7 +361,7 @@ async def gather_sources(
         record_outcome_cooldown(name, outcome, cooldowns=cooldowns)
         results[name] = (outcome, offers)
 
-    return [results[name] for name in names]
+    return [(results[name][0], list(results[name][1])) for name in names]
 
 
 # END_BLOCK_ISOLATED_GATHER

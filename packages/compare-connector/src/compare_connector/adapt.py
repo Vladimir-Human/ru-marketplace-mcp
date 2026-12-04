@@ -98,7 +98,8 @@ def _stock_from_label(value: object) -> bool | None:
     count = r"([0-9]+|[0-9]{1,3}(?: [0-9]{3})+)"
     quantity = re.fullmatch(rf"осталось {count}(?: шт)?", label) or re.fullmatch(rf"{count} шт осталось", label)
     if quantity:
-        return int(quantity.group(1).replace(" ", "")) > 0
+        digits = quantity.group(1).replace(" ", "")
+        return any(ch != "0" for ch in digits) if len(digits) <= 308 else None
     return None
 
 
@@ -132,17 +133,21 @@ class OfferBatch(list[MarketOffer]):
 def _numeric_card_id(source: str, value: str) -> int:
     """Accept the source's numeric ID or canonical product path, never a stray digit."""
     candidate = value.strip()
-    if re.fullmatch(r"[0-9]+", candidate):
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in candidate):
+        raise_tool_error(
+            BadRequestError(f"{source} verification needs a positive numeric id or a canonical product URL")
+        )
+    if re.fullmatch(r"[0-9]{1,64}", candidate):
         number = int(candidate)
         if number > 0:
             return number
-    else:
+    elif not re.fullmatch(r"[0-9]+", candidate):
         path = {
-            "wildberries": r"/catalog/([0-9]+)/detail\.aspx/?",
-            "detsky_mir": r"/product/index/id/([0-9]+)/?",
+            "wildberries": r"/catalog/([0-9]{1,64})/detail\.aspx/?",
+            "detsky_mir": r"/product/index/id/([0-9]{1,64})/?",
             # Yandex search offers carry /card/<slug>/<id> (zone) or /product/<id>?hid=... (SSR),
             # and Market also serves /product--<slug>/<id>.
-            "yandex_market": r"/(?:card/[^/]+|product(?:--[^/]+)?)/([0-9]+)/?",
+            "yandex_market": r"/(?:card/[^/]+|product(?:--[^/]+)?)/([0-9]{1,64})/?",
         }[source]
         try:
             parsed = urlsplit(candidate)

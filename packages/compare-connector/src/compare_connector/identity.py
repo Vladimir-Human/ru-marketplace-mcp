@@ -2,8 +2,8 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Extract and compare product identifiers, capacity/packaging/color tokens, size/model lists and query model tokens.
 # SCOPE: Pure text/identifier helpers with no I/O, network or browser access.
-# DEPENDS: Pydantic; compare_connector.unit_price (strip_quantity_tokens); stdlib re, unicodedata, collections.abc, typing.
-# LINKS: M-COMPARE; M-COMPARE-DECIDE; M-COMPARE-UNIT-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-UNIT-PRICE; R-COMPARE-SIZE-LIST;
+# DEPENDS: Pydantic; compare_connector.unit_price (strip_quantity_tokens); mcp_core.text_norm; stdlib re, unicodedata, collections.abc, typing.
+# LINKS: M-COMPARE; M-COMPARE-DECIDE; M-COMPARE-UNIT-PRICE; M-TEXT-NORM; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-UNIT-PRICE; R-COMPARE-SIZE-LIST;
 #        R-COMPARE-MODEL-LIST; R-COMPARE-MODEL-TOKENS; R-COMPARE-DEEP-TRAPS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -23,6 +23,7 @@ import unicodedata
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from mcp_core.text_norm import normalize_text
 from pydantic import BaseModel, Field
 
 
@@ -67,7 +68,7 @@ def _text(value: Any) -> str:
     # particular, 400638133393.1 must never become a valid GTIN after cleanup.
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         return ""
-    return unicodedata.normalize("NFC", str(value).strip())
+    return unicodedata.normalize("NFC", normalize_text(str(value).strip(), prefer="latin"))
 
 
 def normalize_mpn(value: Any) -> str:
@@ -447,20 +448,22 @@ def match_product_identity(expected: ProductIdentity, observed: ProductIdentity)
 # gears. Cyrillic words stay out (they name the category, "наушники", and are spelt
 # many ways), as do sizes (sizes_conflict owns them) and the generic words below.
 _WORD_EDGE = "0-9a-zа-яё"
+_WORD_EDGE_RE = re.compile(rf"[{_WORD_EDGE}]")
 _DECIMAL_RUN = r"[0-9]+(?:[.,][0-9]+)+"
-_LATIN_PART = rf"(?:[a-z]+|{_DECIMAL_RUN}|[0-9]+)+"
-_LATIN_TOKEN = re.compile(rf"(?<![{_WORD_EDGE}]){_LATIN_PART}(?:[-]{_LATIN_PART})*(?![{_WORD_EDGE}])")
+_LATIN_PART = r"(?>(?:[a-z]++|[0-9]++(?:[.,][0-9]++)*+)++)"
+# Omit trailing negative lookahead so finditer advances past rejected hyphen/dot runs in O(N).
+_LATIN_TOKEN = re.compile(rf"(?<![{_WORD_EDGE}]){_LATIN_PART}(?:[-]{_LATIN_PART})*+")
 _RUNS = re.compile(rf"[a-z]+|{_DECIMAL_RUN}|[0-9]+")
 # One spelling per product line: titles write "PS5", "PS 5" and "PlayStation 5", "S25+" / "S25 Plus",
 # and hardware suffixes attached ("14600KF", "4070Ti"), hyphenated ("14600-KF") or spaced ("14600 KF").
 _ALIASES = (
     (re.compile(rf"(?<![{_WORD_EDGE}])(?:playstation|ps)[\s-]?5(?![{_WORD_EDGE}])"), "ps5"),
     (re.compile(rf"(?<=[0-9a-z])\+(?![{_WORD_EDGE}])"), " plus"),
-    (re.compile(rf"(\d+)(?=(?:шт|л|мл|кг|г|м|см|мм)(?![{_WORD_EDGE}]))"), r"\1 "),
-    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*ti[\s-]*super(?![{_WORD_EDGE}])"), r"\1tisuper"),
-    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*x[\s-]*3d(?![{_WORD_EDGE}])"), r"\1x3d"),
-    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]+(xtx|xt|kf|ks|gt|gre|ti|super|[kfg])(?![{_WORD_EDGE}])"), r"\1\2"),
-    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]+x(?![{_WORD_EDGE}])(?!\s+\d{{3,4}}(?![.,{_WORD_EDGE}]))"), r"\1x"),
+    (re.compile(rf"(?<!\d)(\d++)(?=(?:шт|л|мл|кг|г|м|см|мм)(?![{_WORD_EDGE}]))"), r"\1 "),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*+ti[\s-]*+super(?![{_WORD_EDGE}])"), r"\1tisuper"),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*+x[\s-]*+3d(?![{_WORD_EDGE}])"), r"\1x3d"),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]++(xtx|xt|kf|ks|gt|gre|ti|super|[kfg])(?![{_WORD_EDGE}])"), r"\1\2"),
+    (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]++x(?![{_WORD_EDGE}])(?!\s+\d{{3,4}}(?![.,{_WORD_EDGE}]))"), r"\1x"),
 )
 _HARDWARE_SUPER_BASE = re.compile(r"\d{3,}(?:ti)?$")
 _HARDWARE_K_BASE = re.compile(r"\d{3,}k$")
@@ -513,7 +516,7 @@ _NEXT_WORD = re.compile(r"[\s-]*([0-9a-zа-яё]+)")
 
 
 def _fold(text: str) -> str:
-    folded = unicodedata.normalize("NFKC", text).casefold()
+    folded = unicodedata.normalize("NFKC", normalize_text(text, prefer="latin")).casefold()
     for pattern, spelling in _ALIASES:
         folded = pattern.sub(spelling, folded)
     return folded
@@ -537,7 +540,13 @@ def _strip_sizes(text: str) -> str:
 def _model_tokens(query: str) -> list[str]:
     from compare_connector.unit_price import strip_quantity_tokens
 
-    tokens = _LATIN_TOKEN.findall(_strip_sizes(_fold(strip_quantity_tokens(query))))
+    cleaned = _strip_sizes(_fold(strip_quantity_tokens(query)))
+    end_limit = len(cleaned)
+    tokens = [
+        match.group(0)
+        for match in _LATIN_TOKEN.finditer(cleaned)
+        if match.end() == end_limit or _WORD_EDGE_RE.match(cleaned, match.end()) is None
+    ]
     return [token for token in dict.fromkeys(tokens) if token not in _GENERIC_WORDS]
 
 
