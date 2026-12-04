@@ -78,8 +78,8 @@ file as `<file>.bak-<timestamp>`. For `claude-code` and `codex`, `install`
 prints the exact `claude mcp add` or `codex mcp add` command to run; for `dsh`,
 it prints `cordis.patch.yml` rows. Restart the client afterwards.
 
-The default `--profile compare` runs `compare-mcp`: 9 price-comparison &
-shopping-intelligence tools plus 6 built-in prompts, the cheapest per request.
+The default `--profile compare` runs `compare-mcp`: 9 price-comparison
+tools plus 6 built-in prompts, the cheapest per request.
 `--profile decision` adds shortlist card inspection (10 tools), and
 `--profile full` runs `marketplace-mcp` with all 122 tools across 51 stores
 (measured per profile in [TOOLS.md](TOOLS.md); use `MARKETPLACE_SOURCES` with

@@ -1,14 +1,12 @@
 # Инструменты по площадкам (51 магазин + сравнение цен)
 
-Человекочитаемое описание инструментов по каждой площадке: что умеют, какие
-ценовые ловушки отсекают и где реальные границы источника. Автосгенерированные
-схемы параметров, MCP-ресурсы (`guide://...`, `marketplace://errors`) и точная
-цена контекста в токенах — в [TOOLS.md](TOOLS.md); общий обзор — в
-[README.md](../README.md).
+Описание инструментов по каждой площадке: что умеют, какие искажения цены
+отсекают и где границы источника. Автосгенерированные схемы параметров,
+MCP-ресурсы (`guide://...`, `marketplace://errors`) и цена контекста в токенах —
+в [TOOLS.md](TOOLS.md); общий обзор — в [README.md](../README.md).
 
-Канарейки `*_selfcheck` намеренно не публикуются по MCP (чтобы не тратить
-тысячи токенов контекста в каждом запросе) — их запускает
-`marketplace-mcp doctor [source...]`.
+Канарейки `*_selfcheck` намеренно не публикуются по MCP, чтобы не тратить тысячи
+токенов контекста в каждом запросе. Их запускает `marketplace-mcp doctor [source...]`.
 
 ## Сравнение цен — `compare_*` и `decision_*`
 
@@ -19,13 +17,13 @@
 | `compare_from_url`<br><sub>`url, sources, per_source_limit, in_stock_only, eur_rub_rate`</sub> | `compare` / `decision` / `full` | Проверка URL по allowlist `page_hosts`, чтение карточки, очистка промо-шума и поиск более дешёвых сопоставимых аналогов в других магазинах |
 | `compare_verify_offer`<br><sub>`source, product_id_or_url, expected_price_rub, expected_identity, expected_variant_id`</sub> | `compare` / `decision` / `full` | Перепроверка карточки лидера без монтирования полного сервера на 122 инструмента; сверка живой цены и GTIN/MPN/варианта |
 | `compare_price_history`<br><sub>`source, product_id, variant_id, current_price_rub, claimed_old_price_rub`</sub> | `compare` / `decision` / `full` | Чтение опциональной локальной SQLite-истории цен (`MCP_PRICE_HISTORY=1` или `MCP_PRICE_HISTORY_DB`; ноль записей на диск по умолчанию) и проверка «липовых» зачёркнутых скидок |
-| `compare_review_signals`<br><sub>`reviews`</sub> | `compare` / `decision` / `full` | Детерминированная статистика по до 1 000 отзывов: всплески по датам, почти-дубликаты, доля коротких 5★, перекос оценок и частые дефекты (без ПДн) |
-| `compare_watchlist`<br><sub>`action, query, target_price_rub, sources, sort_by, ...`</sub> | `compare` / `decision` / `full` | Локальный SQLite-список отслеживания падения цен (`list`, `add`, `remove`, `evaluate`; 100% opt-in, только чтение к площадкам) |
+| `compare_review_signals`<br><sub>`reviews`</sub> | `compare` / `decision` / `full` | Детерминированная статистика по до 1 000 отзывов: всплески по датам, почти-дубликаты, доля коротких 5-звёздочных, перекос оценок и частые дефекты (без ПДн) |
+| `compare_watchlist`<br><sub>`action, query, target_price_rub, sources, sort_by, ...`</sub> | `compare` / `decision` / `full` | Локальный SQLite-список отслеживания падения цен (`list`, `add`, `remove`, `evaluate`; 100% opt-in, запросы к площадкам — только на чтение) |
 | `compare_sources()` | `compare` / `decision` / `full` | Какие площадки и `@category`-пресеты доступны в вашей установке |
 | `compare_browser_snapshot`<br><sub>`handoff_id, include_image`</sub> | `compare` / `decision` / `full` | Снимок удержанной вкладки с проверкой в формате MCP-изображения для клиентов с нативным зрением |
 | `decision_inspect`<br><sub>`source, product_id_or_url, include_reviews`</sub> | `decision` | Осмотр карточки из шортлиста (опционально с отзывами) без полного набора на 122 инструмента |
 
-**Встроенные MCP-промпты (6, доступны во всех профилях):** `best_price_hunt`,
+Встроенные MCP-промпты (6, доступны во всех профилях): `best_price_hunt`,
 `weekly_grocery_basket`, `fake_discount_audit`, `pc_build_compare`,
 `pharmacy_price_check`, `diy_materials_estimate`.
 
@@ -48,7 +46,7 @@ Ozon Карта, Яндекс Пэй, карты лояльности супер
 
 ## Универсальные маркетплейсы (`@general`)
 
-### Wildberries — `wb_*`
+### Wildberries — `wb_*` (8 инструментов, HTTP / CDP при 403 / opt-in API)
 
 | Инструмент | Что делает |
 | --- | --- |
@@ -69,34 +67,7 @@ Ozon Карта, Яндекс Пэй, карты лояльности супер
 [ANTI_BOT.md](ANTI_BOT.md#when-the-api-refuses-rendered-pages-wb_transportdom) и
 [OFFICIAL_APIS.md](OFFICIAL_APIS.md) (opt-in `WB_API_KEY`).
 
-### Яндекс Маркет — `yandex_*`
-
-| Инструмент | Что делает |
-| --- | --- |
-| `yandex_search(query, page, limit)` | Поиск с обеими ценами, рейтингами, продавцами и `sku_id` |
-| `yandex_card(product_id, include_reviews)` | Карточка целиком: разбивка оценок по звёздам (`rating_stars`) и отзывы |
-
-**Две цены, всегда.** `price_rub` платит любой покупатель. `price_with_plus` —
-цена при оплате через Яндекс Пэй (на странице «с Пэй»; раньше — цена с Плюсом).
-Сверяйте строки выдачи с карточками по `sku_id` (`expected_variant_id` в
-`compare_verify_offer`), а не только по URL. Опциональный Partner API
-(`YANDEX_MARKET_API_KEY`) описан в [OFFICIAL_APIS.md](OFFICIAL_APIS.md).
-
-### Детский мир — `detmir_*`
-
-| Инструмент | Что делает |
-| --- | --- |
-| `detmir_categories(parent, limit, region)` | Дерево каталога — начинать отсюда |
-| `detmir_category(alias, limit, offset, region)` | Товары категории с настоящим счётчиком |
-| `detmir_card(product_id, region)` | Цена, рейтинг, наличие онлайн и в офлайн-магазинах города |
-
-**Регион задаётся на каждый вызов** (`RU-MOW`, `RU-SPE` и др., перекрывает
-`DETMIR_REGION`). **Текстового поиска намеренно нет:** API Детского мира
-игнорирует текстовый фильтр и отдаёт весь каталог, поэтому в поиске
-`compare_prices` источник не участвует, но доступен для `compare_verify_offer` и
-обхода категорий ([ANTI_BOT.md](ANTI_BOT.md)).
-
-### Ozon — `ozon_*`
+### Ozon — `ozon_*` (3 инструмента, HTTP → Chrome / opt-in API)
 
 | Инструмент | Что делает |
 | --- | --- |
@@ -111,7 +82,156 @@ Ozon Карта, Яндекс Пэй, карты лояльности супер
 Seller API (`OZON_CLIENT_ID` + `OZON_API_KEY`) описан в
 [OFFICIAL_APIS.md](OFFICIAL_APIS.md).
 
-### Авито — `avito_*`
+### Яндекс Маркет — `yandex_*` (2 инструмента, HTTP / opt-in API)
+
+| Инструмент | Что делает |
+| --- | --- |
+| `yandex_search(query, page, limit)` | Поиск с обеими ценами, рейтингами, продавцами и `sku_id` |
+| `yandex_card(product_id, include_reviews)` | Карточка целиком: разбивка оценок по звёздам (`rating_stars`) и отзывы |
+
+На карточке всегда две цены: `price_rub` платит любой покупатель, а
+`price_with_plus` — цена при оплате через Яндекс Пэй (на странице «с Пэй»;
+раньше — цена с Плюсом). Сверяйте строки выдачи с карточками по `sku_id`
+(`expected_variant_id` в `compare_verify_offer`), а не только по URL. Опциональный
+Partner API (`YANDEX_MARKET_API_KEY`) описан в [OFFICIAL_APIS.md](OFFICIAL_APIS.md).
+
+### Мегамаркет — `megamarket_*` (2 инструмента, Chrome + вход)
+
+| Инструмент | Что делает |
+| --- | --- |
+| `megamarket_search(query, limit)` | Поиск через мобильный JSON API внутри залогиненного Chrome |
+| `megamarket_card(product_id_or_url)` | Карточка товара и предложения |
+
+Требуется активный покупательский вход в отдельном браузере Chrome для парсинга
+(анонимные сессии за ServicePipe получают пустой каталог). По умолчанию
+используется публичный саггест `MEGAMARKET_ADDRESS` (Москва); чтение адреса по
+умолчанию из профиля включается только явно через `MEGAMARKET_USE_PROFILE_ADDRESS=1`
+([SECURITY.md](../SECURITY.md)).
+
+## Железо, электроника и агрегаторы (`@hardware`, `@electronics`, `@aggregator`)
+
+| Площадка | Инструменты | Доступ | Особенности |
+| --- | --- | --- | --- |
+| DNS (`dns`) | `dns_search`, `dns_card` | Chrome | Отрисованный DOM через Chrome CDP (Qrator PoW очищается сам за ~10 с без входа; 16-hex) |
+| Ситилинк (`citilink`) | `citilink_search`, `citilink_card` | Chrome | Chrome CDP с поддержкой iframe-плиток и авто-прогревом при 429 (слаг с цифрами в конце) |
+| ОнлайнТрейд (`onlinetrade`) | `onlinetrade_search`, `onlinetrade_card` | Chrome | ServicePipe через Chrome CDP; обычная и клубная цены разделены |
+| Регард (`regard`) | `regard_search`, `regard_card` | HTTP | Комплектующие и электроника по анонимному HTTP |
+| CompDay (`compday`) | `compday_search`, `compday_card` | HTTP | ПК-железо (Москва): в поиске цена за наличные, на карточке наличные и карта разделены |
+| 28bit (`bit28`) | `bit28_search`, `bit28_card` | HTTP | ПК-железо (Москва): розничная оплата наличными помечается явно |
+| KNS (`kns`) | `kns_search`, `kns_card` | HTTP | Дискаунтер комплектующих по анонимному HTML |
+| НИКС (`nix`) | `nix_search`, `nix_card` | HTTP | Супермаркет комплектующих (FastSearch JSON + cp1251 HTML) |
+| М.Видео (`mvideo`) | `mvideo_search`, `mvideo_card` | HTTP | Анонимный HTTP BFF (регион по умолчанию — Москва) |
+| Эльдорадо (`eldorado`) | `eldorado_search`, `eldorado_card` | HTTP | Анонимный HTTP single-fetch `.data` |
+| Price.ru (`priceru`) | `priceru_search`, `priceru_card` | HTTP | Российский ценовой агрегатор (`/v4/` JSON API; `@aggregator`) |
+
+## Продукты и экспресс-доставка (`@grocery`, 12 сетей)
+
+Все 12 продуктовых коннекторов сохраняют вес/объём/единицу цены, чтобы
+`compare_prices(..., sources=["@grocery"], sort_by="unit_price")` и
+`compare_basket` сравнивали честные `₽/кг`, `₽/л` и `₽/шт`.
+
+| Площадка | Инструменты | Доступ | Особенности |
+| --- | --- | --- | --- |
+| ВкусВилл (`vkusvill`) | `vkusvill_search`, `vkusvill_card` | HTTP | Анонимный SSR HTML, вес и цена за кг |
+| Глобус (`globus`) | `globus_search`, `globus_card` | HTTP | Next.js SSR; разделение обычной, карточной, оптовой и удельной цены |
+| Магнит (`magnit`) | `magnit_search`, `magnit_card` | HTTP | `webgate/v2` JSON; обычная цена и «По карте» разделены |
+| Ашан (`auchan`) | `auchan_search`, `auchan_card` | HTTP | `/v1/` JSON API; «Карта АШАН» и кулинария «за 100 г» помечены явно |
+| METRO (`metro`) | `metro_search`, `metro_card` | HTTP | Supergraph GraphQL; розница за 1 шт. и оптовые пороги разделены |
+| Яндекс Лавка (`lavka`) | `lavka_search`, `lavka_card` | HTTP | Экспресс-доставка по анонимному HTTP + гостевой CSRF |
+| Яндекс Еда Ритейл (`yandex_eda`) | `yandex_eda_search`, `yandex_eda_card` | HTTP → Chrome | Поиск по сетям через HTTP; карточки через Chrome CDP |
+| Лента (`lenta`) | `lenta_search`, `lenta_card` | Chrome | Qrator PoW (без входа); обычная цена и «Карта №1» разделены |
+| Пятёрочка (`pyaterochka`) | `pyaterochka_search`, `pyaterochka_card` | Chrome | ServicePipe через Chrome CDP (`5ka.ru`) |
+| Перекрёсток (`perekrestok`) | `perekrestok_search`, `perekrestok_card` | Chrome | ServicePipe через Chrome CDP (same-origin JSON) |
+| Азбука Вкуса (`av`) | `av_search`, `av_card` | Chrome | ServicePipe через Chrome CDP (SSR + OCC JSON) |
+| Дикси (`dixy`) | `dixy_search`, `dixy_card` | Chrome | Qrator через Chrome CDP |
+
+## Ремонт и стройматериалы (`@diy`, 6 сетей)
+
+| Площадка | Инструменты | Доступ | Особенности |
+| --- | --- | --- | --- |
+| DOM Лента / ex-OBI (`domlenta`) | `domlenta_search`, `domlenta_card` | HTTP | JSON API `new.domlenta.ru` (псевдонимы `obi`, `obi_ru`) |
+| Бауцентр (`baucenter`) | `baucenter_search`, `baucenter_card` | HTTP | Next.js SSR; честные двойные цены (за шт. и за м²/уп.) |
+| Максидом (`maxidom`) | `maxidom_search`, `maxidom_card` | HTTP | Анонимный Bitrix SSR |
+| Петрович (`petrovich`) | `petrovich_search`, `petrovich_card` | Chrome | Qrator без входа; разделение обычной и клубной цены |
+| ВсеИнструменты (`vseinstrumenti`) | `vseinstrumenti_search`, `vseinstrumenti_card` | Chrome | ServicePipe через Chrome CDP; входит в `@diy` и `@hardware` |
+| Лемана ПРО (`lemanapro`) | `lemanapro_search`, `lemanapro_card` | Chrome | Qrator через Chrome CDP (псевдонимы `lemana`, `leroymerlin`) |
+
+## Аптеки (`@pharmacy`, 4 сети)
+
+| Площадка | Инструменты | Доступ | Особенности |
+| --- | --- | --- | --- |
+| Ютека (`uteka`) | `uteka_search`, `uteka_card` | HTTP | Аптечный агрегатор (Nuxt 3 SSR): разброс цен и предложения сетей |
+| Здравсити (`zdravcity`) | `zdravcity_search`, `zdravcity_card` | HTTP | Next.js SSR; разделение заказа со склада и брони в аптеке |
+| ЕАПТЕКА (`eapteka`) | `eapteka_search`, `eapteka_card` | HTTP | Сбер ЕАПТЕКА (Bitrix SSR) |
+| Аптека.ру (`apteka`) | `apteka_search`, `apteka_card` | Chrome | Qrator 432 на HTTP; строгий подбор запрошенного SKU упаковки |
+
+## Цифровые товары и игры (`@digital`, 5 площадок)
+
+Все 5 площадок работают по чистому анонимному HTTP и прокидывают метки
+ловушек доставки (`offline_activation` / `оффлайн-активация`, `shared_account` /
+`общий аккаунт`, `rental`), чтобы в `compare_prices` оффлайн-активация за 150 ₽
+не обходила полноценный ключ.
+
+| Площадка | Инструменты | Доступ | Особенности |
+| --- | --- | --- | --- |
+| Plati.market (`plati`) | `plati_search`, `plati_card` | HTTP | Digiseller JSON API (`api.digiseller.com`) |
+| GGSel (`ggsel`) | `ggsel_search`, `ggsel_card` | HTTP | Публичный JSON API (`api.ggsel.com`) |
+| WMCentre (`wmcentre`) | `wmcentre_search`, `wmcentre_card` | HTTP | SSR HTML (`wmcentre.net` → `wmcentre.su`) |
+| FunPay (`funpay`) | `funpay_search`, `funpay_card` | HTTP | Игровая C2C-биржа (игры, разделы, лоты) |
+| Playerok (`playerok`) | `playerok_search`, `playerok_card` | HTTP | Игровой C2C-маркетплейс (`/v1/catalog` + GraphQL) |
+
+## Книги, косметика, мода и дети
+
+### Читай-город — `chitaigorod_*` (2 инструмента, `@books`, HTTP)
+`chitaigorod_search(query, limit)` и `chitaigorod_card(slug_or_url)` читают книги и канцелярию по анонимному JSON:API с гостевым cookie.
+
+### Золотое Яблоко — `goldapple_*` (2 инструмента, `@beauty`, Chrome)
+`goldapple_search(query, limit)` и `goldapple_card(item_id_or_url)` читают косметику и парфюмерию через in-page `/front/api` GET JSON в Chrome CDP.
+
+### Lamoda — `lamoda_*` (2 инструмента, `@fashion`, HTTP → Chrome)
+`lamoda_search(query, page)` работает через Chrome CDP; `lamoda_card(sku_or_url)` сначала обращается к анонимному HTTP GraphQL, а при отказе делает один fallback в Chrome (`tier_used: graphql_cdp`).
+
+### Детский мир — `detmir_*` (3 инструмента, `@kids`, HTTP, только категории/карточки)
+
+| Инструмент | Что делает |
+| --- | --- |
+| `detmir_categories(parent, limit, region)` | Дерево каталога — начинать отсюда |
+| `detmir_category(alias, limit, offset, region)` | Товары категории с настоящим счётчиком |
+| `detmir_card(product_id, region)` | Цена, рейтинг, наличие онлайн и в офлайн-магазинах города |
+
+Регион задаётся на каждый вызов (`RU-MOW`, `RU-SPE` и др., перекрывает
+`DETMIR_REGION`). Текстового поиска намеренно нет: API Детского мира игнорирует
+текстовый фильтр и отдаёт весь каталог, поэтому в поиске `compare_prices`
+источник не участвует, но доступен для `compare_verify_offer` и обхода
+категорий ([ANTI_BOT.md](ANTI_BOT.md)).
+
+## Трансграничные (`@cross_border`)
+
+### AliExpress — `aliexpress_*` (2 инструмента, Chrome)
+
+| Инструмент | Что делает |
+| --- | --- |
+| `aliexpress_search(query)` | Поиск через Chrome CDP: до 48 карточек с ценами в рублях |
+| `aliexpress_card(item_id_or_url)` | Карточка: цена, рейтинг, число заказов |
+
+Цена «с купоном» не попадает в `price_rub` (там обычная цена + предупреждение).
+Если x5sec скрывает ценовой модуль, возвращается `price_missing`, а не выдуманная
+цифра. В `compare_prices` добавляется расчёт таможенной пошлины РФ.
+
+### Taobao — `taobao_*` (2 инструмента, Chrome + вход)
+
+| Инструмент | Что делает |
+| --- | --- |
+| `taobao_search(query, page)` | Поиск по каталогу Taobao в залогиненном Chrome |
+| `taobao_card(item_id_or_url)` | Карточка товара |
+
+Поиск идёт по подписанному mtop API внутри вашего Chrome (нужен обычный
+покупательский вход). Цены в юанях (`cny`) остаются в `price_native`, а
+`price_rub` остаётся `null` — без скрытой конвертации.
+
+## Объявления и недвижимость (`@classifieds`, `@real_estate`)
+
+### Авито — `avito_*` (3 инструмента, Chrome / opt-in API)
 
 | Инструмент | Что делает |
 | --- | --- |
@@ -123,43 +243,10 @@ Seller API (`OZON_CLIENT_ID` + `OZON_API_KEY`) описан в
 Опциональный Official API для собственных объявлений (`AVITO_CLIENT_ID` +
 `AVITO_CLIENT_SECRET`) — в [OFFICIAL_APIS.md](OFFICIAL_APIS.md).
 
-### Taobao — `taobao_*`
+### Юла — `youla_*` (2 инструмента, `@classifieds`, HTTP)
+`youla_search(query, limit)` и `youla_card(product_id_or_url)` читают объявления по анонимному HTTP (GraphQL + v1 JSON, `condition_on_card=True`).
 
-| Инструмент | Что делает |
-| --- | --- |
-| `taobao_search(query, page)` | Поиск по каталогу Taobao в залогиненном Chrome |
-| `taobao_card(item_id_or_url)` | Карточка товара |
-
-Поиск идёт по подписанному mtop API внутри вашего Chrome (нужен обычный
-покупательский вход). **Цены в юанях (`cny`)** остаются в `price_native`, а
-`price_rub` остаётся `null` — без скрытой конвертации.
-
-### Мегамаркет, Lamoda, DNS, Ситилинк
-
-- **Мегамаркет (`megamarket_search`, `megamarket_card`)** — мобильный JSON API
-  через Chrome CDP (требуется вход в аккаунт; по умолчанию публичный адрес
-  `MEGAMARKET_ADDRESS`, приватные адреса профиля читаются только при
-  `MEGAMARKET_USE_PROFILE_ADDRESS=1`).
-- **Lamoda (`lamoda_search`, `lamoda_card`)** — поиск через Chrome CDP; карточки
-  сначала идут по анонимному HTTP GraphQL, а при отказе делают один fallback в
-  Chrome (`tier_used: graphql_cdp`).
-- **DNS (`dns_search`, `dns_card`)** — отрисованный DOM через Chrome CDP
-  (Qrator PoW очищается сам за ~10 с без входа; идентификатор — 16-hex).
-- **Ситилинк (`citilink_search`, `citilink_card`)** — Chrome CDP с поддержкой
-  iframe-плиток и авто-прогревом главной при 429 (слаг с цифрами в конце).
-
-### AliExpress — `aliexpress_*`
-
-| Инструмент | Что делает |
-| --- | --- |
-| `aliexpress_search(query)` | Поиск через Chrome CDP: до 48 карточек с ценами в рублях |
-| `aliexpress_card(item_id_or_url)` | Карточка: цена, рейтинг, число заказов |
-
-Цена «с купоном» не попадает в `price_rub` (там обычная цена + предупреждение).
-Если x5sec скрывает ценовой модуль, возвращается `price_missing`, а не выдуманная
-цифра. В `compare_prices` добавляется расчёт таможенной пошлины РФ.
-
-### Циан — `cian_*`
+### Циан — `cian_*` (2 инструмента, `@real_estate`, Chrome)
 
 | Инструмент | Что делает |
 | --- | --- |
@@ -169,82 +256,3 @@ Seller API (`OZON_CLIENT_ID` + `OZON_API_KEY`) описан в
 Каждая строка несёт `price_unit` (`total`, `month`, `day`), чтобы не смешивать
 рынки. Работает через JSON API внутри Chrome CDP; в товарном `compare_prices` не
 участвует.
-
-## Железо, электроника и агрегаторы (`@hardware`, `@electronics`, `@aggregator`)
-
-| Площадка | Инструменты | Доступ | Особенности |
-| --- | --- | --- | --- |
-| **Регард** (`regard`) | `regard_search`, `regard_card` | ⚡ HTTP | Комплектующие и электроника по анонимному HTTP |
-| **CompDay** (`compday`) | `compday_search`, `compday_card` | ⚡ HTTP | ПК-железо (Москва): **в поиске цена за наличные, на карточке наличные и карта разделены** |
-| **28bit** (`bit28`) | `bit28_search`, `bit28_card` | ⚡ HTTP | ПК-железо (Москва): розничная оплата наличными помечается явно |
-| **KNS** (`kns`) | `kns_search`, `kns_card` | ⚡ HTTP | Дискаунтер комплектующих по анонимному HTML |
-| **НИКС** (`nix`) | `nix_search`, `nix_card` | ⚡ HTTP | Супермаркет комплектующих (FastSearch JSON + cp1251 HTML) |
-| **ОнлайнТрейд** (`onlinetrade`) | `onlinetrade_search`, `onlinetrade_card` | 🌐 CDP | ServicePipe через Chrome CDP; обычная и клубная цены разделены |
-| **М.Видео** (`mvideo`) | `mvideo_search`, `mvideo_card` | ⚡ HTTP | Анонимный HTTP BFF (регион по умолчанию — Москва) |
-| **Эльдорадо** (`eldorado`) | `eldorado_search`, `eldorado_card` | ⚡ HTTP | Анонимный HTTP single-fetch `.data` |
-| **Price.ru** (`priceru`) | `priceru_search`, `priceru_card` | ⚡ HTTP | Российский ценовой агрегатор (`/v4/` JSON API; `@aggregator`) |
-
-## Продукты и экспресс-доставка (`@grocery`, 12 сетей)
-
-Все 12 продуктовых коннекторов сохраняют вес/объём/единицу цены, чтобы
-`compare_prices(..., sources=["@grocery"], sort_by="unit_price")` и
-`compare_basket` сравнивали честные `₽/кг`, `₽/л` и `₽/шт`.
-
-| Площадка | Инструменты | Доступ | Особенности |
-| --- | --- | --- | --- |
-| **ВкусВилл** (`vkusvill`) | `vkusvill_search`, `vkusvill_card` | ⚡ HTTP | Анонимный SSR HTML, вес и цена за кг |
-| **Глобус** (`globus`) | `globus_search`, `globus_card` | ⚡ HTTP | Next.js SSR; разделение обычной, карточной, оптовой и удельной цены |
-| **Магнит** (`magnit`) | `magnit_search`, `magnit_card` | ⚡ HTTP | `webgate/v2` JSON; обычная цена и «По карте» разделены |
-| **Ашан** (`auchan`) | `auchan_search`, `auchan_card` | ⚡ HTTP | `/v1/` JSON API; «Карта АШАН» и кулинария «за 100 г» помечены явно |
-| **METRO** (`metro`) | `metro_search`, `metro_card` | ⚡ HTTP | Supergraph GraphQL; розница за 1 шт. и оптовые пороги разделены |
-| **Яндекс Лавка** (`lavka`) | `lavka_search`, `lavka_card` | ⚡ HTTP | Экспресс-доставка по анонимному HTTP + гостевой CSRF |
-| **Яндекс Еда Ритейл** (`yandex_eda`) | `yandex_eda_search`, `yandex_eda_card` | ⚡/🌐 HTTP → CDP | Поиск по сетям через HTTP; карточки через Chrome CDP |
-| **Лента** (`lenta`) | `lenta_search`, `lenta_card` | 🌐 CDP | Qrator PoW (без входа); обычная цена и «Карта №1» разделены |
-| **Пятёрочка** (`pyaterochka`) | `pyaterochka_search`, `pyaterochka_card` | 🌐 CDP | ServicePipe через Chrome CDP (`5ka.ru`) |
-| **Перекрёсток** (`perekrestok`) | `perekrestok_search`, `perekrestok_card` | 🌐 CDP | ServicePipe через Chrome CDP (same-origin JSON) |
-| **Азбука Вкуса** (`av`) | `av_search`, `av_card` | 🌐 CDP | ServicePipe через Chrome CDP (SSR + OCC JSON) |
-| **Дикси** (`dixy`) | `dixy_search`, `dixy_card` | 🌐 CDP | Qrator через Chrome CDP |
-
-## Ремонт и стройматериалы (`@diy`, 6 сетей)
-
-| Площадка | Инструменты | Доступ | Особенности |
-| --- | --- | --- | --- |
-| **DOM Лента / ex-OBI** (`domlenta`) | `domlenta_search`, `domlenta_card` | ⚡ HTTP | JSON API `new.domlenta.ru` (псевдонимы `obi`, `obi_ru`) |
-| **Бауцентр** (`baucenter`) | `baucenter_search`, `baucenter_card` | ⚡ HTTP | Next.js SSR; честные двойные цены (за шт. и за м²/уп.) |
-| **Максидом** (`maxidom`) | `maxidom_search`, `maxidom_card` | ⚡ HTTP | Анонимный Bitrix SSR |
-| **Петрович** (`petrovich`) | `petrovich_search`, `petrovich_card` | 🌐 CDP | Qrator без входа; разделение обычной и клубной цены |
-| **ВсеИнструменты** (`vseinstrumenti`) | `vseinstrumenti_search`, `vseinstrumenti_card` | 🌐 CDP | ServicePipe через Chrome CDP; входит в `@diy` и `@hardware` |
-| **Лемана ПРО** (`lemanapro`) | `lemanapro_search`, `lemanapro_card` | 🌐 CDP | Qrator через Chrome CDP (псевдонимы `lemana`, `leroymerlin`) |
-
-## Аптеки (`@pharmacy`, 4 сети)
-
-| Площадка | Инструменты | Доступ | Особенности |
-| --- | --- | --- | --- |
-| **Ютека** (`uteka`) | `uteka_search`, `uteka_card` | ⚡ HTTP | Аптечный агрегатор (Nuxt 3 SSR): разброс цен и предложения сетей |
-| **Здравсити** (`zdravcity`) | `zdravcity_search`, `zdravcity_card` | ⚡ HTTP | Next.js SSR; разделение заказа со склада и брони в аптеке |
-| **ЕАПТЕКА** (`eapteka`) | `eapteka_search`, `eapteka_card` | ⚡ HTTP | Сбер ЕАПТЕКА (Bitrix SSR) |
-| **Аптека.ру** (`apteka`) | `apteka_search`, `apteka_card` | 🌐 CDP | Qrator 432 на HTTP; строгий подбор запрошенного SKU упаковки |
-
-## Цифровые товары и игры (`@digital`, 5 площадок)
-
-Все 5 площадок работают по **чистому анонимному HTTP** и прокидывают метки
-ловушек доставки (`offline_activation` / `оффлайн-активация`, `shared_account` /
-`общий аккаунт`, `rental`), чтобы в `compare_prices` оффлайн-активация за 150 ₽
-не обходила полноценный ключ.
-
-| Площадка | Инструменты | Доступ | Особенности |
-| --- | --- | --- | --- |
-| **Plati.market** (`plati`) | `plati_search`, `plati_card` | ⚡ HTTP | Digiseller JSON API (`api.digiseller.com`) |
-| **GGSel** (`ggsel`) | `ggsel_search`, `ggsel_card` | ⚡ HTTP | Публичный JSON API (`api.ggsel.com`) |
-| **WMCentre** (`wmcentre`) | `wmcentre_search`, `wmcentre_card` | ⚡ HTTP | SSR HTML (`wmcentre.net` → `wmcentre.su`) |
-| **FunPay** (`funpay`) | `funpay_search`, `funpay_card` | ⚡ HTTP | Игровая C2C-биржа (игры, разделы, лоты) |
-| **Playerok** (`playerok`) | `playerok_search`, `playerok_card` | ⚡ HTTP | Игровой C2C-маркетплейс (`/v1/catalog` + GraphQL) |
-
-## Книги, косметика и вторые объявления
-
-- **Читай-город (`chitaigorod_search`, `chitaigorod_card`, `@books`, ⚡ HTTP)** —
-  книги и канцелярия по анонимному JSON:API с гостевым cookie.
-- **Золотое Яблоко (`goldapple_search`, `goldapple_card`, `@beauty`, 🌐 CDP)** —
-  косметика и парфюмерия через in-page `/front/api` GET JSON в Chrome CDP.
-- **Юла (`youla_search`, `youla_card`, `@classifieds`, ⚡ HTTP)** — объявления по
-  анонимному HTTP (GraphQL + v1 JSON, `condition_on_card=True`).

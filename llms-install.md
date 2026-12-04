@@ -6,7 +6,7 @@ This file gives AI coding agents and autonomous installers the shortest determin
 
 ## What it is
 
-`ru-marketplace-mcp` is an honest, strictly read-only price-comparison & shopping intelligence MCP engine across **51 Russian and Chinese stores** (53 MCP servers, 54 stdio console scripts, 122 unified tools, 6 built-in MCP prompts, 53 Agent Skills):
+`ru-marketplace-mcp` provides read-only MCP servers and cross-store price comparison across **51 Russian and Chinese stores** (53 MCP servers, 54 stdio console scripts, 122 unified tools, 6 built-in MCP prompts, 53 Agent Skills):
 - **General (`@general`, 4):** `wildberries`, `ozon`, `yandex_market`, `megamarket`
 - **PC Hardware, Electronics & Aggregator (`@hardware` 9, `@electronics` 8, `@aggregator` 1):** `dns`, `citilink`, `onlinetrade`, `regard`, `compday`, `bit28`, `kns`, `nix`, `mvideo`, `eldorado`, `priceru`
 - **Groceries & Express (`@grocery`, 12):** `vkusvill`, `globus`, `magnit`, `lenta`, `auchan`, `metro`, `pyaterochka`, `perekrestok`, `av`, `dixy`, `lavka`, `yandex_eda`

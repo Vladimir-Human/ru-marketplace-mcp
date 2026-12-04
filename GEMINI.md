@@ -2,7 +2,7 @@ Before changing this repository, read [AGENTS.md](AGENTS.md).
 
 # ru-marketplace-mcp — Gemini CLI & Agent Context
 
-Honest, read-only AI-agent price-comparison & shopping intelligence engine across **51 Russian and Chinese stores** (53 MCP servers, 54 stdio console scripts, 122 unified tools, 6 built-in MCP prompts, and **53 Agent Skills**): universal marketplaces, PC hardware & electronics, 12 grocery & express chains, 6 DIY chains, 4 pharmacies, 5 digital goods/gaming stores, books, beauty, fashion, kids, classifieds, and Cian real estate.
+Read-only MCP servers and price comparison across **51 Russian and Chinese stores** (53 MCP servers, 54 stdio console scripts, 122 unified tools, 6 built-in MCP prompts, and **53 Agent Skills**): universal marketplaces, PC hardware & electronics, 12 grocery & express chains, 6 DIY chains, 4 pharmacies, 5 digital goods/gaming stores, books, beauty, fashion, kids, classifieds, and Cian real estate.
 
 ## Profiles (`mcpServers`)
 

@@ -26,5 +26,5 @@
   <text x="22" y="186" class="m soft">yandex_market</text><text x="218" y="186" text-anchor="end" class="m price">68,060 ₽</text><text x="234" y="186" class="m ink">Apple iPhone 16 128 GB</text>
   <text x="22" y="212" class="m soft">dns</text><text x="218" y="212" text-anchor="end" class="m price">70,299 ₽</text><text x="234" y="212" class="m ink">6.1" Apple iPhone 16 128 GB</text>
   <line x1="22" y1="231" x2="538" y2="231" stroke="#2c3442"/>
-  <text x="22" y="256" class="m"><tspan class="ok">cheapest_comparable:</tspan><tspan class="ink" dx="6">64,990 RUB · 5/6 · partial</tspan></text>
+  <text x="22" y="256" class="m"><tspan class="ok">cheapest_comparable:</tspan><tspan class="ink" dx="6">64,990 ₽ · 5/6 · partial</tspan></text>
 </svg>

@@ -1,7 +1,7 @@
 # ru-marketplace-mcp for DeepSeek Harness
 
-Read-only AI-agent price-comparison & shopping intelligence MCP servers across
-**51 Russian and Chinese stores**: general marketplaces, PC hardware &
+Read-only MCP servers and price comparison across
+51 Russian and Chinese stores: general marketplaces, PC hardware &
 electronics, 12 grocery & express chains, 6 DIY chains, 4 pharmacies, 5 digital
 goods/gaming stores, books, beauty, fashion, kids, classifieds, and Cian real
 estate — 122 unified tools and 6 built-in MCP prompts. This bundle ships **53

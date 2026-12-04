@@ -2,7 +2,7 @@
   "$schema": "https://www.schemastore.org/claude-code-marketplace.json",
   "name": "ru-marketplace-mcp",
   "owner": {"name": "Vladimir-Human", "url": "https://github.com/Vladimir-Human"},
-  "description": "ru-marketplace-mcp для Claude Code: честный read-only движок сравнения цен по 51 площадке РФ и Китая (122 инструмента, 6 промптов, 53 навыка) без ключей API по умолчанию.",
+  "description": "ru-marketplace-mcp для Claude Code: read-only MCP-серверы и сравнение цен по 51 площадке РФ и Китая (122 инструмента, 6 промптов, 53 навыка) без ключей API по умолчанию.",
   "plugins": [
     {
       "name": "ru-marketplace-mcp",
