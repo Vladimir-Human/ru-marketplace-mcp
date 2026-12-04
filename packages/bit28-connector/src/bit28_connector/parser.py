@@ -56,7 +56,7 @@ SITE_BASE = "https://28bit.ru"
 _VOID_TAGS = frozenset(
     {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 )
-_BARE_DIGITS_RE = re.compile(r"^\d{1,12}$")
+_BARE_DIGITS_RE = re.compile(r"^[1-9]\d{0,11}$")
 _SLUG_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{1,180}$")
 _RESERVED_SLUGS = frozenset(
     {
@@ -252,8 +252,10 @@ def parse_card_target(product_id_or_url: str) -> tuple[str | None, str | None]:
     raw = (product_id_or_url or "").strip()
     if not raw:
         raise ValueError("product_id_or_url must not be empty")
-    if _BARE_DIGITS_RE.fullmatch(raw):
-        return raw, None
+    if raw.isdigit():
+        if _BARE_DIGITS_RE.fullmatch(raw):
+            return raw, None
+        raise ValueError(f"invalid 28BIT numeric id/SKU {raw!r}: expected positive digits")
     if "/" not in raw and "\\" not in raw and ":" not in raw and "." not in raw:
         if _SLUG_RE.fullmatch(raw) and raw.lower() not in _RESERVED_SLUGS:
             return None, raw
@@ -274,7 +276,7 @@ def parse_card_target(product_id_or_url: str) -> tuple[str | None, str | None]:
     stripped = path.strip("/")
     if not stripped or "/" in stripped or not _SLUG_RE.fullmatch(stripped):
         raise ValueError(f"invalid 28BIT product path {path!r}: expected '/<product-slug>/'")
-    if stripped.lower() in _RESERVED_SLUGS or _BARE_DIGITS_RE.fullmatch(stripped):
+    if stripped.lower() in _RESERVED_SLUGS or stripped.isdigit():
         raise ValueError(f"path {path!r} is not a 28BIT product card route")
     return None, stripped
 

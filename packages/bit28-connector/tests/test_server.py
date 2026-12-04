@@ -437,3 +437,22 @@ async def test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cach
     assert second.status == "drift_detected"
     assert second.checks["search"].model_dump().get("reason") == "no_prices"
     assert third.status == "success"
+
+
+@pytest.mark.req("R-BIT28-CONNECTOR", "R-SELFCHECK-ERROR-REASON")
+async def test_httpx_read_timeout_maps_to_timeout_not_transport_down(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def timeout_send(self: httpx.AsyncClient, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out via http://bob:secret@proxy.example:8080")
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", timeout_send)
+    monkeypatch.setattr(server._settings, "net_retries", 0)
+
+    with pytest.raises(ToolError) as caught:
+        await server.bit28_search("Ryzen 7 9700X")
+    payload = error_payload(caught.value)
+    assert payload["error"] == "timeout"
+    assert "secret" not in payload["message"]
+
+    sc = await server.bit28_selfcheck()
+    assert sc.status == "inconclusive"
+    assert sc.checks["search"].model_dump().get("reason") == "timeout"

@@ -53,6 +53,7 @@ from mcp_core.errors import (
     RateLimitedError,
     ToolError,
     TransportDownError,
+    UpstreamTimeoutError,
     raise_tool_error,
     raise_tool_error_from,
 )
@@ -152,7 +153,7 @@ def _cacheable_html(html: str, url: str) -> bool:
             return False
         if parsed.get("price_raw") or parsed.get("price_cash_raw"):
             return False
-        return parsed.get("price_rub") is not None or parsed.get("price_cash_rub") is not None
+        return parsed.get("price_rub") is not None
     except Exception:
         return False
 
@@ -176,6 +177,10 @@ async def _fetch_html(url: str, label: str, ctx: Context | None = None) -> str:
                 )
             except BodyTooLargeError as exc:
                 raise_tool_error(TransportDownError(f"{label}: {_redact(str(exc))}", provider="compday"))
+                raise AssertionError("unreachable") from exc  # pragma: no cover
+            except httpx.TimeoutException as exc:
+                detail = _redact(str(exc)).strip() or "(no message)"
+                raise_tool_error(UpstreamTimeoutError(f"{label}: {type(exc).__name__}: {detail}", provider="compday"))
                 raise AssertionError("unreachable") from exc  # pragma: no cover
             except httpx.TransportError as exc:
                 detail = _redact(str(exc)).strip() or "(no message)"
@@ -472,14 +477,14 @@ async def compday_selfcheck(ctx: Context | None = None) -> CompdaySelfcheckRespo
         if probe_target:
             try:
                 card = await compday_card(product_id_or_url=probe_target, ctx=None)
-                has_price = card.price_rub is not None or card.price_cash_rub is not None
-                healthy = bool(card.title) and has_price
-                notes = [] if healthy else ["card parsed without title or readable price"]
+                healthy = bool(card.title) and card.price_rub is not None and card.meta.healthy
+                reason = None if healthy else ("no_card_price" if card.price_cash_rub is not None else "no_prices")
+                notes = [] if healthy else ["card parsed without title or readable non-cash card price"]
                 checks["card"] = CompdaySelfcheckEntry.model_validate(
                     R.selfcheck_entry(
                         "healthy" if healthy else "drift",
                         baseline=probe_target,
-                        reason=None if healthy else "no_prices",
+                        reason=reason,
                         notes=notes,
                         detail=f"title={card.title[:30]!r} card={card.price_rub} cash={card.price_cash_rub}",
                     )

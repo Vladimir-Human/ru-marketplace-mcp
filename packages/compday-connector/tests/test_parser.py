@@ -187,6 +187,8 @@ def test_parse_card_target_accepts_valid_compday_inputs(raw: str, expected: tupl
     [
         "",
         "   ",
+        "0",
+        "000",
         "https://example.com/komplektuyuszie/protsessory/482304.htm",
         "https://www.compday.ru@example.com/komplektuyuszie/protsessory/482304.htm",
         "https://www.compday.ru.example.com/komplektuyuszie/protsessory/482304.htm",

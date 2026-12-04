@@ -202,6 +202,8 @@ def test_parse_card_target_accepts_valid_bit28_inputs(raw: str, expected: tuple[
     [
         "",
         "   ",
+        "0",
+        "000",
         "https://example.com/protsessor-amd-ryzen-7-9700x/",
         "https://28bit.ru@example.com/protsessor-amd-ryzen-7-9700x/",
         "https://28bit.ru.example.com/protsessor-amd-ryzen-7-9700x/",

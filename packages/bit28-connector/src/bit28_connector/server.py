@@ -51,6 +51,7 @@ from mcp_core.errors import (
     RateLimitedError,
     ToolError,
     TransportDownError,
+    UpstreamTimeoutError,
     raise_tool_error,
     raise_tool_error_from,
 )
@@ -176,6 +177,10 @@ async def _fetch_html(url: str, label: str, ctx: Context | None = None) -> str:
                 )
             except BodyTooLargeError as exc:
                 raise_tool_error(TransportDownError(f"{label}: {_redact(str(exc))}", provider="bit28"))
+                raise AssertionError("unreachable") from exc  # pragma: no cover
+            except httpx.TimeoutException as exc:
+                detail = _redact(str(exc)).strip() or "(no message)"
+                raise_tool_error(UpstreamTimeoutError(f"{label}: {type(exc).__name__}: {detail}", provider="bit28"))
                 raise AssertionError("unreachable") from exc  # pragma: no cover
             except httpx.TransportError as exc:
                 detail = _redact(str(exc)).strip() or "(no message)"
@@ -505,7 +510,9 @@ async def bit28_selfcheck(ctx: Context | None = None) -> Bit28SelfcheckResponse:
         if probe_target:
             try:
                 card = await bit28_card(product_id_or_url=probe_target, include_reviews=True, ctx=None)
-                healthy = bool(card.title) and (card.price_rub is not None or card.in_stock is False)
+                healthy = (
+                    bool(card.title) and (card.price_rub is not None or card.in_stock is False) and card.meta.healthy
+                )
                 notes = [] if healthy else ["card parsed without title or readable buy-panel price"]
                 checks["card"] = Bit28SelfcheckEntry.model_validate(
                     R.selfcheck_entry(

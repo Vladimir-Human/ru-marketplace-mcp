@@ -431,3 +431,54 @@ async def test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cach
     assert second.status == "drift_detected"
     assert second.checks["search"].model_dump().get("reason") == "no_prices"
     assert third.status == "success"
+
+
+@pytest.mark.req("R-COMPDAY-CONNECTOR", "R-SELFCHECK-ERROR-REASON")
+async def test_httpx_read_timeout_maps_to_timeout_not_transport_down(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def timeout_send(self: httpx.AsyncClient, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out via http://alice:secret@proxy.example:8080")
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", timeout_send)
+    monkeypatch.setattr(server._settings, "net_retries", 0)
+
+    with pytest.raises(ToolError) as caught:
+        await server.compday_search("Ryzen 7 9700X")
+    payload = error_payload(caught.value)
+    assert payload["error"] == "timeout"
+    assert "secret" not in payload["message"]
+
+    sc = await server.compday_selfcheck()
+    assert sc.status == "inconclusive"
+    assert sc.checks["search"].model_dump().get("reason") == "timeout"
+
+
+@pytest.mark.req("R-CACHE-VALIDATED", "R-SELFCHECK-GATES-PRICE", "R-COMPDAY-CONNECTOR")
+async def test_no_card_price_is_neither_cached_nor_healthy_in_selfcheck(monkeypatch: pytest.MonkeyPatch) -> None:
+    healthy_search = load("search_9700x.html")
+    healthy_card = load("card_482304.html")
+    cash_only_card = healthy_card.replace('<b class="card price" style="font-size: 28px">23 881</b>', "")
+
+    # 1) Unhealthy cash-only card (no_card_price) must NOT poison _cache: next healthy card recovers within TTL.
+    queue = [cash_only_card, healthy_card]
+
+    async def card_send(self: httpx.AsyncClient, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        return httpx.Response(200, text=queue.pop(0), request=request)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", card_send)
+    degraded = await server.compday_card("/komplektuyuszie/protsessory/482304.htm")
+    assert degraded.price_rub is None
+    assert degraded.meta.healthy is False
+    recovered = await server.compday_card("/komplektuyuszie/protsessory/482304.htm")
+    assert recovered.price_rub == 23881.0
+    assert recovered.meta.healthy is True
+
+    # 2) compday_selfcheck must flag drift_detected when the card loses b.card.price (no_card_price).
+    sc_queue = [healthy_search, cash_only_card]
+
+    async def sc_send(self: httpx.AsyncClient, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        return httpx.Response(200, text=sc_queue.pop(0), request=request)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", sc_send)
+    sc = await server.compday_selfcheck()
+    assert sc.status == "drift_detected"
+    assert sc.checks["card"].state == "drift"

@@ -52,8 +52,8 @@ SITE_BASE = "https://www.compday.ru"
 _VOID_TAGS = frozenset(
     {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 )
-_BARE_ID_RE = re.compile(r"^\d{1,12}$")
-_CARD_PATH_RE = re.compile(r"^/([a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*)/(\d{1,12})\.htm$")
+_BARE_ID_RE = re.compile(r"^[1-9]\d{0,11}$")
+_CARD_PATH_RE = re.compile(r"^/([a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*)/([1-9]\d{0,11})\.htm$")
 _RESERVED_FIRST_SEGMENTS = frozenset(
     {"news", "my", "cart", "payment", "feedback", "search", "html", "files", "assets", "admin", "api"}
 )
