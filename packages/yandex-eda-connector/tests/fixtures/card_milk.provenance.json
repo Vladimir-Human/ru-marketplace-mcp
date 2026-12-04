@@ -1,0 +1,15 @@
+{
+  "url": "https://eda.yandex.ru/api/v2/menu/product",
+  "captured_at": "2026-12-04",
+  "method": "captured live via read-only Chrome CDP same-origin fetch at public central Moscow coordinates; scrubbed of place street address/coordinates while preserving menu_item and detailed_data verbatim",
+  "ground_truth": {
+    "place_slug": "perekryostok_dn3hm",
+    "public_id": "09fe3ce5-77db-4edd-ab53-18beabd501ba",
+    "title": "Молоко пастеризованное Простоквашино 2.5% 930 мл",
+    "price_rub": 125.0,
+    "old_price_rub": null,
+    "in_stock": 6,
+    "calories_per_100g": 53.0
+  },
+  "sha256": "cfb6b482019c041d6b207333093b8c06fda14b6a316507e493c47afe95e64d21"
+}

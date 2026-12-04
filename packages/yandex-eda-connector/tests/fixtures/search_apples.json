@@ -1,0 +1,308 @@
+{
+  "header": {
+    "text": "Найдено 95 результатов"
+  },
+  "currency": {
+    "code": "RUB",
+    "sign": "₽",
+    "template": "$VALUE$ $SIGN$$CURRENCY$",
+    "text": "руб."
+  },
+  "blocks": [
+    {
+      "type": "places",
+      "title": "",
+      "payload": [
+        {
+          "slug": "pyaterochka_pocwr",
+          "title": "Пятёрочка",
+          "brand": {
+            "slug": "paterocka"
+          },
+          "business": "shop",
+          "available": true,
+          "picture": {
+            "url": "https://avatars.mds.yandex.net/get-eda-images/9711422/a5c51ca6-acfd-11f1-b311-8eab097875bc/orig",
+            "ratio": 1.33
+          },
+          "price_category": {
+            "title": "₽₽"
+          },
+          "delivery": {
+            "text": "25 – 45 мин"
+          },
+          "items": [
+            {
+              "id": "65991620-a2dc-4846-b3b3-39c9c4441c0d",
+              "title": "Яблоки Садовые вес",
+              "price": "100 ₽",
+              "decimal_price": "100",
+              "weight": "1 кг",
+              "parent_category_id": "",
+              "search_type": "menu",
+              "gallery": [
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/15143849/672f639f445fc777a64bd37e90632766/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/13802765/65791d67f38c4e252508943530c6c9a7/{w}x{h}",
+                  "scale": "aspect_fit"
+                }
+              ],
+              "public_id": "65991620-a2dc-4846-b3b3-39c9c4441c0d",
+              "adult": false,
+              "slug": "iabloko-sezonnoe",
+              "badges": [],
+              "in_stock": 92,
+              "weight_data": {
+                "price_per_kg": "100",
+                "quantim_value_g": 1000
+              },
+              "shipping_type": "all",
+              "rating": {
+                "text": "91% (1981)",
+                "icon": {
+                  "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+                  "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+                }
+              }
+            },
+            {
+              "id": "72fe49b0-5f8a-46b9-afaa-47e6012bdab8",
+              "title": "Яблоки Гренни Смит вес",
+              "price": "110 ₽",
+              "decimal_price": "110",
+              "price_discount_value": 37,
+              "decimal_old_price": "176",
+              "weight": "1.1 кг",
+              "parent_category_id": "",
+              "search_type": "menu",
+              "gallery": [
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/3816972/fa643ca88ee34a5d4087378876d4da6a/{w}x{h}",
+                  "scale": "aspect_fit"
+                }
+              ],
+              "public_id": "72fe49b0-5f8a-46b9-afaa-47e6012bdab8",
+              "adult": false,
+              "slug": "iabloki-grenni-smit",
+              "badges": [
+                {
+                  "payload": {
+                    "text": {
+                      "value": "–37%",
+                      "color": {
+                        "dark": "#FFFFFF",
+                        "light": "#FFFFFF"
+                      }
+                    },
+                    "background_color": {
+                      "dark": "#029154",
+                      "light": "#029154"
+                    },
+                    "type": "text_based"
+                  },
+                  "meta": {
+                    "type": "price_discount"
+                  }
+                }
+              ],
+              "in_stock": 8,
+              "weight_data": {
+                "price_per_kg": "160",
+                "promo_price_per_kg": "100",
+                "quantim_value_g": 1100
+              },
+              "shipping_type": "all",
+              "rating": {
+                "text": "92% (1785)",
+                "icon": {
+                  "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+                  "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+                }
+              }
+            },
+            {
+              "id": "9c126de9-8ef6-4860-a07c-8c6d69ea14d1",
+              "title": "Яблоки Голден вес",
+              "price": "100 ₽",
+              "decimal_price": "100",
+              "price_discount_value": 37,
+              "decimal_old_price": "160",
+              "weight": "1 кг",
+              "parent_category_id": "",
+              "search_type": "menu",
+              "gallery": [
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/19513998/1802fc1e096c219ad66815343904cb52/{w}x{h}",
+                  "scale": "aspect_fit"
+                }
+              ],
+              "public_id": "9c126de9-8ef6-4860-a07c-8c6d69ea14d1",
+              "adult": false,
+              "slug": "iabloki-golden",
+              "badges": [
+                {
+                  "payload": {
+                    "text": {
+                      "value": "–37%",
+                      "color": {
+                        "dark": "#FFFFFF",
+                        "light": "#FFFFFF"
+                      }
+                    },
+                    "background_color": {
+                      "dark": "#029154",
+                      "light": "#029154"
+                    },
+                    "type": "text_based"
+                  },
+                  "meta": {
+                    "type": "price_discount"
+                  }
+                }
+              ],
+              "in_stock": 30,
+              "weight_data": {
+                "price_per_kg": "160",
+                "promo_price_per_kg": "100",
+                "quantim_value_g": 1000
+              },
+              "shipping_type": "all",
+              "rating": {
+                "text": "91% (1747)",
+                "icon": {
+                  "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+                  "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "slug": "perekryostok_dn3hm",
+          "title": "Перекрёсток",
+          "brand": {
+            "slug": "perekrestok"
+          },
+          "business": "shop",
+          "available": true,
+          "picture": {
+            "url": "https://eda.yandex/images/16473711/b6746591a5e3155dac41ac7324f3df60.png",
+            "ratio": 1.33
+          },
+          "price_category": {
+            "title": "₽₽"
+          },
+          "delivery": {
+            "text": "25 – 45 мин"
+          },
+          "items": [
+            {
+              "id": "1008fd24-2a90-4ab1-849f-d5c1dc433eb0",
+              "title": "Яблоки Гала Маркет, вес",
+              "price": "130 ₽",
+              "decimal_price": "130",
+              "weight": "1 кг",
+              "parent_category_id": "",
+              "search_type": "menu",
+              "gallery": [
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/3809330/afa8c2d08b50a5321ff6adcf61dcf08e/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/17783893/d412fa487207170334f141659cc9eeb1/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/17742006/91acaba6ff9591af4fcd4e9ffb722319/{w}x{h}",
+                  "scale": "aspect_fit"
+                }
+              ],
+              "public_id": "1008fd24-2a90-4ab1-849f-d5c1dc433eb0",
+              "adult": false,
+              "slug": "iabloki-gala",
+              "badges": [],
+              "in_stock": 31,
+              "weight_data": {
+                "price_per_kg": "130",
+                "quantim_value_g": 1000
+              },
+              "shipping_type": "all",
+              "rating": {
+                "text": "91% (309)",
+                "icon": {
+                  "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+                  "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+                }
+              }
+            },
+            {
+              "id": "03b16f0a-cd08-429e-b86c-3b560d372353",
+              "title": "Яблоки сезонные Выгодно вес",
+              "price": "90 ₽",
+              "decimal_price": "90",
+              "weight": "1 кг",
+              "parent_category_id": "",
+              "search_type": "menu",
+              "gallery": [
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/20179955/978c39f3b7b21277058554695977e385/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/19513998/306a8a5ace48000d2a0f20b49cc04d95/{w}x{h}",
+                  "scale": "aspect_fit"
+                },
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/19513998/1198547e7ca970e25040db1a813e741d/{w}x{h}",
+                  "scale": "aspect_fit"
+                }
+              ],
+              "public_id": "03b16f0a-cd08-429e-b86c-3b560d372353",
+              "adult": false,
+              "slug": "iabloki-sezonnye",
+              "badges": [],
+              "in_stock": 52,
+              "weight_data": {
+                "price_per_kg": "90",
+                "quantim_value_g": 1000
+              },
+              "shipping_type": "all",
+              "rating": {
+                "text": "93% (371)",
+                "icon": {
+                  "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+                  "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+                }
+              }
+            },
+            {
+              "id": "ce6f42d0-ca84-407e-b015-97675b86c587",
+              "title": "Яблоки Гала, 2шт",
+              "price": "90 ₽",
+              "decimal_price": "90",
+              "weight": "1 кг",
+              "parent_category_id": "",
+              "search_type": "menu",
+              "gallery": [
+                {
+                  "url": "https://avatars.mds.yandex.net/get-eda/3749380/007b2a5de4b4faa7151b2dbf3da17161/{w}x{h}",
+                  "scale": "aspect_fit"
+                }
+              ],
+              "public_id": "ce6f42d0-ca84-407e-b015-97675b86c587",
+              "adult": false,
+              "slug": "iabloki-gala-2sht",
+              "badges": [],
+              "in_stock": 17,
+              "shipping_type": "all"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

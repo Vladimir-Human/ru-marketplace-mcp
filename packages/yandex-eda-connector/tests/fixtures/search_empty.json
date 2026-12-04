@@ -1,0 +1,18 @@
+{
+  "header": {
+    "text": "Ничего не нашли, но есть:"
+  },
+  "currency": {
+    "code": "RUB",
+    "sign": "₽",
+    "template": "$VALUE$ $SIGN$$CURRENCY$",
+    "text": "руб."
+  },
+  "blocks": [
+    {
+      "type": "places",
+      "title": "",
+      "payload": []
+    }
+  ]
+}

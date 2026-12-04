@@ -1,0 +1,15 @@
+{
+  "url": "https://eda.yandex.ru/api/v2/menu/product",
+  "captured_at": "2026-12-04",
+  "method": "captured live via read-only Chrome CDP same-origin fetch at public central Moscow coordinates; discounted weighted produce (price=176 old, promoPrice=110 everyday, -37%)",
+  "ground_truth": {
+    "place_slug": "pyaterochka_pocwr",
+    "public_id": "72fe49b0-5f8a-46b9-afaa-47e6012bdab8",
+    "title": "Яблоки Гренни Смит вес",
+    "price_rub": 110.0,
+    "old_price_rub": 176.0,
+    "discount_percent": 37,
+    "in_stock": 8
+  },
+  "sha256": "84b5bfc984541fe99d5f16d8f518f2c83896f806af10c281817590464ee50d6f"
+}

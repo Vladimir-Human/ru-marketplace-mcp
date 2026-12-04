@@ -1,0 +1,2251 @@
+{
+  "menu_item": {
+    "id": 0,
+    "uid": "72fe49b0-5f8a-46b9-afaa-47e6012bdab8",
+    "public_id": "72fe49b0-5f8a-46b9-afaa-47e6012bdab8",
+    "sku_id": "bc674a4f-855f-4aff-ae25-30942971916f",
+    "name": "Яблоки Гренни Смит вес",
+    "slug": "iabloki-grenni-smit",
+    "description": "",
+    "available": true,
+    "inStock": 8,
+    "price": 176,
+    "decimalPrice": "176.00",
+    "promoPrice": 110,
+    "priceColor": {
+      "light": "#029154",
+      "dark": "#029154"
+    },
+    "decimalPromoPrice": "110.00",
+    "promoTypes": [
+      {
+        "id": 25,
+        "name": "Скидка для магазинов.",
+        "pictureUri": "https://avatars.mds.yandex.net/get-eda/1370147/5b73e9ea19587/80x80",
+        "text": "–37%",
+        "badgeColor": [
+          {
+            "theme": "light",
+            "value": "#029154"
+          },
+          {
+            "theme": "dark",
+            "value": "#029154"
+          }
+        ],
+        "textColor": [
+          {
+            "theme": "light",
+            "value": "#FFFFFF"
+          },
+          {
+            "theme": "dark",
+            "value": "#FFFFFF"
+          }
+        ],
+        "type": "price_discount"
+      }
+    ],
+    "optionGroups": [],
+    "picture": {
+      "url": "https://avatars.mds.yandex.net/get-eda/3816972/fa643ca88ee34a5d4087378876d4da6a/{w}x{h}",
+      "scale": "aspect_fit"
+    },
+    "weight": "1.1 кг",
+    "adult": false,
+    "shippingType": "all",
+    "weight_data": {
+      "price_per_kg": "160",
+      "promo_price_per_kg": "100",
+      "quantim_value_g": 1100
+    },
+    "rating": {
+      "text": "92% (1785)",
+      "icon": {
+        "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+        "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+      }
+    }
+  },
+  "detailed_data": [
+    {
+      "payload": {
+        "pictures": [
+          {
+            "url": "https://avatars.mds.yandex.net/get-eda/3816972/fa643ca88ee34a5d4087378876d4da6a/{w}x{h}",
+            "scale": "aspect_fit"
+          }
+        ]
+      },
+      "type": "gallery"
+    },
+    {
+      "payload": {
+        "promo_badges": [
+          {
+            "id": 25,
+            "name": "Скидка для магазинов.",
+            "pictureUri": "https://avatars.mds.yandex.net/get-eda/1370147/5b73e9ea19587/80x80",
+            "text": "–37%",
+            "badgeColor": [
+              {
+                "theme": "light",
+                "value": "#029154"
+              },
+              {
+                "theme": "dark",
+                "value": "#029154"
+              }
+            ],
+            "textColor": [
+              {
+                "theme": "light",
+                "value": "#FFFFFF"
+              },
+              {
+                "theme": "dark",
+                "value": "#FFFFFF"
+              }
+            ],
+            "type": "price_discount"
+          }
+        ]
+      },
+      "type": "badges"
+    },
+    {
+      "payload": {
+        "themed_title": {
+          "value": "Яблоки Гренни Смит вес",
+          "color": {
+            "light": "#000000",
+            "dark": "#FFFFFF"
+          }
+        },
+        "themed_subtitle": {
+          "value": "1.1 кг",
+          "color": {
+            "light": "#9E9B98",
+            "dark": "#9E9B98"
+          }
+        }
+      },
+      "type": "product_name"
+    },
+    {
+      "payload": {
+        "text": "92% (1785)",
+        "icon": {
+          "light": "https://avatars.mds.yandex.net/get-eda-images/9706557/d1881286-cb8b-11f0-aaa4-aa6338bb769b/orig",
+          "dark": "https://avatars.mds.yandex.net/get-eda-images/9711422/caca181f-cb8b-11f0-ba3e-d6d185c964a4/orig"
+        }
+      },
+      "type": "product_rating"
+    },
+    {
+      "payload": {
+        "categories": [
+          {
+            "name": "Фрукты и ягоды",
+            "slug": "frukty-i-iagody",
+            "meta": {
+              "category_id": "1033",
+              "type": "category"
+            }
+          },
+          {
+            "name": "Яблоки и груши",
+            "slug": "iabloki-i-grushi",
+            "meta": {
+              "category_id": "58942",
+              "type": "category"
+            }
+          }
+        ]
+      },
+      "type": "product_categories"
+    },
+    {
+      "type": "separator"
+    },
+    {
+      "payload": {
+        "title": "На 100 граммов"
+      },
+      "type": "header"
+    },
+    {
+      "payload": {
+        "energy_values": [
+          {
+            "name": "белки",
+            "value": "0.4 г"
+          },
+          {
+            "name": "жиры",
+            "value": "0.4 г"
+          },
+          {
+            "name": "углеводы",
+            "value": "9.7 г"
+          },
+          {
+            "name": "ккал",
+            "value": "48"
+          }
+        ]
+      },
+      "type": "energy_values"
+    },
+    {
+      "type": "tiny_separator"
+    },
+    {
+      "title": "Подробнее о товаре",
+      "payload": {
+        "product_descriptions": [
+          {
+            "title": "Состав",
+            "text": "яблоки"
+          },
+          {
+            "title": "Вид продукта",
+            "text": "яблоко"
+          }
+        ],
+        "legal_info": {
+          "title": {
+            "value": "Юридическая информация",
+            "color": {
+              "light": "#000000",
+              "dark": "#FFFFFF"
+            }
+          },
+          "blocks": [
+            {
+              "items": [
+                {
+                  "name": {
+                    "value": "Код ТН ВЭД",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "0808108008",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Наименование ТН ВЭД",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Яблоки, груши и айва, свежие. Яблоки. Прочие. С 1 декабря по 31 декабря. Прочие",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Код ОКПД 2",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "01.24",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Наименование ОКПД 2",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Плоды семечковых и косточковых культур",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21691171",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21234924",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21333665",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21813397",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21388113",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21429003",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21686755",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21722506",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21769150",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21504154",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21865155",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/20665058",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/22007121",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21763565",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/20449308",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21639036",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21719761",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21058827",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21686801",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21728054",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21688034",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21625160",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21661293",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21695142",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21027456",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/18398232",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/18238104",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21069639",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/20519004",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/20544296",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/20260608",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/16489944",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21052435",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/20519194",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21171824",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21790455",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21643005",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21705078",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21314049",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21708163",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21757642",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21720698",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21601883",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21824051",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21540231",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21690678",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "title": {
+                "text": "Документы о соответствии",
+                "color": {
+                  "light": "#21201F",
+                  "dark": "#E0DEDA"
+                }
+              },
+              "items": [
+                {
+                  "value": {
+                    "text": "Ссылка на документ",
+                    "url": "https://pub.fsa.gov.ru/rds/declaration/view/21795320",
+                    "text_style": [
+                      "underlined"
+                    ],
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "Срок действия",
+                    "color": {
+                      "light": "#9E9E9E",
+                      "dark": "#9E9E9E"
+                    }
+                  },
+                  "value": {
+                    "text": "Неопределенный",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "footer": {
+            "value": "Яндекс Еда не является продавцом товара/исполнителем услуг.",
+            "color": {
+              "light": "#9E9E9E",
+              "dark": "#9E9E9E"
+            }
+          },
+          "button": {
+            "text": {
+              "value": "Понятно",
+              "color": {
+                "light": "#000000",
+                "dark": "#000000"
+              }
+            }
+          },
+          "card_button": {
+            "text": {
+              "value": "Юридическая информация",
+              "color": {
+                "light": "#000000",
+                "dark": "#FFFFFF"
+              }
+            },
+            "image": {
+              "light": "https://avatars.mds.yandex.net/get-bunker/61205/36d92182b67f11f18e190a3159a46dc1/orig",
+              "dark": "https://avatars.mds.yandex.net/get-bunker/128809/91f389aeb69511f182ae120c990fbe54/orig"
+            }
+          },
+          "type": "content"
+        }
+      },
+      "type": "product_details"
+    }
+  ],
+  "place": {
+    "currency": {
+      "code": "RUB",
+      "sign": "₽",
+      "template": "$VALUE$ $SIGN$$CURRENCY$",
+      "text": "руб."
+    }
+  },
+  "categories": [
+    {
+      "id": "829428",
+      "name": "Овощи и фрукты"
+    },
+    {
+      "id": "384391",
+      "name": "Яблоки"
+    },
+    {
+      "id": "1005198",
+      "name": "Фрукты и ягоды"
+    },
+    {
+      "id": "387927",
+      "name": "Яблоки и груши"
+    },
+    {
+      "id": "58942",
+      "name": "Яблоки и груши"
+    },
+    {
+      "id": "420264",
+      "name": "Яблоки и груши"
+    },
+    {
+      "id": "384151",
+      "name": "Яблоки"
+    },
+    {
+      "id": "546116",
+      "name": "Яблоки и груши"
+    }
+  ]
+}
