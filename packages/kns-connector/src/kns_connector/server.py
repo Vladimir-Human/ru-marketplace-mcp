@@ -492,10 +492,24 @@ async def kns_search(
                 warnings.append(f"info:no_results: KNS found no products for {text!r}")
 
         if items:
-            warnings.extend(
-                R.validate_items([p.model_dump() for p in items], require_title=True, absent_price="no_prices_on_page")
-            )
-            warnings.extend(_refused_price_warnings(raw_items))
+            if extraction == "card_html" and len(items) == 1:
+                raw_card = raw_items[0]
+                if raw_card.get("price_rub") is None and not raw_card.get("price_text"):
+                    if raw_card.get("in_stock") is False:
+                        warnings.append(
+                            "info:out_of_stock_no_price: redirected product card is out of stock with no listed everyday price"
+                        )
+                    else:
+                        warnings.append("no_price: no usable everyday price on the redirected card")
+                warnings.extend(_refused_price_warnings(raw_items))
+                warnings.extend(R.validate_offer(raw_card, require_title=True))
+            else:
+                warnings.extend(
+                    R.validate_items(
+                        [p.model_dump() for p in items], require_title=True, absent_price="no_prices_on_page"
+                    )
+                )
+                warnings.extend(_refused_price_warnings(raw_items))
 
         log_event("kns_search.done", query=text, returned=len(items), total=total, extraction=extraction)
         return KnsSearchResponse(
@@ -634,7 +648,9 @@ async def kns_selfcheck(ctx: Context | None = None) -> KnsSelfcheckResponse:
             search = await kns_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
             priced = [item for item in search.items if item.price_rub is not None]
             reason = R.price_gate(len(search.items), len(priced))
-            if reason is None and not search.meta.healthy:
+            if reason is None and not search.items:
+                reason = "empty_search"
+            elif reason is None and not search.meta.healthy:
                 reason = "unhealthy"
             healthy = bool(search.items) and bool(priced) and search.meta.healthy
             notes = [] if healthy else (list(search.meta.warnings) or ["search parsed but produced no priced items"])

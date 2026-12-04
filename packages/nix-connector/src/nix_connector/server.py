@@ -52,6 +52,7 @@ import json
 import logging
 import os
 import re
+import urllib.parse
 from contextvars import ContextVar
 from typing import Annotated, Any
 
@@ -71,6 +72,7 @@ from mcp_core.errors import (
     raise_tool_error,
     raise_tool_error_from,
 )
+from mcp_core.kit import url_on_hosts
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.redact import redact_error_text as _redact
@@ -383,11 +385,32 @@ async def _fetch_card_html(good_id: str, canonical_url: str | None) -> tuple[str
                     if st == 404:
                         raise_tool_error(NotFoundError(f"no NIX product with good_id={good_id}", provider="nix"))
                     if st in (301, 302) and loc:
-                        _gid, resolved = parser.is_valid_card_redirect(loc)
-                        if not resolved:
-                            # Unknown/deleted good_id redirects to /price/index.html on NIX.
-                            raise_tool_error(NotFoundError(f"no NIX product with good_id={good_id}", provider="nix"))
-                        target_url = resolved
+                        target = urllib.parse.urljoin(f"{SITE_BASE}/", loc.strip())
+                        if not url_on_hosts(target, parser.ALLOWED_HOSTS):
+                            raise_tool_error(
+                                TransportDownError(
+                                    f"nix_card: refused off-host redirect to {_redact(target)}",
+                                    provider="nix",
+                                    status_code=st,
+                                )
+                            )
+                        _gid, resolved = parser.is_valid_card_redirect(target)
+                        if resolved:
+                            target_url = resolved
+                        else:
+                            target_path = urllib.parse.urlsplit(target).path
+                            if target_path.startswith("/price/"):
+                                # Unknown/deleted good_id redirects to /price/index.html on NIX.
+                                raise_tool_error(
+                                    NotFoundError(f"no NIX product with good_id={good_id}", provider="nix")
+                                )
+                            raise_tool_error(
+                                TransportDownError(
+                                    f"nix_card: unexpected redirect target {_redact(target_path)}",
+                                    provider="nix",
+                                    status_code=st,
+                                )
+                            )
                     else:
                         raise_tool_error(
                             TransportDownError(
@@ -688,7 +711,9 @@ async def nix_selfcheck(ctx: Context | None = None) -> NixSelfcheckResponse:
             search = await nix_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
             priced = [item for item in search.items if item.price_rub is not None]
             reason = R.price_gate(len(search.items), len(priced))
-            if reason is None and not search.meta.healthy:
+            if reason is None and not search.items:
+                reason = "empty_search"
+            elif reason is None and not search.meta.healthy:
                 reason = "unhealthy"
             healthy = bool(search.items) and bool(priced) and search.meta.healthy
             notes = [] if healthy else (list(search.meta.warnings) or ["search parsed but produced no priced items"])

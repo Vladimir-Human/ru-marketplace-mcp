@@ -456,3 +456,69 @@ async def test_priceless_search_and_instock_card_never_poison_cache(monkeypatch:
     o2 = await server.kns_card(slug_or_url="materinskaya-plata-msi-b850m-gaming-plus-wifi6e")
     assert o1.in_stock is False and o1.price_rub is None and o1.meta.healthy is True
     assert o2.price_rub is None and oos_calls == 1 and len(server._cache) == 1
+
+
+@pytest.mark.req("R-SELFCHECK-GATES-PRICE")
+async def test_selfcheck_empty_search_reports_empty_search_reason(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_transport(monkeypatch, loc_replies={"/search.aspx": (200, load("search_empty.html"), "")})
+    res = await server.kns_selfcheck()
+    assert res.status == "drift_detected"
+    assert res.checks["search"].state == "drift"
+    assert res.checks["search"].model_dump().get("reason") == "empty_search"
+    assert res.checks["card"].state == "inconclusive"
+
+
+@pytest.mark.req("R-CACHE-VALIDATED")
+async def test_search_redirect_to_oos_vs_instock_priceless_card_cache_consistency(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 1) 301 -> /product/... to honest OOS priceless card: healthy=True AND cached
+    oos_card = re.sub(r"19[\s\u00a0]?377", "", load("card_sold_out.html"))
+    oos_fetches = 0
+
+    async def redir_oos(client: Any, url: str) -> tuple[int, str, str]:
+        return 301, "", "https://www.kns.ru/product/materinskaya-plata-msi-b850m-gaming-plus-wifi6e/"
+
+    async def get_oos(client: Any, url: str, **kwargs: Any) -> tuple[int, str]:
+        nonlocal oos_fetches
+        oos_fetches += 1
+        return 200, oos_card
+
+    monkeypatch.setattr(server, "_get_with_location", redir_oos)
+    monkeypatch.setattr(server, "get_text_with_retries", get_oos)
+
+    r1 = await server.kns_search(query="msi b850m")
+    r2 = await server.kns_search(query="msi b850m")
+    assert r1.meta.extraction == "card_html"
+    assert r1.items[0].in_stock is False and r1.items[0].price_rub is None
+    assert r1.meta.healthy is True
+    assert any(w.startswith("info:out_of_stock_no_price:") for w in r1.meta.warnings)
+    assert oos_fetches == 1 and len(server._cache) == 1
+    assert r2.meta.healthy is True
+
+    # 2) 301 -> /product/... to in-stock priceless card: healthy=False, NOT cached, recovers on retry
+    server._cache.clear()
+    good_card = load("card_i5_14600kf.html")
+    priceless_instock = re.sub(r"22[\s\u00a0]?725", "", good_card)
+    card_calls = 0
+
+    async def redir_instock(client: Any, url: str) -> tuple[int, str, str]:
+        return 301, "", "https://www.kns.ru/product/processor-intel-core-i5-14600kf-oem/"
+
+    async def flaky_card(client: Any, url: str, **kwargs: Any) -> tuple[int, str]:
+        nonlocal card_calls
+        card_calls += 1
+        return 200, (priceless_instock if card_calls == 1 else good_card)
+
+    monkeypatch.setattr(server, "_get_with_location", redir_instock)
+    monkeypatch.setattr(server, "get_text_with_retries", flaky_card)
+
+    bad = await server.kns_search(query="i5 14600KF")
+    assert bad.meta.healthy is False
+    assert bad.items[0].price_rub is None
+    assert len(server._cache) == 0
+
+    ok = await server.kns_search(query="i5 14600KF")
+    assert ok.meta.healthy is True
+    assert ok.items[0].price_rub == 22725.0
+    assert card_calls == 2 and len(server._cache) == 1

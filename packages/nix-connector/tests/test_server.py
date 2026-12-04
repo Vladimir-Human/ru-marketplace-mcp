@@ -403,11 +403,15 @@ async def test_priceless_search_and_instock_card_never_poison_cache(monkeypatch:
     assert ok_card.meta.healthy is True
     assert card_calls == 2 and len(server._cache) == 1
 
-    # 3) Honest out-of-stock card without price stays healthy=True and IS cached
+    # 3) Honest out-of-stock card without price (keeping #add_to_cart pc-component-used "Добавлено" div intact)
     server._cache.clear()
-    oos_html = re.sub(r'<div class="price [^"]*">.*?</div>', "", priceless_html, flags=re.S).replace(
-        "http://schema.org/InStock", "http://schema.org/OutOfStock"
-    )
+    oos_html = re.sub(
+        r'<div\b[^>]*class=["\']price pc-component-non-used[^"\']*["\'][^>]*>.*?</div>',
+        "",
+        priceless_html,
+        flags=re.S,
+    ).replace("http://schema.org/InStock", "http://schema.org/OutOfStock")
+    assert "pc-component-used" in oos_html and "Добавлено" in oos_html
     oos_bytes = oos_html.encode("cp1251", errors="replace")
     oos_calls = 0
 
@@ -421,3 +425,41 @@ async def test_priceless_search_and_instock_card_never_poison_cache(monkeypatch:
     o2 = await server.nix_card(good_id_or_url=url)
     assert o1.in_stock is False and o1.price_rub is None and o1.meta.healthy is True
     assert o2.price_rub is None and oos_calls == 1 and len(server._cache) == 1
+
+
+@pytest.mark.req("R-INPUT-TRUST")
+async def test_card_refuses_off_host_and_unexpected_redirects_as_transport_down(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stub_get_bytes(
+        monkeypatch,
+        {
+            "good_id=756942": (302, b"", "utf-8", "https://evil.example/autocatalog/intel/CPU_756942.html"),
+            "good_id=756943": (302, b"", "utf-8", "https://www.nix.ru/other/unexpected.html"),
+            "good_id=321164": (301, b"", "utf-8", "https://www.nix.ru/price/index.html"),
+        },
+    )
+
+    with pytest.raises(ToolError) as e_off:
+        await server.nix_card(good_id_or_url="756942")
+    p_off = error_payload(e_off.value)
+    assert p_off["error"] == "transport_down"
+    assert p_off["retryable"] is True
+
+    with pytest.raises(ToolError) as e_unexp:
+        await server.nix_card(good_id_or_url="756943")
+    assert error_payload(e_unexp.value)["error"] == "transport_down"
+
+    with pytest.raises(ToolError) as e_nf:
+        await server.nix_card(good_id_or_url="321164")
+    assert error_payload(e_nf.value)["error"] == "not_found"
+
+
+@pytest.mark.req("R-SELFCHECK-GATES-PRICE")
+async def test_selfcheck_empty_search_reports_empty_search_reason(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_search(monkeypatch, [(200, load_text("search_empty.json"))])
+    res = await server.nix_selfcheck()
+    assert res.status == "drift_detected"
+    assert res.checks["search"].state == "drift"
+    assert res.checks["search"].model_dump().get("reason") == "empty_search"
+    assert res.checks["card"].state == "inconclusive"

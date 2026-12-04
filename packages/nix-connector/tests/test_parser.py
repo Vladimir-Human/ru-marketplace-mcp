@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -233,6 +234,21 @@ def test_parse_card_extracts_all_three_price_tiers_and_ignores_credit_decoy() ->
 
 def test_parse_card_returns_empty_card_on_unrecognisable_html() -> None:
     assert parser.parse_card("<html><body>redesigned</body></html>")["status"] == parser.ParseStatus.EMPTY_CARD
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_parse_card_ignores_pc_component_used_added_button_when_price_absent() -> None:
+    html = load_text("card_i5_14600k.html")
+    assert "pc-component-used" in html and "Добавлено" in html
+    # Strip only meta_price and the ЦЕНА: div, leaving <div class="price pc-component-used">Добавлено</div> intact.
+    stripped = re.sub(r'<meta\b[^>]*\bitemprop=["\']price["\'][^>]*>', "", html, flags=re.IGNORECASE)
+    stripped = re.sub(
+        r'<div\b[^>]*class=["\']price pc-component-non-used[^"\']*["\'][^>]*>.*?</div>', "", stripped, flags=re.S
+    )
+    parsed = parser.parse_card(stripped, good_id="756942")
+    assert parsed["status"] == parser.ParseStatus.OK
+    assert parsed["price_rub"] is None
+    assert parsed["price_text"] == ""
 
 
 def test_parse_search_pagination_past_end_returns_empty_not_drift() -> None:

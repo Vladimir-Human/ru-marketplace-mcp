@@ -513,7 +513,9 @@ def parse_card(html: str, *, good_id: str = "", url: str = "") -> dict[str, Any]
                 prices_block = prices_block.replace(cred_blk, "")
 
     cart_price_m = re.search(
-        r'<div\b[^>]*class=["\'][^"\']*\bprice\b[^"\']*["\'][^>]*>(.*?)</div>', prices_block, re.S | re.IGNORECASE
+        r'<div\b[^>]*class=["\'](?![^"\']*\bpc-component-used\b)[^"\']*\bprice\b[^"\']*["\'][^>]*>(.*?)</div>',
+        prices_block,
+        re.S | re.IGNORECASE,
     )
     meta_price = _meta_content(prices_block or html, "itemprop", "price")
     price_raw = _strip_price_prefix(_clean_text(cart_price_m.group(1)), ("ЦЕНА",)) if cart_price_m else meta_price
