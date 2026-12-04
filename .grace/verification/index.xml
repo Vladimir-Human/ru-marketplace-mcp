@@ -636,6 +636,7 @@
     <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_leading_offers_under_a_quarter_of_the_median_are_split_off" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
   </requirement>
   <requirement id="R-COMPARE-CONDITION-ON-CARD" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_condition_on_card.py" name="test_a_youla_row_is_excluded_from_cheapest_comparable_unless_used_requested" requirements="R-COMPARE-CONDITION-ON-CARD" />
     <test file="packages/compare-connector/tests/test_condition_on_card.py" name="test_an_avito_row_is_never_cheapest_comparable_for_an_unqualified_query" requirements="R-COMPARE-CONDITION-ON-CARD" />
     <test file="packages/compare-connector/tests/test_condition_on_card.py" name="test_an_avito_row_may_be_cheapest_comparable_when_the_query_asks_for_used" requirements="R-COMPARE-CONDITION-ON-CARD" />
     <test file="packages/compare-connector/tests/test_condition_on_card.py" name="test_only_sources_that_keep_the_condition_on_the_card_are_marked" requirements="R-COMPARE-CONDITION-ON-CARD" />
