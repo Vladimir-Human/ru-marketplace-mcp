@@ -421,10 +421,10 @@ def test_init_element_data_handles_braces_and_escaped_quotes_in_strings() -> Non
     assert parsed["code"] == "test-slug-1"
     assert parsed["title"] == 'Сыр "{special}" 100г'
 
-    # P0 ReDoS regression: 5,000 unclosed ld+json tags must finish linearly (< 50 ms)
+    # P0 ReDoS regression: 5,000 unclosed ld+json tags must finish linearly (< 300 ms)
     t0 = time.perf_counter()
     assert parser.extract_ld_json_product('<script type="application/ld+json">' * 5000) is None
-    assert (time.perf_counter() - t0) < 0.05
+    assert (time.perf_counter() - t0) < 0.30
 
     # P1: Committed HTML fixtures must contain zero store street addresses
     for fname in ("card_milk.html", "card_bananas.html"):

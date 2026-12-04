@@ -327,6 +327,8 @@ def search_items_from_payload(
     payload: Mapping[str, Any],
 ) -> tuple[list[AptekaSearchItemOut], int | None, bool, list[str]]:
     """Convert raw JS search extractor payload into typed items, total, empty flag and warnings."""
+    if not isinstance(payload, Mapping):
+        raise ValueError("Apteka.ru search payload must be a JSON object")
     is_empty = bool(payload.get("empty_banner"))
     raw_items = payload.get("items")
     if not isinstance(raw_items, list):
@@ -438,6 +440,8 @@ def _parse_ld_reviews(raw_reviews: Any, limit: int = 10) -> list[AptekaReviewOut
 
 def card_from_payload(payload: Mapping[str, Any], *, expected_id: str) -> tuple[AptekaCardResponse, list[str]]:
     """Parse scoped Apteka.ru card payload into ``AptekaCardResponse`` matched to ``expected_id``."""
+    if not isinstance(payload, Mapping):
+        raise ValueError("Apteka.ru card payload must be a JSON object")
     raw_ld = str(payload.get("product_json_ld") or "").strip()
     ld_obj: Mapping[str, Any] = {}
     if raw_ld:

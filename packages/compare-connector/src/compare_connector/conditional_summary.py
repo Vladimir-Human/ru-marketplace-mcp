@@ -57,6 +57,7 @@ _CONDITIONAL_KINDS: frozenset[str] = frozenset(
         "superprice",
         "prepayment",
         "coupon",
+        "first_order",
         "conditional",
     }
 )
@@ -175,6 +176,8 @@ def format_condition_label(source: str, price_kind: str) -> str:
         return "NIX Superprice" if src == "nix" else "conditional superprice"
     if kind == "coupon":
         return "promo coupon"
+    if kind == "first_order":
+        return "first-order promo"
     if kind == "conditional":
         return "conditional discount"
     return kind or "conditional discount"

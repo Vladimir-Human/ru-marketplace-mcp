@@ -207,7 +207,9 @@ def run_compare_cli(argv: list[str]) -> tuple[str, str, int]:
                     )
                 )
         except Exception as exc:
-            return "", f"compare failed: {exc}\n", 1
+            from mcp_core.redact import redact_error_text
+
+            return "", f"compare failed: {redact_error_text(str(exc))}\n", 1
 
     rendered = compare_mod.render_compare_export(payload, fmt=opts.fmt, is_basket=is_basket)
     return rendered + ("" if rendered.endswith("\n") else "\n"), "", 0

@@ -68,7 +68,9 @@ PriceComparer = Callable[..., Awaitable[CompareResponse]]
 _MAX_URL_LEN = 2048
 _MAX_QUERY_LEN = 120
 _CONTROL_OR_SPACE_RE = re.compile(r"[\x00-\x1f\x7f\s]")
-_INVISIBLE_UNICODE_RE = re.compile(r"[\u00ad\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+_INVISIBLE_UNICODE_RE = re.compile(
+    r"[\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufe00-\ufe0f\U000e0100-\U000e01ef]"
+)
 _DECORATIVE_CHARS_RE = re.compile(r"[^\w\s./+-]", re.UNICODE)
 
 # Multi-word phrases precede single words (sorted by descending length in regex compilation).
@@ -236,8 +238,8 @@ def resolve_product_url(url: str) -> ResolvedProductUrl:
     cleaned = url.strip()
     if not cleaned or len(cleaned) > _MAX_URL_LEN:
         raise BadRequestError(f"url must be between 1 and {_MAX_URL_LEN} characters")
-    if _CONTROL_OR_SPACE_RE.search(cleaned) or "\\" in cleaned:
-        raise BadRequestError("url must not contain whitespace, control characters or backslashes")
+    if _CONTROL_OR_SPACE_RE.search(cleaned) or _INVISIBLE_UNICODE_RE.search(cleaned) or "\\" in cleaned:
+        raise BadRequestError("url must not contain whitespace, control, invisible characters or backslashes")
     try:
         parts = urlsplit(cleaned)
         _ = parts.port
@@ -335,9 +337,14 @@ def _extract_source_prices(
     source: str,
 ) -> tuple[float | None, float | None, str, str | None, float | None]:
     spec = BY_NAME.get(source)
-    currency = (spec.currency if spec and spec.currency else str(record.get("currency") or "rub")).lower()
+    raw_currency = record.get("currency")
+    rec_currency = raw_currency.strip().lower() if isinstance(raw_currency, str) and raw_currency.strip() else ""
+    currency = rec_currency or (spec.currency.lower() if spec and spec.currency else "rub")
     raw_kind = record.get("price_kind")
     price_kind = raw_kind.strip().lower() if isinstance(raw_kind, str) and raw_kind.strip() else None
+
+    if _extract_in_stock(record) is False:
+        return None, None, currency, price_kind, None
 
     if currency != "rub":
         native = R.coerce_price(

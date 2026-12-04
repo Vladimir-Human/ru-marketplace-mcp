@@ -50,6 +50,7 @@ from __future__ import annotations
 import math
 import re
 import urllib.parse
+from collections.abc import Mapping
 from typing import Any
 
 from mcp_core import resilience as R
@@ -680,14 +681,17 @@ def parse_search_products(search_result: dict[str, Any], *, limit: int = 50) -> 
 
 
 def parse_card_product(
-    product: dict[str, Any],
+    product: Mapping[str, Any],
     *,
     requested_id: str,
     canonical_url: str,
     tier: str,
 ) -> tuple[PyaterochkaCardResponse, list[str]]:
     """Map one v2 product card dict into ``PyaterochkaCardResponse`` plus warnings."""
-    raw_plu = product.get("plu")
+    if not isinstance(product, Mapping):
+        raise ValueError("Pyaterochka card payload must be a JSON object")
+    data: dict[str, Any] = product if isinstance(product, dict) else dict(product)
+    raw_plu = data.get("plu")
     if raw_plu is not None:
         parsed_plu = _safe_plu(raw_plu)
         if parsed_plu is None or parsed_plu != requested_id:
@@ -695,10 +699,10 @@ def parse_card_product(
         plu = parsed_plu
     else:
         plu = requested_id
-    title = _clean_text(product.get("name"), max_len=300)
-    avail = _is_available(product)
-    price_rub, old_price_rub, card_price_rub, promo_condition = resolve_card_prices(product, is_available=avail)
-    unit, is_weighted, weight_g, volume_ml, package_text = parse_unit_and_measure(product)
+    title = _clean_text(data.get("name"), max_len=300)
+    avail = _is_available(data)
+    price_rub, old_price_rub, card_price_rub, promo_condition = resolve_card_prices(data, is_available=avail)
+    unit, is_weighted, weight_g, volume_ml, package_text = parse_unit_and_measure(data)
 
     raw_rating = product.get("rating")
     rating_obj: dict[str, Any] = raw_rating if isinstance(raw_rating, dict) else {}
@@ -768,7 +772,7 @@ def parse_card_product(
         ingredients=_clean_text(product.get("ingredients"), max_len=800),
         nutrients=nutrients,
         url=safe_url,
-        image_url=_normalize_image_url(product),
+        image_url=_normalize_image_url(data),
         tier_used=tier,
     )
     return result, warnings

@@ -73,9 +73,9 @@ PROFILE_SCRIPTS: dict[str, str] = {
 }
 DEFAULT_PROFILE = "compare"
 PROFILE_DETAILS: dict[str, str] = {
-    "compare": "4 comparison tools, the cheapest per request",
-    "decision": "comparison plus shortlist card inspection, 5 tools",
-    "full": "every per-source tool, about 40 tools, several times the cost per request",
+    "compare": "9 comparison tools, the cheapest per request",
+    "decision": "comparison plus shortlist card inspection, 10 tools",
+    "full": "every per-source tool, 122 tools across 51 stores, several times the cost per request",
 }
 
 # Clients `setup` can wire. dsh has its own bundle format and is not one of them.
@@ -133,7 +133,8 @@ Usage:
 Examples:
   marketplace-mcp setup
   marketplace-mcp install claude --write --profile full
-  marketplace-mcp doctor --local --json | marketplace-mcp unblock ozon --dry-run
+  marketplace-mcp doctor --local --json
+  marketplace-mcp unblock ozon --dry-run
 
 Doctor exits: 0 healthy, 1 drift, 2 blocked/inconclusive, 3 status-write, 4 failure.
 Read more: docs/QUICKSTART.md"""
@@ -1276,9 +1277,12 @@ def _probe_cdp() -> tuple[bool | None, str | _CdpConflictNote]:
             port = probe.get("port", "?")
             return True, f"Chrome CDP: reachable on {host}:{port} ({probe.get('contexts', '?')} context(s))."
         reason = str(probe.get("reason"))
+        from mcp_core.sources import SOURCES
+
+        cdp_names = [s.name for s in SOURCES if s.kind == "marketplace" and (s.requires_cdp or "cdp" in s.access)]
         note = (
             f"Chrome CDP: NOT reachable — {reason.rstrip('.')}. "
-            "Avito/Taobao/Megamarket/Lamoda-search/DNS/Citilink/AliExpress/Cian need it."
+            f"{len(cdp_names)} CDP/hybrid sources ({', '.join(cdp_names)}) use it."
         )
         return False, _CdpConflictNote(note, reason) if probe.get("port_conflict") else note
     except Exception as exc:

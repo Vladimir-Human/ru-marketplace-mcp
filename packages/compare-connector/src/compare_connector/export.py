@@ -43,7 +43,7 @@ EM_DASH = "—"
 _CSV_FORMULA_PREFIXES = frozenset({"=", "+", "-", "@", "\t", "\r"})
 _ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 _CONTROL_AND_BIDI_RE = re.compile(
-    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u00ad\u034f\u180b-\u180d\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufe00-\ufe0f\U000e0100-\U000e01ef]"
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u00ad\u034f\u061c\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufe00-\ufe0f\U000e0100-\U000e01ef]"
 )
 _LINEBREAK_RE = re.compile(r"[\r\n]+")
 _MULTI_SPACE_RE = re.compile(r" {2,}")

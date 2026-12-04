@@ -1966,6 +1966,7 @@
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_eur_rub_rate_parameter_rejects_invalid_values" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_invalid_env_eur_rub_rate_is_ignored_loudly_and_explicit_param_overrides_env" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_nonpositive_and_nonfinite_prices_never_rank_or_corrupt_spread_or_notes" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_security_hardening.py" name="test_sweep2_compare_security_and_data_truth_regressions" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_extract_quantity_ignores_tech_specs_ranges_years_and_ambiguity" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_offer_unit_price_fields_populated_without_fabrication" requirements="R-NO-FABRICATION" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_detects_out_of_stock_text" requirements="R-NO-FABRICATION" />
@@ -2014,9 +2015,11 @@
     <test file="packages/magnit-connector/tests/test_server.py" name="test_all_out_of_stock_search_is_healthy_and_cached" requirements="R-NO-FABRICATION" />
     <test file="packages/magnit-connector/tests/test_server.py" name="test_magnit_search_empty_is_healthy_with_info_note" requirements="R-NO-FABRICATION" />
     <test file="packages/magnit-connector/tests/test_server.py" name="test_magnit_search_real_fixture_and_caching" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_sweep2_cli_redos_and_non_mapping_hardening" requirements="R-NO-FABRICATION" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_coerce_price_rejects_customs_delivery_and_leading_plus_deltas" requirements="R-NO-FABRICATION" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_free_shipping_and_duty_free_labels_keep_price_while_thresholds_and_currency_deltas_fail" requirements="R-NO-FABRICATION" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_validate_review_block_counts_negative_only_reviews_as_text" requirements="R-NO-FABRICATION" />
+    <test file="packages/mcp-core/tests/test_security_hardening.py" name="test_coerce_price_handles_sub_unit_decimals_without_inflating" requirements="R-NO-FABRICATION" />
     <test file="packages/megamarket-connector/tests/test_server.py" name="test_extract_item_id_reads_trailing_goods_id_not_model_digits_and_strips_merchant_suffix" requirements="R-NO-FABRICATION" />
     <test file="packages/megamarket-connector/tests/test_server.py" name="test_parse_items_rejects_boolean_total" requirements="R-NO-FABRICATION" />
     <test file="packages/metro-connector/tests/test_parser.py" name="test_missing_zero_or_oos_price_never_falls_back_to_wholesale_or_offline" requirements="R-NO-FABRICATION" />
@@ -2028,6 +2031,7 @@
     <test file="packages/metro-connector/tests/test_server.py" name="test_search_returns_parsed_items_with_wholesale_tiers" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_extracts_all_three_price_tiers_and_ignores_credit_decoy" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_ignores_pc_component_used_added_button_when_price_absent" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_refused_visible_price_never_resurrects_meta_and_oos_clears_prices" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_corrupted_right_column_never_falls_back_to_superprice" requirements="R-NO-FABRICATION" title="When the everyday column holds a zero/decoy/ambiguous token, never substitute the superprice." />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_missing_zero_or_decoy_price_is_none_never_zero" requirements="R-NO-FABRICATION" title="When both price cells are empty/zero/decoy, price_rub and superprice_rub stay None." />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_payload_separates_two_price_and_single_price_rows" requirements="R-NO-FABRICATION" />
@@ -2043,6 +2047,7 @@
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_parse_search_separates_primary_pack_unit_and_alt_sqm_unit" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_unrated_product_returns_none_rating" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_search_preserves_club_and_alt_unit_prices_separately" requirements="R-NO-FABRICATION" />
+    <test file="packages/priceru-connector/tests/test_server.py" name="test_model_card_never_picks_unavailable_offer_as_cheapest_price" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_card_extractor_preserves_range_separator_in_highlight_price" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_card_extractor_rejects_zhi_and_dual_glyph_tilde_ranges" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_login_wall_markers_ignore_link_poor_search_pages_that_have_items" requirements="R-NO-FABRICATION" />
@@ -2786,6 +2791,7 @@
     <test file="packages/uteka-connector/tests/test_uteka.py" name="test_429_forwards_retry_after_and_records_default_cooldown" requirements="R-UTEKA-CONNECTOR.isolation" />
     <test file="packages/uteka-connector/tests/test_uteka.py" name="test_card_follows_single_same_host_redirect_and_rejects_offhost" requirements="R-UTEKA-CONNECTOR.isolation" />
     <test file="packages/uteka-connector/tests/test_uteka.py" name="test_card_rejects_mismatched_product_id_and_all_oos_search_is_healthy" requirements="R-UTEKA-CONNECTOR.isolation" />
+    <test file="packages/uteka-connector/tests/test_uteka.py" name="test_decode_nuxt_devalue_handles_negative_sentinels" requirements="R-UTEKA-CONNECTOR.prices" />
     <test file="packages/uteka-connector/tests/test_uteka.py" name="test_decode_nuxt_devalue_preserves_booleans_without_int_index_collision" requirements="R-UTEKA-CONNECTOR.prices" title="Bool values must never be dereferenced as integer indices 0/1 or collide in cache." />
     <test file="packages/uteka-connector/tests/test_uteka.py" name="test_parse_card_captured_separates_chain_range_from_single_pharmacy_price" requirements="R-UTEKA-CONNECTOR.prices" />
     <test file="packages/uteka-connector/tests/test_uteka.py" name="test_parse_product_input_validation" requirements="R-UTEKA-CONNECTOR.isolation" />

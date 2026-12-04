@@ -454,7 +454,10 @@ async def _compare_prices_core(
                 observed_at=observed_by_source.get(o.source, ""),
             )
             for o in response.offers
-            if o.currency == "rub" and o.price_rub is not None and o.price_kind in (None, "", "regular")
+            if o.currency == "rub"
+            and o.price_rub is not None
+            and o.price_kind in (None, "", "regular")
+            and o.in_stock is not False
         ]
     )
     return response

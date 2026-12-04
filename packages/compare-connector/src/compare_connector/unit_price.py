@@ -221,6 +221,10 @@ def _is_false_positive(
             if norm_num.isdigit() and len(norm_num) <= 9 and int(norm_num) >= 2000:
                 return True
 
+    # Attached uppercase 'PC' (e.g. Intel core spec '6PC+8EC') is not a piece count.
+    if unit_lower == "pc" and raw_unit == "PC" and not gap:
+        return True
+
     # Single-letter Cyrillic 'г': ignore years like "2024 г.", "2025 г", "2000 г.в.".
     if unit_lower == "г" and norm_num.isdigit() and len(norm_num) == 4:
         year = int(norm_num)

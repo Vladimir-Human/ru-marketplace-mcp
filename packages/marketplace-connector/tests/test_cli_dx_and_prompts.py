@@ -166,3 +166,67 @@ async def test_compare_watchlist_tool_list_crud_and_evaluate(monkeypatch, tmp_pa
         removed = await client.call_tool("compare_watchlist", {"action": "remove", "watch_id": watch_id})
         assert removed.structured_content is not None
         assert removed.structured_content["removed"] is True
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_sweep2_cli_redos_and_non_mapping_hardening(monkeypatch: pytest.MonkeyPatch) -> None:
+    import time
+
+    from apteka_connector import extract as apteka_extract
+    from eapteka_connector import parser as eapteka_parser
+    from funpay_connector import parser as funpay_parser
+    from goldapple_connector import parser as goldapple_parser
+    from marketplace_connector import cli, cli_dx
+    from maxidom_connector import parser as maxidom_parser
+    from pyaterochka_connector import parser as pyaterochka_parser
+    from vkusvill_connector import parser as vkusvill_parser
+    from vseinstrumenti_connector import extract as vse_extract
+
+    # 1. cli_dx redacts secret tokens in compare error messages
+    class _SecretBoom:
+        async def compare_prices(self, **_kw: object) -> object:
+            raise RuntimeError("proxy http://user:topsecret@127.0.0.1:8080 Bearer sk-live-secret-12345")
+
+    monkeypatch.setattr(cli_dx, "importlib", type("_I", (), {"import_module": staticmethod(lambda _n: _SecretBoom())}))
+    _out, err, code = cli_dx.run_compare_cli(["laptop"])
+    assert code == 1
+    assert "topsecret" not in err and "sk-live-secret-12345" not in err
+
+    # 2. cli PROFILE_DETAILS, USAGE line count/pipe split, dynamic _probe_cdp
+    assert "9 comparison tools" in cli.PROFILE_DETAILS["compare"]
+    assert "10 tools" in cli.PROFILE_DETAILS["decision"]
+    assert "122 tools" in cli.PROFILE_DETAILS["full"]
+    assert len(cli.USAGE.splitlines()) <= 25
+    assert " | " not in cli.USAGE
+
+    # 3. Four E2E ReDoS fixes complete linearly on adversarial 4k inputs
+    bomb = "1 " * 4000 + "я"
+    t0 = time.perf_counter()
+    assert maxidom_parser._PRICE_NUM_UNIT_RE.search(" " * 4000 + "100 ₽!") is None
+    assert maxidom_parser._PRICE_NUM_UNIT_RE.search("1 " * 4000 + "₽!") is None
+    vkusvill_parser.parse_weight_volume(bomb)
+    eapteka_parser.parse_card_html(
+        f'<div class="sec-item-alt"><h1>X</h1><div class="offer-card__tools"><div class="offer-tools__personal-price-wrap">{bomb}</div></div></div>',
+        expected_id="123456",
+    )
+    assert funpay_parser._LEADING_REVIEWS_RE.search(bomb) is None
+    assert (time.perf_counter() - t0) < 0.25
+
+    # 4. Non-Mapping JSON payloads raise ValueError (never AttributeError) in all 4 connectors
+    for bad in ([], None, "err", 123, True):
+        with pytest.raises(ValueError):
+            apteka_extract.search_items_from_payload(bad)  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            apteka_extract.card_from_payload(bad, expected_id="6311fa7f67328a6d3bd4bf4b")  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            goldapple_parser.parse_search_payload(bad, query="x")  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            goldapple_parser.parse_card_payload(bad, requested_id="3216800006", tier="cdp")  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            pyaterochka_parser.parse_card_product(
+                bad, requested_id="4333821", canonical_url="https://5ka.ru/", tier="cdp"
+            )  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            vse_extract.card_from_payload(
+                bad, requested_id="1712", fallback_url="https://www.vseinstrumenti.ru/", tier="cdp"
+            )  # type: ignore[arg-type]

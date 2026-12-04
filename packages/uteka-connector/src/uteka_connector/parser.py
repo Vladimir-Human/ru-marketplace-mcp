@@ -158,6 +158,11 @@ def decode_nuxt_devalue(raw_list: Any) -> Any:
         nonlocal visits
         if depth > _MAX_DEVALUE_DEPTH:
             raise ValueError("Uteka __NUXT_DATA__ exceeded maximum nesting depth")
+        if _is_ref_idx(idx):
+            if idx in {-1, -2, -3, -4, -5}:
+                return None
+            if idx == -6:
+                return 0.0
         if not _is_ref_idx(idx) or not (0 <= idx < size):
             raise ValueError(f"Uteka __NUXT_DATA__ index out of range: {idx!r}")
         if idx in cache:

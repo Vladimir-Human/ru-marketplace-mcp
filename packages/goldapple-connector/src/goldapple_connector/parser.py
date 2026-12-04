@@ -485,6 +485,8 @@ def parse_search_payload(
     envelope: Mapping[str, Any], *, query: str
 ) -> tuple[list[GoldappleSearchItemOut], list[str], bool]:
     """Parse ``/front/api/search/autocomplete`` JSON into ``(items, suggestions, zero_match_fallback)``."""
+    if not isinstance(envelope, Mapping):
+        raise ValueError("goldapple search payload must be a JSON object")
     data = envelope.get("data")
     if not isinstance(data, Mapping):
         raise ValueError("goldapple search payload missing 'data' object")
@@ -619,6 +621,8 @@ def parse_card_payload(
     tier: str,
 ) -> tuple[GoldappleCardResponse, list[str]]:
     """Parse ``/front/api/catalog/product-card/base`` with strict SKU identity verification."""
+    if not isinstance(envelope, Mapping):
+        raise ValueError("goldapple card payload must be a JSON object")
     data = envelope.get("data")
     if not isinstance(data, Mapping):
         raise ValueError("goldapple card payload missing 'data' object")

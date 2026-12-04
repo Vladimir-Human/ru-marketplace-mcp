@@ -74,7 +74,7 @@ _CARD_NOTICE_RE = re.compile(
     re.IGNORECASE,
 )
 _PER_UNIT_PRICE_RE = re.compile(
-    r"(\d[\d\s\u00a0\u2009\u202f]*(?:[.,]\d{1,2})?)\s*(?:₽|руб\.?)\s*/\s*(100\s*г|кг|л|шт|г|мл)",
+    r"(\d{1,9}(?:[\s\u00a0\u2009\u202f]\d{1,3}){0,4}(?:[.,]\d{1,2})?)\s*(?:₽|руб\.?)\s*/\s*(100\s*г|кг|л|шт|г|мл)",
     re.IGNORECASE,
 )
 _WEIGHT_VOL_RE = re.compile(

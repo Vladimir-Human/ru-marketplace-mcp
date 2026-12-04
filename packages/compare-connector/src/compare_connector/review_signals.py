@@ -100,64 +100,55 @@ _RU_MONTHS: tuple[tuple[str, int], ...] = (
     ("декабр", 12),
 )
 
-# Each defect topic carries: (topic_id, label_ru, negation_guarded_pattern, already_negated_pattern | None).
-_DEFECT_SPECS: tuple[tuple[str, str, re.Pattern[str], re.Pattern[str] | None], ...] = (
+# Each defect topic carries: (topic_id, label_ru, necessary_substrings, negation_guarded_pattern, already_negated_pattern | None).
+_DEFECT_SPECS: tuple[tuple[str, str, tuple[str, ...], re.Pattern[str], re.Pattern[str] | None], ...] = (
     (
         "defect_brak",
         "Брак / дефект",
-        re.compile(r"(?<!\w)(?:брак\w*|дефект\w*)(?!\w)", re.IGNORECASE),
+        ("брак", "дефект"),
+        re.compile(r"\b(?:брак\w*|дефект\w*)\b"),
         None,
     ),
     (
         "noise",
         "Шум / гул / писк",
-        re.compile(
-            r"(?<!\w)(?:шум(?!оподав|оизол|одав)\w*|гуд[ия]\w*|пищ[иа]\w*|трещ[иа]\w*|свист\w*)(?!\w)",
-            re.IGNORECASE,
-        ),
+        ("шум", "гуд", "пищ", "трещ", "свист"),
+        re.compile(r"\b(?:шум(?!оподав|оизол|одав)\w*|гуд[ия]\w*|пищ[иа]\w*|трещ[иа]\w*|свист\w*)\b"),
         None,
     ),
     (
         "overheating",
         "Перегрев / сильный нагрев",
-        re.compile(
-            r"(?<!\w)(?:перегрев\w*|греетс\w*|сильно\s+нагрев\w*|нагреваетс\w*|кипит|обжигает)(?!\w)",
-            re.IGNORECASE,
-        ),
+        ("перегрев", "греетс", "нагрев", "кипит", "обжигает"),
+        re.compile(r"\b(?:перегрев\w*|греетс\w*|сильно\s+нагрев\w*|нагреваетс\w*|кипит|обжигает)\b"),
         None,
     ),
     (
         "broken_dead",
         "Сломался / не работает",
-        re.compile(
-            r"(?<!\w)(?:сломал\w*|сломан\w*|вышел\s+из\s+строя|вышла\s+из\s+строя|перестал\w*\s+работать)(?!\w)",
-            re.IGNORECASE,
-        ),
-        re.compile(r"(?<!\w)(?:не\s+работа\w*|не\s+включа\w*|не\s+запуска\w*|не\s+заряжа\w*)(?!\w)", re.IGNORECASE),
+        ("сломал", "сломан", "строя", "перестал", "не работа", "не включа", "не запуска", "не заряжа"),
+        re.compile(r"\b(?:сломал\w*|сломан\w*|вышел\s+из\s+строя|вышла\s+из\s+строя|перестал\w*\s+работать)\b"),
+        re.compile(r"\b(?:не\s+работа\w*|не\s+включа\w*|не\s+запуска\w*|не\s+заряжа\w*)\b"),
     ),
     (
         "counterfeit",
         "Подделка / неоригинал",
-        re.compile(
-            r"(?<!\w)(?:подделк\w*|неоригинал\w*|фальшив\w*|реплик\w*|контрафакт\w*|пал[её]н\w*)(?!\w)", re.IGNORECASE
-        ),
-        re.compile(r"(?<!\w)не\s+оригинал\w*(?!\w)", re.IGNORECASE),
+        ("подделк", "оригинал", "фальшив", "реплик", "контрафакт", "пален", "палён"),
+        re.compile(r"\b(?:подделк\w*|неоригинал\w*|фальшив\w*|реплик\w*|контрафакт\w*|пал[её]н\w*)\b"),
+        re.compile(r"\bне\s+оригинал\w*\b"),
     ),
     (
         "expired",
         "Просрочка / истёк срок годности",
-        re.compile(
-            r"(?<!\w)(?:просроч\w*|ист[её]к\w*\s+срок|вышел\s+срок|срок\s+годности\s+ист[её]к)(?!\w)", re.IGNORECASE
-        ),
+        ("просроч", "срок"),
+        re.compile(r"\b(?:просроч\w*|ист[её]к\w*\s+срок|вышел\s+срок|срок\s+годности\s+ист[её]к)\b"),
         None,
     ),
     (
         "opened_damaged",
         "Вскрытая упаковка / повреждения",
-        re.compile(
-            r"(?<!\w)(?:вскрыт\w*|поврежд[её]н\w*|помя[тл]\w*|разбит\w*|поцарапан\w*|трещин\w*|порван\w*)(?!\w)",
-            re.IGNORECASE,
-        ),
+        ("вскрыт", "поврежд", "помя", "разбит", "поцарапан", "трещин", "порван"),
+        re.compile(r"\b(?:вскрыт\w*|поврежд[её]н\w*|помя[тл]\w*|разбит\w*|поцарапан\w*|трещин\w*|порван\w*)\b"),
         None,
     ),
 )
@@ -541,20 +532,64 @@ def _analyze_date_bursts(
 
 
 def _shingles(norm_text: str) -> tuple[frozenset[str], frozenset[str]]:
-    words = norm_text.split()
+    bounded = norm_text[:500]
+    words = bounded.split()
     word_shingles = (
         frozenset(" ".join(words[i : i + 3]) for i in range(len(words) - 2)) if len(words) >= 4 else frozenset()
     )
-    compact = norm_text.replace(" ", "")
+    compact = bounded.replace(" ", "")
     char_shingles = frozenset(compact[i : i + 5] for i in range(len(compact) - 4)) if len(compact) >= 5 else frozenset()
     return word_shingles, char_shingles
 
 
-def _jaccard(left: frozenset[str], right: frozenset[str]) -> float:
+def _candidate_group_pairs(
+    shingle_table: list[tuple[frozenset[str], frozenset[str]]],
+    threshold: float,
+) -> list[tuple[int, int]]:
+    """Exact IDF-ordered prefix-filtering index over distinct-text groups for Jaccard >= threshold."""
+    n = len(shingle_table)
+    if n < 2:
+        return []
+    if threshold <= 0.0:
+        return [(i, j) for i in range(n) for j in range(i + 1, n)]
+    candidates: set[tuple[int, int]] = set()
+    for axis in (0, 1):
+        doc_freq: Counter[str] = Counter()
+        for pair in shingle_table:
+            doc_freq.update(pair[axis])
+        index: dict[str, list[int]] = defaultdict(list)
+        for idx, pair in enumerate(shingle_table):
+            shingles = pair[axis]
+            size = len(shingles)
+            if not size:
+                continue
+            prefix_len = max(1, size - math.ceil(threshold * size) + 1)
+            shared = [(doc_freq[tok], tok) for tok in shingles if doc_freq[tok] >= 2]
+            unique_cnt = size - len(shared)
+            if unique_cnt >= prefix_len:
+                continue
+            shared.sort()
+            matched: set[int] = set()
+            for _, token in shared[: prefix_len - unique_cnt]:
+                postings = index[token]
+                if postings:
+                    matched.update(postings)
+                postings.append(idx)
+            for other in matched:
+                candidates.add((other, idx))
+    return sorted(candidates)
+
+
+def _jaccard(left: frozenset[str], right: frozenset[str], *, min_threshold: float = 0.0) -> float:
     if not left or not right:
         return 0.0
-    union_size = len(left | right)
-    return len(left & right) / union_size if union_size else 0.0
+    len_l, len_r = len(left), len(right)
+    lo, hi = (len_l, len_r) if len_l <= len_r else (len_r, len_l)
+    if min_threshold > 0.0 and (lo / hi) < min_threshold:
+        return 0.0
+    inter = len(left & right)
+    union_size = len_l + len_r - inter
+    return inter / union_size if union_size else 0.0
 
 
 def _scrub_preview_pii(text: str) -> str:
@@ -589,7 +624,11 @@ def _analyze_duplicates(
             truncated=truncated,
         )
 
-    shingle_table = [_shingles(item.norm_text) for item in compared]
+    exact_groups_map: dict[str, list[_NormalizedReview]] = defaultdict(list)
+    for item in compared:
+        exact_groups_map[item.norm_text].append(item)
+    groups = list(exact_groups_map.values())
+    shingle_table = [_shingles(group[0].norm_text) for group in groups]
     parent = {item.index: item.index for item in compared}
     by_idx = {item.index: item for item in compared}
 
@@ -607,38 +646,51 @@ def _analyze_duplicates(
             else:
                 parent[ra] = rb
 
-    edges: list[tuple[int, int, float, bool]] = []
-    for i in range(len(compared)):
-        item_a = compared[i]
-        w_a, c_a = shingle_table[i]
-        for j in range(i + 1, len(compared)):
-            item_b = compared[j]
-            if item_a.norm_text == item_b.norm_text:
-                sim = 1.0
-                exact = True
-            else:
-                w_b, c_b = shingle_table[j]
-                c_sim = _jaccard(c_a, c_b)
-                w_sim = _jaccard(w_a, w_b) if (w_a and w_b) else 0.0
-                sim = max(w_sim, c_sim)
-                exact = False
-            if sim >= threshold:
-                _union(item_a.index, item_b.index)
-                edges.append((item_a.index, item_b.index, sim, exact))
+    # Weighted edges: (rep_idx, sim, pair_weight, exact_weight, member_indices)
+    weighted_edges: list[tuple[int, float, int, int, list[int]]] = []
+    for group in groups:
+        k = len(group)
+        if k >= 2:
+            lead = group[0].index
+            for member in group[1:]:
+                _union(lead, member.index)
+            exact_cnt = k * (k - 1) // 2
+            weighted_edges.append((lead, 1.0, exact_cnt, exact_cnt, [m.index for m in group]))
 
-    grouped_edges: dict[int, list[tuple[int, int, float, bool]]] = defaultdict(list)
+    for gi, gj in _candidate_group_pairs(shingle_table, threshold):
+        w_a, c_a = shingle_table[gi]
+        w_b, c_b = shingle_table[gj]
+        c_sim = _jaccard(c_a, c_b, min_threshold=threshold)
+        w_sim = _jaccard(w_a, w_b, min_threshold=threshold) if (w_a and w_b) else 0.0
+        sim = max(w_sim, c_sim)
+        if sim >= threshold:
+            ga, gb = groups[gi], groups[gj]
+            lead_a, lead_b = ga[0].index, gb[0].index
+            for member in ga[1:]:
+                _union(lead_a, member.index)
+            for member in gb[1:]:
+                _union(lead_b, member.index)
+            _union(lead_a, lead_b)
+            pair_w = len(ga) * len(gb)
+            weighted_edges.append((lead_a, sim, pair_w, 0, [m.index for m in ga] + [m.index for m in gb]))
+
+    grouped_sims: dict[int, list[float]] = defaultdict(list)
+    grouped_exact: dict[int, int] = defaultdict(int)
     grouped_nodes: dict[int, set[int]] = defaultdict(set)
-    for idx_a, idx_b, sim, exact in edges:
-        root = _find(idx_a)
-        grouped_edges[root].append((idx_a, idx_b, sim, exact))
-        grouped_nodes[root].update((idx_a, idx_b))
+    total_pairs = 0
+    total_exact_pairs = 0
+    for rep_idx, sim, pair_w, exact_w, members in weighted_edges:
+        root = _find(rep_idx)
+        grouped_sims[root].append(sim)
+        grouped_exact[root] += exact_w
+        grouped_nodes[root].update(members)
+        total_pairs += pair_w
+        total_exact_pairs += exact_w
 
     clusters: list[DuplicateCluster] = []
     for root, nodes in grouped_nodes.items():
         sorted_nodes = sorted(nodes)
-        c_edges = grouped_edges[root]
-        sims = [sim for _, _, sim, _ in c_edges]
-        exact_cnt = sum(1 for _, _, _, exact in c_edges if exact)
+        sims = grouped_sims[root]
         preview = _scrub_preview_pii(by_idx[sorted_nodes[0]].raw_text)[:_MAX_PREVIEW_CHARS]
         clusters.append(
             DuplicateCluster(
@@ -646,20 +698,19 @@ def _analyze_duplicates(
                 size=len(sorted_nodes),
                 min_similarity=round(min(sims), 4),
                 max_similarity=round(max(sims), 4),
-                exact_match_pairs=exact_cnt,
+                exact_match_pairs=grouped_exact[root],
                 sample_preview=preview,
             )
         )
     clusters.sort(key=lambda c: (-c.size, c.review_indices[0]))
 
     clustered_reviews = sum(c.size for c in clusters)
-    exact_pairs = sum(1 for _, _, _, exact in edges if exact)
     return DuplicateSignals(
         compared_reviews=len(compared),
         min_text_chars=min_text_chars,
         threshold=threshold,
-        pair_count=len(edges),
-        exact_duplicate_pair_count=exact_pairs,
+        pair_count=total_pairs,
+        exact_duplicate_pair_count=total_exact_pairs,
         reviews_in_clusters=clustered_reviews,
         duplicate_review_share=round(clustered_reviews / len(compared), 4),
         truncated=truncated,
@@ -758,13 +809,16 @@ def _analyze_defect_topics(
 ) -> tuple[list[DefectTopicCount], dict[str, int]]:
     counts: dict[str, int] = dict.fromkeys(DEFECT_TOPICS, 0)
     topics: list[DefectTopicCount] = []
-    for topic_id, label_ru, pos_re, neg_phrase_re in _DEFECT_SPECS:
+    for topic_id, label_ru, stems, pos_re, neg_phrase_re in _DEFECT_SPECS:
         matched_indices: list[int] = []
         low_rating_cnt = 0
         for item in items:
             if not item.norm_text:
                 continue
-            if _matches_defect_positively(item.norm_text, pos_re, neg_phrase_re):
+            snippet = item.norm_text[:4000]
+            if not any(stem in snippet for stem in stems):
+                continue
+            if _matches_defect_positively(snippet, pos_re, neg_phrase_re):
                 matched_indices.append(item.index)
                 if item.star is not None and item.star <= 3:
                     low_rating_cnt += 1

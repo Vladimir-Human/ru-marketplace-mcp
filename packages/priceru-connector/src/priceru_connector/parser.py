@@ -491,7 +491,9 @@ def _pick_cheapest_concrete_offer(offers: list[PriceRuOfferOut]) -> PriceRuOffer
     if not priced:
         return None
     in_stock = [o for o in priced if o.in_stock is True]
-    pool = in_stock or [o for o in priced if o.in_stock is not False] or priced
+    pool = in_stock or [o for o in priced if o.in_stock is not False]
+    if not pool:
+        return None
     return min(pool, key=lambda o: o.price_rub if o.price_rub is not None else float("inf"))
 
 

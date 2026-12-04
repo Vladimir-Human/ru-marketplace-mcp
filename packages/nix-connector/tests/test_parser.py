@@ -265,3 +265,27 @@ def test_parse_search_pagination_past_end_returns_empty_not_drift() -> None:
     # Page 1 with total=35 and 0 rows IS real markup drift, not empty.
     drift = parser.parse_search_payload(payload, page=1)
     assert drift["status"] == parser.ParseStatus.NO_PRODUCTS_FOUND
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_parse_card_refused_visible_price_never_resurrects_meta_and_oos_clears_prices() -> None:
+    html = load_text("card_i5_14600k.html")
+    # Mutate visible price div to an installment decoy while leaving <meta itemprop="price"> intact.
+    decoy_html = re.sub(
+        r'(<div\b[^>]*class=["\']price pc-component-non-used[^"\']*["\'][^>]*>).*?(</div>)',
+        r"\1ЦЕНА 1 031 руб/мес\2",
+        html,
+        count=1,
+        flags=re.S,
+    )
+    decoy_parsed = parser.parse_card(decoy_html, good_id="756942")
+    assert decoy_parsed["price_rub"] is None
+    assert "1 031" in decoy_parsed["price_text"]
+
+    # OutOfStock must clear all active price fields to None.
+    oos_html = html.replace("InStock", "OutOfStock")
+    oos_parsed = parser.parse_card(oos_html, good_id="756942")
+    assert oos_parsed["in_stock"] is False
+    assert oos_parsed["price_rub"] is None
+    assert oos_parsed["superprice_rub"] is None
+    assert oos_parsed["corporate_price_rub"] is None

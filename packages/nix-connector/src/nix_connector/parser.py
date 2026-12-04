@@ -520,7 +520,7 @@ def parse_card(html: str, *, good_id: str = "", url: str = "") -> dict[str, Any]
     meta_price = _meta_content(prices_block or html, "itemprop", "price")
     price_raw = _strip_price_prefix(_clean_text(cart_price_m.group(1)), ("ЦЕНА",)) if cart_price_m else meta_price
     price_rub = R.coerce_price(price_raw) if price_raw else None
-    if price_rub is None and meta_price:
+    if not cart_price_m and price_rub is None and meta_price:
         price_rub = R.coerce_price(meta_price)
     price_refused = price_raw if (price_raw and price_rub is None) else ""
 
@@ -560,6 +560,11 @@ def parse_card(html: str, *, good_id: str = "", url: str = "") -> dict[str, Any]
         in_stock = True
     else:
         in_stock = None
+
+    if in_stock is False:
+        price_rub = None
+        superprice_rub = None
+        corporate_price_rub = None
 
     canon_m = re.search(r'<link\b[^>]*\brel=["\']canonical["\'][^>]*\bhref=["\']([^"\']+)["\']', html, re.IGNORECASE)
     url_m = re.search(

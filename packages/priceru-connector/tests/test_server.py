@@ -545,3 +545,17 @@ async def test_selfcheck_gates_search_drift_warnings(monkeypatch: pytest.MonkeyP
     res = await server.priceru_selfcheck()
     assert res.status == "drift_detected"
     assert res.checks["search"].state == "drift"
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_model_card_never_picks_unavailable_offer_as_cheapest_price() -> None:
+    model = copy.deepcopy(_load("model_card_live.json"))
+    offers = copy.deepcopy(_load("model_offers_live.json"))
+    for entry in offers.get("list") or []:
+        if isinstance(entry, dict):
+            entry["availability"] = "нет в наличии"
+            entry["in_stock"] = False
+    card, _warnings = server.parser.parse_model_card(model, offers)
+    assert card.in_stock is False
+    assert card.price_rub is None
+    assert card.min_price_shop is None

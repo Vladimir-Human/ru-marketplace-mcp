@@ -459,7 +459,7 @@ _RUNS = re.compile(rf"[a-z]+|{_DECIMAL_RUN}|[0-9]+")
 _ALIASES = (
     (re.compile(rf"(?<![{_WORD_EDGE}])(?:playstation|ps)[\s-]?5(?![{_WORD_EDGE}])"), "ps5"),
     (re.compile(rf"(?<=[0-9a-z])\+(?![{_WORD_EDGE}])"), " plus"),
-    (re.compile(rf"(?<!\d)(\d++)(?=(?:шт|л|мл|кг|г|м|см|мм)(?![{_WORD_EDGE}]))"), r"\1 "),
+    (re.compile(rf"(?<!\d)(\d++)(?=(?:шт|л|мл|кг|г|мг|mg|мкг|mcg|ме|iu|м|см|мм)(?![{_WORD_EDGE}]))"), r"\1 "),
     (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*+ti[\s-]*+super(?![{_WORD_EDGE}])"), r"\1tisuper"),
     (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]*+x[\s-]*+3d(?![{_WORD_EDGE}])"), r"\1x3d"),
     (re.compile(rf"(?<!\d[.,])(\d{{3,5}})[\s-]++(xtx|xt|kf|ks|gt|gre|ti|super|[kfg])(?![{_WORD_EDGE}])"), r"\1\2"),
@@ -556,7 +556,9 @@ def _token_pattern(token: str) -> re.Pattern[str]:
     decimal_tail = r"(?!\.\d)" if ("." in token or "," in token) else ""
     runs = [re.sub(r"[.,]", "[.,]", run) for run in _RUNS.findall(token)]
     return re.compile(
-        rf"(?<![{_WORD_EDGE}]){decimal_lead}" + r"[\s-]?".join(runs) + rf"(?![{_WORD_EDGE}]){decimal_tail}"
+        rf"(?<![{_WORD_EDGE}]){decimal_lead}"
+        + r"(?:\s{0,2}-\s{0,2}|\s?)".join(runs)
+        + rf"(?![{_WORD_EDGE}]){decimal_tail}"
     )
 
 

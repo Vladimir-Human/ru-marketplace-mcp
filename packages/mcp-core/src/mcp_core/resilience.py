@@ -424,6 +424,12 @@ def _parse_money_token(tok: str) -> float | None:
     separators ('3 983.999') or leaving a short non-final group is ambiguous —
     a second number glued on — and returns None instead of concatenating digits.
     """
+    # Sub-unit decimal prices (e.g. '0.004', '0,0053' for per-unit currency lots):
+    # parse directly as < 1.0 before thousands-grouping so '0.004' never becomes 4.0.
+    sub_m = re.fullmatch(r"0[.,](\d{1,6})", tok.strip())
+    if sub_m:
+        sub_val = int(sub_m.group(1)) / (10 ** len(sub_m.group(1)))
+        return sub_val if sub_val > 0.0 else None
     # Decimal tail: a comma or dot followed by exactly 1-2 digits at the END.
     m = re.search(r"[.,](\d{1,2})$", tok)
     frac = 0.0
@@ -437,7 +443,7 @@ def _parse_money_token(tok: str) -> float | None:
     if len(groups) == 1:
         if not re.fullmatch(r"\d+", groups[0]):
             return None
-    elif not re.fullmatch(r"\d{1,3}", groups[0]) or not all(re.fullmatch(r"\d{3}", g) for g in groups[1:]):
+    elif not re.fullmatch(r"[1-9]\d{0,2}", groups[0]) or not all(re.fullmatch(r"\d{3}", g) for g in groups[1:]):
         return None  # a short non-final group is another number, not a separator
     whole = _bounded_int(re.sub(r"[^\d]", "", tok))
     if whole is None:

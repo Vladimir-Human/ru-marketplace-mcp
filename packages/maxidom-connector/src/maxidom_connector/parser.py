@@ -47,7 +47,10 @@ _PRODUCT_PATH_RE = re.compile(r"^/catalog/[a-z0-9][a-z0-9_-]{1,180}/([1-9]\d{5,1
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
 _PRODUCT_COUNT_RE = re.compile(r"var\s+productCount\s*=\s*['\"](\d+)['\"]")
-_PRICE_NUM_UNIT_RE = re.compile(r"([\d \u00a0\u2009\u202f]+(?:[.,]\d{1,2})?)\s*₽\s*/\s*([^\s<]+)", re.IGNORECASE)
+_PRICE_NUM_UNIT_RE = re.compile(
+    r"(\d{1,9}(?:[ \u00a0\u2009\u202f]\d{1,3}){0,4}(?:[.,]\d{1,2})?)\s*₽\s*/\s*([^\s<]+)",
+    re.IGNORECASE,
+)
 _UNIT_SLASH_RE = re.compile(r"₽\s*/\s*([^\s<]+)", re.IGNORECASE)
 _TG_CONFIG_RE = re.compile(r"var\s+tgConfig\s*=\s*(\{[^\n;]{10,4000}\})\s*;")
 _VUE_BRAND_FIELD_RE = re.compile(r"'brand'\s*:\s*'([^']*)'")

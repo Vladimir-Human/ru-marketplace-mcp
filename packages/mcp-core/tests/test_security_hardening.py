@@ -375,3 +375,19 @@ async def test_chrome_cdp_create_target_omits_background_on_windows_and_headless
 
     create_calls = [params for method, params in sent_raw if method == "Target.createTarget"]
     assert create_calls == [expected]
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_coerce_price_handles_sub_unit_decimals_without_inflating() -> None:
+    from mcp_core import resilience as R
+
+    assert R.coerce_price("0.001 ₽") == pytest.approx(0.001)
+    assert R.coerce_price("0.004 ₽") == pytest.approx(0.004)
+    assert R.coerce_price("0,004 ₽") == pytest.approx(0.004)
+    assert R.coerce_price("0.0053 ₽") == pytest.approx(0.0053)
+    assert R.coerce_price("0,000001 ₽") == pytest.approx(0.000001)
+    assert R.coerce_price("0 004 ₽") is None
+    assert R.coerce_price("0.000 ₽") is None
+    assert R.coerce_price("0.00 ₽") is None
+    assert R.coerce_price("1.234 ₽") == 1234.0
+    assert R.coerce_price("1 234.50 ₽") == 1234.5

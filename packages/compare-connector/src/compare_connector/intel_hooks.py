@@ -36,7 +36,7 @@ from pydantic import BaseModel, Field
 
 from compare_connector.code_lookup import DetectedCode, classify_code_matches
 from compare_connector.conditional_summary import summarize_conditional_savings
-from compare_connector.decide import ANSWER_CHAR_LIMIT
+from compare_connector.decide import ANSWER_CHAR_LIMIT, _select_comparable
 from compare_connector.models_output import CompareResponse
 from compare_connector.query_norm import QueryAnalysis
 
@@ -147,8 +147,13 @@ def enrich_compare_response(
 ) -> CompareResponse:
     """Append non-ranking code/query/conditional diagnostics without altering everyday ranking."""
     code_report = classify_code_matches(detected_code, response.offers)
+    cond_offers = (
+        _select_comparable(response.query, list(response.offers))[0]
+        if response.cheapest_comparable is not None and response.query
+        else response.offers
+    )
     cond_summary = summarize_conditional_savings(
-        response.offers,
+        cond_offers,
         everyday_cheapest=response.cheapest_comparable or response.cheapest,
         in_stock_only=in_stock_only,
     )

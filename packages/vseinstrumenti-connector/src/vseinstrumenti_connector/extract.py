@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import re
 import urllib.parse
+from collections.abc import Mapping
 from typing import Any
 
 from mcp_core import resilience as R
@@ -694,26 +695,29 @@ def _normalize_specs(raw_specs: Any) -> list[VseinstrumentiSpecOut]:
 # SIDE_EFFECTS: None.
 # END_CONTRACT: card_from_payload
 def card_from_payload(
-    payload: dict[str, Any],
+    payload: Mapping[str, Any],
     *,
     requested_id: str,
     fallback_url: str,
     tier: str,
 ) -> tuple[VseinstrumentiCardResponse, list[str]]:
     """Map one extracted card payload onto ``VseinstrumentiCardResponse`` plus warnings."""
-    canonical = page_link(payload.get("canonical_url"), SITE_BASE, ALLOWED_HOSTS)
+    if not isinstance(payload, Mapping):
+        raise ValueError("VseInstrumenti card payload must be a JSON object")
+    data: dict[str, Any] = payload if isinstance(payload, dict) else dict(payload)
+    canonical = page_link(data.get("canonical_url"), SITE_BASE, ALLOWED_HOSTS)
     if not canonical:
-        canonical = page_link(payload.get("page_url"), SITE_BASE, ALLOWED_HOSTS) or fallback_url
+        canonical = page_link(data.get("page_url"), SITE_BASE, ALLOWED_HOSTS) or fallback_url
 
-    cand = _safe_id_str(payload.get("product_id"))
+    cand = _safe_id_str(data.get("product_id"))
     extracted_pid: str | None = cand if (cand and _BARE_ID_RE.fullmatch(cand)) else None
     if extracted_pid is None:
         extracted_pid = extract_product_id(canonical)
     if extracted_pid is None or extracted_pid != requested_id:
         raise ValueError(f"card product_id mismatch: requested {requested_id!r}, got {extracted_pid!r}")
 
-    title = title_from_tile(payload)
-    price, old_price, discount = tile_prices(payload)
+    title = title_from_tile(data)
+    price, old_price, discount = tile_prices(data)
     avail = payload.get("is_available")
     is_available = avail if isinstance(avail, bool) else None
 

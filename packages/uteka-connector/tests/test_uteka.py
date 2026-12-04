@@ -418,3 +418,24 @@ async def test_card_rejects_mismatched_product_id_and_all_oos_search_is_healthy(
     assert res.items[0].min_price_rub is None
     assert res.meta.healthy is True
     assert any(w.startswith("info:all_out_of_stock") for w in res.meta.warnings)
+
+
+@pytest.mark.req("R-UTEKA-CONNECTOR.prices")
+def test_decode_nuxt_devalue_handles_negative_sentinels() -> None:
+    decoded = parser.decode_nuxt_devalue(
+        [
+            {"undef": -1, "hole": -2, "nan": -3, "pinf": -4, "ninf": -5, "nzero": -6, "ok": 1},
+            "value",
+        ]
+    )
+    assert decoded == {
+        "undef": None,
+        "hole": None,
+        "nan": None,
+        "pinf": None,
+        "ninf": None,
+        "nzero": 0.0,
+        "ok": "value",
+    }
+    with pytest.raises(ValueError, match="index out of range"):
+        parser.decode_nuxt_devalue([{"bad": -7}])

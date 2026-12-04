@@ -241,7 +241,7 @@ def _extract_personal_price(scoped: str) -> float | None:
         if parsed is not None:
             return parsed
     pers_text = _clean_text(pers_block) or ""
-    cur_m = re.search(r"(\d[\d\s\xa0]*(?:[.,]\d+)?)\s*(?:₽|руб\.?)", pers_text, re.I)
+    cur_m = re.search(r"(\d{1,9}(?:[\s\xa0]\d{1,3}){0,4}(?:[.,]\d{1,4})?)\s*(?:₽|руб\.?)", pers_text, re.I)
     return R.coerce_price(cur_m.group(1)) if cur_m else None
 
 
