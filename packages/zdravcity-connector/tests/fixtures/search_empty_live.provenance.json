@@ -1,0 +1,10 @@
+{
+  "url": "https://zdravcity.ru/search/?what=zzzznonexistent987654xyz",
+  "captured_at": "2026-12-04",
+  "sha256": "6cc32ddf072c90a32a0bd88a863d1c84e98d672fa1cb7ab2aae96595b21e96b1",
+  "method": "real anonymous HTTP GET captured live 2026-12-04 for nonsense query returning 0 results",
+  "ground_truth": {
+    "note": "total=0, products=[], honest empty search."
+  },
+  "redaction_note": "2026-12-04: removed categories navigation, traceId, and Sentry metadata"
+}

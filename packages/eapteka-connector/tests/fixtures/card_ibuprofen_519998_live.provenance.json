@@ -1,0 +1,10 @@
+{
+  "url": "https://www.eapteka.ru/goods/id519998/",
+  "captured_at": "2026-12-04",
+  "sha256": "fe2184d93e89d648c12650fef7bd6011d43889c2ee9b3d13996459fe5fecca39",
+  "method": "real anonymous HTTP GET captured live 2026-12-04, trimmed to main sec-item-alt card header, info fields, offer-tools buy block, dispensing rule, and reviews header",
+  "ground_truth": {
+    "note": "id=519998, 'Ибупрофен таблетки покрыт.плен.об. 400 мг 20 шт', price_rub=114.0, old_price_rub=136.0, in_stock=True, manufacturer='Шрея Лайф Саенсиз Пвт.Лтд, Индия', active_substance='Ибупрофен', prescription_required=False, rating=5.0, review_count=2."
+  },
+  "redaction_note": "2026-12-04: stripped clinical instruction sections, analog carousels, inline SVGs, scripts, and store telephone numbers"
+}

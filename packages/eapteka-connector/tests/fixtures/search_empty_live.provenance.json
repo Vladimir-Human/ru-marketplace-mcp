@@ -1,0 +1,10 @@
+{
+  "url": "https://www.eapteka.ru/search/?q=zzzznonexistent987654xyz",
+  "captured_at": "2026-12-04",
+  "sha256": "8420d52cd6502118f4fc01d469cb887b3d9fbde329648a552166f275f0fec6c4",
+  "method": "real anonymous HTTP GET captured live 2026-12-04 for nonsense query returning 0 items, trimmed to nav decoy + empty listing container",
+  "ground_truth": {
+    "note": "data-total=0, items=[], honest empty search without leaking nav bestsellers."
+  },
+  "redaction_note": "2026-12-04: stripped page chrome/scripts"
+}

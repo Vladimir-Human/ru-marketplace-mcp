@@ -1,0 +1,10 @@
+{
+  "url": "https://uteka.ru/search/?query=zzzznonexistent987654xyz",
+  "captured_at": "2026-12-04",
+  "sha256": "d8dd80b85824f1006ea7f05a6681d5dbe7b7761b96c642ab124de7c9d718e62b",
+  "method": "real anonymous HTTP GET captured live 2026-12-04 for nonsense query returning 0 results",
+  "ground_truth": {
+    "note": "totalCount=0, products=[], honest empty search."
+  },
+  "redaction_note": "2026-12-04: removed pinia.location (userIp) and page chrome"
+}
