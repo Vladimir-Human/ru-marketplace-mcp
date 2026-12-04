@@ -231,15 +231,22 @@ async def _fetch_html(url: str, label: str, ctx: Context | None) -> str:
 def _cacheable_html(html: str, url: str, label: str) -> bool:
     """Run the tool's parser and guards before an HTML cache write (R-CACHE-VALIDATED).
 
-    A card page must also carry a title: yandex_card rejects an ``ok`` card
-    without one, so caching it would replay that failure for the whole TTL.
+    A card page must also carry a title and a search page must not be degraded
+    or missing all prices/titles (R-CACHE-AND-FAULT-ISOLATION.cache).
     """
     try:
         is_card = urllib.parse.urlsplit(url).path.startswith(("/card/", "/product/", "/product--"))
         parsed = ssr.parse_card(html) if is_card else ssr.parse_search(html)
         _guard_values_drift(parsed, label)
         _guard_parse_status(parsed["status"], label)
-        return _is_usable_page(parsed["status"]) and (not is_card or bool(parsed.get("title")))
+        if not _is_usable_page(parsed["status"]):
+            return False
+        if is_card:
+            return bool(parsed.get("title"))
+        if parsed["status"] == ssr.ParseStatus.OK_LDJSON_ONLY:
+            return False
+        items = [_to_product(raw) for raw in parsed.get("items") or []]
+        return not (items and (all(p.price_rub is None for p in items) or all(not p.title for p in items)))
     except Exception:
         # The public tool parses the uncached body and reports its original error.
         return False

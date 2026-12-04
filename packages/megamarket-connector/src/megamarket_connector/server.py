@@ -76,7 +76,7 @@ from mcp_core.http import parse_retry_after
 from mcp_core.kit import blocked_error, bounded_attempt, host_checked_id, on_bot_check_page, page_link, polite_wait
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
-from mcp_core.pacing import Pacer
+from mcp_core.pacing import Pacer, host_cooldowns
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.sources import BY_NAME
@@ -235,6 +235,9 @@ def _check_browser_response(status: int | None, url: str = "", retry_after: str 
     if status in (401, 403, 429):
         _pacer.record_refusal()
         delay = parse_retry_after(retry_after)
+        cooldown_s = 1200.0 if delay is None else delay
+        if status == 429 and cooldown_s > 0:
+            host_cooldowns().record("megamarket.ru", cooldown_s, reason="rate_limited", status_code=429)
         raise_tool_error(
             ConnectorError(
                 ErrorCode.RATE_LIMITED,
@@ -419,33 +422,35 @@ async def _post(api_path: str, body: dict[str, Any], ctx: Context | None, what: 
     cached = _cache.get(cache_key)
     if cached is not None:
         return cached
-    try:
-        status, text = await _cdp_post_json(api_path, body, ctx)
-    except NavBlocked as exc:
-        _check_browser_response(exc.status, exc.final_url)
-        raise_tool_error(TransportDownError(f"Megamarket navigation blocked (HTTP {exc.status})."))
-    if status != 200:
-        if _is_code7_text(text):
+    async with _cache.single_flight(cache_key):
+        cached = _cache.get(cache_key)
+        if cached is not None:
+            return cached
+        try:
+            status, text = await _cdp_post_json(api_path, body, ctx)
+        except NavBlocked as exc:
+            _check_browser_response(exc.status, exc.final_url)
+            raise_tool_error(TransportDownError(f"Megamarket navigation blocked (HTTP {exc.status})."))
+        if status != 200:
+            if _is_code7_text(text):
+                _pacer.record_refusal()
+                raise_tool_error(_blocked_error(text))
+            _check_browser_response(status)
+            raise_tool_error(TransportDownError(f"Megamarket {what} fetch failed: HTTP {status}. {text[:120]}"))
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError:
+            raise_tool_error(ParserDriftError(f"non-JSON {what} body; preview: {text[:200]}"))
+        if _is_ip_block(payload):
             _pacer.record_refusal()
-            raise_tool_error(_blocked_error(text))
-        _check_browser_response(status)
-        raise_tool_error(TransportDownError(f"Megamarket {what} fetch failed: HTTP {status}. {text[:120]}"))
-    try:
-        payload = json.loads(text)
-    except json.JSONDecodeError:
-        raise_tool_error(ParserDriftError(f"non-JSON {what} body; preview: {text[:200]}"))
-    if _is_ip_block(payload):
-        # A code-7 body arrives with HTTP 200, so the pacer would never hear
-        # about it from the status alone. It is still a refusal.
-        _pacer.record_refusal()
-        raise_tool_error(_blocked_error(str(payload)[:200]))
-    if not isinstance(payload, dict):
-        raise_tool_error(ParserDriftError(f"{what} payload is not a JSON object"))
-    _raise_failed_envelope(payload, what)
-    _pacer.record_success()
-    if api_path not in _TOOL_VALIDATED_PATHS:
-        _cache.set(cache_key, payload)
-    return payload
+            raise_tool_error(_blocked_error(str(payload)[:200]))
+        if not isinstance(payload, dict):
+            raise_tool_error(ParserDriftError(f"{what} payload is not a JSON object"))
+        _raise_failed_envelope(payload, what)
+        _pacer.record_success()
+        if api_path not in _TOOL_VALIDATED_PATHS:
+            _cache.set(cache_key, payload)
+        return payload
 
 
 async def _resolve_address_id(ctx: Context | None) -> str | None:
@@ -958,7 +963,8 @@ async def megamarket_search(
             result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="megamarket_search"
         )
         result.meta = MetaOut(**attached["_meta"])
-        _store_validated("/catalogService/catalog/search", body, payload)
+        if result.meta.healthy:
+            _store_validated("/catalogService/catalog/search", body, payload)
         return result
     except ToolError:
         raise
@@ -1033,7 +1039,8 @@ async def megamarket_card(
         card_warnings.extend(R.validate_offer({**card_fields, "in_stock": card_fields.get("is_available")}))
         attached = R.attach_meta(card_fields, card_warnings, source="megamarket_card")
         result.meta = MetaOut(**attached["_meta"])
-        _store_validated("/catalogService/productCardMainInfo/get", card_body, payload)
+        if result.meta.healthy:
+            _store_validated("/catalogService/productCardMainInfo/get", card_body, payload)
         return result
     except ToolError:
         raise

@@ -29,18 +29,20 @@ with the real monotonic clock, because it is wall time an attempt spent waiting
 for a permit. The injectable clock drives the breaker cooldowns, not the queue.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Bound concurrent CDP navigation and cool down repeatedly refusing hosts.
+# PURPOSE: Bound concurrent CDP navigation, cool down repeatedly refusing hosts, and propagate shared cross-tier host cooldowns.
 # SCOPE: Process-wide permits and host state; page lifetime does not hold permits.
-# DEPENDS: stdlib asyncio,os,time,contextlib,dataclasses; M-ATTEMPT-DEADLINE; injectable clock/sleep.
-# LINKS: M-CDP-BUDGET; M-ATTEMPT-DEADLINE; M-CHROME-CDP; M-TRANSPORT; R-CDP-QUEUE-CREDIT.
+# DEPENDS: stdlib asyncio,os,time,contextlib,dataclasses,collections.abc; M-ATTEMPT-DEADLINE; M-PACING; injectable clock/sleep.
+# LINKS: M-CDP-BUDGET; M-ATTEMPT-DEADLINE; M-CHROME-CDP; M-TRANSPORT; M-PACING; R-CDP-QUEUE-CREDIT; R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _env_int: Select valid integer configuration or a default.
 # _env_float: Select nonnegative cooldown configuration or a default.
 # HostRefusingError: Report an open host breaker and remaining cooldown.
 # Slot: Settle one outcome and release its permit idempotently.
-# NavigationBudget: Manage global/per-host semaphores and refusal history.
-# NavigationBudget.acquire: Fast-fail an open breaker, take the host slot, then global, then re-check; lend a queued attempt the seconds it waited.
+# NavigationBudget: Manage global/per-host semaphores, refusal history, and shared host cooldowns.
+# NavigationBudget.acquire: Fast-fail an open breaker or cooldown, take the host slot, then global, then re-check; lend queued seconds.
+# NavigationBudget.record_cooldown: Record an explicit host cooldown into the shared cooldown registry.
+# NavigationBudget.active_pause_for_hosts: Check whether any host pattern or source currently has an open breaker or active cooldown.
 # NavigationBudget.slot: Release a permit when its context exits.
 # NavigationBudget.snapshot: Report capacity and host breaker diagnostics.
 # navigation_budget: Lazily construct the shared budget from environment knobs.
@@ -52,10 +54,11 @@ from __future__ import annotations
 import asyncio
 import os
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
+from mcp_core.pacing import HostCooldowns, host_cooldowns, normalize_host
 from mcp_core.transport.attempt_deadline import current_attempt_credit
 
 __all__ = [
@@ -180,6 +183,7 @@ class NavigationBudget:
         breaker_cooldown_s: float = 60.0,
         clock: Callable[[], float] | None = None,
         sleep: Callable[[float], Awaitable[None]] | None = None,
+        cooldowns: HostCooldowns | None = None,
     ) -> None:
         self.max_concurrent = max(1, int(max_concurrent))
         self.per_host = max(1, int(per_host))
@@ -187,6 +191,7 @@ class NavigationBudget:
         self.breaker_cooldown_s = max(0.0, float(breaker_cooldown_s))
         self._clock = clock or time.monotonic
         self._sleep = sleep or asyncio.sleep
+        self._cooldowns = cooldowns if cooldowns is not None else HostCooldowns(clock=self._clock)
         self._global = asyncio.Semaphore(self.max_concurrent)
         self._hosts: dict[str, _HostState] = {}
         self._host_locks: dict[str, asyncio.Semaphore] = {}
@@ -211,17 +216,59 @@ class NavigationBudget:
         return state
 
     def check(self, host: str) -> None:
-        """Raise when this host's breaker is open and still cooling down."""
-        state = self._hosts.get(host)
-        if state is None or state.open_until <= 0.0:
-            return
+        """Raise when this host's breaker or shared cooldown is open and still cooling down."""
+        key = normalize_host(host)
+        state = self._hosts.get(key)
+        if state is not None and state.open_until > 0.0:
+            now = self._clock()
+            if now < state.open_until:
+                # min(): float subtraction can exceed the cooldown by one ulp (60.00000000000006 on CI).
+                raise HostRefusingError(key, min(self.breaker_cooldown_s, state.open_until - now), state.refusals)
+            # Cooldown elapsed: give the host a fresh chance, keep the open count.
+            state.open_until = 0.0
+            state.refusals = 0
+        cd = self._cooldowns.active(key)
+        if cd is not None:
+            refusals = state.refusals if (state is not None and state.refusals > 0) else max(1, cd.opens)
+            raise HostRefusingError(key, cd.remaining_s, refusals)
+
+    def record_cooldown(
+        self,
+        host: str,
+        retry_after_s: float,
+        *,
+        status_code: int | None = 429,
+        reason: str = "rate_limited",
+    ) -> float:
+        """Record an explicit host cooldown shared across CDP and HTTP tiers."""
+        return self._cooldowns.record(host, retry_after_s, reason=reason, status_code=status_code)
+
+    def active_pause_for_hosts(
+        self,
+        host_patterns: Collection[str],
+        *,
+        source: str | None = None,
+    ) -> tuple[str, float, int] | None:
+        """Return ``(host, remaining_s, refusals)`` if any matching host is paused."""
         now = self._clock()
-        if now < state.open_until:
-            # min(): float subtraction can exceed the cooldown by one ulp (60.00000000000006 on CI).
-            raise HostRefusingError(host, min(self.breaker_cooldown_s, state.open_until - now), state.refusals)
-        # Cooldown elapsed: give the host a fresh chance, keep the open count.
-        state.open_until = 0.0
-        state.refusals = 0
+        best: tuple[str, float, int] | None = None
+        normalized_patterns = tuple(normalize_host(p) for p in host_patterns if normalize_host(p))
+        for host, state in self._hosts.items():
+            if state.open_until <= now:
+                continue
+            matched = any(
+                (host == pat[1:] or host.endswith(pat)) if pat.startswith(".") else host == pat
+                for pat in normalized_patterns
+            )
+            if not matched:
+                continue
+            remaining = min(self.breaker_cooldown_s, max(0.0, state.open_until - now))
+            if best is None or remaining > best[1]:
+                best = (host, remaining, state.refusals)
+        cd = self._cooldowns.active_for_hosts(host_patterns, source=source)
+        if cd is not None and (best is None or cd.remaining_s > best[1]):
+            best = (cd.host, cd.remaining_s, max(1, cd.opens))
+        return best
 
     async def acquire(self, host: str) -> Slot:
         """Take one navigation permit for ``host``.
@@ -311,6 +358,7 @@ class NavigationBudget:
         state = self._state(host)
         state.refusals = 0
         state.open_until = 0.0
+        self._cooldowns.clear(host)
 
     def _note_refusal(self, host: str, status: int | None = None) -> None:
         state = self._state(host)
@@ -318,12 +366,38 @@ class NavigationBudget:
         if state.refusals >= self.breaker_threshold:
             state.open_until = self._clock() + self.breaker_cooldown_s
             state.opens += 1
+            if self.breaker_cooldown_s > 0.0:
+                self._cooldowns.record(host, self.breaker_cooldown_s, reason="cdp_breaker", status_code=status)
 
     # ------------------------------------------------------------ diagnostics
 
     def snapshot(self) -> dict[str, object]:
         """Read-only view of the budget — no tab is opened to answer this."""
         now = self._clock()
+        hosts: dict[str, dict[str, object]] = {
+            host: {
+                "refusals": state.refusals,
+                "open": state.open_until > now,
+                "retry_after_s": round(max(0.0, state.open_until - now), 3),
+                "opens": state.opens,
+            }
+            for host, state in sorted(self._hosts.items())
+        }
+        for host, cd in self._cooldowns.snapshot().items():
+            if host.startswith("source:"):
+                continue
+            rem = float(cd["remaining_s"])
+            existing = hosts.get(host)
+            if existing is None:
+                hosts[host] = {
+                    "refusals": int(cd["opens"]),
+                    "open": True,
+                    "retry_after_s": round(rem, 3),
+                    "opens": int(cd["opens"]),
+                }
+            elif not existing["open"] or rem > float(existing["retry_after_s"]):  # type: ignore[arg-type]
+                existing["open"] = True
+                existing["retry_after_s"] = round(rem, 3)
         return {
             "max_concurrent": self.max_concurrent,
             "per_host": self.per_host,
@@ -332,21 +406,14 @@ class NavigationBudget:
             "queued_waits": self._waited,
             "breaker_threshold": self.breaker_threshold,
             "breaker_cooldown_s": self.breaker_cooldown_s,
-            "hosts": {
-                host: {
-                    "refusals": state.refusals,
-                    "open": state.open_until > now,
-                    "retry_after_s": round(max(0.0, state.open_until - now), 3),
-                    "opens": state.opens,
-                }
-                for host, state in sorted(self._hosts.items())
-            },
+            "hosts": dict(sorted(hosts.items())),
         }
 
     def reset(self) -> None:
         """Forget every host's history. For tests and a deliberate session change."""
         self._hosts.clear()
         self._host_locks.clear()
+        self._cooldowns.reset()
         self._peak_in_flight = 0
         self._waited = 0
 
@@ -363,6 +430,7 @@ def navigation_budget() -> NavigationBudget:
             per_host=_env_int("CHROME_CDP_PER_HOST_NAVIGATIONS", 1),
             breaker_threshold=_env_int("CHROME_CDP_BREAKER_4XX", 10),
             breaker_cooldown_s=_env_float("CHROME_CDP_BREAKER_COOLDOWN_S", 60.0),
+            cooldowns=host_cooldowns(),
         )
     return _BUILT
 

@@ -544,9 +544,9 @@ async def _fresh_get_text(client: httpx.AsyncClient, url: str) -> tuple[int, str
 # START_BLOCK_VALIDATED_CACHE
 
 
-def _cache_validated(url: str, text: str | None) -> None:
-    """Store a 200 response its tool has parsed and validated, unless it came from the cache."""
-    if _cache.get(url) is None:
+def _cache_validated(url: str, text: str | None, *, healthy: bool = True) -> None:
+    """Store a healthy 200 response its tool has parsed and validated, unless cached."""
+    if healthy and _cache.get(url) is None:
         _cache.set(url, (200, text, None))
 
 
@@ -554,59 +554,34 @@ def _cache_validated(url: str, text: str | None) -> None:
 
 
 async def _safe_get_text(client: httpx.AsyncClient, url: str) -> tuple[int, str | None, str | None]:
-    """GET with body cap, wall-clock budget, and bounded transient-network retry.
+    """GET with body cap, wall-clock budget, single-flight coalescing, and transient-network retry.
 
-    Thin delegation to ``mcp_core.transport.get_text_budgeted``. That function is
-    WB's own logic promoted into the shared runtime, so behaviour is unchanged:
-    ``(status, text, err)`` with the same ``timeout:`` / ``network:`` /
-    ``http_status:`` classification, retries only on transport faults (never on an
-    HTTP status, so rate-limit handling stays the caller's explicit decision), the
-    whole operation bounded by ``WB_WALL_TIMEOUT``, and the polite gate re-entered
-    before each retry.
-
-    The module-level knobs are read at call time, not captured at import, because
-    tests patch them per scenario.
-
-    **Nothing is stored here** (R-CACHE-VALIDATED): a 200 with a body can still be
-    a payload the tool rejects, so each tool stores its response with
-    ``_cache_validated`` only after parsing and output validation, and this
-    function answers from what was stored. A failure is never stored either:
-    caching a transient ConnectTimeout would keep failing the tool for the whole
-    TTL window even though the very next attempt would have succeeded.
+    Delegates to ``get_text_budgeted`` (never retries HTTP statuses); stores nothing here
+    (tools call ``_cache_validated`` after parsing/validation). A 429 from impersonated
+    transport is returned immediately without falling back to a second HTTP request.
     """
     cached = _cache.get(url)
     if cached is not None:
         return cached
+    async with _cache.single_flight(url):
+        cached = _cache.get(url)
+        if cached is not None:
+            return cached
+        if _needs_impersonation(url):
+            result = await _impersonated_get_text(url)
+            if not _is_usable(result) and result[0] != 429:
+                fallback = await _budgeted_get_text(client, url)
+                if _is_usable(fallback) or result[0] == 0:
+                    result = fallback
+        else:
+            result = await _budgeted_get_text(client, url)
 
-    if _needs_impersonation(url):
-        # Preferring impersonation must not mean depending on it. Measured on
-        # 2026-09-21 from a second address: search.wb.ru v9 answered the default
-        # client with 130 KB while the impersonated path timed out at 15 s, and
-        # card.wb.ru refused both transports with the same wall. The split is not
-        # a property of the host; it moves with the address and the hour. So the
-        # gated hosts try impersonation first and fall back once, through the same
-        # polite gate and wall-clock budget as any other read.
-        result = await _impersonated_get_text(url)
-        if not _is_usable(result):
-            fallback = await _budgeted_get_text(client, url)
-            # Prefer the fallback when it worked, or when the impersonated attempt
-            # produced no status at all: a 403 wall tells the reader more than a
-            # bare timeout does.
-            if _is_usable(fallback) or result[0] == 0:
-                result = fallback
-    else:
-        result = await _budgeted_get_text(client, url)
-
-    status, text, err = result
-    if err is None and status == 200 and text is not None and not _is_edge_wall(text):
-        _pacer.record_success()
-    elif err is None and (status in _REFUSAL_STATUSES or _is_edge_wall(text)):
-        # Hand the refusal to the pacer so its longer post-refusal gap and its
-        # rotation hint can fire for this source. Read through the live module
-        # attribute, like every other pacer seam here. A wall served with HTTP 200
-        # counts: it is a refusal that arrived wearing a success status code.
-        _pacer.record_refusal()
-    return result
+        status, text, err = result
+        if err is None and status == 200 and text is not None and not _is_edge_wall(text):
+            _pacer.record_success()
+        elif err is None and (status in _REFUSAL_STATUSES or _is_edge_wall(text)):
+            _pacer.record_refusal()
+        return result
 
 
 async def _polite_wait() -> None:
@@ -892,7 +867,7 @@ async def wb_card(
             items=[WbCardItem(**d) for d in item_dicts],
             meta=MetaOut(source="wb_card", healthy=not R.health_warnings(warnings), warnings=warnings),
         )
-        _cache_validated(url, text)
+        _cache_validated(url, text, healthy=result.meta.healthy)
         return result
     except ToolError:
         raise
@@ -995,7 +970,7 @@ async def wb_root_info(
             host_used=host,
             meta=MetaOut(source="wb_root_info", healthy=True, warnings=[]),
         )
-        _cache_validated(url, text)
+        _cache_validated(url, text, healthy=result.meta.healthy)
         return result
     except ToolError:
         raise
@@ -1158,7 +1133,7 @@ async def wb_reviews(
                 host_used=host,
                 meta=MetaOut(source="wb_reviews", healthy=not R.health_warnings(warnings), warnings=warnings),
             )
-            _cache_validated(url, text)
+            _cache_validated(url, text, healthy=result.meta.healthy)
             return result
 
         message = (
@@ -1367,7 +1342,7 @@ async def wb_questions(
             meta=MetaOut(source="wb_questions", healthy=not R.health_warnings(warnings), warnings=warnings),
         )
         for cache_url, cache_text in pending_cache:
-            _cache_validated(cache_url, cache_text)
+            _cache_validated(cache_url, cache_text, healthy=result.meta.healthy)
         return result
     except ToolError:
         raise
@@ -1586,7 +1561,7 @@ async def wb_search(
                     ],
                 )
             empty_result = WbNoResultsResponse(query=query, page=page, total_ids=total_found, meta=empty_meta)
-            if v9_error is None:
+            if v9_error is None and empty_meta is None:
                 _cache_validated(v9_url, text)
             return empty_result
 
@@ -1649,7 +1624,7 @@ async def wb_search(
             items=[WbCardItem(**d) for d in item_dicts],
             meta=MetaOut(source="wb_search", healthy=not R.health_warnings(warnings), warnings=warnings),
         )
-        if v9_error is None:
+        if v9_error is None and result.meta.healthy:
             _cache_validated(v9_url, text)
         return result
     except ToolError:
@@ -1992,7 +1967,9 @@ async def wb_categories(
         host_used=host_used,
         meta=MetaOut(source="wb_categories", healthy=not R.health_warnings(warnings), warnings=warnings),
     )
-    _cache_validated(f"https://{host_used}/vol0/data/main-menu-ru-ru-v3.json", json.dumps(data))
+    _cache_validated(
+        f"https://{host_used}/vol0/data/main-menu-ru-ru-v3.json", json.dumps(data), healthy=result.meta.healthy
+    )
     return result
 
 
@@ -2198,7 +2175,7 @@ async def wb_category_products(
             items=[WbCardItem(**d) for d in item_dicts],
             meta=MetaOut(source="wb_category_products", healthy=not R.health_warnings(warnings), warnings=warnings),
         )
-        _cache_validated(url, text)
+        _cache_validated(url, text, healthy=result.meta.healthy)
         return result
     except ToolError:
         raise

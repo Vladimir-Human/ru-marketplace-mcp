@@ -32,10 +32,10 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # START_MODULE_CONTRACT
 # PURPOSE: Compare marketplace offers and verify shortlisted source-native cards (R-COMPARE-FOREIGN-DETAIL).
 # SCOPE: Read-only sources; everyday RUB ranking; Unicode relevance with bounded bundle-prefix modifiers/suffix phrases and direct negation; identity.
-# REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT.
-# DEPENDS: FastMCP; mcp_core runtime/source_selection/sources (registry-driven descriptions); customs (RF duty math); decide (the ranking decision); source_error (a failed source's error fields); identity; models_output; vision_policy; source servers.
+# REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT; R-CACHE-AND-FAULT-ISOLATION.
+# DEPENDS: FastMCP; mcp_core runtime/source_selection/sources (registry-driven descriptions); customs (RF duty math); decide (the ranking decision); isolation (pre-flight cooldown fast-fail and isolated task gather); source_error (a failed source's error fields); identity; models_output; vision_policy; source servers.
 # SCHEMA: R-COMPARE-SOURCE-SELECTION.descriptions names only registry sources supporting comparison text search.
-# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-DECIDE; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
+# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-DECIDE; M-COMPARE-ISOLATION; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _available_sources: Apply selection before defensive imports; report unavailable connectors.
@@ -52,14 +52,12 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 
 from __future__ import annotations
 
-import asyncio
 import datetime
 import importlib
 import json
 import math
 import os
 import sys
-import time
 from collections import OrderedDict
 from collections.abc import Iterable
 from contextvars import ContextVar
@@ -133,8 +131,9 @@ from compare_connector.decide import (  # noqa: F401
     pick_card_candidate,
 )
 from compare_connector.identity import ProductIdentity, identity_from_mapping, match_product_identity
+from compare_connector.isolation import gather_sources, parse_optional_timeout, run_isolated_source
 from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
-from compare_connector.source_error import _source_error
+from compare_connector.source_error import _source_error  # noqa: F401
 from compare_connector.vision_policy import client_vision_hint, resolve_image_delivery
 
 SERVER_VERSION = "2.12.0"
@@ -154,6 +153,8 @@ def _parse_source_timeout(raw: str | None, default: float = 45.0) -> float:
 # Per-source ceiling. Yandex pages are ~2 MB and WB search occasionally stalls, so
 # a slow source must not hold the whole comparison hostage.
 SOURCE_TIMEOUT_S = _parse_source_timeout(os.environ.get("COMPARE_SOURCE_TIMEOUT"))
+# Optional overall gather ceiling; None keeps per-source ceilings authoritative.
+OVERALL_TIMEOUT_S = parse_optional_timeout(os.environ.get("COMPARE_OVERALL_TIMEOUT"))
 
 _MAX_TMALL_IDS = 512
 _RECENT_TMALL_IDS: OrderedDict[str, None] = OrderedDict()
@@ -258,93 +259,20 @@ _SEARCH_IMPLS = dict(_DEFAULT_SEARCH_IMPLS)
 
 # START_BLOCK_SOURCE_OUTCOME
 async def _run_source(name: str, query: str, limit: int) -> tuple[SourceOutcome, list[MarketOffer]]:
-    """Query one marketplace, converting any failure into a reported outcome.
+    """Query one marketplace via ``isolation.run_isolated_source``, never raising.
 
-    R-COMPARE-FOREIGN-DETAIL: foreign-source detail counts native prices and
-    names their currencies with '(not ranked)'; RUB detail and ranking stay unchanged.
-    Never raises: a comparison with three of four sources is useful, while an
-    exception would discard the three that worked.
+    The active host module is bound for the adapters (``adapters._host``) so
+    tests that monkeypatch this module or load it in isolation keep working.
     """
-    started = time.monotonic()
     host_token = _ACTIVE_HOST.set(sys.modules[__name__])
     try:
-        offers = await asyncio.wait_for(_SEARCH_IMPLS[name](query, limit), timeout=SOURCE_TIMEOUT_S)
-        # R-COMPARE-PRICE-CONTEXT: when compare received the answer; the payload's own clock is not used.
-        observed_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
-    except TimeoutError:
-        return (
-            SourceOutcome(
-                source=name,
-                status="timeout",
-                detail=f"no response within {SOURCE_TIMEOUT_S:.0f}s",
-                error_code=ErrorCode.TIMEOUT.value,
-                retryable=True,
-                elapsed_ms=round((time.monotonic() - started) * 1000),
-            ),
-            [],
-        )
-    except Exception as exc:
-        return (
-            SourceOutcome(
-                source=name,
-                **_source_error(exc),
-                elapsed_ms=round((time.monotonic() - started) * 1000),
-            ),
-            [],
+        return await run_isolated_source(
+            name,
+            lambda: _SEARCH_IMPLS[name](query, limit),
+            timeout_s=SOURCE_TIMEOUT_S,
         )
     finally:
         _ACTIVE_HOST.reset(host_token)
-
-    priced = [offer for offer in offers if offer.price_rub is not None]
-    detail = f"{len(offers)} results, {len(priced)} priced"
-    if name in FOREIGN_CURRENCY_SOURCES:
-        native_priced = [offer for offer in offers if offer.price_native is not None]
-        currencies = "/".join(sorted({offer.currency.upper() for offer in native_priced}))
-        unit = f" in {currencies}" if native_priced else ""
-        detail = f"{len(offers)} results, {len(native_priced)} priced{unit} (not ranked)"
-    warnings = offers.warnings if isinstance(offers, OfferBatch) else []
-    native_healthy = offers.native_healthy if isinstance(offers, OfferBatch) else None
-    region = offers.region if isinstance(offers, OfferBatch) else ""
-    # A source that contributed NOTHING to a price comparison is only "ok" when
-    # its own answer says the data was fine. A native response that already
-    # reports a drift/validation warning turned a broken parser into an empty
-    # result, and calling that "ok" is what let `complete` claim a comparison
-    # over a source that had silently contributed nothing (audit 2026-11-01).
-    # An honest empty answer (no warnings, healthy) stays ok, as does an
-    # unhealthy answer that still returned usable offers: those offers are
-    # ranked, and the native warning rides along on the outcome.
-    if not offers and native_healthy is False:
-        warnings = [
-            *warnings,
-            "unhealthy_empty: the source answered with zero offers while its own diagnostics "
-            "reported a problem, so this is not an honest no-result",
-        ]
-        return (
-            SourceOutcome(
-                source=name,
-                status="unhealthy",
-                observed_at=observed_at,
-                region=region,
-                detail=f"{detail} — native validation did not pass",
-                warnings=warnings,
-                offers_returned=0,
-                elapsed_ms=round((time.monotonic() - started) * 1000),
-            ),
-            offers,
-        )
-    return (
-        SourceOutcome(
-            source=name,
-            status="ok",
-            observed_at=observed_at,
-            region=region,
-            detail=detail,
-            warnings=warnings,
-            offers_returned=len(offers),
-            elapsed_ms=round((time.monotonic() - started) * 1000),
-        ),
-        offers,
-    )
 
 
 # END_BLOCK_SOURCE_OUTCOME
@@ -448,7 +376,11 @@ async def compare_prices(
     log_event("compare_prices.start", query=text, sources=active, limit=per_source_limit, in_stock_only=in_stock_only)
     stock_token, rate_token = _IN_STOCK_ONLY.set(in_stock_only), _EUR_RUB_RATE.set(rate)
     try:
-        results = await asyncio.gather(*(_run_source(name, text, per_source_limit) for name in active))
+        results = await gather_sources(
+            active,
+            lambda name: _run_source(name, text, per_source_limit),
+            overall_timeout_s=OVERALL_TIMEOUT_S,
+        )
     finally:
         _IN_STOCK_ONLY.reset(stock_token)
         _EUR_RUB_RATE.reset(rate_token)

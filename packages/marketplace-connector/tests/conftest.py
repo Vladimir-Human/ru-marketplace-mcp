@@ -27,6 +27,7 @@ import os
 
 import pytest
 from marketplace_connector import cli
+from mcp_core.pacing import host_cooldowns
 
 # The inventory now follows the WB route (needs_cdp, effective_route), and
 # that route comes from WB_TRANSPORT / WB_DOM_FALLBACK at import. Pin the
@@ -57,6 +58,9 @@ def _client_configs_never_reach_the_real_ones(tmp_path, monkeypatch):
         return None if name in ("claude", "codex") else real_which(name, *args, **kwargs)
 
     monkeypatch.setattr(cli.shutil, "which", which_without_claude)
+    host_cooldowns().reset()
+    yield
+    host_cooldowns().reset()
 
 
 # END_BLOCK_CLIENT_PATH_ISOLATION

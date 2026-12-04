@@ -70,6 +70,7 @@ from mcp_core.cache import TTLCache
 from mcp_core.errors import (
     BadRequestError,
     ParserDriftError,
+    RateLimitedError,
     TransportDownError,
     raise_tool_error,
     raise_tool_error_from,
@@ -77,7 +78,7 @@ from mcp_core.errors import (
 from mcp_core.kit import bounded_attempt, polite_wait, sync_curl_get, url_on_hosts
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
-from mcp_core.pacing import Pacer
+from mcp_core.pacing import Pacer, host_cooldowns
 from mcp_core.process import (
     safe_child_env,
     terminate_process_tree,
@@ -515,17 +516,22 @@ def _cacheable_composer(body: str, path: str) -> bool:
             return False  # Paginated reviews commit after their final output validates.
         if path.startswith("/search/"):
             items = _search_items_from_payload(payload)[:SEARCH_ITEM_LIMIT]
+            if not items or R.health_warnings(_aggregate_offer_warnings(items)):
+                return False
             OzonSearchResponse.model_validate(
                 {"status": "success", "query": "", "page": 1, "tier_used": "cache", "count": len(items), "items": items}
             )
         else:
             parsed = _parse_widgets(payload)
+            if R.health_warnings(
+                R.validate_offer({**parsed, "in_stock": parsed.get("is_available")}, require_title=False)
+            ):
+                return False
             OzonCardResponse(
                 **{**parsed, "status": "success", "url": f"https://www.ozon.ru{path}", "tier_used": "cache"}
             )
         return True
     except Exception:
-        # Return the body unchanged: the tool owns the existing failure response.
         return False
 
 
@@ -533,17 +539,7 @@ def _cacheable_composer(body: str, path: str) -> bool:
 
 
 async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str, str]:
-    """Try Tier-1 (curl_cffi); fall back to Tier-2 (CDP) on 403/non-200.
-
-    Returns (status_code, body, tier_used).
-
-    Successful reads are cached for ``OZON_CACHE_TTL``, keyed by the canonical
-    composer path. Caching matters more here than in any other connector: a miss
-    can cost a Cloudflare challenge plus a full browser round-trip through CDP,
-    so replaying a known-good body is the difference between a fast answer and a
-    multi-second one. Only 200s are stored — a cached 403 would keep reporting a
-    block after the challenge cleared.
-    """
+    """Try Tier-1 (curl_cffi); fall back to Tier-2 (CDP) on block/non-200, never retrying 429."""
     try:
         safe_path = _canonical_composer_path(api_path)
     except ValueError as exc:
@@ -552,37 +548,68 @@ async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str,
 
     cached = _cache.get(safe_path)
     if cached is not None:
-        status, body = cached
-        return status, body, "cache"
+        return cached[0], cached[1], "cache"
 
-    await _polite_wait()
+    active_cd = host_cooldowns().active("www.ozon.ru")
+    if active_cd is not None:
+        return 429, f"Ozon host cooldown active ({active_cd.reason})", "cooldown"
 
-    try:
-        status, body = await _run_sync_bounded(_sync_curl_get, api_url, _proxy(), timeout_s=max(0.01, float(TIMEOUT)))
-        if status == 200 and body and not body.lstrip().startswith("<"):
-            if _cacheable_composer(body, safe_path):
-                _cache.set(safe_path, (status, body))
-            return status, body, "curl_cffi"
-        if status == 403:
-            log_event("Ozon Tier-1 403 (Cloudflare __cf_bm); trying CDP", level=logging.DEBUG, logger_name=__name__)
-    except Exception as exc:
-        log_event(_redact(f"Ozon Tier-1 exception: {exc}; trying CDP"), level=logging.DEBUG, logger_name=__name__)
+    async with _cache.single_flight(safe_path):
+        cached = _cache.get(safe_path)
+        if cached is not None:
+            return cached[0], cached[1], "cache"
+        active_cd = host_cooldowns().active("www.ozon.ru")
+        if active_cd is not None:
+            return 429, f"Ozon host cooldown active ({active_cd.reason})", "cooldown"
+        await _polite_wait()
+        try:
+            status, body = await _run_sync_bounded(
+                _sync_curl_get, api_url, _proxy(), timeout_s=max(0.01, float(TIMEOUT))
+            )
+            if status == 429:
+                _pacer.record_refusal()
+                host_cooldowns().record("www.ozon.ru", 30.0, reason="http 429", status_code=429)
+                return status, body, "curl_cffi"
+            if status == 200 and body and not body.lstrip().startswith("<"):
+                host_cooldowns().clear("www.ozon.ru")
+                if _cacheable_composer(body, safe_path):
+                    _cache.set(safe_path, (status, body))
+                return status, body, "curl_cffi"
+            if status == 403:
+                log_event("Ozon Tier-1 403 (Cloudflare __cf_bm); trying CDP", level=logging.DEBUG, logger_name=__name__)
+        except Exception as exc:
+            log_event(_redact(f"Ozon Tier-1 exception: {exc}; trying CDP"), level=logging.DEBUG, logger_name=__name__)
 
-    try:
-        status, body = await _cdp_fetch_json(api_url, ctx)
-        if status == 200 and body and not body.lstrip().startswith("<") and _cacheable_composer(body, safe_path):
-            _cache.set(safe_path, (status, body))
-        return status, body, "cdp"
-    except NavBlocked as exc:
-        if exc.status:
-            return exc.status, str(exc), "cdp_blocked"
-        return 0, str(exc), "cdp_failed"
-    except ToolError:
-        # R-CDP-HOST-PAUSE: keep the mapped host-pause error and its
-        # retry_after_s, instead of relabelling it a generic CDP failure.
-        raise
-    except Exception as exc:
-        return 0, str(exc), "cdp_failed"
+        try:
+            status, body = await _cdp_fetch_json(api_url, ctx)
+            if status == 429:
+                _pacer.record_refusal()
+                host_cooldowns().record("www.ozon.ru", 30.0, reason="cdp 429", status_code=429)
+            elif status == 200 and body and not body.lstrip().startswith("<"):
+                host_cooldowns().clear("www.ozon.ru")
+                if _cacheable_composer(body, safe_path):
+                    _cache.set(safe_path, (status, body))
+            return status, body, "cdp"
+        except NavBlocked as exc:
+            return (exc.status, str(exc), "cdp_blocked") if exc.status else (0, str(exc), "cdp_failed")
+        except ToolError:
+            raise
+        except Exception as exc:
+            return 0, str(exc), "cdp_failed"
+
+
+def _raise_composer_status(status_code: int, tier: str, body: str, preview_len: int) -> None:
+    """Raise a typed ToolError when composer fetch returned a non-200 status."""
+    if status_code == 200:
+        return
+    if status_code == 0:
+        raise_tool_error(_all_tiers_failed_error(tier, body, preview_len))
+    if status_code == 403:
+        raise_tool_error(_ozon_blocked_error(tier, body))
+    if status_code == 429:
+        cd = host_cooldowns().active("www.ozon.ru")
+        raise_tool_error(RateLimitedError("ozon", retry_after_s=round(cd.remaining_s, 1) if cd else 30.0))
+    raise_tool_error(TransportDownError(f"Ozon returned HTTP {status_code} via {tier}", status_code=status_code))
 
 
 def _ozon_blocked_error(tier: str, detail: str = "") -> TransportDownError:
@@ -710,18 +737,7 @@ async def ozon_card(
         # and the error branch above raises — so the path is set by here.
         assert target_path is not None
         status_code, body, tier = await _fetch_composer(target_path, ctx)
-
-        if status_code == 0:
-            raise_tool_error(_all_tiers_failed_error(tier, body, 200))
-        if status_code == 403:
-            raise_tool_error(_ozon_blocked_error(tier, body))
-        if status_code != 200:
-            raise_tool_error(
-                TransportDownError(
-                    f"Ozon returned HTTP {status_code} via {tier}",
-                    status_code=status_code,
-                )
-            )
+        _raise_composer_status(status_code, tier, body, 200)
 
         try:
             payload = json.loads(body)
@@ -982,31 +998,19 @@ async def _ozon_reviews_impl(
     while next_path and len(collected) < limit and pages < MAX_PAGES:
         status_code, body, tier = await _fetch_composer(next_path, ctx)
         tier_used = tier
-        if status_code == 0:
-            if not collected:
-                raise_tool_error(_all_tiers_failed_error(tier, body, 300))
-            partial = True
-            stop_reason = "all_tiers_failed"
-            last_error = {"type": "all_tiers_failed", "message": _redact(body[:300])}
-            break
-        if status_code == 403:
-            if not collected:
-                raise_tool_error(_ozon_blocked_error(tier, body))
-            partial = True
-            stop_reason = "blocked"
-            last_error = {"type": "blocked", "code": 403, "tier": tier, "message": _redact(body[:200])}
-            break
         if status_code != 200:
             if not collected:
-                raise_tool_error(
-                    TransportDownError(
-                        f"Ozon returned HTTP {status_code} via {tier}",
-                        status_code=status_code,
-                    )
-                )
+                _raise_composer_status(status_code, tier, body, 300)
             partial = True
-            stop_reason = "http"
-            last_error = {"type": "http", "code": status_code, "tier": tier, "preview": _redact(body[:200])}
+            if status_code == 0:
+                stop_reason = "all_tiers_failed"
+                last_error = {"type": "all_tiers_failed", "message": _redact(body[:300])}
+            elif status_code == 403:
+                stop_reason = "blocked"
+                last_error = {"type": "blocked", "code": 403, "tier": tier, "message": _redact(body[:200])}
+            else:
+                stop_reason = "http"
+                last_error = {"type": "http", "code": status_code, "tier": tier, "preview": _redact(body[:200])}
             break
         try:
             payload = json.loads(body)
@@ -1464,17 +1468,7 @@ async def _ozon_search_impl(
 
     if tier == "invalid_path":
         raise_tool_error(BadRequestError(body))
-    if status_code == 0:
-        raise_tool_error(_all_tiers_failed_error(tier, body, 300))
-    if status_code == 403:
-        raise_tool_error(_ozon_blocked_error(tier, body))
-    if status_code != 200:
-        raise_tool_error(
-            TransportDownError(
-                f"Ozon returned HTTP {status_code} via {tier}",
-                status_code=status_code,
-            )
-        )
+    _raise_composer_status(status_code, tier, body, 300)
 
     try:
         payload = json.loads(body)

@@ -89,6 +89,35 @@
     <test file="packages/bit28-connector/tests/test_server.py" name="test_transport_error_redacts_proxy_credentials_and_caps_body" requirements="R-BIT28-CONNECTOR" />
     <test file="packages/bit28-connector/tests/test_server.py" name="test_version_and_registered_tools_and_annotations" requirements="R-BIT28-CONNECTOR" />
   </requirement>
+  <requirement id="R-CACHE-AND-FAULT-ISOLATION" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_isolation.py" name="test_hanging_source_cancels_cleanly_under_overall_budget_without_dropping_fast_offers" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
+    <test file="packages/compare-connector/tests/test_isolation.py" name="test_preflight_fast_fails_cooled_down_source_without_spawning_it" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
+    <test file="packages/compare-connector/tests/test_isolation.py" name="test_preflight_fast_fails_open_cdp_breaker_without_spawning_source" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
+    <test file="packages/compare-connector/tests/test_isolation.py" name="test_rate_limited_outcome_propagates_cooldown_to_next_compare_call" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation,R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/compare-connector/tests/test_isolation.py" name="test_unexpected_error_in_one_source_never_corrupts_sibling_offers_or_timestamps" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_avito_search_does_not_cache_unhealthy_and_card_caches_healthy_only" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_citilink_429_after_warmup_records_host_cooldown" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_citilink_does_not_cache_unhealthy_search_or_card" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_dns_search_coalesces_concurrent_identical_requests" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_lamoda_graphql_https_429_does_not_fall_back_to_cdp" requirements="R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_megamarket_does_not_cache_unhealthy_search_or_card" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_ozon_search_does_not_cache_unhealthy_empty_payload" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_ozon_tier1_429_does_not_fall_back_to_cdp" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation,R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_wb_impersonated_429_does_not_fall_back_to_second_http_request" requirements="R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_wb_search_and_card_do_not_cache_unhealthy_responses" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_yandex_degraded_ldjson_search_is_not_cached" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_cache_stores_none_and_distinguishes_hit_from_miss" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_cross_tier_cooldown_propagates_between_http_and_cdp" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_factory_cancellation_releases_single_flight_and_waiter_recovers" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_factory_exception_releases_single_flight_and_recovers" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_get_or_fetch_with_status_reports_live_vs_cached_and_coalesced" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_host_cooldowns_record_expire_never_shorten_and_match_wildcards" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_http_tier_429_retry_after_records_cooldown_and_fast_fails" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_http_tier_never_retries_429_even_if_caller_passes_429_in_retry_statuses" requirements="R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_normalize_cache_key_is_deterministic" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_single_flight_coalesces_same_key_and_runs_distinct_keys_in_parallel" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_single_flight_context_manager_coalesces_and_cleans_up" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+  </requirement>
   <requirement id="R-CACHE-VALIDATED" kind="requirement" state="tested">
     <test file="packages/aliexpress-connector/tests/test_tile_and_card_truth.py" name="test_card_orders_regex_parses_singular_and_paucal_forms_and_gates_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/aliexpress-connector/tests/test_tile_and_card_truth.py" name="test_search_truncated_and_coupon_notes_stay_healthy_and_unhealthy_not_cached" requirements="R-CACHE-VALIDATED" />
@@ -461,6 +490,7 @@
     <test file="packages/citilink-connector/tests/test_navigation_mode.py" name="test_citilink_429_views_the_home_page_once_then_retries" requirements="R-CITILINK-429-WARMUP.once" />
     <test file="packages/citilink-connector/tests/test_navigation_mode.py" name="test_citilink_only_a_429_starts_the_warm_up" requirements="R-CITILINK-429-WARMUP.other-outcomes" />
     <test file="packages/citilink-connector/tests/test_navigation_mode.py" name="test_citilink_qrator_wall_on_the_home_page_asks_for_the_check" requirements="R-CITILINK-429-WARMUP.other-outcomes" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_citilink_429_after_warmup_records_host_cooldown" requirements="R-CITILINK-429-WARMUP.once" />
     <test file="packages/mcp-core/tests/sim/test_scenarios.py" name="test_citilink_429_clears_after_one_home_page_view" requirements="R-CITILINK-429-WARMUP.recovers" title="A 429 that the home page view clears: the retried search answers from its page as a first try would." />
   </requirement>
   <requirement id="R-CITILINK-UNFILLED-PAGE" kind="requirement" state="tested">
