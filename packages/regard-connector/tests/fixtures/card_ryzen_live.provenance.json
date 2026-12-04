@@ -1,0 +1,18 @@
+{
+  "url": "https://www.regard.ru/api/site/goods/702624",
+  "captured_at": "2026-12-03",
+  "sha256": "a3b20453612ffc9e674eaa257dd8b2d9181df1c56acac1602e4e2abf50da4a87",
+  "method": "captured live on 2026-12-03 via GET /api/site/goods/702624 (HTTP 200); kept verbatim (17 KB)",
+  "ground_truth": {
+    "product_id": "702624",
+    "title": "Процессор AMD Ryzen 7 9700X OEM",
+    "brand": "AMD",
+    "mpn": "100-000001404",
+    "price_rub": 23990.0,
+    "old_price_rub": null,
+    "in_stock": true,
+    "rating": 5.0,
+    "review_count": 19,
+    "note": "Observed live on product page: 'В наличии', '23 990 ₽', no old price, 19 reviews / 5 stars, bonus=192 (ignored as non-price)."
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "url": "https://www.regard.ru/api/site/goods/705214",
+  "captured_at": "2026-12-03",
+  "sha256": "53003c8fdc9d4d851538858a0a724e102d0e6e60490819b7c44635c4c8e7359a",
+  "method": "captured live on 2026-12-03 via GET /api/site/goods/705214 (HTTP 410 Gone); kept verbatim (19.6 KB)",
+  "ground_truth": {
+    "product_id": "705214",
+    "http_status": 410,
+    "title": "Процессор AMD Ryzen 7 9700X BOX (без кулера)",
+    "brand": "AMD",
+    "mpn": "100-100001404WO(F/Z)",
+    "price_rub": null,
+    "old_price_rub": null,
+    "in_stock": false,
+    "rating": 5.0,
+    "review_count": 8,
+    "note": "Observed live on www.regard.ru: HTTP 410 with show_flag=0; storefront displays 'Нет в наличии' and hides the archived price (raw price=48950, price_old=0), so price_rub MUST be None."
+  }
+}

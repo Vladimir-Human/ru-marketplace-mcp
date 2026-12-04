@@ -1,0 +1,12 @@
+{
+  "url": "https://www.regard.ru/api/site/goods/999999999",
+  "captured_at": "2026-12-03",
+  "sha256": "45bf45953550c1779d74b078ceb8a9ea33005663553327e77b8493dd9411e355",
+  "method": "captured live on 2026-12-03 via GET /api/site/goods/999999999 (HTTP 410 Gone); kept verbatim (136 B)",
+  "ground_truth": {
+    "product_id": "999999999",
+    "http_status": 410,
+    "message": "Страница не существует",
+    "note": "Nonexistent product returns HTTP 410 with message-only JSON (no id/title) -> NotFoundError."
+  }
+}
