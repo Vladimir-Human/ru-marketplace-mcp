@@ -1,0 +1,265 @@
+"""Offline unit tests for the pure NIX parser, cp1251 decoder, and signer."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+from nix_connector import parser
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def load_text(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+def load_json(name: str) -> object:
+    return json.loads(load_text(name))
+
+
+# ------------------------------------------------ cp1251 encoding & signing ----
+
+
+def test_decode_nix_html_decodes_real_windows_1251_bytes() -> None:
+    sample = '<html><head><meta charset="windows-1251"></head><body><h1>Процессор Intel Core i5 14600K OEM — 28 509 руб.</h1></body></html>'
+    raw = sample.encode("cp1251")
+
+    assert "Процессор Intel Core i5 14600K OEM — 28 509 руб." in parser.decode_nix_html(raw, "windows-1251")
+    # Missing or default ISO-8859-1 header must still detect/fallback to cp1251 cleanly
+    assert "Процессор Intel Core i5 14600K OEM — 28 509 руб." in parser.decode_nix_html(raw, None)
+    assert "Процессор Intel Core i5 14600K OEM — 28 509 руб." in parser.decode_nix_html(raw, "iso-8859-1")
+    # Explicit UTF-8 stays UTF-8
+    assert "Процессор" in parser.decode_nix_html("Процессор".encode(), "utf-8")
+
+
+def test_urlencode_1251_and_fast_search_sign_match_live_nix_protocol() -> None:
+    assert parser.urlencode_1251("a b|c") == "a+b%7Cc"
+    assert parser.urlencode_1251("Привет") == "%CF%F0%E8%E2%E5%F2"
+    params = {
+        "fn": "0",
+        "store": "msk-0_1721_1",
+        "sort": "0",
+        "fts_sort": "0",
+        "cartridges_sort": "+p5359+d",
+        "page": "1",
+        "thumbnail_view": "2",
+        "fts": "1",
+        "new_goods": "0",
+        "isManualShop": "0",
+        "autoFTS": "0",
+        "keywords": "i5-14600K",
+        "empty_ignored": "",
+        "sign": "ignored",
+    }
+    sig = parser.fast_search_sign("3f75d3836cd4b921e6ff043fb0da106e", params)
+    assert len(sig) == 32 and all(ch in "0123456789abcdef" for ch in sig)
+    # Deterministic regardless of insertion order
+    assert sig == parser.fast_search_sign("3f75d3836cd4b921e6ff043fb0da106e", dict(reversed(list(params.items()))))
+
+
+# ----------------------------------------------------------- URL & good_id ----
+
+
+@pytest.mark.req("R-INPUT-TRUST")
+@pytest.mark.parametrize(
+    ("raw", "expected_gid", "expected_url"),
+    [
+        ("756942", "756942", None),
+        ("123456789012", "123456789012", None),
+        (
+            "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html",
+            "756942",
+            "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html",
+        ),
+        (
+            "https://nix.ru/goods.php?good_id=756942",
+            "756942",
+            None,
+        ),
+        (
+            "/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html",
+            "756942",
+            "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html",
+        ),
+    ],
+)
+def test_parse_card_target_accepts_valid_inputs(raw: str, expected_gid: str, expected_url: str | None) -> None:
+    assert parser.parse_card_target(raw) == (expected_gid, expected_url)
+
+
+@pytest.mark.req("R-INPUT-TRUST")
+@pytest.mark.parametrize(
+    "hostile",
+    [
+        "",
+        "   ",
+        "0",
+        "000",
+        "../../etc/passwd",
+        "756942?foo=bar",
+        "https://example.com/autocatalog/intel/CPU_756942.html",
+        "https://www.nix.ru@example.com/autocatalog/intel/CPU_756942.html",
+        "https://www.nix.ru.evil.com/autocatalog/intel/CPU_756942.html",
+        "https://www.nix.ru/price/index.html",
+        "file:///autocatalog/intel/CPU_756942.html",
+        "//evil.com/autocatalog/intel/CPU_756942.html",
+        "https://www.nix.ru\\@evil.com/autocatalog/intel/CPU_756942.html",
+    ],
+)
+def test_parse_card_target_rejects_hostile_and_off_host_inputs(hostile: str) -> None:
+    assert parser.parse_card_target(hostile) == (None, None)
+
+
+def test_is_valid_card_redirect_rejects_price_index_and_off_host() -> None:
+    assert parser.is_valid_card_redirect("https://www.nix.ru/price/index.html") == (None, None)
+    assert parser.is_valid_card_redirect("https://evil.com/autocatalog/intel/CPU_756942.html") == (None, None)
+    gid, url = parser.is_valid_card_redirect(
+        "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html"
+    )
+    assert gid == "756942" and url is not None
+
+
+# ----------------------------------------------------------- FastSearch ----
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_parse_search_payload_separates_two_price_and_single_price_rows() -> None:
+    parsed = parser.parse_search_payload(load_json("search_i5_14600k.json"), page=1)
+
+    assert parsed["status"] == parser.ParseStatus.OK
+    assert parsed["total"] == 35
+    assert parsed["page_count"] == 1
+    assert parsed["has_next_page"] is False
+    assert len(parsed["items"]) == 3
+
+    # Row 0: two price columns (от 27 655 = superprice, до 28 509 = everyday retail)
+    r0 = parsed["items"][0]
+    assert r0["good_id"] == "756942"
+    assert "14600K OEM" in r0["title"]
+    assert r0["price_rub"] == 28509.0
+    assert r0["superprice_rub"] == 27655.0
+    assert r0["in_stock"] is True
+    assert r0["in_stock_now"] is False
+    assert r0["availability"] == "08.12"
+    assert r0["url"] == "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html"
+
+    # Row 1: single price column (left 162 145, right empty -> everyday retail 162145, superprice None)
+    r1 = parsed["items"][1]
+    assert r1["good_id"] == "1039904"
+    assert r1["price_rub"] == 162145.0
+    assert r1["superprice_rub"] is None
+
+    # Row 2: BOX CPU two-column
+    r2 = parsed["items"][2]
+    assert r2["good_id"] == "756941"
+    assert "BOX" in r2["title"]
+    assert r2["price_rub"] == 33361.0
+    assert r2["superprice_rub"] == 32362.0
+
+
+def test_parse_search_payload_b850_pagination_and_immediate_stock() -> None:
+    parsed = parser.parse_search_payload(load_json("search_b850.json"), page=1)
+
+    assert parsed["status"] == parser.ParseStatus.OK
+    assert parsed["total"] == 140
+    assert parsed["page_count"] == 2
+    assert parsed["has_next_page"] is True
+    assert any(it["availability"] == "ЕСТЬ" and it["in_stock_now"] is True for it in parsed["items"])
+
+
+def test_parse_search_payload_empty_capture() -> None:
+    parsed = parser.parse_search_payload(load_json("search_empty.json"), page=1)
+
+    assert parsed["status"] == parser.ParseStatus.EMPTY
+    assert parsed["items"] == []
+    assert parsed["total"] == 0
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.parametrize("bad_price", ["0", "-100", "1 031 руб/мес", "1 999 2 999"])
+def test_parse_search_corrupted_right_column_never_falls_back_to_superprice(bad_price: str) -> None:
+    """When the everyday column holds a zero/decoy/ambiguous token, never substitute the superprice."""
+    payload = json.loads(load_text("search_i5_14600k.json"))
+    payload["goods"]["html"] = payload["goods"]["html"].replace("28&nbsp;509", bad_price, 1)
+    parsed = parser.parse_search_payload(payload, page=1)
+
+    r0 = parsed["items"][0]
+    assert r0["price_rub"] is None
+    assert r0["price_rub"] != 0
+    assert r0["price_text"]
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.parametrize("bad_price", ["", "0", "-100", "1 031 руб/мес", "1 999 2 999"])
+def test_parse_search_missing_zero_or_decoy_price_is_none_never_zero(bad_price: str) -> None:
+    """When both price cells are empty/zero/decoy, price_rub and superprice_rub stay None."""
+    payload = json.loads(load_text("search_i5_14600k.json"))
+    html = payload["goods"]["html"].replace("27&nbsp;655", bad_price, 1).replace("28&nbsp;509", bad_price, 1)
+    payload["goods"]["html"] = html
+    parsed = parser.parse_search_payload(payload, page=1)
+
+    r0 = parsed["items"][0]
+    assert r0["price_rub"] is None
+    assert r0["superprice_rub"] is None
+    assert r0["price_rub"] != 0
+
+
+# ------------------------------------------------------------- card HTML ----
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_parse_card_extracts_all_three_price_tiers_and_ignores_credit_decoy() -> None:
+    html = load_text("card_i5_14600k.html")
+    assert "1&nbsp;031 руб/мес" in html  # guard the real credit decoy is present in the fixture
+
+    parsed = parser.parse_card(html, good_id="756942")
+
+    assert parsed["status"] == parser.ParseStatus.OK
+    assert parsed["good_id"] == "756942"
+    assert parsed["title"] == "Процессор Intel Core i5 14600K OEM (CM8071504821015)"
+    assert parsed["brand"] == "Intel"
+    assert parsed["sku"] == "CM8071504821015"
+    assert parsed["price_rub"] == 28509.0
+    assert parsed["superprice_rub"] == 27655.0
+    assert parsed["corporate_price_rub"] == 29363.0
+    assert parsed["in_stock"] is True
+    assert parsed["availability"] == "InStock"
+    assert parsed["specs"].get("Производитель") == "Intel"
+    assert parsed["specs"].get("Комплектация процессора") == "OEM"
+    assert parsed["url"] == "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html"
+
+
+def test_parse_card_returns_empty_card_on_unrecognisable_html() -> None:
+    assert parser.parse_card("<html><body>redesigned</body></html>")["status"] == parser.ParseStatus.EMPTY_CARD
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_parse_card_ignores_pc_component_used_added_button_when_price_absent() -> None:
+    html = load_text("card_i5_14600k.html")
+    assert "pc-component-used" in html and "Добавлено" in html
+    # Strip only meta_price and the ЦЕНА: div, leaving <div class="price pc-component-used">Добавлено</div> intact.
+    stripped = re.sub(r'<meta\b[^>]*\bitemprop=["\']price["\'][^>]*>', "", html, flags=re.IGNORECASE)
+    stripped = re.sub(
+        r'<div\b[^>]*class=["\']price pc-component-non-used[^"\']*["\'][^>]*>.*?</div>', "", stripped, flags=re.S
+    )
+    parsed = parser.parse_card(stripped, good_id="756942")
+    assert parsed["status"] == parser.ParseStatus.OK
+    assert parsed["price_rub"] is None
+    assert parsed["price_text"] == ""
+
+
+def test_parse_search_pagination_past_end_returns_empty_not_drift() -> None:
+    payload = {"goods": {"total": 35, "pages": "", "html": "<table></table>"}}
+    past_end = parser.parse_search_payload(payload, page=2)
+    assert past_end["status"] == parser.ParseStatus.EMPTY
+    assert past_end["items"] == []
+    assert past_end["total"] == 35
+    assert past_end["page_count"] == 1
+    assert past_end["has_next_page"] is False
+
+    # Page 1 with total=35 and 0 rows IS real markup drift, not empty.
+    drift = parser.parse_search_payload(payload, page=1)
+    assert drift["status"] == parser.ParseStatus.NO_PRODUCTS_FOUND
