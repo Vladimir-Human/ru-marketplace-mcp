@@ -63,6 +63,7 @@ from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
 from mcp_core.errors import (
     BadRequestError,
+    ConnectorError,
     NotFoundError,
     ParserDriftError,
     RateLimitedError,
@@ -79,12 +80,11 @@ from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.transport import (
     DEFAULT_USER_AGENT,
-    RETRYABLE_STATUSES,
     BodyTooLargeError,
     RateLimiter,
     build_client,
     proxy_from_env,
-    read_capped_text,
+    request_with_retries,
 )
 from pydantic import Field
 
@@ -146,56 +146,27 @@ def _proxy() -> str | None:
 # START_BLOCK_HTTP_FETCH
 
 
-async def _read_capped_bytes(response: httpx.Response, max_bytes: int) -> bytes:
-    """Stream raw bytes up to ``max_bytes`` so NIX cp1251 pages decode accurately."""
-    chunks: list[bytes] = []
-    total = 0
-    async for chunk in response.aiter_bytes():
-        total += len(chunk)
-        if total > max_bytes:
-            raise BodyTooLargeError(max_bytes)
-        chunks.append(chunk)
-    return b"".join(chunks)
-
-
 async def _get_bytes_with_retries(
     client: httpx.AsyncClient,
     url: str,
     *,
     headers: dict[str, str] | None = None,
 ) -> tuple[int, bytes, str, str]:
-    """Bounded retried GET returning ``(status, raw_bytes, encoding, location)``."""
-    attempt = 0
-    last_exc: Exception | None = None
-    last_result: tuple[int, bytes, str, str] | None = None
-    while attempt <= _settings.net_retries:
-        await _limiter.wait()
-        try:
-            req = client.build_request("GET", url, headers=headers or HEADERS)
-            resp = await client.send(req, stream=True)
-            try:
-                limit = min(_settings.max_body_bytes, 64_000) if resp.status_code >= 400 else _settings.max_body_bytes
-                raw = await _read_capped_bytes(resp, limit)
-                enc = resp.encoding or ""
-                loc = resp.headers.get("location") or ""
-                result = (resp.status_code, raw, enc, loc)
-            finally:
-                await resp.aclose()
-            if resp.status_code in RETRYABLE_STATUSES and attempt < _settings.net_retries:
-                last_result = result
-                await asyncio.sleep(_settings.net_backoff_s * (2**attempt))
-                attempt += 1
-                continue
-            return result
-        except httpx.TransportError as exc:
-            last_exc = exc
-            if attempt == _settings.net_retries:
-                break
-            await asyncio.sleep(_settings.net_backoff_s * (2**attempt))
-            attempt += 1
-    if last_result is not None:
-        return last_result
-    raise last_exc if last_exc else RuntimeError("request failed without an exception")
+    """Bounded retried GET via shared ``request_with_retries`` (respects HostCooldowns)."""
+    resp = await request_with_retries(
+        client,
+        "GET",
+        url,
+        headers=headers or HEADERS,
+        max_bytes=_settings.max_body_bytes,
+        retries=_settings.net_retries,
+        backoff_s=_settings.net_backoff_s,
+        limiter=_limiter,
+        error_body_max_bytes=64_000,
+        provider="nix",
+        label="nix_card",
+    )
+    return resp.status_code, resp.raw_bytes, resp.encoding, resp.location
 
 
 async def _ensure_session_id(client: httpx.AsyncClient, *, force_refresh: bool = False) -> str:
@@ -227,7 +198,7 @@ async def _post_fast_search(
     page: int,
     store: str,
 ) -> tuple[int, str]:
-    """POST one signed FastSearch/goods request with byte cap and gateway retries."""
+    """POST one signed FastSearch/goods request via shared ``request_with_retries`` (respects HostCooldowns)."""
     params: dict[str, Any] = {
         "fn": "0",
         "store": store,
@@ -247,35 +218,21 @@ async def _post_fast_search(
     url = f"{SITE_BASE}/scripts/action.php/FastSearch/goods"
     headers = {**AJAX_HEADERS, "Cookie": f"PHPSESSID={ssid}"}
 
-    attempt = 0
-    last_exc: Exception | None = None
-    last_result: tuple[int, str] | None = None
-    while attempt <= _settings.net_retries:
-        await _limiter.wait()
-        try:
-            req = client.build_request("POST", url, data=data, headers=headers)
-            resp = await client.send(req, stream=True)
-            try:
-                limit = min(_settings.max_body_bytes, 64_000) if resp.status_code >= 400 else _settings.max_body_bytes
-                text = await read_capped_text(resp, limit)
-                result = (resp.status_code, text)
-            finally:
-                await resp.aclose()
-            if resp.status_code in RETRYABLE_STATUSES and attempt < _settings.net_retries:
-                last_result = result
-                await asyncio.sleep(_settings.net_backoff_s * (2**attempt))
-                attempt += 1
-                continue
-            return result
-        except httpx.TransportError as exc:
-            last_exc = exc
-            if attempt == _settings.net_retries:
-                break
-            await asyncio.sleep(_settings.net_backoff_s * (2**attempt))
-            attempt += 1
-    if last_result is not None:
-        return last_result
-    raise last_exc if last_exc else RuntimeError("request failed without an exception")
+    resp = await request_with_retries(
+        client,
+        "POST",
+        url,
+        data=data,
+        headers=headers,
+        max_bytes=_settings.max_body_bytes,
+        retries=_settings.net_retries,
+        backoff_s=_settings.net_backoff_s,
+        limiter=_limiter,
+        error_body_max_bytes=64_000,
+        provider="nix",
+        label="nix_search",
+    )
+    return resp.status_code, resp.text
 
 
 def _classify_http_status(status: int, body: str, label: str) -> None:
@@ -341,6 +298,9 @@ async def _fetch_search_json(query: str, page: int, store: str) -> Any:
                     status, text = await _post_fast_search(client, ssid, query, page, store)
             except ToolError:
                 raise
+            except ConnectorError as exc:
+                raise_tool_error(exc)
+                raise AssertionError("unreachable") from exc  # pragma: no cover
             except httpx.TimeoutException as exc:
                 detail = _redact(str(exc)).strip() or "(no message)"
                 raise_tool_error(UpstreamTimeoutError(f"nix_search: {type(exc).__name__}: {detail}", provider="nix"))
@@ -425,6 +385,9 @@ async def _fetch_card_html(good_id: str, canonical_url: str | None) -> tuple[str
                 html = parser.decode_nix_html(raw, enc)
             except ToolError:
                 raise
+            except ConnectorError as exc:
+                raise_tool_error(exc)
+                raise AssertionError("unreachable") from exc  # pragma: no cover
             except httpx.TimeoutException as exc:
                 detail = _redact(str(exc)).strip() or "(no message)"
                 raise_tool_error(UpstreamTimeoutError(f"nix_card: {type(exc).__name__}: {detail}", provider="nix"))

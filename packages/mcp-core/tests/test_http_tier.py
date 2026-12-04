@@ -8,12 +8,15 @@ from __future__ import annotations
 
 import httpx
 import pytest
+from mcp_core.errors import ErrorCode, RateLimitedError, UpstreamTimeoutError
+from mcp_core.pacing import HostCooldowns
 from mcp_core.transport import (
     RETRYABLE_STATUSES,
     BodyTooLargeError,
     RateLimiter,
     build_client,
     get_text_with_retries,
+    http_tier,
     proxy_from_env,
 )
 
@@ -204,3 +207,88 @@ def test_build_client_does_not_follow_redirects_by_default():
     """Several RU marketplaces answer datacenter IPs with a self-referential 307."""
     client = build_client(timeout_s=5)
     assert client.follow_redirects is False
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.no-retry-429", "R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+async def test_request_with_retries_enforces_cooldowns_no_429_retry_and_timeout_mapping():
+    now = {"t": 100.0}
+    cooldowns = HostCooldowns(clock=lambda: now["t"])
+    seen: list[tuple[str, str, bytes]] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, str(request.url), request.content))
+        if request.url.path == "/rate":
+            return httpx.Response(429, text="slow down", headers={"Retry-After": "30"})
+        if request.url.path == "/timeout":
+            raise httpx.ReadTimeout("upstream hung", request=request)
+        if request.url.path == "/redir":
+            return httpx.Response(301, content=b"\xcf\xf0\xe8\xe2\xe5\xf2", headers={"Location": "/target"})
+        return httpx.Response(200, text='{"ok":true}')
+
+    async with make_client(handler) as client:
+        # 1. POST with JSON + params; 429 is never retried even if passed in retry_statuses,
+        #    and records a host cooldown that fast-fails the subsequent call before any network I/O.
+        resp = await http_tier.request_with_retries(
+            client,
+            "POST",
+            "https://shared.example/rate",
+            params={"p": "1"},
+            json={"q": "ryzen"},
+            max_bytes=1024,
+            retries=2,
+            backoff_s=0.0,
+            retry_statuses=frozenset({429, 503}),
+            cooldowns=cooldowns,
+            provider="demo",
+        )
+        assert resp.status_code == 429
+        assert resp.retry_after_s == pytest.approx(30.0)
+        assert len(seen) == 1
+
+        with pytest.raises(RateLimitedError) as rl_exc:
+            await http_tier.request_with_retries(
+                client,
+                "GET",
+                "https://shared.example/other",
+                max_bytes=1024,
+                retries=2,
+                backoff_s=0.0,
+                cooldowns=cooldowns,
+                provider="demo",
+            )
+        assert rl_exc.value.code == ErrorCode.RATE_LIMITED
+        assert rl_exc.value.provider == "demo"
+        assert rl_exc.value.retry_after_s == pytest.approx(30.0)
+        assert len(seen) == 1, "active cooldown must fast-fail without hitting upstream"
+
+        # 2. After cooldown expires, raw bytes + location header survive intact.
+        now["t"] += 31.0
+        redir = await http_tier.request_with_retries(
+            client,
+            "GET",
+            "https://shared.example/redir",
+            max_bytes=1024,
+            retries=0,
+            backoff_s=0.0,
+            cooldowns=cooldowns,
+        )
+        assert redir.status_code == 301
+        assert redir.raw_bytes == b"\xcf\xf0\xe8\xe2\xe5\xf2"
+        assert redir.location == "/target"
+
+        # 3. Exhausted TimeoutException maps cleanly to UpstreamTimeoutError.
+        with pytest.raises(UpstreamTimeoutError) as to_exc:
+            await http_tier.request_with_retries(
+                client,
+                "GET",
+                "https://shared.example/timeout",
+                max_bytes=1024,
+                retries=1,
+                backoff_s=0.0,
+                cooldowns=cooldowns,
+                provider="demo",
+                label="demo_search",
+            )
+        assert to_exc.value.code == ErrorCode.TIMEOUT
+        assert to_exc.value.provider == "demo"
+        assert "demo_search" in str(to_exc.value)

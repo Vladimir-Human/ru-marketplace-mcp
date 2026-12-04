@@ -11,178 +11,36 @@
   },
   "_meta": {
     "io.modelcontextprotocol.registry/publisher-provided": {
-      "note": "25 stdio servers share mcp-core (24 below + decision-mcp in compare-connector). Install via uvx ru-marketplace-mcp, OCI, or GitHub Releases.",
+      "note": "25 stdio servers share mcp-core (24 entry points below + decision-mcp in compare-connector). Install via uvx ru-marketplace-mcp, OCI, or GitHub Releases.",
       "install": "uv run --directory /path/to/ru-marketplace-mcp <script>",
       "transport": "stdio",
+      "packageRoot": "packages/",
+      "catalog": "https://github.com/Vladimir-Human/ru-marketplace-mcp/blob/main/docs/TOOLS.md",
       "servers": [
-        {
-          "id": "wildberries",
-          "script": "wb-mcp",
-          "package": "wb-connector",
-          "subfolder": "packages/wb-connector",
-          "toolPrefix": "wb_"
-        },
-        {
-          "id": "ozon",
-          "script": "ozon-mcp",
-          "package": "ozon-connector",
-          "subfolder": "packages/ozon-connector",
-          "toolPrefix": "ozon_"
-        },
-        {
-          "id": "yandex-market",
-          "script": "yandex-mcp",
-          "package": "yandex-connector",
-          "subfolder": "packages/yandex-connector",
-          "toolPrefix": "yandex_"
-        },
-        {
-          "id": "detsky-mir",
-          "script": "detmir-mcp",
-          "package": "detmir-connector",
-          "subfolder": "packages/detmir-connector",
-          "toolPrefix": "detmir_"
-        },
-        {
-          "id": "compare",
-          "script": "compare-mcp",
-          "package": "compare-connector",
-          "subfolder": "packages/compare-connector",
-          "toolPrefix": "compare_"
-        },
-        {
-          "id": "avito",
-          "script": "avito-mcp",
-          "package": "avito-connector",
-          "subfolder": "packages/avito-connector",
-          "toolPrefix": "avito_"
-        },
-        {
-          "id": "taobao",
-          "script": "taobao-mcp",
-          "package": "taobao-connector",
-          "subfolder": "packages/taobao-connector",
-          "toolPrefix": "taobao_"
-        },
-        {
-          "id": "megamarket",
-          "script": "megamarket-mcp",
-          "package": "megamarket-connector",
-          "subfolder": "packages/megamarket-connector",
-          "toolPrefix": "megamarket_"
-        },
-        {
-          "id": "lamoda",
-          "script": "lamoda-mcp",
-          "package": "lamoda-connector",
-          "subfolder": "packages/lamoda-connector",
-          "toolPrefix": "lamoda_"
-        },
-        {
-          "id": "dns",
-          "script": "dns-mcp",
-          "package": "dns-connector",
-          "subfolder": "packages/dns-connector",
-          "toolPrefix": "dns_"
-        },
-        {
-          "id": "citilink",
-          "script": "citilink-mcp",
-          "package": "citilink-connector",
-          "subfolder": "packages/citilink-connector",
-          "toolPrefix": "citilink_"
-        },
-        {
-          "id": "aliexpress",
-          "script": "aliexpress-mcp",
-          "package": "aliexpress-connector",
-          "subfolder": "packages/aliexpress-connector",
-          "toolPrefix": "aliexpress_"
-        },
-        {
-          "id": "cian",
-          "script": "cian-mcp",
-          "package": "cian-connector",
-          "subfolder": "packages/cian-connector",
-          "toolPrefix": "cian_"
-        },
-        {
-          "id": "regard",
-          "script": "regard-mcp",
-          "package": "regard-connector",
-          "subfolder": "packages/regard-connector",
-          "toolPrefix": "regard_"
-        },
-        {
-          "id": "compday",
-          "script": "compday-mcp",
-          "package": "compday-connector",
-          "subfolder": "packages/compday-connector",
-          "toolPrefix": "compday_"
-        },
-        {
-          "id": "bit28",
-          "script": "bit28-mcp",
-          "package": "bit28-connector",
-          "subfolder": "packages/bit28-connector",
-          "toolPrefix": "bit28_"
-        },
-        {
-          "id": "mvideo",
-          "script": "mvideo-mcp",
-          "package": "mvideo-connector",
-          "subfolder": "packages/mvideo-connector",
-          "toolPrefix": "mvideo_"
-        },
-        {
-          "id": "eldorado",
-          "script": "eldorado-mcp",
-          "package": "eldorado-connector",
-          "subfolder": "packages/eldorado-connector",
-          "toolPrefix": "eldorado_"
-        },
-        {
-          "id": "priceru",
-          "script": "priceru-mcp",
-          "package": "priceru-connector",
-          "subfolder": "packages/priceru-connector",
-          "toolPrefix": "priceru_"
-        },
-        {
-          "id": "youla",
-          "script": "youla-mcp",
-          "package": "youla-connector",
-          "subfolder": "packages/youla-connector",
-          "toolPrefix": "youla_"
-        },
-        {
-          "id": "kns",
-          "script": "kns-mcp",
-          "package": "kns-connector",
-          "subfolder": "packages/kns-connector",
-          "toolPrefix": "kns_"
-        },
-        {
-          "id": "nix",
-          "script": "nix-mcp",
-          "package": "nix-connector",
-          "subfolder": "packages/nix-connector",
-          "toolPrefix": "nix_"
-        },
-        {
-          "id": "onlinetrade",
-          "script": "onlinetrade-mcp",
-          "package": "onlinetrade-connector",
-          "subfolder": "packages/onlinetrade-connector",
-          "toolPrefix": "onlinetrade_"
-        },
-        {
-          "id": "marketplace",
-          "script": "marketplace-mcp",
-          "package": "marketplace-connector",
-          "subfolder": "packages/marketplace-connector",
-          "toolPrefix": ""
-        }
+        "wb-mcp",
+        "ozon-mcp",
+        "yandex-mcp",
+        "detmir-mcp",
+        "compare-mcp",
+        "avito-mcp",
+        "taobao-mcp",
+        "megamarket-mcp",
+        "lamoda-mcp",
+        "dns-mcp",
+        "citilink-mcp",
+        "aliexpress-mcp",
+        "cian-mcp",
+        "regard-mcp",
+        "compday-mcp",
+        "bit28-mcp",
+        "mvideo-mcp",
+        "eldorado-mcp",
+        "priceru-mcp",
+        "youla-mcp",
+        "kns-mcp",
+        "nix-mcp",
+        "onlinetrade-mcp",
+        "marketplace-mcp"
       ]
     }
   },

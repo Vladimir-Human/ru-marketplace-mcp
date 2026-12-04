@@ -19,7 +19,31 @@ import json
 from pathlib import Path
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
-BANNED = ("asyncio", "httpx", "fastmcp", "subprocess", "socket", "mcp_core.transport", "mcp_core.http")
+BANNED = (
+    "asyncio",
+    "httpx",
+    "fastmcp",
+    "subprocess",
+    "socket",
+    "playwright",
+    "curl_cffi",
+    "websockets",
+    "urllib.request",
+    "http.client",
+    "requests",
+    "aiohttp",
+    "os",
+    "pathlib",
+    "importlib",
+    "mcp_core.transport",
+    "mcp_core.http",
+    "mcp_core.official_api",
+)
+_PURE_BANNED_BUILTINS = frozenset({"open", "eval", "exec", "compile", "__import__"})
+_PURE_BANNED_TIME_CALLS = frozenset(
+    {"time", "time_ns", "monotonic", "monotonic_ns", "perf_counter", "perf_counter_ns", "sleep"}
+)
+_PURE_BANNED_DATE_CALLS = frozenset({"now", "utcnow", "today"})
 
 # START_BLOCK_CHECKER
 
@@ -106,6 +130,33 @@ def _source_mount_pair(call: ast.Call) -> tuple[str, str] | None:
     return (mount, module) if mount and module else None
 
 
+def _purity_violations(tree: ast.AST, path: str) -> list[tuple[str, str, str]]:
+    """Detect non-import impurity constructs in a module listed under baseline['pure']."""
+    found: list[tuple[str, str, str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Await):
+            found.append((f"{path}:{node.lineno}", "purity", "await in pure module"))
+        elif isinstance(node, ast.Attribute) and node.attr == "environ":
+            found.append((f"{path}:{node.lineno}", "purity", f"forbidden env access {ast.unparse(node)}"))
+        elif isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Name) and func.id in _PURE_BANNED_BUILTINS:
+                found.append((f"{path}:{node.lineno}", "purity", f"forbidden call {func.id}()"))
+            elif isinstance(func, ast.Attribute):
+                attr = func.attr
+                base = ast.unparse(func.value)
+                if attr in _PURE_BANNED_BUILTINS and base in {"builtins", "io"}:
+                    found.append((f"{path}:{node.lineno}", "purity", f"forbidden call {base}.{attr}()"))
+                elif (attr in _PURE_BANNED_TIME_CALLS and base == "time") or (
+                    attr in _PURE_BANNED_DATE_CALLS
+                    and (base in {"datetime", "date"} or base.endswith(".datetime") or base.endswith(".date"))
+                ):
+                    found.append((f"{path}:{node.lineno}", "purity", f"forbidden wall-clock call {base}.{attr}()"))
+                elif attr == "import_module":
+                    found.append((f"{path}:{node.lineno}", "purity", f"forbidden dynamic import {base}.{attr}()"))
+    return found
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
@@ -136,9 +187,8 @@ def main():
                     failures.append((f"{path}:{node.lineno}", "boundary", f"load {name or ast.unparse(node)}"))
                 if path in baseline["pure"] and any(name == b or name.startswith(b + ".") for b in BANNED):
                     failures.append((f"{path}:{node.lineno}", "purity", f"forbidden import {name}"))
-        for node in ast.walk(tree):
-            if path in baseline["pure"] and isinstance(node, ast.Await):
-                failures.append((f"{path}:{node.lineno}", "purity", "await in pure module"))
+        if path in baseline["pure"]:
+            failures.extend(_purity_violations(tree, path))
     for kind, measured, limit, slack in (("files", files, 1200, 100), ("functions", functions, 150, 20)):
         for key, (size, line) in measured.items():
             path = key.split("::")[0] + (f":{line}" if line else "")

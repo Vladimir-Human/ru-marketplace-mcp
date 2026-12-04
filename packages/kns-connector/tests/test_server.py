@@ -18,7 +18,9 @@ import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 from kns_connector import __version__, server
+from mcp_core.errors import RateLimitedError
 from mcp_core.output_schema import registered_tools
+from mcp_core.pacing import host_cooldowns
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -34,9 +36,11 @@ def error_payload(exc: ToolError) -> dict[str, Any]:
 @pytest.fixture(autouse=True)
 def reset_state(monkeypatch: pytest.MonkeyPatch):
     server._cache.clear()
+    host_cooldowns().reset()
     monkeypatch.setattr(server._limiter, "min_gap_s", 0.0)
     yield
     server._cache.clear()
+    host_cooldowns().reset()
 
 
 def stub_transport(
@@ -523,3 +527,23 @@ async def test_search_redirect_to_oos_vs_instock_priceless_card_cache_consistenc
     assert ok.meta.healthy is True
     assert ok.items[0].price_rub == 22725.0
     assert card_calls == 2 and len(server._cache) == 1
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+async def test_get_with_location_respects_host_cooldowns(monkeypatch: pytest.MonkeyPatch) -> None:
+    hits = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal hits
+        hits += 1
+        return httpx.Response(429, text="slow down", headers={"Retry-After": "30"})
+
+    monkeypatch.setattr(server._settings, "net_retries", 0)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        status, _text, _loc = await server._get_with_location(client, f"{server.SITE_BASE}/search.aspx?s_word=cpu")
+        assert status == 429
+        assert hits == 1
+
+        with pytest.raises(RateLimitedError):
+            await server._get_with_location(client, f"{server.SITE_BASE}/search.aspx?s_word=gpu")
+        assert hits == 1, "active HostCooldowns window must fast-fail without hitting upstream"

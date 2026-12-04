@@ -164,6 +164,49 @@ def test_registration_is_idempotent():
 
 
 @pytest.mark.req("R-TOOL-RESOURCES")
+def test_registration_defers_guide_and_error_rendering_until_read(monkeypatch: pytest.MonkeyPatch):
+    """Registration and resources/list must not pay schema/guide rendering upfront."""
+    from mcp_core import resources as resources_mod
+
+    guide_calls: list[str] = []
+    error_calls: list[str] = []
+    orig_render_guide = resources_mod.render_guide
+    orig_render_error = resources_mod.render_error_reference
+
+    def spy_guide(tool_name: str, output_schema: dict[str, object] | None = None) -> str:
+        guide_calls.append(tool_name)
+        return orig_render_guide(tool_name, output_schema)
+
+    def spy_error() -> str:
+        error_calls.append("errors")
+        return orig_render_error()
+
+    monkeypatch.setattr(resources_mod, "render_guide", spy_guide)
+    monkeypatch.setattr(resources_mod, "render_error_reference", spy_error)
+
+    app = _wb_app()
+    assert register_reference_resources(app) == 2
+    assert guide_calls == []
+    assert error_calls == []
+
+    async def list_then_read() -> tuple[list[str], str, str]:
+        async with Client(app) as client:
+            listed = [str(item.uri) for item in await client.list_resources()]
+            assert guide_calls == []
+            assert error_calls == []
+            guide_text = (await client.read_resource(guide_uri("wb_card")))[0].text
+            error_text = (await client.read_resource(ERROR_REFERENCE_URI))[0].text
+            return listed, guide_text, error_text
+
+    listed, guide_text, error_text = asyncio.run(list_then_read())
+    assert set(listed) == {guide_uri("wb_card"), ERROR_REFERENCE_URI}
+    assert guide_calls == ["wb_card"]
+    assert error_calls == ["errors"]
+    assert guide_text.startswith("# wb_card")
+    assert error_text.startswith("# Marketplace error reference")
+
+
+@pytest.mark.req("R-TOOL-RESOURCES")
 def test_every_guide_is_readable_through_an_in_process_client():
     app = _wb_app()
 

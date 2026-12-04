@@ -12,6 +12,7 @@ import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 from mcp_core.cache import TTLCache
+from mcp_core.pacing import host_cooldowns
 from mcp_core.transport.http_tier import RateLimiter
 from priceru_connector import server
 
@@ -26,6 +27,7 @@ def _load(name: str) -> dict[str, Any]:
 def _reset_state(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(server, "_cache", TTLCache(ttl_s=120.0, max_entries=64))
     monkeypatch.setattr(server, "_limiter", RateLimiter(min_gap_s=0.0))
+    host_cooldowns().reset()
 
 
 # ---------------------------------------------------------------------------
@@ -500,3 +502,46 @@ async def test_request_raw_timeout_maps_to_timeout_error(monkeypatch: pytest.Mon
     with pytest.raises(ToolError) as caught:
         await server.priceru_search(query="ноутбук")
     assert json.loads(str(caught.value))["error"] == "timeout"
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+async def test_request_raw_respects_host_cooldowns(monkeypatch: pytest.MonkeyPatch) -> None:
+    hits = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal hits
+        hits += 1
+        return httpx.Response(429, text="slow down", headers={"Retry-After": "30"})
+
+    monkeypatch.setattr(
+        server,
+        "build_client",
+        lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), headers=kwargs.get("headers")),
+    )
+    monkeypatch.setattr(server._settings, "net_retries", 0)
+    status, _body = await server._request_raw("POST", f"{server.API_BASE}/search", json_body={}, label="priceru_search")
+    assert status == 429
+    assert hits == 1
+
+    with pytest.raises(ToolError) as exc:
+        await server._request_raw("POST", f"{server.API_BASE}/search", json_body={}, label="priceru_search")
+    assert json.loads(str(exc.value))["error"] == "rate_limited"
+    assert hits == 1, "active HostCooldowns window must fast-fail without hitting upstream"
+
+
+@pytest.mark.req("R-SELFCHECK-GATES-PRICE")
+async def test_selfcheck_gates_search_drift_warnings(monkeypatch: pytest.MonkeyPatch) -> None:
+    bad_search = copy.deepcopy(_load("search_dyson_live.json"))
+    bad_search["items"].append("not-a-dict-entry")
+
+    async def fake_raw(method: str, url: str, **kwargs: Any) -> tuple[int, str]:
+        if url.endswith("/v4/search"):
+            return 200, json.dumps(bad_search)
+        if "/offers" in url:
+            return 200, json.dumps(_load("model_offers_live.json"))
+        return 200, json.dumps(_load("model_card_live.json"))
+
+    monkeypatch.setattr(server, "_request_raw", fake_raw)
+    res = await server.priceru_selfcheck()
+    assert res.status == "drift_detected"
+    assert res.checks["search"].state == "drift"

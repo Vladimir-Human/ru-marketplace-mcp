@@ -11,6 +11,7 @@ import httpx
 import pytest
 from fastmcp.exceptions import ToolError
 from mcp_core.errors import NotFoundError, RateLimitedError, TransportDownError, raise_tool_error
+from mcp_core.pacing import host_cooldowns
 from mvideo_connector import server
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -27,6 +28,7 @@ def _error_payload(err: ToolError) -> dict[str, Any]:
 @pytest.fixture(autouse=True)
 def reset_state(monkeypatch: pytest.MonkeyPatch) -> None:
     server._cache.clear()
+    host_cooldowns().reset()
     monkeypatch.setattr(server._limiter, "min_gap_s", 0.0)
 
 
@@ -358,6 +360,66 @@ async def test_mvideo_selfcheck_tri_state(monkeypatch: pytest.MonkeyPatch) -> No
     _stub_request_json(monkeypatch, {"/bff/products/v2/search": raise_down})
     inc2 = await server.mvideo_selfcheck()
     assert inc2.status == "inconclusive"
+
+
+@pytest.mark.req("R-MVIDEO-CONNECTOR.errors-cache-selfcheck", "R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+async def test_request_json_timeout_and_host_cooldown_propagation(monkeypatch: pytest.MonkeyPatch) -> None:
+    hits = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal hits
+        hits += 1
+        if "timeout" in str(request.url):
+            raise httpx.ReadTimeout("mvideo timeout", request=request)
+        return httpx.Response(429, text="Too Many Requests", headers={"Retry-After": "45"})
+
+    monkeypatch.setattr(
+        server,
+        "build_client",
+        lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), headers=kwargs.get("headers")),
+    )
+    monkeypatch.setattr(server._settings, "net_retries", 0)
+
+    with pytest.raises(ToolError) as to_exc:
+        await server._request_json("GET", "https://www.mvideo.ru/bff/timeout", "mvideo_search")
+    assert _error_payload(to_exc.value)["error"] == "timeout"
+
+    hits = 0
+    with pytest.raises(ToolError) as rl1:
+        await server._request_json("GET", "https://www.mvideo.ru/bff/rate", "mvideo_search")
+    assert _error_payload(rl1.value)["error"] == "rate_limited"
+    assert hits == 1
+
+    with pytest.raises(ToolError) as rl2:
+        await server._request_json("GET", "https://www.mvideo.ru/bff/next", "mvideo_search")
+    assert _error_payload(rl2.value)["error"] == "rate_limited"
+    assert hits == 1, "active HostCooldowns window must fast-fail without hitting upstream"
+
+
+@pytest.mark.req("R-SELFCHECK-GATES-PRICE", "R-MVIDEO-CONNECTOR.errors-cache-selfcheck")
+async def test_mvideo_selfcheck_gates_priceless_card(monkeypatch: pytest.MonkeyPatch) -> None:
+    prices_empty = {"success": True, "body": {"materialPrices": []}}
+
+    def route_prices(method: str, url: str, _body: Any) -> Any:
+        # Return priced search batch, then unpriced single-SKU card price call.
+        if "," in url:
+            return _load("prices.json")
+        return prices_empty
+
+    _stub_request_json(
+        monkeypatch,
+        {
+            "/bff/products/v2/search": _load("search_ids.json"),
+            "/bff/product-details/list": _load("details_list.json"),
+            "/bff/products/prices": route_prices,
+            "/bff/product-details?productId=400839571": _load("card.json"),
+        },
+    )
+    res = await server.mvideo_selfcheck()
+    assert res.status == "drift_detected"
+    assert res.checks["search"].state == "healthy"
+    assert res.checks["card"].state == "drift"
+    assert res.checks["card"].reason == "no_prices"
 
 
 # END_BLOCK_SELFCHECK_TESTS

@@ -12,6 +12,7 @@ import pytest
 from eldorado_connector import server
 from fastmcp.exceptions import ToolError
 from mcp_core.errors import RateLimitedError, TransportDownError, raise_tool_error
+from mcp_core.pacing import host_cooldowns
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -27,6 +28,7 @@ def _error_payload(err: ToolError) -> dict[str, Any]:
 @pytest.fixture(autouse=True)
 def reset_state(monkeypatch: pytest.MonkeyPatch) -> None:
     server._cache.clear()
+    host_cooldowns().reset()
     monkeypatch.setattr(server._limiter, "min_gap_s", 0.0)
 
 
@@ -396,6 +398,48 @@ async def test_eldorado_selfcheck_tri_state(monkeypatch: pytest.MonkeyPatch) -> 
     _stub_fetch_text(monkeypatch, {"/search.data": raise_down})
     inc2 = await server.eldorado_selfcheck()
     assert inc2.status == "inconclusive"
+
+
+@pytest.mark.req("R-ELDORADO-CONNECTOR", "R-ELDORADO-CONNECTOR.errors-cache-selfcheck")
+async def test_fetch_text_timeout_maps_to_upstream_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("upstream slow", request=request)
+
+    monkeypatch.setattr(
+        server,
+        "build_client",
+        lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), headers=kwargs.get("headers")),
+    )
+    monkeypatch.setattr(server._settings, "net_retries", 0)
+    with pytest.raises(ToolError) as exc:
+        await server._fetch_text("https://www.eldorado.ru/search.data?q=test", "eldorado_search")
+    assert _error_payload(exc.value)["error"] == "timeout"
+
+
+@pytest.mark.req("R-SELFCHECK-GATES-PRICE", "R-ELDORADO-CONNECTOR.errors-cache-selfcheck")
+async def test_eldorado_selfcheck_gates_priceless_card_and_validation_warnings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Priceless in-stock card derived from the real fixture must report drift (no_prices), never healthy.
+    priceless_card = (
+        _raw("card_data.json")
+        .replace('"104\u00a0086 ₽"', '""')
+        .replace("104086", "0")
+        .replace('"147\u00a0777 ₽"', '""')
+        .replace("147777", "0")
+    )
+    _stub_fetch_text(
+        monkeypatch,
+        {
+            "/search.data": (200, _raw("search_data.json")),
+            "/products/400444019.data": (200, priceless_card),
+        },
+    )
+    res = await server.eldorado_selfcheck()
+    assert res.status == "drift_detected"
+    assert res.checks["search"].state == "healthy"
+    assert res.checks["card"].state == "drift"
+    assert res.checks["card"].reason == "no_prices"
 
 
 # END_BLOCK_SELFCHECK_TESTS

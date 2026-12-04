@@ -38,7 +38,6 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 
 from __future__ import annotations
 
-import asyncio
 import datetime
 import json
 import logging
@@ -53,6 +52,7 @@ from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
 from mcp_core.errors import (
     BadRequestError,
+    ConnectorError,
     NotFoundError,
     ParserDriftError,
     RateLimitedError,
@@ -68,12 +68,11 @@ from mcp_core.resources import register_reference_resources
 from mcp_core.sources import BY_NAME
 from mcp_core.transport import (
     DEFAULT_USER_AGENT,
-    RETRYABLE_STATUSES,
     BodyTooLargeError,
     RateLimiter,
     build_client,
     proxy_from_env,
-    read_capped_text,
+    request_with_retries,
 )
 from pydantic import Field
 
@@ -167,48 +166,40 @@ async def _request_json(
     json_payload: dict[str, Any] | None = None,
     referer: str = f"{SITE_BASE}/",
 ) -> Any:
-    """Execute one bounded BFF request with gateway-only retries (never retries 429 or 4xx)."""
+    """Execute one bounded BFF request via shared ``request_with_retries`` (respects HostCooldowns)."""
     log_event(f"{label}: {method} {url}", level=logging.DEBUG, logger_name=__name__)
     headers = _bff_headers(referer=referer, json_body=json_payload is not None)
-    retries = _settings.net_retries
-    backoff_s = _settings.net_backoff_s
-    max_bytes = _settings.max_body_bytes
     client = build_client(timeout_s=_settings.timeout, headers=headers, proxy=_proxy())
-    status = 0
-    text = ""
-    last_exc: Exception | None = None
     async with client:
-        for attempt in range(retries + 1):
-            await _limiter.wait()
-            try:
-                req = client.build_request(method, url, json=json_payload)
-                resp = await client.send(req, stream=True)
-                try:
-                    cap = min(max_bytes, 64_000) if resp.status_code >= 400 else max_bytes
-                    text = await read_capped_text(resp, cap)
-                    status = resp.status_code
-                finally:
-                    await resp.aclose()
-            except BodyTooLargeError as exc:
-                raise_tool_error(TransportDownError(f"{label}: {exc}", provider="mvideo"))
-            except httpx.TransportError as exc:
-                last_exc = exc
-                if attempt < retries:
-                    await asyncio.sleep(backoff_s * (2**attempt))
-                    continue
-                detail = _redact(str(exc)).strip() or "(no message)"
-                raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}: {detail}", provider="mvideo"))
+        try:
+            resp = await request_with_retries(
+                client,
+                method,
+                url,
+                json=json_payload,
+                max_bytes=_settings.max_body_bytes,
+                retries=_settings.net_retries,
+                backoff_s=_settings.net_backoff_s,
+                limiter=_limiter,
+                error_body_max_bytes=64_000,
+                provider="mvideo",
+                label=label,
+            )
+        except ConnectorError as exc:
+            raise_tool_error(exc)
+            raise AssertionError("unreachable") from exc  # pragma: no cover
+        except BodyTooLargeError as exc:
+            raise_tool_error(TransportDownError(f"{label}: {exc}", provider="mvideo"))
+            raise AssertionError("unreachable") from exc  # pragma: no cover
+        except httpx.TransportError as exc:
+            detail = _redact(str(exc)).strip() or "(no message)"
+            raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}: {detail}", provider="mvideo"))
+            raise AssertionError("unreachable") from exc  # pragma: no cover
 
-            if status in RETRYABLE_STATUSES and attempt < retries:
-                await asyncio.sleep(backoff_s * (2**attempt))
-                continue
-            break
-        else:  # pragma: no cover - loop always exits via break or raise
-            if last_exc is not None:
-                raise_tool_error(TransportDownError(f"{label}: {_redact(str(last_exc))}", provider="mvideo"))
-
+    status = resp.status_code
+    text = resp.text
     if status == 429:
-        raise_tool_error(RateLimitedError("mvideo"))
+        raise_tool_error(RateLimitedError("mvideo", retry_after_s=resp.retry_after_s))
     if status == 404:
         raise_tool_error(NotFoundError(f"{label}: resource not found upstream", provider="mvideo"))
     if status >= 500:
@@ -483,6 +474,57 @@ async def mvideo_selfcheck(ctx: Context | None = None) -> MvideoSelfcheckRespons
         raise_tool_error_from(exc, _redact(f"mvideo_selfcheck failed: {exc}"))
 
 
+async def _check_mvideo_card(live_pid: str, card_baseline: str) -> dict[str, Any]:
+    try:
+        detail_payload = await _fetch_card_detail(live_pid)
+        prices_payload = await _fetch_prices([live_pid], referer=f"{SITE_BASE}/products/{live_pid}")
+    except Exception as exc:
+        return R.selfcheck_error_entry(exc, baseline=card_baseline)
+
+    card, card_extra = parser.parse_product_card(
+        detail_payload,
+        parser.parse_prices_map(prices_payload),
+        requested_id=live_pid,
+        site_base=SITE_BASE,
+        hosts=ALLOWED_HOSTS,
+    )
+    if card is None or not card.title:
+        return R.selfcheck_entry(
+            "drift",
+            baseline=card_baseline,
+            reason="parse_smoke_failed",
+            notes=[f"card {live_pid} parsed without title"],
+        )
+    if card.price_rub is None and card.is_available is not False:
+        return R.selfcheck_entry(
+            "drift",
+            baseline=card_baseline,
+            reason="no_prices",
+            priced=0,
+            notes=[f"card {live_pid} parsed without readable regular price"],
+        )
+    card_dict = card.model_dump(by_alias=True, exclude={"meta"})
+    warnings = list(card_extra)
+    warnings.extend(R.validate_offer({**card_dict, "in_stock": card.is_available}))
+    drift_card = R.shape_drift_warning(detail_payload, ((k,) for k in CARD_REQUIRED_KEYS), source="mvideo_card")
+    if drift_card:
+        warnings.append(drift_card)
+    if bad := R.health_warnings(warnings):
+        return R.selfcheck_entry(
+            "drift",
+            baseline=card_baseline,
+            reason="validation_failed",
+            priced=1 if card.price_rub is not None else 0,
+            notes=bad[:3],
+        )
+    return R.selfcheck_entry(
+        "healthy",
+        baseline=card_baseline,
+        priced=1 if card.price_rub is not None else 0,
+        notes=[f"card {live_pid} parsed ({'priced' if card.price_rub is not None else 'unpriced'})"],
+    )
+
+
 async def _mvideo_selfcheck_impl(ctx: Context | None) -> MvideoSelfcheckResponse:
     checks: dict[str, dict[str, Any]] = {}
     search_baseline = "bff-v2-search-v1"
@@ -525,10 +567,19 @@ async def _mvideo_selfcheck_impl(ctx: Context | None) -> MvideoSelfcheckResponse
                     checks["search"] = R.selfcheck_error_entry(exc, baseline=search_baseline)
                 else:
                     prices_map = parser.parse_prices_map(prices_payload)
-                    items, _ = parser.parse_search_items(
+                    items, extra_warnings = parser.parse_search_items(
                         pids[:5], details_payload, prices_map, site_base=SITE_BASE, hosts=ALLOWED_HOSTS
                     )
                     priced = [it for it in items if it.price_rub is not None]
+                    if priced:
+                        live_pid = priced[0].product_id
+                    val_warnings = list(extra_warnings)
+                    if items:
+                        val_warnings.extend(
+                            R.validate_items(
+                                [it.model_dump() for it in items], require_title=True, absent_price="no_prices_on_page"
+                            )
+                        )
                     if not items:
                         checks["search"] = R.selfcheck_entry(
                             "drift", baseline=search_baseline, reason="parse_smoke_failed", notes=["zero details"]
@@ -540,6 +591,14 @@ async def _mvideo_selfcheck_impl(ctx: Context | None) -> MvideoSelfcheckResponse
                             reason=reason,
                             priced=0,
                             notes=["no item carried a readable regular price"],
+                        )
+                    elif bad := R.health_warnings(val_warnings):
+                        checks["search"] = R.selfcheck_entry(
+                            "drift",
+                            baseline=search_baseline,
+                            reason="validation_failed",
+                            priced=len(priced),
+                            notes=bad[:3],
                         )
                     else:
                         checks["search"] = R.selfcheck_entry(
@@ -558,33 +617,7 @@ async def _mvideo_selfcheck_impl(ctx: Context | None) -> MvideoSelfcheckResponse
             notes=["search produced no live SKU to probe card"],
         )
     else:
-        try:
-            detail_payload = await _fetch_card_detail(live_pid)
-            prices_payload = await _fetch_prices([live_pid], referer=f"{SITE_BASE}/products/{live_pid}")
-        except Exception as exc:
-            checks["card"] = R.selfcheck_error_entry(exc, baseline=card_baseline)
-        else:
-            card, _ = parser.parse_product_card(
-                detail_payload,
-                parser.parse_prices_map(prices_payload),
-                requested_id=live_pid,
-                site_base=SITE_BASE,
-                hosts=ALLOWED_HOSTS,
-            )
-            if card is None or not card.title:
-                checks["card"] = R.selfcheck_entry(
-                    "drift",
-                    baseline=card_baseline,
-                    reason="parse_smoke_failed",
-                    notes=[f"card {live_pid} parsed without title"],
-                )
-            else:
-                checks["card"] = R.selfcheck_entry(
-                    "healthy",
-                    baseline=card_baseline,
-                    priced=1 if card.price_rub is not None else 0,
-                    notes=[f"card {live_pid} parsed ({'priced' if card.price_rub is not None else 'unpriced'})"],
-                )
+        checks["card"] = await _check_mvideo_card(live_pid, card_baseline)
 
     result_dict = R.selfcheck_result(
         "mvideo",

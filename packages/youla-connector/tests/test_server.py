@@ -12,6 +12,7 @@ import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 from mcp_core.cache import TTLCache
+from mcp_core.pacing import host_cooldowns
 from mcp_core.transport.http_tier import RateLimiter
 from youla_connector import server
 
@@ -26,6 +27,7 @@ def _load(name: str) -> dict[str, Any]:
 def _reset_state(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(server, "_cache", TTLCache(ttl_s=120.0, max_entries=64))
     monkeypatch.setattr(server, "_limiter", RateLimiter(min_gap_s=0.0))
+    host_cooldowns().reset()
 
 
 # ---------------------------------------------------------------------------
@@ -362,3 +364,66 @@ async def test_request_raw_timeout_maps_to_timeout_error(monkeypatch: pytest.Mon
     with pytest.raises(ToolError) as caught:
         await server.youla_search(query="ноутбук")
     assert json.loads(str(caught.value))["error"] == "timeout"
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+async def test_request_raw_respects_host_cooldowns(monkeypatch: pytest.MonkeyPatch) -> None:
+    hits = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal hits
+        hits += 1
+        return httpx.Response(429, text="slow down", headers={"Retry-After": "30"})
+
+    monkeypatch.setattr(
+        server,
+        "build_client",
+        lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), headers=kwargs.get("headers")),
+    )
+    monkeypatch.setattr(server._settings, "net_retries", 0)
+    status, _body = await server._request_raw("POST", server.GRAPHQL_URL, json_body={}, label="youla_search")
+    assert status == 429
+    assert hits == 1
+
+    with pytest.raises(ToolError) as exc:
+        await server._request_raw("POST", server.GRAPHQL_URL, json_body={}, label="youla_search")
+    assert json.loads(str(exc.value))["error"] == "rate_limited"
+    assert hits == 1, "active HostCooldowns window must fast-fail without hitting upstream"
+
+
+@pytest.mark.req("R-SELFCHECK-GATES-PRICE")
+async def test_selfcheck_gates_priceless_card_and_search_drift_warnings(monkeypatch: pytest.MonkeyPatch) -> None:
+    search_fx = _load("search_laptop_live.json")
+    priceless_card = copy.deepcopy(_load("card_dyson_live.json"))
+    priceless_card["data"]["price"] = 0
+    priceless_card["data"]["discounted_price"] = 0
+    priceless_card["data"]["price_with_discount_seller"] = 0
+    priceless_card["data"]["is_published"] = True
+    priceless_card["data"]["is_sold"] = False
+    priceless_card["data"]["is_archived"] = False
+
+    async def fake_raw(method: str, url: str, **kwargs: Any) -> tuple[int, str]:
+        if url == server.GRAPHQL_URL:
+            return 200, json.dumps(search_fx)
+        return 200, json.dumps(priceless_card)
+
+    monkeypatch.setattr(server, "_request_raw", fake_raw)
+    res = await server.youla_selfcheck()
+    assert res.status == "drift_detected"
+    assert res.checks["search"].state == "healthy"
+    assert res.checks["card"].state == "drift"
+    assert res.checks["card"].reason == "no_prices"
+
+    # Search drift warnings (e.g. skipped invalid listing id) must also fail search selfcheck.
+    bad_search = copy.deepcopy(search_fx)
+    bad_search["data"]["feed"]["items"].append({"__typename": "ProductItem", "product": {"id": "not-valid-hex"}})
+
+    async def fake_raw_warn(method: str, url: str, **kwargs: Any) -> tuple[int, str]:
+        if url == server.GRAPHQL_URL:
+            return 200, json.dumps(bad_search)
+        return 200, json.dumps(_load("card_dyson_live.json"))
+
+    monkeypatch.setattr(server, "_request_raw", fake_raw_warn)
+    res_warn = await server.youla_selfcheck()
+    assert res_warn.status == "drift_detected"
+    assert res_warn.checks["search"].state == "drift"

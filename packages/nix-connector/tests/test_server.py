@@ -17,7 +17,9 @@ import httpx
 import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
+from mcp_core.errors import RateLimitedError
 from mcp_core.output_schema import registered_tools
+from mcp_core.pacing import host_cooldowns
 from nix_connector import __version__, server
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -34,10 +36,12 @@ def error_payload(exc: ToolError) -> dict[str, Any]:
 @pytest.fixture(autouse=True)
 def reset_state(monkeypatch: pytest.MonkeyPatch):
     server._cache.clear()
+    host_cooldowns().reset()
     monkeypatch.setattr(server, "_session_id", "")
     monkeypatch.setattr(server._limiter, "min_gap_s", 0.0)
     yield
     server._cache.clear()
+    host_cooldowns().reset()
 
 
 def stub_search(
@@ -464,3 +468,25 @@ async def test_selfcheck_empty_search_reports_empty_search_reason(monkeypatch: p
     assert res.checks["search"].state == "drift"
     assert res.checks["search"].model_dump().get("reason") == "empty_search"
     assert res.checks["card"].state == "inconclusive"
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+async def test_nix_http_helpers_respect_host_cooldowns(monkeypatch: pytest.MonkeyPatch) -> None:
+    hits = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal hits
+        hits += 1
+        return httpx.Response(429, text="slow down", headers={"Retry-After": "30"})
+
+    monkeypatch.setattr(server._settings, "net_retries", 0)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        status, _raw, _enc, _loc = await server._get_bytes_with_retries(
+            client, f"{server.SITE_BASE}/goods.php?good_id=1"
+        )
+        assert status == 429
+        assert hits == 1
+
+        with pytest.raises(RateLimitedError):
+            await server._post_fast_search(client, "ssid", "cpu", 1, "moscow")
+        assert hits == 1, "active HostCooldowns window recorded by GET must fast-fail POST without hitting upstream"

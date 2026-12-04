@@ -21,7 +21,9 @@ from fastmcp import Client
 from fastmcp.exceptions import ToolError
 from fastmcp.tools import Tool
 from mcp.shared.exceptions import MCPDeprecationWarning
+from mcp_core.errors import RateLimitedError
 from mcp_core.output_schema import registered_tools
+from mcp_core.pacing import host_cooldowns
 from mcp_core.sources import MARKETPLACE_PRICE_WORDING
 from mcp_core.transport.http_tier import BodyTooLargeError
 from regard_connector import server
@@ -45,9 +47,11 @@ def error_payload(err: ToolError) -> dict[str, Any]:
 @pytest.fixture(autouse=True)
 def clear_cache_and_gap(monkeypatch: pytest.MonkeyPatch):
     server._cache.clear()
+    host_cooldowns().reset()
     monkeypatch.setattr(server._limiter, "min_gap_s", 0.0)
     yield
     server._cache.clear()
+    host_cooldowns().reset()
 
 
 def stub_post(
@@ -631,6 +635,21 @@ async def test_post_helper_never_retries_429_retries_503_and_caps_body() -> None
     assert status == 429
     assert retry_after == 15.0
     assert attempts == 1, "HTTP 429 must never be retried"
+
+    # Active HostCooldowns recorded by the 429 must fast-fail the next request before hitting upstream.
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler_429)) as client:
+        with pytest.raises(RateLimitedError):
+            await server._post_text_with_retries(
+                client,
+                server.SEARCH_ENDPOINT,
+                payload={"start": 0, "length": 1, "scope": {"search": "Ryzen"}},
+                max_bytes=1024,
+                retries=2,
+                backoff_s=0.0,
+                limiter=server._limiter,
+            )
+    assert attempts == 1, "active HostCooldowns window must fast-fail without hitting upstream"
+    host_cooldowns().reset()
 
     attempts_503 = 0
 

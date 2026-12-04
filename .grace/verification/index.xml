@@ -96,6 +96,7 @@
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_preflight_fast_fails_open_cdp_breaker_without_spawning_source" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_rate_limited_outcome_propagates_cooldown_to_next_compare_call" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation,R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_unexpected_error_in_one_source_never_corrupts_sibling_offers_or_timestamps" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
+    <test file="packages/kns-connector/tests/test_server.py" name="test_get_with_location_respects_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_avito_search_does_not_cache_unhealthy_and_card_caches_healthy_only" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_citilink_429_after_warmup_records_host_cooldown" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_citilink_does_not_cache_unhealthy_search_or_card" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
@@ -118,6 +119,11 @@
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_normalize_cache_key_is_deterministic" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_single_flight_coalesces_same_key_and_runs_distinct_keys_in_parallel" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_single_flight_context_manager_coalesces_and_cleans_up" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/mcp-core/tests/test_http_tier.py" name="test_request_with_retries_enforces_cooldowns_no_429_retry_and_timeout_mapping" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation,R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
+    <test file="packages/mvideo-connector/tests/test_server.py" name="test_request_json_timeout_and_host_cooldown_propagation" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_nix_http_helpers_respect_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/priceru-connector/tests/test_server.py" name="test_request_raw_respects_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/youla-connector/tests/test_server.py" name="test_request_raw_respects_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
   </requirement>
   <requirement id="R-CACHE-VALIDATED" kind="requirement" state="tested">
     <test file="packages/aliexpress-connector/tests/test_tile_and_card_truth.py" name="test_card_orders_regex_parses_singular_and_paucal_forms_and_gates_cache" requirements="R-CACHE-VALIDATED" />
@@ -1000,7 +1006,9 @@
   <requirement id="R-ELDORADO-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/eldorado-connector/tests/test_parser.py" name="test_extract_product_id_rejects_untrusted_or_malformed_inputs" requirements="R-ELDORADO-CONNECTOR,R-ELDORADO-CONNECTOR.hosts" />
     <test file="packages/eldorado-connector/tests/test_parser.py" name="test_real_captured_card_data_matches_ground_truth_and_strips_reviewer_pii" requirements="R-ELDORADO-CONNECTOR,R-ELDORADO-CONNECTOR.prices-and-pii" />
+    <test file="packages/eldorado-connector/tests/test_server.py" name="test_eldorado_selfcheck_gates_priceless_card_and_validation_warnings" requirements="R-ELDORADO-CONNECTOR.errors-cache-selfcheck" />
     <test file="packages/eldorado-connector/tests/test_server.py" name="test_eldorado_selfcheck_tri_state" requirements="R-ELDORADO-CONNECTOR,R-ELDORADO-CONNECTOR.errors-cache-selfcheck" />
+    <test file="packages/eldorado-connector/tests/test_server.py" name="test_fetch_text_timeout_maps_to_upstream_timeout" requirements="R-ELDORADO-CONNECTOR,R-ELDORADO-CONNECTOR.errors-cache-selfcheck" />
   </requirement>
   <requirement id="R-EMPTY-NOT-SUCCESS" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
     <test file="packages/compare-connector/tests/test_source_warnings.py" name="test_a_zero_offer_answer_whose_own_diagnostics_failed_is_not_ok" requirements="R-EMPTY-NOT-SUCCESS" title="R-COMPARE-EMPTY-TRUST: an empty answer from a source that reports a" />
@@ -1375,7 +1383,9 @@
   <requirement id="R-MVIDEO-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/mvideo-connector/tests/test_parser.py" name="test_extract_product_id_rejects_untrusted_or_malformed_inputs" requirements="R-MVIDEO-CONNECTOR,R-MVIDEO-CONNECTOR.hosts" />
     <test file="packages/mvideo-connector/tests/test_parser.py" name="test_real_captured_search_pipeline_matches_ground_truth" requirements="R-MVIDEO-CONNECTOR,R-MVIDEO-CONNECTOR.prices" title="Real captured fixtures: regular price, old price, separate M.Club bonus, seller, stock." />
+    <test file="packages/mvideo-connector/tests/test_server.py" name="test_mvideo_selfcheck_gates_priceless_card" requirements="R-MVIDEO-CONNECTOR.errors-cache-selfcheck" />
     <test file="packages/mvideo-connector/tests/test_server.py" name="test_mvideo_selfcheck_tri_state" requirements="R-MVIDEO-CONNECTOR,R-MVIDEO-CONNECTOR.errors-cache-selfcheck" />
+    <test file="packages/mvideo-connector/tests/test_server.py" name="test_request_json_timeout_and_host_cooldown_propagation" requirements="R-MVIDEO-CONNECTOR.errors-cache-selfcheck" />
   </requirement>
   <requirement id="R-NAV-HOSTS" kind="requirement" state="tested" gaps="G-NAV-HOSTS-REDIRECT-LOADS">
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_card_popup_keeps_the_www_page_alias" requirements="R-NAV-HOSTS.kept-inputs" title="The leading-dot registry entry must work in the post-read redirect guard." />
@@ -1903,18 +1913,22 @@
     <test file="packages/compday-connector/tests/test_server.py" name="test_no_card_price_is_neither_cached_nor_healthy_in_selfcheck" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cache" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_selfcheck_healthy_and_priceless_drift" requirements="R-SELFCHECK-GATES-PRICE" />
+    <test file="packages/eldorado-connector/tests/test_server.py" name="test_eldorado_selfcheck_gates_priceless_card_and_validation_warnings" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/kns-connector/tests/test_server.py" name="test_selfcheck_empty_search_reports_empty_search_reason" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/kns-connector/tests/test_server.py" name="test_selfcheck_tri_state_healthy_drift_and_inconclusive" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/marketplace-connector/tests/conformance/test_selfcheck_gates_price.py" name="test_a_priceless_listing_never_reads_healthy" requirements="R-SELFCHECK-GATES-PRICE" title="The captured listing with every price unreadable must not read healthy." />
     <test file="packages/marketplace-connector/tests/conformance/test_selfcheck_gates_price.py" name="test_every_selfcheck_source_is_covered" requirements="R-SELFCHECK-GATES-PRICE" title="The registry is the list: a source with a selfcheck needs a case or a stated gap." />
     <test file="packages/marketplace-connector/tests/conformance/test_selfcheck_gates_price.py" name="test_the_captured_listing_reads_healthy" requirements="R-SELFCHECK-GATES-PRICE" title="The untouched capture is the healthy baseline: the gate must not cry drift." />
     <test file="packages/mcp-core/tests/test_price_gate.py" name="test_price_gate" requirements="R-SELFCHECK-GATES-PRICE" title="The decision depends on having items, not on a three-item minimum." />
+    <test file="packages/mvideo-connector/tests/test_server.py" name="test_mvideo_selfcheck_gates_priceless_card" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_selfcheck_empty_search_reports_empty_search_reason" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_selfcheck_tri_state_healthy_drift_and_inconclusive" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_ozon_selfcheck_includes_runtime_identity" requirements="R-SELFCHECK-GATES-PRICE" />
+    <test file="packages/priceru-connector/tests/test_server.py" name="test_selfcheck_gates_search_drift_warnings" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/wb-connector/tests/test_helpers.py" name="test_the_canary_counts_prices_the_way_the_search_tool_reads_them" requirements="R-SELFCHECK-GATES-PRICE" title="The captured v9 page keeps prices in sizes[].price; all three are priced." />
     <test file="packages/wb-connector/tests/test_helpers.py" name="test_the_canary_is_drift_when_identified_products_carry_no_price" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/wb-connector/tests/test_helpers.py" name="test_the_canary_is_drift_when_two_identified_products_carry_no_price" requirements="R-SELFCHECK-GATES-PRICE" title="Even a short listing must not certify prices the search tool cannot read." />
+    <test file="packages/youla-connector/tests/test_server.py" name="test_selfcheck_gates_priceless_card_and_search_drift_warnings" requirements="R-SELFCHECK-GATES-PRICE" />
   </requirement>
   <requirement id="R-SETTINGS-WIRED" kind="requirement" state="tested">
     <test file="packages/cian-connector/tests/test_search_bot_check.py" name="test_cian_timeout_is_the_only_bound_on_the_read" requirements="R-SETTINGS-WIRED.cian-read" />
@@ -1973,7 +1987,10 @@
     <test file="packages/mcp-core/tests/test_category_presets.py" name="test_unknown_preset_raises_listing_valid_presets" requirements="R-SOURCE-CATEGORY-PRESETS,R-SOURCE-CATEGORY-PRESETS.selection" />
   </requirement>
   <requirement id="R-SOURCE-REGISTRY" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_source_registry_parity.py" name="test_docker_compose_declares_every_shipped_server_service" requirements="R-SOURCE-REGISTRY" title="docker-compose.yml must expose one loopback HTTP service per shipped server." />
+    <test file="packages/marketplace-connector/tests/test_source_registry_parity.py" name="test_dockerfiles_copy_every_workspace_package_manifest" requirements="R-SOURCE-REGISTRY" title="Every workspace package pyproject.toml must be COPY-ed before uv sync --all-packages." />
     <test file="packages/marketplace-connector/tests/test_source_registry_parity.py" name="test_every_runnable_package_has_exactly_one_registry_entry" requirements="R-SOURCE-REGISTRY" title="The registry is not a list of the sources someone remembered." />
+    <test file="packages/marketplace-connector/tests/test_source_registry_parity.py" name="test_server_json_lists_every_shipped_server_once" requirements="R-SOURCE-REGISTRY" />
     <test file="packages/marketplace-connector/tests/test_source_registry_parity.py" name="test_the_cli_and_compare_tables_are_the_registry_projections" requirements="R-SOURCE-REGISTRY" />
     <test file="packages/marketplace-connector/tests/test_source_registry_parity.py" name="test_the_literal_mount_table_matches_the_registry" requirements="R-SOURCE-REGISTRY" title="server.py's mounts stay literal: test_dependency_parity.py parses it." />
   </requirement>
@@ -2022,6 +2039,7 @@
     <test file="packages/mcp-core/tests/test_resources.py" name="test_guide_carries_both_reference_sections_for_the_tool" requirements="R-TOOL-RESOURCES" title="The guide is the reference half: both headings, for the tool it names." />
     <test file="packages/mcp-core/tests/test_resources.py" name="test_guide_pointer_is_the_line_the_docstring_carries" requirements="R-TOOL-RESOURCES" />
     <test file="packages/mcp-core/tests/test_resources.py" name="test_mounting_children_keeps_one_owner_of_the_shared_error_uri" requirements="R-TOOL-RESOURCES" />
+    <test file="packages/mcp-core/tests/test_resources.py" name="test_registration_defers_guide_and_error_rendering_until_read" requirements="R-TOOL-RESOURCES" title="Registration and resources/list must not pay schema/guide rendering upfront." />
     <test file="packages/mcp-core/tests/test_resources.py" name="test_registration_is_idempotent" requirements="R-TOOL-RESOURCES" />
     <test file="scripts/test_gen_tools_doc.py" name="test_each_profile_lists_the_resources_it_serves" requirements="R-TOOL-RESOURCES" title="The reference half moved to resources, so the docs name them." />
   </requirement>
@@ -2048,6 +2066,7 @@
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_photos_zero_makes_no_extra_request_and_returns_the_plain_card" requirements="R-TRANSPORT" title="Review #199: photos=0 (the default) must not fetch anything beyond the card page." />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_sync_photo_get_disables_redirects_and_rechecks_host" requirements="R-TRANSPORT" />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_the_first_refusal_stops_the_photo_loop_with_its_status" requirements="R-TRANSPORT" title="Review #199: a photos_status for every outcome; the loop stops at the first one, no retry." />
+    <test file="packages/mcp-core/tests/test_facades.py" name="test_lazy_facades_do_not_eagerly_import_fastmcp_or_httpx" requirements="R-TRANSPORT" title="PEP 562 lazy facades keep CLI --help and pure imports off fastmcp/httpx/playwright." />
     <test file="packages/mcp-core/tests/test_facades.py" name="test_transport_facade_exports_and_imports_without_optional_browser_packages" requirements="R-TRANSPORT" />
     <test file="packages/mcp-core/tests/test_http.py" name="test_get_timeout_options_and_cache_behavior" requirements="R-TRANSPORT" />
     <test file="packages/mcp-core/tests/test_http.py" name="test_parse_retry_after_absent_or_junk_is_none" requirements="R-TRANSPORT" />
@@ -2140,7 +2159,7 @@
     <test file="scripts/test_mcp_wire_budgets.py" name="test_an_infinite_ceiling_fails_the_check" requirements="R-WIRE-BUDGET-VALIDATION" title="A ceiling of inf bounds nothing, so the check must not trust it." />
     <test file="scripts/test_mcp_wire_budgets.py" name="test_an_infinite_threshold_option_fails_the_run" requirements="R-WIRE-BUDGET-VALIDATION" />
     <test file="scripts/test_mcp_wire_budgets.py" name="test_the_committed_baseline_passes_the_gate" requirements="R-WIRE-BUDGET-VALIDATION" title="The real baseline of the repository is valid and stays green." />
-    <test file="scripts/test_mcp_wire_budgets.py" name="test_the_explicit_baseline_creation_still_works" requirements="R-WIRE-BUDGET-VALIDATION" title="--update-baseline is the documented way to create a baseline." />
+    <test file="scripts/test_mcp_wire_budgets.py" name="test_the_explicit_baseline_creation_still_works" requirements="R-WIRE-BUDGET-VALIDATION" title="--update-baseline and --json-out write valid JSON with LF-only line endings." />
     <test file="scripts/test_mcp_wire_budgets.py" name="test_the_gate_helper_itself_refuses_an_unusable_budget" requirements="R-WIRE-BUDGET-VALIDATION" title="The helper must be safe on its own, not only through main()." />
   </requirement>
   <requirement id="R-WIRE-GATE-FAIL-CLOSED" kind="requirement" state="tested">

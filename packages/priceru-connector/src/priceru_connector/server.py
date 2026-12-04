@@ -39,7 +39,6 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 
 from __future__ import annotations
 
-import asyncio
 import datetime
 import json
 import logging
@@ -53,11 +52,11 @@ from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
 from mcp_core.errors import (
     BadRequestError,
+    ConnectorError,
     NotFoundError,
     ParserDriftError,
     RateLimitedError,
     TransportDownError,
-    UpstreamTimeoutError,
     raise_tool_error,
 )
 from mcp_core.logging import log_event
@@ -67,12 +66,11 @@ from mcp_core.resources import register_reference_resources
 from mcp_core.sources import BY_NAME
 from mcp_core.transport.http_tier import (
     DEFAULT_USER_AGENT,
-    RETRYABLE_STATUSES,
     BodyTooLargeError,
     RateLimiter,
     build_client,
     proxy_from_env,
-    read_capped_text,
+    request_with_retries,
 )
 from pydantic import Field
 
@@ -139,10 +137,10 @@ def _looks_like_wall_html(body: str) -> bool:
 
 
 # START_CONTRACT: _request_raw
-# PURPOSE: Send one paced, byte-capped HTTP GET or POST with bounded retries on transient faults.
+# PURPOSE: Send one paced, byte-capped HTTP GET or POST via shared http_tier.request_with_retries.
 # INPUTS: HTTP method, URL, optional query params and JSON body, diagnostic label.
 # OUTPUTS: Tuple of (status_code, body_text).
-# SIDE_EFFECTS: Network I/O via httpx AsyncClient; enforces RateLimiter gap; never retries 429/4xx.
+# SIDE_EFFECTS: Network I/O via httpx AsyncClient; enforces RateLimiter gap and HostCooldowns; never retries 429/4xx.
 # END_CONTRACT: _request_raw
 async def _request_raw(
     method: str,
@@ -156,58 +154,34 @@ async def _request_raw(
     if json_body is not None:
         headers["Content-Type"] = "application/json"
     client = build_client(timeout_s=_settings.timeout, headers=headers, proxy=_proxy())
-    retries = _settings.net_retries
-    backoff_s = _settings.net_backoff_s
-    last_exc: Exception | None = None
-    last_result: tuple[int, str] | None = None
-
+    log_event(f"[M-PRICERU][HTTP] {label} {method} {url}", level=logging.DEBUG, logger_name=__name__)
     async with client:
-        for attempt in range(retries + 1):
-            await _limiter.wait()
-            log_event(f"[M-PRICERU][HTTP] {label} {method} {url}", level=logging.DEBUG, logger_name=__name__)
-            try:
-                request = client.build_request(method, url, params=params, json=json_body)
-                response = await client.send(request, stream=True)
-                try:
-                    limit = (
-                        min(_settings.max_body_bytes, 64_000)
-                        if response.status_code >= 400
-                        else _settings.max_body_bytes
-                    )
-                    text = await read_capped_text(response, limit)
-                    result = (response.status_code, text)
-                finally:
-                    await response.aclose()
-                if response.status_code in RETRYABLE_STATUSES and attempt < retries:
-                    last_result = result
-                    await asyncio.sleep(backoff_s * (2**attempt))
-                    continue
-                return result
-            except BodyTooLargeError as exc:
-                raise_tool_error(TransportDownError(f"{label}: {_redact(str(exc))}", provider="priceru"))
-                raise AssertionError("unreachable") from exc  # pragma: no cover
-            except httpx.TimeoutException as exc:
-                last_exc = exc
-                if attempt == retries:
-                    detail = _redact(str(exc)).strip() or "(timeout)"
-                    raise_tool_error(
-                        UpstreamTimeoutError(f"{label}: {type(exc).__name__}: {detail}", provider="priceru")
-                    )
-                    raise AssertionError("unreachable") from exc  # pragma: no cover
-                await asyncio.sleep(backoff_s * (2**attempt))
-            except httpx.TransportError as exc:
-                last_exc = exc
-                if attempt == retries:
-                    detail = _redact(str(exc)).strip() or "(no message)"
-                    raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}: {detail}", provider="priceru"))
-                    raise AssertionError("unreachable") from exc  # pragma: no cover
-                await asyncio.sleep(backoff_s * (2**attempt))
-
-    if last_result is not None:
-        return last_result
-    detail = _redact(str(last_exc)).strip() if last_exc else "(unknown error)"
-    raise_tool_error(TransportDownError(f"{label}: {detail}", provider="priceru"))
-    raise AssertionError("unreachable")  # pragma: no cover
+        try:
+            resp = await request_with_retries(
+                client,
+                method,
+                url,
+                params=params,
+                json=json_body,
+                max_bytes=_settings.max_body_bytes,
+                retries=_settings.net_retries,
+                backoff_s=_settings.net_backoff_s,
+                limiter=_limiter,
+                error_body_max_bytes=64_000,
+                provider="priceru",
+                label=label,
+            )
+            return resp.status_code, resp.text
+        except ConnectorError as exc:
+            raise_tool_error(exc)
+            raise AssertionError("unreachable") from exc  # pragma: no cover
+        except BodyTooLargeError as exc:
+            raise_tool_error(TransportDownError(f"{label}: {_redact(str(exc))}", provider="priceru"))
+            raise AssertionError("unreachable") from exc  # pragma: no cover
+        except httpx.TransportError as exc:
+            detail = _redact(str(exc)).strip() or "(no message)"
+            raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}: {detail}", provider="priceru"))
+            raise AssertionError("unreachable") from exc  # pragma: no cover
 
 
 async def _request_json(
@@ -496,11 +470,71 @@ async def priceru_card(
 
 
 # START_BLOCK_SELFCHECK
+async def _check_priceru_card(first_model_id: str, region_id: int) -> dict[str, Any]:
+    try:
+        model_payload = await _request_json(
+            "GET",
+            f"{API_BASE}/models/{first_model_id}",
+            params={"region_id": region_id},
+            label="priceru_selfcheck.model",
+        )
+        offers_payload = await _request_json(
+            "POST",
+            f"{API_BASE}/models/{first_model_id}/offers",
+            params={"region_id": region_id, "page": 1, "per_page": 5},
+            json_body={"filters": []},
+            label="priceru_selfcheck.offers",
+        )
+        raw_offers_list = offers_payload.get("list") if isinstance(offers_payload, dict) else None
+        if not isinstance(raw_offers_list, list):
+            return R.selfcheck_entry(
+                "drift",
+                baseline=f"model:{first_model_id}",
+                reason="offers_shape_drift",
+                notes=["offers endpoint payload missing JSON object with 'list' array"],
+            )
+        card, card_warnings = parser.parse_model_card(model_payload, offers_payload, region_id=region_id)
+        if not card.title:
+            return R.selfcheck_entry(
+                "drift", baseline=f"model:{first_model_id}", reason="missing_title", notes=["card has no title"]
+            )
+        if card.price_rub is None and (
+            card.min_price_rub is None or (card.offer_count or 0) > 0 or bool(raw_offers_list)
+        ):
+            return R.selfcheck_entry(
+                "drift",
+                baseline=f"model:{first_model_id}",
+                reason="no_prices",
+                notes=[
+                    f"no concrete offer price parsed (offer_count={card.offer_count}, "
+                    f"raw_offers={len(raw_offers_list)}, min_price_rub={card.min_price_rub})",
+                    *card_warnings[:2],
+                ],
+            )
+        if bad := R.health_warnings(card_warnings):
+            return R.selfcheck_entry(
+                "drift",
+                baseline=f"model:{first_model_id}",
+                reason="validation_failed",
+                notes=bad[:3],
+            )
+        return R.selfcheck_entry(
+            "healthy",
+            baseline=f"model:{first_model_id}",
+            notes=[
+                f"offers={len(card.offers)}, price_rub={card.price_rub}, min={card.min_price_rub}",
+                *card_warnings[:2],
+            ],
+        )
+    except Exception as exc:
+        return R.selfcheck_error_entry(exc, baseline=f"model:{first_model_id}")
+
+
 async def priceru_selfcheck(ctx: Context | None = None) -> PriceRuSelfcheckResponse:
     """Tri-state drift canary for Price.ru (CLI-only — NOT registered as an MCP tool).
 
-    Verifies live search (gated on readable prices via ``R.price_gate``) and chains
-    the first discovered model into a live model + offers card probe.
+    Verifies live search (gated on readable prices via ``R.price_gate`` and parser/validation
+    health warnings) and chains the first discovered model into a live model + offers card probe.
     """
     _ = ctx
     checks: dict[str, dict[str, Any]] = {}
@@ -516,10 +550,15 @@ async def priceru_selfcheck(ctx: Context | None = None) -> PriceRuSelfcheckRespo
             json_body={"query": query},
             label="priceru_selfcheck.search",
         )
-        items, total, _warnings = parser.parse_search_payload(search_payload)
+        items, total, search_warnings = parser.parse_search_payload(search_payload)
         identified = len(items)
         priced = sum(1 for item in items if item.min_price_rub is not None or item.price_rub is not None)
         gate = R.price_gate(identified, priced)
+        val_rows = [
+            {**it.model_dump(), "price_rub": it.price_rub if it.price_rub is not None else it.min_price_rub}
+            for it in items
+        ]
+        val_warnings = list(search_warnings) + (R.validate_items(val_rows, require_title=True) if items else [])
         if identified == 0:
             checks["search"] = R.selfcheck_entry(
                 "drift",
@@ -533,6 +572,15 @@ async def priceru_selfcheck(ctx: Context | None = None) -> PriceRuSelfcheckRespo
                 baseline=f"query={query!r}",
                 reason=gate,
                 notes=[f"{identified} items parsed, 0 with readable prices"],
+                identified=identified,
+                priced=priced,
+            )
+        elif bad := R.health_warnings(val_warnings):
+            checks["search"] = R.selfcheck_entry(
+                "drift",
+                baseline=f"query={query!r}",
+                reason="validation_failed",
+                notes=bad[:3],
                 identified=identified,
                 priced=priced,
             )
@@ -558,58 +606,7 @@ async def priceru_selfcheck(ctx: Context | None = None) -> PriceRuSelfcheckRespo
             notes=["no model id discovered by search probe"],
         )
     else:
-        try:
-            model_payload = await _request_json(
-                "GET",
-                f"{API_BASE}/models/{first_model_id}",
-                params={"region_id": region_id},
-                label="priceru_selfcheck.model",
-            )
-            offers_payload = await _request_json(
-                "POST",
-                f"{API_BASE}/models/{first_model_id}/offers",
-                params={"region_id": region_id, "page": 1, "per_page": 5},
-                json_body={"filters": []},
-                label="priceru_selfcheck.offers",
-            )
-            raw_offers_list = offers_payload.get("list") if isinstance(offers_payload, dict) else None
-            if not isinstance(raw_offers_list, list):
-                checks["card"] = R.selfcheck_entry(
-                    "drift",
-                    baseline=f"model:{first_model_id}",
-                    reason="offers_shape_drift",
-                    notes=["offers endpoint payload missing JSON object with 'list' array"],
-                )
-            else:
-                card, card_warnings = parser.parse_model_card(model_payload, offers_payload, region_id=region_id)
-                if not card.title:
-                    checks["card"] = R.selfcheck_entry(
-                        "drift", baseline=f"model:{first_model_id}", reason="missing_title", notes=["card has no title"]
-                    )
-                elif card.price_rub is None and (
-                    card.min_price_rub is None or (card.offer_count or 0) > 0 or bool(raw_offers_list)
-                ):
-                    checks["card"] = R.selfcheck_entry(
-                        "drift",
-                        baseline=f"model:{first_model_id}",
-                        reason="no_prices",
-                        notes=[
-                            f"no concrete offer price parsed (offer_count={card.offer_count}, "
-                            f"raw_offers={len(raw_offers_list)}, min_price_rub={card.min_price_rub})",
-                            *card_warnings[:2],
-                        ],
-                    )
-                else:
-                    checks["card"] = R.selfcheck_entry(
-                        "healthy",
-                        baseline=f"model:{first_model_id}",
-                        notes=[
-                            f"offers={len(card.offers)}, price_rub={card.price_rub}, min={card.min_price_rub}",
-                            *card_warnings[:2],
-                        ],
-                    )
-        except Exception as exc:
-            checks["card"] = R.selfcheck_error_entry(exc, baseline=f"model:{first_model_id}")
+        checks["card"] = await _check_priceru_card(first_model_id, region_id)
 
     summary = R.selfcheck_result("priceru", checks, required=("search", "card"))
     return PriceRuSelfcheckResponse(

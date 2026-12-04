@@ -74,6 +74,7 @@ def test_transport_facade_exports_and_imports_without_optional_browser_packages(
         "RETRYABLE_STATUSES",
         "BodyTooLargeError",
         "HostRefusingError",
+        "HttpResponse",
         "NavigationBudget",
         "PoliteGate",
         "RateLimiter",
@@ -83,7 +84,9 @@ def test_transport_facade_exports_and_imports_without_optional_browser_packages(
         "get_text_with_retries",
         "navigation_budget",
         "proxy_from_env",
+        "read_capped_bytes",
         "read_capped_text",
+        "request_with_retries",
     ]
     assert transport_mod.__all__ == expected_all
     for name in expected_all:
@@ -116,3 +119,28 @@ def test_transport_facade_exports_and_imports_without_optional_browser_packages(
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout == "", "importing facades must emit zero bytes to stdout"
+
+
+@pytest.mark.req("R-TRANSPORT")
+def test_lazy_facades_do_not_eagerly_import_fastmcp_or_httpx() -> None:
+    """PEP 562 lazy facades keep CLI --help and pure imports off fastmcp/httpx/playwright."""
+    probe = (
+        "import sys\n"
+        "import mcp_core, mcp_core.transport, mcp_core.errors, mcp_core.runtime_cli\n"
+        "for heavy in ('fastmcp', 'mcp', 'httpx', 'playwright', 'curl_cffi', 'uvicorn', 'starlette', 'rich'):\n"
+        "    assert heavy not in sys.modules, f'eagerly imported {heavy}'\n"
+        "assert mcp_core.ErrorCode.TIMEOUT.value == 'timeout'\n"
+        "assert 'httpx' not in sys.modules\n"
+        "assert 'fastmcp' not in sys.modules\n"
+        "assert 'get_timeout' in dir(mcp_core)\n"
+        "assert 'request_with_retries' in dir(mcp_core.transport)\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", probe],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""

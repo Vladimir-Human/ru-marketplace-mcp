@@ -24,6 +24,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 from marketplace_connector import cli, unblock
 from marketplace_connector.capabilities import CAPABILITIES as CLI_CAPABILITIES
 from mcp_core.sources import (
@@ -137,19 +138,65 @@ def test_the_workspace_manifests_list_every_shipped_package():
         assert module_dir in coverage, spec.package
 
 
+@pytest.mark.req("R-SOURCE-REGISTRY")
 def test_server_json_lists_every_shipped_server_once():
     manifest = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
+    meta_bytes = len(json.dumps(manifest["_meta"], ensure_ascii=False).encode("utf-8"))
+    assert meta_bytes < 2048, f"server.json _meta is {meta_bytes} B (must stay < 2048 B under 4096 B MCP cap)"
+
     rows = manifest["_meta"]["io.modelcontextprotocol.registry/publisher-provided"]["servers"]
-    by_script = {row["script"]: row for row in rows}
+    assert all(isinstance(row, str) and row for row in rows), "server.json servers entries must be compact script names"
+    assert len(set(rows)) == len(rows), "server.json lists one script twice"
+    assert set(rows) == {spec.console_script for spec in SOURCES}
 
-    assert len(by_script) == len(rows), "server.json lists one script twice"
-    assert set(by_script) == {spec.console_script for spec in SOURCES}
 
-    for spec in SOURCES:
-        row = by_script[spec.console_script]
-        assert row["package"] == spec.package, spec.console_script
-        assert row["subfolder"] == f"packages/{spec.package}", spec.console_script
-        assert row["toolPrefix"] == spec.tool_prefix, spec.console_script
+@pytest.mark.req("R-SOURCE-REGISTRY")
+@pytest.mark.parametrize("filename", ["Dockerfile", "Dockerfile.stdio"])
+def test_dockerfiles_copy_every_workspace_package_manifest(filename: str):
+    """Every workspace package pyproject.toml must be COPY-ed before uv sync --all-packages."""
+    text = (ROOT / filename).read_text(encoding="utf-8")
+    sync_idx = text.index("uv sync --all-packages --frozen --no-dev --no-install-project")
+    before_sync = text[:sync_idx]
+    copied = set(
+        re.findall(
+            r"^COPY\s+packages/([A-Za-z0-9._-]+)/pyproject\.toml\s+packages/\1/pyproject\.toml\s*$",
+            before_sync,
+            re.MULTILINE,
+        )
+    )
+    workspace_packages = {p.parent.name for p in PACKAGES.glob("*/pyproject.toml")}
+    assert copied == workspace_packages, (
+        f"{filename} manifest COPY drift: "
+        f"missing={sorted(workspace_packages - copied)}, extra={sorted(copied - workspace_packages)}"
+    )
+
+
+@pytest.mark.req("R-SOURCE-REGISTRY")
+def test_docker_compose_declares_every_shipped_server_service():
+    """docker-compose.yml must expose one loopback HTTP service per shipped server."""
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    services = compose["services"]
+    commands: list[str] = []
+    host_ports: list[str] = []
+    for name, service in services.items():
+        cmd = service.get("command")
+        assert isinstance(cmd, list) and len(cmd) == 1 and isinstance(cmd[0], str), (
+            f"compose service {name!r} must declare a single-item command list"
+        )
+        commands.append(cmd[0])
+        ports = service.get("ports", [])
+        assert ports and all(str(p).startswith("127.0.0.1:") for p in ports), (
+            f"compose service {name!r} must bind loopback-only ports"
+        )
+        host_ports.extend(str(p).split(":")[1] for p in ports)
+
+    assert len(set(commands)) == len(commands), "duplicate command in docker-compose.yml"
+    assert len(set(host_ports)) == len(host_ports), "duplicate published host port in docker-compose.yml"
+    expected_scripts = {spec.console_script for spec in SOURCES}
+    assert set(commands) == expected_scripts, (
+        f"docker-compose.yml service drift: "
+        f"missing={sorted(expected_scripts - set(commands))}, extra={sorted(set(commands) - expected_scripts)}"
+    )
 
 
 def test_the_ci_inventory_reads_the_registry_instead_of_a_table():

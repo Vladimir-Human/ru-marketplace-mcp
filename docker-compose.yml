@@ -78,6 +78,97 @@ services:
       - "127.0.0.1:8002:8000"
     restart: unless-stopped
 
+  # --- Anonymous HTTP retail & aggregator sources ---------------------------
+  regard:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["regard-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8016:8000"
+    restart: unless-stopped
+
+  compday:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["compday-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8017:8000"
+    restart: unless-stopped
+
+  bit28:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["bit28-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8018:8000"
+    restart: unless-stopped
+
+  mvideo:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["mvideo-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8019:8000"
+    restart: unless-stopped
+
+  eldorado:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["eldorado-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8020:8000"
+    restart: unless-stopped
+
+  priceru:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["priceru-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8021:8000"
+    restart: unless-stopped
+
+  youla:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["youla-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8022:8000"
+    restart: unless-stopped
+
+  kns:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["kns-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8023:8000"
+    restart: unless-stopped
+
+  nix:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["nix-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8024:8000"
+    restart: unless-stopped
+
   # Ozon is included for completeness but comes with two honest caveats; see
   # docs/DEPLOYMENT.md for the full story.
   #
@@ -224,6 +315,19 @@ services:
       # CHROME_CDP_PORT: "9222"
     ports:
       - "127.0.0.1:8015:8000"
+    restart: unless-stopped
+
+  # onlinetrade-mcp is tier-2 only (ServicePipe WAF blocks plain HTTP by IP).
+  onlinetrade:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["onlinetrade-mcp"]
+    environment:
+      <<: *http-environment
+      # CHROME_CDP_HOST: chrome
+      # CHROME_CDP_PORT: "9222"
+    ports:
+      - "127.0.0.1:8025:8000"
     restart: unless-stopped
 
   # --- Optional Chrome sidecar for tier-2 sources. Uncomment to enable. ---

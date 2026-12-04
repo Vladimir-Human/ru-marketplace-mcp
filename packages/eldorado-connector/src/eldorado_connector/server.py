@@ -44,11 +44,13 @@ from mcp_core import resilience as R
 from mcp_core.cache import TTLCache
 from mcp_core.errors import (
     BadRequestError,
+    ConnectorError,
     NotFoundError,
     ParserDriftError,
     RateLimitedError,
     ToolError,
     TransportDownError,
+    UpstreamTimeoutError,
     raise_tool_error,
     raise_tool_error_from,
 )
@@ -134,8 +136,15 @@ async def _fetch_text(url: str, label: str, *, allow_404: bool = False) -> tuple
                 limiter=_limiter,
                 error_body_max_bytes=None if allow_404 else 64_000,
             )
+        except ConnectorError as exc:
+            raise_tool_error(exc)
+            raise AssertionError("unreachable") from exc  # pragma: no cover
         except BodyTooLargeError as exc:
             raise_tool_error(TransportDownError(f"{label}: {exc}", provider="eldorado"))
+            raise AssertionError("unreachable") from exc  # pragma: no cover
+        except httpx.TimeoutException as exc:
+            detail = _redact(str(exc)).strip() or "(timeout)"
+            raise_tool_error(UpstreamTimeoutError(f"{label}: {type(exc).__name__}: {detail}", provider="eldorado"))
             raise AssertionError("unreachable") from exc  # pragma: no cover
         except httpx.TransportError as exc:
             detail = _redact(str(exc)).strip() or "(no message)"
@@ -364,6 +373,60 @@ async def eldorado_selfcheck(ctx: Context | None = None) -> EldoradoSelfcheckRes
         raise_tool_error_from(exc, _redact(f"eldorado_selfcheck failed: {exc}"))
 
 
+async def _check_eldorado_card(live_sku: str, card_baseline: str) -> dict[str, Any]:
+    card_url = f"{SITE_BASE}/products/{live_sku}.data"
+    try:
+        status, card_text = await _fetch_text(card_url, "eldorado_selfcheck.card", allow_404=True)
+    except Exception as exc:
+        return R.selfcheck_error_entry(exc, baseline=card_baseline)
+
+    parsed_card = parser.parse_card_payload(card_text, requested_id=live_sku, site_base=SITE_BASE, hosts=ALLOWED_HOSTS)
+    card = parsed_card["card"]
+    if status == 404 or parsed_card["status"] == "not_found":
+        return R.selfcheck_entry(
+            "inconclusive",
+            baseline=card_baseline,
+            reason="baseline_gone",
+            notes=[f"card {live_sku} answered 404"],
+        )
+    if parsed_card["status"] != "ok" or card is None or not card.title:
+        return R.selfcheck_entry(
+            "drift",
+            baseline=card_baseline,
+            reason="parse_smoke_failed",
+            notes=[f"card {live_sku} parsed without title"],
+        )
+    if card.price_rub is None and card.is_available is not False:
+        return R.selfcheck_entry(
+            "drift",
+            baseline=card_baseline,
+            reason="no_prices",
+            priced=0,
+            notes=[f"card {live_sku} parsed without readable regular price"],
+        )
+    card_dict = card.model_dump(by_alias=True, exclude={"meta"})
+    warnings = R.validate_offer({**card_dict, "in_stock": card.is_available})
+    drift = R.shape_drift_warning(
+        parsed_card["route_shape"], ((k,) for k in CARD_REQUIRED_KEYS), source="eldorado_card"
+    )
+    if drift:
+        warnings.append(drift)
+    if bad := R.health_warnings(warnings):
+        return R.selfcheck_entry(
+            "drift",
+            baseline=card_baseline,
+            reason="validation_failed",
+            priced=1 if card.price_rub is not None else 0,
+            notes=bad[:3],
+        )
+    return R.selfcheck_entry(
+        "healthy",
+        baseline=card_baseline,
+        priced=1 if card.price_rub is not None else 0,
+        notes=[f"card {live_sku} parsed ({'priced' if card.price_rub is not None else 'unpriced'})"],
+    )
+
+
 async def _eldorado_selfcheck_impl(ctx: Context | None) -> EldoradoSelfcheckResponse:
     checks: dict[str, dict[str, Any]] = {}
     search_baseline = "single-fetch-search-v1"
@@ -386,10 +449,14 @@ async def _eldorado_selfcheck_impl(ctx: Context | None) -> EldoradoSelfcheckResp
                 notes=[f"search status={parsed['status']}, items={len(items)}"],
             )
         else:
-            live_sku = items[0].product_id
+            priced = [it for it in items if it.price_rub is not None]
+            live_sku = priced[0].product_id if priced else items[0].product_id
             live_sig = R.shape_signature(parsed["chunk"])
             drift = R.diff_keys(SEARCH_SHAPE_REFERENCE, live_sig)
             missing_req = [k for k in SEARCH_REQUIRED_KEYS if not any(entry.startswith(f"{k}:") for entry in live_sig)]
+            val_warnings = R.validate_items(
+                [it.model_dump() for it in items], require_title=True, absent_price="no_prices_on_page"
+            )
             if missing_req:
                 checks["search"] = R.selfcheck_entry(
                     "drift",
@@ -399,24 +466,30 @@ async def _eldorado_selfcheck_impl(ctx: Context | None) -> EldoradoSelfcheckResp
                     shape_missing=drift["missing"],
                     shape_added=drift["added"],
                 )
+            elif reason := R.price_gate(len(items), len(priced)):
+                checks["search"] = R.selfcheck_entry(
+                    "drift",
+                    baseline=search_baseline,
+                    reason=reason,
+                    priced=0,
+                    notes=["no search item carried a readable regular price"],
+                )
+            elif bad := R.health_warnings(val_warnings):
+                checks["search"] = R.selfcheck_entry(
+                    "drift",
+                    baseline=search_baseline,
+                    reason="validation_failed",
+                    priced=len(priced),
+                    notes=bad[:3],
+                )
             else:
-                priced = [it for it in items if it.price_rub is not None]
-                if reason := R.price_gate(len(items), len(priced)):
-                    checks["search"] = R.selfcheck_entry(
-                        "drift",
-                        baseline=search_baseline,
-                        reason=reason,
-                        priced=0,
-                        notes=["no search item carried a readable regular price"],
-                    )
-                else:
-                    checks["search"] = R.selfcheck_entry(
-                        "healthy",
-                        baseline=search_baseline,
-                        priced=len(priced),
-                        notes=[f"{len(items)} items parsed, {len(priced)} priced"],
-                        shape_added=drift["added"],
-                    )
+                checks["search"] = R.selfcheck_entry(
+                    "healthy",
+                    baseline=search_baseline,
+                    priced=len(priced),
+                    notes=[f"{len(items)} items parsed, {len(priced)} priced"],
+                    shape_added=drift["added"],
+                )
 
     if live_sku is None:
         checks["card"] = R.selfcheck_entry(
@@ -426,37 +499,7 @@ async def _eldorado_selfcheck_impl(ctx: Context | None) -> EldoradoSelfcheckResp
             notes=["search produced no live SKU to probe card"],
         )
     else:
-        card_url = f"{SITE_BASE}/products/{live_sku}.data"
-        try:
-            status, card_text = await _fetch_text(card_url, "eldorado_selfcheck.card", allow_404=True)
-        except Exception as exc:
-            checks["card"] = R.selfcheck_error_entry(exc, baseline=card_baseline)
-        else:
-            parsed_card = parser.parse_card_payload(
-                card_text, requested_id=live_sku, site_base=SITE_BASE, hosts=ALLOWED_HOSTS
-            )
-            card = parsed_card["card"]
-            if status == 404 or parsed_card["status"] == "not_found":
-                checks["card"] = R.selfcheck_entry(
-                    "inconclusive",
-                    baseline=card_baseline,
-                    reason="baseline_gone",
-                    notes=[f"card {live_sku} answered 404"],
-                )
-            elif parsed_card["status"] != "ok" or card is None or not card.title:
-                checks["card"] = R.selfcheck_entry(
-                    "drift",
-                    baseline=card_baseline,
-                    reason="parse_smoke_failed",
-                    notes=[f"card {live_sku} parsed without title"],
-                )
-            else:
-                checks["card"] = R.selfcheck_entry(
-                    "healthy",
-                    baseline=card_baseline,
-                    priced=1 if card.price_rub is not None else 0,
-                    notes=[f"card {live_sku} parsed ({'priced' if card.price_rub is not None else 'unpriced'})"],
-                )
+        checks["card"] = await _check_eldorado_card(live_sku, card_baseline)
 
     result_dict = R.selfcheck_result(
         "eldorado",
