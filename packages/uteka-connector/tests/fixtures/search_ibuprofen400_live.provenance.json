@@ -1,0 +1,10 @@
+{
+  "url": "https://uteka.ru/search/?query=%D0%B8%D0%B1%D1%83%D0%BF%D1%80%D0%BE%D1%84%D0%B5%D0%BD+400",
+  "captured_at": "2026-12-04",
+  "sha256": "cf44d086629a92887a1d10bc162b3a6595644d1a1e112f5ac8bd552af4e14753",
+  "method": "real anonymous HTTP GET captured live 2026-12-04 (query 'ибупрофен 400', Moscow default), Nuxt 3 __NUXT_DATA__ trimmed from 24 to 4 real products",
+  "ground_truth": {
+    "note": "totalCount=76, totalMinPrice=53, totalMaxPrice=682; item 0 id=381556 'Ибупрофен, 400 мг, таблетки, покрытые пленочной оболочкой, 20 шт.' minPrice=61 maxPrice=162 avgPrice=149 pharmacyCount=7566 activeSubstance='Ибупрофен' hasRecipe=False price_rub=None on search (aggregator range)."
+  },
+  "redaction_note": "2026-12-04: removed pinia.location (contained userIp), footer/banners, and clinical disease tags"
+}

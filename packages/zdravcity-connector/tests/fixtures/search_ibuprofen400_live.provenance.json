@@ -1,0 +1,10 @@
+{
+  "url": "https://zdravcity.ru/search/?what=%D0%B8%D0%B1%D1%83%D0%BF%D1%80%D0%BE%D1%84%D0%B5%D0%BD+400",
+  "captured_at": "2026-12-04",
+  "sha256": "735d117f5a15184431ac90c5f29fa41e6986151bc141ffaa3b3bdee4f8aab54b",
+  "method": "real anonymous HTTP GET captured live 2026-12-04, Next.js __NEXT_DATA__ trimmed from 24 to 4 real products",
+  "ground_truth": {
+    "note": "total=73, pagesCount=4; 348881 price_rub=342.0 booking_price_rub=360.0; 357487 booking_only=True price_rub=None booking_price_rub=179.0; 222674 price_rub=317.0 old_price_rub=458.75 booking_price_rub=352.0 mnns=['Ибупрофен','Парацетамол']; 349233 price_rub=209.0."
+  },
+  "redaction_note": "2026-12-04: removed categories navigation, traceId, Sentry metadata, and remaining 20 products"
+}

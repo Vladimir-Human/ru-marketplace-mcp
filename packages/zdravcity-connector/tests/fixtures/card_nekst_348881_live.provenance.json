@@ -1,0 +1,10 @@
+{
+  "url": "https://zdravcity.ru/p_nekst-uno-jekspress-forte-kapsuly-400mg-20sht-0225578.html",
+  "captured_at": "2026-12-04",
+  "sha256": "5dcb3bc147c9860c23c886d4e2527ba9b8081daf2a4e18600553d90ba403ce21",
+  "method": "real anonymous HTTP GET captured live 2026-12-04, Next.js __NEXT_DATA__ productV2 trimmed",
+  "ground_truth": {
+    "note": "sku=348881, 'Некст Уно Экспресс Форте капсулы 400мг 20шт', price_rub=342.0 (priceTypeID=1, courier+pickup), booking_price_rub=360.0 (priceTypeID=7, booking), producer='Фармстандарт' ('Российская Федерация'), mnns=['Ибупрофен'], prescription_required=False ('без рецепта'), vital=True, 1 anonymized review (username scrubbed)."
+  },
+  "redaction_note": "2026-12-04: removed clinical instructions/indications, manufacturer contact phone/email (feedback), pharmacy map list, and scrubbed reviewer username to 'Покупатель'"
+}

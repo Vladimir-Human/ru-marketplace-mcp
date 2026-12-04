@@ -1,0 +1,10 @@
+{
+  "url": "https://apteka.ru/search/?q=%D0%B8%D0%B1%D1%83%D0%BF%D1%80%D0%BE%D1%84%D0%B5%D0%BD+400",
+  "captured_at": "2026-12-04",
+  "sha256": "16eb8d915bf761cb9aef9100ee4a1265e3e495a9275268fd3b12955f967a3cec",
+  "method": "real read-only Chrome CDP render captured live 2026-12-04 (port 9232, CHROME_STEALTH=0, CHROME_CHALLENGE_HANDOFF_S=0), trimmed to search heading + 4 real .catalog-card tiles (3 concrete + 1 multi-variant 'от X ₽')",
+  "ground_truth": {
+    "note": "query='ибупрофен 400', total=65; [0] 68a3049499593048ebf62918 concrete price_rub=132.0 (old 170.17, -22%, rating 4.9); [1] 6311fa7f67328a6d3bd4bf4b 'ИБУПРОФЕН КАНОН' multi-variant 'от 260 ₽' (variants ['200 мг','400 мг'], is_from_price=True, min_price_rub=260.0, price_rub=None, old 288.89, rating 4.95); [2] Велфарм 20шт 153 RUB; [3] Велфарм 10шт 94 RUB."
+  },
+  "redaction_note": "2026-12-04: stripped page chrome, AI summary, inline SVGs, and remaining cards"
+}
