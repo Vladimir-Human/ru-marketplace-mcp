@@ -810,9 +810,13 @@ walls; TransportDownError on network or 5xx failures; ParserDriftError when
 #js-product-form or title is absent.""",
 }
 
+from mcp_core.guides_digital import GUIDES_DIGITAL  # noqa: E402
 from mcp_core.guides_extra import GUIDES_EXTRA  # noqa: E402
 from mcp_core.guides_grocery import GUIDES_GROCERY  # noqa: E402
+from mcp_core.guides_verticals import GUIDES_VERTICALS  # noqa: E402
 
 GUIDES.update(GUIDES_EXTRA)
 GUIDES.update(GUIDES_GROCERY)
+GUIDES.update(GUIDES_VERTICALS)
+GUIDES.update(GUIDES_DIGITAL)
 # END_BLOCK_GUIDES

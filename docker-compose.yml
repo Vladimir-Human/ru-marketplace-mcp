@@ -230,6 +230,126 @@ services:
       - "127.0.0.1:8036:8000"
     restart: unless-stopped
 
+  uteka:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["uteka-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8038:8000"
+    restart: unless-stopped
+
+  zdravcity:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["zdravcity-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8039:8000"
+    restart: unless-stopped
+
+  eapteka:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["eapteka-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8040:8000"
+    restart: unless-stopped
+
+  chitaigorod:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["chitaigorod-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8041:8000"
+    restart: unless-stopped
+
+  domlenta:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["domlenta-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8042:8000"
+    restart: unless-stopped
+
+  baucenter:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["baucenter-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8043:8000"
+    restart: unless-stopped
+
+  maxidom:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["maxidom-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8044:8000"
+    restart: unless-stopped
+
+  plati:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["plati-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8045:8000"
+    restart: unless-stopped
+
+  ggsel:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["ggsel-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8046:8000"
+    restart: unless-stopped
+
+  wmcentre:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["wmcentre-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8047:8000"
+    restart: unless-stopped
+
+  funpay:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["funpay-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8048:8000"
+    restart: unless-stopped
+
+  playerok:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["playerok-mcp"]
+    environment:
+      <<: *http-environment
+    ports:
+      - "127.0.0.1:8049:8000"
+    restart: unless-stopped
+
   # Ozon is included for completeness but comes with two honest caveats; see
   # docs/DEPLOYMENT.md for the full story.
   #
@@ -462,6 +582,66 @@ services:
       # CHROME_CDP_PORT: "9222"
     ports:
       - "127.0.0.1:8037:8000"
+    restart: unless-stopped
+
+  apteka:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["apteka-mcp"]
+    environment:
+      <<: *http-environment
+      # CHROME_CDP_HOST: chrome
+      # CHROME_CDP_PORT: "9222"
+    ports:
+      - "127.0.0.1:8050:8000"
+    restart: unless-stopped
+
+  petrovich:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["petrovich-mcp"]
+    environment:
+      <<: *http-environment
+      # CHROME_CDP_HOST: chrome
+      # CHROME_CDP_PORT: "9222"
+    ports:
+      - "127.0.0.1:8051:8000"
+    restart: unless-stopped
+
+  vseinstrumenti:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["vseinstrumenti-mcp"]
+    environment:
+      <<: *http-environment
+      # CHROME_CDP_HOST: chrome
+      # CHROME_CDP_PORT: "9222"
+    ports:
+      - "127.0.0.1:8052:8000"
+    restart: unless-stopped
+
+  goldapple:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["goldapple-mcp"]
+    environment:
+      <<: *http-environment
+      # CHROME_CDP_HOST: chrome
+      # CHROME_CDP_PORT: "9222"
+    ports:
+      - "127.0.0.1:8053:8000"
+    restart: unless-stopped
+
+  lemanapro:
+    build: .
+    image: ru-marketplace-mcp:2.12.0
+    command: ["lemanapro-mcp"]
+    environment:
+      <<: *http-environment
+      # CHROME_CDP_HOST: chrome
+      # CHROME_CDP_PORT: "9222"
+    ports:
+      - "127.0.0.1:8054:8000"
     restart: unless-stopped
 
   # --- Optional Chrome sidecar for tier-2 sources. Uncomment to enable. ---

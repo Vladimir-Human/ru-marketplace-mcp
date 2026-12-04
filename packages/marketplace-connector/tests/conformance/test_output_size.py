@@ -123,6 +123,23 @@ LISTING_FIXTURES = {
     "dixy": ("search_milk.json",),
     "lavka": ("search_milk.json",),
     "yandex_eda": ("search_milk.json",),
+    "uteka": ("search_ibuprofen400_live.html",),
+    "zdravcity": ("search_ibuprofen400_live.html",),
+    "eapteka": ("search_ibuprofen400_live.html",),
+    "apteka": ("search_grid_live.html",),
+    "chitaigorod": ("search_master_live.json",),
+    "petrovich": ("search_makita_live.json",),
+    "vseinstrumenti": ("search_grid.html",),
+    "goldapple": ("search_vivienne.json",),
+    "domlenta": ("search_drill_live.json",),
+    "baucenter": ("search_drill_live.html",),
+    "maxidom": ("search_drill_live.html",),
+    "lemanapro": ("search_drill_live.html",),
+    "plati": ("search_cyberpunk_live.json",),
+    "ggsel": ("search_cyberpunk_live.json",),
+    "wmcentre": ("search_cyberpunk_live.html",),
+    "funpay": ("lots_steam_keys.html",),
+    "playerok": ("search_minecraft_live.json",),
 }
 
 
@@ -137,6 +154,8 @@ def listing_samples() -> tuple[Sample, ...]:
                 args = {"deal": "sale" if "sale" in name else "rent"}
                 if "daily" in name:
                     args["deal"] = "daily"
+            elif source.name == "funpay":
+                args = {"query": "Steam"}
             assert source.listing_tool is not None
             samples.append(Sample(source.name, source.listing_tool, name, args))
     return tuple(samples)
@@ -259,6 +278,47 @@ CARD_SAMPLES = (
         "yandex_eda_card",
         "card_milk.json",
         {"product_id_or_url": "perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba"},
+        "card",
+    ),
+    Sample("uteka", "uteka_card", "card_ibuprofen_381556_live.html", {"product_id_or_url": "381556"}, "card"),
+    Sample(
+        "zdravcity",
+        "zdravcity_card",
+        "card_nekst_348881_live.html",
+        {"alias_or_url": "nekst-uno-jekspress-forte-kapsuly-400mg-20sht-0225578"},
+        "card",
+    ),
+    Sample("eapteka", "eapteka_card", "card_ibuprofen_519998_live.html", {"goods_id_or_url": "519998"}, "card"),
+    Sample(
+        "apteka",
+        "apteka_card",
+        "card_ibuprofen_kanon_live.html",
+        {"product_id_or_url": "6311fa7f67328a6d3bd4bf4b"},
+        "card",
+    ),
+    Sample("chitaigorod", "chitaigorod_card", "card_master_live.json", {"product_id_or_url": "2926100"}, "card"),
+    Sample("petrovich", "petrovich_card", "card_makita_live.json", {"product_id_or_url": "612668"}, "card"),
+    Sample("vseinstrumenti", "vseinstrumenti_card", "card.html", {"product_id_or_url": "1712"}, "card"),
+    Sample("goldapple", "goldapple_card", "card_sale.json", {"item_id_or_url": "3216800006"}, "card"),
+    Sample("domlenta", "domlenta_card", "card_drill_live.json", {"product_id_or_url": "5859"}, "card"),
+    Sample("baucenter", "baucenter_card", "card_drill_live.html", {"article_or_url": "706000602"}, "card"),
+    Sample(
+        "maxidom",
+        "maxidom_card",
+        "card_drill_live.html",
+        {"product_id_or_url": "https://www.maxidom.ru/catalog/dreli-shurupoverty-setevye/1001604252/"},
+        "card",
+    ),
+    Sample("lemanapro", "lemanapro_card", "card_drill_live.html", {"product_id_or_url": "89348554"}, "card"),
+    Sample("plati", "plati_card", "card_cyberpunk_rub_live.json", {"product_id_or_url": "4758641"}, "card"),
+    Sample("ggsel", "ggsel_card", "card_cyberpunk_live.json", {"product_id_or_url": "3992406"}, "card"),
+    Sample("wmcentre", "wmcentre_card", "card_cyberpunk_ps4_live.html", {"product_id_or_url": "3564688"}, "card"),
+    Sample("funpay", "funpay_card", "card_steam_key_auto.html", {"offer_id_or_url": "82796224"}, "card"),
+    Sample(
+        "playerok",
+        "playerok_card",
+        "card_minecraft_live.json",
+        {"item_id_or_url": "2093788ce896-minecraft-java-bedrock-licenziya-polnyy-dostup-pochta"},
         "card",
     ),
     *(Sample("cian", "cian_card", f"card_{deal}_live.json", {}, "card") for deal in ("sale", "rent", "daily")),
@@ -487,10 +547,10 @@ BUDGETS: dict[str, Budget] = {
         "Captured OnlineTrade card HTML; no all-card length bound.",
     ),
     "compare_prices": Budget(
-        39587,
-        "wildberries/search_v9_live.json + ozon/search_composer_live.json + yandex_market/search_washer.html + avito/js_items_live.json + taobao/search_grid_iphone15_live.html + megamarket/search_live.json + lamoda/search_grid_live.html + dns/search_grid.html + citilink/search_grid.html + aliexpress/search_grid.html + regard/search_discount_live.json + compday/search_9700x.html + bit28/search_9700x.html + mvideo/prices.json + eldorado/search_data.json + priceru/search_dyson_live.json + youla/search_laptop_live.json + kns/search_i5_14600k.html + nix/search_b850.json + onlinetrade/search_grid.html + vkusvill/search_milk.html + globus/search_milk_live.html + magnit/search_milk.json + lenta/search_milk.json + auchan/search_milk_live.json + metro/search_milk_live.json + pyaterochka/search_milk.json + perekrestok/search_coffee.json + av/search_milk.json + dixy/search_milk.json + lavka/search_milk.json + yandex_eda/search_milk.json",
+        39613,
+        "wildberries/search_v9_live.json + ozon/search_composer_live.json + yandex_market/search_washer.html + avito/js_items_live.json + taobao/search_grid_iphone15_live.html + megamarket/search_live.json + lamoda/search_grid_live.html + dns/search_grid.html + citilink/search_grid.html + aliexpress/search_grid.html + regard/search_discount_live.json + compday/search_9700x.html + bit28/search_9700x.html + mvideo/prices.json + eldorado/search_data.json + priceru/search_dyson_live.json + youla/search_laptop_live.json + kns/search_i5_14600k.html + nix/search_b850.json + onlinetrade/search_grid.html + vkusvill/search_milk.html + globus/search_milk_live.html + magnit/search_milk.json + lenta/search_milk.json + auchan/search_milk_live.json + metro/search_milk_live.json + pyaterochka/search_milk.json + perekrestok/search_coffee.json + av/search_milk.json + dixy/search_milk.json + lavka/search_milk.json + yandex_eda/search_milk.json + uteka/search_ibuprofen400_live.html + zdravcity/search_ibuprofen400_live.html + eapteka/search_ibuprofen400_live.html + apteka/search_grid_live.html + chitaigorod/search_master_live.json + petrovich/search_makita_live.json + vseinstrumenti/search_grid.html + goldapple/search_vivienne.json + domlenta/search_drill_live.json + baucenter/search_drill_live.html + maxidom/search_drill_live.html + lemanapro/search_drill_live.html + plati/search_cyberpunk_live.json + ggsel/search_cyberpunk_live.json + wmcentre/search_cyberpunk_live.html + funpay/lots_steam_keys.html + playerok/search_minecraft_live.json",
         "per_source_limit=20, but short native fixtures cannot supply 20 offers each; only the largest-native-fixture combination is measured "
-        "(32 searchable sources, capped at 40,000 by _fit_answer; compare-connector tests/test_answer_size.py).",
+        "(49 searchable sources, capped at 40,000 by _fit_answer; compare-connector tests/test_answer_size.py).",
     ),
     "compare_basket": Budget(
         None,
@@ -659,6 +719,176 @@ BUDGETS: dict[str, Budget] = {
         "card_milk.json",
         "Captured single Yandex Eda retail product card fixture.",
     ),
+    "uteka_search": Budget(
+        3373,
+        "search_ibuprofen400_live.html",
+        "Trimmed captured Uteka search HTML; page=50 replays a first-page capture.",
+    ),
+    "uteka_card": Budget(
+        1796,
+        "card_ibuprofen_381556_live.html",
+        "Captured single Uteka product card HTML with pharmacy-chain quotes.",
+    ),
+    "zdravcity_search": Budget(
+        2904,
+        "search_ibuprofen400_live.html",
+        "Trimmed captured Zdravcity search HTML; page=50 replays a first-page capture.",
+    ),
+    "zdravcity_card": Budget(
+        999,
+        "card_nekst_348881_live.html",
+        "Captured single Zdravcity product card HTML fixture.",
+    ),
+    "eapteka_search": Budget(
+        2802,
+        "search_ibuprofen400_live.html",
+        "Trimmed captured EApteka search HTML; page=50 replays a first-page capture.",
+    ),
+    "eapteka_card": Budget(
+        713,
+        "card_ibuprofen_519998_live.html",
+        "Captured single EApteka product card HTML fixture.",
+    ),
+    "apteka_search": Budget(
+        2517,
+        "search_grid_live.html",
+        "Trimmed captured Apteka.ru search grid HTML fixture.",
+    ),
+    "apteka_card": Budget(
+        873,
+        "card_ibuprofen_kanon_live.html",
+        "Captured single Apteka.ru product card HTML fixture.",
+    ),
+    "chitaigorod_search": Budget(
+        4805,
+        "search_master_live.json",
+        "Trimmed captured Chitai-gorod JSON:API search response; page=30 replays a first-page capture.",
+    ),
+    "chitaigorod_card": Budget(
+        3877,
+        "card_master_live.json",
+        "Captured single Chitai-gorod product card JSON fixture.",
+    ),
+    "petrovich_search": Budget(
+        2982,
+        "search_makita_live.json",
+        "Trimmed captured Petrovich catalog JSON response; page=30 replays a first-page capture.",
+    ),
+    "petrovich_card": Budget(
+        2465,
+        "card_makita_live.json",
+        "Captured single Petrovich product card JSON fixture.",
+    ),
+    "vseinstrumenti_search": Budget(
+        1781,
+        "search_grid.html",
+        "Short captured VseInstrumenti search grid HTML fixture.",
+    ),
+    "vseinstrumenti_card": Budget(
+        2036,
+        "card.html",
+        "Captured single VseInstrumenti product card HTML fixture.",
+    ),
+    "goldapple_search": Budget(
+        2945,
+        "search_vivienne.json",
+        "Captured Gold Apple search autocomplete JSON fixture.",
+    ),
+    "goldapple_card": Budget(
+        2391,
+        "card_sale.json",
+        "Captured single Gold Apple product card JSON fixture.",
+    ),
+    "domlenta_search": Budget(
+        2293,
+        "search_drill_live.json",
+        "Trimmed captured DOM Лента offers JSON response; page=30 replays a first-page capture.",
+    ),
+    "domlenta_card": Budget(
+        890,
+        "card_drill_live.json",
+        "Captured single DOM Лента product card JSON fixture.",
+    ),
+    "baucenter_search": Budget(
+        2348,
+        "search_drill_live.html",
+        "Trimmed captured Baucenter search HTML fixture; page=30 replays a first-page capture.",
+    ),
+    "baucenter_card": Budget(
+        2855,
+        "card_drill_live.html",
+        "Captured Baucenter merged card + article-search price HTML fixtures.",
+    ),
+    "maxidom_search": Budget(
+        2468,
+        "search_drill_live.html",
+        "Trimmed captured Maxidom search HTML fixture; page=30 replays a first-page capture.",
+    ),
+    "maxidom_card": Budget(
+        1355,
+        "card_drill_live.html",
+        "Captured single Maxidom product card HTML fixture.",
+    ),
+    "lemanapro_search": Budget(
+        2379,
+        "search_drill_live.html",
+        "Trimmed captured Lemana PRO search HTML fixture; page=20 replays a first-page capture.",
+    ),
+    "lemanapro_card": Budget(
+        4399,
+        "card_drill_live.html",
+        "Captured single Lemana PRO product card HTML fixture.",
+    ),
+    "plati_search": Budget(
+        2871,
+        "search_cyberpunk_live.json",
+        "Trimmed captured Plati.market Digiseller search JSON fixture; page=30 replays a first-page capture.",
+    ),
+    "plati_card": Budget(
+        4200,
+        "card_cyberpunk_rub_live.json",
+        "Captured single Plati.market product card JSON fixture.",
+    ),
+    "ggsel_search": Budget(
+        3173,
+        "search_cyberpunk_live.json",
+        "Trimmed captured GGSel search JSON fixture; limit=60 replays a trimmed capture.",
+    ),
+    "ggsel_card": Budget(
+        4067,
+        "card_cyberpunk_live.json",
+        "Captured single GGSel product card JSON fixture.",
+    ),
+    "wmcentre_search": Budget(
+        4923,
+        "search_cyberpunk_live.html",
+        "Trimmed captured WMCentre search HTML fixture; page=20 replays a first-page capture.",
+    ),
+    "wmcentre_card": Budget(
+        2736,
+        "card_cyberpunk_ps4_live.html",
+        "Captured single WMCentre product card HTML fixture.",
+    ),
+    "funpay_search": Budget(
+        6618,
+        "lots_steam_keys.html",
+        "Trimmed captured FunPay section listing HTML fixture; limit=50 replays a trimmed capture.",
+    ),
+    "funpay_card": Budget(
+        2899,
+        "card_steam_key_auto.html",
+        "Captured single FunPay offer card HTML fixture.",
+    ),
+    "playerok_search": Budget(
+        4226,
+        "search_minecraft_live.json",
+        "Trimmed captured Playerok GraphQL search JSON fixture; limit=36 replays a trimmed capture.",
+    ),
+    "playerok_card": Budget(
+        2081,
+        "card_minecraft_live.json",
+        "Captured single Playerok product card JSON fixture.",
+    ),
 }
 
 # END_BLOCK_MEASUREMENTS
@@ -670,6 +900,9 @@ DOM_SEARCH_URLS = {
     "citilink": "https://www.citilink.ru/catalog/noutbuki/",
     "aliexpress": "https://aliexpress.ru/wholesale?SearchText=fixture",
     "onlinetrade": "https://www.onlinetrade.ru/sitesearch.html?query=Intel+Core+i5-14600K",
+    "apteka": "https://apteka.ru/search/?q=ibuprofen",
+    "vseinstrumenti": "https://www.vseinstrumenti.ru/search/?what=shurupovert",
+    "lemanapro": "https://lemanapro.ru/search/?q=shurupovert",
 }
 
 
@@ -716,12 +949,27 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
     if sample.kind == "wb-api":
         args["nm_ids"] = [row["id"] for row in payload.get("products", payload.get("data", {}).get("products", []))]
         assert args["nm_ids"], "the captured batch must contain real ids, never duplicated padding"
-    if sample.source in {"taobao", "dns", "citilink", "aliexpress", "onlinetrade"}:
+    if sample.source in {
+        "taobao",
+        "dns",
+        "citilink",
+        "aliexpress",
+        "onlinetrade",
+        "apteka",
+        "vseinstrumenti",
+        "lemanapro",
+    }:
         url = args.get("product_url") or (
             f"https://item.taobao.com/item.htm?id={args['item_id_or_url']}"
             if sample.source == "taobao"
             else f"https://www.onlinetrade.ru/catalogue/p-{args['product_id_or_url']}.html"
             if sample.source == "onlinetrade"
+            else f"https://apteka.ru/product/ibuprofen-kanon-{args['product_id_or_url']}/"
+            if sample.source == "apteka"
+            else f"https://www.vseinstrumenti.ru/product/perforator-bosch-{args['product_id_or_url']}/"
+            if sample.source == "vseinstrumenti"
+            else f"https://lemanapro.ru/product/drel-{args['product_id_or_url']}/"
+            if sample.source == "lemanapro"
             else f"https://aliexpress.ru/item/{args['item_id_or_url']}.html"
         )
         payload = _extract(module, sample, url, "_CARD_EXTRACT_JS")
@@ -731,8 +979,31 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
             return 200, json.dumps(payload), None
         if sample.source == "avito":
             return 200, text, "cdp"
-        if sample.source in {"regard", "eldorado", "youla", "kns", "vkusvill", "globus", "magnit", "auchan", "metro"}:
+        if sample.source in {
+            "regard",
+            "eldorado",
+            "youla",
+            "kns",
+            "vkusvill",
+            "globus",
+            "magnit",
+            "auchan",
+            "metro",
+            "zdravcity",
+            "eapteka",
+            "petrovich",
+        }:
             return 200, text
+        if sample.source == "uteka":
+            return 200, text, "https://uteka.ru/product/ibuprofen-381556/"
+        if sample.source == "goldapple":
+            return 200, text, False
+        if sample.source in {"domlenta", "plati", "ggsel"}:
+            return 200, text, None
+        if sample.source == "wmcentre":
+            return 200, text, None, None
+        if sample.source in {"maxidom", "funpay"}:
+            return text
         if sample.source == "lenta":
             return 200, text, ""
         if sample.source == "perekrestok":
@@ -802,8 +1073,32 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
         "dixy": "_cdp_fetch",
         "lavka": "_post_json",
         "yandex_eda": "_cdp_fetch_card",
+        "uteka": "_request_raw",
+        "zdravcity": "_request_raw",
+        "eapteka": "_request_raw",
+        "apteka": "_cdp_render",
+        "chitaigorod": "_get_api_json",
+        "petrovich": "_cdp_fetch_json",
+        "vseinstrumenti": "_cdp_render",
+        "goldapple": "_cdp_fetch_json",
+        "domlenta": "_post_json_with_retries",
+        "baucenter": "_fetch_html",
+        "maxidom": "_fetch_html",
+        "lemanapro": "_cdp_render",
+        "plati": "_get_text_with_retries",
+        "ggsel": "_request_text_with_retries",
+        "wmcentre": "_get_html_once",
+        "funpay": "_fetch_html",
+        "playerok": "_request_json",
     }[sample.source]
-    if sample.source == "mvideo":
+    if sample.source == "baucenter":
+        article_html = fixture_path("baucenter", "search_by_article_live.html").read_text(encoding="utf-8")
+
+        async def baucenter_card_reply(url: str, label: str) -> str:
+            return article_html if "query=" in url else text
+
+        monkeypatch.setattr(module, seam, baucenter_card_reply)
+    elif sample.source == "mvideo":
         prices_payload = json.loads(fixture_path("mvideo", "prices.json").read_text(encoding="utf-8"))
 
         async def mvideo_card_reply(method: str, url: str, label: str, **kw: Any) -> Any:

@@ -51,7 +51,10 @@ class VseinstrumentiSearchItemOut(BaseModel):
     )
     discount_percent: int | None = Field(
         default=None,
-        description="Verified percentage discount computed strictly from everyday price_rub vs old_price_rub; None when absent or OOS.",
+        description=(
+            f"Verified percentage discount computed strictly from everyday price_rub vs old_price_rub "
+            f"({MARKETPLACE_PRICE_WORDING}); None when absent or OOS."
+        ),
     )
     rating: float | None = Field(
         default=None,
@@ -106,7 +109,10 @@ class VseinstrumentiCardResponse(BaseModel):
     )
     discount_percent: int | None = Field(
         default=None,
-        description="Verified percentage discount computed strictly from everyday price_rub vs old_price_rub; None when absent or OOS.",
+        description=(
+            f"Verified percentage discount computed strictly from everyday price_rub vs old_price_rub "
+            f"({MARKETPLACE_PRICE_WORDING}); None when absent or OOS."
+        ),
     )
     rating: float | None = Field(
         default=None,

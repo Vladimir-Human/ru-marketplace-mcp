@@ -57,6 +57,79 @@
       "type": "object"
     }
   },
+  "apteka_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "active_substance": {},
+        "brand": {},
+        "country": {},
+        "dosage": {},
+        "image_url": {},
+        "in_stock": {},
+        "manufacturer": {},
+        "old_price_rub": {},
+        "pack_count": {},
+        "price_rub": {},
+        "product_id": {},
+        "rating": {},
+        "release_form": {},
+        "review_count": {},
+        "reviews": {},
+        "status": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "apteka_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "query": {},
+        "status": {},
+        "total": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 25,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "auchan_card": {
     "output": {
       "properties": {
@@ -417,6 +490,91 @@
       "type": "object"
     }
   },
+  "baucenter_card": {
+    "output": {
+      "properties": {
+        "available_type": {},
+        "brand": {},
+        "category_path": {},
+        "club_price_rub": {},
+        "description": {},
+        "dimensions_mm": {},
+        "discount_percent": {},
+        "image": {},
+        "in_stock": {},
+        "internal_id": {},
+        "meta": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "price_unit": {},
+        "product_id": {},
+        "rating": {},
+        "review_count": {},
+        "secondary_price_rub": {},
+        "secondary_price_unit": {},
+        "specs": {},
+        "stock_qty": {},
+        "title": {},
+        "url": {},
+        "weight_kg": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "article_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "article_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "baucenter_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "query": {},
+        "returned": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 12,
+          "maximum": 36,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "bit28_card": {
     "output": {
       "properties": {
@@ -493,6 +651,114 @@
           "type": "integer"
         },
         "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "chitaigorod_card": {
+    "output": {
+      "properties": {
+        "age_restriction": {},
+        "authors": {},
+        "availability_status": {},
+        "binding": {},
+        "bonus_points": {},
+        "bonus_price_rub": {},
+        "category_path": {},
+        "description": {},
+        "discount_percent": {},
+        "image": {},
+        "in_stock": {},
+        "is_book": {},
+        "is_preorder": {},
+        "isbn": {},
+        "meta": {},
+        "offline_min_price_rub": {},
+        "offline_only": {},
+        "offline_shop_count": {},
+        "old_price_rub": {},
+        "pages": {},
+        "price_rub": {},
+        "product_id": {},
+        "publisher": {},
+        "publisher_brand": {},
+        "rating": {},
+        "review_count": {},
+        "series": {},
+        "size": {},
+        "slug": {},
+        "specs": {},
+        "stock_quantity": {},
+        "title": {},
+        "url": {},
+        "vote_count": {},
+        "weight_g": {},
+        "year_publishing": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "chitaigorod_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "query": {},
+        "returned": {},
+        "sort": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 12,
+          "maximum": 48,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        },
+        "sort": {
+          "default": "relevance",
+          "enum": [
+            "relevance",
+            "price_asc",
+            "price_desc",
+            "newest"
+          ],
           "type": "string"
         }
       },
@@ -1691,6 +1957,200 @@
       "type": "object"
     }
   },
+  "domlenta_card": {
+    "output": {
+      "properties": {
+        "barcode": {},
+        "brand": {},
+        "category_path": {},
+        "club_price_rub": {},
+        "description": {},
+        "dimensions_mm": {},
+        "discount_percent": {},
+        "image": {},
+        "in_stock": {},
+        "meta": {},
+        "offer_id": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "price_unit": {},
+        "product_id": {},
+        "region_id": {},
+        "secondary_price_rub": {},
+        "secondary_price_unit": {},
+        "stock_qty": {},
+        "stores_in_stock": {},
+        "title": {},
+        "url": {},
+        "vendor_code": {},
+        "weight_kg": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        },
+        "region_id": {
+          "default": 1,
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "domlenta_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "query": {},
+        "region_id": {},
+        "returned": {},
+        "sort": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 12,
+          "maximum": 48,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        },
+        "region_id": {
+          "default": 1,
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "sort": {
+          "default": "relevance",
+          "enum": [
+            "relevance",
+            "price_asc",
+            "popular",
+            "name"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "eapteka_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "active_substance": {},
+        "brand": {},
+        "category": {},
+        "delivery_type": {},
+        "discount_percent": {},
+        "dosage": {},
+        "goods_id": {},
+        "image_url": {},
+        "in_stock": {},
+        "manufacturer": {},
+        "old_price_rub": {},
+        "pack_count": {},
+        "personal_price_rub": {},
+        "prescription_required": {},
+        "price_rub": {},
+        "rating": {},
+        "release_form": {},
+        "review_count": {},
+        "shelf_life_label": {},
+        "status": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "goods_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "goods_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "eapteka_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "has_next_page": {},
+        "items": {},
+        "page": {},
+        "query": {},
+        "status": {},
+        "total": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 25,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "eldorado_card": {
     "output": {
       "properties": {
@@ -1759,6 +2219,246 @@
         "query": {
           "maxLength": 200,
           "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "funpay_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "auto_delivery": {},
+        "availability": {},
+        "category": {},
+        "currency": {},
+        "delivery_type": {},
+        "description": {},
+        "game": {},
+        "in_stock": {},
+        "is_verified": {},
+        "offer_id": {},
+        "offer_kind": {},
+        "offer_type": {},
+        "old_price_rub": {},
+        "params": {},
+        "price_native": {},
+        "price_rub": {},
+        "region": {},
+        "section_id": {},
+        "section_type": {},
+        "seller_rating": {},
+        "seller_review_count": {},
+        "server": {},
+        "side": {},
+        "status": {},
+        "stock_amount": {},
+        "title": {},
+        "unit_label": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "offer_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "offer_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "funpay_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "matched_games": {},
+        "query": {},
+        "resolved_category": {},
+        "resolved_game": {},
+        "resolved_section_id": {},
+        "resolved_section_type": {},
+        "sort": {},
+        "status": {},
+        "total_in_section": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "auto_delivery_only": {
+          "default": false,
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "default": "",
+          "maxLength": 200,
+          "type": "string"
+        },
+        "section_id": {
+          "anyOf": [
+            {
+              "maximum": 9999999999,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "section_type": {
+          "default": "lots",
+          "enum": [
+            "lots",
+            "chips"
+          ],
+          "type": "string"
+        },
+        "sort": {
+          "default": "default",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "ggsel_card": {
+    "output": {
+      "properties": {
+        "additional_info": {},
+        "bad_feedback": {},
+        "category_path": {},
+        "content_type_id": {},
+        "currency": {},
+        "delivery_type": {},
+        "description": {},
+        "discount_percent": {},
+        "edition_options": {},
+        "good_feedback": {},
+        "image": {},
+        "in_stock": {},
+        "instant_delivery": {},
+        "is_preorder": {},
+        "meta": {},
+        "old_price_rub": {},
+        "price_native": {},
+        "price_rub": {},
+        "product_id": {},
+        "rating": {},
+        "region": {},
+        "sales_count": {},
+        "seller_id": {},
+        "seller_name": {},
+        "seller_rating": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "default": "RUB",
+          "enum": [
+            "RUB",
+            "USD",
+            "EUR"
+          ],
+          "type": "string"
+        },
+        "product_id_or_url": {
+          "maxLength": 350,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "ggsel_search": {
+    "output": {
+      "properties": {
+        "currency": {},
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "next_cursor": {},
+        "query": {},
+        "returned": {},
+        "sort": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "default": "RUB",
+          "enum": [
+            "RUB",
+            "USD",
+            "EUR"
+          ],
+          "type": "string"
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "limit": {
+          "default": 12,
+          "maximum": 60,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        },
+        "sort": {
+          "default": "popularity",
+          "enum": [
+            "popularity",
+            "sales",
+            "price_asc",
+            "price_desc",
+            "rating"
+          ],
           "type": "string"
         }
       },
@@ -1862,6 +2562,83 @@
         },
         "sort": {
           "default": "default",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "goldapple_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "brand": {},
+        "card_price_rub": {},
+        "category_path": {},
+        "description": {},
+        "discount_percent": {},
+        "image_url": {},
+        "in_stock": {},
+        "is_adult": {},
+        "item_id": {},
+        "main_variant_item_id": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "product_line": {},
+        "product_type": {},
+        "specs": {},
+        "status": {},
+        "tier_used": {},
+        "title": {},
+        "url": {},
+        "variants": {},
+        "volume_or_shade": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "item_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "goldapple_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "query": {},
+        "status": {},
+        "suggestions": {},
+        "tier_used": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 10,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -2091,6 +2868,100 @@
         "query": {
           "maxLength": 200,
           "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "lemanapro_card": {
+    "output": {
+      "properties": {
+        "brand": {},
+        "club_price_rub": {},
+        "description": {},
+        "discount_percent": {},
+        "image": {},
+        "in_stock": {},
+        "meta": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "price_unit": {},
+        "product_id": {},
+        "rating": {},
+        "review_count": {},
+        "secondary_old_price_rub": {},
+        "secondary_price_rub": {},
+        "secondary_price_unit": {},
+        "specs": {},
+        "tier_used": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "lemanapro_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "query": {},
+        "returned": {},
+        "sort": {},
+        "tier_used": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 12,
+          "maximum": 48,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        },
+        "sort": {
+          "default": "default",
+          "enum": [
+            "default",
+            "price_asc",
+            "price_desc",
+            "rating",
+            "discount"
+          ],
           "type": "string"
         }
       },
@@ -2349,6 +3220,85 @@
     "parameters": {
       "additionalProperties": false,
       "properties": {},
+      "type": "object"
+    }
+  },
+  "maxidom_card": {
+    "output": {
+      "properties": {
+        "availability_text": {},
+        "brand": {},
+        "category": {},
+        "club_price_rub": {},
+        "discount_percent": {},
+        "image": {},
+        "in_stock": {},
+        "meta": {},
+        "mpn": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "price_unit": {},
+        "product_id": {},
+        "secondary_price_rub": {},
+        "secondary_price_unit": {},
+        "specs": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "maxidom_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "query": {},
+        "returned": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 12,
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
       "type": "object"
     }
   },
@@ -2968,6 +3918,319 @@
       "type": "object"
     }
   },
+  "petrovich_card": {
+    "output": {
+      "properties": {
+        "alt_unit": {},
+        "alt_unit_card_price_rub": {},
+        "alt_unit_price_rub": {},
+        "brand": {},
+        "card_price_rub": {},
+        "category_path": {},
+        "description": {},
+        "discount_percent": {},
+        "image": {},
+        "in_stock": {},
+        "meta": {},
+        "mpn": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "product_id": {},
+        "rating": {},
+        "review_count": {},
+        "specs": {},
+        "supply_days": {},
+        "supply_on_order": {},
+        "title": {},
+        "unit": {},
+        "url": {},
+        "weight_kg": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "petrovich_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "query": {},
+        "returned": {},
+        "sort": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 12,
+          "maximum": 40,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        },
+        "sort": {
+          "default": "relevance",
+          "enum": [
+            "relevance",
+            "price_asc",
+            "price_desc"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "plati_card": {
+    "output": {
+      "properties": {
+        "additional_info": {},
+        "bad_feedback": {},
+        "currency": {},
+        "delivery_type": {},
+        "description": {},
+        "discount_percent": {},
+        "edition_options": {},
+        "good_feedback": {},
+        "image": {},
+        "in_stock": {},
+        "meta": {},
+        "old_price_rub": {},
+        "price_native": {},
+        "price_rub": {},
+        "product_id": {},
+        "refunds_count": {},
+        "region": {},
+        "sales_count": {},
+        "seller_id": {},
+        "seller_name": {},
+        "title": {},
+        "unit_desc": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "default": "RUB",
+          "enum": [
+            "RUB",
+            "USD",
+            "EUR"
+          ],
+          "type": "string"
+        },
+        "product_id_or_url": {
+          "maxLength": 350,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "plati_search": {
+    "output": {
+      "properties": {
+        "currency": {},
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "query": {},
+        "returned": {},
+        "sort": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "default": "RUB",
+          "enum": [
+            "RUB",
+            "USD",
+            "EUR"
+          ],
+          "type": "string"
+        },
+        "limit": {
+          "default": 12,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        },
+        "sort": {
+          "default": "popularity",
+          "enum": [
+            "popularity",
+            "price_asc",
+            "price_desc"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "playerok_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "approved_at": {},
+        "attributes": {},
+        "auto_delivery": {},
+        "availability": {},
+        "category": {},
+        "category_slug": {},
+        "currency": {},
+        "delivery_note": {},
+        "delivery_type": {},
+        "description": {},
+        "discount_percent": {},
+        "game": {},
+        "game_slug": {},
+        "game_type": {},
+        "images": {},
+        "in_stock": {},
+        "is_official": {},
+        "is_verified": {},
+        "item_id": {},
+        "old_price_rub": {},
+        "posted_at": {},
+        "price_native": {},
+        "price_rub": {},
+        "seller_rating": {},
+        "seller_review_count": {},
+        "seller_since": {},
+        "slug": {},
+        "status": {},
+        "title": {},
+        "upstream_status": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "item_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "playerok_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "has_next_page": {},
+        "items": {},
+        "next_cursor": {},
+        "query": {},
+        "sort": {},
+        "status": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "cursor": {
+          "default": "",
+          "maxLength": 512,
+          "type": "string"
+        },
+        "has_discount": {
+          "default": false,
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 36,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "only_official": {
+          "default": false,
+          "type": "boolean"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sort": {
+          "default": "default",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "priceru_card": {
     "output": {
       "properties": {
@@ -3331,6 +4594,105 @@
       "type": "object"
     }
   },
+  "uteka_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "active_substance": {},
+        "avg_price_rub": {},
+        "cheapest_chain": {},
+        "concrete_offer_chain": {},
+        "country": {},
+        "discount_percent": {},
+        "dosage": {},
+        "image_url": {},
+        "in_stock": {},
+        "manufacturer": {},
+        "max_price_rub": {},
+        "min_price_rub": {},
+        "old_price_rub": {},
+        "pack_count": {},
+        "pack_text": {},
+        "pack_type": {},
+        "partner_offers": {},
+        "pharmacy_count": {},
+        "pharmacy_pickup_count": {},
+        "prescription_required": {},
+        "price_rub": {},
+        "product_id": {},
+        "rating": {},
+        "release_form": {},
+        "review_count": {},
+        "slug": {},
+        "status": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "offers_limit": {
+          "default": 15,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "uteka_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "page": {},
+        "query": {},
+        "status": {},
+        "total": {},
+        "total_max_price_rub": {},
+        "total_min_price_rub": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 24,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "vkusvill_card": {
     "output": {
       "properties": {
@@ -3417,6 +4779,73 @@
         "query": {
           "maxLength": 200,
           "minLength": 2,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "vseinstrumenti_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "availability_text": {},
+        "brand": {},
+        "description": {},
+        "discount_percent": {},
+        "image_url": {},
+        "is_available": {},
+        "model": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "product_id": {},
+        "rating": {},
+        "review_count": {},
+        "sku_code": {},
+        "specs": {},
+        "status": {},
+        "tier_used": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "vseinstrumenti_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "query": {},
+        "status": {},
+        "tier_used": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -3711,6 +5140,89 @@
       },
       "required": [
         "supplier_id"
+      ],
+      "type": "object"
+    }
+  },
+  "wmcentre_card": {
+    "output": {
+      "properties": {
+        "bad_feedback": {},
+        "currency": {},
+        "delivery_type": {},
+        "description": {},
+        "discount_percent": {},
+        "good_feedback": {},
+        "image": {},
+        "in_stock": {},
+        "meta": {},
+        "old_price_rub": {},
+        "price_native": {},
+        "price_rub": {},
+        "product_id": {},
+        "refunds_count": {},
+        "region": {},
+        "review_count": {},
+        "sales_count": {},
+        "sales_label": {},
+        "seller_name": {},
+        "title": {},
+        "updated_at": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 350,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "wmcentre_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "query": {},
+        "returned": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 12,
+          "maximum": 40,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
       ],
       "type": "object"
     }
@@ -4011,6 +5523,96 @@
         },
         "sort": {
           "default": "default",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "zdravcity_card": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "active_substances": {},
+        "alias": {},
+        "available_for_booking": {},
+        "available_for_order": {},
+        "booking_only": {},
+        "booking_price_rub": {},
+        "brand": {},
+        "country": {},
+        "dosage": {},
+        "expiration_date": {},
+        "image_url": {},
+        "in_stock": {},
+        "is_vital": {},
+        "manufacturer": {},
+        "old_price_rub": {},
+        "pack_count": {},
+        "prescription_required": {},
+        "price_rub": {},
+        "rating": {},
+        "release_form": {},
+        "review_count": {},
+        "reviews": {},
+        "sku": {},
+        "status": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "alias_or_url": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "alias_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "zdravcity_search": {
+    "output": {
+      "properties": {
+        "_meta": {},
+        "count": {},
+        "items": {},
+        "page": {},
+        "pages_count": {},
+        "query": {},
+        "region_label": {},
+        "status": {},
+        "total": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 24,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
           "type": "string"
         }
       },

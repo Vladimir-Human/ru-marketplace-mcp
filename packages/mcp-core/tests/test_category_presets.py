@@ -37,11 +37,16 @@ def test_every_marketplace_declares_valid_categories() -> None:
         "cross_border",
         "aggregator",
         "grocery",
+        "pharmacy",
+        "books",
+        "diy",
+        "beauty",
+        "digital",
     }
     assert expected_categories <= set(sources.KNOWN_CATEGORIES)
 
     marketplaces = [spec for spec in sources.SOURCES if spec.kind == "marketplace"]
-    assert len(marketplaces) >= 34
+    assert len(marketplaces) >= 51
     assert len(marketplaces) == len(sources.SOURCE_CATEGORIES)
     for spec in marketplaces:
         assert isinstance(spec.categories, tuple)
@@ -59,7 +64,17 @@ def test_category_presets_derive_from_registry_and_include_grocery() -> None:
     presets = sources.CATEGORY_PRESETS
     assert set(presets) == set(sources.KNOWN_CATEGORIES)
     assert set(presets["general"]) == {"wildberries", "ozon", "yandex_market", "megamarket"}
-    assert set(presets["hardware"]) == {"dns", "citilink", "regard", "compday", "bit28", "kns", "nix", "onlinetrade"}
+    assert set(presets["hardware"]) == {
+        "dns",
+        "citilink",
+        "regard",
+        "compday",
+        "bit28",
+        "kns",
+        "nix",
+        "onlinetrade",
+        "vseinstrumenti",
+    }
     assert set(presets["electronics"]) == {
         "dns",
         "citilink",
@@ -91,6 +106,18 @@ def test_category_presets_derive_from_registry_and_include_grocery() -> None:
         "lavka",
         "yandex_eda",
     } <= set(presets["grocery"])
+    assert set(presets["pharmacy"]) == {"uteka", "zdravcity", "eapteka", "apteka"}
+    assert set(presets["books"]) == {"chitaigorod"}
+    assert set(presets["diy"]) == {
+        "petrovich",
+        "vseinstrumenti",
+        "domlenta",
+        "baucenter",
+        "maxidom",
+        "lemanapro",
+    }
+    assert set(presets["beauty"]) == {"goldapple"}
+    assert set(presets["digital"]) == {"plati", "ggsel", "wmcentre", "funpay", "playerok"}
 
 
 @pytest.mark.req("R-SOURCE-CATEGORY-PRESETS", "R-SOURCE-CATEGORY-PRESETS.selection")

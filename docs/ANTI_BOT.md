@@ -73,6 +73,23 @@ network, OS or session.
 | Yarche! (`yarcheplus.ru`) | ❌ store shut down (HTTP 527) | Online store closed on 2026-11-01 (`Server: Angie`, static closure notice; `api.yarcheplus.ru` unreachable) | ❌ defunct online |
 | Samokat (`samokat.ru`, `api-web.samokat.ru`) | ❌ ServicePipe wall (`needs_human`) | ServicePipe JS loader (`servicepipe.tech`, `x-sp-crid`) blocks anonymous HTTP; in warm Chrome CDP fresh navigation redirects to `/xpvnsulc/` rotated-image CAPTCHA (`rndcaptcha`) and in-page `fetch()` to `api-web.samokat.ru` fails with CORS/ServicePipe block | ❌ not shipped |
 | Kuper / SberMarket (`kuper.ru`, `web.kuper.ru`) | ❌ ServicePipe wall (`needs_human`) | ServicePipe JS loader (`servicepipe.tech`, `x-sp-crid`) & 403 HTML block anonymous HTTP; in warm Chrome CDP `kuper.ru` redirects through `web.kuper.ru` straight to `/xpvnsulc/` and subsequent same-origin `/api/v3/*` fetches return HTTP 403 ServicePipe HTML | ❌ not shipped |
+| Ютека (`uteka.ru`) | ✅ works (anonymous Nuxt 3 SSR `__NUXT_DATA__`) | DDoS-Guard (dormant at polite pace) | ✅ |
+| Здравсити (`zdravcity.ru`) | ✅ works (anonymous Next.js SSR `__NEXT_DATA__`) | DDoS-Guard (dormant at polite pace) | ✅ |
+| ЕАПТЕКА (`eapteka.ru`) | ✅ works (anonymous Bitrix SSR + `data-oldma-offer`) | nginx (no anti-bot wall observed) | ✅ |
+| Аптека.ру (`apteka.ru`) | ❌ 302 → `err.apteka.ru/432` / API HTTP 432 | Qrator TLS/browser gate (clears in real Chrome, no login/CAPTCHA) | ✅ via your Chrome |
+| Читай-город (`chitai-gorod.ru`) | ✅ works (anonymous HTTP JSON:API + guest cookie from `HEAD /`) | DDoS-Guard (dormant at polite pace) | ✅ |
+| Петрович (`petrovich.ru`) | ❌ 401 Qrator / 406 API session | Qrator JS proof-of-work (auto-clears in Chrome, no login) | ✅ via your Chrome |
+| ВсеИнструменты (`www.vseinstrumenti.ru`) | ❌ 403 ServicePipe JS shell / 307 `robots.txt` | ServicePipe (`x-sp-crid`, `/exhkqyad`, `/xpvnsulc/`) | ✅ via your Chrome |
+| Золотое Яблоко (`goldapple.ru`) | ❌ JS device-check (`200` ~19.6 KB) & `403` `#c8df34` on API | JS device check + nginx `#c8df34` WAF (POST search/card v3 blocked; same-origin GET `autocomplete` & `product-card/base` open in warm Chrome CDP, burst-paced `>= 4s`) | ✅ via your Chrome |
+| DOM Лента / ex-OBI (`new.domlenta.ru`; `obi.ru` rebranded) | ✅ works (`new.domlenta.ru` anonymous HTTP) | `obi.ru` returns HTTP 202 empty on `/` and HTTP 301 → `domlenta.ru` (QRATOR 401 on `domlenta.ru`), while live storefront `new.domlenta.ru` answers HTTP 200 anonymously on `POST /api/v1/catalog/offers:search/` (`filter.region_id` + `filter.query` + UUID `device_id`, `min_gap=3.5s`) | ✅ |
+| Бауцентр (`baucenter.ru`) | ✅ works (anonymous HTTP Next.js SSR) | DDoS-Guard dormant at polite `min_gap=3.5s` pace; anonymous GET `/search/?query=...` and `/product/.../` serve full `__NEXT_DATA__` (SSR card carries `price=0`, merged with exact-article search for live dual-unit pricing) | ✅ |
+| Максидом (`www.maxidom.ru`) | ✅ works (anonymous HTTP Bitrix SSR) | Yandex SmartCaptcha script preloaded dormant on healthy SSR pages (`min_gap=3.5s`); anonymous GET `/search/catalog/?q=...` and `/catalog/<section>/<code>/` work cleanly (active `/showcaptcha` raises `ChallengeRequiredError`) | ✅ |
+| Лемана ПРО (`lemanapro.ru`) | ❌ 401 QRATOR on plain HTTP | QRATOR (`/__qrator/qauth.js`, HTTP 401, 265 B) blocks anonymous HTTP; warm Chrome CDP serves full `window.INITIAL_STATE["plp"]` and `window.INITIAL_STATE["pdp"]` (`min_gap=3.5s`, `wait_for_dom_parsed=False`) | ✅ via your Chrome |
+| Plati.market / Plati.ru (`plati.market`, `api.digiseller.com`) | ✅ works (anonymous Digiseller JSON API) | DDoS-Guard on storefront HTML (dormant at polite pace); `api.digiseller.com` JSON API open anonymously | ✅ |
+| GGSel (`ggsel.net`, `api.ggsel.com`) | ✅ works (anonymous JSON API) | Qrator on storefront HTML (dormant at polite pace); `api.ggsel.com` JSON API open anonymously | ✅ |
+| WMCentre (`wmcentre.net` → `wmcentre.su`) | ✅ works (anonymous SSR HTML) | DDoS-Guard (dormant at polite pace); `wmcentre.net` 302-redirects to `wmcentre.su` | ✅ |
+| FunPay (`funpay.com`) | ✅ works (anonymous HTTP SSR + `POST /games/promoFilter`) | none observed (`nginx`) | ✅ |
+| Playerok (`playerok.com`, `api.playerok.com`) | ✅ works (anonymous HTTP `POST api.playerok.com/v1/catalog/items` + `POST /graphql`) | DDoS-Guard (dormant at polite pace) | ✅ |
 
 A second live run in July 2026 confirmed all four CDP sources on the maintainer's
 own machine — a Russian residential IP, a logged-in Chrome over CDP — and it

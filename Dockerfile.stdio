@@ -35,7 +35,7 @@ WORKDIR /app
 # re-resolve"; --no-install-project defers the workspace packages themselves to
 # the next step; --no-dev drops the test/lint toolchain from the runtime image.
 #
-# Every one of the 37 workspace members must be listed here. `uv sync
+# Every one of the 54 workspace members must be listed here. `uv sync
 # --all-packages` reads each member's pyproject.toml even under
 # --no-install-project (it still resolves their workspace deps), so a missing
 # manifest fails the resolve with "Distribution not found at:
@@ -80,6 +80,23 @@ COPY packages/av-connector/pyproject.toml packages/av-connector/pyproject.toml
 COPY packages/dixy-connector/pyproject.toml packages/dixy-connector/pyproject.toml
 COPY packages/lavka-connector/pyproject.toml packages/lavka-connector/pyproject.toml
 COPY packages/yandex-eda-connector/pyproject.toml packages/yandex-eda-connector/pyproject.toml
+COPY packages/uteka-connector/pyproject.toml packages/uteka-connector/pyproject.toml
+COPY packages/zdravcity-connector/pyproject.toml packages/zdravcity-connector/pyproject.toml
+COPY packages/eapteka-connector/pyproject.toml packages/eapteka-connector/pyproject.toml
+COPY packages/apteka-connector/pyproject.toml packages/apteka-connector/pyproject.toml
+COPY packages/chitaigorod-connector/pyproject.toml packages/chitaigorod-connector/pyproject.toml
+COPY packages/petrovich-connector/pyproject.toml packages/petrovich-connector/pyproject.toml
+COPY packages/vseinstrumenti-connector/pyproject.toml packages/vseinstrumenti-connector/pyproject.toml
+COPY packages/goldapple-connector/pyproject.toml packages/goldapple-connector/pyproject.toml
+COPY packages/domlenta-connector/pyproject.toml packages/domlenta-connector/pyproject.toml
+COPY packages/baucenter-connector/pyproject.toml packages/baucenter-connector/pyproject.toml
+COPY packages/maxidom-connector/pyproject.toml packages/maxidom-connector/pyproject.toml
+COPY packages/lemanapro-connector/pyproject.toml packages/lemanapro-connector/pyproject.toml
+COPY packages/plati-connector/pyproject.toml packages/plati-connector/pyproject.toml
+COPY packages/ggsel-connector/pyproject.toml packages/ggsel-connector/pyproject.toml
+COPY packages/wmcentre-connector/pyproject.toml packages/wmcentre-connector/pyproject.toml
+COPY packages/funpay-connector/pyproject.toml packages/funpay-connector/pyproject.toml
+COPY packages/playerok-connector/pyproject.toml packages/playerok-connector/pyproject.toml
 COPY packages/marketplace-connector/pyproject.toml packages/marketplace-connector/pyproject.toml
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --all-packages --frozen --no-dev --no-install-project
@@ -111,7 +128,7 @@ COPY --from=builder --chown=app:app /app/packages /app/packages
 # The skills travel with the servers. Each connector has one, and it is how an
 # agent learns the tool exists, when to reach for it, and which of its answers
 # need a second look. A container with the servers but not the skills runs
-# 36 MCP endpoints nothing knows how to use.
+# 53 MCP endpoints nothing knows how to use.
 COPY --chown=app:app skills/ /app/skills/
 
 # Put the venv on PATH so the console scripts (wb-mcp, ozon-mcp, ...) resolve

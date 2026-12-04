@@ -50,7 +50,7 @@ import live_matrix
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GUARD = (live_matrix.PLAN_LIMIT, live_matrix.SOURCE_LIMIT)
-PHASE_A_RUNS = 4
+PHASE_A_RUNS = 5
 
 # START_BLOCK_PURE_PLANS
 

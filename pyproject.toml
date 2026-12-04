@@ -77,6 +77,23 @@ dependencies = [
     "dixy-connector",
     "lavka-connector",
     "yandex-eda-connector",
+    "uteka-connector",
+    "zdravcity-connector",
+    "eapteka-connector",
+    "apteka-connector",
+    "chitaigorod-connector",
+    "petrovich-connector",
+    "vseinstrumenti-connector",
+    "goldapple-connector",
+    "domlenta-connector",
+    "baucenter-connector",
+    "maxidom-connector",
+    "lemanapro-connector",
+    "plati-connector",
+    "ggsel-connector",
+    "wmcentre-connector",
+    "funpay-connector",
+    "playerok-connector",
     "marketplace-connector",
 ]
 
@@ -126,6 +143,23 @@ av-connector = { workspace = true }
 dixy-connector = { workspace = true }
 lavka-connector = { workspace = true }
 yandex-eda-connector = { workspace = true }
+uteka-connector = { workspace = true }
+zdravcity-connector = { workspace = true }
+eapteka-connector = { workspace = true }
+apteka-connector = { workspace = true }
+chitaigorod-connector = { workspace = true }
+petrovich-connector = { workspace = true }
+vseinstrumenti-connector = { workspace = true }
+goldapple-connector = { workspace = true }
+domlenta-connector = { workspace = true }
+baucenter-connector = { workspace = true }
+maxidom-connector = { workspace = true }
+lemanapro-connector = { workspace = true }
+plati-connector = { workspace = true }
+ggsel-connector = { workspace = true }
+wmcentre-connector = { workspace = true }
+funpay-connector = { workspace = true }
+playerok-connector = { workspace = true }
 marketplace-connector = { workspace = true }
 
 [dependency-groups]
@@ -227,6 +261,23 @@ testpaths = [
     "packages/dixy-connector/tests",
     "packages/lavka-connector/tests",
     "packages/yandex-eda-connector/tests",
+    "packages/uteka-connector/tests",
+    "packages/zdravcity-connector/tests",
+    "packages/eapteka-connector/tests",
+    "packages/apteka-connector/tests",
+    "packages/chitaigorod-connector/tests",
+    "packages/petrovich-connector/tests",
+    "packages/vseinstrumenti-connector/tests",
+    "packages/goldapple-connector/tests",
+    "packages/domlenta-connector/tests",
+    "packages/baucenter-connector/tests",
+    "packages/maxidom-connector/tests",
+    "packages/lemanapro-connector/tests",
+    "packages/plati-connector/tests",
+    "packages/ggsel-connector/tests",
+    "packages/wmcentre-connector/tests",
+    "packages/funpay-connector/tests",
+    "packages/playerok-connector/tests",
     "packages/marketplace-connector/tests",
 ]
 asyncio_mode = "auto"
@@ -282,6 +333,23 @@ source = [
     "packages/dixy-connector/src/dixy_connector",
     "packages/lavka-connector/src/lavka_connector",
     "packages/yandex-eda-connector/src/yandex_eda_connector",
+    "packages/uteka-connector/src/uteka_connector",
+    "packages/zdravcity-connector/src/zdravcity_connector",
+    "packages/eapteka-connector/src/eapteka_connector",
+    "packages/apteka-connector/src/apteka_connector",
+    "packages/chitaigorod-connector/src/chitaigorod_connector",
+    "packages/petrovich-connector/src/petrovich_connector",
+    "packages/vseinstrumenti-connector/src/vseinstrumenti_connector",
+    "packages/goldapple-connector/src/goldapple_connector",
+    "packages/domlenta-connector/src/domlenta_connector",
+    "packages/baucenter-connector/src/baucenter_connector",
+    "packages/maxidom-connector/src/maxidom_connector",
+    "packages/lemanapro-connector/src/lemanapro_connector",
+    "packages/plati-connector/src/plati_connector",
+    "packages/ggsel-connector/src/ggsel_connector",
+    "packages/wmcentre-connector/src/wmcentre_connector",
+    "packages/funpay-connector/src/funpay_connector",
+    "packages/playerok-connector/src/playerok_connector",
     "packages/marketplace-connector/src/marketplace_connector",
 ]
 omit = [

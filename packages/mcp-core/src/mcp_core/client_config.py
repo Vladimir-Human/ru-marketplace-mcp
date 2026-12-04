@@ -88,6 +88,7 @@ _FALLBACK_CATEGORY_PRESETS: frozenset[str] = frozenset(
         "books",
         "classifieds",
         "cross_border",
+        "digital",
         "diy",
         "electronics",
         "fashion",

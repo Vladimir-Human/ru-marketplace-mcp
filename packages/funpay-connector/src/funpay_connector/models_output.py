@@ -29,6 +29,7 @@ from __future__ import annotations
 from typing import Literal
 
 from mcp_core.models import MetaOutBase, SelfCheckEntryBase, SelfCheckResponseBase
+from mcp_core.sources import MARKETPLACE_PRICE_WORDING
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -187,7 +188,10 @@ class FunpayCardResponse(BaseModel):
     )
     old_price_rub: float | None = Field(
         default=None,
-        description="Strikethrough price in RUB if ever displayed on an active offer; always None on OOS/inactive.",
+        description=(
+            f"Strikethrough price in RUB ({MARKETPLACE_PRICE_WORDING}) if ever displayed on an active offer; "
+            "always None on OOS/inactive."
+        ),
     )
     unit_label: str | None = Field(
         default=None,

@@ -70,6 +70,15 @@ ALLOWLIST = {
     "PriceRuOfferOut.shop_name": "Commercial retail store name on concrete Price.ru store offers.",
     "YoulaSellerOut.shop_name": "Commercial shop/company only; pure privacy.py rule nulls private/unknown sellers.",
     "youla_card.seller": "YoulaSellerOut: its shop_name follows the commercial-shop-only privacy rule.",
+    "ChitaigorodProduct.authors": "Published book author credit (bibliographic catalog metadata, not a buyer/reviewer).",
+    "ChitaigorodProduct.publisher": "Commercial publishing house (e.g. 'АСТ', 'Эксмо'), not a private person.",
+    "chitaigorod_card.authors": "Published book author credit (bibliographic catalog metadata, not a buyer/reviewer).",
+    "chitaigorod_card.publisher": "Commercial publishing house (e.g. 'АСТ', 'Эксмо'), not a private person.",
+    "PlatiProduct.seller_name": "Public digital marketplace merchant storefront alias on Plati.market (Digiseller).",
+    "plati_card.seller_name": "Public digital marketplace merchant storefront alias on Plati.market (Digiseller).",
+    "ggsel_card.seller_name": "Public digital marketplace merchant storefront alias on GGSel.",
+    "WmcentreProduct.seller_name": "Public digital marketplace merchant storefront alias on WMCentre (Digiseller).",
+    "wmcentre_card.seller_name": "Public digital marketplace merchant storefront alias on WMCentre (Digiseller).",
 }
 SENSITIVE = re.compile(
     r"user|author|name|phone|e_?mail|contact|reviewer|owner|^(?:seller|vendor|merchant|shop|agent|publisher)$|(?:^|_)inn$",

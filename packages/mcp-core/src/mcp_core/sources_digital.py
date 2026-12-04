@@ -1,0 +1,136 @@
+"""Digital goods and C2C gaming SourceSpec records merged into mcp_core.sources."""
+
+# START_MODULE_CONTRACT
+# PURPOSE: Declare the 5 shipped digital-goods and gaming SourceSpec records in unified mount order.
+# SCOPE: Pure static SourceSpec tuple; zero runtime I/O or connector imports.
+# DEPENDS: mcp_core.source_spec.
+# LINKS: M-SOURCES-DIGITAL; M-SOURCES; M-SOURCE-SPEC; R-SOURCE-REGISTRY; R-SOURCE-CATEGORY-PRESETS.registry.
+# END_MODULE_CONTRACT
+# START_MODULE_MAP
+# DIGITAL_SOURCES: Digital goods and C2C gaming SourceSpec tuple in unified mount order.
+# END_MODULE_MAP
+
+from __future__ import annotations
+
+from mcp_core.source_spec import SourceSpec
+
+__all__ = ["DIGITAL_SOURCES"]
+
+
+DIGITAL_SOURCES: tuple[SourceSpec, ...] = (
+    SourceSpec(
+        name="plati",
+        hosts=("plati.market", "www.plati.market", "plati.ru", "www.plati.ru", "api.digiseller.com"),
+        page_hosts=("plati.market", "www.plati.market", "plati.ru", "www.plati.ru"),
+        listing_tool="plati_search",
+        pacing_floor_paths=("_min_gap",),
+        aliases=("plati.market", "plati.ru"),
+        kind="marketplace",
+        categories=("digital",),
+        package="plati-connector",
+        module="plati_connector.server",
+        console_script="plati-mcp",
+        tool_prefix="plati_",
+        mount="plati",
+        config_key="plati",
+        selfcheck="plati_selfcheck",
+        card_tool="plati_card",
+        tools=2,
+        access="anonymous_http",
+        currency="rub",
+        text_search=True,
+        note="anonymous HTTP — Digiseller/Plati.market digital goods JSON API",
+    ),
+    SourceSpec(
+        name="ggsel",
+        hosts=("ggsel.net", "www.ggsel.net", "api.ggsel.com"),
+        page_hosts=("ggsel.net", "www.ggsel.net"),
+        listing_tool="ggsel_search",
+        pacing_floor_paths=("_min_gap",),
+        aliases=("ggsel.net",),
+        kind="marketplace",
+        categories=("digital",),
+        package="ggsel-connector",
+        module="ggsel_connector.server",
+        console_script="ggsel-mcp",
+        tool_prefix="ggsel_",
+        mount="ggsel",
+        config_key="ggsel",
+        selfcheck="ggsel_selfcheck",
+        card_tool="ggsel_card",
+        tools=2,
+        access="anonymous_http",
+        currency="rub",
+        text_search=True,
+        note="anonymous HTTP — GGSel digital goods JSON API",
+    ),
+    SourceSpec(
+        name="wmcentre",
+        hosts=("wmcentre.su", "www.wmcentre.su", "wmcentre.net", "www.wmcentre.net"),
+        page_hosts=("wmcentre.su", "www.wmcentre.su", "wmcentre.net", "www.wmcentre.net"),
+        listing_tool="wmcentre_search",
+        pacing_floor_paths=("_min_gap",),
+        aliases=("wmcentre.net", "wmcentre.su"),
+        kind="marketplace",
+        categories=("digital",),
+        package="wmcentre-connector",
+        module="wmcentre_connector.server",
+        console_script="wmcentre-mcp",
+        tool_prefix="wmcentre_",
+        mount="wmcentre",
+        config_key="wmcentre",
+        selfcheck="wmcentre_selfcheck",
+        card_tool="wmcentre_card",
+        tools=2,
+        access="anonymous_http",
+        currency="rub",
+        text_search=True,
+        note="anonymous HTTP — WMCentre digital goods SSR HTML (wmcentre.net -> wmcentre.su)",
+    ),
+    SourceSpec(
+        name="funpay",
+        hosts=("funpay.com", "www.funpay.com"),
+        page_hosts=("funpay.com", "www.funpay.com"),
+        listing_tool="funpay_search",
+        pacing_floor_paths=("_min_gap",),
+        aliases=("funpay.com",),
+        kind="marketplace",
+        categories=("digital",),
+        package="funpay-connector",
+        module="funpay_connector.server",
+        console_script="funpay-mcp",
+        tool_prefix="funpay_",
+        mount="funpay",
+        config_key="funpay",
+        selfcheck="funpay_selfcheck",
+        card_tool="funpay_card",
+        tools=2,
+        access="anonymous_http",
+        currency="rub",
+        text_search=True,
+        note="anonymous HTTP — digital & gaming C2C exchange (game/section discovery + lots/chips)",
+    ),
+    SourceSpec(
+        name="playerok",
+        hosts=("playerok.com", "www.playerok.com", "api.playerok.com"),
+        page_hosts=("playerok.com", "www.playerok.com"),
+        listing_tool="playerok_search",
+        pacing_floor_paths=("_min_gap",),
+        aliases=("playerok.com",),
+        kind="marketplace",
+        categories=("digital",),
+        package="playerok-connector",
+        module="playerok_connector.server",
+        console_script="playerok-mcp",
+        tool_prefix="playerok_",
+        mount="playerok",
+        config_key="playerok",
+        selfcheck="playerok_selfcheck",
+        card_tool="playerok_card",
+        tools=2,
+        access="anonymous_http",
+        currency="rub",
+        text_search=True,
+        note="anonymous HTTP — digital & gaming C2C marketplace (/v1/catalog REST + GraphQL cards)",
+    ),
+)

@@ -829,6 +829,129 @@ def _strip_yandex_eda(payload: Any) -> Any:
     return payload
 
 
+def _strip_uteka(html: str) -> str:
+    return re.sub(r'"(min|max|avg|old)Price"\s*:\s*[^,}\]]+', r'"\1Price": null', html)
+
+
+def _strip_zdravcity(html: str) -> str:
+    return re.sub(r'"(price|priceOld)"\s*:\s*[^,}\]]+', r'"\1": null', html)
+
+
+def _strip_eapteka(html: str) -> str:
+    out = re.sub(r'\bdata-price="[^"]*"', 'data-price=""', html)
+    out = re.sub(r'<meta\s+itemprop="price"\s+content="[^"]*"', '<meta itemprop="price" content=""', out)
+    out = re.sub(r'"itemPrice"\s*:\s*[^,}]+', '"itemPrice": null', out)
+    return out
+
+
+def _strip_chitaigorod(payload: Any) -> Any:
+    for section in ("data", "included"):
+        rows = payload.get(section)
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            attrs = row.get("attributes") if isinstance(row, dict) else None
+            if isinstance(attrs, dict):
+                for key in ("price", "oldPrice", "discount"):
+                    if key in attrs:
+                        attrs[key] = None
+    return payload
+
+
+def _strip_petrovich(payload: Any) -> Any:
+    products = (payload.get("data") or {}).get("products") if isinstance(payload, dict) else None
+    if isinstance(products, list):
+        for prod in products:
+            if isinstance(prod, dict):
+                for key in ("price", "price_alt"):
+                    if isinstance(prod.get(key), dict):
+                        prod[key] = dict.fromkeys(prod[key])
+    return payload
+
+
+def _strip_goldapple(payload: Any) -> Any:
+    data = payload.get("data") if isinstance(payload, dict) else None
+    products = data.get("products") if isinstance(data, dict) else None
+    if isinstance(products, list):
+        for prod in products:
+            if isinstance(prod, dict) and "price" in prod:
+                prod["price"] = None
+    return payload
+
+
+def _strip_domlenta(payload: Any) -> Any:
+    for row in payload.get("data") or []:
+        if isinstance(row, dict):
+            for key in ("price", "info_price", "cost"):
+                if key in row:
+                    row[key] = None
+    return payload
+
+
+def _strip_baucenter(html: str) -> str:
+    return re.sub(r'"(price|basePrice)"\s*:\s*\d+(?:\.\d+)?', r'"\1": null', html)
+
+
+def _strip_maxidom(html: str) -> str:
+    out = re.sub(r'data-repid_price="[^"]*"', 'data-repid_price=""', html)
+    out = re.sub(r'(itemprop="price"[^>]*>)[^<]+(<)', r"\1\2", out)
+    out = re.sub(r'"product_price"\s*:\s*[^,}]+', '"product_price": null', out)
+    out = re.sub(r'(<div\s+class="l-product__price-base[^"]*"[^>]*>)[\s\S]*?(</div>)', r"\1\2", out)
+    out = re.sub(r'(<div\s+class="l-product__price-discount-old[^"]*"[^>]*>)[\s\S]*?(</div>)', r"\1\2", out)
+    return out
+
+
+def _strip_lemanapro(payload: Any) -> Any:
+    for prod in payload.get("products") or []:
+        if isinstance(prod, dict):
+            for key in ("main_price", "previous_price", "additional_price", "previous_additional_price", "club_price"):
+                if key in prod:
+                    prod[key] = None
+    return payload
+
+
+def _strip_plati(payload: Any) -> Any:
+    items = (payload.get("content") or {}).get("items") if isinstance(payload, dict) else None
+    if isinstance(items, list):
+        for item in items:
+            if isinstance(item, dict):
+                for key in ("price", "price_rur", "price_usd", "price_eur", "price_before_discount"):
+                    if key in item:
+                        item[key] = None
+    return payload
+
+
+def _strip_ggsel(payload: Any) -> Any:
+    data = payload.get("data") if isinstance(payload, dict) else None
+    items = data.get("items") if isinstance(data, dict) else None
+    if isinstance(items, list):
+        for item in items:
+            if isinstance(item, dict):
+                for key in list(item):
+                    if key.startswith("price_"):
+                        item[key] = None
+    return payload
+
+
+def _strip_wmcentre(html: str) -> str:
+    return re.sub(r'(<div\s+class="label">цена:</div>)[^<]*(?:<span>[^<]*</span>)?', r"\1", html)
+
+
+def _strip_funpay(html: str) -> str:
+    out = re.sub(r'data-s="[^"]*"', 'data-s=""', html)
+    out = re.sub(r'(<div\s+class="tc-price"[^>]*>\s*<div>)[^<]*(?:<span[^>]*>[^<]*</span>)?(</div>)', r"\1\2", out)
+    return out
+
+
+def _strip_playerok(payload: Any) -> Any:
+    for item in payload.get("items") or []:
+        if isinstance(item, dict):
+            for key in ("price", "rawPrice"):
+                if key in item:
+                    item[key] = None
+    return payload
+
+
 def _priced_vkusvill(module: Any, html: str) -> int:
     return sum(1 for item in module.parser.parse_search(html)["items"] if item.get("price_rub") is not None)
 
@@ -901,6 +1024,86 @@ def _priced_lavka(module: Any, payload: Any) -> int:
 def _priced_yandex_eda(module: Any, payload: Any) -> int:
     items, *_ = module.parser.parse_fts_search_response(payload)
     return sum(1 for item in items if item.price_rub is not None or item.plus_price_rub is not None)
+
+
+def _priced_uteka(module: Any, html: str) -> int:
+    items, *_ = module.parser.parse_search_html(html)
+    return sum(1 for item in items if item.min_price_rub is not None or item.price_rub is not None)
+
+
+def _priced_zdravcity(module: Any, html: str) -> int:
+    items, *_ = module.parser.parse_search_html(html)
+    return sum(1 for item in items if item.price_rub is not None)
+
+
+def _priced_eapteka(module: Any, html: str) -> int:
+    items, *_ = module.parser.parse_search_html(html)
+    return sum(1 for item in items if item.price_rub is not None)
+
+
+def _priced_apteka(module: Any, payload: Any) -> int:
+    items, *_ = module.extract.search_items_from_payload(payload)
+    return sum(1 for item in items if item.price_rub is not None)
+
+
+def _priced_chitaigorod(module: Any, payload: Any) -> int:
+    items = module.parser.parse_search_payload(payload)["items"]
+    return sum(1 for item in items if item.get("price_rub") is not None)
+
+
+def _priced_petrovich(module: Any, payload: Any) -> int:
+    items = module.parser.parse_search_payload(payload)["items"]
+    return sum(1 for item in items if item.get("price_rub") is not None)
+
+
+def _priced_goldapple(module: Any, payload: Any) -> int:
+    items, *_ = module.parser.parse_search_payload(payload, query="vivienne")
+    return sum(1 for item in items if item.price_rub is not None)
+
+
+def _priced_domlenta(module: Any, payload: Any) -> int:
+    items = module.parser.parse_search_payload(payload)["items"]
+    return sum(1 for item in items if item.get("price_rub") is not None)
+
+
+def _priced_baucenter(module: Any, html: str) -> int:
+    items = module.parser.parse_search_html(html)["items"]
+    return sum(1 for item in items if item.get("price_rub") is not None)
+
+
+def _priced_maxidom(module: Any, html: str) -> int:
+    items = module.parser.parse_search_html(html)["items"]
+    return sum(1 for item in items if item.get("price_rub") is not None)
+
+
+def _priced_lemanapro(module: Any, payload: Any) -> int:
+    items = module.extract.parse_search_payload(payload)["items"]
+    return sum(1 for item in items if item.get("price_rub") is not None)
+
+
+def _priced_plati(module: Any, payload: Any) -> int:
+    items = module.parser.parse_search_payload(payload)["items"]
+    return sum(1 for item in items if item.get("price_rub") is not None or item.get("price_native") is not None)
+
+
+def _priced_ggsel(module: Any, payload: Any) -> int:
+    items = module.parser.parse_search_payload(payload, requested_currency="RUB")["items"]
+    return sum(1 for item in items if item.get("price_rub") is not None or item.get("price_native") is not None)
+
+
+def _priced_wmcentre(module: Any, html: str) -> int:
+    items = module.parser.parse_search_html(html)["items"]
+    return sum(1 for item in items if item.get("price_rub") is not None or item.get("price_native") is not None)
+
+
+def _priced_funpay(module: Any, html: str) -> int:
+    items, *_ = module.parser.parse_section_page(html, section_id=1008, section_type="lots")
+    return sum(1 for item in items if item.price_rub is not None or item.price_native is not None)
+
+
+def _priced_playerok(module: Any, payload: Any) -> int:
+    items, *_ = module.parser.parse_search_payload(payload)
+    return sum(1 for item in items if item.price_rub is not None or item.price_native is not None)
 
 
 def _wrap_av_nuxt_html(search_block: dict[str, Any]) -> str:
@@ -1080,6 +1283,193 @@ def _install_onlinetrade(module: Any, monkeypatch: pytest.MonkeyPatch, payload: 
         return payload
 
     monkeypatch.setattr(module, "_cdp_render", fake_render)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_uteka(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> None:
+    card_html = fixture_path("uteka", "card_ibuprofen_381556_live.html").read_text(encoding="utf-8")
+
+    async def fake_raw(url: str, *, params: Any = None, label: str = "uteka") -> tuple[int, str, str]:
+        return (200, html, url) if "/search" in url else (200, card_html, url)
+
+    monkeypatch.setattr(module, "_request_raw", fake_raw)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_zdravcity(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> None:
+    card_html = fixture_path("zdravcity", "card_nekst_348881_live.html").read_text(encoding="utf-8")
+
+    async def fake_raw(url: str, *, params: Any = None, label: str = "zdravcity") -> tuple[int, str]:
+        return (200, html) if "/search" in url else (200, card_html)
+
+    monkeypatch.setattr(module, "_request_raw", fake_raw)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_eapteka(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> None:
+    card_html = fixture_path("eapteka", "card_ibuprofen_519998_live.html").read_text(encoding="utf-8")
+
+    async def fake_raw(url: str, *, params: Any = None, label: str = "eapteka") -> tuple[int, str]:
+        return (200, html) if "/search" in url else (200, card_html)
+
+    monkeypatch.setattr(module, "_request_raw", fake_raw)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_apteka(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    async def fake_render(url: str, extract_js: str, wait_ms: int, ctx: Any = None) -> Any:
+        return payload
+
+    monkeypatch.setattr(module, "_cdp_render", fake_render)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_chitaigorod(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_data = _json_fixture("chitaigorod", "card_master_live.json")
+
+    async def fake_api(url: str, label: str) -> Any:
+        return payload if "search" in url else card_data
+
+    monkeypatch.setattr(module, "_get_api_json", fake_api)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_petrovich(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_text = fixture_path("petrovich", "card_makita_live.json").read_text(encoding="utf-8")
+
+    async def fake_fetch(api_url: str, label: str, ctx: Any = None) -> tuple[int, str]:
+        if "search" in label or "search" in api_url:
+            return 200, json.dumps(payload, ensure_ascii=False)
+        return 200, card_text
+
+    monkeypatch.setattr(module, "_cdp_fetch_json", fake_fetch)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_vseinstrumenti(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    async def fake_render(url: str, extract_js: str, wait_ms: int, ctx: Any = None) -> Any:
+        return payload
+
+    monkeypatch.setattr(module, "_cdp_render", fake_render)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_goldapple(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_text = fixture_path("goldapple", "card_sale.json").read_text(encoding="utf-8")
+
+    async def fake_fetch(api_path: str, label: str, ctx: Any = None) -> tuple[int, str, bool]:
+        if "search" in label or "search" in api_path:
+            return 200, json.dumps(payload, ensure_ascii=False), False
+        return 200, card_text, False
+
+    monkeypatch.setattr(module, "_cdp_fetch_json", fake_fetch)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_domlenta(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_text = fixture_path("domlenta", "card_drill_live.json").read_text(encoding="utf-8")
+
+    async def fake_post(client: Any, url: str, *, payload: Any = None, **kwargs: Any) -> tuple[int, str, float | None]:
+        body = payload or {}
+        if isinstance(body, dict) and body.get("filter", {}).get("id"):
+            return 200, card_text, None
+        return 200, json.dumps(search_payload, ensure_ascii=False), None
+
+    search_payload = payload
+    monkeypatch.setattr(module, "_post_json_with_retries", fake_post)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_baucenter(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> None:
+    article_html = fixture_path("baucenter", "search_by_article_live.html").read_text(encoding="utf-8")
+    card_html = fixture_path("baucenter", "card_drill_live.html").read_text(encoding="utf-8")
+
+    async def fake_fetch(url: str, label: str) -> str:
+        if label == "baucenter_card":
+            return article_html if "query=" in url else card_html
+        return html
+
+    monkeypatch.setattr(module, "_fetch_html", fake_fetch)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_maxidom(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> None:
+    card_html = fixture_path("maxidom", "card_drill_live.html").read_text(encoding="utf-8")
+
+    async def fake_fetch(url: str, label: str) -> str:
+        return html if "/search/" in url else card_html
+
+    monkeypatch.setattr(module, "_fetch_html", fake_fetch)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_lemanapro(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    async def fake_render(url: str, extract_js: str, wait_ms: int, ctx: Any = None) -> Any:
+        return payload
+
+    monkeypatch.setattr(module, "_cdp_render", fake_render)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_plati(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_text = fixture_path("plati", "card_cyberpunk_rub_live.json").read_text(encoding="utf-8")
+
+    async def fake_get(client: Any, url: str, *, params: Any = None, **kwargs: Any) -> tuple[int, str, float | None]:
+        if "cataloguer" in url:
+            return 200, json.dumps(payload, ensure_ascii=False), None
+        return 200, card_text, None
+
+    monkeypatch.setattr(module, "_get_text_with_retries", fake_get)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_ggsel(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_text = fixture_path("ggsel", "card_cyberpunk_live.json").read_text(encoding="utf-8")
+
+    async def fake_req(
+        client: Any, method: str, url: str, *, params: Any = None, json_body: Any = None, **kwargs: Any
+    ) -> tuple[int, str, float | None]:
+        if method == "POST" or "/search" in url:
+            return 200, json.dumps(payload, ensure_ascii=False), None
+        return 200, card_text, None
+
+    monkeypatch.setattr(module, "_request_text_with_retries", fake_req)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_wmcentre(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> None:
+    card_html = fixture_path("wmcentre", "card_cyberpunk_ps4_live.html").read_text(encoding="utf-8")
+
+    async def fake_get(client: Any, url: str, **kwargs: Any) -> tuple[int, str, str | None, float | None]:
+        return (200, html, None, None) if "/search" in url else (200, card_html, None, None)
+
+    monkeypatch.setattr(module, "_get_html_once", fake_get)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_funpay(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> None:
+    promo_json = _json_fixture("funpay", "promo_filter_steam.json")
+    games = module.parser.parse_promo_filter_games(promo_json["html"])
+    card_html = fixture_path("funpay", "card_steam_key_auto.html").read_text(encoding="utf-8")
+
+    async def fake_promo(query: str, *, label: str = "funpay_search.games") -> Any:
+        return games
+
+    async def fake_html(url: str, *, label: str = "funpay", allow_not_found: bool = False) -> str:
+        return card_html if "/offer" in url else html
+
+    monkeypatch.setattr(module, "_fetch_promo_filter", fake_promo)
+    monkeypatch.setattr(module, "_fetch_html", fake_html)
+    monkeypatch.setattr(module, "_min_gap", 0.0)
+
+
+def _install_playerok(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_data = _json_fixture("playerok", "card_minecraft_live.json")
+
+    async def fake_json(url: str, *, json_body: Any = None, label: str = "playerok", **kwargs: Any) -> Any:
+        return card_data if "card" in label else payload
+
+    monkeypatch.setattr(module, "_request_json", fake_json)
     monkeypatch.setattr(module, "_min_gap", 0.0)
 
 
@@ -1412,6 +1802,165 @@ ADAPTERS: tuple[Adapter, ...] = (
         strip=_strip_yandex_eda,
         install=_install_yandex_eda,
         priced=_priced_yandex_eda,
+    ),
+    Adapter(
+        source="uteka",
+        check="search",
+        fixture="search_ibuprofen400_live.html",
+        load=lambda module: fixture_path("uteka", "search_ibuprofen400_live.html").read_text(encoding="utf-8"),
+        strip=_strip_uteka,
+        install=_install_uteka,
+        priced=_priced_uteka,
+    ),
+    Adapter(
+        source="zdravcity",
+        check="search",
+        fixture="search_ibuprofen400_live.html",
+        load=lambda module: fixture_path("zdravcity", "search_ibuprofen400_live.html").read_text(encoding="utf-8"),
+        strip=_strip_zdravcity,
+        install=_install_zdravcity,
+        priced=_priced_zdravcity,
+    ),
+    Adapter(
+        source="eapteka",
+        check="search",
+        fixture="search_ibuprofen400_live.html",
+        load=lambda module: fixture_path("eapteka", "search_ibuprofen400_live.html").read_text(encoding="utf-8"),
+        strip=_strip_eapteka,
+        install=_install_eapteka,
+        priced=_priced_eapteka,
+    ),
+    Adapter(
+        source="apteka",
+        check="search",
+        fixture="search_grid_live.html",
+        load=lambda module: _dom_listing(
+            module, "apteka", "search_grid_live.html", "https://apteka.ru/search/?q=ibuprofen"
+        ),
+        strip=_strip_tiles,
+        install=_install_apteka,
+        priced=_priced_apteka,
+    ),
+    Adapter(
+        source="chitaigorod",
+        check="search",
+        fixture="search_master_live.json",
+        load=lambda module: _json_fixture("chitaigorod", "search_master_live.json"),
+        strip=_strip_chitaigorod,
+        install=_install_chitaigorod,
+        priced=_priced_chitaigorod,
+    ),
+    Adapter(
+        source="petrovich",
+        check="search",
+        fixture="search_makita_live.json",
+        load=lambda module: _json_fixture("petrovich", "search_makita_live.json"),
+        strip=_strip_petrovich,
+        install=_install_petrovich,
+        priced=_priced_petrovich,
+    ),
+    Adapter(
+        source="vseinstrumenti",
+        check="search",
+        fixture="search_grid.html",
+        load=lambda module: _dom_listing(
+            module, "vseinstrumenti", "search_grid.html", "https://www.vseinstrumenti.ru/search/?what=shurupovert"
+        ),
+        strip=_strip_tiles,
+        install=_install_vseinstrumenti,
+        priced=_priced_tiles,
+    ),
+    Adapter(
+        source="goldapple",
+        check="search",
+        fixture="search_vivienne.json",
+        load=lambda module: _json_fixture("goldapple", "search_vivienne.json"),
+        strip=_strip_goldapple,
+        install=_install_goldapple,
+        priced=_priced_goldapple,
+    ),
+    Adapter(
+        source="domlenta",
+        check="search",
+        fixture="search_drill_live.json",
+        load=lambda module: _json_fixture("domlenta", "search_drill_live.json"),
+        strip=_strip_domlenta,
+        install=_install_domlenta,
+        priced=_priced_domlenta,
+    ),
+    Adapter(
+        source="baucenter",
+        check="search",
+        fixture="search_drill_live.html",
+        load=lambda module: fixture_path("baucenter", "search_drill_live.html").read_text(encoding="utf-8"),
+        strip=_strip_baucenter,
+        install=_install_baucenter,
+        priced=_priced_baucenter,
+    ),
+    Adapter(
+        source="maxidom",
+        check="search",
+        fixture="search_drill_live.html",
+        load=lambda module: fixture_path("maxidom", "search_drill_live.html").read_text(encoding="utf-8"),
+        strip=_strip_maxidom,
+        install=_install_maxidom,
+        priced=_priced_maxidom,
+    ),
+    Adapter(
+        source="lemanapro",
+        check="search",
+        fixture="search_drill_live.html",
+        load=lambda module: _dom_listing(
+            module, "lemanapro", "search_drill_live.html", "https://lemanapro.ru/search/?q=shurupovert"
+        ),
+        strip=_strip_lemanapro,
+        install=_install_lemanapro,
+        priced=_priced_lemanapro,
+    ),
+    Adapter(
+        source="plati",
+        check="search",
+        fixture="search_cyberpunk_live.json",
+        load=lambda module: _json_fixture("plati", "search_cyberpunk_live.json"),
+        strip=_strip_plati,
+        install=_install_plati,
+        priced=_priced_plati,
+    ),
+    Adapter(
+        source="ggsel",
+        check="search",
+        fixture="search_cyberpunk_live.json",
+        load=lambda module: _json_fixture("ggsel", "search_cyberpunk_live.json"),
+        strip=_strip_ggsel,
+        install=_install_ggsel,
+        priced=_priced_ggsel,
+    ),
+    Adapter(
+        source="wmcentre",
+        check="search",
+        fixture="search_cyberpunk_live.html",
+        load=lambda module: fixture_path("wmcentre", "search_cyberpunk_live.html").read_text(encoding="utf-8"),
+        strip=_strip_wmcentre,
+        install=_install_wmcentre,
+        priced=_priced_wmcentre,
+    ),
+    Adapter(
+        source="funpay",
+        check="search",
+        fixture="lots_steam_keys.html",
+        load=lambda module: fixture_path("funpay", "lots_steam_keys.html").read_text(encoding="utf-8"),
+        strip=_strip_funpay,
+        install=_install_funpay,
+        priced=_priced_funpay,
+    ),
+    Adapter(
+        source="playerok",
+        check="search",
+        fixture="search_minecraft_live.json",
+        load=lambda module: _json_fixture("playerok", "search_minecraft_live.json"),
+        strip=_strip_playerok,
+        install=_install_playerok,
+        priced=_priced_playerok,
     ),
 )
 

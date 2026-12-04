@@ -326,6 +326,23 @@ SEARCHABLE = (
     "dixy",
     "lavka",
     "yandex_eda",
+    "uteka",
+    "zdravcity",
+    "eapteka",
+    "apteka",
+    "chitaigorod",
+    "petrovich",
+    "vseinstrumenti",
+    "goldapple",
+    "domlenta",
+    "baucenter",
+    "maxidom",
+    "lemanapro",
+    "plati",
+    "ggsel",
+    "wmcentre",
+    "funpay",
+    "playerok",
 )
 # END_BLOCK_SOURCE_SELECTION
 

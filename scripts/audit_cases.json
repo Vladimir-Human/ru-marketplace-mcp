@@ -535,6 +535,263 @@
       },
       "item_id_field": "product_id",
       "card_id_field": "product_id"
+    },
+    "uteka": {
+      "module": "uteka_connector.server",
+      "listing": {
+        "tool": "uteka_search",
+        "kwargs": {
+          "query": "ибупрофен 400"
+        }
+      },
+      "card": {
+        "tool": "uteka_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id",
+      "listing_price_field": "min_price_rub",
+      "card_price_field": "price_rub"
+    },
+    "zdravcity": {
+      "module": "zdravcity_connector.server",
+      "listing": {
+        "tool": "zdravcity_search",
+        "kwargs": {
+          "query": "ибупрофен 400"
+        }
+      },
+      "card": {
+        "tool": "zdravcity_card",
+        "id_argument": "alias_or_url"
+      },
+      "item_id_field": "alias",
+      "card_id_field": "alias"
+    },
+    "eapteka": {
+      "module": "eapteka_connector.server",
+      "listing": {
+        "tool": "eapteka_search",
+        "kwargs": {
+          "query": "ибупрофен 400"
+        }
+      },
+      "card": {
+        "tool": "eapteka_card",
+        "id_argument": "goods_id_or_url"
+      },
+      "item_id_field": "goods_id",
+      "card_id_field": "goods_id"
+    },
+    "apteka": {
+      "module": "apteka_connector.server",
+      "listing": {
+        "tool": "apteka_search",
+        "kwargs": {
+          "query": "ибупрофен 400"
+        }
+      },
+      "card": {
+        "tool": "apteka_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "chitaigorod": {
+      "module": "chitaigorod_connector.server",
+      "listing": {
+        "tool": "chitaigorod_search",
+        "kwargs": {
+          "query": "Мастер и Маргарита"
+        }
+      },
+      "card": {
+        "tool": "chitaigorod_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "petrovich": {
+      "module": "petrovich_connector.server",
+      "listing": {
+        "tool": "petrovich_search",
+        "kwargs": {
+          "query": "шуруповерт makita"
+        }
+      },
+      "card": {
+        "tool": "petrovich_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "vseinstrumenti": {
+      "module": "vseinstrumenti_connector.server",
+      "listing": {
+        "tool": "vseinstrumenti_search",
+        "kwargs": {
+          "query": "шуруповерт makita"
+        }
+      },
+      "card": {
+        "tool": "vseinstrumenti_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "goldapple": {
+      "module": "goldapple_connector.server",
+      "listing": {
+        "tool": "goldapple_search",
+        "kwargs": {
+          "query": "тушь vivienne sabo"
+        }
+      },
+      "card": {
+        "tool": "goldapple_card",
+        "id_argument": "item_id_or_url"
+      },
+      "item_id_field": "item_id",
+      "card_id_field": "item_id"
+    },
+    "domlenta": {
+      "module": "domlenta_connector.server",
+      "listing": {
+        "tool": "domlenta_search",
+        "kwargs": {
+          "query": "шуруповерт"
+        }
+      },
+      "card": {
+        "tool": "domlenta_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "baucenter": {
+      "module": "baucenter_connector.server",
+      "listing": {
+        "tool": "baucenter_search",
+        "kwargs": {
+          "query": "шуруповерт"
+        }
+      },
+      "card": {
+        "tool": "baucenter_card",
+        "id_argument": "article_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "maxidom": {
+      "module": "maxidom_connector.server",
+      "listing": {
+        "tool": "maxidom_search",
+        "kwargs": {
+          "query": "шуруповерт"
+        }
+      },
+      "card": {
+        "tool": "maxidom_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "lemanapro": {
+      "module": "lemanapro_connector.server",
+      "listing": {
+        "tool": "lemanapro_search",
+        "kwargs": {
+          "query": "шуруповерт"
+        }
+      },
+      "card": {
+        "tool": "lemanapro_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "plati": {
+      "module": "plati_connector.server",
+      "listing": {
+        "tool": "plati_search",
+        "kwargs": {
+          "query": "Cyberpunk 2077"
+        }
+      },
+      "card": {
+        "tool": "plati_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "ggsel": {
+      "module": "ggsel_connector.server",
+      "listing": {
+        "tool": "ggsel_search",
+        "kwargs": {
+          "query": "Cyberpunk 2077"
+        }
+      },
+      "card": {
+        "tool": "ggsel_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "wmcentre": {
+      "module": "wmcentre_connector.server",
+      "listing": {
+        "tool": "wmcentre_search",
+        "kwargs": {
+          "query": "Cyberpunk 2077"
+        }
+      },
+      "card": {
+        "tool": "wmcentre_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "funpay": {
+      "module": "funpay_connector.server",
+      "listing": {
+        "tool": "funpay_search",
+        "kwargs": {
+          "query": "Steam"
+        }
+      },
+      "card": {
+        "tool": "funpay_card",
+        "id_argument": "offer_id_or_url"
+      },
+      "item_id_field": "offer_id",
+      "card_id_field": "offer_id"
+    },
+    "playerok": {
+      "module": "playerok_connector.server",
+      "listing": {
+        "tool": "playerok_search",
+        "kwargs": {
+          "query": "Minecraft"
+        }
+      },
+      "card": {
+        "tool": "playerok_card",
+        "id_argument": "item_id_or_url"
+      },
+      "item_id_field": "item_id",
+      "card_id_field": "item_id"
     }
   },
   "compare_categories": ["general", "hardware", "electronics", "fashion", "classifieds", "cross_border", "aggregator"],
@@ -595,7 +852,24 @@
     "av": ["av.ru"],
     "dixy": ["dixy.ru"],
     "lavka": ["lavka.yandex.ru"],
-    "yandex_eda": ["eda.yandex.ru"]
+    "yandex_eda": ["eda.yandex.ru"],
+    "uteka": ["uteka.ru"],
+    "zdravcity": ["zdravcity.ru"],
+    "eapteka": ["eapteka.ru"],
+    "apteka": ["apteka.ru"],
+    "chitaigorod": ["chitai-gorod.ru"],
+    "petrovich": ["petrovich.ru"],
+    "vseinstrumenti": ["vseinstrumenti.ru"],
+    "goldapple": ["goldapple.ru"],
+    "domlenta": ["domlenta.ru"],
+    "baucenter": ["baucenter.ru"],
+    "maxidom": ["maxidom.ru"],
+    "lemanapro": ["lemanapro.ru"],
+    "plati": ["plati.market", "plati.ru", "digiseller.ru", "digiseller.com"],
+    "ggsel": ["ggsel.net", "ggsel.com"],
+    "wmcentre": ["wmcentre.net", "wmcentre.su"],
+    "funpay": ["funpay.com"],
+    "playerok": ["playerok.com"]
   },
   "card_url_templates": {
     "dns": "https://www.dns-shop.ru/product/{id}/",
@@ -648,6 +922,23 @@
     "av": [{"tool": "av_search", "kind": "listing"}, {"tool": "av_card", "kind": "card"}],
     "dixy": [{"tool": "dixy_search", "kind": "listing"}, {"tool": "dixy_card", "kind": "card"}],
     "lavka": [{"tool": "lavka_search", "kind": "listing"}, {"tool": "lavka_card", "kind": "card"}],
-    "yandex_eda": [{"tool": "yandex_eda_search", "kind": "listing"}, {"tool": "yandex_eda_card", "kind": "card"}]
+    "yandex_eda": [{"tool": "yandex_eda_search", "kind": "listing"}, {"tool": "yandex_eda_card", "kind": "card"}],
+    "uteka": [{"tool": "uteka_search", "kind": "listing"}, {"tool": "uteka_card", "kind": "card"}],
+    "zdravcity": [{"tool": "zdravcity_search", "kind": "listing"}, {"tool": "zdravcity_card", "kind": "card"}],
+    "eapteka": [{"tool": "eapteka_search", "kind": "listing"}, {"tool": "eapteka_card", "kind": "card"}],
+    "apteka": [{"tool": "apteka_search", "kind": "listing"}, {"tool": "apteka_card", "kind": "card"}],
+    "chitaigorod": [{"tool": "chitaigorod_search", "kind": "listing"}, {"tool": "chitaigorod_card", "kind": "card"}],
+    "petrovich": [{"tool": "petrovich_search", "kind": "listing"}, {"tool": "petrovich_card", "kind": "card"}],
+    "vseinstrumenti": [{"tool": "vseinstrumenti_search", "kind": "listing"}, {"tool": "vseinstrumenti_card", "kind": "card"}],
+    "goldapple": [{"tool": "goldapple_search", "kind": "listing"}, {"tool": "goldapple_card", "kind": "card"}],
+    "domlenta": [{"tool": "domlenta_search", "kind": "listing"}, {"tool": "domlenta_card", "kind": "card"}],
+    "baucenter": [{"tool": "baucenter_search", "kind": "listing"}, {"tool": "baucenter_card", "kind": "card"}],
+    "maxidom": [{"tool": "maxidom_search", "kind": "listing"}, {"tool": "maxidom_card", "kind": "card"}],
+    "lemanapro": [{"tool": "lemanapro_search", "kind": "listing"}, {"tool": "lemanapro_card", "kind": "card"}],
+    "plati": [{"tool": "plati_search", "kind": "listing"}, {"tool": "plati_card", "kind": "card"}],
+    "ggsel": [{"tool": "ggsel_search", "kind": "listing"}, {"tool": "ggsel_card", "kind": "card"}],
+    "wmcentre": [{"tool": "wmcentre_search", "kind": "listing"}, {"tool": "wmcentre_card", "kind": "card"}],
+    "funpay": [{"tool": "funpay_search", "kind": "listing"}, {"tool": "funpay_card", "kind": "card"}],
+    "playerok": [{"tool": "playerok_search", "kind": "listing"}, {"tool": "playerok_card", "kind": "card"}]
   }
 }

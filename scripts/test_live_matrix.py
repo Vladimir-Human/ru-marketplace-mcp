@@ -109,6 +109,23 @@ NATIVE_ID_FIELDS = {
     "dixy": "product_id",
     "lavka": "product_id",
     "yandex_eda": "product_id",
+    "uteka": "product_id",
+    "zdravcity": "alias",
+    "eapteka": "goods_id",
+    "apteka": "product_id",
+    "chitaigorod": "product_id",
+    "petrovich": "product_id",
+    "vseinstrumenti": "product_id",
+    "goldapple": "item_id",
+    "domlenta": "product_id",
+    "baucenter": "product_id",
+    "maxidom": "product_id",
+    "lemanapro": "product_id",
+    "plati": "product_id",
+    "ggsel": "product_id",
+    "wmcentre": "product_id",
+    "funpay": "offer_id",
+    "playerok": "item_id",
 }
 LEAK = "PRIVATE_SENTINEL_Мария"
 PRIVATE_URL = "https://private.invalid/PRIVATE_SENTINEL_Мария"
@@ -129,7 +146,7 @@ def _native_listing(
         else "price_cash_rub"
         if source == "compday"
         else "min_price_rub"
-        if source == "priceru"
+        if source in {"priceru", "uteka"}
         else "price_rub"
     )
     items = [
@@ -834,8 +851,16 @@ def test_only_and_skip_select_canonical_sources(
     matrix_edges: MatrixEdges, argv: tuple[str, ...], selected: set[str]
 ) -> None:
     assert matrix_edges.run(*argv) == 0
-    assert {row["source"] for row in matrix_edges.rows()} == selected
-    assert {source for source, _, _ in matrix_edges.calls} == selected
+    rows = matrix_edges.rows()
+    assert {row["source"] for row in rows} == selected
+    called = {source for source, _, _ in matrix_edges.calls}
+    skipped = {row["source"] for row in rows if row["error_code"] == "budget_skipped"}
+    assert called <= selected
+    assert called | skipped == selected and not (called & skipped)
+    if len(selected) <= matrix_edges.matrix.PLAN_LIMIT:
+        assert called == selected
+    else:
+        assert len(called) == matrix_edges.matrix.PLAN_LIMIT
 
 
 @pytest.mark.req("R-LIVE-MATRIX")

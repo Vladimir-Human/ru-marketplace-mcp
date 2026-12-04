@@ -50,6 +50,23 @@ dependencies = [
     "dixy-connector",
     "lavka-connector",
     "yandex-eda-connector",
+    "uteka-connector",
+    "zdravcity-connector",
+    "eapteka-connector",
+    "apteka-connector",
+    "chitaigorod-connector",
+    "petrovich-connector",
+    "vseinstrumenti-connector",
+    "goldapple-connector",
+    "domlenta-connector",
+    "baucenter-connector",
+    "maxidom-connector",
+    "lemanapro-connector",
+    "plati-connector",
+    "ggsel-connector",
+    "wmcentre-connector",
+    "funpay-connector",
+    "playerok-connector",
     "compare-connector",
 ]
 
@@ -99,4 +116,21 @@ av-connector = { workspace = true }
 dixy-connector = { workspace = true }
 lavka-connector = { workspace = true }
 yandex-eda-connector = { workspace = true }
+uteka-connector = { workspace = true }
+zdravcity-connector = { workspace = true }
+eapteka-connector = { workspace = true }
+apteka-connector = { workspace = true }
+chitaigorod-connector = { workspace = true }
+petrovich-connector = { workspace = true }
+vseinstrumenti-connector = { workspace = true }
+goldapple-connector = { workspace = true }
+domlenta-connector = { workspace = true }
+baucenter-connector = { workspace = true }
+maxidom-connector = { workspace = true }
+lemanapro-connector = { workspace = true }
+plati-connector = { workspace = true }
+ggsel-connector = { workspace = true }
+wmcentre-connector = { workspace = true }
+funpay-connector = { workspace = true }
+playerok-connector = { workspace = true }
 compare-connector = { workspace = true }

@@ -113,6 +113,23 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "perekrestok": ("perekrestok.ru",),
     "av": ("av.ru",),
     "dixy": ("dixy.ru",),
+    "uteka": ("uteka.ru",),
+    "zdravcity": ("zdravcity.ru",),
+    "eapteka": ("eapteka.ru",),
+    "apteka": ("apteka.ru",),
+    "chitaigorod": ("chitai-gorod.ru",),
+    "petrovich": ("petrovich.ru",),
+    "vseinstrumenti": ("vseinstrumenti.ru",),
+    "goldapple": ("goldapple.ru",),
+    "domlenta": ("domlenta.ru",),
+    "baucenter": ("baucenter.ru",),
+    "maxidom": ("maxidom.ru",),
+    "lemanapro": ("lemanapro.ru",),
+    "plati": ("plati.market", "plati.ru", "digiseller.ru", "digiseller.com"),
+    "ggsel": ("ggsel.net", "ggsel.com"),
+    "wmcentre": ("wmcentre.net", "wmcentre.su"),
+    "funpay": ("funpay.com",),
+    "playerok": ("playerok.com",),
 }
 
 _MISSING = object()

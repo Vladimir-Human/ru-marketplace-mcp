@@ -766,6 +766,10 @@ _SEARCH_IMPLS: dict[str, SearchAdapter] = {
     "onlinetrade": _search_onlinetrade,
 }
 
+from compare_connector.adapters_digital import DIGITAL_SEARCH_IMPLS  # noqa: E402
 from compare_connector.adapters_grocery import GROCERY_SEARCH_IMPLS  # noqa: E402
+from compare_connector.adapters_verticals import VERTICAL_SEARCH_IMPLS  # noqa: E402
 
 _SEARCH_IMPLS.update(GROCERY_SEARCH_IMPLS)
+_SEARCH_IMPLS.update(VERTICAL_SEARCH_IMPLS)
+_SEARCH_IMPLS.update(DIGITAL_SEARCH_IMPLS)

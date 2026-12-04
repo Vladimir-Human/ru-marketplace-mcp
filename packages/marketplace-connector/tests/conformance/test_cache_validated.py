@@ -438,6 +438,159 @@ CASES = (
         ("title",),
         "Молоко пастеризованное Простоквашино 2.5% 930 мл",
     ),
+    Case(
+        "uteka",
+        "uteka_card",
+        "_request_raw",
+        {"product_id_or_url": "381556"},
+        "parser_drift",
+        ("title",),
+        "Ибупрофен, 400 мг, таблетки, покрытые пленочной оболочкой, 20\xa0шт.",
+    ),
+    Case(
+        "zdravcity",
+        "zdravcity_card",
+        "_request_raw",
+        {"alias_or_url": "nekst-uno-jekspress-forte-kapsuly-400mg-20sht-0225578"},
+        "parser_drift",
+        ("title",),
+        "Некст Уно Экспресс Форте капсулы 400мг 20шт",
+    ),
+    Case(
+        "eapteka",
+        "eapteka_card",
+        "_request_raw",
+        {"goods_id_or_url": "519998"},
+        "parser_drift",
+        ("title",),
+        "Ибупрофен таблетки покрыт.плен.об. 400 мг 20 шт",
+    ),
+    Case(
+        "apteka",
+        "apteka_card",
+        "_cdp_render",
+        {"product_id_or_url": "6311fa7f67328a6d3bd4bf4b"},
+        "parser_drift",
+        ("title",),
+        "Ибупрофен Канон 400 мг 20 шт. капсулы",
+    ),
+    Case(
+        "chitaigorod",
+        "chitaigorod_card",
+        "_get_api_json",
+        {"product_id_or_url": "2926100"},
+        "parser_drift",
+        ("title",),
+        "Мастер и Маргарита: роман",
+    ),
+    Case(
+        "petrovich",
+        "petrovich_card",
+        "_cdp_fetch_json",
+        {"product_id_or_url": "612668"},
+        "parser_drift",
+        ("title",),
+        "Шуруповерт аккумуляторный Makita LXT DDF083Z 18 В без АКБ и ЗУ",
+    ),
+    Case(
+        "vseinstrumenti",
+        "vseinstrumenti_card",
+        "_cdp_render",
+        {"product_id_or_url": "1712"},
+        "parser_drift",
+        ("title",),
+        "Перфоратор Bosch GBH 2-26 DRE 0.611.253.708 0611253708",
+    ),
+    Case(
+        "goldapple",
+        "goldapple_card",
+        "_cdp_fetch_json",
+        {"item_id_or_url": "3216800006"},
+        "parser_drift",
+        ("title",),
+        "VIVIENNE SABO Cabaret premiere — Тушь для ресниц с эффектом сценического объёма",
+    ),
+    Case(
+        "domlenta",
+        "domlenta_card",
+        "_post_json_with_retries",
+        {"product_id_or_url": "5859"},
+        "parser_drift",
+        ("title",),
+        "Шуруповерт аккумуляторная Worx wx242 4В 1*1,5Ач",
+    ),
+    Case(
+        "baucenter",
+        "baucenter_search",
+        "_fetch_html",
+        {"query": "шуруповерт"},
+        "parser_drift",
+        ("items", 0, "product_id"),
+        "706000602",
+    ),
+    Case(
+        "maxidom",
+        "maxidom_card",
+        "_fetch_html",
+        {"product_id_or_url": "https://www.maxidom.ru/catalog/dreli-shurupoverty-setevye/1001604252/"},
+        "parser_drift",
+        ("title",),
+        "дрель-шуруповерт ИНТЕРСКОЛ ДШ-10/320Э2 320Вт",
+    ),
+    Case(
+        "lemanapro",
+        "lemanapro_card",
+        "_cdp_render",
+        {"product_id_or_url": "89348554"},
+        "parser_drift",
+        ("title",),
+        "Дрель-шуруповерт аккумуляторная бесщеточная Neolaser NCDB-63, 20 В Li-ion 2x4 Ач",
+    ),
+    Case(
+        "plati",
+        "plati_card",
+        "_get_text_with_retries",
+        {"product_id_or_url": "4758641"},
+        "parser_drift",
+        ("title",),
+        "Cyberpunk 2077 STEAM GIFT МИР КРОМЕ РУ И РБ + ВЫБОР ИЗДАНИЯ",
+    ),
+    Case(
+        "ggsel",
+        "ggsel_card",
+        "_request_text_with_retries",
+        {"product_id_or_url": "3992406"},
+        "parser_drift",
+        ("title",),
+        "Cyberpunk 2077 +ВЫБОР ИЗДАНИЯ · STEAM GIFT · АВТО",
+    ),
+    Case(
+        "wmcentre",
+        "wmcentre_card",
+        "_get_html_once",
+        {"product_id_or_url": "3564688"},
+        "parser_drift",
+        ("title",),
+        "💳 Cyberpunk 2077 (PS4/RUS) П3-Активация",
+    ),
+    Case(
+        "funpay",
+        "funpay_card",
+        "_fetch_html",
+        {"offer_id_or_url": "82796224"},
+        "parser_drift",
+        ("title",),
+        "⚡ АВТОВЫДАЧА 24/7 | Land of Puzzles: Castles (STEAM КЛЮЧ, GLOBAL) | +1 К ИГРАМ (НЕ DLC!) 🎮",
+    ),
+    Case(
+        "playerok",
+        "playerok_card",
+        "_request_json",
+        {"item_id_or_url": "2093788ce896-minecraft-java-bedrock-licenziya-polnyy-dostup-pochta"},
+        "parser_drift",
+        ("title",),
+        "❄️ Minecraft Java + Bedrock [Лицензия] ✅ | Полный доступ 🔐+ Почта🎄",
+    ),
 )
 
 # No caching connector is exempt: credentials, Chrome and multi-tier reads can
@@ -626,6 +779,146 @@ def responses(case: Case) -> tuple[Any, Any]:
         return {}, json.loads(fixture("lavka", "card_milk.json"))
     if case.source == "yandex_eda":
         return {}, json.loads(fixture("yandex_eda", "card_milk.json"))
+    if case.source == "uteka":
+        url = "https://uteka.ru/product/ibuprofen-381556/"
+        return (200, "<html><body>broken</body></html>", url), (
+            200,
+            fixture("uteka", "card_ibuprofen_381556_live.html"),
+            url,
+        )
+    if case.source == "zdravcity":
+        return (200, "<html><body>broken</body></html>"), (
+            200,
+            fixture("zdravcity", "card_nekst_348881_live.html"),
+        )
+    if case.source == "eapteka":
+        return (200, "<html><body>broken</body></html>"), (
+            200,
+            fixture("eapteka", "card_ibuprofen_519998_live.html"),
+        )
+    if case.source == "apteka":
+        bad = {
+            "url": "https://apteka.ru/product/ibuprofen-kanon-6311fa7f67328a6d3bd4bf4b/",
+            "page_title": "Broken",
+            "h1": "",
+            "qrator_wall": False,
+            "not_found": False,
+            "product_json_ld": None,
+            "panel_price_text": None,
+            "panel_price_texts": {"attached": [], "other": []},
+            "basket_status": "",
+            "attrs": {},
+        }
+        good_ld = {
+            "@context": "https://schema.org",
+            "@type": "Product",
+            "sku": "6311fa7f67328a6d3bd4bf4b",
+            "name": "Ибупрофен Канон 400 мг 20 шт. капсулы",
+            "brand": {"@type": "Brand", "name": "КАНОНФАРМА ПРОДАКШН"},
+            "offers": [
+                {
+                    "@type": "Offer",
+                    "url": "/product/ibuprofen-kanon-400-mg-20-sht-kapsuly-6311fa7f67328a6d3bd4bf4b/",
+                    "name": "Ибупрофен Канон 400 мг 20 шт. капсулы",
+                    "priceCurrency": "RUB",
+                    "price": 260,
+                    "availability": "https://schema.org/InStock",
+                }
+            ],
+        }
+        good = {
+            "url": "https://apteka.ru/product/ibuprofen-kanon-6311fa7f67328a6d3bd4bf4b/",
+            "page_title": "Ибупрофен Канон 400 мг 20 шт. капсулы",
+            "h1": "Ибупрофен Канон 400 мг 20 шт. капсулы",
+            "qrator_wall": False,
+            "not_found": False,
+            "product_json_ld": json.dumps(good_ld, ensure_ascii=False),
+            "panel_price_text": "260.00₽",
+            "panel_price_texts": {"attached": ["260"], "other": []},
+            "basket_status": "available",
+            "attrs": {"Производитель": "Канонфарма продакшн ЗАО"},
+        }
+        return bad, good
+    if case.source == "chitaigorod":
+        return {}, json.loads(fixture("chitaigorod", "card_master_live.json"))
+    if case.source == "petrovich":
+        return (200, "{}"), (200, fixture("petrovich", "card_makita_live.json"))
+    if case.source == "vseinstrumenti":
+        bad = {
+            "product_id": None,
+            "title": None,
+            "price_text": None,
+            "price_texts": {"attached": [], "other": []},
+            "not_found": False,
+            "servicepipe_wall": False,
+        }
+        good = {
+            "product_id": "1712",
+            "sku_code": "Код товара: 1712",
+            "title": "Перфоратор Bosch GBH 2-26 DRE 0.611.253.708 0611253708",
+            "brand": "Bosch",
+            "price_meta": "24280",
+            "price_text": "24 280 ₽",
+            "old_price_text": "27 589 ₽",
+            "old_price_marked": True,
+            "price_texts": {"attached": ["24 280 ₽"], "other": []},
+            "rating_text": "4.7",
+            "review_count_text": "526",
+            "is_available": True,
+            "canonical_url": "https://www.vseinstrumenti.ru/product/perforator-bosch-gbh-2-26-dre-0-611-253-708-1712/",
+            "page_url": "https://www.vseinstrumenti.ru/product/perforator-bosch-gbh-2-26-dre-0-611-253-708-1712/",
+            "not_found": False,
+            "servicepipe_wall": False,
+        }
+        return bad, good
+    if case.source == "goldapple":
+        return (200, "{}", False), (200, fixture("goldapple", "card_sale.json"), False)
+    if case.source == "domlenta":
+        return (200, "{}", None), (200, fixture("domlenta", "card_drill_live.json"), None)
+    if case.source == "baucenter":
+        return "<html><body>broken</body></html>", fixture("baucenter", "search_drill_live.html")
+    if case.source == "maxidom":
+        return "<html><body>broken</body></html>", fixture("maxidom", "card_drill_live.html")
+    if case.source == "lemanapro":
+        bad = {
+            "has_state": False,
+            "qrator_wall": False,
+            "not_found": False,
+            "status_code": 200,
+            "product_id": None,
+            "title": None,
+            "main_price": None,
+        }
+        good = {
+            "has_state": True,
+            "qrator_wall": False,
+            "not_found": False,
+            "status_code": 200,
+            "product_id": "89348554",
+            "title": "Дрель-шуруповерт аккумуляторная бесщеточная Neolaser NCDB-63, 20 В Li-ion 2x4 Ач",
+            "main_price": 11968,
+            "previous_price": None,
+            "main_uom_rus": "шт.",
+            "eligibility": {"homeDeliveryEligible": True, "webEligible": True},
+            "canonical_url": "https://lemanapro.ru/product/drel-shurupovert-akkumulyatornaya-besshchetochnaya-neolaser-ncdb-63-89348554/",
+            "page_url": "https://lemanapro.ru/product/drel-89348554/",
+        }
+        return bad, good
+    if case.source == "plati":
+        return (200, "{}", None), (200, fixture("plati", "card_cyberpunk_rub_live.json"), None)
+    if case.source == "ggsel":
+        return (200, "{}", None), (200, fixture("ggsel", "card_cyberpunk_live.json"), None)
+    if case.source == "wmcentre":
+        return (200, "<html><body>broken</body></html>", None, None), (
+            200,
+            fixture("wmcentre", "card_cyberpunk_ps4_live.html"),
+            None,
+            None,
+        )
+    if case.source == "funpay":
+        return "<html><body>broken</body></html>", fixture("funpay", "card_steam_key_auto.html")
+    if case.source == "playerok":
+        return {}, json.loads(fixture("playerok", "card_minecraft_live.json"))
     raise AssertionError(case.source)
 
 

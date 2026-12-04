@@ -12,10 +12,13 @@ resolution-markers = [
 [manifest]
 members = [
     "aliexpress-connector",
+    "apteka-connector",
     "auchan-connector",
     "av-connector",
     "avito-connector",
+    "baucenter-connector",
     "bit28-connector",
+    "chitaigorod-connector",
     "cian-connector",
     "citilink-connector",
     "compare-connector",
@@ -23,14 +26,21 @@ members = [
     "detmir-connector",
     "dixy-connector",
     "dns-connector",
+    "domlenta-connector",
+    "eapteka-connector",
     "eldorado-connector",
+    "funpay-connector",
+    "ggsel-connector",
     "globus-connector",
+    "goldapple-connector",
     "kns-connector",
     "lamoda-connector",
     "lavka-connector",
+    "lemanapro-connector",
     "lenta-connector",
     "magnit-connector",
     "marketplace-connector",
+    "maxidom-connector",
     "mcp-core",
     "megamarket-connector",
     "metro-connector",
@@ -39,16 +49,23 @@ members = [
     "onlinetrade-connector",
     "ozon-connector",
     "perekrestok-connector",
+    "petrovich-connector",
+    "plati-connector",
+    "playerok-connector",
     "priceru-connector",
     "pyaterochka-connector",
     "regard-connector",
     "ru-marketplace-mcp",
     "taobao-connector",
+    "uteka-connector",
     "vkusvill-connector",
+    "vseinstrumenti-connector",
     "wb-connector",
+    "wmcentre-connector",
     "yandex-connector",
     "yandex-eda-connector",
     "youla-connector",
+    "zdravcity-connector",
 ]
 
 [[package]]
@@ -104,6 +121,25 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/a9/d2/f4d173e22df740bc37b1db102b386ba719b66e95b0f0d751f556b387e6d2/anyio-4.15.1.tar.gz", hash = "sha256:9f28306018cbd6d329e64a36d58256edff76dd996fe423bc957326e578b82a94", size = 276966, upload-time = "2026-09-05T10:42:39.44Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/12/b8/4bd346e22b28902df4d651910f5242c28d84e4a5c2435ca5c3f797ed7e2e/anyio-4.15.1-py3-none-any.whl", hash = "sha256:6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101", size = 132079, upload-time = "2026-09-05T10:42:37.923Z" },
+]
+
+[[package]]
+name = "apteka-connector"
+version = "2.12.0"
+source = { editable = "packages/apteka-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
 ]
 
 [[package]]
@@ -242,6 +278,27 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "mcp-core", editable = "packages/mcp-core" },
     { name = "playwright", specifier = ">=1.47" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "baucenter-connector"
+version = "2.12.0"
+source = { editable = "packages/baucenter-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
     { name = "pydantic", specifier = ">=2.12" },
     { name = "pydantic-settings", specifier = ">=2.2" },
 ]
@@ -429,6 +486,27 @@ wheels = [
 ]
 
 [[package]]
+name = "chitaigorod-connector"
+version = "2.12.0"
+source = { editable = "packages/chitaigorod-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
 name = "cian-connector"
 version = "2.12.0"
 source = { editable = "packages/cian-connector" }
@@ -494,27 +572,39 @@ version = "2.12.0"
 source = { editable = "packages/compare-connector" }
 dependencies = [
     { name = "auchan-connector" },
+    { name = "baucenter-connector" },
     { name = "bit28-connector" },
+    { name = "chitaigorod-connector" },
     { name = "compday-connector" },
     { name = "detmir-connector" },
+    { name = "domlenta-connector" },
+    { name = "eapteka-connector" },
     { name = "eldorado-connector" },
     { name = "fastmcp" },
+    { name = "funpay-connector" },
+    { name = "ggsel-connector" },
     { name = "globus-connector" },
     { name = "kns-connector" },
     { name = "lavka-connector" },
     { name = "magnit-connector" },
+    { name = "maxidom-connector" },
     { name = "mcp-core" },
     { name = "metro-connector" },
     { name = "mvideo-connector" },
     { name = "nix-connector" },
+    { name = "plati-connector" },
+    { name = "playerok-connector" },
     { name = "priceru-connector" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "regard-connector" },
+    { name = "uteka-connector" },
     { name = "vkusvill-connector" },
     { name = "wb-connector" },
+    { name = "wmcentre-connector" },
     { name = "yandex-connector" },
     { name = "youla-connector" },
+    { name = "zdravcity-connector" },
 ]
 
 [package.optional-dependencies]
@@ -523,20 +613,28 @@ aliexpress = [
 ]
 all = [
     { name = "aliexpress-connector" },
+    { name = "apteka-connector" },
     { name = "av-connector" },
     { name = "avito-connector" },
     { name = "citilink-connector" },
     { name = "dixy-connector" },
     { name = "dns-connector" },
+    { name = "goldapple-connector" },
     { name = "lamoda-connector" },
+    { name = "lemanapro-connector" },
     { name = "lenta-connector" },
     { name = "megamarket-connector" },
     { name = "onlinetrade-connector" },
     { name = "ozon-connector" },
     { name = "perekrestok-connector" },
+    { name = "petrovich-connector" },
     { name = "pyaterochka-connector" },
     { name = "taobao-connector" },
+    { name = "vseinstrumenti-connector" },
     { name = "yandex-eda-connector" },
+]
+apteka = [
+    { name = "apteka-connector" },
 ]
 av = [
     { name = "av-connector" },
@@ -553,8 +651,14 @@ dixy = [
 dns = [
     { name = "dns-connector" },
 ]
+goldapple = [
+    { name = "goldapple-connector" },
+]
 lamoda = [
     { name = "lamoda-connector" },
+]
+lemanapro = [
+    { name = "lemanapro-connector" },
 ]
 lenta = [
     { name = "lenta-connector" },
@@ -571,11 +675,17 @@ ozon = [
 perekrestok = [
     { name = "perekrestok-connector" },
 ]
+petrovich = [
+    { name = "petrovich-connector" },
+]
 pyaterochka = [
     { name = "pyaterochka-connector" },
 ]
 taobao = [
     { name = "taobao-connector" },
+]
+vseinstrumenti = [
+    { name = "vseinstrumenti-connector" },
 ]
 yandex-eda = [
     { name = "yandex-eda-connector" },
@@ -585,12 +695,16 @@ yandex-eda = [
 requires-dist = [
     { name = "aliexpress-connector", marker = "extra == 'aliexpress'", editable = "packages/aliexpress-connector" },
     { name = "aliexpress-connector", marker = "extra == 'all'", editable = "packages/aliexpress-connector" },
+    { name = "apteka-connector", marker = "extra == 'all'", editable = "packages/apteka-connector" },
+    { name = "apteka-connector", marker = "extra == 'apteka'", editable = "packages/apteka-connector" },
     { name = "auchan-connector", editable = "packages/auchan-connector" },
     { name = "av-connector", marker = "extra == 'all'", editable = "packages/av-connector" },
     { name = "av-connector", marker = "extra == 'av'", editable = "packages/av-connector" },
     { name = "avito-connector", marker = "extra == 'all'", editable = "packages/avito-connector" },
     { name = "avito-connector", marker = "extra == 'avito'", editable = "packages/avito-connector" },
+    { name = "baucenter-connector", editable = "packages/baucenter-connector" },
     { name = "bit28-connector", editable = "packages/bit28-connector" },
+    { name = "chitaigorod-connector", editable = "packages/chitaigorod-connector" },
     { name = "citilink-connector", marker = "extra == 'all'", editable = "packages/citilink-connector" },
     { name = "citilink-connector", marker = "extra == 'citilink'", editable = "packages/citilink-connector" },
     { name = "compday-connector", editable = "packages/compday-connector" },
@@ -599,16 +713,25 @@ requires-dist = [
     { name = "dixy-connector", marker = "extra == 'dixy'", editable = "packages/dixy-connector" },
     { name = "dns-connector", marker = "extra == 'all'", editable = "packages/dns-connector" },
     { name = "dns-connector", marker = "extra == 'dns'", editable = "packages/dns-connector" },
+    { name = "domlenta-connector", editable = "packages/domlenta-connector" },
+    { name = "eapteka-connector", editable = "packages/eapteka-connector" },
     { name = "eldorado-connector", editable = "packages/eldorado-connector" },
     { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "funpay-connector", editable = "packages/funpay-connector" },
+    { name = "ggsel-connector", editable = "packages/ggsel-connector" },
     { name = "globus-connector", editable = "packages/globus-connector" },
+    { name = "goldapple-connector", marker = "extra == 'all'", editable = "packages/goldapple-connector" },
+    { name = "goldapple-connector", marker = "extra == 'goldapple'", editable = "packages/goldapple-connector" },
     { name = "kns-connector", editable = "packages/kns-connector" },
     { name = "lamoda-connector", marker = "extra == 'all'", editable = "packages/lamoda-connector" },
     { name = "lamoda-connector", marker = "extra == 'lamoda'", editable = "packages/lamoda-connector" },
     { name = "lavka-connector", editable = "packages/lavka-connector" },
+    { name = "lemanapro-connector", marker = "extra == 'all'", editable = "packages/lemanapro-connector" },
+    { name = "lemanapro-connector", marker = "extra == 'lemanapro'", editable = "packages/lemanapro-connector" },
     { name = "lenta-connector", marker = "extra == 'all'", editable = "packages/lenta-connector" },
     { name = "lenta-connector", marker = "extra == 'lenta'", editable = "packages/lenta-connector" },
     { name = "magnit-connector", editable = "packages/magnit-connector" },
+    { name = "maxidom-connector", editable = "packages/maxidom-connector" },
     { name = "mcp-core", editable = "packages/mcp-core" },
     { name = "megamarket-connector", marker = "extra == 'all'", editable = "packages/megamarket-connector" },
     { name = "megamarket-connector", marker = "extra == 'megamarket'", editable = "packages/megamarket-connector" },
@@ -621,6 +744,10 @@ requires-dist = [
     { name = "ozon-connector", marker = "extra == 'ozon'", editable = "packages/ozon-connector" },
     { name = "perekrestok-connector", marker = "extra == 'all'", editable = "packages/perekrestok-connector" },
     { name = "perekrestok-connector", marker = "extra == 'perekrestok'", editable = "packages/perekrestok-connector" },
+    { name = "petrovich-connector", marker = "extra == 'all'", editable = "packages/petrovich-connector" },
+    { name = "petrovich-connector", marker = "extra == 'petrovich'", editable = "packages/petrovich-connector" },
+    { name = "plati-connector", editable = "packages/plati-connector" },
+    { name = "playerok-connector", editable = "packages/playerok-connector" },
     { name = "priceru-connector", editable = "packages/priceru-connector" },
     { name = "pyaterochka-connector", marker = "extra == 'all'", editable = "packages/pyaterochka-connector" },
     { name = "pyaterochka-connector", marker = "extra == 'pyaterochka'", editable = "packages/pyaterochka-connector" },
@@ -629,14 +756,19 @@ requires-dist = [
     { name = "regard-connector", editable = "packages/regard-connector" },
     { name = "taobao-connector", marker = "extra == 'all'", editable = "packages/taobao-connector" },
     { name = "taobao-connector", marker = "extra == 'taobao'", editable = "packages/taobao-connector" },
+    { name = "uteka-connector", editable = "packages/uteka-connector" },
     { name = "vkusvill-connector", editable = "packages/vkusvill-connector" },
+    { name = "vseinstrumenti-connector", marker = "extra == 'all'", editable = "packages/vseinstrumenti-connector" },
+    { name = "vseinstrumenti-connector", marker = "extra == 'vseinstrumenti'", editable = "packages/vseinstrumenti-connector" },
     { name = "wb-connector", editable = "packages/wb-connector" },
+    { name = "wmcentre-connector", editable = "packages/wmcentre-connector" },
     { name = "yandex-connector", editable = "packages/yandex-connector" },
     { name = "yandex-eda-connector", marker = "extra == 'all'", editable = "packages/yandex-eda-connector" },
     { name = "yandex-eda-connector", marker = "extra == 'yandex-eda'", editable = "packages/yandex-eda-connector" },
     { name = "youla-connector", editable = "packages/youla-connector" },
+    { name = "zdravcity-connector", editable = "packages/zdravcity-connector" },
 ]
-provides-extras = ["ozon", "avito", "taobao", "megamarket", "lamoda", "dns", "citilink", "aliexpress", "onlinetrade", "lenta", "pyaterochka", "perekrestok", "av", "dixy", "yandex-eda", "all"]
+provides-extras = ["ozon", "avito", "taobao", "megamarket", "lamoda", "dns", "citilink", "aliexpress", "onlinetrade", "lenta", "pyaterochka", "perekrestok", "av", "dixy", "yandex-eda", "apteka", "petrovich", "vseinstrumenti", "goldapple", "lemanapro", "all"]
 
 [[package]]
 name = "compday-connector"
@@ -981,6 +1113,48 @@ wheels = [
 ]
 
 [[package]]
+name = "domlenta-connector"
+version = "2.12.0"
+source = { editable = "packages/domlenta-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "eapteka-connector"
+version = "2.12.0"
+source = { editable = "packages/eapteka-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
 name = "eldorado-connector"
 version = "2.12.0"
 source = { editable = "packages/eldorado-connector" }
@@ -1102,6 +1276,48 @@ wheels = [
 ]
 
 [[package]]
+name = "funpay-connector"
+version = "2.12.0"
+source = { editable = "packages/funpay-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "ggsel-connector"
+version = "2.12.0"
+source = { editable = "packages/ggsel-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
 name = "globus-connector"
 version = "2.12.0"
 source = { editable = "packages/globus-connector" }
@@ -1118,6 +1334,27 @@ requires-dist = [
     { name = "fastmcp", specifier = ">=4.2.1,<5" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "goldapple-connector"
+version = "2.12.0"
+source = { editable = "packages/goldapple-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "mcp-core" },
+    { name = "playwright" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "playwright", specifier = ">=1.47" },
     { name = "pydantic", specifier = ">=2.12" },
     { name = "pydantic-settings", specifier = ">=2.2" },
 ]
@@ -1527,6 +1764,27 @@ requires-dist = [
 ]
 
 [[package]]
+name = "lemanapro-connector"
+version = "2.12.0"
+source = { editable = "packages/lemanapro-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "mcp-core" },
+    { name = "playwright" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "playwright", specifier = ">=1.47" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
 name = "lenta-connector"
 version = "2.12.0"
 source = { editable = "packages/lenta-connector" }
@@ -1685,10 +1943,13 @@ version = "2.12.0"
 source = { editable = "packages/marketplace-connector" }
 dependencies = [
     { name = "aliexpress-connector" },
+    { name = "apteka-connector" },
     { name = "auchan-connector" },
     { name = "av-connector" },
     { name = "avito-connector" },
+    { name = "baucenter-connector" },
     { name = "bit28-connector" },
+    { name = "chitaigorod-connector" },
     { name = "cian-connector" },
     { name = "citilink-connector" },
     { name = "compare-connector" },
@@ -1696,14 +1957,21 @@ dependencies = [
     { name = "detmir-connector" },
     { name = "dixy-connector" },
     { name = "dns-connector" },
+    { name = "domlenta-connector" },
+    { name = "eapteka-connector" },
     { name = "eldorado-connector" },
     { name = "fastmcp" },
+    { name = "funpay-connector" },
+    { name = "ggsel-connector" },
     { name = "globus-connector" },
+    { name = "goldapple-connector" },
     { name = "kns-connector" },
     { name = "lamoda-connector" },
     { name = "lavka-connector" },
+    { name = "lemanapro-connector" },
     { name = "lenta-connector" },
     { name = "magnit-connector" },
+    { name = "maxidom-connector" },
     { name = "mcp-core" },
     { name = "megamarket-connector" },
     { name = "metro-connector" },
@@ -1712,25 +1980,35 @@ dependencies = [
     { name = "onlinetrade-connector" },
     { name = "ozon-connector" },
     { name = "perekrestok-connector" },
+    { name = "petrovich-connector" },
+    { name = "plati-connector" },
+    { name = "playerok-connector" },
     { name = "priceru-connector" },
     { name = "pyaterochka-connector" },
     { name = "pydantic" },
     { name = "regard-connector" },
     { name = "taobao-connector" },
+    { name = "uteka-connector" },
     { name = "vkusvill-connector" },
+    { name = "vseinstrumenti-connector" },
     { name = "wb-connector" },
+    { name = "wmcentre-connector" },
     { name = "yandex-connector" },
     { name = "yandex-eda-connector" },
     { name = "youla-connector" },
+    { name = "zdravcity-connector" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "aliexpress-connector", editable = "packages/aliexpress-connector" },
+    { name = "apteka-connector", editable = "packages/apteka-connector" },
     { name = "auchan-connector", editable = "packages/auchan-connector" },
     { name = "av-connector", editable = "packages/av-connector" },
     { name = "avito-connector", editable = "packages/avito-connector" },
+    { name = "baucenter-connector", editable = "packages/baucenter-connector" },
     { name = "bit28-connector", editable = "packages/bit28-connector" },
+    { name = "chitaigorod-connector", editable = "packages/chitaigorod-connector" },
     { name = "cian-connector", editable = "packages/cian-connector" },
     { name = "citilink-connector", editable = "packages/citilink-connector" },
     { name = "compare-connector", editable = "packages/compare-connector" },
@@ -1738,14 +2016,21 @@ requires-dist = [
     { name = "detmir-connector", editable = "packages/detmir-connector" },
     { name = "dixy-connector", editable = "packages/dixy-connector" },
     { name = "dns-connector", editable = "packages/dns-connector" },
+    { name = "domlenta-connector", editable = "packages/domlenta-connector" },
+    { name = "eapteka-connector", editable = "packages/eapteka-connector" },
     { name = "eldorado-connector", editable = "packages/eldorado-connector" },
     { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "funpay-connector", editable = "packages/funpay-connector" },
+    { name = "ggsel-connector", editable = "packages/ggsel-connector" },
     { name = "globus-connector", editable = "packages/globus-connector" },
+    { name = "goldapple-connector", editable = "packages/goldapple-connector" },
     { name = "kns-connector", editable = "packages/kns-connector" },
     { name = "lamoda-connector", editable = "packages/lamoda-connector" },
     { name = "lavka-connector", editable = "packages/lavka-connector" },
+    { name = "lemanapro-connector", editable = "packages/lemanapro-connector" },
     { name = "lenta-connector", editable = "packages/lenta-connector" },
     { name = "magnit-connector", editable = "packages/magnit-connector" },
+    { name = "maxidom-connector", editable = "packages/maxidom-connector" },
     { name = "mcp-core", editable = "packages/mcp-core" },
     { name = "megamarket-connector", editable = "packages/megamarket-connector" },
     { name = "metro-connector", editable = "packages/metro-connector" },
@@ -1754,16 +2039,44 @@ requires-dist = [
     { name = "onlinetrade-connector", editable = "packages/onlinetrade-connector" },
     { name = "ozon-connector", editable = "packages/ozon-connector" },
     { name = "perekrestok-connector", editable = "packages/perekrestok-connector" },
+    { name = "petrovich-connector", editable = "packages/petrovich-connector" },
+    { name = "plati-connector", editable = "packages/plati-connector" },
+    { name = "playerok-connector", editable = "packages/playerok-connector" },
     { name = "priceru-connector", editable = "packages/priceru-connector" },
     { name = "pyaterochka-connector", editable = "packages/pyaterochka-connector" },
     { name = "pydantic", specifier = ">=2.12" },
     { name = "regard-connector", editable = "packages/regard-connector" },
     { name = "taobao-connector", editable = "packages/taobao-connector" },
+    { name = "uteka-connector", editable = "packages/uteka-connector" },
     { name = "vkusvill-connector", editable = "packages/vkusvill-connector" },
+    { name = "vseinstrumenti-connector", editable = "packages/vseinstrumenti-connector" },
     { name = "wb-connector", editable = "packages/wb-connector" },
+    { name = "wmcentre-connector", editable = "packages/wmcentre-connector" },
     { name = "yandex-connector", editable = "packages/yandex-connector" },
     { name = "yandex-eda-connector", editable = "packages/yandex-eda-connector" },
     { name = "youla-connector", editable = "packages/youla-connector" },
+    { name = "zdravcity-connector", editable = "packages/zdravcity-connector" },
+]
+
+[[package]]
+name = "maxidom-connector"
+version = "2.12.0"
+source = { editable = "packages/maxidom-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
 ]
 
 [[package]]
@@ -2122,12 +2435,73 @@ requires-dist = [
 ]
 
 [[package]]
+name = "petrovich-connector"
+version = "2.12.0"
+source = { editable = "packages/petrovich-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
 name = "platformdirs"
 version = "4.14.0"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/40/28/1c058a9143d2304b3078f8dadcbb9dc27f7d3581b5d05157c84869c4cc0d/platformdirs-4.14.0.tar.gz", hash = "sha256:83f009c1e8c5fc36869b5171755b291887bd2cade7965233cdfabd23d754720b", size = 70387, upload-time = "2026-10-28T18:27:30.973Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/69/2b/887969ef4bb53e0cb271dc7c3f4a73d50c5d58bb88aeaae311e3340cd57e/platformdirs-4.14.0-py3-none-any.whl", hash = "sha256:1dadfc59a8a5d7565b3d9270ae8fa71c065595352c4277b41c11ee6c222c4b91", size = 35259, upload-time = "2026-10-28T18:27:29.659Z" },
+]
+
+[[package]]
+name = "plati-connector"
+version = "2.12.0"
+source = { editable = "packages/plati-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "playerok-connector"
+version = "2.12.0"
+source = { editable = "packages/playerok-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
 ]
 
 [[package]]
@@ -2736,10 +3110,13 @@ version = "2.12.0"
 source = { virtual = "." }
 dependencies = [
     { name = "aliexpress-connector" },
+    { name = "apteka-connector" },
     { name = "auchan-connector" },
     { name = "av-connector" },
     { name = "avito-connector" },
+    { name = "baucenter-connector" },
     { name = "bit28-connector" },
+    { name = "chitaigorod-connector" },
     { name = "cian-connector" },
     { name = "citilink-connector" },
     { name = "compare-connector" },
@@ -2747,14 +3124,21 @@ dependencies = [
     { name = "detmir-connector" },
     { name = "dixy-connector" },
     { name = "dns-connector" },
+    { name = "domlenta-connector" },
+    { name = "eapteka-connector" },
     { name = "eldorado-connector" },
+    { name = "funpay-connector" },
+    { name = "ggsel-connector" },
     { name = "globus-connector" },
+    { name = "goldapple-connector" },
     { name = "kns-connector" },
     { name = "lamoda-connector" },
     { name = "lavka-connector" },
+    { name = "lemanapro-connector" },
     { name = "lenta-connector" },
     { name = "magnit-connector" },
     { name = "marketplace-connector" },
+    { name = "maxidom-connector" },
     { name = "mcp-core" },
     { name = "megamarket-connector" },
     { name = "metro-connector" },
@@ -2763,15 +3147,22 @@ dependencies = [
     { name = "onlinetrade-connector" },
     { name = "ozon-connector" },
     { name = "perekrestok-connector" },
+    { name = "petrovich-connector" },
+    { name = "plati-connector" },
+    { name = "playerok-connector" },
     { name = "priceru-connector" },
     { name = "pyaterochka-connector" },
     { name = "regard-connector" },
     { name = "taobao-connector" },
+    { name = "uteka-connector" },
     { name = "vkusvill-connector" },
+    { name = "vseinstrumenti-connector" },
     { name = "wb-connector" },
+    { name = "wmcentre-connector" },
     { name = "yandex-connector" },
     { name = "yandex-eda-connector" },
     { name = "youla-connector" },
+    { name = "zdravcity-connector" },
 ]
 
 [package.dev-dependencies]
@@ -2790,10 +3181,13 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aliexpress-connector", editable = "packages/aliexpress-connector" },
+    { name = "apteka-connector", editable = "packages/apteka-connector" },
     { name = "auchan-connector", editable = "packages/auchan-connector" },
     { name = "av-connector", editable = "packages/av-connector" },
     { name = "avito-connector", editable = "packages/avito-connector" },
+    { name = "baucenter-connector", editable = "packages/baucenter-connector" },
     { name = "bit28-connector", editable = "packages/bit28-connector" },
+    { name = "chitaigorod-connector", editable = "packages/chitaigorod-connector" },
     { name = "cian-connector", editable = "packages/cian-connector" },
     { name = "citilink-connector", editable = "packages/citilink-connector" },
     { name = "compare-connector", editable = "packages/compare-connector" },
@@ -2801,14 +3195,21 @@ requires-dist = [
     { name = "detmir-connector", editable = "packages/detmir-connector" },
     { name = "dixy-connector", editable = "packages/dixy-connector" },
     { name = "dns-connector", editable = "packages/dns-connector" },
+    { name = "domlenta-connector", editable = "packages/domlenta-connector" },
+    { name = "eapteka-connector", editable = "packages/eapteka-connector" },
     { name = "eldorado-connector", editable = "packages/eldorado-connector" },
+    { name = "funpay-connector", editable = "packages/funpay-connector" },
+    { name = "ggsel-connector", editable = "packages/ggsel-connector" },
     { name = "globus-connector", editable = "packages/globus-connector" },
+    { name = "goldapple-connector", editable = "packages/goldapple-connector" },
     { name = "kns-connector", editable = "packages/kns-connector" },
     { name = "lamoda-connector", editable = "packages/lamoda-connector" },
     { name = "lavka-connector", editable = "packages/lavka-connector" },
+    { name = "lemanapro-connector", editable = "packages/lemanapro-connector" },
     { name = "lenta-connector", editable = "packages/lenta-connector" },
     { name = "magnit-connector", editable = "packages/magnit-connector" },
     { name = "marketplace-connector", editable = "packages/marketplace-connector" },
+    { name = "maxidom-connector", editable = "packages/maxidom-connector" },
     { name = "mcp-core", editable = "packages/mcp-core" },
     { name = "megamarket-connector", editable = "packages/megamarket-connector" },
     { name = "metro-connector", editable = "packages/metro-connector" },
@@ -2817,15 +3218,22 @@ requires-dist = [
     { name = "onlinetrade-connector", editable = "packages/onlinetrade-connector" },
     { name = "ozon-connector", editable = "packages/ozon-connector" },
     { name = "perekrestok-connector", editable = "packages/perekrestok-connector" },
+    { name = "petrovich-connector", editable = "packages/petrovich-connector" },
+    { name = "plati-connector", editable = "packages/plati-connector" },
+    { name = "playerok-connector", editable = "packages/playerok-connector" },
     { name = "priceru-connector", editable = "packages/priceru-connector" },
     { name = "pyaterochka-connector", editable = "packages/pyaterochka-connector" },
     { name = "regard-connector", editable = "packages/regard-connector" },
     { name = "taobao-connector", editable = "packages/taobao-connector" },
+    { name = "uteka-connector", editable = "packages/uteka-connector" },
     { name = "vkusvill-connector", editable = "packages/vkusvill-connector" },
+    { name = "vseinstrumenti-connector", editable = "packages/vseinstrumenti-connector" },
     { name = "wb-connector", editable = "packages/wb-connector" },
+    { name = "wmcentre-connector", editable = "packages/wmcentre-connector" },
     { name = "yandex-connector", editable = "packages/yandex-connector" },
     { name = "yandex-eda-connector", editable = "packages/yandex-eda-connector" },
     { name = "youla-connector", editable = "packages/youla-connector" },
+    { name = "zdravcity-connector", editable = "packages/zdravcity-connector" },
 ]
 
 [package.metadata.requires-dev]
@@ -2980,6 +3388,27 @@ wheels = [
 ]
 
 [[package]]
+name = "uteka-connector"
+version = "2.12.0"
+source = { editable = "packages/uteka-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
 name = "uvicorn"
 version = "0.54.0"
 source = { registry = "https://pypi.org/simple" }
@@ -3025,6 +3454,27 @@ requires-dist = [
     { name = "fastmcp", specifier = ">=4.2.1,<5" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "vseinstrumenti-connector"
+version = "2.12.0"
+source = { editable = "packages/vseinstrumenti-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "mcp-core" },
+    { name = "playwright" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "playwright", specifier = ">=1.47" },
     { name = "pydantic", specifier = ">=2.12" },
     { name = "pydantic-settings", specifier = ">=2.2" },
 ]
@@ -3227,6 +3677,27 @@ wheels = [
 ]
 
 [[package]]
+name = "wmcentre-connector"
+version = "2.12.0"
+source = { editable = "packages/wmcentre-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
 name = "yandex-connector"
 version = "2.12.0"
 source = { editable = "packages/yandex-connector" }
@@ -3274,6 +3745,27 @@ requires-dist = [
 name = "youla-connector"
 version = "2.12.0"
 source = { editable = "packages/youla-connector" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "mcp-core" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.1,<5" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp-core", editable = "packages/mcp-core" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "zdravcity-connector"
+version = "2.12.0"
+source = { editable = "packages/zdravcity-connector" }
 dependencies = [
     { name = "fastmcp" },
     { name = "httpx" },

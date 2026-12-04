@@ -197,6 +197,17 @@ async def test_valid_source_input_can_reach_the_transport(case, transport_spies)
         "/product/banany-spelye-10e0074360/",
         "/good/moloko-1-liter",
         "/retail/perekryostok/product/09fe3ce5-77db-4edd-ab53-18beabd501ba?placeSlug=perekryostok_dn3hm",
+        "/p_nekst-348881.html",
+        "/goods/id519998/",
+        "/product/ibuprofen-5e3bb2c6f5a9ae000140a341/",
+        "/3216800006-test",
+        "/catalog/dreli/1001234567/",
+        "/product/p-12345678/",
+        "/itm/4758641",
+        "/catalog/product/3992406",
+        "/item/cyberpunk-3564688",
+        "/lots/offer?id=79229752",
+        "/products/284f4e7a3b2f-minecraft",
     )
     candidates = [f"https://{host.lstrip('.')}{path}" for path in paths] + [
         "123456789012",
@@ -241,6 +252,11 @@ PAGE_HOST_BASELINES = {
     "metro": ("online.metro-cc.ru", "www.metro-cc.ru", "metro-cc.ru"),
     "pyaterochka": ("5ka.ru", "www.5ka.ru"),
     "perekrestok": ("www.perekrestok.ru", "perekrestok.ru"),
+    "chitaigorod": ("www.chitai-gorod.ru", "chitai-gorod.ru"),
+    "petrovich": ("moscow.petrovich.ru", "spb.petrovich.ru", "petrovich.ru"),
+    "plati": ("plati.market", "www.plati.market", "plati.ru", "www.plati.ru"),
+    "ggsel": ("ggsel.net", "www.ggsel.net"),
+    "playerok": ("playerok.com", "www.playerok.com"),
 }
 
 

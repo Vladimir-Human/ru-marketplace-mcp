@@ -52,7 +52,10 @@ class GoldappleVariantOut(BaseModel):
     )
     discount_percent: int | None = Field(
         default=None,
-        description="Verified everyday percentage discount (never loyalty-only discount); None when absent or OOS.",
+        description=(
+            f"Verified everyday percentage discount ({MARKETPLACE_PRICE_WORDING}; "
+            "never loyalty-only discount); None when absent or OOS."
+        ),
     )
     in_stock: bool | None = Field(default=None, description="True when variant is in stock, False when OOS, else None.")
     url: str | None = Field(default=None, description="Canonical variant URL on https://goldapple.ru/.")
@@ -84,7 +87,10 @@ class GoldappleSearchItemOut(BaseModel):
     )
     discount_percent: int | None = Field(
         default=None,
-        description="Verified everyday percentage discount from price_rub vs old_price_rub; None when absent, OOS, or loyalty-only.",
+        description=(
+            f"Verified everyday percentage discount from price_rub vs old_price_rub ({MARKETPLACE_PRICE_WORDING}); "
+            "None when absent, OOS, or loyalty-only."
+        ),
     )
     price_from: bool | None = Field(
         default=None,
@@ -142,7 +148,10 @@ class GoldappleCardResponse(BaseModel):
     )
     discount_percent: int | None = Field(
         default=None,
-        description="Verified everyday percentage discount; None when absent, OOS, or loyalty-only.",
+        description=(
+            f"Verified everyday percentage discount ({MARKETPLACE_PRICE_WORDING}); "
+            "None when absent, OOS, or loyalty-only."
+        ),
     )
     volume_or_shade: str | None = Field(default=None, description="Selected shade and/or volume of this itemId.")
     in_stock: bool | None = Field(default=None, description="True when sellable now, False when OOS, else None.")

@@ -164,6 +164,84 @@ def _native_response(source: str):
         payload = json.loads(_fixture(package, "search_milk.json").read_text(encoding="utf-8"))
         items, *_ = native.parser.parse_fts_search_response(payload, limit=5)
         return "yandex_eda_search", models.YandexEdaSearchResponse(items=items[:1])
+    if source == "uteka":
+        html = _fixture(package, "search_ibuprofen400_live.html").read_text(encoding="utf-8")
+        items = native.parser.parse_search_html(html)[0]
+        return "uteka_search", models.UtekaSearchResponse(items=items[:1])
+    if source == "zdravcity":
+        html = _fixture(package, "search_ibuprofen400_live.html").read_text(encoding="utf-8")
+        items = native.parser.parse_search_html(html)[0]
+        return "zdravcity_search", models.ZdravcitySearchResponse(items=items[:1])
+    if source == "eapteka":
+        html = _fixture(package, "search_ibuprofen400_live.html").read_text(encoding="utf-8")
+        items = native.parser.parse_search_html(html)[0]
+        return "eapteka_search", models.EaptekaSearchResponse(items=items[:1])
+    if source == "apteka":
+        try:
+            payload = run_extractor(
+                native._SEARCH_EXTRACT_JS,
+                _fixture(package, "search_grid_live.html"),
+                page_url="https://apteka.ru/search/?q=ibuprofen",
+            )
+        except JsdomUnavailable as exc:
+            pytest.skip(str(exc))
+        items = native.extract.search_items_from_payload(payload)[0]
+        return "apteka_search", models.AptekaSearchResponse(items=items[:1])
+    if source == "chitaigorod":
+        payload = json.loads(_fixture(package, "search_master_live.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search_payload(payload)["items"]
+        return "chitaigorod_search", models.ChitaigorodSearchResponse(items=items[:1])
+    if source == "petrovich":
+        payload = json.loads(_fixture(package, "search_makita_live.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search_payload(payload)["items"]
+        return "petrovich_search", models.PetrovichSearchResponse(items=items[:1])
+    if source == "goldapple":
+        payload = json.loads(_fixture(package, "search_vivienne.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search_payload(payload, query="vivienne")[0]
+        return "goldapple_search", models.GoldappleSearchResponse(items=items[:1])
+    if source == "domlenta":
+        payload = json.loads(_fixture(package, "search_drill_live.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search_payload(payload)["items"]
+        return "domlenta_search", models.DomlentaSearchResponse(items=items[:1])
+    if source == "baucenter":
+        html = _fixture(package, "search_drill_live.html").read_text(encoding="utf-8")
+        items = native.parser.parse_search_html(html)["items"]
+        return "baucenter_search", models.BaucenterSearchResponse(items=items[:1])
+    if source == "maxidom":
+        html = _fixture(package, "search_drill_live.html").read_text(encoding="utf-8")
+        items = native.parser.parse_search_html(html)["items"]
+        return "maxidom_search", models.MaxidomSearchResponse(items=items[:1])
+    if source == "lemanapro":
+        try:
+            payload = run_extractor(
+                native._SEARCH_EXTRACT_JS,
+                _fixture(package, "search_drill_live.html"),
+                page_url="https://lemanapro.ru/search/?q=shurupovert",
+            )
+        except JsdomUnavailable as exc:
+            pytest.skip(str(exc))
+        items = native.extract.parse_search_payload(payload)["items"]
+        return "lemanapro_search", models.LemanaproSearchResponse(items=items[:1])
+    if source == "plati":
+        payload = json.loads(_fixture(package, "search_cyberpunk_live.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search_payload(payload)["items"]
+        return "plati_search", models.PlatiSearchResponse(items=items[:1])
+    if source == "ggsel":
+        payload = json.loads(_fixture(package, "search_cyberpunk_live.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search_payload(payload, requested_currency="RUB")["items"]
+        return "ggsel_search", models.GgselSearchResponse(items=items[:1])
+    if source == "wmcentre":
+        html = _fixture(package, "search_cyberpunk_live.html").read_text(encoding="utf-8")
+        items = native.parser.parse_search_html(html)["items"]
+        return "wmcentre_search", models.WmcentreSearchResponse(items=items[:1])
+    if source == "funpay":
+        html = _fixture(package, "lots_steam_keys.html").read_text(encoding="utf-8")
+        items, *_ = native.parser.parse_section_page(html, section_id=1008, section_type="lots")
+        return "funpay_search", models.FunpaySearchResponse(items=items[:1])
+    if source == "playerok":
+        payload = json.loads(_fixture(package, "search_minecraft_live.json").read_text(encoding="utf-8"))
+        items, *_ = native.parser.parse_search_payload(payload)
+        return "playerok_search", models.PlayerokSearchResponse(items=items[:1])
     filename = "search_grid_live.html" if source in {"lamoda", "taobao"} else "search_grid.html"
     page_url = {
         "dns": "https://www.dns-shop.ru/search/?q=ноутбук",
@@ -172,6 +250,7 @@ def _native_response(source: str):
         "lamoda": "https://www.lamoda.ru/catalogsearch/result/?q=кроссовки",
         "taobao": "https://s.taobao.com/search?q=连衣裙",
         "onlinetrade": "https://www.onlinetrade.ru/sitesearch.html?query=Intel+Core+i5-14600K",
+        "vseinstrumenti": "https://www.vseinstrumenti.ru/search/?what=shurupovert",
     }[source]
     try:
         payload = run_extractor(native._SEARCH_EXTRACT_JS, _fixture(package, filename), page_url=page_url)
@@ -185,6 +264,7 @@ def _native_response(source: str):
         "lamoda": "LamodaSearchResponse",
         "taobao": "TaobaoSearchResponse",
         "onlinetrade": "OnlinetradeSearchResponse",
+        "vseinstrumenti": "VseinstrumentiSearchResponse",
     }[source]
     response_type = getattr(models, class_name)
     return f"{source}_search", response_type(items=[parser(payload["items"][0])])

@@ -78,7 +78,7 @@ def measured_costs(audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
 @pytest.mark.req("R-LIVE-AUDIT.plans")
 @pytest.mark.parametrize(
-    ("phase", "run"), [(p, n) for p, count in (("A", 4), ("B", 3), ("C", 8)) for n in range(1, count + 1)]
+    ("phase", "run"), [(p, n) for p, count in (("A", 5), ("B", 3), ("C", 8)) for n in range(1, count + 1)]
 )
 def test_each_run_fits_measured_costs(
     audit: Any, measured_costs: dict[tuple[str, str], int], phase: str, run: int
@@ -117,7 +117,7 @@ def test_wb_uses_longest_cost_guarded_prefix(audit: Any, measured_costs: dict[tu
 
 @pytest.mark.req("R-LIVE-AUDIT.plans")
 @pytest.mark.parametrize("costly", [False, True])
-@pytest.mark.parametrize(("phase", "runs"), [("A", 4), ("B", 3), ("C", 8)])
+@pytest.mark.parametrize(("phase", "runs"), [("A", 5), ("B", 3), ("C", 8)])
 def test_all_run_plans_fit_and_never_repeat(audit: Any, costly: bool, phase: str, runs: int) -> None:
     cases, ids = inputs(audit)
     costs = {("ozon", "listing"): 3}

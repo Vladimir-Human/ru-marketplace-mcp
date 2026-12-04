@@ -11,11 +11,15 @@ One server mounting every installed connector as a namespaced toolset:
 (`regard_*`, `compday_*`, `bit28_*`, `mvideo_*`, `eldorado_*`, `priceru_*`, `youla_*`,
 `kns_*`, `nix_*`, `onlinetrade_*`), grocery & express delivery (`vkusvill_*`,
 `globus_*`, `magnit_*`, `lenta_*`, `auchan_*`, `metro_*`, `pyaterochka_*`,
-`perekrestok_*`, `av_*`, `dixy_*`, `lavka_*`, `yandex_eda_*`) plus
+`perekrestok_*`, `av_*`, `dixy_*`, `lavka_*`, `yandex_eda_*`), pharmacy, books,
+DIY & beauty (`uteka_*`, `zdravcity_*`, `eapteka_*`, `apteka_*`, `chitaigorod_*`,
+`petrovich_*`, `vseinstrumenti_*`, `goldapple_*`, `domlenta_*`, `baucenter_*`,
+`maxidom_*`, `lemanapro_*`), digital goods & gaming (`plati_*`, `ggsel_*`,
+`wmcentre_*`, `funpay_*`, `playerok_*`) plus
 `compare_prices` / `compare_basket` / `compare_from_url` / `compare_price_history` / `compare_review_signals` / `compare_watchlist` / `compare_sources` and its own
 `marketplace_sources` and `marketplace_health`. Tool names keep their prefixes,
 so habits and configs carry over — but the operator wires a single `marketplace`
-entry instead of per-source entries. The server exposes 88 tools.
+entry instead of per-source entries. The server exposes 122 tools.
 
 ## When to use
 - "Where is X cheapest" — compare_prices fans out across all searchable sources
