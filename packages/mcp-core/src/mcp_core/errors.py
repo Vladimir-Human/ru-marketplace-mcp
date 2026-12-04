@@ -28,13 +28,14 @@ import json
 import re
 from collections.abc import Collection, Mapping, Sequence
 from enum import StrEnum
-from typing import Any, NoReturn
-
-from fastmcp.exceptions import ToolError
+from typing import TYPE_CHECKING, Any, NoReturn
 
 from mcp_core.build_age import old_build_info
 from mcp_core.redact import redact_value
 from mcp_core.sources import ALIASES, BY_NAME, ROUTE_API, SOURCES, UNBLOCK_PAGES, SourceSpec, source_route
+
+if TYPE_CHECKING:
+    from fastmcp.exceptions import ToolError as ToolError
 
 
 def _resolve_provider_source(provider: str | None) -> SourceSpec | None:
@@ -373,6 +374,8 @@ def error_next_step(
 
 
 def raise_tool_error(err: ConnectorError) -> NoReturn:
+    from fastmcp.exceptions import ToolError as _ToolError
+
     payload = err.to_dict()
     if err.code in (
         ErrorCode.PARSER_DRIFT,
@@ -383,7 +386,7 @@ def raise_tool_error(err: ConnectorError) -> NoReturn:
         info = old_build_info()
         if info is not None:
             payload["old_build"] = info
-    raise ToolError(json.dumps(redact_value(payload), ensure_ascii=False))
+    raise _ToolError(json.dumps(redact_value(payload), ensure_ascii=False))
 
 
 def raise_tool_error_from(exc: Exception, message: str | None = None, *, provider: str | None = None) -> NoReturn:
@@ -405,6 +408,15 @@ def raise_tool_error_from(exc: Exception, message: str | None = None, *, provide
             exc.provider = provider
         raise_tool_error(exc)
     raise_tool_error(TransportDownError(message or f"{type(exc).__name__}: {exc}", provider=provider))
+
+
+def __getattr__(name: str) -> Any:
+    if name == "ToolError":
+        from fastmcp.exceptions import ToolError as _ToolError
+
+        globals()["ToolError"] = _ToolError
+        return _ToolError
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 # END_BLOCK_TOOL_ERROR_MAPPING

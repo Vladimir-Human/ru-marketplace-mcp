@@ -30,26 +30,26 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TextIO
 
-from mcp_core import runtime
 from mcp_core.http_cors import (
     DEFAULT_CORS_ORIGINS,
     ENV_HTTP_CORS,
     ENV_HTTP_CORS_ORIGINS,
     ENV_HTTP_CORS_PNA,
 )
-from mcp_core.runtime import (
-    DEFAULT_HTTP_HOST,
-    DEFAULT_HTTP_PATH,
-    DEFAULT_HTTP_PORT,
-    ENV_HTTP_HOST,
-    ENV_HTTP_PATH,
-    ENV_HTTP_PORT,
-    ENV_TRANSPORT,
-    TransportConfig,
-)
 
 if TYPE_CHECKING:
     from fastmcp import FastMCP
+
+    from mcp_core.runtime import TransportConfig
+
+# Mirrored from mcp_core.runtime so `--help` and flag checks never pay for FastMCP import.
+ENV_TRANSPORT = "MCP_TRANSPORT"
+ENV_HTTP_HOST = "MCP_HTTP_HOST"
+ENV_HTTP_PORT = "MCP_HTTP_PORT"
+ENV_HTTP_PATH = "MCP_HTTP_PATH"
+DEFAULT_HTTP_HOST = "127.0.0.1"
+DEFAULT_HTTP_PORT = 8000
+DEFAULT_HTTP_PATH = "/mcp"
 
 SERVER_FLAGS: frozenset[str] = frozenset(
     {
@@ -220,6 +220,8 @@ def parse_server_args(
     if no_pna:
         merged[ENV_HTTP_CORS_PNA] = "0"
 
+    from mcp_core import runtime
+
     try:
         config = runtime.resolve_transport(merged)
     except ValueError as exc:
@@ -247,6 +249,8 @@ def run_server_cli(
     if parsed.error is not None or parsed.config is None:
         err_stream.write(f"{parsed.error}\n")
         return parsed.exit_code or 2
+
+    from mcp_core import runtime
 
     try:
         return runtime.run_server(load_mcp(), server_name=server_name, config=parsed.config)

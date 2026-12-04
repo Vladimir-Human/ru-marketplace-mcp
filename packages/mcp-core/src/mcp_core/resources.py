@@ -358,11 +358,12 @@ def render_error_reference() -> str:
 
 
 # START_BLOCK_REGISTER
-def _register_text_resource(mcp: FastMCP, uri: str, summary: str, text: str) -> bool:
+def _register_text_resource(mcp: FastMCP, uri: str, summary: str, text: str | Callable[[], str]) -> bool:
     """Register one lazily-read text resource unless this server already has it.
 
     ``Resource.from_function`` only runs its callable when a client reads the
-    URI, so a guide costs nothing until then. The duplicate check is not
+    URI, so passing a zero-argument renderer defers guide schema generation and
+    error-table formatting until read time. The duplicate check is not
     theoretical: the unified server is built by importing connector modules that
     each register their own resources, and FastMCP's local provider raises on a
     repeated component key.
@@ -371,7 +372,17 @@ def _register_text_resource(mcp: FastMCP, uri: str, summary: str, text: str) -> 
     components: dict[str, Any] = getattr(provider, "_components", {})
     if Resource.make_key(uri) + "@" in components:
         return False
-    mcp.add_resource(Resource.from_function(fn=lambda body=text: body, uri=uri, name=uri, description=summary))
+    if callable(text):
+
+        def _read_resource() -> str:
+            return text()
+    else:
+        body = text
+
+        def _read_resource() -> str:
+            return body
+
+    mcp.add_resource(Resource.from_function(fn=_read_resource, uri=uri, name=uri, description=summary))
     return True
 
 
@@ -407,6 +418,13 @@ def mount_child(parent: FastMCP, child: FastMCP) -> None:
     parent.add_provider(FastMCPProvider(child).wrap_transform(SHARED_ERROR_REFERENCE))
 
 
+def _guide_renderer(tool: Tool) -> Callable[[], str]:
+    def _render() -> str:
+        return render_guide(tool.name, _guide_output_schema(tool))
+
+    return _render
+
+
 def register_reference_resources(mcp: FastMCP) -> int:
     """Register this server's tool guides and the shared error reference.
 
@@ -420,15 +438,13 @@ def register_reference_resources(mcp: FastMCP) -> int:
         if not tool_has_guide(tool.name):
             continue
         summary = f"Reference for `{tool.name}`: its return format and error mapping."
-        if _register_text_resource(
-            mcp, guide_uri(tool.name), summary, render_guide(tool.name, _guide_output_schema(tool))
-        ):
+        if _register_text_resource(mcp, guide_uri(tool.name), summary, _guide_renderer(tool)):
             added += 1
     if _register_text_resource(
         mcp,
         ERROR_REFERENCE_URI,
         "Every error code a marketplace tool can return, with retryability and the JSON envelope.",
-        render_error_reference(),
+        render_error_reference,
     ):
         added += 1
     return added

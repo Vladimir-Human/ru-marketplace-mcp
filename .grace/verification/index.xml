@@ -1929,6 +1929,7 @@
     <test file="packages/mcp-core/tests/test_resources.py" name="test_guide_carries_both_reference_sections_for_the_tool" requirements="R-TOOL-RESOURCES" title="The guide is the reference half: both headings, for the tool it names." />
     <test file="packages/mcp-core/tests/test_resources.py" name="test_guide_pointer_is_the_line_the_docstring_carries" requirements="R-TOOL-RESOURCES" />
     <test file="packages/mcp-core/tests/test_resources.py" name="test_mounting_children_keeps_one_owner_of_the_shared_error_uri" requirements="R-TOOL-RESOURCES" />
+    <test file="packages/mcp-core/tests/test_resources.py" name="test_registration_defers_guide_and_error_rendering_until_read" requirements="R-TOOL-RESOURCES" title="Registration and resources/list must not pay schema/guide rendering upfront." />
     <test file="packages/mcp-core/tests/test_resources.py" name="test_registration_is_idempotent" requirements="R-TOOL-RESOURCES" />
     <test file="scripts/test_gen_tools_doc.py" name="test_each_profile_lists_the_resources_it_serves" requirements="R-TOOL-RESOURCES" title="The reference half moved to resources, so the docs name them." />
   </requirement>
@@ -1955,6 +1956,7 @@
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_photos_zero_makes_no_extra_request_and_returns_the_plain_card" requirements="R-TRANSPORT" title="Review #199: photos=0 (the default) must not fetch anything beyond the card page." />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_sync_photo_get_disables_redirects_and_rechecks_host" requirements="R-TRANSPORT" />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_the_first_refusal_stops_the_photo_loop_with_its_status" requirements="R-TRANSPORT" title="Review #199: a photos_status for every outcome; the loop stops at the first one, no retry." />
+    <test file="packages/mcp-core/tests/test_facades.py" name="test_lazy_facades_do_not_eagerly_import_fastmcp_or_httpx" requirements="R-TRANSPORT" title="PEP 562 lazy facades keep CLI --help and pure imports off fastmcp/httpx/playwright." />
     <test file="packages/mcp-core/tests/test_facades.py" name="test_transport_facade_exports_and_imports_without_optional_browser_packages" requirements="R-TRANSPORT" />
     <test file="packages/mcp-core/tests/test_http.py" name="test_get_timeout_options_and_cache_behavior" requirements="R-TRANSPORT" />
     <test file="packages/mcp-core/tests/test_http.py" name="test_parse_retry_after_absent_or_junk_is_none" requirements="R-TRANSPORT" />
