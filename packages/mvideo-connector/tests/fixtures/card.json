@@ -1,0 +1,333 @@
+{
+  "success": true,
+  "messages": [],
+  "body": {
+    "productId": "400839571",
+    "name": "Ноутбук H-book 14 IPK4 (T54E4WО)",
+    "nameTranslit": "noutbuk-h-book-14-ipk4-t54e4wo",
+    "brandName": "Horizont",
+    "materialSource": "ERP",
+    "productType": "ZCON",
+    "images": [
+      "product-medias/photos/400839571/bf19626b-2e19-4255-b714-24a1966cdd34.jpg",
+      "product-medias/photos/400839571/e2cfe89a-f729-4cd7-bfa3-44b1630860c1.jpg",
+      "product-medias/photos/400839571/f9e7048a-4bc9-4005-b006-52c7d33d5bf9.jpg",
+      "product-medias/photos/400839571/a3fffe48-4b50-48ed-af25-346b79070f73.jpg",
+      "product-medias/photos/400839571/92a977df-2010-40cf-bd23-2dfeef064f08.jpg",
+      "product-medias/photos/400839571/7f21ecbb-ccd3-43cc-88f5-5d902fec3432.jpg",
+      "product-medias/photos/400839571/66917726-e72f-41b8-8e0f-5c042b8635e7.jpg",
+      "product-medias/photos/400839571/d9a25364-de17-421b-ac9c-506dcdab92ac.jpg",
+      "product-medias/photos/400839571/6e0da739-fd2b-452e-8840-6b77c61cd1c6.jpg",
+      "product-medias/photos/400839571/ea9ab2d5-a002-4196-85d0-c56e68280ceb.jpg",
+      "product-medias/photos/400839571/ff6e256a-4c06-4f67-8214-e8f7be9710d4.jpg",
+      "product-medias/photos/400839571/bf5addb1-b337-4e48-b5b0-104e93588a0e.jpg",
+      "product-medias/photos/400839571/56de09e0-2d6e-48c6-9be2-f83f540b4706.jpg",
+      "product-medias/photos/400839571/82b5a1db-bd8c-410d-a312-4d376699a48a.jpg",
+      "product-medias/photos/400839571/36646035-5c0b-4203-9549-d51ff52c21db.jpg"
+    ],
+    "vendorCatalog": null,
+    "usedProductType": null,
+    "category": {
+      "id": "987",
+      "name": "Ноутбуки"
+    },
+    "weight": 1.7,
+    "materialCisNumber": "400839571",
+    "description": "Ноутбук Н 14 IPK4 (T54E4WО) — сверхлегкий мобильный компьютер в прочном металлическом корпусе, созданный для профессиональной деятельности и продуктивной учебы.<br><br>• <b>Высокая производительность процессора Intel Core i5</b><br>Двенадцатиядерная архитектура с частотой до 4,7 ГГц обеспечивает быструю обработку данных и стабильную работу ресурсоемких приложений. Интегрированная графика Intel позволяет комфортно просматривать медиаконтент и работать с графическими редакторами.<br><br>• <b>Компактный IPS-экран с разрешением 1920x1200</b><br>Матовое покрытие дисплея защищает от появления бликов, сохраняя четкость картинки при любом освещении. Соотношение сторон и высокая плотность пикселей на четырнадцати дюймах создают оптимальные условия для чтения текстов и работы с таблицами.<br><br>• <b>Скоростная оперативная память LPDDR5</b><br>Модуль объемом 16 ГБ с частотой 4800 МГц минимизирует время отклика системы при открытии множества вкладок браузера. Твердотельный накопитель SSD на 512 ГБ отвечает за молниеносный запуск операционной системы Windows 11 Pro и мгновенный доступ к важным файлам.<br><br>• <b>Сверхлегкий металлический корпус</b><br>Вес устройства составляет всего 0,97 кг, что делает модель практически неощутимой в сумке или рюкзаке. Металлическая конструкция надежно защищает внутренние компоненты, сохраняя безупречный внешний вид гаджета при активном ежедневном использовании.<br><br>• <b>Современный набор беспроводных интерфейсов</b><br>Поддержка Wi-Fi 6E и Bluetooth 5.2 гарантирует стабильное соединение с сетью и внешними аксессуарами. Разнообразие портов, включая USB Type-C и HDMI, упрощает подключение периферии и внешних мониторов без использования переходников.<br><br>Яркий оранжевый цвет корпуса выделяет устройство на фоне стандартных моделей, подчеркивая индивидуальность владельца. Клавиатура оснащена подсветкой для удобного набора текста в сумерках, а звуковая система Dolby Atmos добавляет объема при прослушивании аудио. Веб-камера на 2 Мп создает качественное изображение для видеосвязи и проведения онлайн-встреч.<br>",
+    "modelName": "14 IPK4 (T54E4WО)",
+    "properties": {
+      "all": [
+        {
+          "name": "Заводские данные",
+          "priority": 1,
+          "properties": [
+            {
+              "id": 5552,
+              "name": "Гарантия",
+              "value": "1 год",
+              "nameDescription": null,
+              "valueDescription": null,
+              "priority": 1,
+              "measure": null
+            },
+            {
+              "id": 622529,
+              "name": "Гарантия предоставляется",
+              "value": "производителем",
+              "nameDescription": null,
+              "valueDescription": null,
+              "priority": 2,
+              "measure": null
+            },
+            {
+              "id": 5554,
+              "name": "Страна",
+              "value": "Беларусь",
+              "nameDescription": "Допускается отличие страны-изготовителя, указанной в характеристиках.\nЛинии производства могут находиться в нескольких государствах. \nЭто не влияет на качество изготовления техники: все заводы данного бренда работают по общим стандартам, а готовые изделия проходят соответствующий контроль.",
+              "valueDescription": null,
+              "priority": 3,
+              "measure": null
+            },
+            {
+              "id": 8471,
+              "name": "Год выпуска",
+              "value": "2026",
+              "nameDescription": null,
+              "valueDescription": null,
+              "priority": 4,
+              "measure": null
+            }
+          ]
+        }
+      ],
+      "key": [
+        {
+          "name": "Экран",
+          "priority": 1,
+          "properties": [
+            {
+              "id": 621,
+              "name": "Диагональ/разрешение",
+              "value": "14\"/1920x1200 пикс.",
+              "nameDescription": null,
+              "valueDescription": null,
+              "priority": 1,
+              "measure": null
+            }
+          ]
+        },
+        {
+          "name": "Процессор",
+          "priority": 2,
+          "properties": [
+            {
+              "id": 30852930,
+              "name": "Процессор",
+              "value": "Intel Core i5 13500H 2.6 ГГц",
+              "nameDescription": null,
+              "valueDescription": null,
+              "priority": 2,
+              "measure": null
+            }
+          ]
+        },
+        {
+          "name": "Оперативная память",
+          "priority": 3,
+          "properties": [
+            {
+              "id": 30852805,
+              "name": "Оперативная память (RAM)",
+              "value": "16",
+              "nameDescription": "Часть системной памяти, от которой зависят скорость выполнения всех операций и быстродействие девайса в целом.",
+              "valueDescription": null,
+              "priority": 3,
+              "measure": "ГБ"
+            },
+            {
+              "id": 30852878,
+              "name": "Максимальная оперативная память",
+              "value": "16",
+              "nameDescription": "Максимальный объём оперативного запоминающего устройства, который будет считываться материнской платой и процессором.",
+              "valueDescription": null,
+              "priority": 4,
+              "measure": "ГБ"
+            }
+          ]
+        },
+        {
+          "name": "Жесткий диск",
+          "priority": 5,
+          "properties": [
+            {
+              "id": 630510,
+              "name": "Общий объем накопителя",
+              "value": "SSD 512 ГБ",
+              "nameDescription": null,
+              "valueDescription": null,
+              "priority": 5,
+              "measure": null
+            }
+          ]
+        },
+        {
+          "name": "Видеокарта",
+          "priority": 6,
+          "properties": [
+            {
+              "id": 620,
+              "name": "Видеокарта",
+              "value": "интегрированная",
+              "nameDescription": "Модуль компьютера, отвечающий за обработку графической составляющей данных.",
+              "valueDescription": null,
+              "priority": 6,
+              "measure": null
+            }
+          ]
+        },
+        {
+          "name": "Электропитание",
+          "priority": 7,
+          "properties": [
+            {
+              "id": 2765,
+              "name": "Тип вилки",
+              "value": "евростандарт (тип C, CEE 7/16)",
+              "nameDescription": null,
+              "valueDescription": "Обладает двумя круглыми контактами, которые располагаются параллельно. Такой тип вилок рассчитан на сети 220-240 В и 50 Гц. Применяется в России, во многих странах Европы, Северной и Центральной Африки и некоторых государствах Азии.",
+              "priority": 7,
+              "measure": null
+            },
+            {
+              "id": 266,
+              "name": "Работа от аккумулятора",
+              "value": "до 5 часов",
+              "nameDescription": null,
+              "valueDescription": null,
+              "priority": 10,
+              "measure": null
+            }
+          ]
+        },
+        {
+          "name": "Клавиатура",
+          "priority": 8,
+          "properties": [
+            {
+              "id": 2659,
+              "name": "Язык клавиатуры",
+              "value": "русский/ английский",
+              "nameDescription": null,
+              "valueDescription": "На клавиши нанесены буквы сразу двух алфавитов: английского (буквы большего размера) и русского (буквы меньшего размера). Для английского языка наиболее популярный тип раскладки QWERTY, который назван в соответствии с шестью левыми символами на верхнем ряду.",
+              "priority": 8,
+              "measure": null,
+              "plpLink": "/noutbuki-planshety-komputery-8/noutbuki-987/f/yazyk-klaviatury=russkii--angliiskii"
+            }
+          ]
+        },
+        {
+          "name": "Операционная система",
+          "priority": 9,
+          "properties": [
+            {
+              "id": 30852971,
+              "name": "Операционная система",
+              "value": "Windows 11 Pro",
+              "nameDescription": "Комплекс программ для управления компьютером.  В современных устройствах используются операционные системы (ОС) Windows, Linux и macOS.​",
+              "valueDescription": null,
+              "priority": 9,
+              "measure": null
+            },
+            {
+              "id": 626826,
+              "name": "Обяз. к предустановке ПО",
+              "value": "присутствует",
+              "nameDescription": "Если значение характеристики «отсутствует», значит Товар имеет недостаток. Приобретая данный Товар, Вы соглашаетесь с приобретением Товара на указанных условиях: На устройстве допускается отсутствие обязательного к предустановке ПО, а в отношении предустановленного ПО могут не обеспечиваться условия п.п. 4.1 и 4.2 ст. 4 Закона о защите прав потребителей.\nAndroid/iOS/HyperOS: Яндекс Браузер,Яндекс с Алисой,Яндекс карты,2ГИС, Яндекс Диск, Почта@mail.ru, Цифровая платформа MAX, Маруся, Дзен, Rutube, ВКонтакте, Одноклассники, Mir Pay, Госуслуги, МойОфис Документы, Kaspersky Free, RuStore, Книги и аудиокниги, Честный знак. Harmony OS: Цифровая платформа MAX, Rutube, Госуслуги, RuStore. Windows/MacOS/Linux: Яндекс Браузер, МойОфис Стандартный Домашняя версия, Kaspersky Free. Smart TV/Android TV: Яндекс Браузер, Яндекс с Алисой, Rutube, VK Видео для Smart TV, ИВИ, Первый, НТВ, PREMIER, КиноПоиск, Wink, Okko Movies, Смотрим, START, AMEDIATEKA, KION, Билайн ТВ, Триколор Кино и ТВ онлайн, Movix.",
+              "valueDescription": null,
+              "priority": 14,
+              "measure": null
+            }
+          ]
+        },
+        {
+          "name": "Вес",
+          "priority": 13,
+          "properties": [
+            {
+              "id": 91,
+              "name": "Вес",
+              "value": "0.97",
+              "nameDescription": null,
+              "valueDescription": null,
+              "priority": 13,
+              "measure": "кг",
+              "plpLink": "/noutbuki-planshety-komputery-8/noutbuki-987/f/ves=bolee-3-kg"
+            }
+          ]
+        }
+      ]
+    },
+    "image": "product-medias/photos/400839571/bf19626b-2e19-4255-b714-24a1966cdd34.jpg",
+    "images3d": [],
+    "imagesBig": [],
+    "brandNameTranslit": "horizont",
+    "brandId": "299",
+    "groups": [
+      {
+        "name": "Ноутбуки, планшеты, компьютеры",
+        "groupId": "16395",
+        "seoId": "8",
+        "translitName": "noutbuki-planshety-komputery",
+        "level": 0
+      },
+      {
+        "name": "Ноутбуки",
+        "groupId": "16396",
+        "seoId": "118",
+        "translitName": "noutbuki",
+        "level": 1
+      },
+      {
+        "name": "Ноутбуки",
+        "groupId": "16401",
+        "seoId": "987",
+        "translitName": "noutbuki",
+        "level": 2
+      }
+    ],
+    "certificates": [
+      "certificate-card/f90fd9ff-f127-4e0d-ae30-fbc4e6674659.pdf"
+    ],
+    "instructions": [
+      "product-medias/instructions/400839571.pdf"
+    ],
+    "videos": [
+      "https://vk.com/video-237657206_456239030"
+    ],
+    "status": {
+      "showCase": false,
+      "availableOnlyInRetailStore": false,
+      "soldOut": false,
+      "isPrepayment": false,
+      "isCannotBeExchanged": false
+    },
+    "supplier": null,
+    "rating": {
+      "star": 4.85,
+      "count": 39,
+      "percent": null
+    },
+    "sublicense": false,
+    "customNotifications": [],
+    "variants": [
+      [
+        {
+          "attributeId": 622466,
+          "attributeName": "Внешний вид",
+          "values": [
+            {
+              "value": "новый",
+              "productState": "CURRENT",
+              "productId": "400839571",
+              "translitName": "noutbuk-h-book-14-ipk4-t54e4wo"
+            },
+            {
+              "value": "отличный",
+              "productState": "COMPATIBLE",
+              "productId": "30104659",
+              "translitName": "ucenennyi-noutbuk-horizont-n-book-14-ipk4-core-i5-13500h--16--512--win-11-pro-otlichnyi"
+            }
+          ]
+        }
+      ]
+    ],
+    "isWatchOnlineBtnVisible": false,
+    "watchOnlineBtnId": null,
+    "isMprimeSubscription": false,
+    "isPreorder": false,
+    "saleLegal": true,
+    "linkRosreestrCertificate": "https://tech.eaeunion.org/tech/registers/35-1/ru/registryList/conformityDocs/view/69b3e3b430dcf811b4a01b5f",
+    "multiofferInfo": null,
+    "blocksOrder": null
+  }
+}

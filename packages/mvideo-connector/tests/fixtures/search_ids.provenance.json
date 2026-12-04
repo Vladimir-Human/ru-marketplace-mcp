@@ -1,0 +1,15 @@
+{
+  "sha256": "742b0b80e0587d083255c895a1a64c68a6d1ec8e5b16260c0128d2ace27dbac4",
+  "url": "https://www.mvideo.ru/bff/products/v2/search?query=%D0%BD%D0%BE%D1%83%D1%82%D0%B1%D1%83%D0%BA&offset=0&limit=12",
+  "captured_at": "2026-12-03T19:19:30+00:00",
+  "method": "Plain anonymous HTTPS (httpx) with Moscow anonymous region/guest cookies; trimmed to 3 representative product IDs and 1 filter block",
+  "ground_truth": {
+    "total": 33062,
+    "products": [
+      "400839571",
+      "402165412",
+      "401169208"
+    ],
+    "note": "Real search results for 'ноутбук': 400839571 (discounted 1P), 402165412 (no-discount 1P), 401169208 (discounted 3P corporate seller)."
+  }
+}
