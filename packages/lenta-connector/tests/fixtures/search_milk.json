@@ -1,0 +1,414 @@
+{
+  "categories": [
+    {
+      "badges": [],
+      "hasChildren": false,
+      "iconUrl": "",
+      "id": 25733,
+      "imageUrl": "",
+      "imageWebUrl": "",
+      "isAdult": false,
+      "isPinned": false,
+      "isPromo": false,
+      "level": 3,
+      "name": "Молоко пастеризованное",
+      "parentId": 128,
+      "parentName": "Молоко",
+      "slug": "moloko-pasterizovannoe",
+      "ui": {
+        "alignment": "",
+        "backgroundColor": "",
+        "fontColor": "",
+        "openMode": "",
+        "showType": ""
+      }
+    },
+    {
+      "badges": [],
+      "hasChildren": false,
+      "iconUrl": "",
+      "id": 25732,
+      "imageUrl": "",
+      "imageWebUrl": "",
+      "isAdult": false,
+      "isPinned": false,
+      "isPromo": false,
+      "level": 3,
+      "name": "Молоко стерилизованное",
+      "parentId": 128,
+      "parentName": "Молоко",
+      "slug": "moloko-sterilizovannoe",
+      "ui": {
+        "alignment": "",
+        "backgroundColor": "",
+        "fontColor": "",
+        "openMode": "",
+        "showType": ""
+      }
+    }
+  ],
+  "filters": [],
+  "items": [
+    {
+      "badges": {
+        "discount": [
+          {
+            "backgroundColor": "#ef4544",
+            "title": "-19%",
+            "tooltip": {
+              "description": ""
+            }
+          }
+        ],
+        "image": []
+      },
+      "chipsPrices": [],
+      "count": 17,
+      "dimensions": {
+        "height": 270,
+        "length": 90,
+        "width": 115
+      },
+      "display": {
+        "name": "Молоко пастеризованное ПРАВИЛЬНОЕ МОЛОКО 3,2–4%, без змж",
+        "package": "2000 мл"
+      },
+      "features": {
+        "isAdult": false,
+        "isAlcohol": false,
+        "isBlockedForSale": false,
+        "isFavorite": false,
+        "isFd": false,
+        "isIndividualAcc": false,
+        "isMarkType": true,
+        "isMercurial": true,
+        "isOnlyPickup": false,
+        "isPartner": false,
+        "isPersonalPrice": false,
+        "isPinned": false,
+        "isPromo": false,
+        "isPurchased": false,
+        "isQuantityDiscount": false,
+        "isReviewable": false,
+        "isSizeChartVisible": false,
+        "isTobacco": false,
+        "isWeight": false,
+        "markType": "MILK"
+      },
+      "id": 359472,
+      "images": [
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/359472/1fc05f9e-22f8-46b5-a6f4-bf1552769c2c.png",
+          "id": 359472,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/359472/1fc05f9e-22f8-46b5-a6f4-bf1552769c2c.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/359472/1fc05f9e-22f8-46b5-a6f4-bf1552769c2c.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/359472/1fc05f9e-22f8-46b5-a6f4-bf1552769c2c.png",
+          "position": 1,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/359472/1fc05f9e-22f8-46b5-a6f4-bf1552769c2c.png"
+        }
+      ],
+      "name": "Молоко пастеризованное ПРАВИЛЬНОЕ МОЛОКО 3,2–4%, без змж, 2000мл",
+      "personalization": {
+        "modelType": "",
+        "ruleId": ""
+      },
+      "priceInfo": {
+        "rows": [],
+        "title": ""
+      },
+      "prices": {
+        "cost": 22999,
+        "costRegular": 28429,
+        "isLoyaltyCardPrice": true,
+        "isPromoactionPrice": true,
+        "isQuantPrice": false,
+        "isSubscriptionPrice": false,
+        "price": 22999,
+        "priceRegular": 28429
+      },
+      "quantityDiscount": [],
+      "quantityDiscountPromo": [],
+      "rating": {
+        "rate": 4.7,
+        "votes": 614
+      },
+      "saleLimit": {
+        "foldQuantity": 1,
+        "maxSaleQuantity": 17,
+        "minSaleQuantity": 1
+      },
+      "slug": "moloko-past-pitevoe-32-4-bez-zmzh-rossiya-2000ml",
+      "storeId": 124,
+      "units": {
+        "itemUnit": "шт",
+        "itemUnitQuantity": 1,
+        "saleUnit": "шт",
+        "saleUnitQuantity": 1
+      },
+      "videos": [],
+      "weight": {
+        "gross": 2060,
+        "net": 0,
+        "package": "2000мл"
+      }
+    },
+    {
+      "badges": {
+        "discount": [
+          {
+            "backgroundColor": "#ef4544",
+            "title": "-24%",
+            "tooltip": {
+              "description": ""
+            }
+          }
+        ],
+        "image": []
+      },
+      "chipsPrices": [],
+      "count": 1,
+      "dimensions": {
+        "height": 217,
+        "length": 73,
+        "width": 70
+      },
+      "display": {
+        "name": "Молоко ультрапастеризованное СЕВЕРНОЕ МОЛОКО Вологодское 3,2%, без змж",
+        "package": "1000 г"
+      },
+      "features": {
+        "isAdult": false,
+        "isAlcohol": false,
+        "isBlockedForSale": true,
+        "isFavorite": false,
+        "isFd": false,
+        "isIndividualAcc": false,
+        "isMarkType": true,
+        "isMercurial": true,
+        "isOnlyPickup": false,
+        "isPartner": false,
+        "isPersonalPrice": false,
+        "isPinned": false,
+        "isPromo": false,
+        "isPurchased": false,
+        "isQuantityDiscount": false,
+        "isReviewable": false,
+        "isSizeChartVisible": false,
+        "isTobacco": false,
+        "isWeight": false,
+        "markType": "MILK"
+      },
+      "id": 571963,
+      "images": [
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/571963/966c569b-2d8c-4c4e-9881-f6f2dcd2a816.png",
+          "id": 571963,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/571963/966c569b-2d8c-4c4e-9881-f6f2dcd2a816.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/571963/966c569b-2d8c-4c4e-9881-f6f2dcd2a816.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/571963/966c569b-2d8c-4c4e-9881-f6f2dcd2a816.png",
+          "position": 1,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/571963/966c569b-2d8c-4c4e-9881-f6f2dcd2a816.png"
+        },
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/571963/fe87182a-f102-4b9b-9094-ea23e38f1c7e.png",
+          "id": 571963,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/571963/fe87182a-f102-4b9b-9094-ea23e38f1c7e.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/571963/fe87182a-f102-4b9b-9094-ea23e38f1c7e.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/571963/fe87182a-f102-4b9b-9094-ea23e38f1c7e.png",
+          "position": 2,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/571963/fe87182a-f102-4b9b-9094-ea23e38f1c7e.png"
+        },
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/571963/18c1eef5-feeb-4d64-9c50-3a26a10e6857.png",
+          "id": 571963,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/571963/18c1eef5-feeb-4d64-9c50-3a26a10e6857.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/571963/18c1eef5-feeb-4d64-9c50-3a26a10e6857.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/571963/18c1eef5-feeb-4d64-9c50-3a26a10e6857.png",
+          "position": 3,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/571963/18c1eef5-feeb-4d64-9c50-3a26a10e6857.png"
+        }
+      ],
+      "name": "Молоко ультрапастеризованное СЕВЕРНОЕ МОЛОКО Вологодское 3,2%, без змж, 1000г",
+      "personalization": {
+        "modelType": "",
+        "ruleId": ""
+      },
+      "priceInfo": {
+        "rows": [],
+        "title": ""
+      },
+      "prices": {
+        "cost": 9499,
+        "costRegular": 12631,
+        "isLoyaltyCardPrice": true,
+        "isPromoactionPrice": true,
+        "isQuantPrice": false,
+        "isSubscriptionPrice": false,
+        "price": 9499,
+        "priceRegular": 12631
+      },
+      "quantityDiscount": [],
+      "quantityDiscountPromo": [],
+      "rating": {
+        "rate": 4.8,
+        "votes": 45
+      },
+      "saleLimit": {
+        "foldQuantity": 1,
+        "maxSaleQuantity": 1,
+        "minSaleQuantity": 1
+      },
+      "slug": "moloko-vologodskoe-upast-32-bez-zmzh-rossiya-1000g",
+      "storeId": 124,
+      "units": {
+        "itemUnit": "шт",
+        "itemUnitQuantity": 1,
+        "saleUnit": "шт",
+        "saleUnitQuantity": 1
+      },
+      "videos": [],
+      "weight": {
+        "gross": 1033,
+        "net": 0,
+        "package": "1000г"
+      }
+    },
+    {
+      "badges": {
+        "discount": [
+          {
+            "backgroundColor": "#ef4544",
+            "title": "-20%",
+            "tooltip": {
+              "description": ""
+            }
+          }
+        ],
+        "image": [
+          {
+            "backgroundColor": "#6a718a",
+            "deeplink": "lentaapp://discoveryclub",
+            "id": 482,
+            "modal": {
+              "button_title": "Перейти",
+              "text": "Вступайте в «Ленту Открытий» и получайте баллы за отзывы."
+            },
+            "title": "Баллы за отзыв",
+            "tooltip": {
+              "description": ""
+            },
+            "web_link": "https://lenta.com/l/lentaonly/"
+          },
+          {
+            "backgroundColor": "#1660f3",
+            "id": 268,
+            "title": "Наша марка",
+            "tooltip": {
+              "description": ""
+            }
+          }
+        ]
+      },
+      "chipsPrices": [],
+      "count": 55,
+      "dimensions": {
+        "height": 200,
+        "length": 90,
+        "width": 60
+      },
+      "display": {
+        "name": "Молоко ультрапастеризованное BONVIDA Для капучино 3,2%, без змж",
+        "package": "925 мл"
+      },
+      "features": {
+        "isAdult": false,
+        "isAlcohol": false,
+        "isBlockedForSale": false,
+        "isFavorite": false,
+        "isFd": false,
+        "isIndividualAcc": false,
+        "isMarkType": true,
+        "isMercurial": true,
+        "isOnlyPickup": false,
+        "isPartner": false,
+        "isPersonalPrice": false,
+        "isPinned": false,
+        "isPromo": false,
+        "isPurchased": false,
+        "isQuantityDiscount": false,
+        "isReviewable": false,
+        "isSizeChartVisible": false,
+        "isTobacco": false,
+        "isWeight": false,
+        "markType": "MILK"
+      },
+      "id": 670238,
+      "images": [
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/670238/f7ac197d-f479-487b-bd73-8328a9d161b0.png",
+          "id": 670238,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/670238/f7ac197d-f479-487b-bd73-8328a9d161b0.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/670238/f7ac197d-f479-487b-bd73-8328a9d161b0.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/670238/f7ac197d-f479-487b-bd73-8328a9d161b0.png",
+          "position": 1,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/670238/f7ac197d-f479-487b-bd73-8328a9d161b0.png"
+        },
+        {
+          "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/670238/7c5ab409-bc5d-4f72-9730-3ea4d102c438.png",
+          "id": 670238,
+          "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/670238/7c5ab409-bc5d-4f72-9730-3ea4d102c438.png",
+          "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/670238/7c5ab409-bc5d-4f72-9730-3ea4d102c438.png",
+          "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/670238/7c5ab409-bc5d-4f72-9730-3ea4d102c438.png",
+          "position": 2,
+          "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/670238/7c5ab409-bc5d-4f72-9730-3ea4d102c438.png"
+        }
+      ],
+      "name": "Молоко ультрапастеризованное BONVIDA Для капучино 3,2%, без змж, 925мл",
+      "personalization": {
+        "modelType": "",
+        "ruleId": ""
+      },
+      "priceInfo": {
+        "rows": [],
+        "title": ""
+      },
+      "prices": {
+        "cost": 10499,
+        "costRegular": 13159,
+        "isLoyaltyCardPrice": true,
+        "isPromoactionPrice": true,
+        "isQuantPrice": false,
+        "isSubscriptionPrice": false,
+        "price": 10499,
+        "priceRegular": 13159
+      },
+      "quantityDiscount": [],
+      "quantityDiscountPromo": [],
+      "rating": {
+        "rate": 5,
+        "votes": 1618
+      },
+      "saleLimit": {
+        "foldQuantity": 1,
+        "maxSaleQuantity": 55,
+        "minSaleQuantity": 1
+      },
+      "slug": "moloko-upast--dlya-kapuchino-32-bez-zmzh-rossiya-925ml",
+      "storeId": 124,
+      "units": {
+        "itemUnit": "шт",
+        "itemUnitQuantity": 1,
+        "saleUnit": "шт",
+        "saleUnitQuantity": 1
+      },
+      "videos": [],
+      "weight": {
+        "gross": 1000,
+        "net": 0,
+        "package": "925мл"
+      }
+    }
+  ],
+  "recommendationId": "",
+  "total": 57
+}

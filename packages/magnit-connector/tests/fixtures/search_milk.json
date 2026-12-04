@@ -1,0 +1,297 @@
+{
+  "category": null,
+  "complimentaryItemCount": 0,
+  "containerConfig": {
+    "media": {
+      "backgroundColor": "#FFF5F5F5",
+      "cornerRadius": 12
+    }
+  },
+  "correctedTerm": "молоко 3 2",
+  "fastCategories": [],
+  "items": [
+    {
+      "badges": [
+        {
+          "backgroundColor": "#FF2A66",
+          "backgroundGradient": "gradient/loyalty/plus small",
+          "backgroundIcon": "Base / 24 / Loyalty / Bonus / White",
+          "text": "По карте",
+          "textColor": "#FFFFFF"
+        }
+      ],
+      "catalogType": "1",
+      "gallery": [
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/vKloyl1MANbGgts9PLEbv3COhcs-K-Uel4VqXXF2-_Q/rs:fit:416:416/plain/s3://img-dostavka/uf/8f9/8f9df7fb213d700616c48650dd706024/978db7b518f88a3127d2114233752741.jpeg@webp"
+        }
+      ],
+      "id": "1000172832",
+      "isAdditionalActionRequired": false,
+      "isBiometryRequired": false,
+      "isForAdults": false,
+      "isInFavorites": null,
+      "isLowStock": null,
+      "name": "Молоко Кубанский молочник пастеризованное 3.4-6% 720г",
+      "needPassport": false,
+      "orderProperties": {
+        "minOrderQuantity": 1,
+        "orderStepQuantity": 1
+      },
+      "orders": null,
+      "pickupOnly": false,
+      "price": 9299,
+      "productId": "1000172832",
+      "promotion": {
+        "discountPercent": null,
+        "endDate": null,
+        "isPromotion": true,
+        "oldPrice": null
+      },
+      "quantity": 17,
+      "ratings": {
+        "commentsCount": 49,
+        "external": null,
+        "rating": 4.9,
+        "scoresCount": 533
+      },
+      "seoCode": "kubanskiy_molochnik_moloko_3_4_6_720g_pl_kan_leningradskiy_6",
+      "service": "core_mm",
+      "skuGroupId": null,
+      "skuIds": null,
+      "storeCode": "992301",
+      "targetCart": "core_mm",
+      "weighted": {
+        "isWeighted": false,
+        "minStep": null,
+        "shelfLabel": null,
+        "shelfWeight": null,
+        "step": null,
+        "unitLabel": null,
+        "unitPrice": null
+      }
+    },
+    {
+      "badges": [
+        {
+          "backgroundColor": "#3B3A3A",
+          "backgroundGradient": "gradient/loyalty/premium",
+          "text": "+5% с Премиум",
+          "textColor": "#FFD69E"
+        }
+      ],
+      "catalogType": "1",
+      "gallery": [
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/iC9XXiWPb4jjn7FNZEGC5up35KX2tDWtOUgh8GaB3Zk/rs:fit:416:416/plain/s3://img-dostavka/uf/297/2973980c79b62e617182d7f630491e51/7ecd8b12d58675128ff83202b1be5a4d.jpeg@webp"
+        },
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/4LKrl3oVpVSbV2v4hYgGLEsgHqNhdt7JIfK2m08YwEo/rs:fit:416:416/plain/s3://img-dostavka/uf/f4e/f4eff48590358fd9fdeb70456da7efa0/55d8f32181d361c9e51d7e2dcdba9b84.jpeg@webp"
+        },
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/SM26Hq2H7jLm79E7RRRXcRG0B-3qFZjj7O5PBrNXA6k/rs:fit:416:416/plain/s3://img-dostavka/uf/9ef/9ef62005e851e5eb4ffbb4ec9792b11f/f25934d5f396d1d32a35bf27224d640a.jpeg@webp"
+        }
+      ],
+      "id": "1000169025",
+      "isAdditionalActionRequired": false,
+      "isBiometryRequired": false,
+      "isForAdults": false,
+      "isInFavorites": null,
+      "isLowStock": null,
+      "name": "Молоко пастеризованное Кубанский молочник 3.4-6% 1.4кг",
+      "needPassport": false,
+      "orderProperties": {
+        "minOrderQuantity": 1,
+        "orderStepQuantity": 1
+      },
+      "orders": null,
+      "pickupOnly": false,
+      "price": 16999,
+      "productId": "1000169025",
+      "promotion": {
+        "discountPercent": null,
+        "endDate": null,
+        "isPromotion": false,
+        "oldPrice": null
+      },
+      "quantity": 26,
+      "ratings": {
+        "commentsCount": 910,
+        "external": null,
+        "rating": 5,
+        "scoresCount": 12683
+      },
+      "seoCode": "moloko_kubanskiy_molochnik_3_4_6_1_4l",
+      "service": "core_mm",
+      "skuGroupId": null,
+      "skuIds": null,
+      "storeCode": "992301",
+      "targetCart": "core_mm",
+      "weighted": {
+        "isWeighted": false,
+        "minStep": null,
+        "shelfLabel": null,
+        "shelfWeight": null,
+        "step": null,
+        "unitLabel": null,
+        "unitPrice": null
+      }
+    },
+    {
+      "badges": [
+        {
+          "backgroundColor": "#3B3A3A",
+          "backgroundGradient": "gradient/loyalty/premium",
+          "text": "+5% с Премиум",
+          "textColor": "#FFD69E"
+        }
+      ],
+      "catalogType": "1",
+      "gallery": [
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/gydG_AYjHpesepH77sROe5wBEJwhlwd6-IXkfm4skCA/rs:fit:416:416/plain/s3://img-dostavka/uf/10f/10fcfeb3481d4b955fbf4d0801fdff54/0e51aa112b68fa69ac7e14e5361921c3.jpeg@webp"
+        }
+      ],
+      "id": "1000531623",
+      "isAdditionalActionRequired": false,
+      "isBiometryRequired": false,
+      "isForAdults": false,
+      "isInFavorites": null,
+      "isLowStock": null,
+      "name": "Молоко Кореновочка пастеризованное 3.2% 900г",
+      "needPassport": false,
+      "orderProperties": {
+        "minOrderQuantity": 1,
+        "orderStepQuantity": 1
+      },
+      "orders": null,
+      "pickupOnly": false,
+      "price": 8599,
+      "productId": "1000531623",
+      "promotion": {
+        "discountPercent": null,
+        "endDate": null,
+        "isPromotion": false,
+        "oldPrice": null
+      },
+      "quantity": 22,
+      "ratings": {
+        "commentsCount": 233,
+        "external": null,
+        "rating": 4.9,
+        "scoresCount": 3241
+      },
+      "seoCode": "korenovskoe_moloko_paster_3_2_900g_f_p",
+      "service": "core_mm",
+      "skuGroupId": null,
+      "skuIds": null,
+      "storeCode": "992301",
+      "targetCart": "core_mm",
+      "weighted": {
+        "isWeighted": false,
+        "minStep": null,
+        "shelfLabel": null,
+        "shelfWeight": null,
+        "step": null,
+        "unitLabel": null,
+        "unitPrice": null
+      }
+    },
+    {
+      "badges": [
+        {
+          "backgroundColor": "#FF2A66",
+          "backgroundGradient": "gradient/loyalty/plus small",
+          "backgroundIcon": "Base / 24 / Loyalty / Bonus / White",
+          "text": "По карте",
+          "textColor": "#FFFFFF"
+        },
+        {
+          "backgroundColor": "#3B3A3A",
+          "backgroundGradient": "gradient/loyalty/premium",
+          "text": "+5% с Премиум",
+          "textColor": "#FFD69E"
+        }
+      ],
+      "catalogType": "1",
+      "gallery": [
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/LP1Bsljqo5bVJhg9G_UIBtd-rJyqP1m507U6n-D54eg/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/8000026014/image/1694d0255f01c00fd1a21fc05c6a1535.jpeg@webp"
+        },
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/OCRlo1FLucb8latPudzyJtUfHq6x8-joS2TxDUwq82Q/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/8000026014/image/24e3a9a9fb45703ae07ad1d14b5e5c03.jpeg@webp"
+        },
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/lOcSxAMlbziNgY-IPWRs9pZmf4SNtg5OOPVjrSgLsTM/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/8000026014/image/5787907a988387e16b34352d0db8f99a.jpeg@webp"
+        },
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/gHaU1RcKExyjDLhSBeNI51bnRzd_4BW3BX4VggZME7U/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/8000026014/image/4fe2b6265bf0aa0eaad740565eaa0851.jpeg@webp"
+        }
+      ],
+      "id": "8000026014",
+      "isAdditionalActionRequired": false,
+      "isBiometryRequired": false,
+      "isForAdults": false,
+      "isInFavorites": null,
+      "isLowStock": null,
+      "name": "Молоко пастеризованное Домик в Деревне 3.2% 930мл",
+      "needPassport": false,
+      "orderProperties": {
+        "minOrderQuantity": 1,
+        "orderStepQuantity": 1
+      },
+      "orders": null,
+      "pickupOnly": false,
+      "price": 10499,
+      "productId": "8000026014",
+      "promotion": {
+        "discountPercent": null,
+        "endDate": null,
+        "isPromotion": true,
+        "oldPrice": null
+      },
+      "quantity": 8,
+      "ratings": {
+        "commentsCount": 225,
+        "external": null,
+        "rating": 4.9,
+        "scoresCount": 5294
+      },
+      "seoCode": "domik_v_derevne_moloko_past_3_2_930ml_pl_but",
+      "service": "core_mm",
+      "skuGroupId": null,
+      "skuIds": null,
+      "storeCode": "992301",
+      "targetCart": "core_mm",
+      "weighted": {
+        "isWeighted": false,
+        "minStep": null,
+        "shelfLabel": null,
+        "shelfWeight": null,
+        "step": null,
+        "unitLabel": null,
+        "unitPrice": null
+      }
+    }
+  ],
+  "offerCategoryIds": null,
+  "pagination": {
+    "hasMore": true,
+    "limit": 10,
+    "nextOffset": 10,
+    "offset": 0,
+    "totalCount": 28
+  },
+  "resultId": "a00914bb-e26a-4b4f-969c-527b4763b8b4",
+  "term": "молоко 3.2%",
+  "videoDelay": 1
+}

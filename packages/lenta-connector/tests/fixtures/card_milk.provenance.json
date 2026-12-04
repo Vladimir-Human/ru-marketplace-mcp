@@ -1,0 +1,20 @@
+{
+  "url": "https://lenta.com/api-gateway/v1/catalog/items/359472",
+  "captured_at": "2026-12-04",
+  "method": "Real in-page Chrome CDP GET JSON (Moscow pickup), reviews trimmed to 2 items with empty userName/userPic",
+  "ground_truth": {
+    "product_id": "359472",
+    "slug": "moloko-past-pitevoe-32-4-bez-zmzh-rossiya-2000ml",
+    "title": "Молоко пастеризованное ПРАВИЛЬНОЕ МОЛОКО 3,2–4%, без змж, 2000мл",
+    "brand": "ПРАВИЛЬНОЕ МОЛОКО",
+    "price_rub": 284.29,
+    "card_price_rub": 229.99,
+    "volume_ml": 2000,
+    "in_stock": true,
+    "count": 17,
+    "rating": 4.7,
+    "rating_count": 614
+  },
+  "redaction_note": "Trimmed embedded reviews list from 5 to 2; reviewer userName/userPic fields were already empty upstream.",
+  "sha256": "fc656321a50099a94786152b59d183cdb1a6bbe377e240550bf90dfb60fec818"
+}

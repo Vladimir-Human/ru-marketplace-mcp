@@ -1,0 +1,450 @@
+{
+  "attributes": [
+    {
+      "alias": "brand",
+      "id": 238,
+      "name": "Бренд",
+      "slug": "brand",
+      "value": "ПРАВИЛЬНОЕ МОЛОКО",
+      "valueId": 10822049,
+      "valueSlug": "pravilnoe-moloko"
+    },
+    {
+      "alias": "",
+      "id": 84,
+      "name": "Полное название товара",
+      "slug": "polnoe-nazvanie-tovara",
+      "value": "Молоко пастеризованное ПРАВИЛЬНОЕ МОЛОКО 3,2–4%, без змж, 2000мл",
+      "valueId": 8240516,
+      "valueSlug": "moloko-pasterizovannoe-pravilnoe-moloko-324-bez-zmzh-2000ml"
+    },
+    {
+      "alias": "nutritionalValue",
+      "id": 234,
+      "name": "Пищевая ценность",
+      "slug": "pishchevaya-cennost",
+      "value": "Белки – 3г, жиры – 3,2–4г, углеводы – 4,7г",
+      "valueId": 7299561,
+      "valueSlug": "belki--3g-zhiry--324g-uglevody--47g"
+    },
+    {
+      "alias": "",
+      "id": 233,
+      "name": "Энергетическая ценность",
+      "slug": "energeticheskaya-cennost",
+      "value": "60–67 кКал",
+      "valueId": 7301031,
+      "valueSlug": "6067-kkal"
+    },
+    {
+      "alias": "",
+      "id": 312,
+      "name": "Веганское",
+      "slug": "veganskoe",
+      "value": "Нет",
+      "valueId": 7817105,
+      "valueSlug": "net"
+    },
+    {
+      "alias": "",
+      "id": 65,
+      "name": "Фермерская продукция",
+      "slug": "fermerskaya-produkciya",
+      "value": "Нет",
+      "valueId": 7723767,
+      "valueSlug": "net"
+    },
+    {
+      "alias": "",
+      "id": 66,
+      "name": "Жирность, %",
+      "slug": "zhirnost",
+      "value": "3,2–4",
+      "valueId": 6782654,
+      "valueSlug": "324"
+    },
+    {
+      "alias": "",
+      "id": 107,
+      "name": "Содержание лактозы",
+      "slug": "soderzhanie-laktozy",
+      "value": "Да",
+      "valueId": 6747588,
+      "valueSlug": "da"
+    },
+    {
+      "alias": "",
+      "id": 115,
+      "name": "Производитель",
+      "slug": "proizvoditel",
+      "value": "ООО «Мясо-Молоко Ресурс»",
+      "valueId": 7619466,
+      "valueSlug": "ooo-myaso-moloko-resurs"
+    },
+    {
+      "alias": "",
+      "id": 156,
+      "name": "Способ обработки",
+      "slug": "sposob-obrabotki",
+      "value": "Пастеризованный",
+      "valueId": 6748285,
+      "valueSlug": "pasterizovannyjj"
+    },
+    {
+      "alias": "",
+      "id": 163,
+      "name": "Сырье",
+      "slug": "syre",
+      "value": "Коровье",
+      "valueId": 9002379,
+      "valueSlug": "korove"
+    },
+    {
+      "alias": "",
+      "id": 180,
+      "name": "Стандарт качества",
+      "slug": "standart-kachestva",
+      "value": "ГОСТ",
+      "valueId": 6747604,
+      "valueSlug": "gost"
+    },
+    {
+      "alias": "",
+      "id": 185,
+      "name": "Условия хранения",
+      "slug": "usloviya-hraneniya",
+      "value": "При температуре от +2 до +6 до и после вскрытия в холодильнике.",
+      "valueId": 8179827,
+      "valueSlug": "pri-temperature-ot-2-do-6-do-i-posle-vskrytiya-v-holodilnike"
+    },
+    {
+      "alias": "",
+      "id": 211,
+      "name": "Тип напитка",
+      "slug": "tip-napitka",
+      "value": "Молоко",
+      "valueId": 6747579,
+      "valueSlug": "moloko"
+    },
+    {
+      "alias": "",
+      "id": 212,
+      "name": "Вид упаковки",
+      "slug": "vid-upakovki",
+      "value": "Пластиковая бутылка",
+      "valueId": 6761782,
+      "valueSlug": "plastikovaya-butylka"
+    },
+    {
+      "alias": "ingredients",
+      "id": 232,
+      "name": "Состав",
+      "slug": "sostav",
+      "value": "Цельное молоко.",
+      "valueId": 7265051,
+      "valueSlug": "celnoe-moloko"
+    },
+    {
+      "alias": "",
+      "id": 235,
+      "name": "Страна",
+      "slug": "strana",
+      "value": "Россия",
+      "valueId": 10720646,
+      "valueSlug": "rossiya"
+    },
+    {
+      "alias": "vendorId",
+      "id": 236,
+      "name": "Артикул",
+      "slug": "artikul",
+      "value": "359472",
+      "valueId": 10822613,
+      "valueSlug": "359472"
+    },
+    {
+      "alias": "description",
+      "id": 242,
+      "name": "Описание",
+      "slug": "opisanie",
+      "value": "ПРАВИЛЬНОЕ МОЛОКО – бренд микрофильтрованного молока! Молоко с массовой долей жира 3,2–4,0% ПРАВИЛЬНОЕ МОЛОКО – молоко питьевое микрофильтрованное пастеризованное, полученное из свежего коровьего молока высшего сорта, сохранившее природную пользу и естественный вкус. Инновационная технология микрофильтрации позволяет сохранить первозданные полезные свойства и вкус натурального молока, а также увеличить срок хранения продукта до 26 суток. Семейный формат упаковки обеспечит качественным продуктом всех членов семьи.",
+      "valueId": 7689626,
+      "valueSlug": "pravilnoe-moloko--brand-mikrofiltrovannogo-moloka-moloko-s-massovojj-dolejj-zhira-3240-pravilnoe-moloko--moloko-pitevoe-mikrofiltrovannoe-pasterizovannoe-poluchennoe-iz-svezhego-korovego-moloka-vysshego-sorta-sohranivshee-prirodnuyu-polzu-i-estestvennyjj-vkus-innovacionnaya-tehnologiya-mikrofiltracii-pozvolyaet-sohranit-pervozdannye-poleznye-svojjstva-i-vkus-naturalnogo-moloka-a-takzhe-uvelichit-srok-hraneniya-produkta-do-26-sutok-semejjnyjj-format-upakovki-obespechit-kachestvennym-produktom-vseh-chlenov-semi"
+    }
+  ],
+  "badges": {
+    "discount": [
+      {
+        "backgroundColor": "#ef4544",
+        "title": "-19%",
+        "tooltip": {
+          "description": ""
+        }
+      }
+    ],
+    "image": []
+  },
+  "categories": [
+    {
+      "badges": [],
+      "hasChildren": true,
+      "iconUrl": "https://cdn.api.lenta.com/resample/0x0/category_images_v2/200000003/icon-app/0f72fcb2-cb8c-43a6-b5a5-f353898e2a2e.png",
+      "id": 3,
+      "imageUrl": "https://cdn.api.lenta.com/resample/0x0/category_images_v2/200000003/image/ca8d3c3b-84e0-4878-989c-8a8c1bacba5a.png",
+      "imageWebUrl": "https://cdn.api.lenta.com/resample/0x0/category_images_v2/200000003/image-web/48b18f4e-35ee-4540-bdb2-0a2161a44791.png",
+      "isAdult": false,
+      "isMain": true,
+      "isPinned": false,
+      "isPromo": false,
+      "level": 1,
+      "name": "Молочные продукты, яйцо",
+      "parentId": 0,
+      "parentName": "",
+      "slug": "molochnye-produkty-yajjco",
+      "ui": {
+        "alignment": "",
+        "backgroundColor": "",
+        "fontColor": "",
+        "openMode": "",
+        "showType": ""
+      }
+    },
+    {
+      "badges": [],
+      "hasChildren": true,
+      "iconUrl": "https://cdn.api.lenta.com/resample/0x0/category_images_v2/200000128/icon-app/d7587868-d909-4ce6-80d2-da914627a6b7.png",
+      "id": 128,
+      "imageUrl": "https://cdn.api.lenta.com/resample/0x0/category_images_v2/200000128/image/9332912a-daea-491f-8726-1ea5580e1b9d.png",
+      "imageWebUrl": "https://cdn.api.lenta.com/resample/0x0/category_images_v2/200000128/image-web/73857770-5f64-4984-8250-5df4cb45b973.png",
+      "isAdult": false,
+      "isMain": true,
+      "isPinned": false,
+      "isPromo": false,
+      "level": 2,
+      "name": "Молоко",
+      "parentId": 3,
+      "parentName": "Молочные продукты, яйцо",
+      "slug": "moloko",
+      "ui": {
+        "alignment": "",
+        "backgroundColor": "",
+        "fontColor": "",
+        "openMode": "",
+        "showType": ""
+      }
+    },
+    {
+      "badges": [],
+      "hasChildren": false,
+      "iconUrl": "",
+      "id": 25733,
+      "imageUrl": "",
+      "imageWebUrl": "",
+      "isAdult": false,
+      "isMain": true,
+      "isPinned": false,
+      "isPromo": false,
+      "level": 3,
+      "name": "Молоко пастеризованное",
+      "parentId": 128,
+      "parentName": "Молоко",
+      "slug": "moloko-pasterizovannoe",
+      "ui": {
+        "alignment": "",
+        "backgroundColor": "",
+        "fontColor": "",
+        "openMode": "",
+        "showType": ""
+      }
+    },
+    {
+      "badges": [],
+      "hasChildren": false,
+      "iconUrl": "",
+      "id": 210001471,
+      "imageUrl": "",
+      "imageWebUrl": "",
+      "isAdult": false,
+      "isMain": false,
+      "isPinned": false,
+      "isPromo": false,
+      "level": 1,
+      "name": "Молоко 0.2 л",
+      "parentId": 0,
+      "parentName": "",
+      "slug": "moloko-02-l",
+      "ui": {
+        "alignment": "",
+        "backgroundColor": "",
+        "fontColor": "",
+        "openMode": "",
+        "showType": ""
+      }
+    },
+    {
+      "badges": [],
+      "hasChildren": false,
+      "iconUrl": "",
+      "id": 210001477,
+      "imageUrl": "",
+      "imageWebUrl": "",
+      "isAdult": false,
+      "isMain": false,
+      "isPinned": false,
+      "isPromo": false,
+      "level": 1,
+      "name": "Молоко в маленькой упаковке",
+      "parentId": 0,
+      "parentName": "",
+      "slug": "moloko-v-malenkojj-upakovke",
+      "ui": {
+        "alignment": "",
+        "backgroundColor": "",
+        "fontColor": "",
+        "openMode": "",
+        "showType": ""
+      }
+    }
+  ],
+  "certificates": [
+    {
+      "link": "https://pub.fsa.gov.ru/rds/declaration/view/18790446"
+    }
+  ],
+  "chipsPrices": [],
+  "count": 17,
+  "dimensions": {
+    "height": 270,
+    "length": 90,
+    "width": 115
+  },
+  "display": {
+    "name": "Молоко пастеризованное ПРАВИЛЬНОЕ МОЛОКО 3,2–4%, без змж",
+    "package": "2000 мл"
+  },
+  "features": {
+    "isAdult": false,
+    "isAlcohol": false,
+    "isBlockedForSale": false,
+    "isFavorite": false,
+    "isFd": false,
+    "isIndividualAcc": false,
+    "isMarkType": true,
+    "isMercurial": true,
+    "isOnlyPickup": false,
+    "isPartner": false,
+    "isPersonalPrice": false,
+    "isPinned": false,
+    "isPromo": false,
+    "isPurchased": false,
+    "isQuantityDiscount": false,
+    "isReviewable": false,
+    "isSizeChartVisible": false,
+    "isTobacco": false,
+    "isWeight": false,
+    "markType": "MILK"
+  },
+  "id": 359472,
+  "images": [
+    {
+      "icon": "https://cdn.api.lenta.com/resample/webp/100x100/photo/359472/1fc05f9e-22f8-46b5-a6f4-bf1552769c2c.png",
+      "id": 359472,
+      "large": "https://cdn.api.lenta.com/resample/webp/900x900/photo/359472/1fc05f9e-22f8-46b5-a6f4-bf1552769c2c.png",
+      "medium": "https://cdn.api.lenta.com/resample/webp/500x500/photo/359472/1fc05f9e-22f8-46b5-a6f4-bf1552769c2c.png",
+      "original": "https://cdn.api.lenta.com/resample/webp/0x0/photo/359472/1fc05f9e-22f8-46b5-a6f4-bf1552769c2c.png",
+      "position": 1,
+      "preview": "https://cdn.api.lenta.com/resample/webp/250x250/photo/359472/1fc05f9e-22f8-46b5-a6f4-bf1552769c2c.png"
+    }
+  ],
+  "mandatoryCertification": "",
+  "multicard": {
+    "attributes": [],
+    "id": 0
+  },
+  "name": "Молоко пастеризованное ПРАВИЛЬНОЕ МОЛОКО 3,2–4%, без змж, 2000мл",
+  "navigation": [
+    {
+      "rack": "3",
+      "row": "В08"
+    }
+  ],
+  "nutrition": {
+    "calories": 67,
+    "carbs": 4.7,
+    "fat": 3.2,
+    "protein": 3
+  },
+  "personalization": {
+    "modelType": "",
+    "ruleId": ""
+  },
+  "priceInfo": {
+    "rows": [],
+    "title": ""
+  },
+  "prices": {
+    "cost": 22999,
+    "costRegular": 28429,
+    "isLoyaltyCardPrice": true,
+    "isPromoactionPrice": true,
+    "isQuantPrice": false,
+    "isSubscriptionPrice": false,
+    "price": 22999,
+    "priceRegular": 28429
+  },
+  "quantityDiscount": [],
+  "quantityDiscountPromo": [],
+  "rating": {
+    "rate": 4.7,
+    "votes": 614
+  },
+  "reviews": [
+    {
+      "createdAt": "2026-12-03T05:48:33.248394Z",
+      "downvote": 0,
+      "id": 14173373,
+      "isPinned": false,
+      "isReviewOwner": false,
+      "parentId": 0,
+      "rating": 5,
+      "text": "Самое вкусное молоко в этом регионе. Достаточно сладкое. Всегда его беру, если есть в наличии. для меня оно лучше всех подходит к кофе и хорошо взбивается.",
+      "upvote": 0,
+      "userName": "",
+      "userPic": "",
+      "userRating": 0
+    },
+    {
+      "createdAt": "2026-12-02T13:57:24.81506Z",
+      "downvote": 0,
+      "id": 14163200,
+      "isPinned": false,
+      "isReviewOwner": false,
+      "parentId": 0,
+      "rating": 5,
+      "text": "Формат архи удобен и хранится долго",
+      "upvote": 0,
+      "userName": "",
+      "userPic": "",
+      "userRating": 0
+    }
+  ],
+  "saleLimit": {
+    "foldQuantity": 1,
+    "maxSaleQuantity": 17,
+    "minSaleQuantity": 1
+  },
+  "slug": "moloko-past-pitevoe-32-4-bez-zmzh-rossiya-2000ml",
+  "storeId": 124,
+  "units": {
+    "itemUnit": "шт",
+    "itemUnitQuantity": 1,
+    "saleUnit": "шт",
+    "saleUnitQuantity": 1
+  },
+  "videos": [],
+  "weight": {
+    "gross": 2060,
+    "net": 0,
+    "package": "2000мл"
+  }
+}

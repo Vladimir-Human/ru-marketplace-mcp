@@ -1,0 +1,24 @@
+{
+  "category": null,
+  "complimentaryItemCount": 0,
+  "containerConfig": {
+    "media": {
+      "backgroundColor": "#FFF5F5F5",
+      "cornerRadius": 12
+    }
+  },
+  "correctedTerm": "zzzxqnonexistent 998877",
+  "fastCategories": [],
+  "items": [],
+  "offerCategoryIds": null,
+  "pagination": {
+    "hasMore": false,
+    "limit": 10,
+    "nextOffset": null,
+    "offset": 0,
+    "totalCount": 0
+  },
+  "resultId": "fa4ca02f-adb6-4e30-b22a-649860037814",
+  "term": "zzzxqnonexistent998877",
+  "videoDelay": 1
+}

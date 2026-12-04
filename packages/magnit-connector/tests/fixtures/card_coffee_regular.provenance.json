@@ -1,0 +1,23 @@
+{
+  "url": "https://magnit.ru/webgate/v2/goods/8000008410/stores/992301?storetype=1&catalogtype=1",
+  "captured_at": "2026-12-04",
+  "method": "Real anonymous HTTPS GET JSON, verbatim product card with regular everyday price and struck oldPrice",
+  "ground_truth": {
+    "product_id": "8000008410",
+    "title": "Молотый кофе натуральный жареный Голд Арабика Monarch 200г",
+    "brand": "Monarch",
+    "price_rub": 399.99,
+    "card_price_rub": null,
+    "price_kind": "regular",
+    "old_price_rub": 759.99,
+    "discount_percent": 47,
+    "weight_g": 200,
+    "in_stock": true,
+    "quantity": 18,
+    "rating": 4.9,
+    "rating_count": 993,
+    "review_count": 129
+  },
+  "redaction_note": "Verbatim upstream JSON; no personal data present.",
+  "sha256": "123b0041255deea650998a48a1001c11ffa927bbcf269e09d14b503f53f81e96"
+}

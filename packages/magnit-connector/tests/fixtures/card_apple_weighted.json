@@ -1,0 +1,170 @@
+{
+  "badges": [
+    {
+      "backgroundColor": "#FF2A66",
+      "backgroundGradient": "gradient/loyalty/plus small",
+      "backgroundIcon": "Base / 24 / Loyalty / Bonus / White",
+      "description": "Скидка действует только для участников программы лояльности и не суммируется с другими предложениями.\n\nИщите в магазинах ценники «Цена по карте» и показывайте бонусную карту при оплате. \n\nПроверяйте скидки в приложении каждую неделю и экономьте ещё больше на любимых товарах.",
+      "descriptionHeader": "Покупайте выгоднее с картой Магнит Плюс",
+      "id": "3",
+      "markdownDescription": "Скидка действует только для участников программы лояльности и не суммируется с другими предложениями.\n\nИщите в магазинах ценники «Цена по карте» и показывайте бонусную карту при оплате. \n\nПроверяйте скидки в приложении каждую неделю и экономьте ещё больше на любимых товарах.",
+      "text": "По карте",
+      "textColor": "#FFFFFF"
+    },
+    {
+      "backgroundColor": "#3B3A3A",
+      "backgroundGradient": "gradient/loyalty/premium",
+      "bottomSheet": "BOTTOM_SHEET_SUBSCRIPTION",
+      "description": "Подключите Магнит Плюс Премиум — вернём 5% за этот товар и до 50% за другие.\n\nОформление может занять пару минут. Дождитесь, когда подписка станет активной",
+      "descriptionHeader": "Получите 5% бонусами",
+      "id": "734",
+      "markdownDescription": "Подключите Магнит Плюс Премиум — вернём 5% за этот товар и до 50% за другие.\n\nОформление может занять пару минут. Дождитесь, когда подписка станет активной",
+      "text": "+5% с Премиум",
+      "textColor": "#FFD69E"
+    }
+  ],
+  "categories": [
+    115623
+  ],
+  "characteristics": [],
+  "containerConfig": {
+    "media": {
+      "backgroundColor": "#FFF5F5F5",
+      "cornerRadius": 0
+    }
+  },
+  "details": [
+    {
+      "groupId": 0,
+      "groupName": "",
+      "isHidden": true,
+      "isHiddenDetails": false,
+      "name": "Описание",
+      "parameters": [],
+      "type": "stringType",
+      "value": "Яблоки сорта Новый урожай обладают приятным сладковатым вкусом. Плоды все небольшие, классической округлой формы. Очень ароматные и свежие - их будто только что сорвали с яблони."
+    },
+    {
+      "groupId": 0,
+      "groupName": "",
+      "isHidden": true,
+      "isHiddenDetails": false,
+      "name": "Характеристики",
+      "parameters": [
+        {
+          "isCopyable": false,
+          "name": "Вид продукта",
+          "value": "Яблоки"
+        },
+        {
+          "isCopyable": false,
+          "name": "Вес, кг",
+          "value": "0.8"
+        },
+        {
+          "isCopyable": true,
+          "name": "Артикул",
+          "value": "9039215501"
+        }
+      ],
+      "type": "tableType"
+    },
+    {
+      "groupId": 0,
+      "groupName": "",
+      "isHidden": true,
+      "isHiddenDetails": false,
+      "name": "Условия хранения",
+      "parameters": [
+        {
+          "isCopyable": false,
+          "name": "Срок годности, дней",
+          "value": "10"
+        },
+        {
+          "isCopyable": false,
+          "name": "Мин. температура хранения, °C",
+          "value": "1"
+        },
+        {
+          "isCopyable": false,
+          "name": "Макс. температура хранения, °C",
+          "value": "15"
+        }
+      ],
+      "type": "tableType"
+    },
+    {
+      "groupId": 0,
+      "groupName": "",
+      "isHidden": true,
+      "isHiddenDetails": false,
+      "name": "Дополнительная информация",
+      "parameters": [],
+      "type": "stringType",
+      "value": "Возможны небольшие отличия: внешний вид, срок годности и характеристики товара могут незначительно отличаться — его поставляют разные производители. Актуальные характеристики указаны на упаковке"
+    },
+    {
+      "groupId": 0,
+      "groupName": "",
+      "isHidden": true,
+      "isHiddenDetails": false,
+      "name": "Документы",
+      "parameters": [
+        {
+          "isCopyable": false,
+          "name": "Разрешительный документ №1",
+          "value": "https://pub.fsa.gov.ru/rds/declaration/view/21711476"
+        }
+      ],
+      "type": "fsaCertificateType"
+    }
+  ],
+  "gallery": [
+    {
+      "type": "IMAGE",
+      "url": "https://images-foodtech.magnit.ru/PwHMQ2JEFxcmLsnpRqSC9rf8-Lt4Kf13P0borqXV6Sg/rs:fit:1600:1600/plain/s3://img-dostavka/catalog/pim/goods/9039215501/image/d6cbec67da06dd655fc208cfd6979d12.jpeg@webp"
+    },
+    {
+      "type": "IMAGE",
+      "url": "https://images-foodtech.magnit.ru/PGF5VdHc9jruVM1Ov30J49D8Vd7NuImSMPT7tkefZok/rs:fit:1600:1600/plain/s3://img-dostavka/catalog/pim/goods/9039215501/image/1740d6195c5098d3250092bd0c2583cd.jpeg@webp"
+    },
+    {
+      "type": "IMAGE",
+      "url": "https://images-foodtech.magnit.ru/1X3szurOcWlaG0Jo8wNR7CuP79BJHI-khtapMV9_9wE/rs:fit:1600:1600/plain/s3://img-dostavka/catalog/pim/goods/9039215501/image/28d906f8931f2230c4e33cec13eb97e3.jpeg@webp"
+    }
+  ],
+  "id": "9039215501",
+  "isBiometryRequired": false,
+  "isForAdults": false,
+  "isMissing": false,
+  "name": "Яблоки новый урожай",
+  "needPassport": false,
+  "pageUrl": "https://magnit.ru/product/9039215501?shopCode=992301&shopType=1&catalogType=1&source=shareProduct",
+  "pickupOnly": false,
+  "price": 4799,
+  "promotion": {
+    "discountPercent": null,
+    "endDate": "2026-12-07T23:59:59Z",
+    "isPromotion": true,
+    "oldPrice": null
+  },
+  "quantity": 288711,
+  "ratings": {
+    "commentsCount": 13430,
+    "external": null,
+    "rating": 4.8,
+    "scoresCount": 156381
+  },
+  "seoCode": "yabloki_novyy_urozhay",
+  "storeCode": "992301",
+  "weighted": {
+    "isWeighted": true,
+    "minStep": 1,
+    "shelfLabel": "800г",
+    "shelfWeight": 800,
+    "step": 800,
+    "unitLabel": "1кг",
+    "unitPrice": 5999
+  }
+}

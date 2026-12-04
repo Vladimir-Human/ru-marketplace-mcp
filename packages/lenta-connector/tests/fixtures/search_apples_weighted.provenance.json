@@ -1,0 +1,22 @@
+{
+  "url": "https://lenta.com/api-gateway/v1/catalog/items",
+  "captured_at": "2026-12-04",
+  "method": "Real in-page Chrome CDP POST JSON (query='яблоки', Moscow pickup), trimmed to 3 items (2 weighted quant + 1 piece)",
+  "ground_truth": {
+    "items_in_fixture": 3,
+    "weighted_item_0": {
+      "product_id": "111129",
+      "title": "Яблоки Гренни Смит, весовые",
+      "is_weighted": true,
+      "price_rub": 110.52,
+      "card_price_rub": 90.99,
+      "unit": "0.7 кг",
+      "weight_g": 700,
+      "unit_price_rub": 157.89,
+      "card_unit_price_rub": 129.99,
+      "unit_price_label": "1 кг"
+    }
+  },
+  "redaction_note": "Trimmed categories/filters/items arrays; no personal data present.",
+  "sha256": "8a44cd9ab47f5b9c7d75fd088699439ff790b1b31f208f93d2b66824e1a2de74"
+}

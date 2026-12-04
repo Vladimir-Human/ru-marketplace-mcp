@@ -1,0 +1,35 @@
+{
+  "url": "https://magnit.ru/webgate/v2/goods/search",
+  "captured_at": "2026-12-04",
+  "method": "Real anonymous HTTPS POST JSON (term='молоко 3.2%', storeCode='992301', storeType='1', catalogType='1'), trimmed to first 4 items preserving exact upstream schema",
+  "ground_truth": {
+    "total_count": 28,
+    "items_in_fixture": 4,
+    "item_0_loyalty_card": {
+      "product_id": "1000172832",
+      "title": "Молоко Кубанский молочник пастеризованное 3.4-6% 720г",
+      "price_rub": null,
+      "card_price_rub": 92.99,
+      "price_kind": "loyalty_card",
+      "in_stock": true,
+      "quantity": 17,
+      "rating": 4.9,
+      "rating_count": 533,
+      "review_count": 49
+    },
+    "item_1_regular": {
+      "product_id": "1000169025",
+      "title": "Молоко пастеризованное Кубанский молочник 3.4-6% 1.4кг",
+      "price_rub": 169.99,
+      "card_price_rub": null,
+      "price_kind": "regular",
+      "in_stock": true,
+      "quantity": 26,
+      "rating": 5.0,
+      "rating_count": 12683,
+      "review_count": 910
+    }
+  },
+  "redaction_note": "Trimmed items array from 10 to 4 verbatim objects; no personal data present in upstream payload.",
+  "sha256": "a946b14b8abc7a68b0bec06f06b685d491f371981cee82d1f193b529470bc0b5"
+}

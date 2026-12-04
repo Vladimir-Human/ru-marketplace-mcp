@@ -1,0 +1,246 @@
+{
+  "category": null,
+  "complimentaryItemCount": 0,
+  "containerConfig": {
+    "media": {
+      "backgroundColor": "#FFF5F5F5",
+      "cornerRadius": 12
+    }
+  },
+  "correctedTerm": null,
+  "fastCategories": [],
+  "items": [
+    {
+      "badges": [
+        {
+          "backgroundColor": "#FF2A66",
+          "backgroundGradient": "gradient/loyalty/plus small",
+          "backgroundIcon": "Base / 24 / Loyalty / Bonus / White",
+          "text": "По карте",
+          "textColor": "#FFFFFF"
+        },
+        {
+          "backgroundColor": "#3B3A3A",
+          "backgroundGradient": "gradient/loyalty/premium",
+          "text": "+5% с Премиум",
+          "textColor": "#FFD69E"
+        }
+      ],
+      "catalogType": "1",
+      "gallery": [
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/huC3aaEwWybp5k-RJKSoi6GYOeOh7Pbwb4Y2tmozvGs/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/1444500129/image/8afadb5c7048580a22f7b3745e9c345c.jpeg@webp"
+        },
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/YdhwW3xwKevw_jPlKdDk4rAAKB9HRovwkNLwr3ORiFs/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/1444500129/image/4b27fbc64ed7351f622474b6c5eaf924.jpeg@webp"
+        },
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/VhLBjl5-yb0fZ5czi_vYYb4BQCCCCRx2rUv3LtRI2hc/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/1444500129/image/a713a3e8e0615999a088787454bb55b9.jpeg@webp"
+        }
+      ],
+      "id": "1444500129",
+      "isAdditionalActionRequired": false,
+      "isBiometryRequired": false,
+      "isForAdults": false,
+      "isInFavorites": null,
+      "isLowStock": null,
+      "name": "Яблоки фасованные",
+      "needPassport": false,
+      "orderProperties": {
+        "minOrderQuantity": 1,
+        "orderStepQuantity": 1
+      },
+      "orders": null,
+      "pickupOnly": false,
+      "price": 5999,
+      "productId": "1444500129",
+      "promotion": {
+        "discountPercent": null,
+        "endDate": null,
+        "isPromotion": true,
+        "oldPrice": null
+      },
+      "quantity": 40874,
+      "ratings": {
+        "commentsCount": 4782,
+        "external": null,
+        "rating": 4.7,
+        "scoresCount": 49468
+      },
+      "seoCode": "yabloki_fasovannye",
+      "service": "core_mm",
+      "skuGroupId": null,
+      "skuIds": null,
+      "storeCode": "992301",
+      "targetCart": "core_mm",
+      "weighted": {
+        "isWeighted": true,
+        "minStep": 1,
+        "shelfLabel": "1кг",
+        "shelfWeight": 1000,
+        "step": 1000,
+        "unitLabel": "1кг",
+        "unitPrice": 5999
+      }
+    },
+    {
+      "badges": [
+        {
+          "backgroundColor": "#FF2A66",
+          "backgroundGradient": "gradient/loyalty/plus small",
+          "backgroundIcon": "Base / 24 / Loyalty / Bonus / White",
+          "text": "По карте",
+          "textColor": "#FFFFFF"
+        },
+        {
+          "backgroundColor": "#3B3A3A",
+          "backgroundGradient": "gradient/loyalty/premium",
+          "text": "+5% с Премиум",
+          "textColor": "#FFD69E"
+        }
+      ],
+      "catalogType": "1",
+      "gallery": [
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/QSN5e1xBzqabXyvwHLW4X5BN14rSwL1YE23yFW7frHE/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/9039215501/image/d6cbec67da06dd655fc208cfd6979d12.jpeg@webp"
+        },
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/XGm-HA9HW5uP6ubggEABlTDnGlz1dqY312bfX43WYEk/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/9039215501/image/1740d6195c5098d3250092bd0c2583cd.jpeg@webp"
+        },
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/gqNKDNg-kIhgcmG3pRWb0UuRxR8ANCBuBG4pGnh0_yM/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/9039215501/image/28d906f8931f2230c4e33cec13eb97e3.jpeg@webp"
+        }
+      ],
+      "id": "9039215501",
+      "isAdditionalActionRequired": false,
+      "isBiometryRequired": false,
+      "isForAdults": false,
+      "isInFavorites": null,
+      "isLowStock": null,
+      "name": "Яблоки новый урожай",
+      "needPassport": false,
+      "orderProperties": {
+        "minOrderQuantity": 1,
+        "orderStepQuantity": 1
+      },
+      "orders": null,
+      "pickupOnly": false,
+      "price": 4799,
+      "productId": "9039215501",
+      "promotion": {
+        "discountPercent": null,
+        "endDate": null,
+        "isPromotion": true,
+        "oldPrice": null
+      },
+      "quantity": 288711,
+      "ratings": {
+        "commentsCount": 13430,
+        "external": null,
+        "rating": 4.8,
+        "scoresCount": 156381
+      },
+      "seoCode": "yabloki_novyy_urozhay",
+      "service": "core_mm",
+      "skuGroupId": null,
+      "skuIds": null,
+      "storeCode": "992301",
+      "targetCart": "core_mm",
+      "weighted": {
+        "isWeighted": true,
+        "minStep": 1,
+        "shelfLabel": "800г",
+        "shelfWeight": 800,
+        "step": 800,
+        "unitLabel": "1кг",
+        "unitPrice": 5999
+      }
+    },
+    {
+      "badges": [
+        {
+          "backgroundColor": "#3B3A3A",
+          "backgroundGradient": "gradient/loyalty/premium",
+          "text": "+5% с Премиум",
+          "textColor": "#FFD69E"
+        }
+      ],
+      "catalogType": "1",
+      "gallery": [
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/N2VLVuZJxzkU_aV5OVsYtfXQ8CznKl1nmfgMWNH3eKE/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/3414400007/image/20c777eb88fad54213d2ccf5a48387c2.jpeg@webp"
+        },
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/wP9XPoMUBpGWVz1d1OrGjXr6PvIMq8BVFcb9VwUcFhE/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/3414400007/image/ce1b425de2900e22c492395278be225c.jpeg@webp"
+        },
+        {
+          "type": "IMAGE",
+          "url": "https://images-foodtech.magnit.ru/DNhDqUCYKuikUjdVp4NjDWeLCq7SHWvCvEwAAJd8ZgY/rs:fit:416:416/plain/s3://img-dostavka/pim/goods/3414400007/image/ffdb04272ec842b7e009f7112101d0f8.jpeg@webp"
+        }
+      ],
+      "id": "3414400007",
+      "isAdditionalActionRequired": false,
+      "isBiometryRequired": false,
+      "isForAdults": false,
+      "isInFavorites": null,
+      "isLowStock": null,
+      "name": "Яблоки Симиренко",
+      "needPassport": false,
+      "orderProperties": {
+        "minOrderQuantity": 1,
+        "orderStepQuantity": 1
+      },
+      "orders": null,
+      "pickupOnly": false,
+      "price": 10751,
+      "productId": "3414400007",
+      "promotion": {
+        "discountPercent": null,
+        "endDate": null,
+        "isPromotion": false,
+        "oldPrice": null
+      },
+      "quantity": 11008,
+      "ratings": {
+        "commentsCount": 961,
+        "external": null,
+        "rating": 4.7,
+        "scoresCount": 10930
+      },
+      "seoCode": "yabloki_simirenko_1kg",
+      "service": "core_mm",
+      "skuGroupId": null,
+      "skuIds": null,
+      "storeCode": "992301",
+      "targetCart": "core_mm",
+      "weighted": {
+        "isWeighted": true,
+        "minStep": 1,
+        "shelfLabel": "800г",
+        "shelfWeight": 800,
+        "step": 800,
+        "unitLabel": "1кг",
+        "unitPrice": 13439
+      }
+    }
+  ],
+  "offerCategoryIds": null,
+  "pagination": {
+    "hasMore": true,
+    "limit": 10,
+    "nextOffset": 10,
+    "offset": 0,
+    "totalCount": 306
+  },
+  "resultId": "c959687f-c8c0-4b33-a3a3-aaaad5ff6df2",
+  "term": "яблоки",
+  "videoDelay": 1
+}
