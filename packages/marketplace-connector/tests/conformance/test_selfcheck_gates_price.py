@@ -236,6 +236,27 @@ def _strip_wb(payload: Any) -> Any:
     return payload
 
 
+def _strip_regard(payload: Any) -> Any:
+    for row in payload.get("data") or []:
+        if isinstance(row, dict):
+            for key in ("price", "discounted_price", "min_price", "min_price_our"):
+                if key in row:
+                    row[key] = 0
+    return payload
+
+
+def _strip_compday(html: str) -> str:
+    return re.sub(r'(<b class="actual price"[^>]*>)[^<]*(</b>)', r"\1no-price\2", html)
+
+
+def _strip_bit28(html: str) -> str:
+    return re.sub(
+        r'(<div class="prices__price js-product-price">)[^<]*(?:<span[^>]*>[^<]*</span>)?(</div>)',
+        r"\1no-price\2",
+        html,
+    )
+
+
 # ----------------------------------------------------------------- priced ----
 
 
@@ -279,6 +300,21 @@ def _priced_yandex(module: Any, html: str) -> int:
 
 def _priced_wb(module: Any, payload: Any) -> int:
     return sum(1 for product in payload.get("products") or [] if module._extract_price_rub(product)[0] is not None)
+
+
+def _priced_regard(module: Any, payload: Any) -> int:
+    parsed = module.parser.parse_search_payload(payload)
+    return sum(1 for item in parsed["items"] if item.get("price_rub") is not None)
+
+
+def _priced_compday(module: Any, html: str) -> int:
+    parsed = module.parser.parse_search(html)
+    return sum(1 for item in parsed["items"] if item.get("price_cash_rub") is not None)
+
+
+def _priced_bit28(module: Any, html: str) -> int:
+    parsed = module.parser.parse_search(html)
+    return sum(1 for item in parsed["items"] if item.get("price_rub") is not None)
 
 
 # ---------------------------------------------------------------- installs ----
@@ -396,6 +432,38 @@ def _install_cian(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) ->
 
     monkeypatch.setattr(module, "_fetch_search", fake_search)
     monkeypatch.setattr(module, "_fetch_card", fake_card)
+
+
+def _install_regard(module: Any, monkeypatch: pytest.MonkeyPatch, payload: Any) -> None:
+    card_text = fixture_path("regard", "card_ryzen_live.json").read_text(encoding="utf-8")
+
+    async def fake_post(*args: Any, **kwargs: Any) -> tuple[int, str, float | None]:
+        return 200, json.dumps(payload), None
+
+    async def fake_get(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        return 200, card_text
+
+    monkeypatch.setattr(module, "_post_text_with_retries", fake_post)
+    monkeypatch.setattr(module, "get_text_with_retries", fake_get)
+    monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+
+
+def _install_compday(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> None:
+    card_html = fixture_path("compday", "card_482304.html").read_text(encoding="utf-8")
+
+    async def fake_fetch(url: str, label: str, ctx: Any = None) -> str:
+        return html if "/search" in url else card_html
+
+    monkeypatch.setattr(module, "_fetch_html", fake_fetch)
+
+
+def _install_bit28(module: Any, monkeypatch: pytest.MonkeyPatch, html: str) -> None:
+    card_html = fixture_path("bit28", "card_9700x.html").read_text(encoding="utf-8")
+
+    async def fake_fetch(url: str, label: str, ctx: Any = None) -> str:
+        return html if "/search" in url else card_html
+
+    monkeypatch.setattr(module, "_fetch_html", fake_fetch)
 
 
 # ---------------------------------------------------------------- adapters ----
@@ -524,6 +592,33 @@ ADAPTERS: tuple[Adapter, ...] = (
         strip=_strip_cian,
         install=_install_cian,
         priced=_priced_cian,
+    ),
+    Adapter(
+        source="regard",
+        check="search",
+        fixture="search_ryzen_live.json",
+        load=lambda module: _json_fixture("regard", "search_ryzen_live.json"),
+        strip=_strip_regard,
+        install=_install_regard,
+        priced=_priced_regard,
+    ),
+    Adapter(
+        source="compday",
+        check="search",
+        fixture="search_9700x.html",
+        load=lambda module: fixture_path("compday", "search_9700x.html").read_text(encoding="utf-8"),
+        strip=_strip_compday,
+        install=_install_compday,
+        priced=_priced_compday,
+    ),
+    Adapter(
+        source="bit28",
+        check="search",
+        fixture="search_9700x.html",
+        load=lambda module: fixture_path("bit28", "search_9700x.html").read_text(encoding="utf-8"),
+        strip=_strip_bit28,
+        install=_install_bit28,
+        priced=_priced_bit28,
     ),
 )
 

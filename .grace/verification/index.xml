@@ -64,10 +64,40 @@
     <test file="packages/avito-connector/tests/test_seller_roundtrip.py" name="test_avito_seller_opens_the_brand_page_for_a_cards_brand_handle" requirements="R-AVITO-SELLER-ROUNDTRIP" />
     <test file="packages/avito-connector/tests/test_seller_roundtrip.py" name="test_the_handed_on_seller_id_opens_the_same_profile" requirements="R-AVITO-SELLER-ROUNDTRIP" />
   </requirement>
+  <requirement id="R-BIT28-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_card_out_of_stock_ignores_stale_schema_offer_price" requirements="R-BIT28-CONNECTOR" title="Out-of-stock card has empty buy panel + stale schema.org price=38390 (Discontinued)." />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_card_reads_buy_panel_payment_specs_and_author_free_reviews" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_card_target_accepts_valid_bit28_inputs" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_card_target_rejects_hostile_and_reserved_inputs" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_search_handles_out_of_stock_and_pagination" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_search_reads_prices_compare_zero_and_ignores_bonus_decoys" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_search_recognizes_empty_results_challenge_and_drift" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_bit28_card_by_slug_and_by_numeric_sku" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_bit28_card_out_of_stock_returns_none_price_and_info_note" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_bit28_card_rejects_foreign_urls_before_transport" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_bit28_search_empty_results_is_healthy" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_bit28_search_rejects_bad_arguments" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_bit28_search_returns_prices_and_honors_limit_and_page" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_http_errors_and_validated_cache" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_httpx_read_timeout_maps_to_timeout_not_transport_down" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_output_schemas_contain_no_personal_fields" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cache" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_selfcheck_healthy_and_priceless_drift" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_selfcheck_preserves_inconclusive_error_reasons" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_settings_proxy_is_masked_secret" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_skill_files_are_byte_identical_and_valid" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_transport_error_redacts_proxy_credentials_and_caps_body" requirements="R-BIT28-CONNECTOR" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_version_and_registered_tools_and_annotations" requirements="R-BIT28-CONNECTOR" />
+  </requirement>
   <requirement id="R-CACHE-VALIDATED" kind="requirement" state="tested">
     <test file="packages/aliexpress-connector/tests/test_tile_and_card_truth.py" name="test_card_orders_regex_parses_singular_and_paucal_forms_and_gates_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/aliexpress-connector/tests/test_tile_and_card_truth.py" name="test_search_truncated_and_coupon_notes_stay_healthy_and_unhealthy_not_cached" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_http_errors_and_validated_cache" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/cian-connector/tests/test_server.py" name="test_unhealthy_search_and_card_responses_are_not_cached" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_http_errors_and_validated_cache" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_no_card_price_is_neither_cached_nor_healthy_in_selfcheck" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/detmir-connector/tests/test_server.py" name="test_concurrent_card_misses_collapse_onto_one_upstream_fetch" requirements="R-CACHE-VALIDATED" title="Concurrent identical misses share one fetch; rejected payloads stay uncached." />
     <test file="packages/dns-connector/tests/test_analog_and_card_truth.py" name="test_unhealthy_search_and_card_do_not_enter_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/lamoda-connector/tests/test_server.py" name="test_search_nav_blocked_403_preserves_status_code_and_unhealthy_responses_skip_cache" requirements="R-CACHE-VALIDATED" />
@@ -711,6 +741,35 @@
     <test file="packages/compare-connector/tests/test_card_verification_records.py" name="test_yandex_ssr_and_slug_product_urls_dispatch_numeric_id" requirements="R-COMPARE-VERIFY-OFFER-URL" title="Deep-compare C2: SSR search fixtures emit /product/&lt;id&gt;?hid=... and Market also serves /product--&lt;slug&gt;/&lt;id&gt;." />
     <test file="packages/compare-connector/tests/test_card_verification_records.py" name="test_yandex_verify_never_takes_digits_from_another_url" requirements="R-COMPARE-VERIFY-OFFER-URL" />
   </requirement>
+  <requirement id="R-COMPDAY-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_detects_out_of_stock_text" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_motherboard_multi_day_availability" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_never_substitutes_cash_price_into_price_rub" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_separates_card_and_cash_prices_and_extracts_specs" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_target_accepts_valid_compday_inputs" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_target_rejects_hostile_and_non_product_inputs" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_search_coerces_zero_and_ambiguous_prices_to_none" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_search_detects_challenge_and_drift" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_search_reads_all_item_classes_and_separates_cash_price" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_search_recognizes_real_empty_search" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_compday_card_by_url_and_by_bare_id" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_compday_card_cash_only_warns_and_keeps_price_rub_none" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_compday_card_rejects_foreign_urls_before_transport" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_compday_search_empty_results_is_healthy" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_compday_search_rejects_bad_arguments" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_compday_search_returns_cash_only_prices_and_slices_pages" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_http_errors_and_validated_cache" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_httpx_read_timeout_maps_to_timeout_not_transport_down" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_no_card_price_is_neither_cached_nor_healthy_in_selfcheck" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_output_schemas_contain_no_personal_fields" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cache" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_selfcheck_healthy_and_priceless_drift" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_selfcheck_preserves_inconclusive_error_reasons" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_settings_proxy_is_masked_secret" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_skill_files_are_byte_identical_and_valid" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_transport_error_redacts_proxy_credentials_and_caps_body" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_version_and_registered_tools_and_annotations" requirements="R-COMPDAY-CONNECTOR" />
+  </requirement>
   <requirement id="R-CONNECTOR-KIT" kind="requirement" state="tested">
     <test file="packages/mcp-core/tests/test_kit.py" name="test_blocked_error_appends_the_rotation_hint_and_bounds_the_detail" requirements="R-CONNECTOR-KIT" />
     <test file="packages/mcp-core/tests/test_kit.py" name="test_host_checked_id_accepts_bare_ids_and_our_own_hosts" requirements="R-CONNECTOR-KIT" />
@@ -1120,8 +1179,14 @@
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_playwright_punish_popup_raises_challenge_and_foreign_popup_is_not_evaluated" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/aliexpress-connector/tests/test_server.py" name="test_extract_item_id_refuses_schemeless_off_host_urls" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/avito-connector/tests/test_server.py" name="test_card_refuses_schemeless_foreign_and_personal_urls_before_transport" requirements="R-NAV-HOSTS.invariant" />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_card_target_accepts_valid_bit28_inputs" requirements="R-NAV-HOSTS.invariant" />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_card_target_rejects_hostile_and_reserved_inputs" requirements="R-NAV-HOSTS.invariant" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_bit28_card_rejects_foreign_urls_before_transport" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/cian-connector/tests/test_page_hosts.py" name="test_schemeless_foreign_links_have_no_id" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/cian-connector/tests/test_page_hosts.py" name="test_schemeless_offer_links_keep_the_id" requirements="R-NAV-HOSTS.kept-inputs" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_target_accepts_valid_compday_inputs" requirements="R-NAV-HOSTS.invariant" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_target_rejects_hostile_and_non_product_inputs" requirements="R-NAV-HOSTS.invariant" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_compday_card_rejects_foreign_urls_before_transport" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/lamoda-connector/tests/test_server.py" name="test_extract_sku" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/marketplace-connector/tests/conformance/test_nav_hosts.py" name="test_fetch_only_card_and_seller_hosts_never_reach_navigation" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/marketplace-connector/tests/conformance/test_nav_hosts.py" name="test_foreign_url_arguments_never_reach_transport" requirements="R-NAV-HOSTS.invariant" />
@@ -1189,6 +1254,13 @@
     <test file="packages/avito-connector/tests/test_sale_price.py" name="test_a_product_offer_at_the_struck_price_takes_the_sale_price" requirements="R-NO-FABRICATION" title="A schema.org offer may carry the listing price; the card state says what the buyer pays." />
     <test file="packages/avito-connector/tests/test_sale_price.py" name="test_the_sale_of_another_item_is_not_read" requirements="R-NO-FABRICATION" />
     <test file="packages/avito-connector/tests/test_server.py" name="test_search_and_card_nullify_non_unit_postfix_and_disabled_prices" requirements="R-NO-FABRICATION" />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_card_out_of_stock_ignores_stale_schema_offer_price" requirements="R-NO-FABRICATION" title="Out-of-stock card has empty buy panel + stale schema.org price=38390 (Discontinued)." />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_card_reads_buy_panel_payment_specs_and_author_free_reviews" requirements="R-NO-FABRICATION" />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_search_handles_out_of_stock_and_pagination" requirements="R-NO-FABRICATION" />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_search_reads_prices_compare_zero_and_ignores_bonus_decoys" requirements="R-NO-FABRICATION" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_bit28_card_by_slug_and_by_numeric_sku" requirements="R-NO-FABRICATION" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_bit28_card_out_of_stock_returns_none_price_and_info_note" requirements="R-NO-FABRICATION" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_bit28_search_returns_prices_and_honors_limit_and_page" requirements="R-NO-FABRICATION" />
     <test file="packages/cian-connector/tests/test_server.py" name="test_card_metro_reads_travel_time_and_travel_type" requirements="R-NO-FABRICATION" />
     <test file="packages/cian-connector/tests/test_server.py" name="test_foreign_currency_offer_reads_rur_prices_never_raw_usd_or_eur" requirements="R-NO-FABRICATION" />
     <test file="packages/cian-connector/tests/test_server.py" name="test_square_meter_price_type_uses_total_rur_or_explicit_m2_unit" requirements="R-NO-FABRICATION" />
@@ -1201,6 +1273,15 @@
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_eur_rub_rate_parameter_rejects_invalid_values" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_invalid_env_eur_rub_rate_is_ignored_loudly_and_explicit_param_overrides_env" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_nonpositive_and_nonfinite_prices_never_rank_or_corrupt_spread_or_notes" requirements="R-NO-FABRICATION" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_detects_out_of_stock_text" requirements="R-NO-FABRICATION" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_motherboard_multi_day_availability" requirements="R-NO-FABRICATION" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_never_substitutes_cash_price_into_price_rub" requirements="R-NO-FABRICATION" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_separates_card_and_cash_prices_and_extracts_specs" requirements="R-NO-FABRICATION" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_search_coerces_zero_and_ambiguous_prices_to_none" requirements="R-NO-FABRICATION" />
+    <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_search_reads_all_item_classes_and_separates_cash_price" requirements="R-NO-FABRICATION" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_compday_card_by_url_and_by_bare_id" requirements="R-NO-FABRICATION" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_compday_card_cash_only_warns_and_keeps_price_rub_none" requirements="R-NO-FABRICATION" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_compday_search_returns_cash_only_prices_and_slices_pages" requirements="R-NO-FABRICATION" />
     <test file="packages/detmir-connector/tests/test_server.py" name="test_parse_product_availability_checks_warehouse_codes_stores_and_explicit_booleans" requirements="R-NO-FABRICATION" />
     <test file="packages/detmir-connector/tests/test_server.py" name="test_parse_product_coerces_rating_on_five_point_scale" requirements="R-NO-FABRICATION" />
     <test file="packages/dns-connector/tests/test_analog_and_card_truth.py" name="test_card_without_product_card_top_ignores_aside_recommendation_price_and_stock" requirements="R-NO-FABRICATION" />
@@ -1226,8 +1307,12 @@
     <test file="packages/avito-connector/tests/test_name_privacy.py" name="test_public_avito_names" requirements="R-NO-PERSONAL-DATA.avito" />
     <test file="packages/avito-connector/tests/test_name_privacy.py" name="test_seller_block_uses_native_company_hint_when_label_is_absent" requirements="R-NO-PERSONAL-DATA.avito" />
     <test file="packages/avito-connector/tests/test_name_privacy.py" name="test_seller_name_rule" requirements="R-NO-PERSONAL-DATA.avito" />
+    <test file="packages/bit28-connector/tests/test_parser.py" name="test_parse_card_reads_buy_panel_payment_specs_and_author_free_reviews" requirements="R-NO-PERSONAL-DATA" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_bit28_card_by_slug_and_by_numeric_sku" requirements="R-NO-PERSONAL-DATA" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_output_schemas_contain_no_personal_fields" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/cian-connector/tests/test_name_privacy.py" name="test_public_cian_names" requirements="R-NO-PERSONAL-DATA.cian" />
     <test file="packages/cian-connector/tests/test_name_privacy.py" name="test_publisher_name_rule" requirements="R-NO-PERSONAL-DATA.cian" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_output_schemas_contain_no_personal_fields" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/marketplace-connector/tests/conformance/test_no_personal_data.py" name="test_every_output_schema_excludes_personal_fields" requirements="R-NO-PERSONAL-DATA.conformance" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_public_reviews_omit_author" requirements="R-NO-PERSONAL-DATA.removed" />
     <test file="packages/wb-connector/tests/test_name_privacy.py" name="test_public_wb_omits_user" requirements="R-NO-PERSONAL-DATA.removed" />
@@ -1353,6 +1438,47 @@
   <requirement id="R-RECOVERY-HINT-INSTALL-MODE" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_cli_recovery_hints.py" name="test_the_installed_hints_name_no_file_the_package_does_not_ship" requirements="R-RECOVERY-HINT-INSTALL-MODE" title="The bundle ships no root scripts or docs, so the hint must not name them." />
   </requirement>
+  <requirement id="R-REGARD-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_challenge_detector_separates_waf_from_plain_html" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_extract_product_id_accepts_valid_inputs" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_extract_product_id_rejects_hostile_and_offhost_inputs" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_parse_card_discount_fixture" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_parse_card_not_found_http_410" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_parse_card_out_of_stock_http_410_hides_archived_price" requirements="R-REGARD-CONNECTOR" title="R-NO-FABRICATION: HTTP 410 card with show_flag=0 hides its archived raw price (48950)." />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_parse_card_rejects_product_id_mismatch" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_parse_card_ryzen_fixture" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_parse_search_discount_and_unrated_fixture" requirements="R-REGARD-CONNECTOR" title="Active promo moves discounted_price into price_rub, base price into old_price_rub," />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_parse_search_empty_fixture" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_parse_search_i5_cost_sorted_fixture" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_parse_search_rejects_drifted_envelope" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_parse_search_ryzen_fixture" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_product_and_image_urls_stay_on_regard_hosts" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_resolve_prices_flags_contradictory_discounted_price" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_parser.py" name="test_resolve_prices_rejects_null_zero_and_decoys" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_card_http_410_nonexistent_raises_not_found" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_card_http_410_out_of_stock_returns_null_price" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_card_reads_in_stock_product_from_url" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_card_rejects_hostile_inputs_before_transport" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_error_classification_keeps_transport_rate_limit_and_drift_apart" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_fixture_search_emits_no_mcp_logging_deprecation" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_mcp_surface_annotations_descriptions_and_schemas" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_post_helper_never_retries_429_retries_503_and_caps_body" requirements="R-REGARD-CONNECTOR" title="Exercise _post_text_with_retries through httpx.MockTransport directly." />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_priceless_in_stock_card_never_poisons_cache" requirements="R-REGARD-CONNECTOR" title="R-CACHE-VALIDATED: unhealthy priceless in-stock card never enters _cache; honest OOS card still caches." />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_priceless_in_stock_search_never_poisons_cache" requirements="R-REGARD-CONNECTOR" title="R-CACHE-VALIDATED: unhealthy priceless in-stock search never enters _cache; honest empty still caches." />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_rejected_responses_never_poison_ttl_cache" requirements="R-REGARD-CONNECTOR" title="R-CACHE-VALIDATED: bad card/search never caches; good response caches and replays." />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_search_discount_fixture_reports_promo_and_null_rating" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_search_honest_empty_is_healthy_with_info_note" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_search_include_out_of_stock_sets_show_hidden" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_search_rejects_short_whitespace_query" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_search_returns_parsed_products_and_builds_request" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_selfcheck_bypasses_cache_across_consecutive_runs" requirements="R-REGARD-CONNECTOR" title="R-SELFCHECK-GATES-PRICE: consecutive selfcheck calls reflect live upstream truth without cache replay." />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_selfcheck_parser_drift_is_drift_detected" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_selfcheck_priceless_listing_reports_drift_no_prices" requirements="R-REGARD-CONNECTOR" title="R-SELFCHECK-GATES-PRICE: identified items with zero readable prices -&gt; drift(no_prices)." />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_selfcheck_success_chains_search_into_card" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_selfcheck_transport_block_is_inconclusive_never_healthy" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_skills_parity_and_byte_identity" requirements="R-REGARD-CONNECTOR" />
+    <test file="packages/regard-connector/tests/test_server.py" name="test_version_matches_pyproject" requirements="R-REGARD-CONNECTOR" />
+  </requirement>
   <requirement id="R-RELEASE-BUMP" kind="requirement" state="tested">
     <test file="scripts/test_bump_version.py" name="test_a_bad_version_exits_2" requirements="R-RELEASE-BUMP" />
     <test file="scripts/test_bump_version.py" name="test_a_failed_post_write_check_makes_the_bump_fail" requirements="R-RELEASE-BUMP" />
@@ -1391,11 +1517,20 @@
     <test file="packages/ozon-connector/tests/test_server.py" name="test_reviews_redacts_the_failing_page_body_in_last_error" requirements="R-SECRET-REDACTION" title="last_error is part of a successful answer, so the upstream body it quotes" />
   </requirement>
   <requirement id="R-SELFCHECK-ERROR-REASON" kind="requirement" state="tested">
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_httpx_read_timeout_maps_to_timeout_not_transport_down" requirements="R-SELFCHECK-ERROR-REASON" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_selfcheck_preserves_inconclusive_error_reasons" requirements="R-SELFCHECK-ERROR-REASON" />
     <test file="packages/citilink-connector/tests/test_server.py" name="test_selfcheck_preserves_citilink_rate_limit" requirements="R-SELFCHECK-ERROR-REASON.citilink" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_httpx_read_timeout_maps_to_timeout_not_transport_down" requirements="R-SELFCHECK-ERROR-REASON" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_selfcheck_preserves_inconclusive_error_reasons" requirements="R-SELFCHECK-ERROR-REASON" />
     <test file="packages/marketplace-connector/tests/test_next_step_first_run.py" name="test_doctor_advice_follows_citilink_fetch_error" requirements="R-SELFCHECK-ERROR-REASON.doctor" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_selfcheck_error_entry_keeps_reason_and_retry_delay" requirements="R-SELFCHECK-ERROR-REASON.mapping" />
   </requirement>
   <requirement id="R-SELFCHECK-GATES-PRICE" kind="requirement" state="tested">
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cache" requirements="R-SELFCHECK-GATES-PRICE" />
+    <test file="packages/bit28-connector/tests/test_server.py" name="test_selfcheck_healthy_and_priceless_drift" requirements="R-SELFCHECK-GATES-PRICE" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_no_card_price_is_neither_cached_nor_healthy_in_selfcheck" requirements="R-SELFCHECK-GATES-PRICE" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cache" requirements="R-SELFCHECK-GATES-PRICE" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_selfcheck_healthy_and_priceless_drift" requirements="R-SELFCHECK-GATES-PRICE" />
     <test file="packages/marketplace-connector/tests/conformance/test_selfcheck_gates_price.py" name="test_a_priceless_listing_never_reads_healthy" requirements="R-SELFCHECK-GATES-PRICE" title="The captured listing with every price unreadable must not read healthy." />
     <test file="packages/marketplace-connector/tests/conformance/test_selfcheck_gates_price.py" name="test_every_selfcheck_source_is_covered" requirements="R-SELFCHECK-GATES-PRICE" title="The registry is the list: a source with a selfcheck needs a case or a stated gap." />
     <test file="packages/marketplace-connector/tests/conformance/test_selfcheck_gates_price.py" name="test_the_captured_listing_reads_healthy" requirements="R-SELFCHECK-GATES-PRICE" title="The untouched capture is the healthy baseline: the gate must not cry drift." />

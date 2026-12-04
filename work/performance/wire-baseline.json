@@ -3,36 +3,36 @@
   "ceilings": {
     "compare-mcp": 1860,
     "decision-mcp": 2109,
-    "marketplace-mcp": 13588
+    "marketplace-mcp": 16000
   },
   "profiles": {
     "compare-mcp": {
       "script": "compare-mcp",
       "tool_count": 4,
-      "wire_tokens": 1735,
-      "model_tokens": 1429,
+      "wire_tokens": 1764,
+      "model_tokens": 1500,
       "instructions_tokens": 36,
-      "latency_ms": 3765.0,
-      "schema_sha256": "314450e09450b9c9671380bc16f3848988248fe598e73f6442d32dea1c8a1ef2",
+      "latency_ms": 6265.0,
+      "schema_sha256": "92dcdef71ce09fd1adbebef88c5943ea7da6028c91240ec68a161cb5fa26ba06",
       "tools": [
         {
           "name": "compare_browser_snapshot",
-          "tokens": 415,
+          "tokens": 404,
           "model_tokens": 352
         },
         {
           "name": "compare_prices",
-          "tokens": 642,
-          "model_tokens": 518
+          "tokens": 700,
+          "model_tokens": 589
         },
         {
           "name": "compare_sources",
-          "tokens": 171,
+          "tokens": 161,
           "model_tokens": 110
         },
         {
           "name": "compare_verify_offer",
-          "tokens": 507,
+          "tokens": 499,
           "model_tokens": 449
         }
       ]
@@ -40,242 +40,272 @@
     "decision-mcp": {
       "script": "decision-mcp",
       "tool_count": 5,
-      "wire_tokens": 2008,
-      "model_tokens": 1636,
+      "wire_tokens": 2025,
+      "model_tokens": 1707,
       "instructions_tokens": 36,
-      "latency_ms": 3735.0,
-      "schema_sha256": "d837e8784dd65be0ce161251d3ea85b7fdce1b451f465036eae8c9e4576f58cf",
+      "latency_ms": 17750.0,
+      "schema_sha256": "27e57c900a19acf5b5ca90fa866c124d7b46997adbcb6e2f8325024285a8638e",
       "tools": [
         {
           "name": "compare_browser_snapshot",
-          "tokens": 415,
+          "tokens": 404,
           "model_tokens": 352
         },
         {
           "name": "compare_prices",
-          "tokens": 642,
-          "model_tokens": 518
+          "tokens": 700,
+          "model_tokens": 589
         },
         {
           "name": "compare_sources",
-          "tokens": 171,
+          "tokens": 161,
           "model_tokens": 110
         },
         {
           "name": "compare_verify_offer",
-          "tokens": 507,
+          "tokens": 499,
           "model_tokens": 449
         },
         {
           "name": "decision_inspect",
-          "tokens": 273,
+          "tokens": 261,
           "model_tokens": 207
         }
       ]
     },
     "marketplace-mcp": {
       "script": "marketplace-mcp",
-      "tool_count": 39,
-      "wire_tokens": 13084,
-      "model_tokens": 9504,
-      "instructions_tokens": 153,
-      "latency_ms": 3719.0,
-      "schema_sha256": "cb40899b11a8f262c3b88353fbdc33550fef0f5e9c5b5eaf989d156ff79bd716",
+      "tool_count": 45,
+      "wire_tokens": 15317,
+      "model_tokens": 11323,
+      "instructions_tokens": 134,
+      "latency_ms": 23437.0,
+      "schema_sha256": "dba37b8e291aa7cffa2e601a759762df4cf57cc861aaee4eb72516df664fc5b2",
       "tools": [
         {
           "name": "aliexpress_card",
-          "tokens": 271,
+          "tokens": 262,
           "model_tokens": 174
         },
         {
           "name": "aliexpress_search",
-          "tokens": 204,
+          "tokens": 197,
           "model_tokens": 127
         },
         {
           "name": "avito_card",
-          "tokens": 301,
-          "model_tokens": 200
+          "tokens": 440,
+          "model_tokens": 262
         },
         {
           "name": "avito_search",
-          "tokens": 290,
-          "model_tokens": 205
+          "tokens": 376,
+          "model_tokens": 291
         },
         {
           "name": "avito_seller",
-          "tokens": 285,
-          "model_tokens": 207
+          "tokens": 288,
+          "model_tokens": 217
+        },
+        {
+          "name": "bit28_card",
+          "tokens": 385,
+          "model_tokens": 244
+        },
+        {
+          "name": "bit28_search",
+          "tokens": 335,
+          "model_tokens": 256
         },
         {
           "name": "cian_card",
-          "tokens": 349,
+          "tokens": 342,
           "model_tokens": 141
         },
         {
           "name": "cian_search",
-          "tokens": 741,
-          "model_tokens": 647
+          "tokens": 739,
+          "model_tokens": 654
         },
         {
           "name": "citilink_card",
-          "tokens": 216,
+          "tokens": 208,
           "model_tokens": 123
         },
         {
           "name": "citilink_search",
-          "tokens": 185,
+          "tokens": 178,
           "model_tokens": 108
         },
         {
           "name": "compare_browser_snapshot",
-          "tokens": 415,
+          "tokens": 404,
           "model_tokens": 352
         },
         {
           "name": "compare_prices",
-          "tokens": 642,
-          "model_tokens": 518
+          "tokens": 700,
+          "model_tokens": 589
         },
         {
           "name": "compare_sources",
-          "tokens": 171,
+          "tokens": 161,
           "model_tokens": 110
         },
         {
           "name": "compare_verify_offer",
-          "tokens": 507,
+          "tokens": 499,
           "model_tokens": 449
         },
         {
+          "name": "compday_card",
+          "tokens": 311,
+          "model_tokens": 205
+        },
+        {
+          "name": "compday_search",
+          "tokens": 330,
+          "model_tokens": 250
+        },
+        {
           "name": "detmir_card",
-          "tokens": 361,
+          "tokens": 353,
           "model_tokens": 290
         },
         {
           "name": "detmir_categories",
-          "tokens": 340,
+          "tokens": 330,
           "model_tokens": 254
         },
         {
           "name": "detmir_category",
-          "tokens": 372,
+          "tokens": 362,
           "model_tokens": 277
         },
         {
           "name": "dns_card",
-          "tokens": 210,
+          "tokens": 202,
           "model_tokens": 117
         },
         {
           "name": "dns_search",
-          "tokens": 181,
+          "tokens": 174,
           "model_tokens": 105
         },
         {
           "name": "lamoda_card",
-          "tokens": 196,
+          "tokens": 188,
           "model_tokens": 100
         },
         {
           "name": "lamoda_search",
-          "tokens": 196,
+          "tokens": 190,
           "model_tokens": 121
         },
         {
           "name": "marketplace_health",
-          "tokens": 250,
+          "tokens": 239,
           "model_tokens": 166
         },
         {
           "name": "marketplace_sources",
-          "tokens": 307,
-          "model_tokens": 212
+          "tokens": 248,
+          "model_tokens": 163
         },
         {
           "name": "megamarket_card",
-          "tokens": 214,
+          "tokens": 205,
           "model_tokens": 113
         },
         {
           "name": "megamarket_search",
-          "tokens": 345,
+          "tokens": 338,
           "model_tokens": 264
         },
         {
           "name": "ozon_card",
-          "tokens": 300,
+          "tokens": 299,
           "model_tokens": 193
         },
         {
           "name": "ozon_reviews",
-          "tokens": 645,
-          "model_tokens": 513
+          "tokens": 644,
+          "model_tokens": 519
         },
         {
           "name": "ozon_search",
-          "tokens": 243,
+          "tokens": 244,
           "model_tokens": 162
         },
         {
+          "name": "regard_card",
+          "tokens": 356,
+          "model_tokens": 227
+        },
+        {
+          "name": "regard_search",
+          "tokens": 476,
+          "model_tokens": 396
+        },
+        {
           "name": "taobao_card",
-          "tokens": 221,
+          "tokens": 214,
           "model_tokens": 128
         },
         {
           "name": "taobao_search",
-          "tokens": 245,
+          "tokens": 239,
           "model_tokens": 167
         },
         {
           "name": "wb_card",
-          "tokens": 276,
-          "model_tokens": 207
+          "tokens": 282,
+          "model_tokens": 219
         },
         {
           "name": "wb_categories",
-          "tokens": 333,
+          "tokens": 325,
           "model_tokens": 248
         },
         {
           "name": "wb_category_products",
-          "tokens": 580,
-          "model_tokens": 491
+          "tokens": 571,
+          "model_tokens": 492
         },
         {
           "name": "wb_questions",
-          "tokens": 474,
+          "tokens": 465,
           "model_tokens": 380
         },
         {
           "name": "wb_reviews",
-          "tokens": 427,
+          "tokens": 419,
           "model_tokens": 331
         },
         {
           "name": "wb_root_info",
-          "tokens": 222,
+          "tokens": 214,
           "model_tokens": 131
         },
         {
           "name": "wb_search",
-          "tokens": 294,
+          "tokens": 299,
           "model_tokens": 231
         },
         {
           "name": "wb_seller",
-          "tokens": 302,
+          "tokens": 294,
           "model_tokens": 199
         },
         {
           "name": "yandex_card",
-          "tokens": 411,
-          "model_tokens": 270
+          "tokens": 420,
+          "model_tokens": 288
         },
         {
           "name": "yandex_search",
-          "tokens": 562,
-          "model_tokens": 473
+          "tokens": 572,
+          "model_tokens": 490
         }
       ]
     }

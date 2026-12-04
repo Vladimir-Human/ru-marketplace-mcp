@@ -201,6 +201,53 @@
       "identity_fields": [
         "price_unit"
       ]
+    },
+    "regard": {
+      "module": "regard_connector.server",
+      "listing": {
+        "tool": "regard_search",
+        "kwargs": {
+          "query": "ryzen 7 9700x"
+        }
+      },
+      "card": {
+        "tool": "regard_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
+    },
+    "compday": {
+      "module": "compday_connector.server",
+      "listing": {
+        "tool": "compday_search",
+        "kwargs": {
+          "query": "ryzen 7 9700x"
+        }
+      },
+      "card": {
+        "tool": "compday_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id",
+      "listing_price_field": "price_cash_rub",
+      "card_price_field": "price_rub"
+    },
+    "bit28": {
+      "module": "bit28_connector.server",
+      "listing": {
+        "tool": "bit28_search",
+        "kwargs": {
+          "query": "ryzen 7 9700x"
+        }
+      },
+      "card": {
+        "tool": "bit28_card",
+        "id_argument": "product_id_or_url"
+      },
+      "item_id_field": "product_id",
+      "card_id_field": "product_id"
     }
   },
   "compare_queries": {
@@ -238,7 +285,10 @@
     "dns": ["dns-shop.ru"],
     "citilink": ["citilink.ru"],
     "aliexpress": ["aliexpress.ru", "aliexpress.com"],
-    "cian": ["cian.ru"]
+    "cian": ["cian.ru"],
+    "regard": ["regard.ru"],
+    "compday": ["compday.ru"],
+    "bit28": ["28bit.ru"]
   },
   "card_url_templates": {
     "dns": "https://www.dns-shop.ru/product/{id}/",
@@ -269,6 +319,9 @@
     "dns": [{"tool": "dns_search", "kind": "listing"}, {"tool": "dns_card", "kind": "card"}],
     "citilink": [{"tool": "citilink_search", "kind": "listing"}, {"tool": "citilink_card", "kind": "card"}],
     "aliexpress": [{"tool": "aliexpress_search", "kind": "listing"}, {"tool": "aliexpress_card", "kind": "card"}],
-    "cian": [{"tool": "cian_search", "kind": "listing"}, {"tool": "cian_card", "kind": "card"}]
+    "cian": [{"tool": "cian_search", "kind": "listing"}, {"tool": "cian_card", "kind": "card"}],
+    "regard": [{"tool": "regard_search", "kind": "listing"}, {"tool": "regard_card", "kind": "card"}],
+    "compday": [{"tool": "compday_search", "kind": "listing"}, {"tool": "compday_card", "kind": "card"}],
+    "bit28": [{"tool": "bit28_search", "kind": "listing"}, {"tool": "bit28_card", "kind": "card"}]
   }
 }

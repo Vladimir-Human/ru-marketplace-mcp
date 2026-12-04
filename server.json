@@ -120,6 +120,30 @@
           "toolPrefix": "cian_"
         },
         {
+          "id": "regard",
+          "script": "regard-mcp",
+          "package": "regard-connector",
+          "subfolder": "packages/regard-connector",
+          "transport": "stdio",
+          "toolPrefix": "regard_"
+        },
+        {
+          "id": "compday",
+          "script": "compday-mcp",
+          "package": "compday-connector",
+          "subfolder": "packages/compday-connector",
+          "transport": "stdio",
+          "toolPrefix": "compday_"
+        },
+        {
+          "id": "bit28",
+          "script": "bit28-mcp",
+          "package": "bit28-connector",
+          "subfolder": "packages/bit28-connector",
+          "transport": "stdio",
+          "toolPrefix": "bit28_"
+        },
+        {
           "id": "marketplace",
           "script": "marketplace-mcp",
           "package": "marketplace-connector",

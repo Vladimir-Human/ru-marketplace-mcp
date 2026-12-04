@@ -16,13 +16,13 @@ a Cyrillic character as 1/3 token and any other character as 1/4.
 
 | Profile | Console script | Tools | `tools/list` bytes | Tokens (≈) |
 | --- | --- | ---: | ---: | ---: |
-| compare | `compare-mcp` | 4 | 7079 | ≈1.8k |
-| decision | `decision-mcp` | 5 | 8125 | ≈2.0k |
-| full | `marketplace-mcp` | 39 | 52861 | ≈13.1k |
+| compare | `compare-mcp` | 4 | 7103 | ≈1.8k |
+| decision | `decision-mcp` | 5 | 8149 | ≈2.0k |
+| full | `marketplace-mcp` | 45 | 61692 | ≈15.3k |
 
 ## compare — `compare-mcp`
 
-4 tools, 7079 `tools/list` bytes (≈1.8k tokens).
+4 tools, 7103 `tools/list` bytes (≈1.8k tokens).
 
 Resources (5): `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
@@ -40,7 +40,7 @@ every error code.
 
 ## decision — `decision-mcp`
 
-5 tools, 8125 `tools/list` bytes (≈2.0k tokens).
+5 tools, 8149 `tools/list` bytes (≈2.0k tokens).
 
 Resources (6): `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://decision/decision_inspect`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
@@ -64,9 +64,9 @@ every error code.
 
 ## full — `marketplace-mcp`
 
-39 tools, 52861 `tools/list` bytes (≈13.1k tokens).
+45 tools, 61692 `tools/list` bytes (≈15.3k tokens).
 
-Resources (40): `guide://aliexpress/aliexpress_card`, `guide://aliexpress/aliexpress_search`, `guide://avito/avito_card`, `guide://avito/avito_search`, `guide://avito/avito_seller`, `guide://cian/cian_card`, `guide://cian/cian_search`, `guide://citilink/citilink_card`, `guide://citilink/citilink_search`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://detmir/detmir_card`, `guide://detmir/detmir_categories`, `guide://detmir/detmir_category`, `guide://dns/dns_card`, `guide://dns/dns_search`, `guide://lamoda/lamoda_card`, `guide://lamoda/lamoda_search`, `guide://marketplace/marketplace_health`, `guide://marketplace/marketplace_sources`, `guide://megamarket/megamarket_card`, `guide://megamarket/megamarket_search`, `guide://ozon/ozon_card`, `guide://ozon/ozon_reviews`, `guide://ozon/ozon_search`, `guide://taobao/taobao_card`, `guide://taobao/taobao_search`, `guide://wb/wb_card`, `guide://wb/wb_categories`, `guide://wb/wb_category_products`, `guide://wb/wb_questions`, `guide://wb/wb_reviews`, `guide://wb/wb_root_info`, `guide://wb/wb_search`, `guide://wb/wb_seller`, `guide://yandex/yandex_card`, `guide://yandex/yandex_search`, `marketplace://errors`.
+Resources (46): `guide://aliexpress/aliexpress_card`, `guide://aliexpress/aliexpress_search`, `guide://avito/avito_card`, `guide://avito/avito_search`, `guide://avito/avito_seller`, `guide://bit28/bit28_card`, `guide://bit28/bit28_search`, `guide://cian/cian_card`, `guide://cian/cian_search`, `guide://citilink/citilink_card`, `guide://citilink/citilink_search`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compday/compday_card`, `guide://compday/compday_search`, `guide://detmir/detmir_card`, `guide://detmir/detmir_categories`, `guide://detmir/detmir_category`, `guide://dns/dns_card`, `guide://dns/dns_search`, `guide://lamoda/lamoda_card`, `guide://lamoda/lamoda_search`, `guide://marketplace/marketplace_health`, `guide://marketplace/marketplace_sources`, `guide://megamarket/megamarket_card`, `guide://megamarket/megamarket_search`, `guide://ozon/ozon_card`, `guide://ozon/ozon_reviews`, `guide://ozon/ozon_search`, `guide://regard/regard_card`, `guide://regard/regard_search`, `guide://taobao/taobao_card`, `guide://taobao/taobao_search`, `guide://wb/wb_card`, `guide://wb/wb_categories`, `guide://wb/wb_category_products`, `guide://wb/wb_questions`, `guide://wb/wb_reviews`, `guide://wb/wb_root_info`, `guide://wb/wb_search`, `guide://wb/wb_seller`, `guide://yandex/yandex_card`, `guide://yandex/yandex_search`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
 and the error mapping that used to sit in the description; `marketplace://errors` lists
 every error code.
@@ -85,6 +85,13 @@ every error code.
 | `avito_card` | `item_id_or_url: string, photos: integer = 0` | Read an Avito item over CDP: Product JSON-LD first, item-view DOM fallback. |
 | `avito_search` | `query: string, page: integer = 1, location_id: string = null, category_id: string = null, include_inactive: boolean = true` | Search Avito listings via the internal js/items API. |
 | `avito_seller` | `seller_id_or_url: string` | Read an Avito seller's rendered profile page over paced, allowlisted CDP. |
+
+### bit28 — `bit28_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `bit28_card` | `product_id_or_url: string, include_reviews: boolean = true` | Read one 28BIT.ru product card with buy-panel pricing, stock, specs and reviews. |
+| `bit28_search` | `query: string, page: integer = 1, limit: integer = 15` | Search 28BIT.ru (Moscow PC hardware discounter) over anonymous HTTPS. |
 
 ### cian — `cian_*` (2 tools)
 
@@ -108,6 +115,13 @@ every error code.
 | `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false, eur_rub_rate: number = null` | Price one product across every configured Russian marketplace at once. |
 | `compare_sources` | `—` | Report which marketplaces this installation can actually query. |
 | `compare_verify_offer` | `source: string, product_id_or_url: string, expected_price_rub: number = null, expected_identity: object = null, expected_variant_id: string = null` | Verify one compared offer through its marketplace card tool. |
+
+### compday — `compday_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `compday_card` | `product_id_or_url: string` | Read one CompDay.ru product card with regular card price, cash price and specs. |
+| `compday_search` | `query: string, page: integer = 1, limit: integer = 15` | Search CompDay.ru (Moscow PC hardware retailer) over anonymous HTTPS. |
 
 ### detmir — `detmir_*` (3 tools)
 
@@ -152,6 +166,13 @@ every error code.
 | `ozon_card` | `sku_or_path: string` | Fetch Ozon product card data via composer-api.bx. |
 | `ozon_reviews` | `sku_or_path: string, limit: integer = 20, sort: string = "recent"` | Fetch Ozon product review texts + star distribution via composer-api.bx. |
 | `ozon_search` | `query: string, page: integer = 1` | Search Ozon catalog. Tier-1 curl_cffi → Tier-2 CDP fallback. |
+
+### regard — `regard_*` (2 tools)
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `regard_card` | `product_id_or_url: string` | Fetch full product detail from Regard (regard.ru): prices, stock, MPN, and technical specs. |
+| `regard_search` | `query: string, page: integer = 1, limit: integer = 12, sort: string (one of "popularity", "price_asc", "price_desc") = "popularity", include_out_of_stock: boolean = false` | Search Regard (regard.ru) PC hardware and electronics catalog via its public JSON API. |
 
 ### taobao — `taobao_*` (2 tools)
 

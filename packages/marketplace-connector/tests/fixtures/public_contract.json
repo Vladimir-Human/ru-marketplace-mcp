@@ -205,6 +205,91 @@
       "type": "object"
     }
   },
+  "bit28_card": {
+    "output": {
+      "properties": {
+        "availability_text": {},
+        "bonus_points": {},
+        "brand": {},
+        "delivery_text": {},
+        "description": {},
+        "image": {},
+        "in_stock": {},
+        "meta": {},
+        "mpn": {},
+        "payment_summary": {},
+        "pickup_discount_rub": {},
+        "price_kind": {},
+        "price_old_rub": {},
+        "price_rub": {},
+        "product_id": {},
+        "rating": {},
+        "review_count": {},
+        "reviews": {},
+        "sku": {},
+        "slug": {},
+        "specs": {},
+        "title": {},
+        "url": {},
+        "warranty": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "include_reviews": {
+          "default": true,
+          "type": "boolean"
+        },
+        "product_id_or_url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "bit28_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "page_count": {},
+        "query": {},
+        "returned": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 15,
+          "maximum": 32,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "cian_card": {
     "output": {
       "properties": {
@@ -655,6 +740,77 @@
       "type": "object"
     }
   },
+  "compday_card": {
+    "output": {
+      "properties": {
+        "availability_text": {},
+        "category_path": {},
+        "description": {},
+        "image": {},
+        "in_stock": {},
+        "meta": {},
+        "price_cash_rub": {},
+        "price_kind": {},
+        "price_old_rub": {},
+        "price_rub": {},
+        "product_id": {},
+        "specs": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "compday_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "page_count": {},
+        "query": {},
+        "returned": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 15,
+          "maximum": 60,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
   "detmir_card": {
     "output": {
       "properties": {
@@ -1078,6 +1234,102 @@
           "type": "integer"
         },
         "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    }
+  },
+  "regard_card": {
+    "output": {
+      "properties": {
+        "alternative_mpns": {},
+        "badges": {},
+        "brand": {},
+        "brief": {},
+        "category_path": {},
+        "description": {},
+        "discount_percent": {},
+        "image": {},
+        "in_stock": {},
+        "is_markdown": {},
+        "is_preorder": {},
+        "meta": {},
+        "mpn": {},
+        "old_price_rub": {},
+        "price_rub": {},
+        "product_id": {},
+        "rating": {},
+        "review_count": {},
+        "specs": {},
+        "title": {},
+        "url": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id_or_url": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id_or_url"
+      ],
+      "type": "object"
+    }
+  },
+  "regard_search": {
+    "output": {
+      "properties": {
+        "has_next_page": {},
+        "items": {},
+        "meta": {},
+        "page": {},
+        "query": {},
+        "returned": {},
+        "sort": {},
+        "total_available": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "include_out_of_stock": {
+          "default": false,
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 12,
+          "maximum": 48,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "default": 1,
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string"
+        },
+        "sort": {
+          "default": "popularity",
+          "enum": [
+            "popularity",
+            "price_asc",
+            "price_desc"
+          ],
           "type": "string"
         }
       },

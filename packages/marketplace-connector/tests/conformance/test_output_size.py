@@ -101,6 +101,9 @@ LISTING_FIXTURES = {
     "citilink": ("search_grid.html",),
     "aliexpress": ("search_grid.html",),
     "cian": ("search_sale_live.json", "search_rent_live.json", "search_daily_live.json"),
+    "regard": ("search_ryzen_live.json", "search_i5_cost_live.json", "search_discount_live.json"),
+    "compday": ("search_9700x.html",),
+    "bit28": ("search_9700x.html", "search_rtx3060_oos.html"),
 }
 
 
@@ -157,6 +160,21 @@ CARD_SAMPLES = (
         "card",
     ),
     Sample("aliexpress", "aliexpress_card", "card.html", {"item_id_or_url": "1005010003103368"}, "card"),
+    Sample("regard", "regard_card", "card_ryzen_live.json", {"product_id_or_url": "702624"}, "card"),
+    Sample(
+        "compday",
+        "compday_card",
+        "card_482304.html",
+        {"product_id_or_url": "https://www.compday.ru/komplektuyuszie/protsessory/482304.htm"},
+        "card",
+    ),
+    Sample(
+        "bit28",
+        "bit28_card",
+        "card_9700x.html",
+        {"product_id_or_url": "https://28bit.ru/protsessor-amd-ryzen-7-9700x-oem-100-000001404/"},
+        "card",
+    ),
     *(Sample("cian", "cian_card", f"card_{deal}_live.json", {}, "card") for deal in ("sale", "rent", "daily")),
     *(
         Sample("avito", "avito_card", f"{stem}_{item_id}.html", {"item_id_or_url": str(item_id), "photos": 0}, "card")
@@ -282,16 +300,45 @@ BUDGETS: dict[str, Budget] = {
     "cian_card": Budget(
         2362, "card_rent_live.json", "Sale/rent/daily captures only; no all-description/history-length bound."
     ),
+    "regard_search": Budget(
+        1474,
+        "search_discount_live.json",
+        "Short captured search listings (1-2 items); limit=48 replays captured rows without padding.",
+    ),
+    "regard_card": Budget(
+        4390,
+        "card_ryzen_live.json",
+        "Captured product card JSON with grouped specs; no all-card spec-length bound.",
+    ),
+    "compday_search": Budget(
+        1974,
+        "search_9700x.html",
+        "Trimmed 3-item search capture; limit=50 replays captured rows without padding.",
+    ),
+    "compday_card": Budget(
+        956,
+        "card_482304.html",
+        "Captured product card HTML with specs; no all-card spec-length bound.",
+    ),
+    "bit28_search": Budget(
+        2089,
+        "search_9700x.html",
+        "Trimmed 3-item search capture; limit=32 replays captured rows without padding.",
+    ),
+    "bit28_card": Budget(
+        5264,
+        "card_9700x.html",
+        "Captured product card HTML with specs and 3 author-free reviews; no all-card length bound.",
+    ),
     "compare_prices": Budget(
-        27818,
-        "wildberries/search_v9_live.json + ozon/search_composer_live.json + yandex_market/search_washer.html + avito/js_items_live.json + taobao/search_grid_iphone15_live.html + megamarket/search_live.json + lamoda/search_grid_live.html + dns/search_grid.html + citilink/search_grid.html + aliexpress/search_grid.html",
+        39118,
+        "wildberries/search_v9_live.json + ozon/search_composer_live.json + yandex_market/search_washer.html + avito/js_items_live.json + taobao/search_grid_iphone15_live.html + megamarket/search_live.json + lamoda/search_grid_live.html + dns/search_grid.html + citilink/search_grid.html + aliexpress/search_grid.html + regard/search_discount_live.json + compday/search_9700x.html + bit28/search_9700x.html",
         "per_source_limit=20, but short native fixtures cannot supply 20 offers each; only the largest-native-fixture combination is measured "
-        "(30 offers, about 680 characters each, about 7,200 outside offers): 20 offers from each of 10 sources would be about "
-        "143,000 characters, so the answer leaves whole offers out at 40,000 (compare-connector tests/test_answer_size.py).",
+        "(13 searchable sources, capped at 40,000 by _fit_answer; compare-connector tests/test_answer_size.py).",
     ),
     "compare_verify_offer": Budget(
-        2341,
-        "item_page_dom_7931870037.html",
+        5410,
+        "card_9700x.html",
         "Only sources with captured native cards are measured; Ozon/Lamoda/Megamarket cards lack fixtures.",
     ),
     "wb_root_info": Budget(None, "", "No committed basket info fixture."),
@@ -378,6 +425,8 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
             return 200, json.dumps(payload), None
         if sample.source == "avito":
             return 200, text, "cdp"
+        if sample.source == "regard":
+            return 200, text
         return payload
 
     seam = {
@@ -390,6 +439,9 @@ def install_sample(sample: Sample, monkeypatch: pytest.MonkeyPatch) -> dict[str,
         "citilink": "_cdp_render",
         "aliexpress": "_cdp_card",
         "cian": "_fetch_card",
+        "regard": "get_text_with_retries",
+        "compday": "_fetch_html",
+        "bit28": "_fetch_html",
     }[sample.source]
     if sample.source == "cian":
         # As in test_cache_validated: the capture is offerData, while the browser

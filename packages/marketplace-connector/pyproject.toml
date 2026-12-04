@@ -28,6 +28,9 @@ dependencies = [
     "citilink-connector",
     "aliexpress-connector",
     "cian-connector",
+    "regard-connector",
+    "compday-connector",
+    "bit28-connector",
     "compare-connector",
 ]
 
@@ -55,4 +58,7 @@ dns-connector = { workspace = true }
 citilink-connector = { workspace = true }
 aliexpress-connector = { workspace = true }
 cian-connector = { workspace = true }
+regard-connector = { workspace = true }
+compday-connector = { workspace = true }
+bit28-connector = { workspace = true }
 compare-connector = { workspace = true }

@@ -434,6 +434,119 @@ async def _search_aliexpress(query: str, limit: int) -> list[MarketOffer]:
     return OfferBatch(offers, response)
 
 
+async def _search_regard(query: str, limit: int) -> list[MarketOffer]:
+    """Adapt ``regard_search`` results (anonymous JSON API; PC hardware)."""
+    server = _host().SOURCES["regard"]
+    response = await server.regard_search(query=query, page=1, limit=limit)
+    offers: list[MarketOffer] = []
+    for item in (getattr(response, "items", None) or [])[:limit]:
+        offers.append(
+            MarketOffer(
+                source="regard",
+                product_id=item.product_id,
+                title=item.title,
+                brand=item.brand,
+                seller="Регард",
+                price_rub=item.price_rub,
+                rating=item.rating,
+                rating_count=item.review_count,
+                in_stock=item.in_stock,
+                url=item.url,
+                image_url=item.image,
+            )
+        )
+    return OfferBatch(offers, response)
+
+
+async def _search_compday(query: str, limit: int, *, in_stock_only: bool | None = None) -> list[MarketOffer]:
+    """Adapt ``compday_search``: tiles show cash-only price; read one card for the cheapest comparable tile's regular price."""
+    started = time.monotonic()
+    host = _host()
+    server = host.SOURCES["compday"]
+    response = await server.compday_search(query=query, page=1, limit=limit)
+    batch = OfferBatch([], response)
+    tiles = [
+        (item, item.product_id or "", _as_price(item.price_cash_rub))
+        for item in (getattr(response, "items", None) or [])[:limit]
+    ]
+    pid = pick_card_candidate(
+        query,
+        ((tile_pid, item.title or "", cash, item.in_stock) for item, tile_pid, cash in tiles),
+        in_stock_only=host._IN_STOCK_ONLY.get() if in_stock_only is None else in_stock_only,
+    )
+    everyday, card_cash, card_in_stock = None, None, None
+    if pid is not None:
+        target = next((item.url or pid for item, tile_pid, _ in tiles if tile_pid == pid), pid)
+        seconds = host.SOURCE_TIMEOUT_S - (time.monotonic() - started) - 3.0
+        if seconds >= 5.0:
+            try:
+                card = await asyncio.wait_for(server.compday_card(product_id_or_url=target), timeout=seconds)
+                everyday = _as_price(getattr(card, "price_rub", None))
+                card_cash = _as_price(getattr(card, "price_cash_rub", None))
+                card_in_stock = getattr(card, "in_stock", None)
+            except Exception:
+                pass
+    applied = False
+    for item, tile_pid, cash in tiles:
+        verified = tile_pid == pid and not applied and everyday is not None
+        if verified:
+            applied = True
+        decision = decide_conditional_price(
+            "compday",
+            tile_pid,
+            everyday if verified else None,
+            card_cash if (verified and card_cash is not None) else cash,
+            "cash",
+        )
+        batch.append(
+            MarketOffer(
+                source="compday",
+                product_id=tile_pid,
+                title=item.title,
+                price_rub=decision.rank_price_rub,
+                price_native=everyday if verified else cash,
+                price_kind="regular" if verified else ("cash" if cash is not None else None),
+                in_stock=card_in_stock if (verified and card_in_stock is not None) else item.in_stock,
+                url=item.url,
+                image_url=item.image,
+            )
+        )
+        if decision.note:
+            batch.warnings.append(decision.note)
+    return batch
+
+
+async def _search_bit28(query: str, limit: int) -> list[MarketOffer]:
+    """Adapt ``bit28_search``: 28BIT individual checkout is cash-only, so offers carry price_kind='cash' via decide_conditional_price."""
+    server = _host().SOURCES["bit28"]
+    response = await server.bit28_search(query=query, page=1, limit=limit)
+    batch = OfferBatch([], response)
+    for item in (getattr(response, "items", None) or [])[:limit]:
+        pid = item.product_id or item.slug
+        cash = _as_price(item.price_rub)
+        decision = decide_conditional_price("bit28", pid, None, cash, "cash")
+        batch.append(
+            MarketOffer(
+                source="bit28",
+                product_id=pid,
+                variant_id=item.sku or "",
+                title=item.title,
+                brand=item.brand,
+                price_rub=decision.rank_price_rub,
+                price_native=cash,
+                price_kind=item.price_kind,
+                rating=item.rating,
+                rating_count=item.review_count,
+                in_stock=item.in_stock,
+                url=item.url,
+                image_url=item.image,
+            )
+        )
+        if decision.note:
+            batch.warnings.append(decision.note)
+    return batch
+
+
 _SEARCH_IMPLS: dict[str, SearchAdapter] = {
     "wildberries": _search_wildberries,
     "yandex_market": _search_yandex,
@@ -445,4 +558,7 @@ _SEARCH_IMPLS: dict[str, SearchAdapter] = {
     "dns": _search_dns,
     "citilink": _search_citilink,
     "aliexpress": _search_aliexpress,
+    "regard": _search_regard,
+    "compday": _search_compday,
+    "bit28": _search_bit28,
 }

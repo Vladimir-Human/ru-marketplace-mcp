@@ -14,6 +14,9 @@ dependencies = [
     "wb-connector",
     "detmir-connector",
     "yandex-connector",
+    "regard-connector",
+    "compday-connector",
+    "bit28-connector",
     "fastmcp>=4.2.1,<5",
     "pydantic>=2.12",
     "pydantic-settings>=2.2",
@@ -64,3 +67,6 @@ lamoda-connector = { workspace = true }
 dns-connector = { workspace = true }
 citilink-connector = { workspace = true }
 aliexpress-connector = { workspace = true }
+regard-connector = { workspace = true }
+compday-connector = { workspace = true }
+bit28-connector = { workspace = true }

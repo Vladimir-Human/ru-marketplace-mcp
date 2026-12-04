@@ -716,4 +716,18 @@ the rest become issues.</detail>
     <invariant id="R-COMPARE-LANDED-DUTY.aliexpress" owner="M-COMPARE-DECIDE M-COMPARE-CUSTOMS" proof="test">Priced AliExpress cross-border offers rank by landed_price_rub with customs_duty_rub, landed_price_rub, customs_regime and info:customs_duty_estimated: when eur_rub_rate is provided (or as_of &gt;= 2027-01-01); pre-2027 without a rate they preserve price_rub without inventing a rate and emit customs_duty_unestimated:.</invariant>
     <invariant id="R-COMPARE-LANDED-DUTY.validation" owner="M-COMPARE M-COMPARE-CUSTOMS" proof="test">compare_prices validates eur_rub_rate as a positive finite float (rejecting NaN/inf/&lt;=0/bool with bad_request) overriding COMPARE_EUR_RUB_RATE; invalid non-blank COMPARE_EUR_RUB_RATE emits invalid_eur_rub_rate: and never fabricates a rate.</invariant>
   </requirement>
+  <requirement id="R-REGARD-CONNECTOR" status="accepted" source="owner 2026-12-03: lift new-source freeze for regard.ru">
+    <says>Read-only anonymous Regard (regard.ru) connector exposing regard_search, regard_card and CLI-only regard_selfcheck over Regard's public JSON API.</says>
+    <invariant id="R-REGARD-CONNECTOR.prices" owner="M-REGARD" proof="test">In-stock items report everyday/promo price_rub (discounted_price when below price, base in old_price_rub); out-of-stock (show_flag=0 / HTTP 410), missing and decoy prices yield price_rub=None, never 0.</invariant>
+    <invariant id="R-REGARD-CONNECTOR.hosts" owner="M-REGARD" proof="test">regard_card accepts only bare positive numeric ids or regard.ru/www.regard.ru /product/&lt;id&gt; URLs; hostile/off-host inputs fail bad_request before transport.</invariant>
+    <invariant id="R-REGARD-CONNECTOR.errors-cache-selfcheck" owner="M-REGARD" proof="test">Distinguishes rate_limited/timeout/transport_down/not_found/parser_drift, never caches rejected payloads, and chains tri-state regard_selfcheck with price_gate(no_prices).</invariant>
+  </requirement>
+  <requirement id="R-COMPDAY-CONNECTOR" status="accepted" source="owner 2026-12-03: lift new-source freeze for CompDay.ru">
+    <says>Read-only anonymous HTTP connector for compday.ru preserving cash-only search vs non-cash/card product prices.</says>
+    <invariant id="R-COMPDAY-CONNECTOR.prices" owner="M-COMPDAY" proof="test">Search keeps price_rub None and reports cash-only price_cash_rub; cards separate card price_rub from price_cash_rub without fallback.</invariant>
+  </requirement>
+  <requirement id="R-BIT28-CONNECTOR" status="accepted" source="owner 2026-12-03: lift new-source freeze for 28bit.ru">
+    <says>Read-only anonymous HTTP connector for 28bit.ru exposing search, buy-panel card prices, specs and author-free reviews with cash-only payment disclosure.</says>
+    <invariant id="R-BIT28-CONNECTOR.prices" owner="M-BIT28" proof="test">Visible buy-panel prices only; 0 RUB compare placeholders and out-of-stock cards return None (ignoring stale hidden schema.org prices), and reviews omit author names.</invariant>
+  </requirement>
 </requirements>

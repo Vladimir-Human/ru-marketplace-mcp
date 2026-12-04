@@ -55,6 +55,9 @@ dependencies = [
     "citilink-connector",
     "aliexpress-connector",
     "cian-connector",
+    "regard-connector",
+    "compday-connector",
+    "bit28-connector",
     "marketplace-connector",
 ]
 
@@ -82,6 +85,9 @@ dns-connector = { workspace = true }
 citilink-connector = { workspace = true }
 aliexpress-connector = { workspace = true }
 cian-connector = { workspace = true }
+regard-connector = { workspace = true }
+compday-connector = { workspace = true }
+bit28-connector = { workspace = true }
 marketplace-connector = { workspace = true }
 
 [dependency-groups]
@@ -161,6 +167,9 @@ testpaths = [
     "packages/citilink-connector/tests",
     "packages/aliexpress-connector/tests",
     "packages/cian-connector/tests",
+    "packages/regard-connector/tests",
+    "packages/compday-connector/tests",
+    "packages/bit28-connector/tests",
     "packages/marketplace-connector/tests",
 ]
 asyncio_mode = "auto"
@@ -194,6 +203,9 @@ source = [
     "packages/citilink-connector/src/citilink_connector",
     "packages/aliexpress-connector/src/aliexpress_connector",
     "packages/cian-connector/src/cian_connector",
+    "packages/regard-connector/src/regard_connector",
+    "packages/compday-connector/src/compday_connector",
+    "packages/bit28-connector/src/bit28_connector",
     "packages/marketplace-connector/src/marketplace_connector",
 ]
 omit = [

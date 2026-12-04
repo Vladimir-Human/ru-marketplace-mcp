@@ -20,6 +20,9 @@
     "packages/yandex-connector/src/yandex_connector/ssr.py::parse_search": 233
   },
   "pure": [
-    "packages/compare-connector/src/compare_connector/decide.py"
+    "packages/bit28-connector/src/bit28_connector/parser.py",
+    "packages/compare-connector/src/compare_connector/decide.py",
+    "packages/compday-connector/src/compday_connector/parser.py",
+    "packages/regard-connector/src/regard_connector/parser.py"
   ]
 }

@@ -209,7 +209,7 @@ def test_needs_cdp_lists_exactly_the_browser_backed_mounted_sources():
         "wildberries",
     ]
     # Additive field: the rest of the mounted view is unchanged.
-    assert result.mounted_count == 13
+    assert result.mounted_count == 16
     assert result.capabilities["ozon"]["access"] == "http_or_cdp"
 
 

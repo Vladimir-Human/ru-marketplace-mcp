@@ -183,6 +183,9 @@ def _mount_all() -> None:
         ("citilink", "citilink_connector.server"),
         ("aliexpress", "aliexpress_connector.server"),
         ("cian", "cian_connector.server"),
+        ("regard", "regard_connector.server"),
+        ("compday", "compday_connector.server"),
+        ("bit28", "bit28_connector.server"),
         ("compare", "compare_connector.server"),
     )
     chosen = selected()

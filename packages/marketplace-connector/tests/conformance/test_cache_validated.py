@@ -240,6 +240,33 @@ CASES = (
         ("title",),
         "Phone",
     ),
+    Case(
+        "regard",
+        "regard_card",
+        "get_text_with_retries",
+        {"product_id_or_url": "702624"},
+        "parser_drift",
+        ("title",),
+        "Процессор AMD Ryzen 7 9700X OEM",
+    ),
+    Case(
+        "compday",
+        "compday_card",
+        "get_text_with_retries",
+        {"product_id_or_url": "https://www.compday.ru/komplektuyuszie/protsessory/482304.htm"},
+        "parser_drift",
+        ("title",),
+        "AMD Ryzen 7 9700X OEM",
+    ),
+    Case(
+        "bit28",
+        "bit28_card",
+        "get_text_with_retries",
+        {"product_id_or_url": "https://28bit.ru/protsessor-amd-ryzen-7-9700x-oem-100-000001404/"},
+        "parser_drift",
+        ("title",),
+        "Процессор AMD Ryzen 7 9700X OEM 100-000001404",
+    ),
 )
 
 # No caching connector is exempt: credentials, Chrome and multi-tier reads can
@@ -340,6 +367,12 @@ def responses(case: Case) -> tuple[Any, Any]:
         return (200, json.dumps(bad)), (200, json.dumps(good))
     if case.source == "megamarket":
         return (200, '{"goods":{}}'), (200, '{"goods":{"title":"Phone","price":1999}}')
+    if case.source == "regard":
+        return (200, "{}"), (200, fixture("regard", "card_ryzen_live.json"))
+    if case.source == "compday":
+        return (200, "<html><body>broken</body></html>"), (200, fixture("compday", "card_482304.html"))
+    if case.source == "bit28":
+        return (200, "<html><body>broken</body></html>"), (200, fixture("bit28", "card_9700x.html"))
     raise AssertionError(case.source)
 
 

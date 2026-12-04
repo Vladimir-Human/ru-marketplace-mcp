@@ -100,11 +100,14 @@ from compare_connector.adapters import (  # noqa: F401
     _read_ozon_card,
     _search_aliexpress,
     _search_avito,
+    _search_bit28,
     _search_citilink,
+    _search_compday,
     _search_dns,
     _search_lamoda,
     _search_megamarket,
     _search_ozon,
+    _search_regard,
     _search_taobao,
     _search_wildberries,
     _search_yandex,
@@ -229,6 +232,9 @@ SEARCHABLE = (
     "dns",
     "citilink",
     "aliexpress",
+    "regard",
+    "compday",
+    "bit28",
 )
 # END_BLOCK_SOURCE_SELECTION
 
@@ -498,6 +504,9 @@ async def _call_card_tool(name: str, product_id_or_url: str, *, include_reviews:
             "dns": "product_url",
             "citilink": "product_url",
             "aliexpress": "item_id_or_url",
+            "regard": "product_id_or_url",
+            "compday": "product_id_or_url",
+            "bit28": "product_id_or_url",
         }[name]
         result = await tool(**{argument: product_id_or_url})
     # by_alias=False keeps the nested card's metadata under "meta", as it has
@@ -697,6 +706,9 @@ async def compare_sources(ctx: Context | None = None) -> dict[str, Any]:
                 "surfaces as a transport error, and coupon prices are reported as warnings, "
                 "never ranked as plain rubles"
             ),
+            "regard": "anonymous HTTP — Moscow PC hardware & electronics specialist",
+            "compday": "anonymous HTTP — Moscow PC hardware; search shows cash price, one card read ranks everyday card price",
+            "bit28": "anonymous HTTP — Moscow PC hardware; individual checkout is cash-only (never ranked against everyday prices)",
         },
         "source_timeout_s": SOURCE_TIMEOUT_S,
         "server_version": SERVER_VERSION,
