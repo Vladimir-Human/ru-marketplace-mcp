@@ -1,0 +1,9 @@
+{
+  "url": "https://api-gw.youla.ru/graphql",
+  "captured_at": "2026-12-04",
+  "sha256": "5beaae7ae2783816f7df2e29ef6c6884c82909ce092f7f09f30629ccfdb11a1d",
+  "method": "real anonymous HTTP POST GraphQL catalogProductsBoard captured live 2026-12-04 (query 'кофемашина delonghi', Moscow)",
+  "ground_truth": {
+    "note": "Explicit EmptyResultItem in feed.items, hasNextPage=False -> honest empty search (healthy, not parser_drift)."
+  }
+}

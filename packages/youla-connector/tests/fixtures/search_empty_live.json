@@ -1,0 +1,21 @@
+{
+  "data": {
+    "feed": {
+      "items": [
+        {
+          "__typename": "LocationLabelPlacementItem"
+        },
+        {
+          "__typename": "EmptyResultItem"
+        },
+        {
+          "__typename": "AdvertItem"
+        }
+      ],
+      "pageInfo": {
+        "cursor": "{\"page\":0,\"dateUpdatedTo\":1796347163}",
+        "hasNextPage": false
+      }
+    }
+  }
+}

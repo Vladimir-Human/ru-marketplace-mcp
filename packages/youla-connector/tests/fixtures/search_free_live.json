@@ -1,0 +1,119 @@
+{
+  "data": {
+    "feed": {
+      "items": [
+        {
+          "__typename": "PromotedProductItem",
+          "product": {
+            "id": "6b10f89ce38302bb79086b44",
+            "categoryId": 5,
+            "subcategoryId": 503,
+            "price": {
+              "origPrice": {
+                "price": 0
+              },
+              "realPrice": {
+                "price": 0
+              },
+              "realPriceText": "Бесплатно",
+              "discount": 0
+            },
+            "url": "/moskva/zhivotnye/koshki/laskovyi-kotionok-pol-25-miesiatsa-v-dobryie-ruki-6b10f89ce38302bb79086b44",
+            "images": [
+              {
+                "id": "6b10f87090c5f9dd930414b2-2",
+                "num": 1,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/10/6b10f87090c5f9dd930414b2-2.jpg"
+              },
+              {
+                "id": "6b10f876fadd91b4610c37cd-2",
+                "num": 2,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/10/6b10f876fadd91b4610c37cd-2.jpg"
+              },
+              {
+                "id": "6b10f87651a8b83c5e08454d-2",
+                "num": 3,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/10/6b10f87651a8b83c5e08454d-2.jpg"
+              },
+              {
+                "id": "6b10f86865cedd8f600bc07e-2",
+                "num": 4,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/10/6b10f86865cedd8f600bc07e-2.jpg"
+              },
+              {
+                "id": "6b10f86ca8e71531960f9d86-2",
+                "num": 5,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/10/6b10f86ca8e71531960f9d86-2.jpg"
+              },
+              {
+                "id": "6b10f867cbdab0aa9c0fa972-2",
+                "num": 6,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/10/6b10f867cbdab0aa9c0fa972-2.jpg"
+              }
+            ],
+            "name": "Ласковый котёнок Поль 2,5 месяца в добрые руки",
+            "location": {
+              "cityName": "Москва",
+              "city": "576d0612d53f3d80945f8b5d",
+              "addressText": "",
+              "description": "",
+              "latitude": 0,
+              "longitude": 0
+            },
+            "distanceText": "Москва",
+            "isPromoted": true,
+            "deliveryAvailable": false,
+            "paymentAvailable": false,
+            "branding": null,
+            "salaryText": ""
+          }
+        },
+        {
+          "__typename": "PromotedProductItem",
+          "product": {
+            "id": "6b1062f48db4ed12c30e4693",
+            "categoryId": 9,
+            "subcategoryId": 905,
+            "price": {
+              "origPrice": {
+                "price": 0
+              },
+              "realPrice": {
+                "price": 0
+              },
+              "realPriceText": "Бесплатно",
+              "discount": 0
+            },
+            "url": "/moskva/zhenskaya-odezhda/svitery-tolstovki/vieshchi-na-dievushku-razmier-s-6b1062f48db4ed12c30e4693",
+            "images": [
+              {
+                "id": "6b1062a5f4f65feb65062743-2",
+                "num": 1,
+                "url": "https://cdn1.youla.io/files/images/orig/6b/10/6b1062a5f4f65feb65062743-2.jpg"
+              }
+            ],
+            "name": "Вещи на девушку, размер S.",
+            "location": {
+              "cityName": "Москва",
+              "city": "576d0612d53f3d80945f8b5d",
+              "addressText": "",
+              "description": "",
+              "latitude": 0,
+              "longitude": 0
+            },
+            "distanceText": "Москва",
+            "isPromoted": true,
+            "deliveryAvailable": false,
+            "paymentAvailable": false,
+            "branding": null,
+            "salaryText": ""
+          }
+        }
+      ],
+      "pageInfo": {
+        "cursor": "{\"page\":0,\"totalProductsCount\":30,\"totalPremiumProductsCount\":2,\"dateUpdatedTo\":1796347302}",
+        "hasNextPage": true
+      }
+    }
+  }
+}

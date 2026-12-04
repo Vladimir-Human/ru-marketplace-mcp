@@ -1,0 +1,10 @@
+{
+  "url": "https://price.ru/v4/search?region_id=1&page=1&per_page=10",
+  "captured_at": "2026-12-04",
+  "sha256": "de6b7c259cbe65b723462957c3ba1bd9fc514a688975576979640b149f06c96e",
+  "method": "real anonymous HTTP POST /v4/search captured live 2026-12-04 (query 'пылесос dyson v15', Moscow region_id=1), trimmed from 9 to 3 items (2 aggregated models + 1 concrete single-shop offer); tracking tokens redacted",
+  "ground_truth": {
+    "note": "total=9. Model 4812596 'Вертикальный пылесос Dyson V15 Detect Absolute': min_price_rub=49990, max=89990, avg=64314, shop_count=17, offer_count=23 (aggregated model -> price_rub=None on search). Model 7965071 'Вертикальный пылесос Dyson V15 Detect Fluffy': min=48170, max=83390, avg=65780, shop_count=2, offer_count=2. Offer 2028144774 'Пылесос Dyson V15 Detect Submarine (494724-01)': single-shop concrete price_rub=99990.0 at shop 'Регард', availability='в наличии' (in_stock=True), condition='новый'."
+  },
+  "redaction_note": "2026-12-04: opaque click_url/view_url tracking tokens shortened to placeholder"
+}

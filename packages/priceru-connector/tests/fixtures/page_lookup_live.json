@@ -1,0 +1,48 @@
+{
+  "region": {
+    "name": "Москва",
+    "id": 1,
+    "subdomain": "",
+    "slug_prefix": ""
+  },
+  "headers": {
+    "etag": "e964873bdee8fc68005c75e25eb44c3f",
+    "last_modified": "Fri, 20 Nov 2026 02:24:18 GMT"
+  },
+  "page": {
+    "title": "Кофеварка Delonghi ECAM 22.110 - купить по цене от {{price_min}} руб в интернет-магазинах Москвы, характеристики, фото, доставка",
+    "description": "Delonghi ECAM 22.110 - более {{offer_count}} предложений интернет-магазинов Москвы, покупайте по самым выгодным ценам! Отзывы, характеристики, стоимость доставки и постоянные скидки на кофеварки и кофемашины.",
+    "keywords": "Купить Delonghi ECAM 22.110, цена, кофеварка, с доставкой, в интернет магазине",
+    "text": "",
+    "h1": "Кофеварка Delonghi ECAM 22.110",
+    "type": "model",
+    "is_active": true,
+    "blocks": [],
+    "breadcrumbs": [
+      {
+        "title": "Бытовая техника",
+        "slug": "bytovaya-tehnika"
+      },
+      {
+        "title": "Мелкая кухонная техника",
+        "slug": "melkaya-kuhonnaya-tehnika"
+      },
+      {
+        "title": "Кофеварки и кофемашины",
+        "slug": "kofevarki-i-kofemashiny"
+      },
+      {
+        "title": "Delonghi",
+        "slug": "kofevarki-i-kofemashiny/delonghi"
+      },
+      {
+        "title": "Delonghi ECAM 22.110"
+      }
+    ],
+    "layout": "default",
+    "context": {
+      "model_id": 131846,
+      "category_id": "710801"
+    }
+  }
+}

@@ -1,0 +1,291 @@
+{
+  "data": {
+    "id": "69ee08d398da3b020102cd9d",
+    "type": "product",
+    "linked_id": null,
+    "name": "Dyson V15 detect absolute",
+    "slug": "dyson-v15-detect-absolute",
+    "price": 4500000,
+    "price_type": null,
+    "price_text": "",
+    "discount": 0,
+    "discounted_price": 4500000,
+    "date_created": 1777207507,
+    "date_updated": 1791895851,
+    "date_published": 1794488452,
+    "date_sold": null,
+    "date_blocked": null,
+    "date_deleted": null,
+    "date_archivation": 1797080452,
+    "is_published": true,
+    "is_sold": false,
+    "is_deleted": false,
+    "is_blocked": false,
+    "is_archived": false,
+    "is_expiring": false,
+    "is_verified": false,
+    "is_promoted": false,
+    "sold_mode": 0,
+    "archive_mode": 0,
+    "block_mode": 0,
+    "block_type": 0,
+    "block_types": [],
+    "category": 2,
+    "subcategory": 209,
+    "date_favorited": null,
+    "favorite_counter": 0,
+    "group_id": 1,
+    "url": "/moskva/bytovaya-tekhnika/pylesosy/dyson-v15-detect-absolute-69ee08d398da3b020102cd9d",
+    "url_branch": "https://youla.link/p/69ee08d398da3b020102cd9d",
+    "short_url": "https://youla.ru/p69ee08d398da3b020102cd9d",
+    "contacts_visible": true,
+    "images": [
+      {
+        "id": "69ee06c6599dd74b030a404b",
+        "num": 1,
+        "url": "https://cdn1.youla.io/files/images/orig/69/ee/69ee06c6599dd74b030a404b-2.jpg",
+        "width": 3000,
+        "height": 4000
+      },
+      {
+        "id": "69ee06c8d69cb1c0fa0b2e19",
+        "num": 2,
+        "url": "https://cdn1.youla.io/files/images/orig/69/ee/69ee06c8d69cb1c0fa0b2e19-2.jpg",
+        "width": 3000,
+        "height": 4000
+      },
+      {
+        "id": "69ee06c96698246a620ff82e",
+        "num": 3,
+        "url": "https://cdn1.youla.io/files/images/orig/69/ee/69ee06c96698246a620ff82e-2.jpg",
+        "width": 3000,
+        "height": 4000
+      }
+    ],
+    "location": {
+      "latitude": 55.7558,
+      "longitude": 37.6173,
+      "description": "Москва",
+      "city": "576d0612d53f3d80945f8b5d"
+    },
+    "price_with_discount_seller": 4500000,
+    "fire_promo_state": 0,
+    "p2p_call_rating_needed": false,
+    "is_default_photo": false,
+    "block_type_text": "",
+    "is_favorite": false,
+    "description": "В хорошем состоянии, зарядку держит долго, все насадки прилагаются(8штук)",
+    "views": 27,
+    "share_url": "https://trk.mail.ru/c/phjpd1?id=69ee08d398da3b020102cd9d",
+    "share_text": "Dyson V15 detect absolute",
+    "is_product_sale": null,
+    "owner": {
+      "id": "000000000000000000000001",
+      "name": "Продавец",
+      "type": "person",
+      "linked_id": "000000000000000000000001",
+      "is_shop": false,
+      "is_verified": false,
+      "is_blocked": false,
+      "image": {
+        "id": "5e600675a0995d71cf00ded7",
+        "num": 1,
+        "url": ""
+      },
+      "date_registered": 1583351391,
+      "display_phone_num": "",
+      "isOnline": false,
+      "onlineText": "Не в сети",
+      "online_text_detailed": "Не в сети",
+      "answerTimeText": "",
+      "settings": {
+        "display_phone": false,
+        "display_phone_to_anon": false,
+        "display_chat": true,
+        "p2p_call_enabled": null,
+        "p2p_video_call_enabled": null,
+        "disabled_call_alert": null,
+        "location": {
+          "description": "Москва"
+        },
+        "call_settings": {
+          "any_call_enabled": true,
+          "system_call_enabled": false,
+          "p2p_call_enabled": true
+        }
+      },
+      "blacklist_status": 0,
+      "verification": {
+        "type": 1,
+        "vk_friends_count": 1,
+        "required_type": 0
+      },
+      "b2b_with_manager": false,
+      "rating_mark": 0,
+      "rating_mark_cnt": 0,
+      "prods_active_cnt": 3,
+      "prods_sold_cnt": 10,
+      "orders_buyer_cnt": 0,
+      "orders_cnt": 0,
+      "orders_seller_cnt": 0,
+      "contacts_active_cnt": 0,
+      "experienced_seller": false
+    },
+    "discounts": {},
+    "contractor": {
+      "id": "000000000000000000000001",
+      "is_user_contact": false,
+      "name": "Продавец",
+      "image": {
+        "id": "5e600675a0995d71cf00ded7",
+        "url": "",
+        "height": 0,
+        "width": 0,
+        "num": 1
+      },
+      "date_registered": 1583351391,
+      "settings": {
+        "display_phone": false
+      }
+    },
+    "fields": [],
+    "purchase_available": false,
+    "product_discounts": [],
+    "partner_link": "",
+    "partner_link_title": "Перейти в магазин",
+    "partner_link_description": "",
+    "has_response_to_request": false,
+    "use_promo_create_ab": true,
+    "attributes": [
+      {
+        "id": null,
+        "slug": "category",
+        "values": [
+          {
+            "value": "Бытовая техника",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": null,
+        "slug": "subcategory",
+        "values": [
+          {
+            "value": "Пылесосы и пароочистители",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 161121,
+        "slug": "sostojanie_general",
+        "values": [
+          {
+            "id": 166110,
+            "value": "Б/у",
+            "seo_slug": "",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 161165,
+        "slug": "zarplata",
+        "values": [
+          {
+            "id": 167440,
+            "value": "За месяц",
+            "seo_slug": "",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 1311,
+        "slug": "pylesosy_marka",
+        "values": [
+          {
+            "id": 9976,
+            "value": "Dyson",
+            "seo_slug": "pylesosy-i-paroochistiteli-dyson",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 1309,
+        "slug": "pylesosy_tip",
+        "values": [
+          {
+            "id": 9970,
+            "value": "Пылесосы",
+            "seo_slug": "pylesosy",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 161244,
+        "slug": "type_classified",
+        "values": [
+          {
+            "id": 172361,
+            "value": "Продаю свое",
+            "seo_slug": "",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 1310,
+        "slug": "pylesosy_tip_uborki",
+        "values": [
+          {
+            "id": 9972,
+            "value": "Сухая",
+            "seo_slug": "pylesosy-dlya-suhoj-uborki",
+            "order": 1
+          }
+        ]
+      }
+    ],
+    "support_url": "https://youla.ru/promo/support/index.html",
+    "payment_available": false,
+    "delivery_available": false,
+    "can_buy": false,
+    "delivery_type": 0,
+    "can_promote": false,
+    "paid_boost_button_text": "",
+    "info": {
+      "delivery_info_title": "Доставка стала дешевле!",
+      "delivery_info_description": "При оплате онлайн доставка от 1 рабочего дня",
+      "delivery_info_popup_description": "Покупайте онлайн через Юлу и получайте товар курьером или в пункт выдачи.\r\n\r\nМожно отказаться от покупки в момент осмотра и деньги за товар сразу вернутся.",
+      "payment_info_title": "Безопасная сделка",
+      "payment_info_description": "При оплате онлайн сразу вернем деньги, если товар не устроит",
+      "payment_info_popup_description": "Покупайте онлайн через Юлу, чтобы избежать обмана. Юла резервирует деньги до момента получения товара. \r\n\r\nВы можете отказаться от покупки в момент осмотра, и деньги вернутся на вашу карту.",
+      "delivery_period_text": "",
+      "delivery_info_description_sale_web": "",
+      "is_product_sale": false
+    },
+    "price_description": "Гарантия возврата денег",
+    "delivery_block": true,
+    "delivery_visible": true,
+    "delivery_enabled": false,
+    "delivery_texts": {
+      "link_delivery_enabled": "https://youla.ru/webview/deliveryterms",
+      "link_delivery_enabled_name": "Условия доставки",
+      "link_delivery_disabled": "https://api.youla.io/popup/delivery/index.html",
+      "link_delivery_disabled_name": "Подробнее о доставке",
+      "text_delivery_enabled": "Ваш товар видят покупатели со всей России. <b> Для вас отправка бесплатна. </b>",
+      "text_delivery_disabled": "Ваш товар не видят покупатели из других городов. Включите бесплатную доставку и продавайте по всей России.",
+      "text_delivery_unavailable": "Юла доставляет товары стоимостью от 100 до 40 000 рублей."
+    },
+    "salary_type": 2,
+    "master_id": null,
+    "is_master_exists": false
+  },
+  "status": 200,
+  "detail": "Product",
+  "uri": "/product/69ee08d398da3b020102cd9d"
+}

@@ -1,0 +1,277 @@
+{
+  "page": 1,
+  "per_page": 20,
+  "total": 6,
+  "list": [
+    {
+      "id": 1765499266,
+      "type": "offer",
+      "name": "Кофемашина DeLonghi ECAM 22.110.B Magnifica S",
+      "description": "Тип: автоматическая кофемашина | Тип управления: электронное | Количество групп: 1 | Используемый кофе: зерновой, молотый | Тип нагревателя: термоблок | Мощность: 1450 Вт | Капучинатор: Да | Приготовление капучино: ручное | Объём резервуара для воды: 1.8 л | Максимальное давление: 15 бар | Настройки: жёсткость воды, крепость кофе, объём порции напитка, температура кофе | Дополнительные функции: автоматическая декальцинация, автоотключение, одновременное приготовление двух чашек, подача горячей воды, подогрев чашек, предварительное смачивание, таймер | Особенности конструкции: дисплей, регулировка диспенсера по высоте | Встроенная кофемолка: Да | Ёмкость контейнера для зёрен: 250 г | Количество степеней помола: 13 | Материал корпуса: пластик",
+      "image": "https://static.price.ru/-/710801-delonghi-ecam-22.110/0ed76a5d271708aa0049253150edea08/https_www.regard.ru/api/photo/goods/6258192",
+      "additional_images": [],
+      "click_url": "/click?s=REDACTED",
+      "view_url": "/stats/ov?d=REDACTED",
+      "price": 42090.0,
+      "delivery": {
+        "description": "От 290 р.",
+        "cost": 490.0,
+        "fixed": false,
+        "options": [
+          {
+            "cost": "590",
+            "days": "0-2",
+            "order-before": "16",
+            "order_before": "16"
+          },
+          {
+            "cost": "590",
+            "days": "1-3",
+            "order-before": "24",
+            "order_before": "24"
+          }
+        ]
+      },
+      "pickup": {
+        "description": "есть",
+        "cost": 0.0,
+        "fixed": false,
+        "options": [
+          {
+            "cost": "0",
+            "days": "1-3",
+            "order-before": "24",
+            "order_before": "24"
+          }
+        ]
+      },
+      "discount": null,
+      "cpo": false,
+      "model_id": 131846,
+      "cost": 45.0,
+      "cost_cpo": null,
+      "quality_score": 1,
+      "last_modified": "27.11.2026",
+      "availability": "в наличии",
+      "shop_info": {
+        "id": 11226163.0,
+        "name": "Регард",
+        "site": "https://regard.ru",
+        "slug": "90252-regard-ru",
+        "coupon_count": null,
+        "coupon": null,
+        "logo": "https://cdn.price.ru/-/shop_logo/90252-regard-ru-logo.svg",
+        "icon": "https://cdn.price.ru/-/shop_logo/regard-ru-icon.png",
+        "accepts_cash": true,
+        "accepts_card": true,
+        "payment_options": "",
+        "coupons_slug": "90252-regard-ru-skidki-promokody",
+        "product_slug": "90252-regard-ru-tovary",
+        "proved_merchant": true,
+        "merchant_rating": 4.9,
+        "merchant_rating_grades": 47148
+      },
+      "modification_attributes": "новый",
+      "modification_attributes_desc": [
+        {
+          "name": "Состояние товара",
+          "value": "новый"
+        }
+      ],
+      "params": [
+        {
+          "name": "Тип",
+          "value": "автоматическая кофемашина"
+        },
+        {
+          "name": "Тип управления",
+          "value": "электронное"
+        },
+        {
+          "name": "Количество групп",
+          "value": "1"
+        },
+        {
+          "name": "Используемый кофе",
+          "value": "зерновой, молотый"
+        }
+      ],
+      "warranty": "",
+      "sales_note": null,
+      "category_id": 710801,
+      "redirect_target": "to_merchant",
+      "model_info": null,
+      "is_priceru_offer": null,
+      "has_min_price": false,
+      "less_than_avg": null,
+      "show_time": 1796347174
+    },
+    {
+      "id": 1990436046,
+      "type": "offer",
+      "name": "Кофемашина DeLonghi Magnifica S ECAM 22.110.SB",
+      "description": "кофемашина, 1450 Вт, корпус пластик, капучинатор ручной, используемый кофе: молотый/зерновой, цвет серебристый/черный",
+      "image": "https://static.price.ru/-/710801-delonghi-ecam-22.110/73875f4be52c182ee2b1f681b9fa01f8/https_www.ti-store.ru/content/5/images/3131607/1/96/74/17496/R3Bekl5s8l.jpg",
+      "additional_images": [
+        "https://static.price.ru/-/710801-delonghi-ecam-22.110/effbec1450f17d68ceb897ea87033358/https_www.ti-store.ru/content/5/images/3131607/1/96/74/17496/o5J8DMkv5C.jpg",
+        "https://static.price.ru/-/710801-delonghi-ecam-22.110/72fdf7aea130e33c7b25bd1b72a63150/https_www.ti-store.ru/content/5/images/3131607/1/96/74/17496/0mWcsCAQj0.jpg",
+        "https://static.price.ru/-/710801-delonghi-ecam-22.110/9be15ad691008895d339e894cda5edff/https_www.ti-store.ru/content/5/images/3131607/1/96/74/17496/tF7eyqeeBw.jpg",
+        "https://static.price.ru/-/710801-delonghi-ecam-22.110/f62c498afc57940dd76a6433510b6b9b/https_www.ti-store.ru/content/5/images/3131607/1/96/74/17496/ieIpE5tI7U.jpg"
+      ],
+      "click_url": "/click?s=REDACTED",
+      "view_url": "/stats/ov?d=REDACTED",
+      "price": 57510.0,
+      "delivery": {
+        "description": "от 700 руб.\r\nсегодня, при заказе до 13 часов",
+        "cost": null,
+        "fixed": false,
+        "options": []
+      },
+      "pickup": {
+        "description": "Торговый центр «Горбушка» расположен по адресу: ул. Барклая, д. 8",
+        "cost": null,
+        "fixed": false,
+        "options": []
+      },
+      "discount": null,
+      "cpo": true,
+      "model_id": 131846,
+      "cost": 45.0,
+      "cost_cpo": 707.09,
+      "quality_score": 1,
+      "last_modified": "07.11.2026",
+      "availability": "в наличии",
+      "shop_info": {
+        "id": 11231500.0,
+        "name": "Ti-store",
+        "site": "http://ti-store.ru",
+        "slug": "ti-store-ru",
+        "coupon_count": null,
+        "coupon": null,
+        "logo": "https://cdn.price.ru/-/shop_logo/ti-store-ru.png",
+        "icon": null,
+        "accepts_cash": true,
+        "accepts_card": false,
+        "payment_options": "",
+        "coupons_slug": "ti-store-ru-skidki-promokody",
+        "product_slug": "ti-store-ru-tovary",
+        "proved_merchant": true,
+        "merchant_rating": 5.0,
+        "merchant_rating_grades": 10871
+      },
+      "modification_attributes": "Черный, Серебряный,новый",
+      "modification_attributes_desc": [
+        {
+          "name": "Цвет",
+          "value": "Черный, Серебряный"
+        },
+        {
+          "name": "Состояние товара",
+          "value": "новый"
+        }
+      ],
+      "params": [
+        {
+          "name": "Возможность подключения к водопроводу",
+          "value": "нет"
+        },
+        {
+          "name": "Встраиваемое исполнение",
+          "value": "нет"
+        },
+        {
+          "name": "Давление",
+          "value": "15бар"
+        },
+        {
+          "name": "Материал корпуса",
+          "value": "пластик"
+        }
+      ],
+      "warranty": "",
+      "sales_note": null,
+      "category_id": 710801,
+      "redirect_target": "to_price",
+      "model_info": null,
+      "is_priceru_offer": null,
+      "has_min_price": false,
+      "less_than_avg": null,
+      "show_time": 1796347174
+    },
+    {
+      "id": 2016173873,
+      "type": "offer",
+      "name": "Кофемашина De'Longhi Magnifica ECAM 22.110, черный",
+      "description": "",
+      "image": "https://static.price.ru/-/710801-delonghi-ecam-22.110/82e8940f5e15e2d3740a2696e87fcd07/spb.onlybt.ru//assets/images/products/127201/6f68b44c0aaeb94ab8aa881915d5ea0f.jpg",
+      "additional_images": [],
+      "click_url": "/click?s=REDACTED",
+      "view_url": "/stats/ov?d=REDACTED",
+      "price": 33157.0,
+      "delivery": {
+        "description": "доставка по Москве\r\nсамовывоз в Москве",
+        "cost": null,
+        "fixed": false,
+        "options": []
+      },
+      "pickup": {
+        "description": "г. Москва, Спартаковская площадь, д. 1/7, стр. 16\r\nМетро: Бауманская, Красносельская.\r\nВремя работы\r\nБудние дни: с 13.00 до 19.00\r\nВыходной: суббота, воскресенье. \r\nТелефон 8 495 128 22 92 доб 102",
+        "cost": null,
+        "fixed": false,
+        "options": []
+      },
+      "discount": null,
+      "cpo": false,
+      "model_id": 131846,
+      "cost": 0.1,
+      "cost_cpo": null,
+      "quality_score": 1,
+      "last_modified": "30.11.2026",
+      "availability": "в наличии",
+      "shop_info": {
+        "id": 11734872.0,
+        "name": "OnlyBt",
+        "site": "http://onlybt.ru",
+        "slug": "onlybt-ru",
+        "coupon_count": null,
+        "coupon": null,
+        "logo": "https://cdn.price.ru/-/shop_logo/onlybt-ru-logo.jpg",
+        "icon": null,
+        "accepts_cash": true,
+        "accepts_card": false,
+        "payment_options": "",
+        "coupons_slug": "onlybt-ru-skidki-promokody",
+        "product_slug": "onlybt-ru-tovary",
+        "proved_merchant": false,
+        "merchant_rating": 4.8,
+        "merchant_rating_grades": 4381
+      },
+      "modification_attributes": "Черный,новый",
+      "modification_attributes_desc": [
+        {
+          "name": "Цвет",
+          "value": "Черный"
+        },
+        {
+          "name": "Состояние товара",
+          "value": "новый"
+        }
+      ],
+      "params": [],
+      "warranty": "производителя",
+      "sales_note": "Доставка за МКАД рассчитывается дополнительно: 30 руб за 1 км до 30 км от МКАД. 30-120 км от МКАД - 40 руб за 1 км",
+      "category_id": 710801,
+      "redirect_target": "to_merchant",
+      "model_info": null,
+      "is_priceru_offer": null,
+      "has_min_price": false,
+      "less_than_avg": null,
+      "show_time": 1796347174
+    }
+  ],
+  "offer_count": 6,
+  "price_min": 33157.0,
+  "price_max": 57510.0,
+  "last_modified": null,
+  "shop_name_price_min": "OnlyBt"
+}

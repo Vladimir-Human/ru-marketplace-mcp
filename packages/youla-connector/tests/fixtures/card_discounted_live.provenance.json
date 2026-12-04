@@ -1,0 +1,10 @@
+{
+  "url": "https://api.youla.ru/api/v1/product/6a295d93d18c7942350059e4",
+  "captured_at": "2026-12-04",
+  "sha256": "c90efbf48112631668f85d2b748f7402a0b3b42642cb53261e4fdb448a91d41f",
+  "method": "real anonymous HTTP GET /api/v1/product/6a295d93d18c7942350059e4 captured live 2026-12-04; private seller name/phone/id/avatar and exact coordinates scrubbed",
+  "ground_truth": {
+    "note": "id='6a295d93d18c7942350059e4', title='Ноутбук Lenovo (живой) под восстановление', price=520900 kopecks (old_price_rub=5209.0 ₽), discounted_price=468800 kopecks (price_rub=4688.0 ₽), discount=10%, availability='active', condition='Б/у', delivery_available=True, payment_available=True, views=213, owner.rating_mark=5, owner.rating_mark_cnt=1, owner.is_shop=False -> shop_name=None."
+  },
+  "redaction_note": "2026-12-04: private owner/contractor name scrubbed to 'Продавец', phone cleared, user ids anonymized, coordinates replaced with Moscow city center (R-FIXTURE-PERSONAL-DATA)"
+}

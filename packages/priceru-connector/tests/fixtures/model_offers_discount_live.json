@@ -1,0 +1,309 @@
+{
+  "page": 1,
+  "per_page": 10,
+  "total": 13,
+  "list": [
+    {
+      "id": 2015908720,
+      "type": "offer",
+      "name": "Смартфон Samsung Galaxy S26 12/256Gb Global Black",
+      "description": "Цвет: черный; Экран 6.3\";",
+      "image": "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/2bd37f937ec9fb40ae456ecaf1caddc3/https_quke.ru/UserFiles/Landing/products_new/Samsung_Galaxy_S26/145788_photos_7_699ffe40315a9.jpg",
+      "additional_images": [],
+      "click_url": "/click?s=REDACTED",
+      "view_url": "/stats/ov?d=REDACTED",
+      "price": 65490.0,
+      "delivery": {
+        "description": "Бесплатная доставка в 37 городов РФ.\r\nБесплатная доставка в приделах МКАД.\r\nДоставим в течение суток в МСК",
+        "cost": null,
+        "fixed": false,
+        "options": []
+      },
+      "pickup": {
+        "description": "Бесплатный самовывоз в 11 городах",
+        "cost": null,
+        "fixed": false,
+        "options": []
+      },
+      "discount": {
+        "price_before": 101790.0,
+        "percent": 36
+      },
+      "cpo": true,
+      "model_id": 8681101,
+      "cost": 47.0,
+      "cost_cpo": 805.2,
+      "quality_score": 1,
+      "last_modified": "01.12.2026",
+      "availability": "в наличии",
+      "shop_info": {
+        "id": 6275593.0,
+        "name": "Quke.ru",
+        "site": "https://quke.ru",
+        "slug": "quke-ru",
+        "coupon_count": null,
+        "coupon": null,
+        "logo": "https://cdn.price.ru/-/shop_logo/quke-ru",
+        "icon": "https://cdn.price.ru/-/shop_logo/quke-ru-icon",
+        "accepts_cash": true,
+        "accepts_card": false,
+        "payment_options": "",
+        "coupons_slug": "quke-ru-skidki-promokody",
+        "product_slug": "quke-ru-tovary",
+        "proved_merchant": true,
+        "merchant_rating": 4.9,
+        "merchant_rating_grades": 48533
+      },
+      "modification_attributes": "2 SIM-карты,новый",
+      "modification_attributes_desc": [
+        {
+          "name": "SIM-карты",
+          "value": "2 SIM-карты"
+        },
+        {
+          "name": "Состояние товара",
+          "value": "новый"
+        }
+      ],
+      "params": [
+        {
+          "name": "Цвет",
+          "value": "Черный"
+        },
+        {
+          "name": "Диагональ экрана",
+          "unit": "дюйм",
+          "value": "6.3"
+        },
+        {
+          "name": "Объем оперативной памяти",
+          "unit": "ГБ",
+          "value": "12"
+        }
+      ],
+      "warranty": "",
+      "sales_note": "Быстрая доставка",
+      "category_id": 2801,
+      "redirect_target": "to_price",
+      "model_info": null,
+      "is_priceru_offer": null,
+      "has_min_price": false,
+      "less_than_avg": null,
+      "show_time": 1796347464
+    },
+    {
+      "id": 2015406435,
+      "type": "offer",
+      "name": "Смартфон Samsung Galaxy S26 SM-S942B 12/256Gb Black",
+      "description": "Диагональ экрана: 6.3\" (159.3 мм / 155.9 мм с учётом скруглений) Тип экрана: Dynamic AMOLED 2X, 2340 x 1080 (FHD+), 120 Гц, 16 млн цветов Оперативная память: 12 ГБ Процессор: Exynos 2600, Deca-Core (3.8 ГГц / 3.26 ГГц / 2.76 ГГц) Встроенная память: 256 ГБ Камеры: Основная: 50 МП (F1.8) + 10 МП (F2.4, 3x оптический зум) + 12 МП (F2.2), OIS, цифровой зум до 30x, видео UHD 8K@30fps; Фронтальная: 12 МП (F2.2), автофокус Аккумулятор: 4300 мАч, до 30 часов воспроизведения видео SIM-карты: Dual-SIM (Nano-SIM + eSIM / Dual eSIM) Беспроводные интерфейсы: Wi-Fi 802.11 a/b/g/n/ac/ax/be (2.4/5/6 ГГц), Bluetooth 5.4, NFC Интернет: 2G / 3G / 4G LTE / 5G Sub6 Вес: 167 г Гарантия 12 месяцев",
+      "image": "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/2c10a968e4c55d6d1b1f459533859adb/https_2cent.ru/storage/photo/resized/axy_800x800/a/x5to059a70u7lvs_ae5a8836.jpg.webp",
+      "additional_images": [
+        "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/718cdb68da63d8c726e9150a35e1ffcf/https_2cent.ru/storage/photo/resized/axy_800x800/g/h1txsmsxm7f3xwr_a080e46a.jpg.webp",
+        "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/d30c81ec236850076b5436b1d98d1091/https_2cent.ru/storage/photo/resized/axy_800x800/a/0rymew3x3002qlf_cf5a2710.jpg.webp",
+        "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/3874886f859b18f82bd6f1e282c95a9a/https_2cent.ru/storage/photo/resized/axy_800x800/b/1ptzrntj799y0fj_c2713a31.jpg.webp",
+        "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/fb7c5ca781521f23b94d47742850a397/https_2cent.ru/storage/photo/resized/axy_800x800/c/tk6gchb9opxfb2c_46f53446.jpg.webp",
+        "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/24126a3b741830d831db04010d11c1ee/https_2cent.ru/storage/photo/resized/axy_800x800/g/h50r69al3fvirzk_c11e4606.jpg.webp",
+        "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/c56786853fc8ef37dd96d8f6d9d175c4/https_2cent.ru/storage/photo/resized/axy_800x800/i/sfzb3satvf5hhe0_c1d2f7e.jpg.webp"
+      ],
+      "click_url": "/click?s=REDACTED",
+      "view_url": "/stats/ov?d=REDACTED",
+      "price": 61490.0,
+      "delivery": {
+        "description": "Стоимость доставки по Москве в пределах МКАД - от 490 руб.(если заказ был сделан до 12-00) \r\nСтоимость срочной доставки по Москве в пределах МКАД - 790 руб.(если заказ был сделан после 12-00) \r\nСтоимость доставки за пределы МКАД - от 790 руб.",
+        "cost": 490.0,
+        "fixed": false,
+        "options": [
+          {
+            "cost": "490",
+            "days": "1-3",
+            "order_before": null
+          }
+        ]
+      },
+      "pickup": {
+        "description": "улица Барклая 10, ТК \"Багратионовский\", павильон А-48.",
+        "cost": null,
+        "fixed": false,
+        "options": []
+      },
+      "discount": {
+        "price_before": 70099.0,
+        "percent": 12
+      },
+      "cpo": false,
+      "model_id": 8681101,
+      "cost": 46.0,
+      "cost_cpo": null,
+      "quality_score": 1,
+      "last_modified": "01.12.2026",
+      "availability": "в наличии",
+      "shop_info": {
+        "id": 10355187.0,
+        "name": "2centru",
+        "site": "https://2cent.ru",
+        "slug": "2cent-ru",
+        "coupon_count": null,
+        "coupon": null,
+        "logo": "//cdn.price.ru/-/shop_logo/2cent-ru.png",
+        "icon": "https://cdn.price.ru/-/shop_logo/2cent-ru-icon",
+        "accepts_cash": true,
+        "accepts_card": true,
+        "payment_options": "Да",
+        "coupons_slug": "2cent-ru-skidki-promokody",
+        "product_slug": "2cent-ru-tovary",
+        "proved_merchant": true,
+        "merchant_rating": 4.9,
+        "merchant_rating_grades": 2632
+      },
+      "modification_attributes": "SIM + eSIM,новый,1 год",
+      "modification_attributes_desc": [
+        {
+          "name": "SIM-карты",
+          "value": "SIM + eSIM"
+        },
+        {
+          "name": "Состояние товара",
+          "value": "новый"
+        },
+        {
+          "name": "Гарантия",
+          "value": "1 год"
+        }
+      ],
+      "params": [
+        {
+          "name": "Тип",
+          "value": "Смартфон"
+        },
+        {
+          "name": "Производитель",
+          "value": "Samsung"
+        },
+        {
+          "name": "Категория для авито",
+          "value": "Телефоны"
+        }
+      ],
+      "warranty": "",
+      "sales_note": null,
+      "category_id": 2801,
+      "redirect_target": "to_merchant",
+      "model_info": null,
+      "is_priceru_offer": null,
+      "has_min_price": false,
+      "less_than_avg": 24,
+      "show_time": 1796347464
+    },
+    {
+      "id": 2015615323,
+      "type": "offer",
+      "name": "Смартфон Samsung Galaxy S26 12/256GB Black",
+      "description": "Модель: Galaxy S26 | Цвет: Черный | Оперативная память: 12 GB | Встроенная память: 256 GB | Тип SIM-карты: 2SIM+eSIM | Тип: Смартфон | Гарантия: 1 Год",
+      "image": "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/b1f60136e8ac536a42461d4c24bf35de/https_klicknet.ru/upload/iblock/d4d/po6hsz03z5ewhtcjgg1keyal0x2ec69e.jpg",
+      "additional_images": [
+        "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/6e3eee68bb24d019213f42256992b8a3/https_klicknet.ru/upload/iblock/107/cficzvkotramdlmjmp86mnzyz391bwpn.jpg",
+        "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/09ccbfa16ff55fbeb2b73f563b926741/https_klicknet.ru/upload/iblock/2f8/xi5nm0p0mbpztj8zpt1tbxkw8ba1dr0u.jpg",
+        "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/d6e5029c3e60948dc6c17d49cb7bf98d/https_klicknet.ru/upload/iblock/3f4/lvcr62zsw3ufmx4ul855cyamzjqagoef.jpg",
+        "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/f742c100956b5d7189137267a0eabbdc/https_klicknet.ru/upload/iblock/966/6hfd1qqkgporzp66bqouk4daifdo5bam.jpg",
+        "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/5313ca58fd1fbf1a1a488ceb1e548098/https_klicknet.ru/upload/iblock/dcc/2dhxhi9odqqeecp8azh587j9cdjswavj.jpg",
+        "https://static.price.ru/-/2801-samsung-galaxy-s26-12-256gb-black/62786d271e2e2fb49b8f686642812654/https_klicknet.ru/upload/iblock/82f/ciq3gnp1zezhpyzjsqh66qqib0g8js3m.jpg"
+      ],
+      "click_url": "/click?s=REDACTED",
+      "view_url": "/stats/ov?d=REDACTED",
+      "price": 61290.0,
+      "delivery": {
+        "description": null,
+        "cost": 600.0,
+        "fixed": false,
+        "options": [
+          {
+            "cost": "600",
+            "days": "0",
+            "order_before": null
+          }
+        ]
+      },
+      "pickup": {
+        "description": "есть",
+        "cost": 0.0,
+        "fixed": false,
+        "options": [
+          {
+            "cost": "0",
+            "days": "0",
+            "order_before": null
+          }
+        ]
+      },
+      "discount": null,
+      "cpo": false,
+      "model_id": 8681101,
+      "cost": 57.0,
+      "cost_cpo": null,
+      "quality_score": 1,
+      "last_modified": "03.12.2026",
+      "availability": "в наличии",
+      "shop_info": {
+        "id": 11735278.0,
+        "name": "KLICKNET",
+        "site": "https://klicknet.ru",
+        "slug": "klicknet-ru",
+        "coupon_count": null,
+        "coupon": null,
+        "logo": "https://cdn.price.ru/-/shop_logo/klicknet-ru",
+        "icon": null,
+        "accepts_cash": true,
+        "accepts_card": false,
+        "payment_options": "",
+        "coupons_slug": "klicknet-ru-skidki-promokody",
+        "product_slug": "klicknet-ru-tovary",
+        "proved_merchant": true,
+        "merchant_rating": 5.0,
+        "merchant_rating_grades": 167
+      },
+      "modification_attributes": "2 SIM или SIM+eSIM,новый,1 год",
+      "modification_attributes_desc": [
+        {
+          "name": "SIM-карты",
+          "value": "2 SIM или SIM+eSIM"
+        },
+        {
+          "name": "Состояние товара",
+          "value": "новый"
+        },
+        {
+          "name": "Гарантия",
+          "value": "1 год"
+        }
+      ],
+      "params": [
+        {
+          "name": "Модель",
+          "value": "Galaxy S26"
+        },
+        {
+          "name": "Цвет",
+          "value": "Черный"
+        },
+        {
+          "name": "Оперативная память",
+          "value": "12 GB"
+        }
+      ],
+      "warranty": "",
+      "sales_note": null,
+      "category_id": 2801,
+      "redirect_target": "to_merchant",
+      "model_info": null,
+      "is_priceru_offer": null,
+      "has_min_price": false,
+      "less_than_avg": 24,
+      "show_time": 1796347464
+    }
+  ],
+  "offer_count": 13,
+  "price_min": 58090.0,
+  "price_max": 76980.0,
+  "last_modified": null,
+  "shop_name_price_min": "KLICKNET"
+}
