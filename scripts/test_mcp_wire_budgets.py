@@ -243,13 +243,26 @@ def test_a_measurement_run_without_a_baseline_still_works(tmp_path, monkeypatch)
 
 @pytest.mark.req("R-WIRE-BUDGET-VALIDATION")
 def test_the_explicit_baseline_creation_still_works(tmp_path, monkeypatch) -> None:
-    """--update-baseline is the documented way to create a baseline."""
+    """--update-baseline and --json-out write valid JSON with LF-only line endings."""
     target = tmp_path / "baseline.json"
+    json_out = tmp_path / "report.json"
     monkeypatch.setattr(mcp_wire, "fetch_profile", _fake_profile_factory(SMALL_TOOL))
 
-    code = mcp_wire.main(["mcp_wire.py", "compare-mcp", "--baseline", str(target), "--update-baseline"])
+    code = mcp_wire.main(
+        [
+            "mcp_wire.py",
+            "compare-mcp",
+            "--baseline",
+            str(target),
+            "--update-baseline",
+            "--json-out",
+            str(json_out),
+        ]
+    )
 
     assert code == 0
+    assert b"\r\n" not in target.read_bytes(), "baseline file must use LF line endings"
+    assert b"\r\n" not in json_out.read_bytes(), "json report must use LF line endings"
     written = json.loads(target.read_text(encoding="utf-8"))
     assert written["ceilings"]["compare-mcp"] > 0
     assert written["profiles"]["compare-mcp"]["wire_tokens"] > 0

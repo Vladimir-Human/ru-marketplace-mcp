@@ -151,4 +151,4 @@ def test_fields_named_like_prose_keys_are_still_pinned():
 if __name__ == "__main__":
     snapshot = json.dumps(_live_contract(), indent=2, sort_keys=True, ensure_ascii=False)
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)
-    FIXTURE.write_text(snapshot + "\n", encoding="utf-8")
+    FIXTURE.write_text(snapshot + "\n", encoding="utf-8", newline="\n")

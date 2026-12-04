@@ -1863,7 +1863,10 @@
     <test file="packages/marketplace-connector/tests/test_skill_dsh_blocks.py" name="test_the_gate_rejects_a_block_that_names_only_two_compare_tools" requirements="R-SKILL-DSH-BLOCK" title="A gate that cannot fail is worse than no gate at all." />
   </requirement>
   <requirement id="R-SOURCE-REGISTRY" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_source_registry_parity.py" name="test_docker_compose_declares_every_shipped_server_service" requirements="R-SOURCE-REGISTRY" title="docker-compose.yml must expose one loopback HTTP service per shipped server." />
+    <test file="packages/marketplace-connector/tests/test_source_registry_parity.py" name="test_dockerfiles_copy_every_workspace_package_manifest" requirements="R-SOURCE-REGISTRY" title="Every workspace package pyproject.toml must be COPY-ed before uv sync --all-packages." />
     <test file="packages/marketplace-connector/tests/test_source_registry_parity.py" name="test_every_runnable_package_has_exactly_one_registry_entry" requirements="R-SOURCE-REGISTRY" title="The registry is not a list of the sources someone remembered." />
+    <test file="packages/marketplace-connector/tests/test_source_registry_parity.py" name="test_server_json_lists_every_shipped_server_once" requirements="R-SOURCE-REGISTRY" />
     <test file="packages/marketplace-connector/tests/test_source_registry_parity.py" name="test_the_cli_and_compare_tables_are_the_registry_projections" requirements="R-SOURCE-REGISTRY" />
     <test file="packages/marketplace-connector/tests/test_source_registry_parity.py" name="test_the_literal_mount_table_matches_the_registry" requirements="R-SOURCE-REGISTRY" title="server.py's mounts stay literal: test_dependency_parity.py parses it." />
   </requirement>
@@ -2030,7 +2033,7 @@
     <test file="scripts/test_mcp_wire_budgets.py" name="test_an_infinite_ceiling_fails_the_check" requirements="R-WIRE-BUDGET-VALIDATION" title="A ceiling of inf bounds nothing, so the check must not trust it." />
     <test file="scripts/test_mcp_wire_budgets.py" name="test_an_infinite_threshold_option_fails_the_run" requirements="R-WIRE-BUDGET-VALIDATION" />
     <test file="scripts/test_mcp_wire_budgets.py" name="test_the_committed_baseline_passes_the_gate" requirements="R-WIRE-BUDGET-VALIDATION" title="The real baseline of the repository is valid and stays green." />
-    <test file="scripts/test_mcp_wire_budgets.py" name="test_the_explicit_baseline_creation_still_works" requirements="R-WIRE-BUDGET-VALIDATION" title="--update-baseline is the documented way to create a baseline." />
+    <test file="scripts/test_mcp_wire_budgets.py" name="test_the_explicit_baseline_creation_still_works" requirements="R-WIRE-BUDGET-VALIDATION" title="--update-baseline and --json-out write valid JSON with LF-only line endings." />
     <test file="scripts/test_mcp_wire_budgets.py" name="test_the_gate_helper_itself_refuses_an_unusable_budget" requirements="R-WIRE-BUDGET-VALIDATION" title="The helper must be safe on its own, not only through main()." />
   </requirement>
   <requirement id="R-WIRE-GATE-FAIL-CLOSED" kind="requirement" state="tested">

@@ -176,7 +176,7 @@ def test_server_json_advertises_pypi_and_oci_within_registry_meta_budget() -> No
 
     assert "<!-- mcp-name: io.github.Vladimir-Human/ru-marketplace-mcp -->" in readme
     meta_bytes = len(json.dumps(manifest["_meta"], ensure_ascii=False).encode("utf-8"))
-    assert meta_bytes < 4096
+    assert meta_bytes < 2048, f"server.json _meta is {meta_bytes} B (MCP Registry hard ceiling is 4096 B)"
     by_type = {pkg["registryType"]: pkg for pkg in manifest["packages"]}
     assert by_type["pypi"]["identifier"] == "ru-marketplace-mcp"
     assert by_type["pypi"]["runtimeHint"] == "uvx"

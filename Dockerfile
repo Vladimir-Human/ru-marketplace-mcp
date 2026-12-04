@@ -33,7 +33,7 @@ WORKDIR /app
 # re-resolve"; --no-install-project defers the workspace packages themselves to
 # the next step; --no-dev drops the test/lint toolchain from the runtime image.
 #
-# Every one of the 15 workspace members must be listed here. `uv sync
+# Every one of the 25 workspace members must be listed here. `uv sync
 # --all-packages` reads each member's pyproject.toml even under
 # --no-install-project (it still resolves their workspace deps), so a missing
 # manifest fails the resolve with "Distribution not found at:
@@ -56,6 +56,16 @@ COPY packages/dns-connector/pyproject.toml packages/dns-connector/pyproject.toml
 COPY packages/citilink-connector/pyproject.toml packages/citilink-connector/pyproject.toml
 COPY packages/aliexpress-connector/pyproject.toml packages/aliexpress-connector/pyproject.toml
 COPY packages/cian-connector/pyproject.toml packages/cian-connector/pyproject.toml
+COPY packages/regard-connector/pyproject.toml packages/regard-connector/pyproject.toml
+COPY packages/compday-connector/pyproject.toml packages/compday-connector/pyproject.toml
+COPY packages/bit28-connector/pyproject.toml packages/bit28-connector/pyproject.toml
+COPY packages/mvideo-connector/pyproject.toml packages/mvideo-connector/pyproject.toml
+COPY packages/eldorado-connector/pyproject.toml packages/eldorado-connector/pyproject.toml
+COPY packages/priceru-connector/pyproject.toml packages/priceru-connector/pyproject.toml
+COPY packages/youla-connector/pyproject.toml packages/youla-connector/pyproject.toml
+COPY packages/kns-connector/pyproject.toml packages/kns-connector/pyproject.toml
+COPY packages/nix-connector/pyproject.toml packages/nix-connector/pyproject.toml
+COPY packages/onlinetrade-connector/pyproject.toml packages/onlinetrade-connector/pyproject.toml
 COPY packages/marketplace-connector/pyproject.toml packages/marketplace-connector/pyproject.toml
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --all-packages --frozen --no-dev --no-install-project
@@ -84,7 +94,7 @@ COPY --from=builder --chown=app:app /app/packages /app/packages
 # The skills travel with the servers. Each connector has one, and it is how an
 # agent learns the tool exists, when to reach for it, and which of its answers
 # need a second look. A container with the servers but not the skills runs
-# fourteen MCP endpoints nothing knows how to use.
+# 24 MCP endpoints nothing knows how to use.
 COPY --chown=app:app skills/ /app/skills/
 
 # Put the venv on PATH so the console scripts (wb-mcp, ozon-mcp, ...) resolve
@@ -121,9 +131,10 @@ EXPOSE 8000
 # change in packages/, out of scope here. Until then, no check beats a lying one.
 
 # Default to the Wildberries server; override the command to run any of the
-# other thirteen entry points — ozon-mcp, yandex-mcp, detmir-mcp, compare-mcp,
+# other shipped entry points — ozon-mcp, yandex-mcp, detmir-mcp, compare-mcp,
 # avito-mcp, taobao-mcp, megamarket-mcp, lamoda-mcp, dns-mcp, citilink-mcp,
-# aliexpress-mcp, cian-mcp, or the unified marketplace-mcp (all
-# sources in one server). docker-compose.yml shows running several at once, each on its
-# own published port.
+# aliexpress-mcp, cian-mcp, regard-mcp, compday-mcp, bit28-mcp, mvideo-mcp,
+# eldorado-mcp, priceru-mcp, youla-mcp, kns-mcp, nix-mcp, onlinetrade-mcp,
+# decision-mcp, or the unified marketplace-mcp (all sources in one server).
+# docker-compose.yml shows running several at once, each on its own published port.
 CMD ["wb-mcp"]
