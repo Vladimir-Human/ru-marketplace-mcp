@@ -1,0 +1,17 @@
+{
+  "url": "https://28bit.ru/videokarta-sinotex-ninja-nf306ti86f-geforce-rtx-3060-ti-8gb_1/",
+  "captured_at": "2026-12-03",
+  "sha256": "8762d0c59d8672b73a87d6c4473321085056ac1aed57922abd0fc3ff736865bb",
+  "method": "real SSR out-of-stock product card captured live 2026-12-03 via plain httpx GET, trimmed to #js-product-form, #product-tab-features, #product-tab-user-block-4, and schema.org Product block",
+  "ground_truth": {
+    "product_id": "29306",
+    "sku": "31917",
+    "title": "Видеокарта Sinotex Ninja (NF306TI86F) GeForce RTX 3060 Ti 8GB DUAL",
+    "brand": "SINOTEX",
+    "price_rub": null,
+    "in_stock": false,
+    "availability_text": "Нет в наличии",
+    "stale_schema_price_ignored": 38390
+  },
+  "redaction_note": "2026-12-03: store contact phone/email masked if present; product markup preserved verbatim"
+}

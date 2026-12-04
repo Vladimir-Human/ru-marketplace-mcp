@@ -1,0 +1,11 @@
+{
+  "url": "https://28bit.ru/search/?query=zzzzqwx9999nonexistent",
+  "captured_at": "2026-12-03",
+  "sha256": "ded987de7e3740b27e6388543059e8be482a0f04fd520130d1146f0ff0885885",
+  "method": "real SSR empty-search page captured live 2026-12-03 via plain httpx GET, trimmed to .products-items",
+  "ground_truth": {
+    "query": "zzzzqwx9999nonexistent",
+    "total_available": 0,
+    "items": 0
+  }
+}
