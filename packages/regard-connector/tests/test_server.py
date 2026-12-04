@@ -402,6 +402,153 @@ async def test_rejected_responses_never_poison_ttl_cache(monkeypatch: pytest.Mon
     assert calls == 2
 
 
+@pytest.mark.req("R-REGARD-CONNECTOR")
+async def test_priceless_in_stock_search_never_poisons_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R-CACHE-VALIDATED: unhealthy priceless in-stock search never enters _cache; honest empty still caches."""
+    priceless = copy.deepcopy(load_json("search_ryzen_live.json"))
+    priceless["data"][0]["price"] = 0
+    priceless["data"][0]["discounted_price"] = None
+    good_body = load_text("search_ryzen_live.json")
+    calls = 0
+
+    async def fake_post(
+        client: Any, url: str, *, payload: dict[str, Any], **kwargs: Any
+    ) -> tuple[int, str, float | None]:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return 200, json.dumps(priceless), None
+        return 200, good_body, None
+
+    monkeypatch.setattr(server, "_post_text_with_retries", fake_post)
+
+    first = await server.regard_search(query="Ryzen 7 9700X")
+    assert first.meta.healthy is False
+    assert any("no_prices_on_page" in w for w in first.meta.warnings)
+    assert len(server._cache) == 0, "unhealthy priceless search must not poison TTL cache"
+
+    second = await server.regard_search(query="Ryzen 7 9700X")
+    assert second.meta.healthy is True
+    assert second.items[0].price_rub == 23990.0
+    assert second.meta.cached is False
+    assert calls == 2
+    assert len(server._cache) == 1
+
+    third = await server.regard_search(query="Ryzen 7 9700X")
+    assert third.meta.cached is True
+    assert calls == 2
+
+    # Honest empty search remains cacheable.
+    server._cache.clear()
+    empty_calls = 0
+
+    async def fake_empty(
+        client: Any, url: str, *, payload: dict[str, Any], **kwargs: Any
+    ) -> tuple[int, str, float | None]:
+        nonlocal empty_calls
+        empty_calls += 1
+        return 200, load_text("search_empty_live.json"), None
+
+    monkeypatch.setattr(server, "_post_text_with_retries", fake_empty)
+    e1 = await server.regard_search(query="zzzznonexistent98765")
+    e2 = await server.regard_search(query="zzzznonexistent98765")
+    assert e1.meta.healthy is True and e1.meta.cached is False
+    assert e2.meta.healthy is True and e2.meta.cached is True
+    assert empty_calls == 1
+
+
+@pytest.mark.req("R-REGARD-CONNECTOR")
+async def test_priceless_in_stock_card_never_poisons_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R-CACHE-VALIDATED: unhealthy priceless in-stock card never enters _cache; honest OOS card still caches."""
+    priceless = copy.deepcopy(load_json("card_ryzen_live.json"))
+    priceless["price"] = 0
+    priceless["discounted_price"] = None
+    good_body = load_text("card_ryzen_live.json")
+    calls = 0
+
+    async def fake_get(client: Any, url: str, **kwargs: Any) -> tuple[int, str]:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return 200, json.dumps(priceless)
+        return 200, good_body
+
+    monkeypatch.setattr(server, "get_text_with_retries", fake_get)
+
+    first = await server.regard_card(product_id_or_url="702624")
+    assert first.in_stock is True
+    assert first.price_rub is None
+    assert first.meta.healthy is False
+    assert len(server._cache) == 0, "unhealthy priceless in-stock card must not poison TTL cache"
+
+    second = await server.regard_card(product_id_or_url="702624")
+    assert second.meta.healthy is True
+    assert second.price_rub == 23990.0
+    assert second.meta.cached is False
+    assert calls == 2
+    assert len(server._cache) == 1
+
+    # Honest OOS HTTP 410 card remains cacheable.
+    server._cache.clear()
+    oos_calls = 0
+
+    async def fake_oos(client: Any, url: str, **kwargs: Any) -> tuple[int, str]:
+        nonlocal oos_calls
+        oos_calls += 1
+        return 410, load_text("card_out_of_stock_live.json")
+
+    monkeypatch.setattr(server, "get_text_with_retries", fake_oos)
+    o1 = await server.regard_card(product_id_or_url="705214")
+    o2 = await server.regard_card(product_id_or_url="705214")
+    assert o1.in_stock is False and o1.price_rub is None and o1.meta.healthy is True and o1.meta.cached is False
+    assert o2.in_stock is False and o2.price_rub is None and o2.meta.healthy is True and o2.meta.cached is True
+    assert oos_calls == 1
+
+
+@pytest.mark.req("R-REGARD-CONNECTOR")
+async def test_selfcheck_bypasses_cache_across_consecutive_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R-SELFCHECK-GATES-PRICE: consecutive selfcheck calls reflect live upstream truth without cache replay."""
+    priceless = copy.deepcopy(load_json("search_ryzen_live.json"))
+    priceless["data"][0]["price"] = 0
+    priceless["data"][0]["discounted_price"] = None
+    priceless_body = json.dumps(priceless)
+    healthy_body = load_text("search_ryzen_live.json")
+    card_body = load_text("card_ryzen_live.json")
+
+    # Sequence 1: priceless -> healthy (without clearing _cache)
+    stub_get(monkeypatch, 200, card_body)
+    stub_post(monkeypatch, 200, priceless_body)
+    r1 = await server.regard_selfcheck()
+    assert r1.status == "drift_detected"
+    assert r1.checks["search"].state == "drift"
+    assert r1.checks["search"].model_dump().get("reason") == "no_prices"
+    assert len(server._cache) == 0
+
+    stub_post(monkeypatch, 200, healthy_body)
+    r2 = await server.regard_selfcheck()
+    assert r2.status == "success"
+    assert r2.checks["search"].state == "healthy"
+    assert r2.checks["card"].state == "healthy"
+    assert len(server._cache) == 0
+
+    # Sequence 2: healthy -> priceless (without clearing _cache; must not mask live drift)
+    stub_post(monkeypatch, 200, priceless_body)
+    r3 = await server.regard_selfcheck()
+    assert r3.status == "drift_detected"
+    assert r3.checks["search"].state == "drift"
+    assert r3.checks["search"].model_dump().get("reason") == "no_prices"
+    assert len(server._cache) == 0
+
+    # Unhealthy search with a readable price (e.g. price_conflict warning) still gates to drift.
+    conflicted = copy.deepcopy(load_json("search_ryzen_live.json"))
+    conflicted["data"][0]["discounted_price"] = 99999
+    stub_post(monkeypatch, 200, json.dumps(conflicted))
+    r4 = await server.regard_selfcheck()
+    assert r4.status == "drift_detected"
+    assert r4.checks["search"].state == "drift"
+    assert r4.checks["search"].model_dump().get("reason") is None
+
+
 # ------------------------------------------------------- tri-state selfcheck --
 
 

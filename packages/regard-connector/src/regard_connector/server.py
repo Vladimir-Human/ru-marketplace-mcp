@@ -32,12 +32,14 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # START_MODULE_MAP
 # _post_text_with_retries: Bounded, paced POST helper mirroring http_tier's retry and byte-cap invariants.
 # _decode_json_body: Classify non-JSON bodies into WAF/challenge TransportDownError vs ParserDriftError.
-# _cacheable_search/_cacheable_card: Validate payloads through parser.py before TTL cache writes.
-# _fetch_search_json/_fetch_card_json: Cached, error-classified upstream fetches for search and card.
+# _search_warnings/_card_warnings: Compute shared health and informational warnings for both tools and cache gates.
+# _cacheable_search/_cacheable_card: Admit only healthy parsed payloads into the TTL cache (R-CACHE-VALIDATED).
+# _fetch_search_json/_fetch_card_json: Optionally cached, error-classified upstream fetches for search and card.
 # _to_product: Adapt one normalized parser row to RegardProduct.
+# _run_search/_run_card: Shared search/card execution paths supporting cache bypass for selfcheck.
 # regard_search: MCP tool searching Regard's catalog with honest empty results and sort support.
 # regard_card: MCP tool reading one Regard product card by numeric id or regard.ru URL.
-# regard_selfcheck: CLI-only tri-state drift canary chaining search -> card; never an MCP tool.
+# regard_selfcheck: CLI-only tri-state drift canary chaining uncached search -> card; never an MCP tool.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -246,32 +248,106 @@ def _decode_json_body(text: str, label: str, status: int) -> Any:
 
 
 # START_BLOCK_VALIDATED_CACHE
-def _cacheable_search(payload: Any) -> bool:
-    """Admit a search payload into the TTL cache only if the real parser accepts it (R-CACHE-VALIDATED)."""
+def _to_product(row: dict[str, Any]) -> RegardProduct:
+    return RegardProduct(
+        product_id=row["product_id"],
+        title=row["title"],
+        brand=row["brand"],
+        mpn=row["mpn"],
+        price_rub=row["price_rub"],
+        old_price_rub=row["old_price_rub"],
+        discount_percent=row["discount_percent"],
+        rating=row["rating"],
+        review_count=row["review_count"],
+        in_stock=row["in_stock"],
+        is_preorder=row["is_preorder"],
+        is_markdown=row["is_markdown"],
+        brief=row["brief"],
+        url=row["url"],
+        image=row["image"],
+    )
+
+
+def _search_warnings(
+    payload: Any,
+    parsed: dict[str, Any],
+    items: list[RegardProduct],
+    query_text: str,
+) -> list[str]:
+    """Compute health and info warnings for a parsed Regard search payload."""
+    warnings: list[str] = list(parsed["parser_warnings"])
+    if items:
+        drift = R.shape_drift_warning(payload, parser.SEARCH_REQUIRED_FAMILIES, source="regard_search")
+        if drift:
+            warnings.append(drift)
+        warnings.extend(R.validate_items(items, require_title=True))
+        in_stock_items = [item for item in items if item.in_stock is not False]
+        if in_stock_items and all(item.price_rub is None for item in in_stock_items):
+            warnings.append("no_prices_on_page: every in-stock item lacks a readable price — likely API drift")
+        if parsed["inaccurate"]:
+            warnings.append("info:inaccurate_search: Regard relaxed the query (inaccurate=true); verify titles match")
+    else:
+        warnings.append(f"info:no_results: Regard found nothing for {query_text!r}")
+    return warnings
+
+
+def _card_warnings(parsed: dict[str, Any]) -> list[str]:
+    """Compute health and info warnings for a parsed Regard product card."""
+    warnings: list[str] = list(parsed["parser_warnings"])
+    if parsed["in_stock"] is False:
+        warnings.append("info:out_of_stock: product is currently unavailable on Regard (price_rub is null)")
+    elif parsed["price_rub"] is None:
+        warnings.append("no_price: in-stock product carries no readable price on Regard")
+    warnings.extend(R.validate_offer(parsed))
+    return warnings
+
+
+def _cacheable_search(payload: Any, limit: int) -> bool:
+    """Admit a search payload into the TTL cache only when parsed and healthy (R-CACHE-VALIDATED).
+
+    Honest empty results (items=[]) carry only an ``info:no_results`` note and remain cacheable;
+    priceless in-stock pages, shape drift, and validation warnings are kept out of the cache.
+    """
     try:
-        parser.parse_search_payload(payload)
-        return True
+        parsed = parser.parse_search_payload(payload)
+        items = [_to_product(row) for row in parsed["items"][:limit]]
+        warnings = _search_warnings(payload, parsed, items, "")
+        return not R.health_warnings(warnings)
     except Exception:
         return False
 
 
 def _cacheable_card(entry: Any, requested_id: str) -> bool:
-    """Admit a card payload into the TTL cache only if it parses as a real product (never 404/not_found/drift)."""
+    """Admit a card payload into the TTL cache only when parsed and healthy (R-CACHE-VALIDATED).
+
+    Honest out-of-stock cards (show_flag=0 / HTTP 410, price_rub=None) carry only an
+    ``info:out_of_stock`` note and remain cacheable; not_found, drift, and priceless
+    in-stock cards are kept out of the cache.
+    """
     try:
         if not isinstance(entry, tuple) or len(entry) != 2:
             return False
         status, payload = entry
         parsed = parser.parse_card_payload(payload, http_status=status, requested_id=requested_id)
-        return parsed.get("status") == "ok"
+        if parsed.get("status") != "ok":
+            return False
+        return not R.health_warnings(_card_warnings(parsed))
     except Exception:
         return False
 
 
-async def _fetch_search_json(request_body: dict[str, Any], cache_key: str) -> tuple[Any, bool]:
-    """POST Regard's goods/list endpoint with validated TTL caching."""
-    cached = _cache.get(cache_key)
-    if cached is not None:
-        return cached, True
+async def _fetch_search_json(
+    request_body: dict[str, Any],
+    cache_key: str,
+    limit: int,
+    *,
+    use_cache: bool = True,
+) -> tuple[Any, bool]:
+    """POST Regard's goods/list endpoint, optionally using the validated TTL cache."""
+    if use_cache:
+        cached = _cache.get(cache_key)
+        if cached is not None:
+            return cached, True
 
     async def fetch() -> Any:
         log_event("regard_search.http", endpoint=SEARCH_ENDPOINT, level=logging.DEBUG, logger_name=__name__)
@@ -293,16 +369,20 @@ async def _fetch_search_json(request_body: dict[str, Any], cache_key: str) -> tu
         _classify_http_status(status, text, "regard_search", allow_410=False, retry_after=retry_after)
         return _decode_json_body(text, "regard_search", status)
 
-    data = await _cache.get_or_fetch(cache_key, fetch, cache_if=_cacheable_search)
+    if not use_cache:
+        return await fetch(), False
+
+    data = await _cache.get_or_fetch(cache_key, fetch, cache_if=lambda payload: _cacheable_search(payload, limit))
     return data, False
 
 
-async def _fetch_card_json(product_id: str) -> tuple[int, Any, bool]:
-    """GET Regard's single product endpoint with validated TTL caching."""
+async def _fetch_card_json(product_id: str, *, use_cache: bool = True) -> tuple[int, Any, bool]:
+    """GET Regard's single product endpoint, optionally using the validated TTL cache."""
     cache_key = f"card:{product_id}"
-    cached = _cache.get(cache_key)
-    if isinstance(cached, tuple) and len(cached) == 2:
-        return cached[0], cached[1], True
+    if use_cache:
+        cached = _cache.get(cache_key)
+        if isinstance(cached, tuple) and len(cached) == 2:
+            return cached[0], cached[1], True
 
     url = CARD_ENDPOINT_TEMPLATE.format(product_id=product_id)
 
@@ -327,6 +407,10 @@ async def _fetch_card_json(product_id: str) -> tuple[int, Any, bool]:
         _classify_http_status(status, text, "regard_card", allow_410=True)
         return status, _decode_json_body(text, "regard_card", status)
 
+    if not use_cache:
+        status, data = await fetch()
+        return status, data, False
+
     status, data = await _cache.get_or_fetch(
         cache_key,
         fetch,
@@ -339,24 +423,138 @@ async def _fetch_card_json(product_id: str) -> tuple[int, Any, bool]:
 
 
 # START_BLOCK_TOOLS
-def _to_product(row: dict[str, Any]) -> RegardProduct:
-    return RegardProduct(
-        product_id=row["product_id"],
-        title=row["title"],
-        brand=row["brand"],
-        mpn=row["mpn"],
-        price_rub=row["price_rub"],
-        old_price_rub=row["old_price_rub"],
-        discount_percent=row["discount_percent"],
-        rating=row["rating"],
-        review_count=row["review_count"],
-        in_stock=row["in_stock"],
-        is_preorder=row["is_preorder"],
-        is_markdown=row["is_markdown"],
-        brief=row["brief"],
-        url=row["url"],
-        image=row["image"],
-    )
+async def _run_search(
+    query: str,
+    *,
+    page: int,
+    limit: int,
+    sort: SortOption,
+    include_out_of_stock: bool,
+    use_cache: bool,
+) -> RegardSearchResponse:
+    """Shared implementation for ``regard_search`` and uncached ``regard_selfcheck``."""
+    text = (query or "").strip()
+    if len(text) < 2:
+        raise_tool_error(BadRequestError("query must be at least 2 non-space characters"))
+    if sort not in _SORT_SCOPES:
+        raise_tool_error(BadRequestError(f"invalid sort {sort!r}: expected popularity, price_asc, or price_desc"))
+
+    sort_key, sort_dir = _SORT_SCOPES[sort]
+    start = (page - 1) * limit
+    scope: dict[str, Any] = {"search": text, sort_key: sort_dir}
+    if include_out_of_stock:
+        scope["showHidden"] = True
+    request_body = {"start": start, "length": limit, "scope": scope}
+    cache_key = f"search:{text.lower()}:{sort}:{page}:{limit}:{int(include_out_of_stock)}"
+
+    log_event("regard_search.start", query=text, page=page, limit=limit, sort=sort)
+    try:
+        payload, cached = await _fetch_search_json(request_body, cache_key, limit, use_cache=use_cache)
+        try:
+            parsed = parser.parse_search_payload(payload)
+        except ValueError as exc:
+            if use_cache:
+                _cache.invalidate(cache_key)
+            raise_tool_error(ParserDriftError(f"regard_search: {exc}", provider="regard"))
+            raise AssertionError("unreachable") from exc  # pragma: no cover
+
+        items = [_to_product(row) for row in parsed["items"][:limit]]
+        warnings = _search_warnings(payload, parsed, items, text)
+
+        total_available = parsed["total_available"]
+        has_next = total_available is not None and (start + len(items)) < total_available
+        healthy = not R.health_warnings(warnings)
+        log_event("regard_search.done", query=text, returned=len(items), total=total_available, cached=cached)
+        return RegardSearchResponse(
+            query=text,
+            sort=sort,
+            page=page,
+            total_available=total_available,
+            has_next_page=has_next,
+            returned=len(items),
+            items=items,
+            meta=MetaOut(
+                source="regard_search",
+                healthy=healthy,
+                warnings=R.bound_warnings(warnings),
+                cached=cached,
+            ),
+        )
+    except ToolError:
+        raise
+    except Exception as exc:
+        log_event("regard_search.error", error=_redact(str(exc)), exc_type=type(exc).__name__)
+        raise_tool_error_from(exc, _redact(f"regard_search failed: {exc}"), provider="regard")
+
+
+async def _run_card(product_id_or_url: str, *, use_cache: bool) -> RegardCardResponse:
+    """Shared implementation for ``regard_card`` and uncached ``regard_selfcheck``."""
+    pid = parser.extract_product_id(product_id_or_url)
+    if not pid:
+        raise_tool_error(
+            BadRequestError(
+                f"invalid product_id_or_url {product_id_or_url!r}: expected numeric Regard id or "
+                "https://www.regard.ru/product/<id>/... URL"
+            )
+        )
+
+    log_event("regard_card.start", product_id=pid)
+    try:
+        http_status, payload, cached = await _fetch_card_json(pid, use_cache=use_cache)
+        try:
+            parsed = parser.parse_card_payload(payload, http_status=http_status, requested_id=pid)
+        except ValueError as exc:
+            if use_cache:
+                _cache.invalidate(f"card:{pid}")
+            raise_tool_error(ParserDriftError(f"regard_card: {exc}", provider="regard"))
+            raise AssertionError("unreachable") from exc  # pragma: no cover
+
+        if parsed["status"] == "not_found":
+            if use_cache:
+                _cache.invalidate(f"card:{pid}")
+            raise_tool_error(
+                NotFoundError(f"regard_card: product {pid} not found ({parsed['message']})", provider="regard")
+            )
+
+        warnings = _card_warnings(parsed)
+        specs = [RegardSpec(**spec) for spec in parsed["specs"]]
+        healthy = not R.health_warnings(warnings)
+        log_event(
+            "regard_card.done", product_id=pid, price=parsed["price_rub"], in_stock=parsed["in_stock"], cached=cached
+        )
+        return RegardCardResponse(
+            product_id=parsed["product_id"],
+            title=parsed["title"],
+            brand=parsed["brand"],
+            mpn=parsed["mpn"],
+            alternative_mpns=parsed["alternative_mpns"],
+            price_rub=parsed["price_rub"],
+            old_price_rub=parsed["old_price_rub"],
+            discount_percent=parsed["discount_percent"],
+            rating=parsed["rating"],
+            review_count=parsed["review_count"],
+            in_stock=parsed["in_stock"],
+            is_preorder=parsed["is_preorder"],
+            is_markdown=parsed["is_markdown"],
+            category_path=parsed["category_path"],
+            brief=parsed["brief"],
+            description=parsed["description"],
+            specs=specs,
+            badges=parsed["badges"],
+            url=parsed["url"],
+            image=parsed["image"],
+            meta=MetaOut(
+                source="regard_card",
+                healthy=healthy,
+                warnings=R.bound_warnings(warnings),
+                cached=cached,
+            ),
+        )
+    except ToolError:
+        raise
+    except Exception as exc:
+        log_event("regard_card.error", error=_redact(str(exc)), exc_type=type(exc).__name__)
+        raise_tool_error_from(exc, _redact(f"regard_card failed: {exc}"), provider="regard")
 
 
 @mcp.tool(
@@ -409,71 +607,14 @@ async def regard_search(
 
     Full field list and error codes: `guide://regard/regard_search`.
     """
-    text = (query or "").strip()
-    if len(text) < 2:
-        raise_tool_error(BadRequestError("query must be at least 2 non-space characters"))
-    if sort not in _SORT_SCOPES:
-        raise_tool_error(BadRequestError(f"invalid sort {sort!r}: expected popularity, price_asc, or price_desc"))
-
-    sort_key, sort_dir = _SORT_SCOPES[sort]
-    start = (page - 1) * limit
-    scope: dict[str, Any] = {"search": text, sort_key: sort_dir}
-    if include_out_of_stock:
-        scope["showHidden"] = True
-    request_body = {"start": start, "length": limit, "scope": scope}
-    cache_key = f"search:{text.lower()}:{sort}:{page}:{limit}:{int(include_out_of_stock)}"
-
-    log_event("regard_search.start", query=text, page=page, limit=limit, sort=sort)
-    try:
-        payload, cached = await _fetch_search_json(request_body, cache_key)
-        try:
-            parsed = parser.parse_search_payload(payload)
-        except ValueError as exc:
-            _cache.invalidate(cache_key)
-            raise_tool_error(ParserDriftError(f"regard_search: {exc}", provider="regard"))
-            raise AssertionError("unreachable") from exc  # pragma: no cover
-
-        items = [_to_product(row) for row in parsed["items"][:limit]]
-        warnings: list[str] = list(parsed["parser_warnings"])
-        if items:
-            drift = R.shape_drift_warning(payload, parser.SEARCH_REQUIRED_FAMILIES, source="regard_search")
-            if drift:
-                warnings.append(drift)
-            warnings.extend(R.validate_items(items, require_title=True))
-            in_stock_items = [item for item in items if item.in_stock is not False]
-            if in_stock_items and all(item.price_rub is None for item in in_stock_items):
-                warnings.append("no_prices_on_page: every in-stock item lacks a readable price — likely API drift")
-            if parsed["inaccurate"]:
-                warnings.append(
-                    "info:inaccurate_search: Regard relaxed the query (inaccurate=true); verify titles match"
-                )
-        else:
-            warnings.append(f"info:no_results: Regard found nothing for {text!r}")
-
-        total_available = parsed["total_available"]
-        has_next = total_available is not None and (start + len(items)) < total_available
-        healthy = not R.health_warnings(warnings)
-        log_event("regard_search.done", query=text, returned=len(items), total=total_available, cached=cached)
-        return RegardSearchResponse(
-            query=text,
-            sort=sort,
-            page=page,
-            total_available=total_available,
-            has_next_page=has_next,
-            returned=len(items),
-            items=items,
-            meta=MetaOut(
-                source="regard_search",
-                healthy=healthy,
-                warnings=R.bound_warnings(warnings),
-                cached=cached,
-            ),
-        )
-    except ToolError:
-        raise
-    except Exception as exc:
-        log_event("regard_search.error", error=_redact(str(exc)), exc_type=type(exc).__name__)
-        raise_tool_error_from(exc, _redact(f"regard_search failed: {exc}"), provider="regard")
+    return await _run_search(
+        query,
+        page=page,
+        limit=limit,
+        sort=sort,
+        include_out_of_stock=include_out_of_stock,
+        use_cache=True,
+    )
 
 
 @mcp.tool(
@@ -508,76 +649,7 @@ async def regard_card(
 
     Full field list and error codes: `guide://regard/regard_card`.
     """
-    pid = parser.extract_product_id(product_id_or_url)
-    if not pid:
-        raise_tool_error(
-            BadRequestError(
-                f"invalid product_id_or_url {product_id_or_url!r}: expected numeric Regard id or "
-                "https://www.regard.ru/product/<id>/... URL"
-            )
-        )
-
-    log_event("regard_card.start", product_id=pid)
-    try:
-        http_status, payload, cached = await _fetch_card_json(pid)
-        try:
-            parsed = parser.parse_card_payload(payload, http_status=http_status, requested_id=pid)
-        except ValueError as exc:
-            _cache.invalidate(f"card:{pid}")
-            raise_tool_error(ParserDriftError(f"regard_card: {exc}", provider="regard"))
-            raise AssertionError("unreachable") from exc  # pragma: no cover
-
-        if parsed["status"] == "not_found":
-            _cache.invalidate(f"card:{pid}")
-            raise_tool_error(
-                NotFoundError(f"regard_card: product {pid} not found ({parsed['message']})", provider="regard")
-            )
-
-        warnings: list[str] = list(parsed["parser_warnings"])
-        if parsed["in_stock"] is False:
-            warnings.append("info:out_of_stock: product is currently unavailable on Regard (price_rub is null)")
-        elif parsed["price_rub"] is None:
-            warnings.append("no_price: in-stock product carries no readable price on Regard")
-        warnings.extend(R.validate_offer(parsed))
-
-        specs = [RegardSpec(**spec) for spec in parsed["specs"]]
-        healthy = not R.health_warnings(warnings)
-        log_event(
-            "regard_card.done", product_id=pid, price=parsed["price_rub"], in_stock=parsed["in_stock"], cached=cached
-        )
-        return RegardCardResponse(
-            product_id=parsed["product_id"],
-            title=parsed["title"],
-            brand=parsed["brand"],
-            mpn=parsed["mpn"],
-            alternative_mpns=parsed["alternative_mpns"],
-            price_rub=parsed["price_rub"],
-            old_price_rub=parsed["old_price_rub"],
-            discount_percent=parsed["discount_percent"],
-            rating=parsed["rating"],
-            review_count=parsed["review_count"],
-            in_stock=parsed["in_stock"],
-            is_preorder=parsed["is_preorder"],
-            is_markdown=parsed["is_markdown"],
-            category_path=parsed["category_path"],
-            brief=parsed["brief"],
-            description=parsed["description"],
-            specs=specs,
-            badges=parsed["badges"],
-            url=parsed["url"],
-            image=parsed["image"],
-            meta=MetaOut(
-                source="regard_card",
-                healthy=healthy,
-                warnings=R.bound_warnings(warnings),
-                cached=cached,
-            ),
-        )
-    except ToolError:
-        raise
-    except Exception as exc:
-        log_event("regard_card.error", error=_redact(str(exc)), exc_type=type(exc).__name__)
-        raise_tool_error_from(exc, _redact(f"regard_card failed: {exc}"), provider="regard")
+    return await _run_card(product_id_or_url, use_cache=True)
 
 
 # END_BLOCK_TOOLS
@@ -587,7 +659,7 @@ async def regard_card(
 # CLI-only drift canary: ``marketplace-mcp doctor`` imports and calls regard_selfcheck()
 # directly. Deliberately NOT registered as an MCP tool (selfchecks are operator diagnostics).
 async def regard_selfcheck(ctx: Context | None = None) -> RegardSelfcheckResponse:
-    """Probe Regard's search and card APIs and return a tri-state canary verdict.
+    """Probe Regard's search and card APIs directly (bypassing TTL cache) and return a tri-state verdict.
 
     ``success`` — search and chained card parsed with readable prices.
     ``drift_detected`` — upstream answered but structure or prices failed to parse.
@@ -598,11 +670,23 @@ async def regard_selfcheck(ctx: Context | None = None) -> RegardSelfcheckRespons
     probe_id: str | None = None
 
     try:
-        search = await regard_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
+        search = await _run_search(
+            _settings.selfcheck_query,
+            page=1,
+            limit=5,
+            sort="popularity",
+            include_out_of_stock=False,
+            use_cache=False,
+        )
         priced = [item for item in search.items if item.price_rub is not None]
         reason = R.price_gate(len(search.items), len(priced))
-        healthy = bool(search.items) and bool(priced)
-        notes = [] if healthy else ["search parsed but produced no priced items"]
+        healthy = bool(search.items) and bool(priced) and search.meta.healthy
+        notes: list[str] = []
+        if not healthy:
+            if not search.items or not priced:
+                notes.append("search parsed but produced no priced items")
+            else:
+                notes.extend(R.health_warnings(search.meta.warnings) or ["search reported unhealthy metadata"])
         checks["search"] = RegardSelfcheckEntry.model_validate(
             {
                 "state": "healthy" if healthy else "drift",
@@ -622,9 +706,11 @@ async def regard_selfcheck(ctx: Context | None = None) -> RegardSelfcheckRespons
 
     if probe_id:
         try:
-            card = await regard_card(product_id_or_url=probe_id, ctx=None)
-            healthy = bool(card.title) and (card.price_rub is not None or card.in_stock is False)
-            notes = [] if healthy else ["card parsed without usable title or price"]
+            card = await _run_card(probe_id, use_cache=False)
+            healthy = bool(card.title) and (card.price_rub is not None or card.in_stock is False) and card.meta.healthy
+            notes = []
+            if not healthy:
+                notes.extend(R.health_warnings(card.meta.warnings) or ["card parsed without usable title or price"])
             checks["card"] = RegardSelfcheckEntry(
                 state="healthy" if healthy else "drift",
                 detail=f"id={card.product_id} title={card.title[:35]!r} price={card.price_rub} specs={len(card.specs)}",
