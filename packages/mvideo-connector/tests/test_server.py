@@ -143,6 +143,21 @@ async def test_mvideo_search_empty_results_stay_healthy(monkeypatch: pytest.Monk
     assert any(w.startswith("info:no_results") for w in res.meta.warnings)
 
 
+async def test_mvideo_search_offset_past_total_returns_honest_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub_request_json(
+        monkeypatch,
+        {"/bff/products/v2/search": {"success": True, "messages": [], "body": {"total": 58, "products": []}}},
+    )
+
+    res = await server.mvideo_search(query="dyson v15", limit=12, offset=60)
+    assert res.count == 0
+    assert res.total_available == 58
+    assert res.offset == 60
+    assert res.items == []
+    assert res.meta.healthy is True
+    assert any(w.startswith("info:no_results") for w in res.meta.warnings)
+
+
 async def test_mvideo_search_rejects_whitespace_query() -> None:
     with pytest.raises(ToolError) as excinfo:
         await server.mvideo_search(query="   ")
@@ -221,6 +236,30 @@ async def test_mvideo_card_maps_404_to_not_found(monkeypatch: pytest.MonkeyPatch
     payload = _error_payload(excinfo.value)
     assert payload["error"] == "not_found"
     assert payload["retryable"] is False
+
+
+async def test_mvideo_card_does_not_cache_unpriced_in_stock_and_recovers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R-CACHE-VALIDATED: an in-stock M.Video card with missing prices must not enter _cache."""
+    price_responses = iter([{"success": True, "body": {"materialPrices": []}}, _load("prices.json")])
+    calls = _stub_request_json(
+        monkeypatch,
+        {
+            "/bff/product-details?productId=400839571": _load("card.json"),
+            "/bff/products/prices?productIds=400839571": lambda *_a: next(price_responses),
+        },
+    )
+
+    bad = await server.mvideo_card(product_url="400839571")
+    assert bad.is_available is True
+    assert bad.price_rub is None
+    assert bad.meta.healthy is False
+
+    recovered = await server.mvideo_card(product_url="400839571")
+    assert recovered.meta.healthy is True
+    assert recovered.tier_used == "http_bff"
+    assert recovered.meta.cached is False
+    assert recovered.price_rub == 69999.0
+    assert len(calls) == 4
 
 
 # END_BLOCK_CARD_TESTS

@@ -179,6 +179,14 @@ def test_parse_search_ids_distinguishes_empty_from_drift() -> None:
     empty = {"success": True, "body": {"total": 0, "products": []}}
     assert parser.parse_search_ids(empty) == ("empty", [], 0)
 
+    # Pagination past total is an honest empty page, not parser drift.
+    past_end = {"success": True, "body": {"total": 58, "products": []}}
+    assert parser.parse_search_ids(past_end, offset=58) == ("empty", [], 58)
+    assert parser.parse_search_ids(past_end, offset=60) == ("empty", [], 58)
+    # Within-range empty products with positive total stays drift.
+    assert parser.parse_search_ids(past_end, offset=0) == ("drift", [], 58)
+    assert parser.parse_search_ids(past_end, offset=12) == ("drift", [], 58)
+
     drift_false = {"success": False, "body": {"total": 0, "products": []}}
     assert parser.parse_search_ids(drift_false)[0] == "drift"
 
@@ -187,6 +195,7 @@ def test_parse_search_ids_distinguishes_empty_from_drift() -> None:
 
     drift_bad_ids = {"success": True, "body": {"total": 10, "products": ["not-an-id"]}}
     assert parser.parse_search_ids(drift_bad_ids)[0] == "drift"
+    assert parser.parse_search_ids(drift_bad_ids, offset=20)[0] == "drift"
 
 
 def test_card_flags_showcase_used_soldout_and_personal_price() -> None:

@@ -156,11 +156,11 @@ def _extract_key_properties(raw: Any, *, max_items: int = 20) -> dict[str, str]:
 # START_BLOCK_PARSERS
 # START_CONTRACT: parse_search_ids
 # PURPOSE: Extract validated numeric product ids and total count from /bff/products/v2/search.
-# INPUTS: Decoded JSON payload from M.Video BFF search.
+# INPUTS: Decoded JSON payload from M.Video BFF search and requested pagination offset.
 # OUTPUTS: (status, product_ids, total_available) where status is 'ok', 'empty', or 'drift'.
 # SIDE_EFFECTS: None (pure).
 # END_CONTRACT: parse_search_ids
-def parse_search_ids(payload: Any) -> tuple[str, list[str], int | None]:
+def parse_search_ids(payload: Any, *, offset: int = 0) -> tuple[str, list[str], int | None]:
     """Validate and extract product ids from ``/bff/products/v2/search``."""
     if not isinstance(payload, dict) or payload.get("success") is not True:
         return "drift", [], None
@@ -173,8 +173,8 @@ def parse_search_ids(payload: Any) -> tuple[str, list[str], int | None]:
     total = R.coerce_int(body.get("total"))
     pids = [str(item).strip() for item in raw_products if _BARE_ID_RE.fullmatch(str(item).strip())]
     if not pids:
-        if total == 0 or (total is None and len(raw_products) == 0):
-            return "empty", [], 0 if total == 0 else None
+        if len(raw_products) == 0 and (total == 0 or total is None or (total > 0 and offset >= total)):
+            return "empty", [], 0 if total == 0 else total
         return "drift", [], total
     return "ok", pids, total
 

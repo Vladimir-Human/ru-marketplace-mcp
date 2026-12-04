@@ -224,7 +224,7 @@ def _parse_reviews(raw_list: Any, *, max_reviews: int = 20) -> list[EldoradoRevi
         comment = R.flatten_text(R.first_present(entry, "comment", "text", default="")) or ""
         pros = R.flatten_text(entry.get("advantages")) or ""
         cons = R.flatten_text(entry.get("disadvantages")) or ""
-        date = R.flatten_text(R.first_present(entry, "date", "created_at", default="")) or ""
+        date = R.flatten_text(R.first_present(entry, "createdAt", "date", "created_at", default="")) or ""
         votes_up = R.coerce_int(R.first_present(entry, "likesCount", "likes_count", default=0)) or 0
         votes_down = R.coerce_int(R.first_present(entry, "dislikesCount", "dislikes_count", default=0)) or 0
         if not (comment or pros or cons or rating is not None):

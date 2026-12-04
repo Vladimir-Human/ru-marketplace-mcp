@@ -306,7 +306,7 @@ async def mvideo_search(
             return response
 
         search_payload = await _fetch_search_ids(clean_query, offset=offset, limit=limit)
-        status_kind, pids, total = parser.parse_search_ids(search_payload)
+        status_kind, pids, total = parser.parse_search_ids(search_payload, offset=offset)
         if status_kind == "drift":
             raise_tool_error(
                 ParserDriftError(

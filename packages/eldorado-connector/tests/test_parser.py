@@ -113,6 +113,8 @@ def test_real_captured_card_data_matches_ground_truth_and_strips_reviewer_pii() 
     assert card.review_count == 5
     assert card.rating_stars == {1: 0, 2: 0, 3: 0, 4: 3, 5: 2}
     assert len(card.reviews) >= 3
+    assert card.reviews[0].date == "2026-02-03T01:00:37+03:00"
+    assert all(r.date for r in card.reviews)
     assert card.specs
     assert card.url == "https://www.eldorado.ru/products/400451018"
     assert card.image_url.startswith("https://mcdn.mvideo.ru/")

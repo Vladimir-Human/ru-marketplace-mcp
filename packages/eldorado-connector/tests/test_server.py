@@ -142,6 +142,46 @@ async def test_eldorado_search_raises_parser_drift_on_unreadable_body(monkeypatc
     assert _error_payload(excinfo.value)["error"] == "parser_drift"
 
 
+async def test_eldorado_search_does_not_cache_unpriced_and_recovers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R-CACHE-VALIDATED: an unhealthy unpriced search must never poison _cache."""
+    unpriced_arr = json.dumps(
+        [
+            {"_1": 2},
+            "ui/pages/Search/Search",
+            {"_3": 4},
+            "data",
+            {"_5": 6},
+            "initialListingChunk",
+            {"_7": 8, "_9": 10},
+            "total",
+            1,
+            "items",
+            [11],
+            {"_12": 13, "_14": 15, "_16": 17},
+            "skuId",
+            400444019,
+            "title",
+            "Товар без цены",
+            "customerPrice",
+            0,
+        ]
+    )
+    responses = iter([(200, unpriced_arr), (200, _raw("search_data.json"))])
+    calls = _stub_fetch_text(monkeypatch, {"/search.data": lambda *_a: next(responses)})
+
+    bad = await server.eldorado_search(query="dyson v15", limit=5)
+    assert bad.meta.healthy is False
+    assert any("no_prices_on_page" in w for w in bad.meta.warnings)
+    assert all(it.price_rub is None for it in bad.items)
+
+    recovered = await server.eldorado_search(query="dyson v15", limit=5)
+    assert recovered.meta.healthy is True
+    assert recovered.tier_used == "http_data"
+    assert recovered.meta.cached is False
+    assert recovered.items[0].price_rub == 111848.0
+    assert len(calls) == 2
+
+
 # END_BLOCK_SEARCH_TESTS
 
 
@@ -196,6 +236,51 @@ async def test_eldorado_card_maps_404_to_not_found(monkeypatch: pytest.MonkeyPat
     payload = _error_payload(excinfo.value)
     assert payload["error"] == "not_found"
     assert payload["retryable"] is False
+
+
+async def test_eldorado_card_does_not_cache_unpriced_in_stock_and_recovers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R-CACHE-VALIDATED: an in-stock card missing its price must not enter _cache."""
+    unpriced_card_arr = json.dumps(
+        [
+            {"_1": 2},
+            "ui/pages/ProductPage/ProductPage",
+            {"_3": 4},
+            "data",
+            {"_5": 6, "_7": 8, "_9": 10},
+            "product",
+            {"_11": 12, "_13": 14, "_15": 16},
+            "summary",
+            {"_17": 18, "_19": 20, "_13": 14},
+            "priceBlock",
+            {"_21": 22},
+            "sku_id",
+            400451018,
+            "name",
+            "Пылесос ручной Dyson V15 Detect Gold Absolute",
+            "customer_price",
+            0,
+            "isOutOfStock",
+            False,
+            "leftoversQuantity",
+            1,
+            "priceLabel",
+            "",
+        ]
+    )
+    responses = iter([(200, unpriced_card_arr), (200, _raw("card_data.json"))])
+    calls = _stub_fetch_text(monkeypatch, {"/products/400451018.data": lambda *_a: next(responses)})
+
+    bad = await server.eldorado_card(product_url="400451018")
+    assert bad.is_available is True
+    assert bad.price_rub is None
+    assert bad.meta.healthy is False
+
+    recovered = await server.eldorado_card(product_url="400451018")
+    assert recovered.meta.healthy is True
+    assert recovered.tier_used == "http_data"
+    assert recovered.meta.cached is False
+    assert recovered.price_rub == 104086.0
+    assert len(calls) == 2
 
 
 # END_BLOCK_CARD_TESTS
