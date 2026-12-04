@@ -59,7 +59,7 @@ from mcp_core.errors import (
 )
 from mcp_core.kit import polite_wait, render_json
 from mcp_core.output_schema import apply_compact_output_schemas
-from mcp_core.pacing import Pacer
+from mcp_core.pacing import Pacer, host_cooldowns
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.sources import BY_NAME
@@ -107,9 +107,26 @@ _cdp_lock = asyncio.Lock()
 
 
 # START_BLOCK_TRANSPORT_AND_GUARDS
+_APTEKA_HOST = "apteka.ru"
+_DEFAULT_429_COOLDOWN_S = 60.0
+
+
 async def _polite_wait() -> None:
     """Space Apteka.ru navigations out via ``_min_gap``."""
     await polite_wait(_pacer, _min_gap)
+
+
+def _check_cooldown() -> None:
+    """Fast-fail before CDP navigation if apteka.ru has an active host cooldown."""
+    active = host_cooldowns().active(_APTEKA_HOST)
+    if active is not None:
+        raise_tool_error(RateLimitedError("apteka", retry_after_s=active.remaining_s))
+
+
+def _mark_render_ok() -> None:
+    """Reset refusal backoff and clear any expired cooldown after a clean non-wall render."""
+    _pacer.record_success()
+    host_cooldowns().clear(_APTEKA_HOST)
 
 
 def _reject_qrator_wall(payload: dict[str, Any], cache_key: Any) -> None:
@@ -130,6 +147,7 @@ def _reject_qrator_wall(payload: dict[str, Any], cache_key: Any) -> None:
 async def _cdp_render(url: str, extract_js: str, wait_ms: int, ctx: Context | None) -> dict[str, Any]:
     """Open ``url`` in the operator's Chrome over CDP and execute ``extract_js``."""
     _ = ctx
+    _check_cooldown()
     return await render_json(
         url,
         extract_js,
@@ -148,7 +166,8 @@ def _raise_nav_blocked(exc: NavBlocked, *, allow_not_found: bool = False) -> Non
         raise_tool_error(NotFoundError("Apteka.ru product card not found (HTTP 404).", provider="apteka"))
     if exc.status == 429:
         _pacer.record_refusal()
-        raise_tool_error(RateLimitedError("apteka", retry_after_s=60.0))
+        host_cooldowns().record(_APTEKA_HOST, _DEFAULT_429_COOLDOWN_S, reason="rate_limited", status_code=429)
+        raise_tool_error(RateLimitedError("apteka", retry_after_s=_DEFAULT_429_COOLDOWN_S))
     if exc.status == 432:
         _pacer.record_refusal()
         raise_tool_error(
@@ -209,6 +228,7 @@ async def apteka_search(
     cache_key = ("search", clean_query.lower(), limit)
 
     async def _fetch_and_parse() -> AptekaSearchResponse:
+        _check_cooldown()
         try:
             payload = await _cdp_render(url, _SEARCH_EXTRACT_JS, _settings.render_wait_ms, ctx)
         except NavBlocked as exc:
@@ -221,6 +241,7 @@ async def apteka_search(
             raise AssertionError("unreachable") from exc  # pragma: no cover
 
         _reject_qrator_wall(payload, cache_key)
+        _mark_render_ok()
         try:
             items, total, is_empty, warnings = extract.search_items_from_payload(payload)
         except ValueError as exc:
@@ -302,6 +323,7 @@ async def apteka_card(
     cache_key = ("card", pid)
 
     async def _fetch_and_parse() -> AptekaCardResponse:
+        _check_cooldown()
         try:
             payload = await _cdp_render(url, _CARD_EXTRACT_JS, _settings.render_wait_ms, ctx)
         except NavBlocked as exc:
@@ -314,6 +336,7 @@ async def apteka_card(
             raise AssertionError("unreachable") from exc  # pragma: no cover
 
         _reject_qrator_wall(payload, cache_key)
+        _mark_render_ok()
         if extract.is_card_not_found(payload):
             raise_tool_error(NotFoundError(f"apteka_card: SKU {pid} not found on Apteka.ru", provider="apteka"))
         try:
@@ -345,6 +368,7 @@ async def apteka_selfcheck(ctx: Context | None = None) -> AptekaSelfcheckRespons
             extract.build_search_url(query), _SEARCH_EXTRACT_JS, _settings.render_wait_ms, ctx
         )
         _reject_qrator_wall(search_payload, "__selfcheck__")
+        _mark_render_ok()
         items, total, _is_empty, _warnings = extract.search_items_from_payload(search_payload)
         identified = len(items)
         priced = sum(1 for item in items if item.price_rub is not None or item.min_price_rub is not None)
@@ -387,6 +411,7 @@ async def apteka_selfcheck(ctx: Context | None = None) -> AptekaSelfcheckRespons
                 extract.build_card_url(first_id), _CARD_EXTRACT_JS, _settings.render_wait_ms, ctx
             )
             _reject_qrator_wall(card_payload, "__selfcheck__")
+            _mark_render_ok()
             card, card_warnings = extract.card_from_payload(card_payload, expected_id=first_id)
             if not card.title:
                 checks["card"] = R.selfcheck_entry(

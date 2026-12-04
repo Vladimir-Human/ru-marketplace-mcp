@@ -53,7 +53,9 @@ _NEXT_OPEN_RE = re.compile(r'<script\b[^>]*\bid=["\']__NEXT_DATA__["\'][^>]*>', 
 _SCRIPT_CLOSE_RE = re.compile(r"</script>", re.IGNORECASE)
 
 _DOSAGE_RE = re.compile(
-    r"\b\d+(?:[.,]\d+)?\s*(?:мг|г|мкг|мл|%|ме)(?:\s*\+\s*\d+(?:[.,]\d+)?\s*(?:мг|г|мкг|мл|%|ме))*\b",
+    r"(?<![A-Za-zА-Яа-яЁё0-9])\d+(?:[.,]\d+)?\s*(?:мг|г|мкг|мл|%|ме)"
+    r"(?:\s*\+\s*\d+(?:[.,]\d+)?\s*(?:мг|г|мкг|мл|%|ме))*"
+    r"(?=$|[\s,.;:)/\]])",
     re.IGNORECASE,
 )
 _PACK_COUNT_RE = re.compile(
@@ -175,7 +177,9 @@ def _https_url_or_none(raw: Any) -> str | None:
     return text if parts.scheme == "https" and bool(parts.hostname) else None
 
 
-def _positive_rating(raw: Any) -> float | None:
+def _positive_rating(raw: Any, *, review_count: int | None = None) -> float | None:
+    if review_count is not None and review_count <= 0:
+        return None
     if raw is None or isinstance(raw, bool):
         return None
     if isinstance(raw, (int, float)):
@@ -427,7 +431,7 @@ def _parse_reviews(raw_reviews: Any, limit: int = 10) -> list[ZdravcityReviewOut
     return out
 
 
-def parse_card_html(html: str) -> tuple[ZdravcityCardResponse, list[str]]:
+def parse_card_html(html: str, *, expected_alias: str | None = None) -> tuple[ZdravcityCardResponse, list[str]]:
     """Parse Zdravcity product card HTML (``productV2``) into ``ZdravcityCardResponse``."""
     data = extract_next_data(html)
     props = data.get("props")
@@ -445,12 +449,29 @@ def parse_card_html(html: str) -> tuple[ZdravcityCardResponse, list[str]]:
     alias = R.flatten_text(attrs.get("alias"))
     if not title or not alias:
         raise ValueError("Zdravcity productV2.attributes is missing name or alias")
+    if expected_alias is not None and alias.lower() != expected_alias.lower():
+        raise ValueError(f"Zdravcity card alias mismatch: expected {expected_alias}, got {alias}")
 
     warnings: list[str] = []
-    order_p, book_p, old_p, booking_only, avail_order, avail_book, exp_date = _parse_card_prices(pv2.get("prices"))
+    raw_prices = pv2.get("prices")
+    order_p, book_p, old_p, booking_only, avail_order, avail_book, exp_date = _parse_card_prices(raw_prices)
     in_stock = avail_order or avail_book
     if order_p is None and book_p is None:
-        warnings.append("no_price: Zdravcity card returned no readable order or booking price")
+        explicit_oos = isinstance(raw_prices, list) and (
+            not raw_prices
+            or all(
+                isinstance(entry, Mapping)
+                and (
+                    (R.coerce_int(entry.get("maxQuantity")) or 0) <= 0
+                    or not (isinstance(entry.get("deliveries"), list) and entry.get("deliveries"))
+                )
+                for entry in raw_prices
+            )
+        )
+        if explicit_oos:
+            warnings.append("info:out_of_stock: Zdravcity reports item currently out of stock")
+        else:
+            warnings.append("no_price: Zdravcity card returned no readable order or booking price")
 
     brand_obj = pv2.get("brand")
     brand = R.flatten_text(brand_obj.get("name")) if isinstance(brand_obj, Mapping) else None
@@ -494,7 +515,7 @@ def parse_card_html(html: str) -> tuple[ZdravcityCardResponse, list[str]]:
         available_for_order=avail_order,
         available_for_booking=avail_book,
         expiration_date=exp_date,
-        rating=_positive_rating(attrs.get("rating")),
+        rating=_positive_rating(attrs.get("rating"), review_count=review_count),
         review_count=review_count,
         url=page_link(rel_url, SITE_BASE, DEFAULT_ALLOWED_HOSTS) or None,
         image_url=image_url,

@@ -257,3 +257,88 @@ async def test_selfcheck_uncached_and_price_gated(monkeypatch: pytest.MonkeyPatc
     r2 = await server.zdravcity_selfcheck()
     assert r2.status == "drift_detected"
     assert r2.checks["search"].reason == "no_prices"
+
+
+@pytest.mark.req("R-ZDRAVCITY-CONNECTOR.prices")
+def test_dosage_percent_extraction() -> None:
+    assert parser.parse_title_pharmacy_facts("Гидрокортизон мазь 1%")[0] == "1%"
+    assert parser.parse_title_pharmacy_facts("Диклофенак гель 5% 50 г")[0] == "5%"
+    assert parser.parse_title_pharmacy_facts("Хлоргексидин раствор 0,05% 100 мл")[0] == "0,05%"
+
+
+@pytest.mark.req("R-ZDRAVCITY-CONNECTOR.isolation")
+async def test_card_oos_healthy_unrated_none_alias_mismatch_and_all_oos_search(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 1. OOS card (prices=[]) + unrated card (reviewsCount=0, rating=5) -> healthy info:out_of_stock, rating=None
+    oos_card_payload = {
+        "props": {
+            "pageProps": {
+                "productV2": {
+                    "attributes": {
+                        "sku": "0123456",
+                        "alias": "gidrokortizon-maz-1-0123456",
+                        "name": "Гидрокортизон мазь 1% 10 г",
+                        "rating": 5,
+                        "reviewsCount": 0,
+                        "mnns": [{"title": "Гидрокортизон"}],
+                    },
+                    "prices": [],
+                    "reviews": [],
+                }
+            }
+        }
+    }
+    oos_card_html = f'<script id="__NEXT_DATA__">{json.dumps(oos_card_payload)}</script>'
+    card, warnings = parser.parse_card_html(oos_card_html, expected_alias="gidrokortizon-maz-1-0123456")
+    assert card.in_stock is False
+    assert card.price_rub is None
+    assert card.booking_price_rub is None
+    assert card.rating is None
+    assert not any(w.startswith("no_price:") for w in warnings)
+    assert any(w.startswith("info:out_of_stock") for w in warnings)
+
+    # 2. Alias mismatch on zdravcity_card must raise parser_drift
+    nekst_fx = _read("card_nekst_348881_live.html")
+
+    async def fake_card_raw(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        return 200, nekst_fx
+
+    monkeypatch.setattr(server, "_request_raw", fake_card_raw)
+    with pytest.raises(ToolError) as exc:
+        await server.zdravcity_card(alias_or_url="completely-different-alias-999")
+    assert json.loads(str(exc.value))["error"] == "parser_drift"
+
+    # 3. All-OOS search page must be healthy with info:all_out_of_stock
+    oos_search_payload = {
+        "props": {
+            "pageProps": {
+                "total": 1,
+                "pagination": {"pagesCount": 1},
+                "products": [
+                    {
+                        "sku": "0123456",
+                        "alias": "gidrokortizon-maz-1-0123456",
+                        "name": "Гидрокортизон мазь 1% 10 г",
+                        "availableForOrder": False,
+                        "availableForBooking": False,
+                        "maxQuantity": 0,
+                        "price": 99,
+                        "prices": [],
+                    }
+                ],
+            }
+        }
+    }
+    oos_search_html = f'<script id="__NEXT_DATA__">{json.dumps(oos_search_payload)}</script>'
+
+    async def fake_oos_search(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        return 200, oos_search_html
+
+    monkeypatch.setattr(server, "_request_raw", fake_oos_search)
+    res = await server.zdravcity_search(query="редкая мазь")
+    assert res.count == 1
+    assert res.items[0].in_stock is False
+    assert res.items[0].price_rub is None
+    assert res.meta.healthy is True
+    assert any(w.startswith("info:all_out_of_stock") for w in res.meta.warnings)

@@ -55,6 +55,7 @@ from mcp_core.errors import (
 )
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
+from mcp_core.pacing import host_cooldowns, normalize_host
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.sources import BY_NAME
@@ -134,6 +135,7 @@ async def _request_raw(
                 retries=_settings.net_retries,
                 backoff_s=_settings.net_backoff_s,
                 limiter=_limiter,
+                default_429_cooldown_s=30.0,
             )
         except RateLimitedError as exc:
             raise_tool_error(RateLimitedError("zdravcity", retry_after_s=exc.retry_after_s))
@@ -159,7 +161,9 @@ async def _fetch_html(
 ) -> str:
     status, body = await _request_raw(url, params=params, label=label)
     if status == 429:
-        raise_tool_error(RateLimitedError("zdravcity"))
+        host = normalize_host(urllib.parse.urlsplit(url).hostname or "")
+        active = host_cooldowns().active(host) if host else None
+        raise_tool_error(RateLimitedError("zdravcity", retry_after_s=active.remaining_s if active else None))
     if status == 404:
         raise_tool_error(NotFoundError(f"{label}: product not found on Zdravcity", provider="zdravcity"))
     if status != 200:
@@ -244,8 +248,12 @@ async def zdravcity_search(
                         f"zdravcity_search: page 1 returned 0 items despite total={total}", provider="zdravcity"
                     )
                 )
-        elif all(item.price_rub is None and item.booking_price_rub is None for item in trimmed):
-            warnings.append("no_prices: Zdravcity returned items with zero readable prices")
+        else:
+            in_stock_rows = [item for item in trimmed if item.in_stock is not False]
+            if not in_stock_rows:
+                warnings.append("info:all_out_of_stock: Zdravcity reported all returned items out of stock")
+            elif all(item.price_rub is None and item.booking_price_rub is None for item in in_stock_rows):
+                warnings.append("no_prices: Zdravcity returned in-stock items with zero readable prices")
 
         meta = MetaOut(
             source="zdravcity_search", healthy=not R.health_warnings(warnings), warnings=R.bound_warnings(warnings)
@@ -312,7 +320,7 @@ async def zdravcity_card(
     async def _fetch_and_parse() -> ZdravcityCardResponse:
         html = await _fetch_html(f"{SITE_BASE}/p_{alias}.html", label="zdravcity_card")
         try:
-            card, warnings = parser.parse_card_html(html)
+            card, warnings = parser.parse_card_html(html, expected_alias=alias)
         except ValueError as exc:
             raise_tool_error(ParserDriftError(f"zdravcity_card: {exc}", provider="zdravcity"))
             raise AssertionError("unreachable") from exc  # pragma: no cover

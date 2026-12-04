@@ -117,6 +117,9 @@ _cache: TTLCache[Any] = TTLCache(ttl_s=_settings.cache_ttl, max_entries=128)
 
 
 # START_BLOCK_HTTP_TRANSPORT
+_DEFAULT_429_COOLDOWN_S = 30.0
+
+
 def _proxy() -> str | None:
     return (_settings.proxy.get_secret_value() or "").strip() or proxy_from_env("UTEKA_PROXY")
 
@@ -154,24 +157,24 @@ async def _request_raw(
                 request = client.build_request("GET", url, params=params)
                 response = await client.send(request, stream=True)
                 try:
-                    if host:
-                        if response.status_code == 429:
-                            delay = parse_retry_after(response.headers.get("retry-after"))
-                            if delay is not None and delay > 0:
-                                cooldowns.record(host, delay, reason="rate_limited", status_code=429)
-                        elif 200 <= response.status_code < 300:
-                            cooldowns.clear(host)
-                    limit = (
-                        min(_settings.max_body_bytes, 64_000)
-                        if response.status_code >= 400
-                        else _settings.max_body_bytes
-                    )
+                    status_code = response.status_code
+                    retry_after_s: float | None = None
+                    if status_code == 429:
+                        delay = parse_retry_after(response.headers.get("retry-after"))
+                        retry_after_s = delay if (delay is not None and delay > 0) else _DEFAULT_429_COOLDOWN_S
+                        if host:
+                            cooldowns.record(host, retry_after_s, reason="rate_limited", status_code=429)
+                    elif host and 200 <= status_code < 300:
+                        cooldowns.clear(host)
+                    limit = min(_settings.max_body_bytes, 64_000) if status_code >= 400 else _settings.max_body_bytes
                     text = await read_capped_text(response, limit)
                     location = response.headers.get("location") or ""
-                    result = (response.status_code, text, location)
+                    result = (status_code, text, location)
                 finally:
                     await response.aclose()
-                if response.status_code in RETRYABLE_STATUSES and attempt < retries:
+                if status_code == 429:
+                    raise_tool_error(RateLimitedError("uteka", retry_after_s=retry_after_s))
+                if status_code in RETRYABLE_STATUSES and attempt < retries:
                     last_result = result
                     await asyncio.sleep(backoff_s * (2**attempt))
                     continue
@@ -311,8 +314,12 @@ async def uteka_search(
                 raise_tool_error(
                     ParserDriftError(f"uteka_search: page 1 returned 0 items despite total={total}", provider="uteka")
                 )
-        elif all(item.min_price_rub is None for item in trimmed):
-            warnings.append("no_prices: Uteka returned items with zero readable pharmacy prices")
+        else:
+            in_stock_rows = [item for item in trimmed if item.in_stock is not False]
+            if not in_stock_rows:
+                warnings.append("info:all_out_of_stock: Uteka reported all returned items out of stock")
+            elif all(item.min_price_rub is None for item in in_stock_rows):
+                warnings.append("no_prices: Uteka returned in-stock items with zero readable pharmacy prices")
 
         meta = MetaOut(
             source="uteka_search", healthy=not R.health_warnings(warnings), warnings=R.bound_warnings(warnings)
@@ -382,6 +389,7 @@ async def uteka_card(
         raise AssertionError("unreachable")  # pragma: no cover
 
     kind, target = parsed_input
+    expected_num_id = target if kind == "id" else target.rsplit("-", 1)[-1]
     cache_key = ("card", kind, target, offers_limit)
 
     async def _fetch_and_parse() -> UtekaCardResponse:
@@ -392,7 +400,7 @@ async def uteka_card(
             allow_single_product_redirect=(kind == "id"),
         )
         try:
-            card, warnings = parser.parse_card_html(html, offers_limit=offers_limit)
+            card, warnings = parser.parse_card_html(html, expected_id=expected_num_id, offers_limit=offers_limit)
         except ValueError as exc:
             raise_tool_error(ParserDriftError(f"uteka_card: {exc}", provider="uteka"))
             raise AssertionError("unreachable") from exc  # pragma: no cover

@@ -141,6 +141,11 @@ def looks_like_wall_html(body: str) -> bool:
 # OUTPUTS: Decoded root object (typically a dict).
 # SIDE_EFFECTS: None; raises ValueError on malformed, out-of-range, overly deep, or oversized payloads.
 # END_CONTRACT: decode_nuxt_devalue
+def _is_ref_idx(value: Any) -> bool:
+    """Return True only for genuine non-bool integer devalue table references."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def decode_nuxt_devalue(raw_list: Any) -> Any:
     """Decode Nuxt 3 devalue array safely with cycle, depth and node-count guards."""
     if not isinstance(raw_list, list) or not raw_list:
@@ -153,10 +158,10 @@ def decode_nuxt_devalue(raw_list: Any) -> Any:
         nonlocal visits
         if depth > _MAX_DEVALUE_DEPTH:
             raise ValueError("Uteka __NUXT_DATA__ exceeded maximum nesting depth")
+        if not _is_ref_idx(idx) or not (0 <= idx < size):
+            raise ValueError(f"Uteka __NUXT_DATA__ index out of range: {idx!r}")
         if idx in cache:
             return cache[idx]
-        if not isinstance(idx, int) or isinstance(idx, bool) or not (0 <= idx < size):
-            raise ValueError(f"Uteka __NUXT_DATA__ index out of range: {idx!r}")
         visits += 1
         if visits > _MAX_DEVALUE_NODES:
             raise ValueError("Uteka __NUXT_DATA__ exceeded node budget")
@@ -164,11 +169,11 @@ def decode_nuxt_devalue(raw_list: Any) -> Any:
         val = raw_list[idx]
         if isinstance(val, list):
             if len(val) >= 2 and isinstance(val[0], str) and val[0] in _DEVALUE_WRAPPERS:
-                res = resolve(val[1], depth + 1) if isinstance(val[1], int) else val[1]
+                res = resolve(val[1], depth + 1) if _is_ref_idx(val[1]) else val[1]
                 cache[idx] = res
                 return res
             if len(val) == 2 and val[0] == "Set" and isinstance(val[1], list):
-                res_set = [resolve(item, depth + 1) if isinstance(item, int) else item for item in val[1]]
+                res_set = [resolve(item, depth + 1) if _is_ref_idx(item) else item for item in val[1]]
                 cache[idx] = res_set
                 return res_set
             if len(val) == 2 and val[0] == "Date":
@@ -180,13 +185,13 @@ def decode_nuxt_devalue(raw_list: Any) -> Any:
             out_list: list[Any] = []
             cache[idx] = out_list
             for item in val:
-                out_list.append(resolve(item, depth + 1) if isinstance(item, int) else item)
+                out_list.append(resolve(item, depth + 1) if _is_ref_idx(item) else item)
             return out_list
         if isinstance(val, dict):
             out_dict: dict[str, Any] = {}
             cache[idx] = out_dict
             for key, ref in val.items():
-                out_dict[str(key)] = resolve(ref, depth + 1) if isinstance(ref, int) else ref
+                out_dict[str(key)] = resolve(ref, depth + 1) if _is_ref_idx(ref) else ref
             return out_dict
         cache[idx] = val
         return val
@@ -400,7 +405,9 @@ def _parse_partner_offer(raw: Mapping[str, Any]) -> UtekaPartnerOfferOut | None:
     )
 
 
-def parse_card_html(html: str, *, offers_limit: int = 15) -> tuple[UtekaCardResponse, list[str]]:
+def parse_card_html(
+    html: str, *, expected_id: str | None = None, offers_limit: int = 15
+) -> tuple[UtekaCardResponse, list[str]]:
     """Parse Uteka product card HTML and partner-chain quotes into ``UtekaCardResponse``."""
     decoded = extract_nuxt_payload(html)
     data = decoded.get("data")
@@ -423,6 +430,8 @@ def parse_card_html(html: str, *, offers_limit: int = 15) -> tuple[UtekaCardResp
     title = R.flatten_text(product.get("fullTitle") or product.get("title"))
     if pid is None or pid <= 0 or not title:
         raise ValueError("Uteka card product is missing positive productId or title")
+    if expected_id is not None and str(pid) != expected_id:
+        raise ValueError(f"Uteka card productId mismatch: expected {expected_id}, got {pid}")
 
     warnings: list[str] = []
     is_avail = product.get("isAvailable") if isinstance(product.get("isAvailable"), bool) else None

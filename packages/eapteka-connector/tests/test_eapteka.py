@@ -243,3 +243,73 @@ async def test_selfcheck_uncached_and_price_gated(monkeypatch: pytest.MonkeyPatc
     r2 = await server.eapteka_selfcheck()
     assert r2.status == "drift_detected"
     assert r2.checks["search"].reason == "no_prices"
+
+
+@pytest.mark.req("R-EAPTEKA-CONNECTOR.prices")
+def test_search_excludes_trailing_recommendations_after_listing_close() -> None:
+    fx = _read("search_ibuprofen400_live.html")
+    rec_article = (
+        '<section class="recommendations">'
+        '<article class="listing-card" data-xml-id="999999">'
+        '<a class="listing-card__title-link" href="/goods/id999999/">Рекомендация-ловушка 500 мг</a>'
+        '<span class="listing-card__price-new" data-price="999">999 ₽</span>'
+        '<button data-oldma-offer=\'{"itemId":999999,"itemName":"Рекомендация-ловушка 500 мг","itemPrice":999,"itemStock":true}\'></button>'
+        "</article></section>"
+    )
+    mutated = fx.replace("</body>", f"{rec_article}</body>")
+    items, total, has_next, warnings = parser.parse_search_html(mutated, page=1)
+    assert warnings == []
+    assert total == 53
+    assert has_next is True
+    assert [it.goods_id for it in items] == ["517876", "209706", "519998", "521594"]
+    assert all(it.goods_id != "999999" for it in items)
+
+
+@pytest.mark.req("R-EAPTEKA-CONNECTOR.prices")
+def test_card_parses_nested_personal_price_image_and_checks_expected_id() -> None:
+    fx = _read("card_mig400_517876_live.html")
+    mutated = fx.replace(
+        "<title>eapteka id517876</title>",
+        '<title>eapteka id517876</title><meta property="og:image" content="https://cdn.eapteka.ru/img/517876.jpg">',
+    ).replace(
+        '<div class="offer-tools__personal-price-wrap ">\n                                            </div>',
+        '<div class="offer-tools__personal-price-wrap ">'
+        '<div class="label">Персональная цена со скидкой 10%</div>'
+        '<div class="val">72 ₽</div>'
+        "</div>",
+    )
+    card, warnings = parser.parse_card_html(mutated, expected_id="517876")
+    assert warnings == []
+    assert card.price_rub == 81.0
+    assert card.personal_price_rub == 72.0
+    assert card.image_url == "https://cdn.eapteka.ru/img/517876.jpg"
+
+    with pytest.raises(ValueError, match="mismatch"):
+        parser.parse_card_html(fx, expected_id="999999")
+
+
+@pytest.mark.req("R-EAPTEKA-CONNECTOR.prices")
+async def test_dosage_percent_and_all_oos_search_healthy(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert parser.parse_title_pharmacy_facts("Гидрокортизон мазь 1%")[0] == "1%"
+    assert parser.parse_title_pharmacy_facts("Диклофенак гель 5% 50 г")[0] == "5%"
+    assert parser.parse_title_pharmacy_facts("Хлоргексидин раствор 0,05% 100 мл")[0] == "0,05%"
+
+    oos_html = (
+        '<div class="listing cc-group" data-total="1">'
+        '<article class="listing-card" data-xml-id="517876">'
+        '<a class="listing-card__title-link" href="/goods/id517876/">МИГ 400 таблетки 400 мг 10 шт</a>'
+        '<link itemprop="availability" href="http://schema.org/OutOfStock">'
+        '<button data-oldma-offer=\'{"itemId":517876,"itemName":"МИГ 400 таблетки 400 мг 10 шт","itemPrice":81,"itemStock":false}\'></button>'
+        "</article></div>"
+    )
+
+    async def fake_raw(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        return 200, oos_html
+
+    monkeypatch.setattr(server, "_request_raw", fake_raw)
+    res = await server.eapteka_search(query="редкий препарат")
+    assert res.count == 1
+    assert res.items[0].in_stock is False
+    assert res.items[0].price_rub is None
+    assert res.meta.healthy is True
+    assert any(w.startswith("info:all_out_of_stock") for w in res.meta.warnings)

@@ -54,13 +54,16 @@ _LISTING_OPEN_RE = re.compile(r'<div\b[^>]*class="[^"]*\blisting\s+cc-group\b[^"
 _DATA_TOTAL_RE = re.compile(r'\bdata-total="(\d+)"', re.IGNORECASE)
 _ARTICLE_OPEN_RE = re.compile(r'<article\b[^>]*class="[^"]*\blisting-card\b[^"]*"[^>]*>', re.IGNORECASE)
 _ARTICLE_CLOSE_RE = re.compile(r"</article>", re.IGNORECASE)
+_DIV_TAG_RE = re.compile(r"<div\b|</div>", re.IGNORECASE)
 _OLDMA_OFFER_RE = re.compile(r"""data-oldma-offer='(\{[^']+\})'""", re.DOTALL)
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
 _PAGEN_RE = re.compile(r"PAGEN_1=(\d+)", re.IGNORECASE)
 
 _DOSAGE_RE = re.compile(
-    r"\b\d+(?:[.,]\d+)?\s*(?:мг|г|мкг|мл|%|ме)(?:\s*\+\s*\d+(?:[.,]\d+)?\s*(?:мг|г|мкг|мл|%|ме))*\b",
+    r"(?<![A-Za-zА-Яа-яЁё0-9])\d+(?:[.,]\d+)?\s*(?:мг|г|мкг|мл|%|ме)"
+    r"(?:\s*\+\s*\d+(?:[.,]\d+)?\s*(?:мг|г|мкг|мл|%|ме))*"
+    r"(?=$|[\s,.;:)/\]])",
     re.IGNORECASE,
 )
 _PACK_COUNT_RE = re.compile(
@@ -213,6 +216,50 @@ def _positive_rating(raw: Any, *, review_count: int | None) -> float | None:
     return R.coerce_rating(round(val, 2))
 
 
+def _slice_balanced_div(html: str, start: int) -> tuple[str, int]:
+    """Return ``(div_html, end_offset)`` for the balanced ``<div>...</div>`` starting at ``start``."""
+    depth = 0
+    for match in _DIV_TAG_RE.finditer(html, start):
+        if match.group(0).lower().startswith("<div"):
+            depth += 1
+        else:
+            depth -= 1
+            if depth == 0:
+                return html[start : match.end()], match.end()
+    return html[start:], len(html)
+
+
+def _extract_personal_price(scoped: str) -> float | None:
+    """Extract conditional loyalty price inside a balanced ``offer-tools__personal-price-wrap`` div."""
+    pers_open = re.search(r'<div\b[^>]*class="[^"]*\boffer-tools__personal-price-wrap\b[^"]*"[^>]*>', scoped, re.I)
+    if not pers_open:
+        return None
+    pers_block, _ = _slice_balanced_div(scoped, pers_open.start())
+    dp_m = re.search(r'\bdata-price="([^"]*)"', pers_block)
+    if dp_m:
+        parsed = R.coerce_price(dp_m.group(1))
+        if parsed is not None:
+            return parsed
+    pers_text = _clean_text(pers_block) or ""
+    cur_m = re.search(r"(\d[\d\s\xa0]*(?:[.,]\d+)?)\s*(?:₽|руб\.?)", pers_text, re.I)
+    return R.coerce_price(cur_m.group(1)) if cur_m else None
+
+
+def _extract_card_image(full_html: str, scoped: str) -> str | None:
+    """Extract product card image URL from og:image, schema.org image meta, or gallery img."""
+    for pat, source in (
+        (r'<meta[^>]+(?:property="og:image"|itemprop="image")[^>]+content="([^"]+)"', full_html),
+        (r'<meta[^>]+content="([^"]+)"[^>]+(?:property="og:image"|itemprop="image")', full_html),
+        (r'<img[^>]+class="[^"]*(?:gallery|photo|offer-card__img)[^"]*"[^>]+src="([^"]+)"', scoped),
+    ):
+        match = re.search(pat, source, re.I)
+        if match:
+            url = _https_url_or_none(match.group(1))
+            if url:
+                return url
+    return None
+
+
 def _discount_percent(price: float | None, old_price: float | None) -> int | None:
     if price is None or old_price is None or old_price <= price or old_price <= 0:
         return None
@@ -301,21 +348,21 @@ def parse_search_html(html: str, *, page: int = 1) -> tuple[list[EaptekaSearchIt
     total_m = _DATA_TOTAL_RE.search(listing_m.group(0))
     total = R.coerce_int(total_m.group(1)) if total_m else None
 
-    # Slice strictly from the search listing container onwards so earlier nav .bestsellers--item
-    # elements can never match.
-    scoped = html[listing_m.start() :]
+    # Slice strictly to the balanced .listing.cc-group <div>...</div> so earlier nav
+    # .bestsellers--item decoys and trailing recommendation sections can never leak.
+    listing_block, _listing_end = _slice_balanced_div(html, listing_m.start())
     items: list[EaptekaSearchItemOut] = []
     warnings: list[str] = []
     seen: set[str] = set()
     pos = 0
     while True:
-        open_m = _ARTICLE_OPEN_RE.search(scoped, pos)
+        open_m = _ARTICLE_OPEN_RE.search(listing_block, pos)
         if not open_m:
             break
-        close_m = _ARTICLE_CLOSE_RE.search(scoped, open_m.end())
+        close_m = _ARTICLE_CLOSE_RE.search(listing_block, open_m.end())
         if not close_m:
             break
-        article = scoped[open_m.start() : close_m.end()]
+        article = listing_block[open_m.start() : close_m.end()]
         pos = close_m.end()
         item = _parse_search_article(article)
         if item is None:
@@ -326,7 +373,7 @@ def parse_search_html(html: str, *, page: int = 1) -> tuple[list[EaptekaSearchIt
         seen.add(item.goods_id)
         items.append(item)
 
-    max_page_seen = max((int(p) for p in _PAGEN_RE.findall(scoped)), default=1)
+    max_page_seen = max((int(p) for p in _PAGEN_RE.findall(html[listing_m.start() :])), default=1)
     has_next = max_page_seen > page
     return items, total, has_next, warnings
 
@@ -352,6 +399,8 @@ def parse_card_html(html: str, *, expected_id: str | None = None) -> tuple[Eapte
     )
     if not title or not goods_id:
         raise ValueError("EApteka card HTML is missing title or goods_id")
+    if expected_id is not None and goods_id != expected_id:
+        raise ValueError(f"EApteka card goods_id mismatch: expected {expected_id}, got {goods_id}")
 
     warnings: list[str] = []
     in_stock: bool | None = None
@@ -373,9 +422,7 @@ def parse_card_html(html: str, *, expected_id: str | None = None) -> tuple[Eapte
     if old_price_rub is not None and (price_rub is None or old_price_rub <= price_rub):
         old_price_rub = None
 
-    pers_m = re.search(r'class="offer-tools__personal-price-wrap[^"]*"[^>]*>(.*?)</div>', scoped, re.S)
-    raw_pers = _clean_text(pers_m.group(1)) if pers_m else None
-    personal_price_rub = R.coerce_price(raw_pers) if (raw_pers and in_stock is not False) else None
+    personal_price_rub = _extract_personal_price(scoped) if in_stock is not False else None
 
     if price_rub is None and in_stock is not False:
         warnings.append("no_price: EApteka card returned no readable everyday price")
@@ -427,6 +474,7 @@ def parse_card_html(html: str, *, expected_id: str | None = None) -> tuple[Eapte
         rating=rating,
         review_count=review_count,
         url=page_link(f"/goods/id{goods_id}/", SITE_BASE, DEFAULT_ALLOWED_HOSTS) or None,
+        image_url=_extract_card_image(text, scoped),
     )
     return card, warnings
 

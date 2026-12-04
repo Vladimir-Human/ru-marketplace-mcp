@@ -67,6 +67,7 @@ SEARCH_URL = f"{SITE_BASE}/search/"
 HOME_URL = f"{SITE_BASE}/"
 
 _HEX24_RE = re.compile(r"^[0-9a-f]{24}$", re.IGNORECASE)
+_HEX24_IN_URL_RE = re.compile(r"(?:^|[-/])([0-9a-f]{24})(?:[/?#]|$)", re.IGNORECASE)
 _PRODUCT_PATH_RE = re.compile(r"^/product/(?:[a-z0-9._-]+-)?([0-9a-f]{24})/?$", re.IGNORECASE)
 _TOTAL_NUM_RE = re.compile(r"(\d[\d\s\xa0]*)\s+товар", re.IGNORECASE)
 
@@ -191,14 +192,14 @@ _SEARCH_EXTRACT_TEMPLATE = """
         });
     }
 
-    return {
+    return JSON.stringify({
         url: href,
         page_title: titleText,
         qrator_wall: qratorWall,
         empty_banner: emptyBanner,
         total_text: totalText,
         items,
-    };
+    });
 }
 """
 
@@ -239,7 +240,7 @@ _CARD_EXTRACT_TEMPLATE = """
         if (dt && dd && !attrs[dt]) attrs[dt] = dd;
     }
 
-    return {
+    return JSON.stringify({
         url: href,
         page_title: titleText,
         h1: h1Text,
@@ -250,7 +251,7 @@ _CARD_EXTRACT_TEMPLATE = """
         panel_price_texts: panelPriceTexts,
         basket_status: basketStatus,
         attrs,
-    };
+    });
 }
 """
 
@@ -395,7 +396,10 @@ def _match_sku_offer(raw_offers: Any, expected_id: str) -> Mapping[str, Any] | N
         if target and target in url:
             return offer
     if len(raw_list) == 1 and isinstance(raw_list[0], Mapping):
-        return raw_list[0]
+        only_url = str(raw_list[0].get("url") or "").lower()
+        embedded = _HEX24_IN_URL_RE.search(only_url)
+        if embedded is None or embedded.group(1).lower() == target:
+            return raw_list[0]
     return None
 
 
@@ -448,7 +452,12 @@ def card_from_payload(payload: Mapping[str, Any], *, expected_id: str) -> tuple[
     if not title:
         raise ValueError("Apteka.ru card payload is missing product title")
 
-    sku = extract_product_id(str(ld_obj.get("sku") or expected_id)) or expected_id
+    expected_norm = expected_id.lower()
+    raw_ld_sku = R.flatten_text(ld_obj.get("sku"))
+    ld_sku = extract_product_id(raw_ld_sku) if raw_ld_sku else None
+    if ld_sku is not None and ld_sku != expected_norm:
+        raise ValueError(f"Apteka.ru card SKU mismatch: expected {expected_norm}, got {ld_sku}")
+    sku = expected_norm
     warnings: list[str] = []
     props = _extract_ld_props(ld_obj.get("additionalProperty"))
     raw_attrs = payload.get("attrs")

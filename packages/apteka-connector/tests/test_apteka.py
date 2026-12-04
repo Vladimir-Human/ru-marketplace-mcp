@@ -149,7 +149,7 @@ async def test_mcp_tool_surface_annotations_and_guides() -> None:
         assert f"Full field list and error codes: `guide://apteka/{tool.name}`." in desc
 
 
-@pytest.mark.req("R-APTEKA-CONNECTOR.walls-cache-selfcheck")
+@pytest.mark.req("R-APTEKA-CONNECTOR.isolation")
 async def test_qrator_wall_raises_challenge_and_never_caches(monkeypatch: pytest.MonkeyPatch) -> None:
     good = _run_js(
         extract.SEARCH_EXTRACT_JS,
@@ -190,12 +190,19 @@ async def test_selfcheck_uncached_and_price_gated(monkeypatch: pytest.MonkeyPatc
         "card_ibuprofen_kanon_live.html",
         "https://apteka.ru/product/ibuprofen-kanon-400-mg-20-sht-kapsuly-6311fa7f67328a6d3bd4bf4b/",
     )
+    # Ensure search item 0 matches the captured card SKU (6311fa7f67328a6d3bd4bf4b)
+    # because card_from_payload now strictly rejects SKU mismatches!
+    ordered_items = sorted(
+        search_payload["items"],
+        key=lambda it: it["product_id"] != "6311fa7f67328a6d3bd4bf4b",
+    )
+    ordered_search = {**search_payload, "items": ordered_items}
     calls = 0
 
     async def fake_render(url: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
         nonlocal calls
         calls += 1
-        return search_payload if "/search/" in url else card_payload
+        return ordered_search if "/search/" in url else card_payload
 
     monkeypatch.setattr(server, "_cdp_render", fake_render)
     r1 = await server.apteka_selfcheck()
@@ -221,3 +228,187 @@ async def test_selfcheck_uncached_and_price_gated(monkeypatch: pytest.MonkeyPatc
     r2 = await server.apteka_selfcheck()
     assert r2.status == "drift_detected"
     assert r2.checks["search"].reason == "no_prices"
+
+
+@pytest.mark.req("R-APTEKA-CONNECTOR.isolation")
+async def test_js_extractors_return_raw_json_strings_for_render_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    """P0 regression: SEARCH_EXTRACT_JS and CARD_EXTRACT_JS must return strings, matching render_json."""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+
+    from mcp_core.domtest import _resolve_jsdom
+    from mcp_core.kit import render_json
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node unavailable")
+    modules = _resolve_jsdom()
+    if modules is None:
+        pytest.skip("jsdom unavailable")
+    jsdom_env = dict(os.environ)
+    existing = jsdom_env.get("NODE_PATH")
+    jsdom_env["NODE_PATH"] = f"{modules}{os.pathsep}{existing}" if existing else modules
+
+    raw_runner = (
+        "const { JSDOM } = require('jsdom');"
+        "const fs = require('fs');"
+        "const html = fs.readFileSync(process.argv[2], 'utf8');"
+        "const src = fs.readFileSync(process.argv[3], 'utf8');"
+        "const dom = new JSDOM(html, { url: process.argv[4] });"
+        "global.window = dom.window; global.document = dom.window.document; global.location = dom.window.location;"
+        "const out = dom.window.eval('(' + src + ')')();"
+        "process.stdout.write(JSON.stringify({ type: typeof out, value: typeof out === 'string' ? out : null }));"
+    )
+    raw_strings: dict[str, str] = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        runner_path = pathlib.Path(tmp) / "raw_runner.js"
+        runner_path.write_text(raw_runner, encoding="utf-8")
+        for label, js_src, fx_name, page_url in (
+            ("search", extract.SEARCH_EXTRACT_JS, "search_grid_live.html", "https://apteka.ru/search/?q=ibuprofen"),
+            (
+                "card",
+                extract.CARD_EXTRACT_JS,
+                "card_ibuprofen_kanon_live.html",
+                "https://apteka.ru/product/ibuprofen-kanon-6311fa7f67328a6d3bd4bf4b/",
+            ),
+        ):
+            src_path = pathlib.Path(tmp) / f"{label}.js"
+            src_path.write_text(js_src, encoding="utf-8")
+            proc = subprocess.run(
+                [node, str(runner_path), str(FIXTURES / fx_name), str(src_path), page_url],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=jsdom_env,
+                check=True,
+            )
+            res = json.loads(proc.stdout)
+            assert res["type"] == "string", f"{label} extractor returned {res['type']!r}, expected JSON string!"
+            assert isinstance(res["value"], str)
+            parsed = json.loads(res["value"])
+            assert isinstance(parsed, dict)
+            raw_strings[label] = res["value"]
+
+    # Also prove render_json accepts the raw JS return value verbatim without TransportDownError
+    class _FakePage:
+        async def evaluate(self, _expr: str) -> Any:
+            return raw_strings["search"]
+
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def _fake_open_page(*_a: Any, **_kw: Any):
+        yield _FakePage()
+
+    import mcp_core.transport.chrome_cdp as cdp_mod
+
+    monkeypatch.setattr(cdp_mod, "open_page", _fake_open_page)
+    decoded = await render_json(
+        "https://apteka.ru/search/?q=ibuprofen",
+        extract.SEARCH_EXTRACT_JS,
+        0,
+        lock=server._cdp_lock,
+        allowed_hosts=server.ALLOWED_HOSTS,
+        wait=server._polite_wait,
+        max_body_bytes=server._settings.max_body_bytes,
+    )
+    assert isinstance(decoded, dict) and len(decoded["items"]) == 4
+
+
+@pytest.mark.req("R-APTEKA-CONNECTOR.isolation")
+async def test_pacer_recovery_and_429_host_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
+    from mcp_core.pacing import Pacer, host_cooldowns
+    from mcp_core.transport.chrome_cdp import NavBlocked
+
+    host_cooldowns().clear("apteka.ru")
+    pacer = Pacer(0.0)
+    monkeypatch.setattr(server, "_pacer", pacer)
+    good = _run_js(
+        extract.SEARCH_EXTRACT_JS,
+        "search_grid_live.html",
+        "https://apteka.ru/search/?q=ibuprofen",
+    )
+
+    step = 0
+
+    async def fake_render(*_a: Any, **_kw: Any) -> dict[str, Any]:
+        nonlocal step
+        step += 1
+        if step == 1:
+            return {"qrator_wall": True, "url": "https://err.apteka.ru/432", "items": []}
+        if step == 2:
+            return good
+        raise NavBlocked(429, "https://apteka.ru/search/?q=test2")
+
+    monkeypatch.setattr(server, "_cdp_render", fake_render)
+    with pytest.raises(ToolError):
+        await server.apteka_search(query="ибупрофен 400")
+    assert pacer.consecutive_refusals == 1
+
+    res = await server.apteka_search(query="ибупрофен 400")
+    assert res.meta.healthy is True
+    assert pacer.consecutive_refusals == 0  # record_success() reset backoff!
+
+    with pytest.raises(ToolError) as exc429:
+        await server.apteka_search(query="нурофен")
+    assert json.loads(str(exc429.value))["error"] == "rate_limited"
+    assert host_cooldowns().active("apteka.ru") is not None
+
+    # Active host cooldown must fast-fail before touching _cdp_render!
+    before = step
+    with pytest.raises(ToolError) as exc_cool:
+        await server.apteka_search(query="аспирин")
+    assert json.loads(str(exc_cool.value))["error"] == "rate_limited"
+    assert step == before
+    host_cooldowns().clear("apteka.ru")
+
+
+@pytest.mark.req("R-APTEKA-CONNECTOR.prices")
+async def test_card_rejects_mismatched_ld_sku_and_sibling_single_offer() -> None:
+    # 1. Foreign ld_obj["sku"] must raise ValueError instead of silently overriding expected_id
+    foreign_payload = {
+        "h1": "Другой препарат",
+        "url": "https://apteka.ru/product/other-aaaaaaaaaaaaaaaaaaaaaaaa/",
+        "product_json_ld": json.dumps(
+            {
+                "@type": "Product",
+                "name": "Другой препарат",
+                "sku": "aaaaaaaaaaaaaaaaaaaaaaaa",
+                "offers": [
+                    {
+                        "url": "https://apteka.ru/product/other-aaaaaaaaaaaaaaaaaaaaaaaa/",
+                        "price": 999,
+                        "availability": "https://schema.org/InStock",
+                    }
+                ],
+            }
+        ),
+    }
+    with pytest.raises(ValueError, match="mismatch"):
+        extract.card_from_payload(foreign_payload, expected_id="6311fa7f67328a6d3bd4bf4b")
+
+    # 2. Single-element offers carrying a DIFFERENT 24-hex SKU must NOT supply price_rub
+    sibling_payload = {
+        "h1": "Ибупрофен-Канон 400 мг",
+        "url": "https://apteka.ru/product/ibuprofen-kanon-6311fa7f67328a6d3bd4bf4b/",
+        "product_json_ld": json.dumps(
+            {
+                "@type": "Product",
+                "name": "Ибупрофен-Канон 400 мг",
+                "sku": "6311fa7f67328a6d3bd4bf4b",
+                "offers": [
+                    {
+                        "url": "https://apteka.ru/product/sibling-200mg-62c691da3448bdc6fb9c369e/",
+                        "price": 239,
+                        "availability": "https://schema.org/InStock",
+                    }
+                ],
+            }
+        ),
+    }
+    card, warnings = extract.card_from_payload(sibling_payload, expected_id="6311fa7f67328a6d3bd4bf4b")
+    assert card.product_id == "6311fa7f67328a6d3bd4bf4b"
+    assert card.price_rub is None
+    assert any(w.startswith("no_price:") for w in warnings)

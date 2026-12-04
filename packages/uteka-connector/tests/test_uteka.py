@@ -32,7 +32,7 @@ def _reset_state(monkeypatch: pytest.MonkeyPatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.req("R-UTEKA-CONNECTOR.aggregator-truth")
+@pytest.mark.req("R-UTEKA-CONNECTOR.prices")
 def test_parse_search_captured_ibuprofen400_preserves_aggregator_and_dosage() -> None:
     items, total, min_all, max_all, warnings = parser.parse_search_html(_read("search_ibuprofen400_live.html"))
     assert warnings == []
@@ -72,7 +72,7 @@ def test_parse_search_captured_ibuprofen400_preserves_aggregator_and_dosage() ->
     assert items[2].active_substance == "Ибупрофен + Парацетамол"
 
 
-@pytest.mark.req("R-UTEKA-CONNECTOR.aggregator-truth")
+@pytest.mark.req("R-UTEKA-CONNECTOR.prices")
 def test_parse_search_empty_fixture_returns_zero_items() -> None:
     items, total, _min_all, _max_all, warnings = parser.parse_search_html(_read("search_empty_live.html"))
     assert items == []
@@ -80,7 +80,7 @@ def test_parse_search_empty_fixture_returns_zero_items() -> None:
     assert warnings == []
 
 
-@pytest.mark.req("R-UTEKA-CONNECTOR.aggregator-truth")
+@pytest.mark.req("R-UTEKA-CONNECTOR.prices")
 def test_parse_card_captured_separates_chain_range_from_single_pharmacy_price() -> None:
     card, warnings = parser.parse_card_html(_read("card_ibuprofen_381556_live.html"), offers_limit=10)
     assert warnings == []
@@ -315,3 +315,106 @@ async def test_selfcheck_bypasses_cache_and_gates_on_prices(monkeypatch: pytest.
     assert r3.status == "drift_detected"
     assert r3.checks["search"].state == "drift"
     assert r3.checks["search"].reason == "no_prices"
+
+
+@pytest.mark.req("R-UTEKA-CONNECTOR.prices")
+def test_decode_nuxt_devalue_preserves_booleans_without_int_index_collision() -> None:
+    """Bool values must never be dereferenced as integer indices 0/1 or collide in cache."""
+    assert parser.decode_nuxt_devalue([{"flag": True, "off": False}, "X"]) == {"flag": True, "off": False}
+    assert parser.decode_nuxt_devalue([{"items": 1}, [True, False]]) == {"items": [True, False]}
+
+
+@pytest.mark.req("R-UTEKA-CONNECTOR.isolation")
+async def test_429_forwards_retry_after_and_records_default_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
+    from mcp_core.pacing import host_cooldowns
+
+    host_cooldowns().clear("uteka.ru")
+    calls = 0
+
+    def _make_client(headers: dict[str, str]):
+        class _Client429:
+            async def __aenter__(self) -> _Client429:
+                return self
+
+            async def __aexit__(self, *args: Any) -> None:
+                return None
+
+            def build_request(self, method: str, url: str, params: Any = None) -> httpx.Request:
+                return httpx.Request(method, url, params=params)
+
+            async def send(self, request: httpx.Request, stream: bool = False) -> httpx.Response:
+                nonlocal calls
+                calls += 1
+                return httpx.Response(429, headers=headers, content=b"slow down", request=request)
+
+        return _Client429()
+
+    monkeypatch.setattr(server._settings, "net_retries", 0)
+    monkeypatch.setattr(server, "build_client", lambda **kw: _make_client({"Retry-After": "45"}))
+    with pytest.raises(ToolError) as exc1:
+        await server.uteka_search(query="ибупрофен")
+    payload1 = json.loads(str(exc1.value))
+    assert payload1["error"] == "rate_limited"
+    assert payload1["retry_after_s"] == 45.0
+    assert calls == 1
+
+    # Cooldown must fast-fail next request without hitting build_client.send
+    with pytest.raises(ToolError) as exc2:
+        await server.uteka_search(query="нурофен")
+    assert json.loads(str(exc2.value))["error"] == "rate_limited"
+    assert calls == 1
+
+    # Headerless 429 must still record a default cooldown and report positive retry_after_s
+    host_cooldowns().clear("uteka.ru")
+    monkeypatch.setattr(server, "build_client", lambda **kw: _make_client({}))
+    with pytest.raises(ToolError) as exc3:
+        await server.uteka_search(query="парацетамол")
+    payload3 = json.loads(str(exc3.value))
+    assert payload3["error"] == "rate_limited"
+    assert isinstance(payload3.get("retry_after_s"), (int, float)) and payload3["retry_after_s"] > 0
+    assert host_cooldowns().active("uteka.ru") is not None
+    host_cooldowns().clear("uteka.ru")
+
+
+@pytest.mark.req("R-UTEKA-CONNECTOR.isolation")
+async def test_card_rejects_mismatched_product_id_and_all_oos_search_is_healthy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    card_fx = _read("card_ibuprofen_381556_live.html")
+
+    async def fake_card_raw(url: str, *, params: dict[str, Any] | None = None, label: str = "") -> tuple[int, str, str]:
+        return 200, card_fx, ""
+
+    monkeypatch.setattr(server, "_request_raw", fake_card_raw)
+    with pytest.raises(ToolError) as exc:
+        await server.uteka_card(product_id_or_url="https://uteka.ru/product/wrong-item-999999/")
+    assert json.loads(str(exc.value))["error"] == "parser_drift"
+
+    # All-OOS search page must be healthy with info:all_out_of_stock (not unhealthy no_prices)
+    oos_payload = json.dumps(
+        [
+            {"pinia": 1},
+            {"productList": 2},
+            {"products": 3, "totalCount": 9},
+            [4],
+            {"productId": 5, "title": 6, "alias": 7, "isAvailable": 10, "minPrice": 8},
+            381556,
+            "Ибупрофен 400 мг №20",
+            "ibuprofen",
+            99,
+            1,
+            False,
+        ]
+    )
+    oos_html = f'<script id="__NUXT_DATA__">{oos_payload}</script>'
+
+    async def fake_oos_raw(*args: Any, **kwargs: Any) -> tuple[int, str, str]:
+        return 200, oos_html, ""
+
+    monkeypatch.setattr(server, "_request_raw", fake_oos_raw)
+    res = await server.uteka_search(query="редкий препарат")
+    assert res.count == 1
+    assert res.items[0].in_stock is False
+    assert res.items[0].min_price_rub is None
+    assert res.meta.healthy is True
+    assert any(w.startswith("info:all_out_of_stock") for w in res.meta.warnings)
