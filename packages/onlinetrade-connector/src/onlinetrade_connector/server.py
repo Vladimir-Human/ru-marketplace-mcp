@@ -79,7 +79,7 @@ from onlinetrade_connector.shape_reference import SEARCH_REQUIRED_KEYS, SEARCH_S
 # START_BLOCK_RUNTIME_STATE
 _settings = get_settings()
 
-SERVER_VERSION = "3.0.0"
+SERVER_VERSION = "3.0.1"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 ALLOWED_HOSTS = extract.ALLOWED_HOSTS

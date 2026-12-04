@@ -120,7 +120,7 @@ from taobao_connector.shape_reference import (
 # START_BLOCK_CONFIG_AND_INPUTS
 _settings = get_settings()
 
-SERVER_VERSION = "3.0.0"
+SERVER_VERSION = "3.0.1"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 ALLOWED_HOSTS = BY_NAME["taobao"].page_hosts

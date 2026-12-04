@@ -9,6 +9,18 @@
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-04
+
+### Changed
+- Переписаны README (`README.md`, `README.en.md`), заметки релиза `v3.0.0`, `SECURITY.md`, справочники по площадкам (`docs/TOOLS.ru.md`, `docs/TOOLS.en.md`, `docs/OFFICIAL_APIS.md`), метаданные и манифесты плагинов без рекламного шума; добавлены светлые версии демо-карточек (`demo-compare.light.svg`, `demo-compare.en.light.svg`) с переключением темы через `<picture>` и обновлён `docs/assets/social-preview.png`.
+- Rewrote `README.md`, `README.en.md`, `v3.0.0` release notes, `SECURITY.md`, per-store tool guides (`docs/TOOLS.ru.md`, `docs/TOOLS.en.md`, `docs/OFFICIAL_APIS.md`), and package/plugin descriptions in plain technical prose; added light-theme demo SVGs (`demo-compare.light.svg`, `demo-compare.en.light.svg`) with `<picture>` theme switching and redesigned `docs/assets/social-preview.png`.
+
+### Fixed
+- Сборка PyPI-пакета (`scripts/build_pypi_bundle.py`) при упаковке сворачивает `<picture>` в совместимый с PyPI светлый `<img>` и переписывает относительные ссылки на документы и картинки в абсолютные URL GitHub с привязкой к тегу версии, оставляя `README.md` в репозитории с относительными ссылками.
+- PyPI bundle staging (`scripts/build_pypi_bundle.py`) now collapses `<picture>` into a PyPI-compatible light `<img>` and rewrites relative doc and image links to version-tagged GitHub URLs while leaving the repository `README.md` untouched.
+- Выровнена структура `docs/TOOLS.ru.md` по вертикалям (добавлены DNS и Ситилинк в таблицу железа, разделены универсальные, трансграничные, объявления и книги/косметика/мода/дети).
+- Aligned `docs/TOOLS.ru.md` section grouping by vertical (added DNS and Citilink to the hardware table and separated universal, cross-border, classifieds, and books/beauty/fashion/kids sections).
+
 ## [3.0.0] - 2026-12-04
 
 ### Added

@@ -11,6 +11,7 @@
 # test_generated_metadata_is_the_independent_member_union: Recompute expected PEP 621 data without builder helpers.
 # test_conflicting_dependency_specifiers_fail / test_console_script_clashes_fail: Reject broken member inputs.
 # test_wheel_contains_every_import_package_and_py_typed / test_wheel_metadata_and_all_console_scripts: Inspect the zip.
+# test_rewrite_readme_for_pypi_collapses_picture_and_rewrites_relative_links / test_wheel_and_sdist_readme_have_absolute_pypi_urls_and_no_picture: Verify PyPI URL/picture rewriting.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -251,6 +252,84 @@ def test_sdist_has_relocatable_project_sources_and_readme(built_bundle):
                 assert f"{prefix}/{relative}" in archive.getnames()
         assert f"{prefix}/LICENSE" in archive.getnames()
         assert f"{prefix}/README.md" in archive.getnames()
+
+
+@pytest.mark.req("R-PYPI-BUNDLE")
+def test_rewrite_readme_for_pypi_collapses_picture_and_rewrites_relative_links():
+    sample = (
+        "# Title\n\n"
+        "[EN](README.en.md) · [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) · "
+        "[CDP](docs/CDP_SETUP.md#optional-challenge-handoff) · [Here](#local-anchor)\n\n"
+        "<picture>\n"
+        '  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/demo.svg">\n'
+        '  <source media="(prefers-color-scheme: light)" srcset="docs/assets/demo.light.svg">\n'
+        '  <img src="docs/assets/demo.svg" width="560" alt="demo">\n'
+        "</picture>\n\n"
+        '<a href="docs/TOOLS.ru.md">Tools</a> and <a href="#local-anchor">Jump</a> and ![alt](docs/assets/a.svg).\n\n'
+        "Inline `[keep](README.en.md)` must stay.\n\n"
+        "```markdown\n[inside-fence](LICENSE)\n```\n"
+    )
+    out = bundle.rewrite_readme_for_pypi(
+        sample,
+        "https://github.com/Vladimir-Human/ru-marketplace-mcp",
+        ref="v3.0.1",
+    )
+    assert "<picture" not in out
+    assert "<source" not in out
+    assert (
+        '<img src="https://raw.githubusercontent.com/Vladimir-Human/ru-marketplace-mcp/v3.0.1/docs/assets/demo.light.svg" '
+        'width="560" alt="demo">'
+    ) in out
+    assert "](https://github.com/Vladimir-Human/ru-marketplace-mcp/blob/v3.0.1/README.en.md)" in out
+    assert "](https://github.com/Vladimir-Human/ru-marketplace-mcp/blob/v3.0.1/LICENSE)" in out
+    assert (
+        "](https://github.com/Vladimir-Human/ru-marketplace-mcp/blob/v3.0.1/docs/CDP_SETUP.md#optional-challenge-handoff)"
+        in out
+    )
+    assert '<a href="https://github.com/Vladimir-Human/ru-marketplace-mcp/blob/v3.0.1/docs/TOOLS.ru.md">' in out
+    assert "![alt](https://raw.githubusercontent.com/Vladimir-Human/ru-marketplace-mcp/v3.0.1/docs/assets/a.svg)" in out
+    assert "](#local-anchor)" in out
+    assert '<a href="#local-anchor">' in out
+    assert "`[keep](README.en.md)`" in out
+    assert "[inside-fence](LICENSE)" in out
+
+
+@pytest.mark.req("R-PYPI-BUNDLE")
+def test_wheel_and_sdist_readme_have_absolute_pypi_urls_and_no_picture(built_bundle):
+    import re
+
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    tag = f"v{version}"
+    raw_prefix = f"https://raw.githubusercontent.com/Vladimir-Human/ru-marketplace-mcp/{tag}"
+    blob_prefix = f"https://github.com/Vladimir-Human/ru-marketplace-mcp/blob/{tag}"
+
+    wheel = next(path for path in built_bundle if path.suffix == ".whl")
+    with zipfile.ZipFile(wheel) as archive:
+        metadata_text = archive.read(next(name for name in archive.namelist() if name.endswith("/METADATA"))).decode(
+            "utf-8"
+        )
+    sdist = next(path for path in built_bundle if path.name.endswith(".tar.gz"))
+    with tarfile.open(sdist) as archive:
+        prefix = archive.getnames()[0].split("/", 1)[0]
+        sdist_readme_file = archive.extractfile(f"{prefix}/README.md")
+        assert sdist_readme_file is not None
+        sdist_readme = sdist_readme_file.read().decode("utf-8")
+
+    for text in (metadata_text, sdist_readme):
+        assert "<picture" not in text
+        assert not re.search(r"<source\b[^>]*srcset=", text)
+        assert f"{raw_prefix}/docs/assets/demo-compare.light.svg" in text
+        assert f"{blob_prefix}/LICENSE" in text
+        assert f"{blob_prefix}/README.en.md" in text
+        assert f"{blob_prefix}/docs/OFFICIAL_APIS.md" in text
+        assert f"{blob_prefix}/docs/CDP_SETUP.md#optional-challenge-handoff" in text
+        assert "#настоящий-ответ" in text
+        assert not re.search(r"\]\((?:docs/|README\.en\.md|LICENSE)", text)
+        assert 'src="docs/assets/' not in text
+
+    repo_readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "<picture>" in repo_readme
+    assert 'src="docs/assets/demo-compare.svg"' in repo_readme
 
 
 @pytest.mark.req("R-PYPI-BUNDLE")

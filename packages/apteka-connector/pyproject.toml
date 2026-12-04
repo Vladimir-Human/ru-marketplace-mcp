@@ -1,12 +1,12 @@
 [project]
 name = "apteka-connector"
-version = "3.0.0"
+version = "3.0.1"
 description = "Apteka.ru MCP connector — read-only Russian online pharmacy search and product cards over Chrome CDP (Qrator-protected)"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Vladimir-Human", email = "39053957+Vladimir-Human@users.noreply.github.com" }]
 dependencies = [
-    "mcp-core==3.0.0",
+    "mcp-core==3.0.1",
     "fastmcp>=4.2.1,<5",
     "pydantic>=2.12",
     "pydantic-settings>=2.2",

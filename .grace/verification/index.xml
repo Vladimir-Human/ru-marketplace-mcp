@@ -2462,8 +2462,10 @@
     <test file="scripts/test_build_pypi_bundle.py" name="test_conflicting_dependency_specifiers_fail" requirements="R-PYPI-BUNDLE" />
     <test file="scripts/test_build_pypi_bundle.py" name="test_generated_metadata_is_the_independent_member_union" requirements="R-PYPI-BUNDLE" />
     <test file="scripts/test_build_pypi_bundle.py" name="test_print_pyproject_builds_and_writes_nothing" requirements="R-PYPI-BUNDLE" />
+    <test file="scripts/test_build_pypi_bundle.py" name="test_rewrite_readme_for_pypi_collapses_picture_and_rewrites_relative_links" requirements="R-PYPI-BUNDLE" />
     <test file="scripts/test_build_pypi_bundle.py" name="test_sdist_has_relocatable_project_sources_and_readme" requirements="R-PYPI-BUNDLE" />
     <test file="scripts/test_build_pypi_bundle.py" name="test_sources_do_not_look_up_workspace_distribution_metadata" requirements="R-PYPI-BUNDLE" title="Bundled imports cannot depend on 16 separately installed dist-info directories." />
+    <test file="scripts/test_build_pypi_bundle.py" name="test_wheel_and_sdist_readme_have_absolute_pypi_urls_and_no_picture" requirements="R-PYPI-BUNDLE" />
     <test file="scripts/test_build_pypi_bundle.py" name="test_wheel_contains_every_import_package_and_py_typed" requirements="R-PYPI-BUNDLE" />
   </requirement>
   <requirement id="R-PYPI-PUBLISH" kind="requirement" state="gap" gaps="G-PYPI-PUBLISH-EXTERNAL" />

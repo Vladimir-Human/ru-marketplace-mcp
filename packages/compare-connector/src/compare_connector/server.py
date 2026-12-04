@@ -160,7 +160,7 @@ from compare_connector.url_compare import UrlCompareResponse
 from compare_connector.url_compare import compare_from_url as _compare_from_url_impl
 from compare_connector.vision_policy import client_vision_hint, resolve_image_delivery
 
-SERVER_VERSION = "3.0.0"
+SERVER_VERSION = "3.0.1"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 

@@ -1,6 +1,6 @@
 [project]
 name = "plati-connector"
-version = "3.0.0"
+version = "3.0.1"
 description = "Plati.market / Plati.ru MCP connector — anonymous Digiseller catalog JSON API (digital goods search and product cards)"
 requires-python = ">=3.12"
 license = { text = "MIT" }
@@ -8,7 +8,7 @@ authors = [{ name = "Vladimir-Human", email = "39053957+Vladimir-Human@users.nor
 dependencies = [
     # Pinned, not floating: the name `mcp-core` on PyPI belongs to an
     # unrelated project. A pin turns a silent wrong install into a loud failure.
-    "mcp-core==3.0.0",
+    "mcp-core==3.0.1",
     "fastmcp>=4.2.1,<5",
     "httpx>=0.27",
     "pydantic>=2.12",

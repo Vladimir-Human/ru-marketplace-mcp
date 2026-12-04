@@ -84,7 +84,7 @@ from petrovich_connector.settings import get_settings
 
 _settings = get_settings()
 
-SERVER_VERSION = "3.0.0"
+SERVER_VERSION = "3.0.1"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 ALLOWED_HOSTS = parser.PAGE_HOSTS

@@ -119,7 +119,7 @@ from ozon_connector.parse import (
 from ozon_connector.settings import get_settings
 from ozon_connector.shape_reference import SEARCH_REQUIRED_FAMILIES
 
-SERVER_VERSION = "3.0.0"
+SERVER_VERSION = "3.0.1"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 mcp = FastMCP(
