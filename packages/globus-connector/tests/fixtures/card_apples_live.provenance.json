@@ -1,0 +1,22 @@
+{
+  "url": "https://www.globus.ru/products/yabloki-medovyj-xrust-ves-549855_KG",
+  "captured_at": "2026-12-04",
+  "sha256": "10d935688d135bdc712f52c4842097887a9d3c89a50a7ef62f646cc8dc247087",
+  "method": "real anonymous HTTPS GET /products/... captured live 2026-12-04 on the owner's machine; trimmed outside __NEXT_DATA__ product-detail + context queries and shortened loyalty popup HTML copy",
+  "ground_truth": {
+    "id": "549855_KG",
+    "title": "Яблоки Медовый хруст, вес",
+    "ean": "2060000985910",
+    "package_type": "weight",
+    "price_unit": "1 кг",
+    "price_rub": 186.99,
+    "card_price_rub": 165.99,
+    "old_price_rub": null,
+    "unit_price_rub": 186.99,
+    "unit_price_unit": "кг",
+    "min_order_qty": 0.5,
+    "order_unit": "кг",
+    "in_stock": true
+  },
+  "redaction_note": "2026-12-04: removed unrelated SSR layout queries, ymaps keys, loyalty popup promo prose, and zeroed anonymous device_id UUID"
+}

@@ -1,0 +1,25 @@
+{
+  "url": "https://www.globus.ru/products/moloko-viola-uht-32-973ml-713696_ST",
+  "captured_at": "2026-12-04",
+  "sha256": "79656093fe7a06203aebde1339b2f017d3c0b42d3fb20ca4b1560505b87154e9",
+  "method": "real anonymous HTTPS GET /products/... captured live 2026-12-04 on the owner's machine; trimmed outside __NEXT_DATA__ product-detail + context queries and shortened loyalty popup HTML copy",
+  "ground_truth": {
+    "id": "713696_ST",
+    "title": "Молоко Viola UHT 3,2%, 973мл",
+    "brand": "Viola",
+    "ean": "4640001732669",
+    "price_rub": 196.99,
+    "card_price_rub": 176.99,
+    "old_price_rub": null,
+    "volume_ml": 973,
+    "unit_price_rub": 202.46,
+    "in_stock": true,
+    "food_energy": {
+      "energy": "60",
+      "protein": "3.1",
+      "fat": "3.2",
+      "carbohydrate": "4.7"
+    }
+  },
+  "redaction_note": "2026-12-04: removed unrelated SSR layout queries, ymaps keys, loyalty popup promo prose, and zeroed anonymous device_id UUID"
+}

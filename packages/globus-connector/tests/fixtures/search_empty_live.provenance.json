@@ -1,0 +1,12 @@
+{
+  "url": "https://www.globus.ru/search?q=zzzznonexistent987654xyz",
+  "captured_at": "2026-12-04",
+  "sha256": "fc73fe4ebdb9f714b96f017f9f8f0a5cde1eb1f2339da8a445ec477c13aec947",
+  "method": "real anonymous HTTPS GET /search captured live 2026-12-04 on the owner's machine (nonsense query proving genuine server-side filtering)",
+  "ground_truth": {
+    "total": 0,
+    "items": [],
+    "products_count_text": "0 товаров"
+  },
+  "redaction_note": "2026-12-04: removed unrelated SSR layout queries, ymaps keys, and replaced anonymous device_id UUID with zero placeholder"
+}

@@ -1,0 +1,30 @@
+{
+  "url": "https://www.globus.ru/search?q=%D1%81%D1%8B%D1%80+%D1%80%D0%BE%D1%81%D1%81%D0%B8%D0%B9%D1%81%D0%BA%D0%B8%D0%B9",
+  "captured_at": "2026-12-04",
+  "sha256": "3a78072004f7bc42d28114634eeba0c2e29395d95b8d64018530bc1c4d4907cc",
+  "method": "real anonymous HTTPS GET /search captured live 2026-12-04 on the owner's machine (query 'сыр российский', store_id=5011); trimmed to 2 verbatim items covering per-100g weighted deli cheese vs packaged piece cheese",
+  "ground_truth": {
+    "note": "Verifies per-100g weighted deli pricing (package_type='weight', unit_price_text='100 г') stays explicitly labeled per 100 g with normalized per-kg unit_price_rub = price_rub * 10, never disguised as a whole pack or 1 kg price.",
+    "items": [
+      {
+        "id": "000000000000862415_KG",
+        "name": "Сыр Рогачевъ Российский 45%, вес",
+        "package_type": "weight",
+        "unit_price_text": "100 г",
+        "price_per": "95,99 ₽ / 100 г",
+        "price_kopecks": 9599,
+        "cost_kopecks": null
+      },
+      {
+        "id": "000000000000918987_ST",
+        "name": "Сыр Российский Глобус, 180г",
+        "package_type": "piece",
+        "unit_price_text": "1 ",
+        "price_per": "195,99 ₽ / 1 ",
+        "price_kopecks": 19599,
+        "cost_kopecks": 23999
+      }
+    ]
+  },
+  "redaction_note": "2026-12-04: removed unrelated SSR layout queries, ymaps keys, and replaced anonymous device_id UUID with zero placeholder"
+}
