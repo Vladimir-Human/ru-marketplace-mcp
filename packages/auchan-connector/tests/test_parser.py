@@ -60,6 +60,9 @@ def test_extract_slug_accepts_valid_auchan_inputs(raw: str, expected: str) -> No
         "https://www.auchan.ru/search/?query=milk",
         "https://www.auchan.ru/product/../../etc/passwd",
         "https://www.auchan.ru/product/moloko\\evil",
+        "https://www.auchan.ru./product/moloko-123/",
+        "https://www.auchan.ru:8443/product/moloko-123/",
+        "http://www.auchan.ru:8080/product/moloko-123/",
         "moloko\r\nX-Injected: 1",
         "молоко-кириллица",
     ],
@@ -190,12 +193,17 @@ def test_zero_invalid_and_oos_prices_become_none(bad_price: Any) -> None:
     parsed = parser.parse_search_payload(data)
     assert parsed["items"][0].price_rub is None
 
-    # Out of stock always zeroes out prices to None
+    # Out of stock always zeroes out prices, cashback, and progressive discounts to None
     data2 = copy.deepcopy(load_json("search_milk_live.json"))
-    data2["items"][0]["products"][0]["stock"] = {"qty": 0, "not_available": True}
+    for prod in data2["items"][0]["products"]:
+        prod["stock"] = {"qty": 0, "not_available": True}
     parsed2 = parser.parse_search_payload(data2)
-    assert parsed2["items"][0].in_stock is False
-    assert parsed2["items"][0].price_rub is None
+    for it in parsed2["items"]:
+        assert it.in_stock is False
+        assert it.price_rub is None
+        assert it.cashback_percent is None
+        assert it.progressive_discount_min_qty is None
+        assert it.progressive_discount_percent is None
 
 
 # ------------------------------------------------------------- card parser ----
@@ -260,9 +268,18 @@ def test_parse_drift_and_waf_detection() -> None:
     drifted = copy.deepcopy(load_json("card_milk_live.json"))
     drifted["gimaId"] = {"bad": 1}
     drifted["mainEan"] = {"nested": "x"}
+    drifted["price"] = {"value": 119.99, "currency": "RUB", "per": {"nested": "oops"}}
     drifted["characteristics"] = [{"title": "Тест", "value": {"bad": 1}}, {"title": "Список", "value": ["a", "b"]}]
     parsed_drifted = parser.parse_card_payload(drifted)
     assert parsed_drifted is not None
     assert parsed_drifted["gima_id"] == ""
     assert parsed_drifted["ean"] == ""
+    assert parsed_drifted["price_unit"] == ""
+    assert parsed_drifted["price_rub"] is None
     assert all("{" not in s.value and "[" not in s.value for s in parsed_drifted["specs"])
+
+    # Wrong-SKU card response mismatches expected_slug and is rejected as drift
+    mismatch = parser.parse_card_payload(
+        load_json("card_pl_discount_live.json"), expected_slug="totally-different-slug"
+    )
+    assert mismatch is None

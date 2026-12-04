@@ -24,7 +24,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # START_MODULE_CONTRACT
 # PURPOSE: Expose read-only Metro grocery search, product cards (with wholesale tiers and reviews), and CLI selfcheck.
 # SCOPE: Paced bounded GraphQL HTTPS reads, strict article/slug/page-host validation, validated caching, tri-state selfcheck.
-# DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/logging/output_schema/redact/resilience/resources; parser; models_output; settings.
+# DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/http/logging/output_schema/pacing/redact/resilience/resources; parser; models_output; settings.
 # LINKS: M-METRO; M-METRO-PARSER; M-HTTP-TIER; R-NO-FABRICATION; R-INPUT-TRUST; R-NO-PERSONAL-DATA; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-STDOUT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -42,6 +42,7 @@ import datetime
 import json
 import logging
 import os
+import urllib.parse
 from contextvars import ContextVar
 from typing import Annotated, Any
 
@@ -61,8 +62,10 @@ from mcp_core.errors import (
     raise_tool_error,
     raise_tool_error_from,
 )
+from mcp_core.http import parse_retry_after
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
+from mcp_core.pacing import host_cooldowns, normalize_host
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.transport import (
@@ -94,6 +97,8 @@ SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00
 
 SITE_BASE = parser.SITE_BASE
 GRAPHQL_URL = parser.GRAPHQL_URL
+API_HOST = "supergraph.metro-cc.ru"
+DEFAULT_429_COOLDOWN_S = 30.0
 
 HEADERS = {
     "User-Agent": DEFAULT_USER_AGENT,
@@ -234,6 +239,17 @@ def _resolve_store_id(store_id: int | None) -> int:
 # START_BLOCK_HTTP_FETCH
 
 
+def _note_cooldown(host: str, status_code: int, headers: Any) -> None:
+    cooldowns = host_cooldowns()
+    if status_code == 429:
+        raw_retry_after = headers.get("retry-after") if headers is not None and hasattr(headers, "get") else None
+        delay = parse_retry_after(raw_retry_after if isinstance(raw_retry_after, str) else None)
+        cooldown_s = delay if (delay is not None and delay > 0) else DEFAULT_429_COOLDOWN_S
+        cooldowns.record(host, cooldown_s, reason="rate_limited", status_code=429)
+    elif 200 <= status_code < 300:
+        cooldowns.clear(host)
+
+
 async def _request_raw(
     method: str,
     url: str,
@@ -241,6 +257,10 @@ async def _request_raw(
     json_body: dict[str, Any] | None = None,
 ) -> tuple[int, str]:
     """Bounded retried GraphQL POST on supergraph.metro-cc.ru (no retry on 429/4xx)."""
+    host = normalize_host(urllib.parse.urlsplit(url).hostname or "") or API_HOST
+    active = host_cooldowns().active(host)
+    if active is not None:
+        raise_tool_error(RateLimitedError("metro", retry_after_s=round(active.remaining_s, 1)))
     attempt = 0
     last_exc: Exception | None = None
     last_result: tuple[int, str] | None = None
@@ -252,6 +272,7 @@ async def _request_raw(
                 request = client.build_request(method, url, json=json_body)
                 response = await client.send(request, stream=True)
                 try:
+                    _note_cooldown(host, response.status_code, response.headers)
                     limit = (
                         min(_settings.max_body_bytes, 64_000)
                         if response.status_code >= 400
@@ -286,7 +307,9 @@ async def _request_raw(
 
 def _decode_json(status: int, text: str, label: str) -> Any:
     if status == 429:
-        raise_tool_error(RateLimitedError("metro"))
+        active = host_cooldowns().active(API_HOST)
+        retry_after_s = round(active.remaining_s, 1) if active is not None else None
+        raise_tool_error(RateLimitedError("metro", retry_after_s=retry_after_s))
     if status in (401, 403):
         raise_tool_error(
             TransportDownError(f"{label}: upstream refused HTTP {status}", provider="metro", status_code=status)
@@ -380,9 +403,9 @@ def _cacheable_search(payload: Any) -> bool:
         return False
 
 
-def _cacheable_card(payload: Any) -> bool:
+def _cacheable_card(payload: Any, field_name: str, field_value: str) -> bool:
     try:
-        parsed = parser.parse_card_payload(payload)
+        parsed = parser.parse_card_payload(payload, expected_field=field_name, expected_value=field_value)
         if parsed["status"] != "ok" or not parsed["card"]:
             return False
         return not R.health_warnings(_card_warnings(parsed["card"]))
@@ -586,9 +609,9 @@ async def metro_card(
             query=_CARD_QUERY,
             variables={"storeId": sid, "field": field_name, "value": field_value},
             cache_key=cache_key,
-            validator=_cacheable_card,
+            validator=lambda body: _cacheable_card(body, field_name, field_value),
         )
-        parsed = parser.parse_card_payload(payload)
+        parsed = parser.parse_card_payload(payload, expected_field=field_name, expected_value=field_value)
         if parsed["status"] == "not_found":
             raise_tool_error(
                 NotFoundError(f"metro_card: product not found for {field_name}={field_value!r}", provider="metro")
@@ -596,7 +619,7 @@ async def metro_card(
         if parsed["status"] != "ok" or not parsed["card"]:
             raise_tool_error(
                 ParserDriftError(
-                    f"metro_card: expected Metro GraphQL product payload was absent for {field_name}={field_value!r}",
+                    f"metro_card: expected Metro GraphQL product payload was absent or mismatched for {field_name}={field_value!r}",
                     provider="metro",
                 )
             )

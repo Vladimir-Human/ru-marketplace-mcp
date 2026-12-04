@@ -7,7 +7,7 @@ no Chrome. (HTML storefront pages on ``www.auchan.ru`` sit behind Qrator JS
 2026-12-03 on ``https://www.auchan.ru/v1/``.
 
 Endpoints used:
-  - ``POST /v1/search?merchantId=<id>&page=1&perPage=<n>`` with ``{"query": ...}``
+  - ``POST /v1/search?merchantId=<id>&page=1&perPage=60`` with ``{"query": ...}``
     — full-catalog text search (returns the Diginetica match batch in one shot;
     no multi-page cursor).
   - ``GET /v1/catalog/product-detail?code=<slug>&merchantId=<id>`` — full card
@@ -29,7 +29,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # START_MODULE_CONTRACT
 # PURPOSE: Expose read-only Auchan grocery search, product cards, and CLI selfcheck over anonymous HTTPS.
 # SCOPE: Paced bounded HTTP JSON reads, strict slug/host validation, validated caching, tri-state selfcheck.
-# DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/logging/output_schema/redact/resilience/resources; parser; models_output; settings.
+# DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/http/logging/output_schema/pacing/redact/resilience/resources; parser; models_output; settings.
 # LINKS: M-AUCHAN; M-AUCHAN-PARSER; M-HTTP-TIER; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-MCP-LOGGING; R-STDOUT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -69,8 +69,10 @@ from mcp_core.errors import (
     raise_tool_error,
     raise_tool_error_from,
 )
+from mcp_core.http import parse_retry_after
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
+from mcp_core.pacing import host_cooldowns, normalize_host
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.transport import (
@@ -101,6 +103,8 @@ SERVER_VERSION = "2.12.0"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 SITE_BASE = parser.SITE_BASE
+API_HOST = "www.auchan.ru"
+DEFAULT_429_COOLDOWN_S = 30.0
 SEARCH_API_URL = f"{SITE_BASE}/v1/search"
 DETAIL_API_URL = f"{SITE_BASE}/v1/catalog/product-detail"
 
@@ -141,6 +145,17 @@ def _resolve_merchant_id(merchant_id: int | None) -> int:
 # START_BLOCK_HTTP_FETCH
 
 
+def _note_cooldown(host: str, status_code: int, headers: Any) -> None:
+    cooldowns = host_cooldowns()
+    if status_code == 429:
+        raw_retry_after = headers.get("retry-after") if headers is not None and hasattr(headers, "get") else None
+        delay = parse_retry_after(raw_retry_after if isinstance(raw_retry_after, str) else None)
+        cooldown_s = delay if (delay is not None and delay > 0) else DEFAULT_429_COOLDOWN_S
+        cooldowns.record(host, cooldown_s, reason="rate_limited", status_code=429)
+    elif 200 <= status_code < 300:
+        cooldowns.clear(host)
+
+
 async def _request_raw(
     method: str,
     url: str,
@@ -148,6 +163,10 @@ async def _request_raw(
     json_body: dict[str, Any] | None = None,
 ) -> tuple[int, str]:
     """Bounded retried GET/POST on www.auchan.ru without following redirects or retrying 4xx/429."""
+    host = normalize_host(urllib.parse.urlsplit(url).hostname or "") or API_HOST
+    active = host_cooldowns().active(host)
+    if active is not None:
+        raise_tool_error(RateLimitedError("auchan", retry_after_s=round(active.remaining_s, 1)))
     attempt = 0
     last_exc: Exception | None = None
     last_result: tuple[int, str] | None = None
@@ -159,6 +178,7 @@ async def _request_raw(
                 request = client.build_request(method, url, json=json_body)
                 response = await client.send(request, stream=True)
                 try:
+                    _note_cooldown(host, response.status_code, response.headers)
                     limit = (
                         min(_settings.max_body_bytes, 64_000)
                         if response.status_code >= 400
@@ -194,7 +214,9 @@ async def _request_raw(
 def _decode_json(status: int, text: str, label: str) -> Any:
     """Classify HTTP status, Qrator/WAF walls, and JSON syntax into typed ConnectorErrors."""
     if status == 429:
-        raise_tool_error(RateLimitedError("auchan"))
+        active = host_cooldowns().active(API_HOST)
+        retry_after_s = round(active.remaining_s, 1) if active is not None else None
+        raise_tool_error(RateLimitedError("auchan", retry_after_s=retry_after_s))
     if status == 404:
         raise_tool_error(NotFoundError(f"{label}: resource not found", provider="auchan"))
     if status in (401, 403):
@@ -255,14 +277,17 @@ async def _fetch_json(
 
 
 def _validation_row(item: dict[str, Any]) -> dict[str, Any]:
-    """Build a validation view where genuine per-100g deli quotes don't trip instock_no_price."""
+    """Build a validation view where genuine per-100g deli and card-only quotes don't trip instock_no_price."""
     row = dict(item)
-    if (
-        row.get("price_unit") == "per_100g"
-        and row.get("price_rub") is None
-        and row.get("price_per_100g_rub") is not None
-    ):
-        row["price_rub"] = row["price_per_100g_rub"]
+    if row.get("price_rub") is None:
+        if row.get("price_unit") == "per_100g":
+            deli_price = row.get("price_per_100g_rub")
+            if deli_price is None:
+                deli_price = row.get("card_price_per_100g_rub")
+            if deli_price is not None:
+                row["price_rub"] = deli_price
+        elif row.get("card_price_rub") is not None:
+            row["price_rub"] = row["card_price_rub"]
     return row
 
 
@@ -333,7 +358,7 @@ def _cacheable_search(payload: Any) -> bool:
 
 def _cacheable_card(payload: Any, slug: str) -> bool:
     try:
-        parsed = parser.parse_card_payload(payload, fallback_slug=slug)
+        parsed = parser.parse_card_payload(payload, fallback_slug=slug, expected_slug=slug)
         if parsed is None or not parsed.get("title"):
             return False
         return not R.health_warnings(_card_warnings(parsed))
@@ -396,7 +421,7 @@ async def auchan_search(
     if len(text) < 2:
         raise_tool_error(BadRequestError("query must be at least 2 characters"))
     mid = _resolve_merchant_id(merchant_id)
-    url = f"{SEARCH_API_URL}?{urllib.parse.urlencode({'merchantId': mid, 'page': 1, 'perPage': limit})}"
+    url = f"{SEARCH_API_URL}?{urllib.parse.urlencode({'merchantId': mid, 'page': 1, 'perPage': 60})}"
     cache_key = f"search:{mid}:{text.lower()}"
 
     log_event("auchan_search.start", query=text, limit=limit, merchant_id=mid)
@@ -522,11 +547,12 @@ async def auchan_card(
             cache_key=cache_key,
             validator=lambda body: _cacheable_card(body, slug),
         )
-        parsed = parser.parse_card_payload(payload, fallback_slug=slug)
+        parsed = parser.parse_card_payload(payload, fallback_slug=slug, expected_slug=slug)
         if parsed is None:
             raise_tool_error(
                 ParserDriftError(
-                    f"auchan_card: product detail missing title or code for slug={slug!r}", provider="auchan"
+                    f"auchan_card: product detail missing title/code or mismatched slug for slug={slug!r}",
+                    provider="auchan",
                 )
             )
         warnings = _card_warnings(parsed)

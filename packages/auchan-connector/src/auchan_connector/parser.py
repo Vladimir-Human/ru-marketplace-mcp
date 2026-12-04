@@ -89,6 +89,24 @@ _PER_UNIT_MAP: dict[str, tuple[str, str]] = {
 # START_BLOCK_INPUT_VALIDATION
 
 
+def _valid_url_host_port(parsed: urllib.parse.SplitResult) -> bool:
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    host = parsed.hostname or ""
+    if not host or host.startswith(".") or host.endswith(".") or ".." in host:
+        return False
+    try:
+        port = parsed.port
+    except ValueError:
+        return False
+    scheme = (parsed.scheme or "https").lower()
+    if scheme == "https":
+        return port in (None, 443)
+    if scheme == "http":
+        return port in (None, 80)
+    return False
+
+
 def extract_slug(slug_or_url: str) -> str | None:
     """Validate and return a lowercase Auchan product slug, or None if invalid/off-host."""
     raw = (slug_or_url or "").strip()
@@ -107,7 +125,7 @@ def extract_slug(slug_or_url: str) -> str | None:
         path = parts.path
     elif url_on_hosts(raw, ALLOWED_HOSTS, allow_schemeless=True):
         parsed = parts if parts.scheme else urllib.parse.urlsplit("https://" + raw)
-        if parsed.username is not None or parsed.password is not None:
+        if not _valid_url_host_port(parsed):
             return None
         path = parsed.path
     else:
@@ -291,7 +309,8 @@ def _parse_badges(raw: Mapping[str, Any]) -> tuple[bool, bool, int | None, float
         for badge in badges:
             if not isinstance(badge, Mapping):
                 continue
-            bcode = str(badge.get("code") or "").strip().lower()
+            raw_bcode = badge.get("code")
+            bcode = raw_bcode.strip().lower() if isinstance(raw_bcode, str) else ""
             meta = _as_mapping(badge.get("meta"))
             if bcode == "private_label":
                 is_private_label = True
@@ -329,14 +348,26 @@ def _parse_prices(
     old_obj = _as_mapping(raw.get("oldPrice"))
     disc = _as_mapping(raw.get("discount"))
 
-    raw_per = str(price_obj.get("per") or "").strip().lower()
-    price_unit, unit = _PER_UNIT_MAP.get(raw_per, (raw_per, ""))
-    currency = str(price_obj.get("currency") or "RUB").strip().upper()
+    per_val = price_obj.get("per")
+    raw_per = per_val.strip().lower() if isinstance(per_val, str) else ""
+    price_unit, unit = _PER_UNIT_MAP.get(raw_per, ("", ""))
+    cur_val = price_obj.get("currency")
+    currency = (cur_val.strip().upper() or "RUB") if isinstance(cur_val, str) else ("RUB" if cur_val is None else "")
 
     is_pl = (disc.get("is_pl_discount") is True) or badge_pl_discount
     raw_price = R.coerce_price(price_obj.get("value")) if currency == "RUB" else None
-    old_currency = str(old_obj.get("currency") or "RUB").strip().upper()
-    old_per = str(old_obj.get("per") or raw_per).strip().lower()
+    old_cur_val = old_obj.get("currency")
+    old_currency = (
+        (old_cur_val.strip().upper() or "RUB")
+        if isinstance(old_cur_val, str)
+        else ("RUB" if old_cur_val is None else "")
+    )
+    old_per_val = old_obj.get("per")
+    old_per = (
+        (old_per_val.strip().lower() or raw_per)
+        if isinstance(old_per_val, str)
+        else (raw_per if old_per_val is None else "")
+    )
     raw_old = (
         R.coerce_price(old_obj.get("value"))
         if (old_currency == "RUB" and (not raw_per or old_per == raw_per))
@@ -445,10 +476,15 @@ def _parse_search_item(raw: Mapping[str, Any]) -> AuchanProductOut | None:
 
     in_stock, stock_qty, _stores = _parse_stock(raw)
     is_pl_brand, badge_pl, prog_qty, prog_pct, cashback_pct = _parse_badges(raw)
+    if in_stock is False:
+        prog_qty = None
+        prog_pct = None
+        cashback_pct = None
     pkg_display = _clean_str(raw.get("package_display"), max_len=80)
 
     price_obj = _as_mapping(raw.get("price"))
-    raw_per = str(price_obj.get("per") or "").strip().lower()
+    per_val = price_obj.get("per")
+    raw_per = per_val.strip().lower() if isinstance(per_val, str) else ""
     if raw_per in ("weight_kg", "weight_100g"):
         weight_g, volume_ml = None, None
     else:
@@ -550,13 +586,25 @@ def parse_search_payload(payload: Any) -> dict[str, Any]:
     return {"status": "ok", "total": total if total is not None else len(items), "items": items}
 
 
-def parse_card_payload(payload: Any, *, fallback_slug: str = "") -> dict[str, Any] | None:
+def parse_card_payload(
+    payload: Any,
+    *,
+    fallback_slug: str = "",
+    expected_slug: str = "",
+) -> dict[str, Any] | None:
     """Parse ``GET /v1/catalog/product-detail`` JSON into card field dict, or None on drift."""
     if not isinstance(payload, Mapping):
         return None
     title = _clean_str(payload.get("title") or payload.get("name"), max_len=300)
     code_raw = payload.get("code")
-    code = (extract_slug(code_raw) if isinstance(code_raw, str) else None) or fallback_slug
+    payload_slug = extract_slug(code_raw) if isinstance(code_raw, str) else None
+    if expected_slug:
+        exp = expected_slug.strip().lower()
+        if payload_slug is not None and payload_slug != exp:
+            return None
+        if isinstance(code_raw, str) and code_raw.strip() and payload_slug is None:
+            return None
+    code = payload_slug or fallback_slug or expected_slug.strip().lower()
     if not title or not code:
         return None
 
@@ -575,9 +623,14 @@ def parse_card_payload(payload: Any, *, fallback_slug: str = "") -> dict[str, An
 
     in_stock, stock_qty, stores_count = _parse_stock(payload)
     is_pl_brand, badge_pl, prog_qty, prog_pct, cashback_pct = _parse_badges(payload)
+    if in_stock is False:
+        prog_qty = None
+        prog_pct = None
+        cashback_pct = None
 
     price_obj = _as_mapping(payload.get("price"))
-    raw_per = str(price_obj.get("per") or "").strip().lower()
+    per_val = price_obj.get("per")
+    raw_per = per_val.strip().lower() if isinstance(per_val, str) else ""
     if raw_per in ("weight_kg", "weight_100g"):
         weight_g, volume_ml = None, None
     else:

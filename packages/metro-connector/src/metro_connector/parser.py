@@ -92,6 +92,24 @@ _MULTIPACK_RE = re.compile(r"\d+\s*[xх×*]\s*\d+", re.IGNORECASE)
 # START_BLOCK_INPUT_VALIDATION
 
 
+def _valid_url_host_port(parsed: urllib.parse.SplitResult) -> bool:
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    host = parsed.hostname or ""
+    if not host or host.startswith(".") or host.endswith(".") or ".." in host:
+        return False
+    try:
+        port = parsed.port
+    except ValueError:
+        return False
+    scheme = (parsed.scheme or "https").lower()
+    if scheme == "https":
+        return port in (None, 443)
+    if scheme == "http":
+        return port in (None, 80)
+    return False
+
+
 def extract_item(item_id_or_url: str) -> tuple[str, str] | None:
     """Validate a Metro article id, product slug, or online.metro-cc.ru /products/<slug> URL.
 
@@ -116,7 +134,7 @@ def extract_item(item_id_or_url: str) -> tuple[str, str] | None:
         path = parts.path
     elif url_on_hosts(raw, PAGE_ALLOWED_HOSTS, allow_schemeless=True):
         parsed = parts if parts.scheme else urllib.parse.urlsplit("https://" + raw)
-        if parsed.username is not None or parsed.password is not None:
+        if not _valid_url_host_port(parsed):
             return None
         path = parsed.path
     else:
@@ -382,7 +400,7 @@ def _parse_stock_and_prices(
             in_stock=False,
             stock_qty=qty,
             availability=avail_text,
-            cashback_percent=cashback_pct,
+            cashback_percent=None,
             vat_percent=vat_pct,
         )
 
@@ -571,7 +589,24 @@ def parse_search_payload(payload: Any) -> dict[str, Any]:
     return {"status": "ok", "total": total if total is not None else len(items), "items": items}
 
 
-def parse_card_payload(payload: Any) -> dict[str, Any]:
+def _matches_expected(raw: Mapping[str, Any], expected_field: str, expected_value: str) -> bool:
+    if not expected_field or not expected_value:
+        return True
+    exp = expected_value.strip().lower()
+    if expected_field == "article":
+        article_int = R.coerce_int(raw.get("article"))
+        return article_int is not None and article_int > 0 and str(article_int) == exp
+    if expected_field == "slug":
+        return _parse_slug(raw) == exp
+    return False
+
+
+def parse_card_payload(
+    payload: Any,
+    *,
+    expected_field: str = "",
+    expected_value: str = "",
+) -> dict[str, Any]:
     """Parse Metro GraphQL filtered single-product payload into ``{"status", "card"}``.
 
     ``status`` is ``"ok"``, ``"not_found"``, or ``"drift"``.
@@ -593,9 +628,19 @@ def parse_card_payload(payload: Any) -> dict[str, Any]:
     if not raw_list:
         return {"status": "not_found", "card": None}
 
-    raw = raw_list[0]
-    if not isinstance(raw, Mapping):
-        return {"status": "drift", "card": None}
+    raw: Mapping[str, Any] | None = None
+    if expected_field and expected_value:
+        for candidate in raw_list:
+            if isinstance(candidate, Mapping) and _matches_expected(candidate, expected_field, expected_value):
+                raw = candidate
+                break
+        if raw is None:
+            return {"status": "drift", "card": None}
+    else:
+        first = raw_list[0]
+        if not isinstance(first, Mapping):
+            return {"status": "drift", "card": None}
+        raw = first
     title = _clean_str(raw.get("name"), max_len=300)
     slug = _parse_slug(raw)
     article_int = R.coerce_int(raw.get("article"))

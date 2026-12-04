@@ -285,7 +285,7 @@ async def test_request_raw_never_retries_429_and_retries_503(monkeypatch: pytest
 
     def handler_429(request: httpx.Request) -> httpx.Response:
         hits.append(429)
-        return httpx.Response(429, text="slow down")
+        return httpx.Response(429, headers={"Retry-After": "45"}, text="slow down")
 
     monkeypatch.setattr(
         server,
@@ -295,6 +295,13 @@ async def test_request_raw_never_retries_429_and_retries_503(monkeypatch: pytest
     status, _ = await server._request_raw("POST", server.GRAPHQL_URL, json_body={"query": "{version}"})
     assert status == 429
     assert len(hits) == 1
+    with pytest.raises(ToolError) as exc_cd:
+        await server._request_raw("POST", server.GRAPHQL_URL, json_body={"query": "{version}"})
+    assert error_payload(exc_cd.value)["error"] == "rate_limited"
+    assert len(hits) == 1
+    from mcp_core.pacing import host_cooldowns
+
+    host_cooldowns().reset()
 
     hits.clear()
 
@@ -354,10 +361,17 @@ async def test_rejected_and_priceless_responses_never_poison_cache(monkeypatch: 
 
 @pytest.mark.req("R-SELFCHECK-GATES-PRICE", "R-METRO-CONNECTOR.isolation")
 async def test_selfcheck_success_chains_search_into_card_and_bypasses_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Align first search hit with card_milk_tiers_live.json (article 116033) so strict SKU match succeeds.
+    search_aligned = copy.deepcopy(load_json("search_milk_live.json"))
+    search_aligned["data"]["search"]["products"]["products"] = search_aligned["data"]["search"]["products"]["products"][
+        1:
+    ]
+    search_text = json.dumps(search_aligned, ensure_ascii=False)
+
     def responder(method: str, url: str, body: dict[str, Any]) -> tuple[int, str]:
         if "fieldFilters" in body["query"]:
             return 200, load_text("card_milk_tiers_live.json")
-        return 200, load_text("search_milk_live.json")
+        return 200, search_text
 
     calls = stub_raw(monkeypatch, responder)
     res1 = await server.metro_selfcheck()
@@ -435,3 +449,11 @@ async def test_card_oos_http_errors_and_selfcheck_empty(monkeypatch: pytest.Monk
     assert res_all_oos.meta.healthy is True
     assert all(it.price_rub is None and it.in_stock is False for it in res_all_oos.items)
     assert any(w.startswith("info:all_out_of_stock:") for w in res_all_oos.meta.warnings)
+
+    # Wrong-SKU card payload from upstream raises ParserDriftError and never caches
+    server._cache.clear()
+    stub_raw(monkeypatch, [(200, load_text("card_milk_tiers_live.json"))])
+    with pytest.raises(ToolError) as exc_mismatch:
+        await server.metro_card("9999999")
+    assert error_payload(exc_mismatch.value)["error"] == "parser_drift"
+    assert len(server._cache) == 0

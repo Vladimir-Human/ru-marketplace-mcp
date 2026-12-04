@@ -69,6 +69,9 @@ def test_extract_item_accepts_valid_metro_inputs(raw: str, expected: tuple[str, 
         "https://online.metro-cc.ru/search?q=milk",
         "https://online.metro-cc.ru/products/../../etc/passwd",
         "slug\\evil",
+        "https://online.metro-cc.ru./products/3-2-prof-line-ekoniva-bzmzh-1l",
+        "https://online.metro-cc.ru:8443/products/3-2-prof-line-ekoniva-bzmzh-1l",
+        "http://online.metro-cc.ru:8080/products/3-2-prof-line-ekoniva-bzmzh-1l",
         "116033\r\nX-Injected: 1",
         "молоко-кириллица",
     ],
@@ -252,3 +255,22 @@ def test_parse_card_not_found_and_graphql_errors() -> None:
     drifted["data"]["search"]["products"]["products"][0]["barcodes"] = [{"bad": 1}, "4680017923521"]
     res_drifted = parser.parse_card_payload(drifted)
     assert res_drifted["card"]["barcodes"] == ["4680017923521"]
+
+    # Wrong-SKU card payload mismatches expected article/slug and is rejected as drift
+    mismatch_art = parser.parse_card_payload(
+        load_json("card_milk_tiers_live.json"), expected_field="article", expected_value="9999999"
+    )
+    assert mismatch_art["status"] == "drift"
+    mismatch_slug = parser.parse_card_payload(
+        load_json("card_milk_tiers_live.json"), expected_field="slug", expected_value="wrong-slug"
+    )
+    assert mismatch_slug["status"] == "drift"
+
+    # Multi-candidate response (size=2) selects the exact matching article instead of raw_list[0]
+    two_items = copy.deepcopy(load_json("card_milk_tiers_live.json"))
+    wrong_first = copy.deepcopy(two_items["data"]["search"]["products"]["products"][0])
+    wrong_first["article"] = 9999999
+    wrong_first["slug"] = "other-milk-slug"
+    two_items["data"]["search"]["products"]["products"].insert(0, wrong_first)
+    picked = parser.parse_card_payload(two_items, expected_field="article", expected_value="116033")
+    assert picked["status"] == "ok" and picked["card"]["article"] == "116033"

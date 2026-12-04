@@ -159,6 +159,7 @@ async def test_search_returns_parsed_items_from_real_fixture(monkeypatch: pytest
     assert len(calls) == 1
     assert calls[0][0] == "POST"
     assert "merchantId=3" in calls[0][1]
+    assert "perPage=60" in calls[0][1]
     assert calls[0][2] == {"query": "молоко 3.2%"}
     assert res.returned == 6
     assert res.total_available == 160
@@ -289,7 +290,7 @@ async def test_request_raw_never_retries_429_and_retries_503(monkeypatch: pytest
 
     def handler_429(request: httpx.Request) -> httpx.Response:
         hits.append(429)
-        return httpx.Response(429, text="slow down")
+        return httpx.Response(429, headers={"Retry-After": "45"}, text="slow down")
 
     monkeypatch.setattr(
         server,
@@ -299,6 +300,14 @@ async def test_request_raw_never_retries_429_and_retries_503(monkeypatch: pytest
     status, _text = await server._request_raw("GET", "https://www.auchan.ru/v1/catalog/product-detail?code=x")
     assert status == 429
     assert len(hits) == 1
+    # Second request during active cooldown fast-fails before touching transport
+    with pytest.raises(ToolError) as exc_cd:
+        await server._request_raw("GET", "https://www.auchan.ru/v1/catalog/product-detail?code=x")
+    assert error_payload(exc_cd.value)["error"] == "rate_limited"
+    assert len(hits) == 1
+    from mcp_core.pacing import host_cooldowns
+
+    host_cooldowns().reset()
 
     hits.clear()
 
@@ -413,11 +422,69 @@ async def test_card_oos_card_only_and_http_error_variants(monkeypatch: pytest.Mo
     server._cache.clear()
     card_only = copy.deepcopy(load_json("card_pl_discount_live.json"))
     card_only["oldPrice"] = None
-    stub_raw(monkeypatch, {"/v1/catalog/product-detail": (200, json.dumps(card_only, ensure_ascii=False))})
+    co_calls = stub_raw(monkeypatch, {"/v1/catalog/product-detail": (200, json.dumps(card_only, ensure_ascii=False))})
     res_co = await server.auchan_card("moloko-mu-u-ultrapasterizovannoe-3-2-925-ml")
     assert res_co.price_rub is None
     assert res_co.card_price_rub == 99.99
+    assert res_co.meta.healthy is True
     assert any(w.startswith("info:card_only_price:") for w in res_co.meta.warnings)
+    res_co2 = await server.auchan_card("moloko-mu-u-ultrapasterizovannoe-3-2-925-ml")
+    assert res_co2.card_price_rub == 99.99
+    assert len(co_calls) == 1  # healthy card-only response caches cleanly
+
+    # Card-only per-100g deli card stays healthy with info:card_only_price and price_rub=None
+    server._cache.clear()
+    deli_co = copy.deepcopy(load_json("card_cheese_100g_live.json"))
+    deli_co["price"] = {"value": 85.0, "currency": "RUB", "per": "weight_100g"}
+    deli_co["oldPrice"] = None
+    deli_co["discount"] = {"is_pl_discount": True, "size": 10}
+    stub_raw(monkeypatch, {"/v1/catalog/product-detail": (200, json.dumps(deli_co, ensure_ascii=False))})
+    res_deli_co = await server.auchan_card("syr_toplenoe_molochko_45_radvkusa")
+    assert res_deli_co.price_rub is None
+    assert res_deli_co.price_per_100g_rub is None
+    assert res_deli_co.card_price_per_100g_rub == 85.0
+    assert res_deli_co.meta.healthy is True
+    assert any(w.startswith("info:card_only_price:") for w in res_deli_co.meta.warnings)
+
+    # All card-only search page stays healthy with info:card_only_price (never false-alarms no_prices_on_page)
+    server._cache.clear()
+    all_co = copy.deepcopy(load_json("search_milk_live.json"))
+    for prod in all_co["items"][0]["products"]:
+        prod["price"] = {"value": 99.99, "currency": "RUB", "per": "item"}
+        prod["oldPrice"] = None
+        prod["discount"] = {"is_pl_discount": True, "size": 20}
+    stub_raw(monkeypatch, {"/v1/search": (200, json.dumps(all_co, ensure_ascii=False))})
+    res_all_co = await server.auchan_search(query="молоко 3.2%")
+    assert res_all_co.meta.healthy is True
+    assert all(it.price_rub is None and it.card_price_rub == 99.99 for it in res_all_co.items)
+    assert any(w.startswith("info:card_only_price:") for w in res_all_co.meta.warnings)
+
+    # Wrong-SKU card payload from upstream raises ParserDriftError and never caches
+    server._cache.clear()
+    stub_raw(monkeypatch, {"/v1/catalog/product-detail": (200, load_text("card_pl_discount_live.json"))})
+    with pytest.raises(ToolError) as exc_mismatch:
+        await server.auchan_card("totally-different-slug")
+    assert error_payload(exc_mismatch.value)["error"] == "parser_drift"
+    assert len(server._cache) == 0
+
+    # limit=1 followed by limit=5 against perPage-honoring stub returns 1 then 5 cleanly
+    server._cache.clear()
+    full_search = load_json("search_milk_live.json")
+
+    async def perpage_raw(method: str, url: str, *, json_body: Any = None) -> tuple[int, str]:
+        import urllib.parse
+
+        qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+        pp = int(qs.get("perPage", ["60"])[0])
+        sliced = copy.deepcopy(full_search)
+        sliced["items"][0]["products"] = sliced["items"][0]["products"][:pp]
+        return 200, json.dumps(sliced, ensure_ascii=False)
+
+    monkeypatch.setattr(server, "_request_raw", perpage_raw)
+    r1 = await server.auchan_search(query="молоко 3.2%", limit=1)
+    r5 = await server.auchan_search(query="молоко 3.2%", limit=5)
+    assert r1.returned == 1
+    assert r5.returned == 5
 
     for status, body, expected_err in [
         (502, "bad gateway", "transport_down"),
