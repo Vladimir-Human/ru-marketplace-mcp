@@ -518,67 +518,58 @@ async def avito_search(
             raise_tool_error(BadRequestError(f"category_id must be digits, got {category_id!r}"))
 
         url = _build_search_url(query.strip(), page, loc, category_id.strip() if category_id else None)
-        status, body, tier = await _fetch(url, ctx)
-        if status != 200:
-            _raise_for_fetch_failure(status, body, tier, "search")
-        try:
-            payload = json.loads(body)
-        except json.JSONDecodeError:
-            raise_tool_error(ParserDriftError(f"non-JSON search body via {tier}; preview: {body[:200]}"))
-        if not isinstance(payload, dict):
-            raise_tool_error(ParserDriftError("search payload is not a JSON object"))
+        async with _cache.single_flight(url):
+            status, body, tier = await _fetch(url, ctx)
+            if status != 200:
+                _raise_for_fetch_failure(status, body, tier, "search")
+            try:
+                payload = json.loads(body)
+            except json.JSONDecodeError:
+                raise_tool_error(ParserDriftError(f"non-JSON search body via {tier}; preview: {body[:200]}"))
+            if not isinstance(payload, dict):
+                raise_tool_error(ParserDriftError("search payload is not a JSON object"))
 
-        items_raw, total = _parse_search_items(payload)
-        warnings: list[str] = []
-        conflicts = sum(1 for it in items_raw if it.pop("price_conflict", False))
-        if conflicts:
-            warnings.append(
-                f"price_conflict: {conflicts} hit(s) show an Avito discount that does not add up; their price_rub is None"
-            )
-        if not items_raw and total not in (0, None):
-            warnings.append("empty_items_with_nonzero_total")
-        if items_raw:
-            # Per-offer invariants (a fabricated or unparseable price, a rating
-            # off its scale, in_stock contradicting a missing price) are the
-            # shared drift alarm; without this call they only fire in WB and
-            # Ozon, while every other connector's fabricated price reaches the
-            # agent as a plain field.
-            warnings.extend(R.validate_items(items_raw, require_title=True, absent_price="no_prices_on_page"))
-            # The selfcheck compares this payload against the captured family
-            # registry; the tool's own answer now carries the same drift
-            # signal, so an agent does not need a human running doctor to
-            # learn the shape moved. An empty envelope stays out of the
-            # check: with zero items every per-item family is vacuously
-            # absent, and the empty-items warning above already covers it.
-            drift = R.shape_drift_warning(payload, SEARCH_REQUIRED_FAMILIES, source="avito_search")
-            if drift:
-                warnings.append(drift)
-        excluded = 0
-        if not include_inactive:
-            kept = [it for it in items_raw if it["availability"] not in _state.INACTIVE]
-            excluded = len(items_raw) - len(kept)
-            items_raw = kept
-            if excluded:
-                # Reservations on Avito often fall through: say what was hidden.
+            items_raw, total = _parse_search_items(payload)
+            warnings: list[str] = []
+            conflicts = sum(1 for it in items_raw if it.pop("price_conflict", False))
+            if conflicts:
                 warnings.append(
-                    f"info: {excluded} reserved hit(s) dropped (include_inactive=false); total_count still counts them"
+                    f"price_conflict: {conflicts} hit(s) show an Avito discount that does not add up; their price_rub is None"
                 )
-        items = [AvitoSearchItemOut(**it) for it in items_raw]
-        result = AvitoSearchResponse(
-            excluded_inactive=excluded,
-            query=query,
-            page=page,
-            location_id=loc,
-            tier_used=tier,
-            count=len(items),
-            total_count=total,
-            items=items,
-        )
-        attached = R.attach_meta(result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="avito_search")
-        result.meta = MetaOut(**attached["_meta"])
-        if tier != "cache":
-            _cache.set(url, (status, body))
-        return result
+            if not items_raw and total not in (0, None):
+                warnings.append("empty_items_with_nonzero_total")
+            if items_raw:
+                warnings.extend(R.validate_items(items_raw, require_title=True, absent_price="no_prices_on_page"))
+                drift = R.shape_drift_warning(payload, SEARCH_REQUIRED_FAMILIES, source="avito_search")
+                if drift:
+                    warnings.append(drift)
+            excluded = 0
+            if not include_inactive:
+                kept = [it for it in items_raw if it["availability"] not in _state.INACTIVE]
+                excluded = len(items_raw) - len(kept)
+                items_raw = kept
+                if excluded:
+                    warnings.append(
+                        f"info: {excluded} reserved hit(s) dropped (include_inactive=false); total_count still counts them"
+                    )
+            items = [AvitoSearchItemOut(**it) for it in items_raw]
+            result = AvitoSearchResponse(
+                excluded_inactive=excluded,
+                query=query,
+                page=page,
+                location_id=loc,
+                tier_used=tier,
+                count=len(items),
+                total_count=total,
+                items=items,
+            )
+            attached = R.attach_meta(
+                result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="avito_search"
+            )
+            result.meta = MetaOut(**attached["_meta"])
+            if tier != "cache" and result.meta.healthy:
+                _cache.set(url, (status, body))
+            return result
     except ConnectorError as exc:
         if isinstance(exc, (RateLimitedError, ChallengeRequiredError)):
             _pacer.record_refusal()
@@ -835,32 +826,38 @@ async def avito_card(
                 )
             item_id = extracted
             url = f"{SITE_BASE}/{item_id}"
-        status, body, tier = await _fetch_item_page(url, ctx)
-        _check_rendered_page(status, body, tier, "card")
-        try:
-            item = parse_item_page(body, item_id)
-        except (ParserDriftError, NotFoundError) as exc:
-            raise_tool_error(exc)
-        if _state.card_has_non_unit_price(body, item_id):
-            item["price_rub"] = None
-        details = _state.card_details(body, item_id, item.get("description"))
-        seller_data = parse_item_seller(body, company_hint=details["is_company"])
-        # The card hands on the id avito_seller opens as this same profile (R-AVITO-SELLER-ROUNDTRIP).
-        seller_data["seller_id"] = seller_handle(seller_data.get("profile_url"))
-        item["seller"] = (
-            AvitoSellerOut(**seller_data) if any(value is not None for value in seller_data.values()) else None
-        )
-        item["url"] = item["url"] or _avito_page_link(url) or f"{SITE_BASE}/{item_id}"
-        item["availability"], item["availability_evidence"] = _state.card_availability(body, item_id)
-        _apply_details(item, details)
-        price_warnings = _apply_sale(item, *_state.card_sale_price(body, item_id))
-        result = AvitoCardResponse(**item, tier_used="cdp")
-        _pacer.record_success()
-        # The card's own fields; `seller` carries the seller's rating, not the
-        # listing's, and must stay out of the offer invariants.
-        card = result.model_dump(by_alias=True, exclude={"meta", "seller"})
-        attached = R.attach_meta(card, [*R.validate_offer(card), *price_warnings], source="avito_card")
-        result.meta = MetaOut(**attached["_meta"])
+        card_key = f"card:{url}"
+        async with _cache.single_flight(card_key):
+            cached_card = _cache.get(card_key)
+            if cached_card is not None:
+                status, body, tier = cached_card[0], cached_card[1], "cache"
+            else:
+                status, body, tier = await _fetch_item_page(url, ctx)
+            _check_rendered_page(status, body, tier, "card")
+            try:
+                item = parse_item_page(body, item_id)
+            except (ParserDriftError, NotFoundError) as exc:
+                raise_tool_error(exc)
+            if _state.card_has_non_unit_price(body, item_id):
+                item["price_rub"] = None
+            details = _state.card_details(body, item_id, item.get("description"))
+            seller_data = parse_item_seller(body, company_hint=details["is_company"])
+            seller_data["seller_id"] = seller_handle(seller_data.get("profile_url"))
+            item["seller"] = (
+                AvitoSellerOut(**seller_data) if any(value is not None for value in seller_data.values()) else None
+            )
+            item["url"] = item["url"] or _avito_page_link(url) or f"{SITE_BASE}/{item_id}"
+            item["availability"], item["availability_evidence"] = _state.card_availability(body, item_id)
+            _apply_details(item, details)
+            price_warnings = _apply_sale(item, *_state.card_sale_price(body, item_id))
+            result = AvitoCardResponse(**item, tier_used=tier)
+            if tier != "cache":
+                _pacer.record_success()
+            card = result.model_dump(by_alias=True, exclude={"meta", "seller"})
+            attached = R.attach_meta(card, [*R.validate_offer(card), *price_warnings], source="avito_card")
+            result.meta = MetaOut(**attached["_meta"])
+            if tier != "cache" and result.meta.healthy:
+                _cache.set(card_key, (status, body))
         if photos <= 0:
             return result
         if result.availability != _state.ACTIVE:

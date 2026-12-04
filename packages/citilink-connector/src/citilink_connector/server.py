@@ -64,7 +64,7 @@ from mcp_core.errors import (
 from mcp_core.kit import host_checked_id, page_link, polite_wait, render_json
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
-from mcp_core.pacing import Pacer
+from mcp_core.pacing import Pacer, host_cooldowns
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.sources import BY_NAME
@@ -367,6 +367,7 @@ async def _warm_up_step(stage: str, url: str, extract_js: str, wait_ms: int) -> 
         if exc.status == 429:
             # Our own cooldown, not a Retry-After from Citilink (issue #342): a 429 still stood
             # 4.3 min later on 2026-12-03 and was gone after a plain 6.7-min wait on 2026-12-02.
+            host_cooldowns().record("www.citilink.ru", 600.0, reason="rate_limited", status_code=429)
             raise_tool_error(RateLimitedError("citilink", retry_after_s=600.0))
         raise
 
@@ -450,10 +451,39 @@ async def citilink_search(
         # citilink.ru reads the query from `text`; `?q=` renders the empty search
         # landing, which parses as zero tiles and looked like drift (#104).
         url = f"{SEARCH_URL}?text={urllib.parse.quote(query.strip())}"
+
+        def _build_search(payload: dict[str, Any], tier: str) -> CitilinkSearchResponse:
+            _reject_qrator_wall(payload, url)
+            items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
+            if not items_raw and _placeholder_tiles(payload):
+                raise_tool_error(TransportDownError(_UNFILLED_MSG.format(n=_placeholder_tiles(payload))))
+            if not items_raw:
+                raise_tool_error(
+                    ParserDriftError(
+                        "rendered search page yielded zero product tiles — either the query matched nothing or the DOM shape moved; verify manually"
+                    )
+                )
+            items = [_search_item_from_tile(it) for it in items_raw if isinstance(it, dict)]
+            warnings: list[str] = R.validate_items(
+                [it.model_dump() for it in items], require_title=True, absent_price="no_prices_on_page"
+            )
+            drift = R.shape_drift_warning(payload, ((key,) for key in SEARCH_REQUIRED_KEYS), source="citilink_search")
+            if drift:
+                warnings.append(drift)
+            result = CitilinkSearchResponse(query=query, tier_used=tier, count=len(items), items=items)
+            attached = R.attach_meta(
+                result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="citilink_search"
+            )
+            result.meta = MetaOut(**attached["_meta"])
+            return result
+
         cached = _cache.get(url)
         if cached is not None:
-            payload, tier = cached, "cache"
-        else:
+            return _build_search(cached, "cache")
+        async with _cache.single_flight(url):
+            cached = _cache.get(url)
+            if cached is not None:
+                return _build_search(cached, "cache")
             try:
                 payload = await _cdp_render(url, _SEARCH_EXTRACT_JS, wait_ms=8000, ctx=ctx)
             except NavBlocked as exc:
@@ -462,35 +492,10 @@ async def citilink_search(
                         f"Citilink navigation blocked (HTTP {exc.status}). The Qrator challenge must pass in the scraping-profile Chrome — open citilink.ru there once, then retry."
                     )
                 )
-            tier = "cdp"
-        _reject_qrator_wall(payload, url)
-        items_raw = payload.get("items") if isinstance(payload.get("items"), list) else []
-        if not items_raw and _placeholder_tiles(payload):
-            raise_tool_error(TransportDownError(_UNFILLED_MSG.format(n=_placeholder_tiles(payload))))
-        if not items_raw:
-            raise_tool_error(
-                ParserDriftError(
-                    "rendered search page yielded zero product tiles — either the query matched nothing or the DOM shape moved; verify manually"
-                )
-            )
-        items = [_search_item_from_tile(it) for it in items_raw if isinstance(it, dict)]
-        warnings: list[str] = R.validate_items(
-            [it.model_dump() for it in items], require_title=True, absent_price="no_prices_on_page"
-        )
-        # The selfcheck compares this payload against the captured
-        # required-key registry; the tool's own answer now carries the same
-        # drift signal, so an agent does not need a human running doctor to
-        # learn the shape moved. Zero tiles raise before this point, so the
-        # key check never runs on a vacuously empty payload.
-        drift = R.shape_drift_warning(payload, ((key,) for key in SEARCH_REQUIRED_KEYS), source="citilink_search")
-        if drift:
-            warnings.append(drift)
-        result = CitilinkSearchResponse(query=query, tier_used=tier, count=len(items), items=items)
-        attached = R.attach_meta(result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="citilink_search")
-        result.meta = MetaOut(**attached["_meta"])
-        if tier == "cdp":
-            _cache.set(url, payload)
-        return result
+            result = _build_search(payload, "cdp")
+            if result.meta.healthy:
+                _cache.set(url, payload)
+            return result
     except ToolError:
         raise
     except Exception as exc:
@@ -539,49 +544,52 @@ async def citilink_card(
         # this page opens in the operator's own logged-in Chrome, so the target
         # host must come from us, never from the argument.
         url = f"{SITE_BASE}/product/{product_id}/"
+
+        def _build_card(payload: dict[str, Any], tier: str) -> CitilinkCardResponse:
+            _reject_qrator_wall(payload, url)
+            title = title_from_tile(payload)
+            price, old_price = prices_from_tile(payload)
+            if title is None and price is None:
+                raise_tool_error(
+                    ParserDriftError(
+                        "rendered card has neither title nor price — the card shape moved; verify manually"
+                    )
+                )
+            card_warnings: list[str] = []
+            if payload.get("is_available") and price is None:
+                card_warnings.append(
+                    "in_stock_no_price: card is available but no price block matched — "
+                    "the buy-block layout may have moved; verify manually"
+                )
+            result = CitilinkCardResponse(
+                product_id=product_id,
+                title=title,
+                price_rub=price,
+                old_price_rub=old_price,
+                is_available=payload.get("is_available"),
+                url=url,
+                tier_used=tier,
+            )
+            card = result.model_dump(by_alias=True, exclude={"meta"})
+            attached = R.attach_meta(card, [*R.validate_offer(card), *card_warnings], source="citilink_card")
+            result.meta = MetaOut(**attached["_meta"])
+            return result
+
         cached = _cache.get(url)
         if cached is not None:
-            payload, tier = cached, "cache"
-        else:
+            return _build_card(cached, "cache")
+        async with _cache.single_flight(url):
+            cached = _cache.get(url)
+            if cached is not None:
+                return _build_card(cached, "cache")
             try:
                 payload = await _cdp_render(url, _CARD_EXTRACT_JS, wait_ms=8000, ctx=ctx)
             except NavBlocked as exc:
                 raise_tool_error(TransportDownError(f"Citilink navigation blocked (HTTP {exc.status})."))
-            tier = "cdp"
-        _reject_qrator_wall(payload, url)
-        title = title_from_tile(payload)
-        price, old_price = prices_from_tile(payload)
-        if title is None and price is None:
-            raise_tool_error(
-                ParserDriftError("rendered card has neither title nor price — the card shape moved; verify manually")
-            )
-        # Canary for the silent-None hole: if the card says it is in stock but no
-        # price block matched any buy-block anchor, the layout most likely moved.
-        # Without this, the tool would hand back price_rub=None with no signal.
-        # (An unavailable card legitimately has no price block, so no warning there.)
-        card_warnings: list[str] = []
-        if payload.get("is_available") and price is None:
-            card_warnings.append(
-                "in_stock_no_price: card is available but no price block matched — "
-                "the buy-block layout may have moved; verify manually"
-            )
-        result = CitilinkCardResponse(
-            product_id=product_id,
-            title=title,
-            price_rub=price,
-            old_price_rub=old_price,
-            is_available=payload.get("is_available"),
-            url=url,
-            tier_used=tier,
-        )
-        # The card's own fields, plus the buy-block warning above; the offer
-        # invariants report a price that parsed into something unparseable.
-        card = result.model_dump(by_alias=True, exclude={"meta"})
-        attached = R.attach_meta(card, [*R.validate_offer(card), *card_warnings], source="citilink_card")
-        result.meta = MetaOut(**attached["_meta"])
-        if tier == "cdp":
-            _cache.set(url, payload)
-        return result
+            result = _build_card(payload, "cdp")
+            if result.meta.healthy:
+                _cache.set(url, payload)
+            return result
     except ToolError:
         raise
     except Exception as exc:

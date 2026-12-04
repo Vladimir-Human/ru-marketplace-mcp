@@ -1,4 +1,4 @@
-"""Request pacing and refusal backoff, shared by every connector.
+"""Request pacing, refusal backoff, and cross-tier host cooldowns, shared by every connector.
 
 Each connector used to carry its own three-line `_polite_wait`: a lock, a
 monotonic timestamp, a sleep to keep requests `min_gap` apart. Eight copies of
@@ -9,23 +9,27 @@ That gap is not academic. Verified live in July 2026: Taobao and DNS both went
 healthy and then degraded to a parse failure and a transport refusal after a
 burst of back-to-back selfcheck calls. Nothing was wrong with the parsers — the
 marketplaces simply stopped answering a client that hammered them. Every open
-implementation of these sources converges on the same three habits, so they
-live here once:
+implementation of these sources converges on the same habits, so they live here
+once:
 
   * a floor on the gap between requests;
   * a longer gap after a refusal, because the polite response to "slow down"
     is to slow down;
   * a count of consecutive refusals, so a caller can tell a blip from a wall
-    and say so instead of retrying into a ban.
+    and say so instead of retrying into a ban;
+  * a shared per-host/source cooldown registry (``HostCooldowns``) so an HTTP
+    429 ``Retry-After`` or a CDP host breaker propagates across tiers and lets
+    both transports and ``compare_prices`` fast-fail during the cooldown window
+    instead of sending another upstream request.
 
 Pure and dependency-free: the clock and the sleep are injectable, so the tests
 run in microseconds rather than really waiting.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Space source requests and back off after marketplace refusals.
-# SCOPE: Per-source in-memory pacing, refusal counters and operator hints.
-# DEPENDS: stdlib asyncio,random,time,collections.abc; injectable clock/sleep.
-# LINKS: M-PACING; M-HTTP-TIER; M-CDP-BUDGET.
+# PURPOSE: Space source requests, back off after refusals, and propagate per-host/source cooldown windows across HTTP, CDP, and comparison fan-outs.
+# SCOPE: Per-source in-memory pacing, refusal counters, operator hints, and process-wide host cooldown tracking.
+# DEPENDS: stdlib asyncio,collections.abc,dataclasses,math,random,time,typing; injectable clock/sleep.
+# LINKS: M-PACING; M-HTTP-TIER; M-CDP-BUDGET; M-COMPARE-ISOLATION; R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # Pacer: Hold shared source timing, lock and consecutive refusal state.
@@ -34,18 +38,34 @@ run in microseconds rather than really waiting.
 # Pacer.record_refusal: Increment refusal count and penalize the next wait.
 # Pacer.rotation_hint: Explain when the source needs IP/session intervention.
 # Pacer.reset: Clear pacing and refusal history.
+# normalize_host: Canonicalize a hostname for cooldown lookups.
+# source_cooldown_key: Build the canonical source-scoped cooldown key.
+# CooldownEntry: Snapshot of one active host/source cooldown.
+# HostCooldowns: Track active host/source cooldowns across HTTP and CDP tiers.
+# host_cooldowns: Return the process-wide shared HostCooldowns registry.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
 import asyncio
+import math
 import random as _random
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
+from dataclasses import dataclass
+from typing import Any
 
-__all__ = ["Pacer"]
+__all__ = [
+    "CooldownEntry",
+    "HostCooldowns",
+    "Pacer",
+    "host_cooldowns",
+    "normalize_host",
+    "source_cooldown_key",
+]
 
 
+# START_BLOCK_PACER
 class Pacer:
     """Keeps one source's requests spaced out, and backs off when refused.
 
@@ -158,3 +178,225 @@ class Pacer:
         self._last_request_at = 0.0
         self._consecutive_refusals = 0
         self._penalised = False
+
+
+# END_BLOCK_PACER
+
+
+# START_BLOCK_HOST_COOLDOWNS
+def normalize_host(host: str) -> str:
+    """Canonical lowercase host without trailing dots or whitespace."""
+    return (host or "").strip().lower().rstrip(".")
+
+
+def source_cooldown_key(source: str) -> str:
+    """Canonical registry key for a source-scoped cooldown."""
+    return f"source:{normalize_host(source)}"
+
+
+def _host_matches_patterns(host: str, patterns: Collection[str]) -> bool:
+    for raw in patterns:
+        pat = normalize_host(raw)
+        if not pat:
+            continue
+        if pat.startswith("."):
+            if host == pat[1:] or host.endswith(pat):
+                return True
+        elif host == pat:
+            return True
+    return False
+
+
+@dataclass(frozen=True, slots=True)
+class CooldownEntry:
+    """Read-only view of one active host or source cooldown."""
+
+    host: str
+    remaining_s: float
+    reason: str
+    status_code: int | None
+    opens: int
+
+
+@dataclass(slots=True)
+class _CooldownRecord:
+    until: float
+    max_window_s: float
+    reason: str
+    status_code: int | None
+    opens: int = 1
+
+
+class HostCooldowns:
+    """Process-local registry of active host and source cooldowns.
+
+    Shared by the anonymous HTTP tier, the CDP navigation budget, and
+    ``compare_prices`` so a 429 ``Retry-After`` or open host breaker recorded
+    in one tier fast-fails subsequent calls across all tiers without sending
+    another upstream request during the cooldown window.
+    """
+
+    def __init__(self, *, clock: Callable[[], float] | None = None) -> None:
+        self._clock = clock
+        self._entries: dict[str, _CooldownRecord] = {}
+
+    def _now(self) -> float:
+        return self._clock() if self._clock is not None else time.monotonic()
+
+    def record(
+        self,
+        host: str,
+        retry_after_s: float,
+        *,
+        reason: str = "rate_limited",
+        status_code: int | None = 429,
+    ) -> float:
+        """Record a cooldown for ``host``; never shortens a longer active pause."""
+        key = normalize_host(host)
+        if not key or isinstance(retry_after_s, bool):
+            return 0.0
+        delay = float(retry_after_s)
+        if not math.isfinite(delay) or delay <= 0.0:
+            return 0.0
+        now = self._now()
+        candidate_until = now + delay
+        existing = self._entries.get(key)
+        if existing is not None and existing.until > now:
+            if candidate_until > existing.until:
+                existing.until = candidate_until
+                existing.max_window_s = delay
+                existing.reason = reason
+                existing.status_code = status_code
+            existing.opens += 1
+            return min(existing.max_window_s, max(0.0, existing.until - now))
+        self._entries[key] = _CooldownRecord(
+            until=candidate_until,
+            max_window_s=delay,
+            reason=reason,
+            status_code=status_code,
+            opens=(existing.opens + 1) if existing is not None else 1,
+        )
+        return delay
+
+    def record_source(
+        self,
+        source: str,
+        retry_after_s: float,
+        *,
+        reason: str = "rate_limited",
+        status_code: int | None = 429,
+    ) -> float:
+        """Record a cooldown scoped to a canonical marketplace source name."""
+        key = normalize_host(source)
+        if not key:
+            return 0.0
+        return self.record(source_cooldown_key(key), retry_after_s, reason=reason, status_code=status_code)
+
+    def active(self, host: str) -> CooldownEntry | None:
+        """Return the active cooldown for ``host``, pruning expired entries."""
+        key = normalize_host(host)
+        if not key:
+            return None
+        record = self._entries.get(key)
+        if record is None:
+            return None
+        now = self._now()
+        if now >= record.until:
+            del self._entries[key]
+            return None
+        remaining = min(record.max_window_s, max(0.0, record.until - now))
+        return CooldownEntry(
+            host=key,
+            remaining_s=remaining,
+            reason=record.reason,
+            status_code=record.status_code,
+            opens=record.opens,
+        )
+
+    def remaining(self, host: str) -> float:
+        """Remaining cooldown seconds for ``host`` (0.0 when inactive/expired)."""
+        entry = self.active(host)
+        return entry.remaining_s if entry is not None else 0.0
+
+    def active_for_hosts(
+        self,
+        host_patterns: Collection[str],
+        *,
+        source: str | None = None,
+    ) -> CooldownEntry | None:
+        """Return the longest active cooldown matching ``source`` or any pattern in ``host_patterns``."""
+        now = self._now()
+        best: CooldownEntry | None = None
+        expired: list[str] = []
+        source_key = source_cooldown_key(source) if source else ""
+        for key, record in list(self._entries.items()):
+            if now >= record.until:
+                expired.append(key)
+                continue
+            matched = (source_key and key == source_key) or (
+                not key.startswith("source:") and _host_matches_patterns(key, host_patterns)
+            )
+            if not matched:
+                continue
+            remaining = min(record.max_window_s, max(0.0, record.until - now))
+            entry = CooldownEntry(
+                host=key,
+                remaining_s=remaining,
+                reason=record.reason,
+                status_code=record.status_code,
+                opens=record.opens,
+            )
+            if best is None or entry.remaining_s > best.remaining_s:
+                best = entry
+        for key in expired:
+            self._entries.pop(key, None)
+        return best
+
+    def clear(self, host: str) -> None:
+        """Forget any active cooldown for ``host``."""
+        key = normalize_host(host)
+        if key:
+            self._entries.pop(key, None)
+
+    def clear_source(self, source: str) -> None:
+        """Forget any source-scoped cooldown for ``source``."""
+        key = normalize_host(source)
+        if key:
+            self._entries.pop(source_cooldown_key(key), None)
+
+    def reset(self) -> None:
+        """Clear every recorded cooldown. For tests and deliberate session changes."""
+        self._entries.clear()
+
+    def snapshot(self) -> dict[str, dict[str, Any]]:
+        """Read-only view of currently active cooldowns."""
+        now = self._now()
+        out: dict[str, dict[str, Any]] = {}
+        for key in sorted(self._entries):
+            record = self._entries.get(key)
+            if record is None:
+                continue
+            if now >= record.until:
+                del self._entries[key]
+                continue
+            out[key] = {
+                "remaining_s": round(min(record.max_window_s, max(0.0, record.until - now)), 3),
+                "reason": record.reason,
+                "status_code": record.status_code,
+                "opens": record.opens,
+            }
+        return out
+
+
+_SHARED_COOLDOWNS: HostCooldowns | None = None
+
+
+def host_cooldowns() -> HostCooldowns:
+    """Process-wide shared host/source cooldown registry."""
+    global _SHARED_COOLDOWNS
+    if _SHARED_COOLDOWNS is None:
+        _SHARED_COOLDOWNS = HostCooldowns()
+    return _SHARED_COOLDOWNS
+
+
+# END_BLOCK_HOST_COOLDOWNS

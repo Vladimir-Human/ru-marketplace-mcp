@@ -544,6 +544,14 @@ async def test_search_with_empty_document_title_and_missing_prices_is_accepted(m
     assert result.status == "success"
     assert result.items[0].price_rub is None
     assert "no_prices_on_page" in result.meta.warnings
+    assert result.meta.healthy is False
+    # R-CACHE-AND-FAULT-ISOLATION.cache: unhealthy responses never enter the response cache.
+    assert len(server._cache) == 0
+
+    healthy_payload = {"title": "", "items": [SEARCH_EXTRACTED["items"][0]]}
+    _patch_render(monkeypatch, healthy_payload)
+    healthy_result = await server.citilink_search("ноутбук")
+    assert healthy_result.meta.healthy is True
     assert len(server._cache) == 1
 
 
