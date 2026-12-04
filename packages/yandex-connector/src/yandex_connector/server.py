@@ -124,7 +124,7 @@ from mcp_core.resources import register_reference_resources
 from mcp_core.transport import RateLimiter, build_client, get_text_with_retries, proxy_from_env
 from pydantic import Field
 
-from yandex_connector import ssr
+from yandex_connector import official_api, ssr
 from yandex_connector.models_output import (
     MetaOut,
     YandexCardResponse,
@@ -447,6 +447,9 @@ async def yandex_search(
 
     log_event("yandex_search.start", query=text, page=page, limit=limit)
     try:
+        official, official_note = await official_api.try_search(_settings, text, page, limit, proxy=_proxy())
+        if official is not None:
+            return official
         params = {"text": text}
         if page > 1:
             params["page"] = str(page)
@@ -496,6 +499,8 @@ async def yandex_search(
             )
         if parsed["status"] == ssr.ParseStatus.EMPTY:
             warnings.append(f"info:no_results: Yandex Market found nothing for {text!r}")
+        if official_note:
+            warnings.append(official_note)
 
         log_event(
             "yandex_search.done",
@@ -577,6 +582,9 @@ async def yandex_card(
 
     log_event("yandex_card.start", product_id=pid, include_reviews=include_reviews)
     try:
+        official, official_note = await official_api.try_card(_settings, pid, include_reviews, proxy=_proxy())
+        if official is not None:
+            return official
         url = ssr.card_url(pid)
         parsed = await _fetch_parsed(url, "yandex_card", ctx, ssr.parse_card)
         if parsed["status"] == ssr.ParseStatus.EMPTY_PRODUCT_SHELL:
@@ -619,6 +627,8 @@ async def yandex_card(
         reviews = [YandexReview(**review) for review in parsed.get("reviews", [])] if include_reviews else []
 
         warnings.extend(R.validate_offer(parsed))
+        if official_note:
+            warnings.append(official_note)
 
         log_event(
             "yandex_card.done",

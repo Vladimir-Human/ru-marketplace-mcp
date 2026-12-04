@@ -57,6 +57,18 @@ class OzonSettings(BaseSettings):
             "and only the outbound fetch ever unwraps it."
         ),
     )
+    client_id: SecretStr = Field(
+        default=SecretStr(""),
+        description="Optional Ozon Seller API Client-Id (OZON_CLIENT_ID) supplied at runtime for opt-in read-only official API access.",
+    )
+    api_key: SecretStr = Field(
+        default=SecretStr(""),
+        description="Optional Ozon Seller API Api-Key (OZON_API_KEY) supplied at runtime for opt-in read-only official API access.",
+    )
+    api_mode: Literal["auto", "official", "web"] = Field(
+        default="auto",
+        description="Official API routing mode (OZON_API_MODE): 'auto', 'official', or 'web'.",
+    )
 
 
 @lru_cache(maxsize=1)

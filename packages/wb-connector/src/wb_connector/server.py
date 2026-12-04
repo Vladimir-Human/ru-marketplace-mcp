@@ -89,7 +89,7 @@ from mcp_core.sources import wb_route
 from mcp_core.transport import get_text_budgeted, proxy_from_env
 from pydantic import Field
 
-from wb_connector import dom_transport
+from wb_connector import dom_transport, official_api
 from wb_connector.models_output import (
     MetaOut,
     WbCardItem,
@@ -116,14 +116,18 @@ from wb_connector.parse import (
     _decode_mojibake,
     _expect_json_object,
     _extract_price_rub,  # noqa: F401 - re-exported, read as server._extract_price_rub
+    _extract_v9_products,
+    _fallback_failure_text,
     _find_menu_subtree,
     _kopeck_to_rub,  # noqa: F401 - re-exported, read as server._kopeck_to_rub
     _menu_node,
-    _normalise_ws,
+    _normalise_ws,  # noqa: F401 - re-exported
+    _parse_question_row,
     _recover_search_ids,
     _require_object,
     _single_product_color,  # noqa: F401 - re-exported, read as server._single_product_color
-    _wb_review_date_ts,
+    _sort_and_slice_reviews,
+    _wb_review_date_ts,  # noqa: F401 - re-exported
 )
 from wb_connector.settings import get_settings
 from wb_connector.shape_reference import SEARCH_REQUIRED_FAMILIES
@@ -809,8 +813,15 @@ async def wb_card(
         log_event("wb_card.validation_failed", reason="non_positive_nm_ids")
         raise_tool_error(BadRequestError("nm_ids must be positive integers"))
 
+    official, official_note = await official_api.try_card(_settings, nm_ids, dest, proxy=_proxy())
+    if official is not None:
+        return official
+
     if _settings.transport == "dom":
-        return await _wb_card_dom(nm_ids, dest, ctx)
+        res = await _wb_card_dom(nm_ids, dest, ctx)
+        if official_note:
+            res.meta.warnings.append(official_note)
+        return res
 
     nm_param = ";".join(str(n) for n in nm_ids)
     params = httpx.QueryParams(
@@ -874,7 +885,6 @@ async def wb_card(
         if shape_error:
             log_event("wb_card.shape_error", error=_redact(shape_error.get("message", "")))
             raise_tool_error(ParserDriftError(shape_error.get("message", ""), provider="wb"))
-        data = _require_object(data, "wb_card response")
         products, products_error = _card_products_checked(data)
         if products_error:
             log_event("wb_card.shape_error", error=products_error)
@@ -885,6 +895,8 @@ async def wb_card(
                 continue  # non-object product entry must not crash (audit wave-2)
             item_dicts.append(_card_item_dict(p))
         warnings = _aggregate_offer_warnings(item_dicts)
+        if official_note:
+            warnings.append(official_note)
         log_event("wb_card.done", nm_count=len(nm_ids), items=len(item_dicts))
         result = WbCardResponse(
             dest=dest,
@@ -1071,6 +1083,9 @@ async def wb_reviews(
                 f"sort must be one of {sorted(_WB_REVIEW_SORT_ALIASES)} or {sorted(_WB_REVIEW_SORTS)} — got {sort!r}"
             )
         )
+    official, official_note = await official_api.try_reviews(_settings, imt_id, limit, sort_mode, proxy=_proxy())
+    if official is not None:
+        return official
     await _polite_wait()
 
     try:
@@ -1113,31 +1128,7 @@ async def wb_reviews(
                 )
             pool = [f for f in feedbacks_raw if isinstance(f, dict)]
 
-            # WB returns the pool newest-first. Apply client-side reorder for
-            # best/worst BEFORE slicing to limit, so "worst" actually surfaces the
-            # lowest-rated reviews from the whole returned pool, not just page 1.
-            # productValuation is coerced (audit: a string '5' crashed unary minus).
-            def _val(f: dict) -> int:
-                v = R.coerce_int(f.get("productValuation"))
-                return v if v is not None else 0
-
-            if sort_mode == "worst":
-                pool.sort(key=lambda f: (_val(f) or 99, -_wb_review_date_ts(f.get("createdDate"))))
-            elif sort_mode == "best":
-                pool.sort(key=lambda f: (-_val(f), -_wb_review_date_ts(f.get("createdDate"))))
-            # "recent": leave as returned (already newest-first)
-
-            feedbacks: list[dict[str, Any]] = []
-            for f in pool[:limit]:
-                feedbacks.append(
-                    {
-                        "rating": f.get("productValuation"),
-                        "text": _decode_mojibake(f.get("text", ""))[:1500],
-                        "pros": _decode_mojibake(f.get("pros", ""))[:500],
-                        "cons": _decode_mojibake(f.get("cons", ""))[:500],
-                        "date": f.get("createdDate"),
-                    }
-                )
+            feedbacks = _sort_and_slice_reviews(pool, limit, sort_mode)
             warnings = R.validate_review_block(
                 {
                     "returned": len(feedbacks),
@@ -1146,6 +1137,8 @@ async def wb_reviews(
                     "valuation": data.get("valuation"),
                 }
             )
+            if official_note:
+                warnings.append(official_note)
             log_event("wb_reviews.done", imt_id=imt_id, host=host, returned=len(feedbacks), pool=len(feedbacks_raw))
             result = WbReviewsResponse(
                 imt_id=imt_id,
@@ -1242,6 +1235,12 @@ async def wb_questions(
         log_event("wb_questions.validation_failed", reason="bad_skip", skip=skip)
         raise_tool_error(BadRequestError("skip must be >= 0"))
 
+    official, official_note = await official_api.try_questions(
+        _settings, imt_id, limit, skip, answered_only, proxy=_proxy()
+    )
+    if official is not None:
+        return official
+
     try:
         collected: list[dict[str, Any]] = []
         pending_cache: list[tuple[str, str | None]] = []
@@ -1321,22 +1320,9 @@ async def wb_questions(
             for raw in page:
                 if len(collected) >= limit:
                     break
-                answer = raw.get("answer")
-                answer = answer if isinstance(answer, dict) else {}
-                answer_text = _normalise_ws(_decode_mojibake(answer.get("text")))
-                if answered_only and not answer_text:
-                    continue
-                collected.append(
-                    {
-                        "question_id": str(raw.get("id") or ""),
-                        "text": _normalise_ws(_decode_mojibake(raw.get("text")))[:1500],
-                        "date": raw.get("createdDate"),
-                        "answered": bool(answer_text),
-                        "answer_text": answer_text[:1500],
-                        "answer_date": answer.get("createDate"),
-                        "nm_id": R.coerce_int(raw.get("nmId")),
-                    }
-                )
+                row = _parse_question_row(raw, answered_only)
+                if row is not None:
+                    collected.append(row)
 
             offset += len(page)
             # A short page means the pool is exhausted; so does reaching the
@@ -1348,6 +1334,8 @@ async def wb_questions(
         warnings: list[str] = []
         if answered_only and not collected and total_available:
             warnings.append(f"none of the {total_available} question(s) on this product have a seller answer yet")
+        if official_note:
+            warnings.append(official_note)
 
         log_event(
             "wb_questions.done",
@@ -1374,29 +1362,6 @@ async def wb_questions(
     except Exception as exc:
         log_event("wb_questions.error", error=_redact(str(exc)), exc_type=type(exc).__name__)
         raise_tool_error_from(exc, _redact(str(exc)), provider="wb")
-
-
-def _fallback_failure_text(exc: Exception) -> str:
-    """Name a fallback failure by code and message, never by a raw envelope.
-
-    A ``ConnectorError`` stringifies to its message, while a ToolError raised by
-    ``raise_tool_error`` carries a JSON payload; its ``error`` and ``message``
-    say what happened in a warning-sized form.
-    """
-    if isinstance(exc, ToolError):
-        try:
-            decoded = json.loads(str(exc))
-        except (ValueError, RecursionError):
-            pass
-        else:
-            if isinstance(decoded, dict):
-                code = decoded.get("error")
-                message = decoded.get("message")
-                if isinstance(code, str) and isinstance(message, str):
-                    return f"{code}: {message}"
-                if isinstance(code, str):
-                    return code
-    return str(exc)
 
 
 @mcp.tool(
@@ -1450,20 +1415,18 @@ async def wb_search(
         log_event("wb_search.validation_failed", reason="bad_page", page=page)
         raise_tool_error(BadRequestError("page 1..20"))
 
+    official, official_note = await official_api.try_search(_settings, query, dest, page, proxy=_proxy())
+    if official is not None:
+        return official
+
     if _settings.transport == "dom":
-        return await _wb_search_dom(query, dest, page, ctx)
+        res = await _wb_search_dom(query, dest, page, ctx)
+        if official_note and res.meta is not None:
+            res.meta.warnings.append(official_note)
+        return res
 
     try:
-        # PRIMARY: search.wb.ru v9 returns fully-populated product objects — same
-        # shape as card/v4 — in a single request, so prices and stock come straight
-        # from the search index.
-        #
-        # This replaced a two-step search-goods -> card/v4 pipeline (fixed Jul 2026).
-        # search-goods.wildberries.ru serves a *stale* id list: for "кроссовки
-        # мужские" every id it returned was a delisted SKU with totalQuantity=0 and
-        # price=null, while v9 returned 100 in-stock products with real prices. The
-        # old path produced technically-valid responses in which nothing had a
-        # price — worse than an error, because it looked like an answer.
+        # PRIMARY: search.wb.ru v9 returns fully-populated product objects in one request.
         v9_params = httpx.QueryParams(
             {
                 "appType": "1",
@@ -1524,18 +1487,9 @@ async def wb_search(
                     if v9_shape_error or v9_obj is None:
                         v9_error = ParserDriftError("wb_search v9: unexpected response shape", provider="wb")
                     else:
-                        raw_products = v9_obj.get("products")
-                        if not isinstance(raw_products, list):
-                            nested = v9_obj.get("data")
-                            if isinstance(nested, dict) and isinstance(nested.get("products"), list):
-                                raw_products = nested["products"]
-                        if isinstance(raw_products, list):
-                            products = raw_products
-                            total_found = R.coerce_int(v9_obj.get("total"))
-                            if total_found is None:
-                                metadata = v9_obj.get("metadata")
-                                if isinstance(metadata, dict):
-                                    total_found = R.coerce_int(metadata.get("total"))
+                        raw_products, parsed_total = _extract_v9_products(v9_obj)
+                        if raw_products is not None:
+                            products, total_found = raw_products, parsed_total
                         else:
                             v9_error = ParserDriftError("wb_search v9: no products array in response", provider="wb")
         except ToolError:
@@ -1582,9 +1536,12 @@ async def wb_search(
                     warnings=[
                         "fallback_failed: v9 reported no products and the legacy search-goods fallback "
                         f"failed too ({_redact(_fallback_failure_text(fallback_error))[:160]}), so this empty "
-                        "answer is unconfirmed — the query may still have matches"
+                        "answer is unconfirmed — the query may still have matches",
+                        *([official_note] if official_note else []),
                     ],
                 )
+            elif official_note:
+                empty_meta = MetaOut(source="wb_search", healthy=True, warnings=[official_note])
             empty_result = WbNoResultsResponse(query=query, page=page, total_ids=total_found, meta=empty_meta)
             if v9_error is None:
                 _cache_validated(v9_url, text)
@@ -1630,6 +1587,8 @@ async def wb_search(
         priced = sum(1 for d in item_dicts if d["price_rub"] is not None)
         if item_dicts and priced == 0:
             warnings.append("no_prices: every result lacks a price, which usually means the whole page is delisted")
+        if official_note:
+            warnings.append(official_note)
 
         log_event(
             "wb_search.done",

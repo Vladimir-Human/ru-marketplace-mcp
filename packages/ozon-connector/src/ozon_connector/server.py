@@ -90,6 +90,7 @@ from mcp_core.transport import proxy_from_env
 from mcp_core.transport.chrome_cdp import NavBlocked, cdp_setup_hint, open_page
 from pydantic import Field
 
+from ozon_connector import official_api
 from ozon_connector.customs import customs_duty, customs_warning
 from ozon_connector.models_output import (
     OzonCardResponse,
@@ -704,11 +705,11 @@ async def ozon_card(
             log_event("ozon_card.invalid_input", error=error.get("type"))
             raise_tool_error(BadRequestError(error.get("message", "invalid sku_or_path")))
 
-        log_event(f"ozon_card: {target_path}", logger_name=__name__)
-
-        # _canonical_product_path_from_input returns (path, None) or (None, error),
-        # and the error branch above raises — so the path is set by here.
         assert target_path is not None
+        sku = target_path.strip("/").split("/")[1]
+        official, official_note = await official_api.try_card(_settings, sku, target_path, proxy=_proxy())
+        if official is not None:
+            return official
         status_code, body, tier = await _fetch_composer(target_path, ctx)
 
         if status_code == 0:
@@ -737,7 +738,7 @@ async def ozon_card(
         parsed["tier_used"] = tier
         warnings = R.validate_offer({**parsed, "in_stock": parsed.get("is_available")}, require_title=False)
         warnings += [customs_warning(parsed["customs_duty_rub"])] if duty_shown else []
-        result = R.attach_meta(parsed, warnings, source="ozon_card")
+        result = R.attach_meta(parsed, [*warnings, *([official_note] if official_note else [])], source="ozon_card")
         log_event("ozon_card.done", tier=tier, status="success")
         return OzonCardResponse(**result)
     except ToolError:
@@ -950,8 +951,11 @@ async def _ozon_reviews_impl(
     target_path = base_reviews if api_sort == _DEFAULT_REVIEW_SORT else f"{base_reviews}?sort={api_sort}"
     if not PRODUCT_REVIEWS_PAGED_RE.match(target_path):
         raise_tool_error(BadRequestError("SSRF guard: bad reviews path"))
-
-    log_event(f"ozon_reviews: {target_path} (limit={limit}, sort={api_sort})", logger_name=__name__)
+    official, official_note = await official_api.try_reviews(
+        _settings, sku, target_path, limit, api_sort, proxy=_proxy()
+    )
+    if official is not None:
+        return official
 
     def _widget(widgets: dict, prefix: str) -> dict:
         for k, v in widgets.items():
@@ -1139,7 +1143,7 @@ async def _ozon_reviews_impl(
                 ),
                 "pool_variants": pool_variants,
             },
-            review_warnings,
+            [*review_warnings, *([official_note] if official_note else [])],
             source="ozon_reviews",
         )
     )
@@ -1455,10 +1459,11 @@ async def _ozon_search_impl(
         raise_tool_error(BadRequestError("query must not be empty"))
     if page < 1 or page > 10:
         raise_tool_error(BadRequestError("page must be an integer from 1 to 10"))
-
+    official, official_note = await official_api.try_search(_settings, query, page, proxy=_proxy())
+    if official is not None:
+        return official
     search_params = httpx.QueryParams({"text": query, "page": str(page)})
     search_path = f"/search/?{search_params}"
-    log_event(f"ozon_search: {query} page={page}", logger_name=__name__)
 
     status_code, body, tier = await _fetch_composer(search_path, ctx)
 
@@ -1524,7 +1529,7 @@ async def _ozon_search_impl(
                 "truncated": parsed_count > len(delivered),
                 "items": delivered,
             },
-            warnings,
+            [*warnings, *([official_note] if official_note else [])],
             source="ozon_search",
         )
     )

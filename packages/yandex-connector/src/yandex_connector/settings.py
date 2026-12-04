@@ -10,6 +10,7 @@ Body caps are deliberately generous. A search page is ~2 MB and a product page
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -67,6 +68,24 @@ class YandexSettings(BaseSettings):
         default="телефон",
         min_length=2,
         description="Baseline search query for the drift canary — a high-volume term that always returns results.",
+    )
+    api_key: SecretStr = Field(
+        default=SecretStr(""),
+        description=(
+            "Optional Yandex Market Partner API key (YANDEX_MARKET_API_KEY or YANDEX_API_KEY) supplied at "
+            "runtime for opt-in read-only official API access."
+        ),
+    )
+    business_id: str = Field(
+        default="",
+        description=(
+            "Optional Yandex Market Partner businessId (YANDEX_MARKET_BUSINESS_ID or YANDEX_BUSINESS_ID). "
+            "Discovered read-only via GET /v2/campaigns when unset."
+        ),
+    )
+    api_mode: Literal["auto", "official", "web"] = Field(
+        default="auto",
+        description="Official API routing mode (YANDEX_MARKET_API_MODE or YANDEX_API_MODE): auto, official, or web.",
     )
 
 

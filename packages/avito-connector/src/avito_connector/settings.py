@@ -17,6 +17,7 @@ server.py. This module is the single source of truth for env-driven defaults.
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -63,6 +64,18 @@ class AvitoSettings(BaseSettings):
             "Most listing photos avito_card(photos=N) may attach: both the advertised maximum of the photos "
             "argument and the cap the fetch loop applies. Photos are costly in tokens; the default keeps 3."
         ),
+    )
+    client_id: SecretStr = Field(
+        default=SecretStr(""),
+        description="Optional Avito OAuth2 client_id (AVITO_CLIENT_ID) supplied at runtime for opt-in read-only official API access.",
+    )
+    client_secret: SecretStr = Field(
+        default=SecretStr(""),
+        description="Optional Avito OAuth2 client_secret (AVITO_CLIENT_SECRET) supplied at runtime for opt-in read-only official API access.",
+    )
+    api_mode: Literal["auto", "official", "web"] = Field(
+        default="auto",
+        description="Official API routing mode (AVITO_API_MODE): auto, official, or web.",
     )
 
 

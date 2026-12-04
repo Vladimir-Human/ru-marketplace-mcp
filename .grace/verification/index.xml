@@ -1123,6 +1123,7 @@
     <test file="packages/avito-connector/tests/test_item_state.py" name="test_search_keeps_reserved_hits_by_default" requirements="R-NO-FABRICATION" title="Review #194 P2: reserved hits vanished by default with only a count left behind." />
     <test file="packages/avito-connector/tests/test_item_state.py" name="test_seller_text_in_the_contacts_block_does_not_decide" requirements="R-NO-FABRICATION" title="The contacts block shows the seller's chosen name, so it is never read for the status." />
     <test file="packages/avito-connector/tests/test_item_state.py" name="test_status_words_inside_scripts_are_not_banners" requirements="R-NO-FABRICATION" />
+    <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_official_api_card_seller_and_search_with_oauth_cache" requirements="R-NO-FABRICATION" />
     <test file="packages/avito-connector/tests/test_sale_price.py" name="test_a_card_percent_missing_is_computed_and_a_shown_price_without_discount_is_a_conflict" requirements="R-NO-FABRICATION" />
     <test file="packages/avito-connector/tests/test_sale_price.py" name="test_a_card_without_a_discount_is_unchanged" requirements="R-NO-FABRICATION" />
     <test file="packages/avito-connector/tests/test_sale_price.py" name="test_a_discount_that_does_not_add_up_gives_no_price" requirements="R-NO-FABRICATION" />
@@ -1149,10 +1150,14 @@
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_validate_review_block_counts_negative_only_reviews_as_text" requirements="R-NO-FABRICATION" />
     <test file="packages/megamarket-connector/tests/test_server.py" name="test_extract_item_id_reads_trailing_goods_id_not_model_digits_and_strips_merchant_suffix" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_card_oos_and_blank_query.py" name="test_websale_before_webprice_clears_oos_fallback_and_yields_to_webprice" requirements="R-NO-FABRICATION" />
+    <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_card_official_api_reads_v3_info_and_v5_prices" requirements="R-NO-FABRICATION" />
+    <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_card_official_api_zero_price_stays_none" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_card_extractor_preserves_range_separator_in_highlight_price" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_card_extractor_rejects_zhi_and_dual_glyph_tilde_ranges" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_login_wall_markers_ignore_link_poor_search_pages_that_have_items" requirements="R-NO-FABRICATION" />
     <test file="packages/wb-connector/tests/test_dom_decoy_and_selector.py" name="test_dom_prices_in_rejects_plus_and_emdash_surcharges" requirements="R-NO-FABRICATION" />
+    <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_card_official_api_merges_content_and_prices_and_preserves_null_price" requirements="R-NO-FABRICATION" />
+    <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_card_and_search_official_api_discover_business_and_parse_mappings" requirements="R-NO-FABRICATION" />
   </requirement>
   <requirement id="R-NO-MCP-LOGGING" kind="requirement" state="tested">
     <test file="packages/avito-connector/tests/test_server.py" name="test_fetch_debug_never_leaks_tier1_exception_secrets" requirements="R-NO-MCP-LOGGING.diagnostics" />
@@ -1165,12 +1170,54 @@
     <test file="packages/avito-connector/tests/test_name_privacy.py" name="test_public_avito_names" requirements="R-NO-PERSONAL-DATA.avito" />
     <test file="packages/avito-connector/tests/test_name_privacy.py" name="test_seller_block_uses_native_company_hint_when_label_is_absent" requirements="R-NO-PERSONAL-DATA.avito" />
     <test file="packages/avito-connector/tests/test_name_privacy.py" name="test_seller_name_rule" requirements="R-NO-PERSONAL-DATA.avito" />
+    <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_official_api_card_seller_and_search_with_oauth_cache" requirements="R-NO-PERSONAL-DATA.avito" />
+    <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_official_private_seller_name_is_nulled_and_auto_mode_falls_back" requirements="R-NO-PERSONAL-DATA.avito" />
     <test file="packages/cian-connector/tests/test_name_privacy.py" name="test_public_cian_names" requirements="R-NO-PERSONAL-DATA.cian" />
     <test file="packages/cian-connector/tests/test_name_privacy.py" name="test_publisher_name_rule" requirements="R-NO-PERSONAL-DATA.cian" />
     <test file="packages/marketplace-connector/tests/conformance/test_no_personal_data.py" name="test_every_output_schema_excludes_personal_fields" requirements="R-NO-PERSONAL-DATA.conformance" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_public_reviews_omit_author" requirements="R-NO-PERSONAL-DATA.removed" />
     <test file="packages/wb-connector/tests/test_name_privacy.py" name="test_public_wb_omits_user" requirements="R-NO-PERSONAL-DATA.removed" />
     <test file="packages/yandex-connector/tests/test_server.py" name="test_card_returns_prices_rating_breakdown_and_reviews" requirements="R-NO-PERSONAL-DATA.removed" />
+  </requirement>
+  <requirement id="R-OFFICIAL-API-OPTIN" kind="requirement" state="tested">
+    <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_keyless_default_unchanged" requirements="R-OFFICIAL-API-OPTIN.keyless-default" />
+    <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_official_api_card_seller_and_search_with_oauth_cache" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_official_errors_classify_and_redact" requirements="R-OFFICIAL-API-OPTIN.honest-routing,R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_official_mode_missing_creds_raises_auth_missing" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_official_private_seller_name_is_nulled_and_auto_mode_falls_back" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_settings_masks_oauth_credentials" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/mcp-core/tests/test_official_api.py" name="test_mode_and_secret_resolution" requirements="R-OFFICIAL-API-OPTIN.keyless-default" />
+    <test file="packages/mcp-core/tests/test_official_api.py" name="test_oauth2_cache_mints_caches_refreshes_and_never_leaks_secret" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/mcp-core/tests/test_official_api.py" name="test_request_json_enforces_body_cap_and_rejects_redirects_and_non_json" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
+    <test file="packages/mcp-core/tests/test_official_api.py" name="test_request_json_maps_timeout_and_scrubs_secrets" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
+    <test file="packages/mcp-core/tests/test_official_api.py" name="test_request_json_never_retries_4xx_or_429" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
+    <test file="packages/mcp-core/tests/test_official_api.py" name="test_request_json_refuses_mutating_http_methods" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
+    <test file="packages/mcp-core/tests/test_official_api.py" name="test_request_json_retries_503_then_succeeds" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
+    <test file="packages/mcp-core/tests/test_official_api.py" name="test_validate_official_url_rejects_disallowed_urls" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
+    <test file="packages/mcp-core/tests/test_redaction_guarantees.py" name="test_official_api_headers_and_form_secrets_are_redacted_idempotently" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/mcp-core/tests/test_redaction_guarantees.py" name="test_official_api_secret_env_vars_are_registered_and_redacted" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_card_official_api_reads_v3_info_and_v5_prices" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_card_official_api_zero_price_stays_none" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_keyless_default_unchanged" requirements="R-OFFICIAL-API-OPTIN.keyless-default" />
+    <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_official_errors_redact_credentials" requirements="R-OFFICIAL-API-OPTIN.honest-routing,R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_official_mode_missing_creds_raises_auth_missing" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_reviews_and_search_official_and_auto_fallback" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_settings_masks_credentials" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_card_auto_mode_falls_back_to_public_web_for_third_party_sku" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_card_official_api_merges_content_and_prices_and_preserves_null_price" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_keyless_default_uses_public_web_api_without_official_calls" requirements="R-OFFICIAL-API-OPTIN.keyless-default" />
+    <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_official_errors_classify_honestly_and_never_leak_token" requirements="R-OFFICIAL-API-OPTIN.honest-routing,R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_official_mode_without_key_raises_auth_missing" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_reviews_and_questions_official_api_strip_personal_names" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_search_auto_mode_stays_public_and_official_mode_declares_seller_scope" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_settings_masks_api_key" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_web_mode_ignores_set_api_key" requirements="R-OFFICIAL-API-OPTIN.keyless-default" />
+    <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_auto_mode_falls_back_to_ssr_for_third_party_card_and_public_search" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_card_and_search_official_api_discover_business_and_parse_mappings" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_keyless_default_keeps_ssr_path" requirements="R-OFFICIAL-API-OPTIN.keyless-default" />
+    <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_official_errors_classify_and_redact" requirements="R-OFFICIAL-API-OPTIN.honest-routing,R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_official_mode_without_key_raises_auth_missing" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_settings_masks_api_key" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
   </requirement>
   <requirement id="R-OFFLINE" kind="rule" state="gap" gaps="G-OFFLINE-UNTESTED" />
   <requirement id="R-OLD-BUILD-INFO" kind="requirement" state="tested">
@@ -1312,6 +1359,7 @@
   <requirement id="R-SECRET-ENV-VALUES" kind="requirement" state="tested">
     <test file="packages/mcp-core/tests/test_redact.py" name="test_a_non_token_shaped_env_secret_value_is_redacted" requirements="R-SECRET-ENV-VALUES" />
     <test file="packages/mcp-core/tests/test_redaction_guarantees.py" name="test_log_event_redacts_a_non_token_shaped_env_secret" requirements="R-SECRET-ENV-VALUES" />
+    <test file="packages/mcp-core/tests/test_redaction_guarantees.py" name="test_official_api_secret_env_vars_are_registered_and_redacted" requirements="R-SECRET-ENV-VALUES" />
     <test file="packages/mcp-core/tests/test_redaction_guarantees.py" name="test_raise_tool_error_redacts_a_non_token_shaped_env_secret" requirements="R-SECRET-ENV-VALUES" />
   </requirement>
   <requirement id="R-SECRET-REDACTION" kind="requirement" state="tested">
@@ -1319,6 +1367,7 @@
     <test file="packages/avito-connector/tests/test_server.py" name="test_fetch_debug_never_leaks_tier1_exception_secrets" requirements="R-SECRET-REDACTION" />
     <test file="packages/mcp-core/tests/test_redact.py" name="test_redacting_twice_changes_nothing" requirements="R-SECRET-REDACTION" title="The logging and error functions redact their input even when a caller" />
     <test file="packages/mcp-core/tests/test_redaction_guarantees.py" name="test_log_event_redacts_a_raw_secret_field" requirements="R-SECRET-REDACTION" />
+    <test file="packages/mcp-core/tests/test_redaction_guarantees.py" name="test_official_api_headers_and_form_secrets_are_redacted_idempotently" requirements="R-SECRET-REDACTION" />
     <test file="packages/mcp-core/tests/test_redaction_guarantees.py" name="test_raise_tool_error_redacts_the_raw_message" requirements="R-SECRET-REDACTION" />
     <test file="packages/mcp-core/tests/test_runtime_redaction.py" name="test_json_tool_error_from_raise_tool_error_passes_through" requirements="R-SECRET-REDACTION" title="An error the project raised itself is already redacted JSON, so the" />
     <test file="packages/mcp-core/tests/test_runtime_redaction.py" name="test_middleware_redacts_and_keeps_the_original_as_cause" requirements="R-SECRET-REDACTION" />

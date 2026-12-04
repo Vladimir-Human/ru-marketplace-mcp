@@ -29,7 +29,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class MetaOut(MetaOutBase):
-    """Ozon carries the shared envelope unchanged."""
+    """Ozon carries the shared envelope plus optional opt-in official API tier."""
+
+    source_tier: str = Field(
+        default="",
+        description="Transport tier when opt-in official API handled the request ('official_api'), else empty.",
+    )
 
 
 class OzonSellerOut(BaseModel):

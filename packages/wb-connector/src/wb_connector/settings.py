@@ -135,6 +135,21 @@ class WBSettings(BaseSettings):
         pattern=r"^basket-\d+$",
         description="Fallback basket host prefix when SKU vol is not in the lookup table. Must match 'basket-N' pattern.",
     )
+    api_key: SecretStr = Field(
+        default=SecretStr(""),
+        description=(
+            "Optional Wildberries Seller API token (WB_API_KEY) supplied at runtime for opt-in read-only "
+            "official API access. Empty keeps keyless public access unchanged."
+        ),
+    )
+    api_mode: Literal["auto", "official", "web"] = Field(
+        default="auto",
+        description=(
+            "Official API routing mode (WB_API_MODE): 'auto' uses official API when WB_API_KEY is set and "
+            "falls back to web for third-party/public operations, 'official' uses official API only, "
+            "'web' forces keyless public access."
+        ),
+    )
 
 
 @lru_cache(maxsize=1)

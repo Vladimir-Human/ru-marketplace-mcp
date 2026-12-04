@@ -112,6 +112,7 @@ from mcp_core.transport.chrome_cdp import NavBlocked, open_page
 from pydantic import Field
 
 from avito_connector import item_state as _state
+from avito_connector import official_api
 from avito_connector.models_output import (
     AvitoCardResponse,
     AvitoMetroOut,
@@ -517,6 +518,12 @@ async def avito_search(
         if category_id is not None and not category_id.strip().isdigit():
             raise_tool_error(BadRequestError(f"category_id must be digits, got {category_id!r}"))
 
+        official, official_note = await official_api.try_search(
+            _settings, query.strip(), page, loc, include_inactive, proxy=_proxy()
+        )
+        if official is not None:
+            return official
+
         url = _build_search_url(query.strip(), page, loc, category_id.strip() if category_id else None)
         status, body, tier = await _fetch(url, ctx)
         if status != 200:
@@ -574,6 +581,8 @@ async def avito_search(
             total_count=total,
             items=items,
         )
+        if official_note:
+            warnings.append(official_note)
         attached = R.attach_meta(result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="avito_search")
         result.meta = MetaOut(**attached["_meta"])
         if tier != "cache":
@@ -835,6 +844,9 @@ async def avito_card(
                 )
             item_id = extracted
             url = f"{SITE_BASE}/{item_id}"
+        official, official_note = await official_api.try_card(_settings, item_id, url, photos, proxy=_proxy())
+        if official is not None:
+            return official
         status, body, tier = await _fetch_item_page(url, ctx)
         _check_rendered_page(status, body, tier, "card")
         try:
@@ -859,7 +871,11 @@ async def avito_card(
         # The card's own fields; `seller` carries the seller's rating, not the
         # listing's, and must stay out of the offer invariants.
         card = result.model_dump(by_alias=True, exclude={"meta", "seller"})
-        attached = R.attach_meta(card, [*R.validate_offer(card), *price_warnings], source="avito_card")
+        attached = R.attach_meta(
+            card,
+            [*R.validate_offer(card), *price_warnings, *([official_note] if official_note else [])],
+            source="avito_card",
+        )
         result.meta = MetaOut(**attached["_meta"])
         if photos <= 0:
             return result
@@ -916,6 +932,9 @@ async def avito_seller(
         except BadRequestError as exc:
             raise_tool_error(exc)
         seller_id = seller_handle(url)
+        official, official_note = await official_api.try_seller(_settings, url, seller_id, proxy=_proxy())
+        if official is not None:
+            return official
         status, body, tier = await _fetch_item_page(url, ctx)
         _check_rendered_page(status, body, tier, "seller")
         try:
@@ -926,6 +945,8 @@ async def avito_seller(
         result = AvitoSellerResponse(seller=seller, active_items=None, tier_used="cdp")
         _pacer.record_success()
         warnings = ["seller_identity_missing"] if seller.name is None else []
+        if official_note:
+            warnings.append(official_note)
         attached = R.attach_meta(result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="avito_seller")
         result.meta = MetaOut(**attached["_meta"])
         return result
