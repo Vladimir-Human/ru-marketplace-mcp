@@ -133,6 +133,19 @@ async def test_search_tool_on_captured_dyson_fixture(monkeypatch: pytest.MonkeyP
     assert res.items[2].shop_name == "Регард"
 
 
+async def test_search_limit_trims_items_and_matches_count(monkeypatch: pytest.MonkeyPatch) -> None:
+    fx = _load("search_dyson_live.json")
+
+    async def fake_raw(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        return 200, json.dumps(fx)
+
+    monkeypatch.setattr(server, "_request_raw", fake_raw)
+    res = await server.priceru_search(query="dyson", limit=2)
+    assert res.total == 9
+    assert res.count == len(res.items) == 2
+    assert res.meta.healthy is True
+
+
 async def test_search_tool_empty_is_healthy_with_info_note(monkeypatch: pytest.MonkeyPatch) -> None:
     fx = _load("search_empty_live.json")
 
@@ -308,6 +321,47 @@ async def test_unhealthy_search_and_card_never_poison_cache(monkeypatch: pytest.
     assert len(server._cache) == 1
 
 
+async def test_unpriced_standalone_offer_is_unhealthy_and_never_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    good_offer = _load("search_dyson_live.json")["items"][2]
+    unpriced_offer = copy.deepcopy(good_offer)
+    unpriced_offer["price"] = 0
+    calls = 0
+
+    async def fake_raw(method: str, url: str, **kwargs: Any) -> tuple[int, str]:
+        nonlocal calls
+        calls += 1
+        assert url.endswith("/offers/2028144774")
+        return 200, json.dumps(unpriced_offer if calls == 1 else good_offer)
+
+    monkeypatch.setattr(server, "_request_raw", fake_raw)
+    c1 = await server.priceru_card(item_id_or_url="offer:2028144774")
+    assert c1.price_rub is None
+    assert c1.in_stock is True
+    assert c1.meta.healthy is False
+    assert any(w.startswith("no_price:") for w in c1.meta.warnings)
+    assert len(server._cache) == 0
+
+    c2 = await server.priceru_card(item_id_or_url="offer:2028144774")
+    assert c2.price_rub == 99990.0
+    assert c2.meta.healthy is True
+    assert calls == 2
+    assert len(server._cache) == 1
+
+    # Explicitly out-of-stock unpriced standalone offer is valid (not parser drift)
+    oos_offer = copy.deepcopy(unpriced_offer)
+    oos_offer["id"] = 2028144775
+    oos_offer["availability"] = "нет в наличии"
+
+    async def fake_oos(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        return 200, json.dumps(oos_offer)
+
+    monkeypatch.setattr(server, "_request_raw", fake_oos)
+    c_oos = await server.priceru_card(item_id_or_url="offer:2028144775")
+    assert c_oos.price_rub is None
+    assert c_oos.in_stock is False
+    assert c_oos.meta.healthy is True
+
+
 async def test_search_pagination_past_total_is_honest_empty_while_page1_is_drift(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -378,6 +432,53 @@ async def test_selfcheck_blocked_is_inconclusive_not_drift(monkeypatch: pytest.M
     assert res.status == "inconclusive"
     assert res.checks["search"].state == "inconclusive"
     assert res.checks["search"].reason == "blocked"
+
+
+@pytest.mark.parametrize(
+    ("offers_body", "expected_reason"),
+    [
+        ({"broken": True}, "offers_shape_drift"),
+        (
+            {
+                "page": 1,
+                "per_page": 5,
+                "total": 1,
+                "list": [
+                    {
+                        "id": 999,
+                        "title": "Кофеварка Delonghi ECAM 22.110",
+                        "price": 0,
+                        "availability": "в наличии",
+                        "shop_info": {"name": "OnlyBt"},
+                    }
+                ],
+            },
+            "no_prices",
+        ),
+        ({"page": 1, "per_page": 5, "total": 0, "list": []}, "no_prices"),
+    ],
+)
+async def test_selfcheck_offers_drift_is_not_masked_by_model_min_price(
+    offers_body: dict[str, Any],
+    expected_reason: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    search_fx = _load("search_dyson_live.json")
+    model_fx = _load("model_card_live.json")
+
+    async def fake_raw(method: str, url: str, **kwargs: Any) -> tuple[int, str]:
+        if url.endswith("/v4/search"):
+            return 200, json.dumps(search_fx)
+        if "/offers" in url:
+            return 200, json.dumps(offers_body)
+        return 200, json.dumps(model_fx)
+
+    monkeypatch.setattr(server, "_request_raw", fake_raw)
+    res = await server.priceru_selfcheck()
+    assert res.status == "drift_detected"
+    assert res.checks["search"].state == "healthy"
+    assert res.checks["card"].state == "drift"
+    assert res.checks["card"].reason == expected_reason
 
 
 async def test_request_raw_timeout_maps_to_timeout_error(monkeypatch: pytest.MonkeyPatch) -> None:

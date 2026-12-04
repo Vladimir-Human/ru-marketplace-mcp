@@ -324,7 +324,8 @@ async def priceru_search(
             raise_tool_error(ParserDriftError(f"priceru_search: {exc}", provider="priceru"))
             raise AssertionError("unreachable") from exc  # pragma: no cover
 
-        if not items:
+        trimmed = items[:limit]
+        if not trimmed:
             if total == 0 or total is None:
                 warnings.append("info: Price.ru reported 0 matches for this query")
             elif page > 1:
@@ -336,7 +337,7 @@ async def priceru_search(
                         provider="priceru",
                     )
                 )
-        elif all(item.min_price_rub is None and item.price_rub is None for item in items):
+        elif all(item.min_price_rub is None and item.price_rub is None for item in trimmed):
             warnings.append("no_prices: Price.ru returned items with zero readable prices")
 
         meta = MetaOut(
@@ -349,8 +350,8 @@ async def priceru_search(
             page=page,
             sort=sort_key,
             total=total,
-            count=len(items),
-            items=items[:limit],
+            count=len(trimmed),
+            items=trimmed,
         )
         response.meta = meta
         return response
@@ -571,27 +572,42 @@ async def priceru_selfcheck(ctx: Context | None = None) -> PriceRuSelfcheckRespo
                 json_body={"filters": []},
                 label="priceru_selfcheck.offers",
             )
-            card, card_warnings = parser.parse_model_card(model_payload, offers_payload, region_id=region_id)
-            if not card.title:
-                checks["card"] = R.selfcheck_entry(
-                    "drift", baseline=f"model:{first_model_id}", reason="missing_title", notes=["card has no title"]
-                )
-            elif card.price_rub is None and card.min_price_rub is None:
+            raw_offers_list = offers_payload.get("list") if isinstance(offers_payload, dict) else None
+            if not isinstance(raw_offers_list, list):
                 checks["card"] = R.selfcheck_entry(
                     "drift",
                     baseline=f"model:{first_model_id}",
-                    reason="no_prices",
-                    notes=["card has neither concrete offer price nor min_price_rub"],
+                    reason="offers_shape_drift",
+                    notes=["offers endpoint payload missing JSON object with 'list' array"],
                 )
             else:
-                checks["card"] = R.selfcheck_entry(
-                    "healthy",
-                    baseline=f"model:{first_model_id}",
-                    notes=[
-                        f"offers={len(card.offers)}, price_rub={card.price_rub}, min={card.min_price_rub}",
-                        *card_warnings[:2],
-                    ],
-                )
+                card, card_warnings = parser.parse_model_card(model_payload, offers_payload, region_id=region_id)
+                if not card.title:
+                    checks["card"] = R.selfcheck_entry(
+                        "drift", baseline=f"model:{first_model_id}", reason="missing_title", notes=["card has no title"]
+                    )
+                elif card.price_rub is None and (
+                    card.min_price_rub is None or (card.offer_count or 0) > 0 or bool(raw_offers_list)
+                ):
+                    checks["card"] = R.selfcheck_entry(
+                        "drift",
+                        baseline=f"model:{first_model_id}",
+                        reason="no_prices",
+                        notes=[
+                            f"no concrete offer price parsed (offer_count={card.offer_count}, "
+                            f"raw_offers={len(raw_offers_list)}, min_price_rub={card.min_price_rub})",
+                            *card_warnings[:2],
+                        ],
+                    )
+                else:
+                    checks["card"] = R.selfcheck_entry(
+                        "healthy",
+                        baseline=f"model:{first_model_id}",
+                        notes=[
+                            f"offers={len(card.offers)}, price_rub={card.price_rub}, min={card.min_price_rub}",
+                            *card_warnings[:2],
+                        ],
+                    )
         except Exception as exc:
             checks["card"] = R.selfcheck_error_entry(exc, baseline=f"model:{first_model_id}")
 

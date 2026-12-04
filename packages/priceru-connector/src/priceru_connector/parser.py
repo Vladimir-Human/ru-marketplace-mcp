@@ -578,6 +578,8 @@ def parse_single_offer_card(payload: Any, *, region_id: int = 1) -> tuple[PriceR
     offer, warnings = parse_offer(payload)
     if offer is None or not offer.title:
         raise ValueError("Price.ru offer payload is missing id or title")
+    if offer.price_rub is None and offer.in_stock is not False:
+        warnings.append("no_price: standalone offer returned no readable price")
     specs = _parse_specs(payload.get("params")) if isinstance(payload, Mapping) else []
     description = R.flatten_text(payload.get("description")) if isinstance(payload, Mapping) else None
     card = PriceRuCardResponse(
