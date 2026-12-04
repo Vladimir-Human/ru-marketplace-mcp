@@ -1,0 +1,391 @@
+{
+  "data": {
+    "id": "19000470510",
+    "itemId": "19000470510",
+    "name": "Aqua Zenzero",
+    "mainVariantItemId": "19000546703",
+    "type": "Product",
+    "isAdult": false,
+    "configurable": true,
+    "brand": "Laurent Mazzone",
+    "brandUrl": "/brands/laurent-mazzone",
+    "productType": "Парфюмерная вода",
+    "breadcrumbs": [
+      {
+        "text": "главная",
+        "href": "/"
+      },
+      {
+        "text": "для мужчин",
+        "href": "/dlja-muzhchin"
+      },
+      {
+        "text": "парфюмерия",
+        "href": "/dlja-muzhchin/parfjumerija"
+      },
+      {
+        "text": "мужские ароматы",
+        "href": "/dlja-muzhchin/parfjumerija/muzhskie-aromaty"
+      }
+    ],
+    "brandCategoryId": 1000003489,
+    "categoryIds": [
+      1000000007,
+      1000003489,
+      1000003887,
+      1000154760
+    ],
+    "scope": "product",
+    "beautiesPrelaunch": false,
+    "brandZoneInfo": {
+      "isBrandZone": false
+    },
+    "productDescription": [
+      {
+        "type": "Description",
+        "value": "Description_0",
+        "text": "Описание",
+        "title": "LAURENT MAZZONE Aqua Zenzero",
+        "subtitle": "артикул: 19000470510",
+        "content": "Aqua Zenzero — это вихрь специй, который мгновенно переносит вас на побережье Средиземноморья.\nНа старте композиции пряная свежесть имбиря эффектно подчеркнута нотами кардамона и благородной остротой перца. В сердце раскрываются аккорды корицы и мускатного ореха, излучающие обволакивающее тепло. Эта яркая пряная симфония изящно смягчается нежностью белого жасмина на чувственной подложке из мускуса, ветивера и сандала.",
+        "attributes": [
+          {
+            "key": "тип продукта",
+            "value": "парфюмерная вода"
+          },
+          {
+            "key": "для кого",
+            "value": "унисекс"
+          },
+          {
+            "key": "группа ароматов",
+            "value": "пряные"
+          },
+          {
+            "key": "верхние ноты",
+            "value": "имбирь, кардамон, древесина"
+          },
+          {
+            "key": "средние ноты",
+            "value": "жасмин, мускатный орех, сандал"
+          },
+          {
+            "key": "базовые ноты",
+            "value": "мускус, ветивер, мох"
+          },
+          {
+            "key": "объём",
+            "value": "100 мл"
+          }
+        ]
+      },
+      {
+        "type": "Text",
+        "value": "Text_1",
+        "text": "Применение",
+        "title": "",
+        "subtitle": "",
+        "content": "Распылите на пульсирующие зоны: запястья, шею, за ушами и внутреннюю сторону локтя. Избегайте контакта с одеждой. Для повышения стойкости рекомендуем наносить на хорошо увлажненную кожу."
+      },
+      {
+        "type": "Text",
+        "value": "Text_2",
+        "text": "Состав",
+        "title": "",
+        "subtitle": "",
+        "content": "Alcohol Denat., Parfum (Fragrance), Aqua (Water), Ethylhexyl Methoxycinnamate, Butyl Methoxydibenzoylmethane, Ethylhexyl Salicylate, Cinnamal, Citral, Citronellol, Eugenol, Geraniol, Hexyl Cinnamal, Limonene, Linalool."
+      },
+      {
+        "type": "Brand",
+        "value": "Brand_3",
+        "text": "Бренд",
+        "title": "Laurent Mazzone",
+        "subtitle": "Франция",
+        "content": "",
+        "links": [
+          {
+            "title": "Перейти в каталог бренда",
+            "url": "/brands/laurent-mazzone"
+          }
+        ]
+      },
+      {
+        "type": "Text",
+        "value": "Text_4",
+        "text": "Информация и документы",
+        "title": "",
+        "subtitle": "",
+        "content": "<p><strong>страна происхождения</strong><br />\nФранция</p>\n<p><strong>изготовитель</strong><br />\n\"ЛМ Парфамс\". Адрес: ул. Гетал д.1, 38000 Гренобль, Франция</p>"
+      }
+    ],
+    "attributes": {
+      "units": {
+        "label": "объём",
+        "unit": "мл",
+        "options": [
+          {
+            "value": "30",
+            "text": "30",
+            "image": null,
+            "additionalParam": null
+          },
+          {
+            "value": "100",
+            "text": "100",
+            "image": null,
+            "additionalParam": null
+          }
+        ]
+      }
+    },
+    "attributesSelectedDefault": {
+      "units": "100",
+      "colors": ""
+    },
+    "variants": [
+      {
+        "itemId": "19000470510",
+        "attributesValue": {
+          "units": "100",
+          "colors": ""
+        },
+        "imageUrls": [
+          {
+            "url": "https://ccdn.goldapple.ru/p/p/19000470510/web/696d674d61696e566572746963616c5f37303339646238303534346334666436393364353862663836343961366133388df14eb0c76b135${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          },
+          {
+            "url": "https://ccdn.goldapple.ru/p/p/19000470510/web/696d6741646431566572746963616c5f62303735623435376131643634666631393035656565353865356363316564358df14eb162a868b${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "imageUrlsV2": [],
+        "url": "/19000470510-aqua-zenzero",
+        "inStock": true,
+        "dolyameInfo": {
+          "minPrice": {
+            "currency": "RUB",
+            "amount": 1000,
+            "denominator": 1
+          },
+          "maxPrice": {
+            "currency": "RUB",
+            "amount": 70000,
+            "denominator": 1
+          },
+          "landingPageUrl": "https://goldapple.ru/bnpl?webview=1"
+        },
+        "dolyame": [
+          {
+            "currency": "RUB",
+            "amount": 4250,
+            "denominator": 1
+          },
+          {
+            "currency": "RUB",
+            "amount": 4250,
+            "denominator": 1
+          },
+          {
+            "currency": "RUB",
+            "amount": 4250,
+            "denominator": 1
+          },
+          {
+            "currency": "RUB",
+            "amount": 4250,
+            "denominator": 1
+          }
+        ],
+        "needOnlineConsultation": false,
+        "hasSubscription": false,
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 17000,
+            "denominator": 1
+          },
+          "loyalty": {
+            "currency": "RUB",
+            "amount": 13600,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 17000,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 13600,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": false,
+            "crossPrice": true,
+            "useDiscount": false,
+            "discountPercent": 20,
+            "type": "bestLoyalty"
+          }
+        },
+        "name": "Aqua Zenzero",
+        "productBonuses": {
+          "bonuses": {
+            "total": {
+              "value": {
+                "amount": 136,
+                "denominator": 1,
+                "currency": "",
+                "decimalSeparator": ",",
+                "groupingSeparator": ""
+              }
+            }
+          },
+          "beauties": {
+            "value": {
+              "amount": 136,
+              "denominator": 1,
+              "currency": "BEAUTIES",
+              "decimalSeparator": "",
+              "groupingSeparator": ""
+            }
+          }
+        }
+      },
+      {
+        "itemId": "19000546703",
+        "attributesValue": {
+          "units": "30",
+          "colors": ""
+        },
+        "imageUrls": [
+          {
+            "url": "https://ccdn.goldapple.ru/p/p/19000546703/web/696d674d61696e566572746963616c5f61613564373933396136353534656439613636393639343038346464393462358df14ea1e1e5b68${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          },
+          {
+            "url": "https://ccdn.goldapple.ru/p/p/19000546703/web/696d6741646431566572746963616c5f36353737633664303865613034643261616564356261643836353461353039318df14ea23ee1296${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "imageUrlsV2": [],
+        "url": "/19000546703-laurent-mazzone-aqua-zenzero",
+        "inStock": true,
+        "dolyameInfo": {
+          "minPrice": {
+            "currency": "RUB",
+            "amount": 1000,
+            "denominator": 1
+          },
+          "maxPrice": {
+            "currency": "RUB",
+            "amount": 70000,
+            "denominator": 1
+          },
+          "landingPageUrl": "https://goldapple.ru/bnpl?webview=1"
+        },
+        "dolyame": [
+          {
+            "currency": "RUB",
+            "amount": 1700,
+            "denominator": 1
+          },
+          {
+            "currency": "RUB",
+            "amount": 1700,
+            "denominator": 1
+          },
+          {
+            "currency": "RUB",
+            "amount": 1700,
+            "denominator": 1
+          },
+          {
+            "currency": "RUB",
+            "amount": 1700,
+            "denominator": 1
+          }
+        ],
+        "needOnlineConsultation": false,
+        "hasSubscription": false,
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 6800,
+            "denominator": 1
+          },
+          "loyalty": {
+            "currency": "RUB",
+            "amount": 5440,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 6800,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 5440,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": false,
+            "crossPrice": true,
+            "useDiscount": false,
+            "discountPercent": 20,
+            "type": "bestLoyalty"
+          }
+        },
+        "name": "Aqua zenzero",
+        "productBonuses": {
+          "bonuses": {
+            "total": {
+              "value": {
+                "amount": 54,
+                "denominator": 1,
+                "currency": "",
+                "decimalSeparator": ",",
+                "groupingSeparator": ""
+              }
+            }
+          },
+          "beauties": {
+            "value": {
+              "amount": 54,
+              "denominator": 1,
+              "currency": "BEAUTIES",
+              "decimalSeparator": "",
+              "groupingSeparator": ""
+            }
+          }
+        }
+      }
+    ],
+    "availableInOtherCountry": false
+  }
+}

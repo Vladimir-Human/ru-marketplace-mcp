@@ -1,0 +1,437 @@
+{
+  "data": {
+    "query": "la roche posay",
+    "redirectUrl": "/brands/la-roche-posay",
+    "suggestions": [
+      {
+        "query": "la roche posay"
+      },
+      {
+        "query": "la roche posay effaclar"
+      },
+      {
+        "query": "la roche posay lipikar"
+      },
+      {
+        "query": "la roche posay toleriane"
+      },
+      {
+        "query": "la roche posay cicaplast"
+      }
+    ],
+    "products": [
+      {
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 2034,
+            "denominator": 1
+          },
+          "discount": {
+            "currency": "RUB",
+            "amount": 1362,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 1362,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 2034,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": true,
+            "crossPrice": false,
+            "useDiscount": false,
+            "discountPercent": 33
+          },
+          "hasLoyalty": false
+        },
+        "itemId": "19000060273",
+        "mainVariantItemId": "19000060272",
+        "name": "effaclar н iso-biome",
+        "productType": "Очищающий увлажняющий крем-гель против прыщей для лица и тела",
+        "type": "Product",
+        "brand": "La Roche-Posay",
+        "imageUrls": [
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/19000060273/web/696d674d61696e566572746963616c8df4fc64b5e76dc${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          },
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/19000060273/web/696d6741646431566572746963616c8df4fc64b274fc8${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "favourite": false,
+        "attributes": {
+          "units": {
+            "count": 2,
+            "values": [
+              "200",
+              "390"
+            ],
+            "currentUnitValue": "200",
+            "name": "мл"
+          },
+          "colors": {
+            "count": 0,
+            "values": [],
+            "name": ""
+          }
+        },
+        "labels": [
+          {
+            "id": "discount",
+            "group": "standard",
+            "backgroundColor": "#94053d",
+            "text": "33%",
+            "textColor": "#ffffff",
+            "textGravity": [
+              "bottom",
+              "middle"
+            ]
+          },
+          {
+            "id": "hit",
+            "group": "standard",
+            "resource": {
+              "resourceUrl": {
+                "url": "https://pcdn.goldapple.ru/p/sl/5374616e646172645f686974/6c6162656c3634633238366566316131666231663031383937323134338db8eb27234c6d8.png",
+                "format": [],
+                "screen": []
+              },
+              "resourceType": "image"
+            }
+          }
+        ],
+        "isAdult": false,
+        "inStock": true,
+        "url": "/19000060273-effaclar-n-iso-biome",
+        "configurable": true,
+        "needOnlineConsultation": false,
+        "availableInCountry": true,
+        "reviews": {
+          "rating": 4.8,
+          "reviewsCount": 3324
+        },
+        "beautiesPrelaunch": false,
+        "hasSubscription": false,
+        "scope": "product"
+      },
+      {
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 1616,
+            "denominator": 1
+          },
+          "discount": {
+            "currency": "RUB",
+            "amount": 1115,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 1115,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 1616,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": true,
+            "crossPrice": false,
+            "useDiscount": false,
+            "discountPercent": 31
+          },
+          "hasLoyalty": false
+        },
+        "itemId": "89320200010",
+        "mainVariantItemId": "89320200011",
+        "name": "effaclar",
+        "productType": "очищающий гель для лица и тела",
+        "type": "Product",
+        "brand": "La Roche-Posay",
+        "imageUrls": [
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/89320200010/web/696d674d61696e566572746963616c8df4fa3dbe759c0${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "favourite": false,
+        "attributes": {
+          "units": {
+            "count": 2,
+            "values": [
+              "200",
+              "400"
+            ],
+            "currentUnitValue": "200",
+            "name": "мл"
+          },
+          "colors": {
+            "count": 0,
+            "values": [],
+            "name": ""
+          }
+        },
+        "labels": [
+          {
+            "id": "discount",
+            "group": "standard",
+            "backgroundColor": "#94053d",
+            "text": "31%",
+            "textColor": "#ffffff",
+            "textGravity": [
+              "bottom",
+              "middle"
+            ]
+          },
+          {
+            "id": "hit",
+            "group": "standard",
+            "resource": {
+              "resourceUrl": {
+                "url": "https://pcdn.goldapple.ru/p/sl/5374616e646172645f686974/6c6162656c3634633238366566316131666231663031383937323134338db8eb27234c6d8.png",
+                "format": [],
+                "screen": []
+              },
+              "resourceType": "image"
+            }
+          }
+        ],
+        "isAdult": false,
+        "inStock": true,
+        "url": "/89320200010-gel-mous",
+        "configurable": true,
+        "needOnlineConsultation": false,
+        "availableInCountry": true,
+        "reviews": {
+          "rating": 4.7,
+          "reviewsCount": 5630
+        },
+        "beautiesPrelaunch": false,
+        "hasSubscription": false,
+        "scope": "product",
+        "promocode": {
+          "displayCode": "ЗИМА",
+          "profit": "до −20%"
+        }
+      },
+      {
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 2473,
+            "denominator": 1
+          },
+          "discount": {
+            "currency": "RUB",
+            "amount": 1780,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 1780,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 2473,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": true,
+            "crossPrice": false,
+            "useDiscount": false,
+            "discountPercent": 28
+          },
+          "hasLoyalty": false
+        },
+        "itemId": "89321300016",
+        "mainVariantItemId": "89321300016",
+        "name": "LIPIKAR Lait",
+        "productType": "Молочко для сухой и очень сухой кожи младенцев, детей и взрослых",
+        "type": "Product",
+        "brand": "La Roche-Posay",
+        "imageUrls": [
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/89321300016/web/696d674d61696e566572746963616c8df4fa3d2bb798e${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          },
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/89321300016/web/737761746368566572746963616c8df4fa3d2bd2594${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "favourite": false,
+        "attributes": {
+          "units": {
+            "count": 1,
+            "values": [
+              "400"
+            ],
+            "currentUnitValue": "400",
+            "name": "мл"
+          },
+          "colors": {
+            "count": 0,
+            "values": [],
+            "name": ""
+          }
+        },
+        "labels": [
+          {
+            "id": "discount",
+            "group": "standard",
+            "backgroundColor": "#94053d",
+            "text": "28%",
+            "textColor": "#ffffff",
+            "textGravity": [
+              "bottom",
+              "middle"
+            ]
+          },
+          {
+            "id": "hit",
+            "group": "standard",
+            "resource": {
+              "resourceUrl": {
+                "url": "https://pcdn.goldapple.ru/p/sl/5374616e646172645f686974/6c6162656c3634633238366566316131666231663031383937323134338db8eb27234c6d8.png",
+                "format": [],
+                "screen": []
+              },
+              "resourceType": "image"
+            }
+          }
+        ],
+        "isAdult": false,
+        "inStock": true,
+        "url": "/89321300016-lipik-lait",
+        "configurable": false,
+        "needOnlineConsultation": false,
+        "availableInCountry": true,
+        "reviews": {
+          "rating": 4.8,
+          "reviewsCount": 2691
+        },
+        "beautiesPrelaunch": false,
+        "hasSubscription": false,
+        "scope": "product",
+        "promocode": {
+          "displayCode": "ЗИМА",
+          "profit": "до −20%"
+        }
+      }
+    ],
+    "categories": [],
+    "brands": [
+      {
+        "name": "La Roche-Posay",
+        "redirectUrl": "/brands/la-roche-posay"
+      }
+    ],
+    "bubbles": [
+      {
+        "bubble": "effaclar",
+        "relatedSearch": "la roche posay effaclar"
+      },
+      {
+        "bubble": "lipikar",
+        "relatedSearch": "la roche posay lipikar"
+      },
+      {
+        "bubble": "toleriane",
+        "relatedSearch": "la roche posay toleriane"
+      },
+      {
+        "bubble": "cicaplast",
+        "relatedSearch": "la roche posay cicaplast"
+      },
+      {
+        "bubble": "rosaliac",
+        "relatedSearch": "la roche posay rosaliac"
+      }
+    ],
+    "popularRequests": [
+      {
+        "query": "la roche posay"
+      },
+      {
+        "query": "la roche posay effaclar"
+      },
+      {
+        "query": "la roche posay lipikar"
+      },
+      {
+        "query": "la roche posay toleriane"
+      },
+      {
+        "query": "la roche posay cicaplast"
+      }
+    ],
+    "formattedPopularRequests": [
+      {
+        "query": "la roche posay",
+        "queryHtml": "la roche posay",
+        "hasTooltip": false
+      },
+      {
+        "query": "la roche posay effaclar",
+        "queryHtml": "la roche posay effaclar",
+        "hasTooltip": false
+      },
+      {
+        "query": "la roche posay lipikar",
+        "queryHtml": "la roche posay lipikar",
+        "hasTooltip": false
+      },
+      {
+        "query": "la roche posay toleriane",
+        "queryHtml": "la roche posay toleriane",
+        "hasTooltip": false
+      },
+      {
+        "query": "la roche posay cicaplast",
+        "queryHtml": "la roche posay cicaplast",
+        "hasTooltip": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,385 @@
+{
+  "data": {
+    "query": "фывйцукенгшщз999",
+    "suggestions": [],
+    "products": [
+      {
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 167,
+            "denominator": 1
+          },
+          "discount": {
+            "currency": "RUB",
+            "amount": 80,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 80,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 167,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": true,
+            "crossPrice": false,
+            "useDiscount": false,
+            "discountPercent": 52
+          },
+          "hasLoyalty": false
+        },
+        "itemId": "58503900015",
+        "mainVariantItemId": "58504200005",
+        "name": "LIPLINER PENCIL",
+        "productType": "Карандаш для губ",
+        "type": "Product",
+        "brand": "TF Cosmetics",
+        "imageUrls": [
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/58503900015/web/696d674d61696e566572746963616c8df4fa268f5050d${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          },
+          {
+            "url": "https://cdn-01.goldapple.ru/p/p/58503900015/web/696d6167654d6f64656c566572746963616c8df4fa269456db2${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "favourite": false,
+        "attributes": {
+          "units": {
+            "count": 1,
+            "values": [
+              "1.7"
+            ],
+            "currentUnitValue": "1.7",
+            "name": "г"
+          },
+          "colors": {
+            "count": 12,
+            "values": [
+              {
+                "url": "https://cdn-01.goldapple.ru/p/p/58503900015/web/746f6e658ddc3ee5da8223e${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              },
+              {
+                "url": "https://cdn-01.goldapple.ru/p/p/58503900001/web/746f6e658ddc3efccf8c4cc${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              },
+              {
+                "url": "https://cdn-01.goldapple.ru/p/p/58503900002/web/746f6e658ddc3ee66d8a7a8${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              }
+            ],
+            "name": "99"
+          }
+        },
+        "labels": [
+          {
+            "id": "discount",
+            "group": "standard",
+            "backgroundColor": "#94053d",
+            "text": "52%",
+            "textColor": "#ffffff",
+            "textGravity": [
+              "bottom",
+              "middle"
+            ]
+          }
+        ],
+        "isAdult": false,
+        "inStock": true,
+        "url": "/58503900015-lipliner-pencil",
+        "configurable": true,
+        "needOnlineConsultation": false,
+        "availableInCountry": true,
+        "reviews": {
+          "rating": 4.7,
+          "reviewsCount": 466
+        },
+        "beautiesPrelaunch": false,
+        "hasSubscription": false,
+        "scope": "product"
+      },
+      {
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 649,
+            "denominator": 1
+          },
+          "discount": {
+            "currency": "RUB",
+            "amount": 399,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 399,
+            "denominator": 1
+          },
+          "old": {
+            "currency": "RUB",
+            "amount": 649,
+            "denominator": 1
+          },
+          "viewOptions": {
+            "priceFrom": true,
+            "crossPrice": false,
+            "useDiscount": false,
+            "discountPercent": 38
+          },
+          "hasLoyalty": false
+        },
+        "itemId": "99000095325",
+        "mainVariantItemId": "99000095361",
+        "name": "Фруктовый соблазн",
+        "productType": "Губная помада",
+        "type": "Product",
+        "brand": "FFLEUR",
+        "imageUrls": [
+          {
+            "url": "https://ccdn.goldapple.ru/p/p/99000095325/web/696d674d61696e566572746963616c8df50285400b68e${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          },
+          {
+            "url": "https://ccdn.goldapple.ru/p/p/99000095325/web/737761746368566572746963616c8df502854048f26${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "favourite": false,
+        "attributes": {
+          "units": {
+            "count": 1,
+            "values": [
+              "4"
+            ],
+            "currentUnitValue": "4",
+            "name": "г"
+          },
+          "colors": {
+            "count": 81,
+            "values": [
+              {
+                "url": "https://ccdn.goldapple.ru/p/p/99000095325/web/746f6e655f39656234326139616161363834346366613336633064363038656663656334658de4c9c8677607a${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              },
+              {
+                "url": "https://ccdn.goldapple.ru/p/p/99000095283/web/746f6e655f32303539353130303939393834396634623364616162393435393461393133388de4c9c52f54a3c${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              },
+              {
+                "url": "https://ccdn.goldapple.ru/p/p/99000095284/web/746f6e655f30663965373165363663323034306134616433646166646130393865383761638de4c9c52dba6bb${screen}.${format}",
+                "format": [
+                  "webp",
+                  "jpg"
+                ],
+                "screen": [
+                  "fullhd",
+                  "tablet",
+                  "mobile"
+                ]
+              }
+            ],
+            "name": "096"
+          }
+        },
+        "labels": [
+          {
+            "id": "discount",
+            "group": "standard",
+            "backgroundColor": "#94053d",
+            "text": "38%",
+            "textColor": "#ffffff",
+            "textGravity": [
+              "bottom",
+              "middle"
+            ]
+          }
+        ],
+        "isAdult": false,
+        "inStock": true,
+        "url": "/99000095325-fruktovyj-soblazn",
+        "configurable": true,
+        "needOnlineConsultation": false,
+        "availableInCountry": true,
+        "reviews": {
+          "rating": 4.7,
+          "reviewsCount": 17
+        },
+        "beautiesPrelaunch": false,
+        "hasSubscription": false,
+        "scope": "product"
+      },
+      {
+        "price": {
+          "regular": {
+            "currency": "RUB",
+            "amount": 22880,
+            "denominator": 1
+          },
+          "loyalty": {
+            "currency": "RUB",
+            "amount": 17160,
+            "denominator": 1
+          },
+          "actual": {
+            "currency": "RUB",
+            "amount": 17160,
+            "denominator": 1
+          },
+          "old": null,
+          "viewOptions": {
+            "priceFrom": true,
+            "crossPrice": false,
+            "useDiscount": false,
+            "discountPercent": 25
+          },
+          "hasLoyalty": true
+        },
+        "itemId": "19000446220",
+        "mainVariantItemId": "19000446220",
+        "name": "Mateu 9",
+        "productType": "Парфюмерная вода",
+        "type": "Product",
+        "brand": "ROSENDO MATEU",
+        "imageUrls": [
+          {
+            "url": "https://ccdn.goldapple.ru/p/p/19000446220/web/696d674d61696e566572746963616c8df505709ee222f${screen}.${format}",
+            "format": [
+              "webp",
+              "jpg"
+            ],
+            "screen": [
+              "fullhd"
+            ]
+          }
+        ],
+        "favourite": false,
+        "attributes": {
+          "units": {
+            "count": 1,
+            "values": [
+              "100"
+            ],
+            "currentUnitValue": "100",
+            "name": "мл"
+          },
+          "colors": {
+            "count": 0,
+            "values": [],
+            "name": ""
+          }
+        },
+        "labels": [],
+        "isAdult": false,
+        "inStock": true,
+        "url": "/19000446220-mateu-9",
+        "configurable": false,
+        "needOnlineConsultation": false,
+        "availableInCountry": true,
+        "beautiesPrelaunch": false,
+        "hasSubscription": false,
+        "scope": "product",
+        "promocode": {
+          "displayCode": "ЗИМА",
+          "profit": "до −20%"
+        }
+      }
+    ],
+    "categories": [],
+    "brands": [
+      {
+        "name": "ROSENDO MATEU",
+        "redirectUrl": "/brands/rosendo-mateu"
+      },
+      {
+        "name": "MAJOURI",
+        "redirectUrl": "/brands/majouri"
+      },
+      {
+        "name": "B.COLOUR PROFESSIONAL",
+        "redirectUrl": "/brands/b-colour-professional"
+      },
+      {
+        "name": "Shermadini House",
+        "redirectUrl": "/brands/shermadini-house"
+      },
+      {
+        "name": "Elizavecca",
+        "redirectUrl": "/brands/elizavecca"
+      }
+    ],
+    "bubbles": [],
+    "popularRequests": [],
+    "formattedPopularRequests": []
+  }
+}
