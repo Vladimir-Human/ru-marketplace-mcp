@@ -1,0 +1,16 @@
+{
+  "url": "https://new.domlenta.ru/api/v1/catalog/offers:search/",
+  "captured_at": "2026-12-04",
+  "sha256": "7184d6be928d34d391405d0df787c300add6220eb5208bdc1520c36de8b30d2e",
+  "method": "captured live on 2026-12-04 via anonymous Tier-1 POST /api/v1/catalog/offers:search/ (filter.region_id=1, filter.query='ламинат'); trimmed to first 3 offers verbatim",
+  "ground_truth": {
+    "query": "ламинат",
+    "total": 222,
+    "first_item": {
+      "product_id": "36220",
+      "title": "Ламинат ЭГГЕР ХОУМ Дуб Тосколано Табак 10мм 33 класс с фаской 1,745м2",
+      "price_rub": 1952.66,
+      "old_price_rub": 2162.06
+    }
+  }
+}

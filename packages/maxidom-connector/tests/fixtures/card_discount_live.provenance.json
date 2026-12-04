@@ -1,0 +1,14 @@
+{
+  "url": "https://www.maxidom.ru/catalog/dreli-shurupoverty-akkumulyatornye/1001538455/",
+  "captured_at": "2026-12-04",
+  "sha256": "4e579efa2a0f5a9137e4feddf1afb4762ead22d4868eb68cf8b861b6aa0947b9",
+  "method": "captured live on 2026-12-04 via anonymous Tier-1 GET; trimmed verbatim to h1, tgConfig, vueImpression, price/measure block, stock text, and characteristics list",
+  "ground_truth": {
+    "code": "1001538455",
+    "price_rub": 4990.0,
+    "old_price_rub": 6440.0,
+    "discount_percent": 23,
+    "price_unit": "шт.",
+    "in_stock": true
+  }
+}

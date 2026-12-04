@@ -1,0 +1,29 @@
+{
+  "url": "https://www.maxidom.ru/search/catalog/?q=%D1%88%D1%83%D1%80%D1%83%D0%BF%D0%BE%D0%B2%D0%B5%D1%80%D1%82",
+  "captured_at": "2026-12-04",
+  "sha256": "b20a0067a8aafb211fbbdec08fd5fbe22983f0022ae57185adb46098d839e735",
+  "method": "captured live on 2026-12-04 via anonymous Tier-1 GET; trimmed verbatim to 3 <article class='l-product'> tiles (2 regular + 1 discounted) and productCount script",
+  "ground_truth": {
+    "query": "шуруповерт",
+    "total": 84,
+    "items": [
+      {
+        "code": "1001604252",
+        "price_rub": 3550.0,
+        "price_unit": "шт."
+      },
+      {
+        "code": "1001382861",
+        "price_rub": 5142.0,
+        "price_unit": "шт."
+      },
+      {
+        "code": "1001538455",
+        "price_rub": 4990.0,
+        "old_price_rub": 6440.0,
+        "discount_percent": 22,
+        "price_unit": "шт."
+      }
+    ]
+  }
+}

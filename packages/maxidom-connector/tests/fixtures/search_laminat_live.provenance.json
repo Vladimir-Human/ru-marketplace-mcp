@@ -1,0 +1,20 @@
+{
+  "url": "https://www.maxidom.ru/search/catalog/?q=%D0%BB%D0%B0%D0%BC%D0%B8%D0%BD%D0%B0%D1%82",
+  "captured_at": "2026-12-04",
+  "sha256": "73496e83dd8ef8da024b6af290ebfd38d56a1d5528e66182c056cb6877e8e6e7",
+  "method": "captured live on 2026-12-04 via anonymous Tier-1 GET; trimmed verbatim to first 3 laminate <article class='l-product'> tiles showing ₽/уп. pricing",
+  "ground_truth": {
+    "query": "ламинат",
+    "total": 224,
+    "first_item": {
+      "code": "1001480181",
+      "price_rub": 1345.0,
+      "price_unit": "уп."
+    },
+    "second_item": {
+      "code": "1001605094",
+      "price_rub": 1595.0,
+      "price_unit": "уп."
+    }
+  }
+}

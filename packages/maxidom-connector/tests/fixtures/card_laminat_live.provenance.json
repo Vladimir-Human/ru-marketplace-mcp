@@ -1,0 +1,13 @@
+{
+  "url": "https://www.maxidom.ru/catalog/laminat-33-klassa/1001605094/",
+  "captured_at": "2026-12-04",
+  "sha256": "5547d8ff40922a10c9f460be05272d03e76e0dd3a87be7bb5fd7bed70364cbc7",
+  "method": "captured live on 2026-12-04 via anonymous Tier-1 GET; trimmed verbatim to h1, tgConfig, vueImpression, price/measure block (₽/уп.), stock text (51 уп.), and characteristics list",
+  "ground_truth": {
+    "code": "1001605094",
+    "brand": "ЭГГЕР ХОУМ",
+    "price_rub": 1595.0,
+    "price_unit": "уп.",
+    "in_stock": true
+  }
+}

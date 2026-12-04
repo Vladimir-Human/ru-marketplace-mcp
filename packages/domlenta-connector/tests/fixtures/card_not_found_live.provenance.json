@@ -1,0 +1,10 @@
+{
+  "url": "https://new.domlenta.ru/api/v1/catalog/offers:search/",
+  "captured_at": "2026-12-04",
+  "sha256": "9bed0afdb5978f641aff182e1c84f7cd2e60bdbfc87b3d07fca0e3fe2b9b0399",
+  "method": "captured live on 2026-12-04 via anonymous Tier-1 POST /api/v1/catalog/offers:search/ (filter.product_id=[999999999]); verbatim",
+  "ground_truth": {
+    "product_id": "999999999",
+    "not_found": true
+  }
+}

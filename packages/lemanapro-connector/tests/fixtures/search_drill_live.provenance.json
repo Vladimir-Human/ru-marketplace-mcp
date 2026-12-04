@@ -1,0 +1,16 @@
+{
+  "url": "https://lemanapro.ru/search/?q=%D1%88%D1%83%D1%80%D1%83%D0%BF%D0%BE%D0%B2%D0%B5%D1%80%D1%82",
+  "captured_at": "2026-12-04",
+  "sha256": "375b1d78635079f331e460b905606803759b29525e703208ccb3c6324f9b27fb",
+  "method": "captured live on 2026-12-04 via Tier-2 Chrome CDP (QRATOR 401 on Tier-1); trimmed to window.INITIAL_STATE['plp'] products subset (3 items incl. discounted); cookies/userAgent/experimentsUUID scrubbed",
+  "ground_truth": {
+    "query": "шуруповерт",
+    "productsCount": 703,
+    "first_item": {
+      "product_id": "89348554",
+      "price_rub": 11968.0,
+      "price_unit": "шт.",
+      "in_stock": true
+    }
+  }
+}
