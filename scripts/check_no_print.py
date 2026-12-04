@@ -40,15 +40,22 @@ class StdoutWriteVisitor(ast.NodeVisitor):
             if not redirected_to_stderr:
                 self.violations.append((node.lineno, "print() writes to stdout"))
 
-        # sys.stdout.write(...) / sys.stdout.writelines(...)
-        if isinstance(func, ast.Attribute) and func.attr in {"write", "writelines"} and _is_sys_stdout(func.value):
-            self.violations.append((node.lineno, f"sys.stdout.{func.attr}() corrupts JSON-RPC"))
+        # sys.stdout.write(...) / sys.stdout.writelines(...) / sys.stdout.buffer.write(...)
+        if isinstance(func, ast.Attribute) and func.attr in {"write", "writelines"}:
+            if _is_sys_stdout(func.value):
+                self.violations.append((node.lineno, f"sys.stdout.{func.attr}() corrupts JSON-RPC"))
+            elif _is_sys_stdout_buffer(func.value):
+                self.violations.append((node.lineno, f"sys.stdout.buffer.{func.attr}() corrupts JSON-RPC"))
 
         self.generic_visit(node)
 
 
 def _is_sys_stdout(node: ast.expr) -> bool:
     return isinstance(node, ast.Attribute) and node.attr == "stdout" and _is_sys(node.value)
+
+
+def _is_sys_stdout_buffer(node: ast.expr) -> bool:
+    return isinstance(node, ast.Attribute) and node.attr == "buffer" and _is_sys_stdout(node.value)
 
 
 def _is_sys_stderr(node: ast.expr) -> bool:

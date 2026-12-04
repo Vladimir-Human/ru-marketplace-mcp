@@ -273,3 +273,22 @@ def test_docker_probe_requires_expected_version_before_starting(monkeypatch, cap
     assert e2e_stdio_check_docker.main() == 2
     assert "MCP_EXPECTED_VERSION is not set" in capsys.readouterr().err
     assert not probes
+
+
+@pytest.mark.req("R-STDIO-PROBE.version")
+def test_docker_probe_derives_expected_surface_from_sources_registry(tmp_path: Path) -> None:
+    """Docker probe stays stdlib-only and tracks newly mounted sources instead of hardcoding counts."""
+    sources_py = tmp_path / "packages" / "mcp-core" / "src" / "mcp_core" / "sources.py"
+    sources_py.parent.mkdir(parents=True)
+    sources_py.write_text(
+        "SOURCES = (\n"
+        "    SourceSpec(name='wb', mount='wb', tools=8),\n"
+        "    SourceSpec(name='regard', mount='regard', tools=2),\n"
+        "    SourceSpec(name='marketplace', mount=None, tools=12),\n"
+        ")\n",
+        encoding="utf-8",
+    )
+    assert e2e_stdio_check_docker.expected_surface(tmp_path) == (12, 2)
+    # Missing sources.py (standalone copy) falls back cleanly without crashing.
+    fallback_tools, fallback_mounts = e2e_stdio_check_docker.expected_surface(tmp_path / "absent")
+    assert fallback_tools > 0 and fallback_mounts > 0

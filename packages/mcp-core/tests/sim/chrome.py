@@ -150,34 +150,83 @@ class SimulatorChrome:
         targets = await asyncio.to_thread(chrome_cdp._cdp_http_json, "/json/list", timeout_s=3)
         return frozenset(target["id"] for target in chrome_cdp._page_targets(targets))
 
+    def _request_browser_close(self) -> None:
+        """Ask the verified simulator Chrome to shut down cleanly via CDP Browser.close.
+
+        Hard-killing Chrome 158 on Windows via TerminateProcess/taskkill alone can leave
+        NetworkService/StorageService holding the CDP socket and profile cache handles
+        in kernel rundown for >15 s. Requesting Browser.close first lets Chrome flush
+        and exit its children cleanly before terminate_process_tree reaps any straggler.
+        """
+        if self.process is None or self.process.poll() is not None:
+            return
+        try:
+            browser_ws = chrome_cdp._browser_ws_url()
+        except Exception:
+            return
+        if not browser_ws:
+            return
+
+        async def _send_close() -> None:
+            async with asyncio.timeout(3):
+                async with chrome_cdp._websockets.connect(browser_ws, open_timeout=2, proxy=None) as ws:
+                    await ws.send(json.dumps({"id": 1, "method": "Browser.close"}))
+                    try:
+                        await asyncio.wait_for(ws.recv(), timeout=1.5)
+                    except Exception:
+                        pass
+
+        try:
+            asyncio.run(_send_close())
+            self.process.wait(timeout=5)
+        except Exception:
+            pass
+
+    def _wait_for_port_release(self, within_s: float = 5.0) -> None:
+        """Wait boundedly for the OS kernel to tear down the simulator CDP listen socket."""
+        deadline = time.monotonic() + within_s
+        while True:
+            with socket.socket() as connection:
+                connection.settimeout(0.5)
+                if connection.connect_ex(("127.0.0.1", self.port)) != 0:
+                    return
+            if time.monotonic() >= deadline:
+                raise AssertionError(f"simulator CDP port still held after cleanup ({within_s:g} s)")
+            time.sleep(0.1)
+
     def close(self) -> None:
         if self.process is not None:
             check_launch(self.process.args, profile=self.profile, port=self.port, server_port=self.server.port)
-            # The production launcher creates its own POSIX session / Windows
-            # process group. Reuse the project's exact-PID tree reaper, never a
-            # chrome.exe-name kill or a profile scan of the operator's browser.
+            # Ask the verified simulator browser to exit cleanly first, then run the
+            # project's exact-PID tree reaper so no child survives even if Browser.close
+            # failed or hung — never a chrome.exe-name kill or operator-profile scan.
+            self._request_browser_close()
             terminate_process_tree(self.process)
             self.process.wait(timeout=10)
-            with socket.socket() as connection:
-                connection.settimeout(0.5)
-                assert connection.connect_ex(("127.0.0.1", self.port)) != 0, (
-                    "simulator CDP port still held after cleanup"
-                )
-            self._delete_released_files()
+            self._wait_for_port_release()
+            self._delete_released_files(within_s=25.0)
 
-    def _delete_released_files(self, within_s: float = 15.0) -> None:
-        """Delete the profile and stderr log once the killed Chrome tree lets go of them.
+    def _delete_released_files(self, within_s: float = 25.0) -> None:
+        """Delete the session subtree contents once the killed Chrome tree lets go of them.
 
-        taskkill /T returns before Windows releases the files of Chrome's child
-        processes: under load the profile cache was still locked (WinError 32)
-        when the session folder was removed. Wait for that release, bounded.
+        The simulator points TEMP/TMP/TMPDIR at the session folder (``profile.parent``),
+        so Chrome and Playwright also create temporary files beside ``profile/``.
+        Wait boundedly for every file in that session folder to be released before
+        ``TemporaryDirectory.__exit__`` removes the empty directory.
         """
+        session_dir = self.profile.parent
         deadline = time.monotonic() + within_s
         while True:
             try:
                 if self.profile.exists():
                     shutil.rmtree(self.profile)
                 self.stderr_path.unlink(missing_ok=True)
+                if session_dir.exists():
+                    for entry in list(session_dir.iterdir()):
+                        if entry.is_dir() and not entry.is_symlink():
+                            shutil.rmtree(entry)
+                        else:
+                            entry.unlink(missing_ok=True)
                 return
             except PermissionError as exc:
                 if time.monotonic() >= deadline:

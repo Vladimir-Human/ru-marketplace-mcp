@@ -49,10 +49,15 @@ RELOCK_COMMAND = "uvx --from uv==0.13.6 uv lock"
 # START_BLOCK_RELEASE_BUMP
 
 
-def _next_steps(new: str, today: str) -> str:
+def _next_steps(new: str, today: str, workspace_count: int | None = None) -> str:
+    detail = (
+        f"uv.lock carries the {workspace_count} workspace versions"
+        if workspace_count is not None
+        else "uv.lock carries the workspace versions"
+    )
     return (
         "next steps this script does not do:\n"
-        f"  1. relock the workspace (uv.lock carries the 17 workspace versions): {RELOCK_COMMAND}\n"
+        f"  1. relock the workspace ({detail}): {RELOCK_COMMAND}\n"
         f"  2. build CHANGELOG: python scripts/build_changelog.py --version {new} --date {today}\n"
         "  3. run the release checklist: docs/RELEASE_CHECKLIST.md\n"
     )
@@ -109,8 +114,9 @@ def bump(root: Path = REPO_ROOT, new: str = "", *, dry_run: bool = False) -> int
     if code != 0:
         return code
 
+    workspace_count = len({item.path for item in declarations if item.site.label == "pyproject.toml"})
     print(f"rewrote {rewritten} release declarations to version {version} and date {today}")
-    print(_next_steps(version, today), end="")
+    print(_next_steps(version, today, workspace_count=workspace_count), end="")
     return 0
 
 

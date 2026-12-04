@@ -53,7 +53,8 @@ from typing import Any
 
 import mcp_wire
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+_SHIPPED_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = _SHIPPED_ROOT
 DOCS_PATH = Path("docs/TOOLS.md")
 README_PATH = Path("README.md")
 README_EN_PATH = Path("README.en.md")
@@ -336,13 +337,23 @@ DSH_MODE_LABELS = {
 }
 
 
-def render_dsh_cost_block(measurements: tuple[Measurement, ...]) -> str:
+def count_dsh_skills(root: Path | None = None) -> int:
+    """Count shipped dsh skill catalog entries, falling back to the repo tree in minimal test trees."""
+    base = REPO_ROOT if root is None else root
+    skills_dir = base / "dsh" / "skills"
+    if not skills_dir.is_dir():
+        skills_dir = _SHIPPED_ROOT / "dsh" / "skills"
+    return len(list(skills_dir.glob("*/SKILL.md")))
+
+
+def render_dsh_cost_block(measurements: tuple[Measurement, ...], *, skill_count: int | None = None) -> str:
     """The dsh README mode table; a table cannot hold a comment, so the block holds all of it."""
+    entries = count_dsh_skills() if skill_count is None else skill_count
     lines = [
         "<!-- tools-cost-dsh:start -->",
         "| Mode | Cost while mounted | Model-facing tools |",
         "|---|---|---|",
-        "| Skills only (default) | 14 skill catalog entries; no MCP schemas | 0 |",
+        f"| Skills only (default) | {entries} skill catalog entries; no MCP schemas | 0 |",
     ]
     for measurement in measurements:
         label = DSH_MODE_LABELS[measurement.profile.name]
@@ -353,12 +364,12 @@ def render_dsh_cost_block(measurements: tuple[Measurement, ...]) -> str:
     return "\n".join(lines)
 
 
-def render_dsh_readme(readme: str, measurements: tuple[Measurement, ...]) -> str:
+def render_dsh_readme(readme: str, measurements: tuple[Measurement, ...], *, skill_count: int | None = None) -> str:
     """Rewrite the one marked mode table in dsh/README.md."""
     matches = DSH_COST_BLOCK.findall(readme)
     if len(matches) != 1:
         raise ValueError(f"dsh/README.md must contain exactly one tools-cost-dsh block, found {len(matches)}")
-    return DSH_COST_BLOCK.sub(lambda _match: render_dsh_cost_block(measurements), readme)
+    return DSH_COST_BLOCK.sub(lambda _match: render_dsh_cost_block(measurements, skill_count=skill_count), readme)
 
 
 # END_BLOCK_RENDER
@@ -375,7 +386,7 @@ def render_outputs(root: Path) -> dict[Path, str]:
         root / DOCS_PATH: render_docs(measurements),
         root / README_PATH: render_readme(readme, measurements, "ru"),
         root / README_EN_PATH: render_readme(readme_en, measurements, "en"),
-        root / DSH_README_PATH: render_dsh_readme(dsh_readme, measurements),
+        root / DSH_README_PATH: render_dsh_readme(dsh_readme, measurements, skill_count=count_dsh_skills(root)),
     }
 
 

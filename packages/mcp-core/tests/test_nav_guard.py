@@ -444,3 +444,138 @@ async def test_raw_navigates_when_the_interception_cannot_be_switched_on(monkeyp
 
 
 # END_BLOCK_RAW_PATH
+# START_BLOCK_GUARD_LIFECYCLE_HARDENING
+
+
+@pytest.mark.req("R-CDP-REDIRECT-GUARD")
+async def test_playwright_guard_still_registers_listener_when_get_frame_tree_fails(monkeypatch, guard_state):
+    """If Page.getFrameTree raises, the listener must still register before Fetch.enable so Chrome never deadlocks."""
+    state = guard_state
+    state.hops = [MAIN, FOREIGN_HOP]
+    session = _FakeCdpSession(state)
+    orig_send = session.send
+
+    async def failing_frame_tree(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        if method == "Page.getFrameTree":
+            state.commands.append((method, params or {}))
+            raise RuntimeError("Page.getFrameTree unavailable")
+        return await orig_send(method, params)
+
+    monkeypatch.setattr(session, "send", failing_frame_tree)
+    page = _FakePlaywrightPage(state, session)
+
+    class Context:
+        browser = None
+
+        async def new_cdp_session(self, _target: Any) -> _FakeCdpSession:
+            return session
+
+    @asynccontextmanager
+    async def context():
+        yield Context()
+
+    async def new_tab(_ctx: Any) -> _FakePlaywrightPage:
+        return page
+
+    monkeypatch.setattr(chrome_cdp, "STEALTH", False)
+    monkeypatch.setattr(chrome_cdp, "get_context", context)
+    monkeypatch.setattr(chrome_cdp, "_new_tab", new_tab)
+
+    with pytest.raises(chrome_cdp.NavigationPolicyError):
+        async with chrome_cdp.open_page(SHOP, 0, allowed_hosts=ALLOWED_HOSTS):
+            pytest.fail("a refused hop must not yield a page")
+
+    assert state.answer_for("hop-0") == "continue"
+    assert state.answer_for("hop-1") == "fail"
+
+
+@pytest.mark.req("R-CDP-REDIRECT-GUARD")
+async def test_playwright_guard_never_enables_fetch_when_listener_registration_fails(guard_state):
+    """Enabling Fetch without a Fetch.requestPaused listener would deadlock every navigation in Chrome."""
+    state = guard_state
+    session = _FakeCdpSession(state)
+
+    def broken_on(_event: str, _handler: Any) -> None:
+        raise RuntimeError("listener attach failed")
+
+    session.on = broken_on  # type: ignore[method-assign]
+
+    class Context:
+        async def new_cdp_session(self, _page: Any) -> _FakeCdpSession:
+            return session
+
+    async with nav_guard.playwright_guard(Context(), object(), allowed_hosts=ALLOWED_HOSTS) as guard:
+        assert not guard.enabled
+
+    assert "Fetch.enable" not in state.methods()
+    assert any(event == "cdp.nav_guard.unavailable" for event, _ in state.logs)
+
+
+@pytest.mark.req("R-CDP-REDIRECT-GUARD")
+async def test_playwright_guard_cancels_pending_answer_tasks_and_removes_listener_before_disable(
+    monkeypatch, guard_state
+):
+    """Lingering Fetch.continueRequest tasks must be cancelled on exit rather than leaked past teardown."""
+    state = guard_state
+    order: list[str] = []
+    answer_started = asyncio.Event()
+    answer_cancelled = asyncio.Event()
+
+    class HangingReplySession(_FakeCdpSession):
+        async def send(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+            order.append(f"send:{method}")
+            if method == "Fetch.continueRequest":
+                answer_started.set()
+                try:
+                    await asyncio.Event().wait()
+                except asyncio.CancelledError:
+                    answer_cancelled.set()
+                    raise
+            return await super().send(method, params)
+
+        def remove_listener(self, event: str, handler: Any) -> None:
+            order.append(f"remove:{event}")
+            super().remove_listener(event, handler)
+
+        async def detach(self) -> None:
+            order.append("detach")
+            await super().detach()
+
+    session = HangingReplySession(state)
+
+    class Context:
+        async def new_cdp_session(self, _page: Any) -> HangingReplySession:
+            return session
+
+    monkeypatch.setattr(nav_guard, "CLEANUP_TIMEOUT_S", 0.1)
+
+    async with nav_guard.playwright_guard(Context(), object(), allowed_hosts=ALLOWED_HOSTS) as guard:
+        guard.handle_paused(
+            {"requestId": "hang-1", "frameId": "main", "resourceType": "Document", "request": {"url": SHOP}}
+        )
+        await asyncio.wait_for(answer_started.wait(), timeout=1.0)
+        assert len(guard._pending) == 1
+
+    assert answer_cancelled.is_set(), "hanging answer_paused task must be cancelled on guard exit"
+    assert len(guard._pending) == 0
+    assert order.index("remove:Fetch.requestPaused") < order.index("send:Fetch.disable") < order.index("detach")
+
+
+@pytest.mark.req("R-CDP-REDIRECT-GUARD")
+async def test_playwright_guard_bounds_hanging_cdp_session_and_frame_tree_setup(monkeypatch, guard_state):
+    """Setup calls (new_cdp_session and Page.getFrameTree) must honor COMMAND_TIMEOUT_S rather than hanging forever."""
+    state = guard_state
+    monkeypatch.setattr(nav_guard, "COMMAND_TIMEOUT_S", 0.05)
+
+    class HangingSessionContext:
+        async def new_cdp_session(self, _page: Any) -> Any:
+            await asyncio.Event().wait()
+
+    async with asyncio.timeout(1.0):
+        async with nav_guard.playwright_guard(HangingSessionContext(), object(), allowed_hosts=ALLOWED_HOSTS) as guard:
+            assert not guard.enabled
+
+    assert any(event == "cdp.nav_guard.unavailable" for event, _ in state.logs)
+
+
+# END_BLOCK_GUARD_LIFECYCLE_HARDENING

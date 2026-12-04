@@ -56,10 +56,12 @@ _PYPI_ID_FIELD = re.compile(r'"identifier"\s*:\s*"ru-marketplace-mcp"')
 # A top-level JSON key. The indentation is captured so a nested "version"
 # (for example in a dependency object) is not mistaken for the manifest's own.
 JSON_TOP_LEVEL_VERSION = re.compile(r'^(?P<indent>[ \t]*)"version"[ \t]*:[ \t]*"([^"]+)"', re.MULTILINE)
-# The `mcp-core==X.Y.Z` pin each connector carries. Inside the workspace it is
-# invisible - `uv.sources = { workspace = true }` overrides the constraint - so
-# only a release install ever notices it drifting.
-CORE_PIN = re.compile(r'^[ \t]*"mcp-core==([^"]+)",', re.MULTILINE)
+# The `mcp-core==X.Y.Z` pin each connector carries (including inline lists,
+# trailing-comma-free entries, single quotes and optional extras like `[cdp]`,
+# while ignoring `#` comments). Inside the workspace it is invisible -
+# `uv.sources = { workspace = true }` overrides the constraint - so only a
+# release install ever notices it drifting.
+CORE_PIN = re.compile(r'^(?:[^#\n]*?)["\']mcp-core(?:\[[^\]"\']+\])?==([^"\']+)["\']', re.MULTILINE)
 # The release the deployment guide installs: the mcp-core wheel file name and
 # the two requirement specifiers. They name the release like every other
 # declaration does, so the bump must rewrite them and the check must read them.

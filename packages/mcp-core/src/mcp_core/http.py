@@ -1,18 +1,20 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Build HTTP timeouts and normalize retry delays and HTTP failures.
 # SCOPE: Shared helper values; no requests, sleeping or response-body redaction.
-# DEPENDS: httpx; mcp_core.errors lazily; stdlib email.utils,math,functools.
+# DEPENDS: httpx; mcp_core.errors lazily; stdlib datetime,email.utils,math,functools,time.
 # LINKS: M-HTTP; M-CORE; M-ERRORS; M-HTTP-TIER.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # get_timeout: Cache a configured httpx timeout object.
-# parse_retry_after: Parse seconds/date delays, rejecting nonfinite values.
+# parse_retry_after: Parse seconds/date delays (UTC for HTTP-dates), rejecting nonfinite values.
 # classify_http_error: Map HTTP statuses to provider-neutral connector errors.
 # END_MODULE_MAP
 from __future__ import annotations
 
+import datetime
 import email.utils
 import math
+import time
 from functools import lru_cache
 
 import httpx
@@ -58,11 +60,15 @@ def parse_retry_after(value: str | None) -> float | None:
         return None
     try:
         dt = email.utils.parsedate_to_datetime(value)
-        if dt:
-            import time
-
-            return max(0.0, dt.timestamp() - time.time())
-    except (TypeError, ValueError):
+        if dt is not None:
+            # RFC 9110 §5.6.7: HTTP-date is always GMT/UTC; naive datetimes (missing
+            # timezone or -0000) must not be interpreted in the host's local timezone.
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=datetime.UTC)
+            delay = dt.timestamp() - time.time()
+            if math.isfinite(delay):
+                return max(0.0, delay)
+    except (TypeError, ValueError, OverflowError, OSError):
         pass
     return None
 

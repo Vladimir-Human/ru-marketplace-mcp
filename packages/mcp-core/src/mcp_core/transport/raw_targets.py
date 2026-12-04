@@ -10,7 +10,7 @@ it every time (3 of 3 local runs). So the close is confirmed against
 # START_MODULE_CONTRACT
 # PURPOSE: Close one raw-CDP page target and confirm it is gone, with a bounded retry.
 # SCOPE: Target.closeTarget plus a Target.getTargets check over an injected browser-session send.
-# DEPENDS: stdlib asyncio,collections.abc,typing.
+# DEPENDS: stdlib asyncio,collections.abc,math,typing.
 # LINKS: M-RAW-TARGETS, M-CHROME-CDP, R-CDP-SIM-S4.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -20,6 +20,7 @@ it every time (3 of 3 local runs). So the close is confirmed against
 from __future__ import annotations
 
 import asyncio
+import math
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -31,16 +32,21 @@ RECHECK_S = 0.25
 
 # START_CONTRACT: close_target
 # PURPOSE: Leave no raw-CDP tab behind after a call, even when Chrome ignores the first close.
-# INPUTS: send(method, params, timeout=...) on the browser session; the page target id; a per-command timeout.
-# OUTPUTS: True when the target list no longer holds the id; False when attempts ran out or a command failed.
+# INPUTS: send(method, params, timeout=...) on the browser session; non-empty page target id; positive finite per-command timeout.
+# OUTPUTS: True when the target list no longer holds the id; False for invalid inputs, exhausted attempts or failed commands.
 # SIDE_EFFECTS: Up to CLOSE_ATTEMPTS Target.closeTarget and Target.getTargets commands; never raises.
 # END_CONTRACT: close_target
 async def close_target(send: Send, target_id: str, *, timeout_s: float, recheck_s: float = RECHECK_S) -> bool:
     """Close ``target_id`` and ask again while ``Target.getTargets`` still lists it."""
+    if not isinstance(target_id, str) or not target_id.strip():
+        return False
+    if isinstance(timeout_s, bool) or not math.isfinite(timeout_s) or timeout_s <= 0:
+        return False
+    delay_s = max(0.0, float(recheck_s)) if not isinstance(recheck_s, bool) and math.isfinite(recheck_s) else RECHECK_S
     for _ in range(CLOSE_ATTEMPTS):
         try:
             await send("Target.closeTarget", {"targetId": target_id}, timeout=timeout_s)
-            await asyncio.sleep(recheck_s)
+            await asyncio.sleep(delay_s)
             listed = await send("Target.getTargets", {}, timeout=timeout_s)
         except Exception:
             return False

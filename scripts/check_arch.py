@@ -92,6 +92,20 @@ def imports(node, package, registry, env, scope=""):
         yield from imports(child, package, registry, env, scope)
 
 
+def _source_mount_pair(call: ast.Call) -> tuple[str, str] | None:
+    values: dict[str, str] = {}
+    for kw in call.keywords:
+        if kw.arg in {"mount", "module"}:
+            try:
+                value = ast.literal_eval(kw.value)
+            except (TypeError, ValueError):
+                return None
+            if isinstance(value, str):
+                values[kw.arg] = value
+    mount, module = values.get("mount"), values.get("module")
+    return (mount, module) if mount and module else None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
@@ -103,11 +117,7 @@ def main():
     registry_path = root / "packages/mcp-core/src/mcp_core/sources.py"
     registry_nodes = ast.walk(ast.parse(registry_path.read_text(encoding="utf-8"))) if registry_path.exists() else []
     rows = [n for n in registry_nodes if isinstance(n, ast.Call) and ast.unparse(n.func) == "SourceSpec"]
-    registry = tuple(
-        (kw["mount"], kw["module"])
-        for n in rows
-        if (kw := {k.arg: ast.literal_eval(k.value) for k in n.keywords}).get("mount")
-    )
+    registry = tuple(pair for n in rows if (pair := _source_mount_pair(n)) is not None)
     registry = ast.dump(ast.parse(repr(registry), mode="eval").body) if registry else None
     for source in sorted(root.glob("packages/*/src/**/*.py")):
         path = source.relative_to(root).as_posix()

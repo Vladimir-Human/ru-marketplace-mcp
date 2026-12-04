@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Fail if the version number disagrees with itself across the repository.
 
-One release carries one version, but it is written down in eighty-eight places:
-every package's ``pyproject.toml`` and ``__init__.py``, every server's
-``SERVER_VERSION``, the MCP registry manifest, the compose file, the
-deployment guide and the DSH README. Bumping a release by hand means editing all of them, and the
+One release carries one version, written down across every package's
+``pyproject.toml`` and ``__init__.py``, every server's ``SERVER_VERSION``,
+the MCP registry manifest, the compose file, the deployment guide, plugin
+manifests, and the DSH README. Bumping a release by hand means editing all of them, and the
 one that gets missed is silent — the wheel installs, the tests pass, and
 ``package.__version__`` reports the previous release to anyone who asks.
 

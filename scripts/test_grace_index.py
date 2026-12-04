@@ -627,4 +627,23 @@ def test_evidence_gate_lists_cover_ci_python_script_steps() -> None:
     assert script_gates <= found, f"GATES entries with no CI step: {sorted(script_gates - found)}"
 
 
+@pytest.mark.req("R-GRACE-INDEX")
+def test_new_workspace_package_tests_are_discovered_automatically(tmp_path: Path) -> None:
+    """A newly added workspace package under packages/<new>/tests/ is traced without editing grace_index.py."""
+    root = _tree(tmp_path, '<requirement id="R-NEW-PKG" />')
+    _write(
+        root,
+        "packages/newstore-connector/tests/test_newstore.py",
+        'import pytest\n@pytest.mark.req("R-NEW-PKG")\ndef test_newstore_search():\n    pass\n',
+    )
+    code, output = _cli(root, "--write")
+    assert code == 0, output
+    tests = _index(root)["R-NEW-PKG"].findall("test")
+    assert [(t.attrib["file"], t.attrib["name"]) for t in tests] == [
+        ("packages/newstore-connector/tests/test_newstore.py", "test_newstore_search")
+    ]
+    code, output = _cli(root, "--check")
+    assert code == 0, output
+
+
 # END_BLOCK_EVIDENCE

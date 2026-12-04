@@ -109,7 +109,10 @@ async def target_info(browser, target_id):
 # SIDE_EFFECTS: CDP create/navigate/observe/close; no product lifecycle hook, URL-based cleanup or fixture mutation.
 # END_CONTRACT: owned_tab
 async def owned_tab(chrome, browser, url):
-    created = await browser.send("Target.createTarget", {"url": "about:blank", "background": True})
+    # Omit background=True in the headless simulator: Chrome 158+ defers Page
+    # domain initialization on background targets so Page.enable hangs until
+    # activation, while --headless=new has no visible window to disturb.
+    created = await browser.send("Target.createTarget", {"url": "about:blank"})
     target_id = created["targetId"]
     try:
         async with connect(f"ws://127.0.0.1:{chrome.port}/devtools/page/{target_id}", open_timeout=3, proxy=None) as ws:
