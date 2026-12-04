@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import mcp_core
 import pytest
 from fastmcp.exceptions import ToolError
 from mcp_core.errors import ChallengeRequiredError, raise_tool_error
@@ -38,7 +39,7 @@ def reset_state(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.req("R-YANDEX-EDA-CONNECTOR.hosts-and-identity")
 async def test_eda_version_tools_and_docstrings() -> None:
     pyproject = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
-    assert pyproject["project"]["version"] == server.SERVER_VERSION == "2.12.0"
+    assert pyproject["project"]["version"] == server.SERVER_VERSION == mcp_core.__version__
     tools = await server.mcp.list_tools()
     assert {t.name for t in tools} == {"yandex_eda_search", "yandex_eda_card"}
     for tool in tools:

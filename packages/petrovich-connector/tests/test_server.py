@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
+import mcp_core
 import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
@@ -72,7 +73,7 @@ def stub_cdp(
 @pytest.mark.req("R-PETROVICH-CONNECTOR.cdp-diy")
 def test_version_and_mcp_contract() -> None:
     pyproject = tomllib.loads((PACKAGE_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert pyproject["project"]["version"] == server.SERVER_VERSION == "2.12.0"
+    assert pyproject["project"]["version"] == server.SERVER_VERSION == mcp_core.__version__
 
     tools = {tool.name: tool for tool in registered_tools(server.mcp)}
     assert set(tools) == {"petrovich_search", "petrovich_card"}

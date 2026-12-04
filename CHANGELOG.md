@@ -9,6 +9,26 @@
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-04
+
+### Added
+- Wildberries, Ozon, Яндекс Маркет и Авито: добавлен необязательный (100% opt-in) слой только для чтения через официальные/партнёрские API по переменным окружения (`WB_API_KEY`, `OZON_CLIENT_ID`/`OZON_API_KEY`, `YANDEX_MARKET_API_KEY`, `AVITO_CLIENT_ID`/`AVITO_CLIENT_SECRET`, режимы `*_API_MODE=auto|official|web`). Без ключей поведение всех коннекторов остаётся полностью безключевым и неизменным; ключи читаются только из runtime `os.environ` (не из `.env`) и вычищаются из ошибок и логов (#365).
+- Wildberries, Ozon, Yandex Market, and Avito: added an optional (100% opt-in), strictly read-only official/partner API layer driven solely by runtime environment variables (`WB_API_KEY`, `OZON_CLIENT_ID`/`OZON_API_KEY`, `YANDEX_MARKET_API_KEY`, `AVITO_CLIENT_ID`/`AVITO_CLIENT_SECRET`, modes `*_API_MODE=auto|official|web`). Without keys every connector stays 100% keyless and unchanged; credentials are read strictly from runtime `os.environ` (ignoring `.env` files on disk) and scrubbed from errors and logs (#365).
+
+- Расширение до 51 площадки РФ и Китая (53 MCP-сервера, 54 консольных скрипта, 122 инструмента, 6 MCP-промптов, 53 Agent Skills): добавлены магазины ПК-железа и электроники, 12 продуктовых сетей и экспресс-доставки (`@grocery`), 6 DIY-сетей (`@diy`), 4 аптечных сети (`@pharmacy`), 5 цифровых и игровых площадок (`@digital`), книги (`@books`), косметика (`@beauty`), Юла и Price.ru, 15 `@category`-пресетов, `compare_basket`, `compare_from_url`, `compare_price_history`, `compare_review_signals`, `compare_watchlist`, расчёт пошлин РФ 2026/2027 (ФЗ № 363-ФЗ) с opt-in курсом ЦБ РФ, opt-in CORS + Chrome PNA (`--cors`/`serve`), автоподбор свободного CDP-порта (`.cdp-port.json`) и CLI-команды `config`/`doctor --local`/`compare`/`watchlist` (#366).
+- Expanded to 51 Russian & Chinese stores (53 MCP servers, 54 stdio console scripts, 122 unified tools, 6 built-in MCP prompts, 53 Agent Skills): added PC hardware & electronics stores, 12 grocery & express chains (`@grocery`), 6 DIY chains (`@diy`), 4 pharmacies (`@pharmacy`), 5 digital goods & gaming stores (`@digital`), books (`@books`), beauty (`@beauty`), Youla, and Price.ru, along with 15 `@category` presets, `compare_basket`, `compare_from_url`, `compare_price_history`, `compare_review_signals`, `compare_watchlist`, RF 2026/2027 customs duty estimation (FZ No. 363-FZ) with opt-in CBR FX, opt-in HTTP CORS + Chrome PNA (`--cors`/`serve`), automatic CDP free-port fallback (`.cdp-port.json`), and `config`/`doctor --local`/`compare`/`watchlist` CLI verbs (#366).
+
+### Changed
+- Citilink: на ответ 429 `citilink_search` и `citilink_card` сами один раз открывают главную страницу Ситилинка и ещё раз загружают нужную страницу. `rate_limited` приходит, только если 429 держится и после этого (#364).
+- Citilink: on a 429, `citilink_search` and `citilink_card` now open the Citilink home page once and load the page once more by themselves. `rate_limited` comes only when the 429 outlasts that (#364).
+
+- Полностью обновлены позиционирование и документация (`README.md`, `README.en.md`, вынесенный английский справочник `docs/TOOLS.en.md`, `docs/TOOLS.ru.md`, `SECURITY.md`, `CONTRIBUTING.md`, `GEMINI.md`, `AGENTS.md`, `docs/*`, `pyproject.toml`, `server.json`, `llms.txt`, `llms-install.md`, `smithery.yaml`, манифесты плагинов и навыки) и добавлена превью-карточка `docs/assets/social-preview.png` (#366).
+- Repositioned and synchronized all documentation and discovery metadata (`README.md`, `README.en.md`, split `docs/TOOLS.en.md`, `docs/TOOLS.ru.md`, `SECURITY.md`, `CONTRIBUTING.md`, `GEMINI.md`, `AGENTS.md`, `docs/*`, `pyproject.toml`, `server.json`, `llms.txt`, `llms-install.md`, `smithery.yaml`, plugin manifests, and skills) and added `docs/assets/social-preview.png` (#366).
+
+### Fixed
+- Citilink: когда 429 не проходит, `citilink_search` и `citilink_card` отвечают `rate_limited` и советуют повторить через 10 минут, а не через 30 секунд: 429 держался больше четырёх минут и проходил после обычного ожидания около семи (#363).
+- Citilink: when a 429 does not go away, `citilink_search` and `citilink_card` answer `rate_limited` and now suggest retrying in 10 minutes instead of 30 seconds: the 429 lasted more than four minutes and cleared after a plain wait of about seven (#363).
+
 ## [2.12.0] - 2026-12-02
 
 ### Added

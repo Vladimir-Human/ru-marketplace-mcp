@@ -1,6 +1,6 @@
 [project]
 name = "funpay-connector"
-version = "2.12.0"
+version = "3.0.0"
 description = "FunPay.com MCP connector — anonymous SSR game/section discovery, lot/chips listings and offer cards for digital & gaming C2C"
 requires-python = ">=3.12"
 license = { text = "MIT" }
@@ -10,7 +10,7 @@ dependencies = [
     # unrelated project. Unpinned, a wheel installed straight from a GitHub
     # Release resolves to that stranger's package and the server dies on
     # import. A pin turns a silent wrong install into a loud resolve failure.
-    "mcp-core==2.12.0",
+    "mcp-core==3.0.0",
     "fastmcp>=4.2.1,<5",
     "httpx>=0.27",
     "pydantic>=2.12",

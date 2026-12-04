@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import mcp_core
 import pytest
 import yaml
 from compday_connector import __version__, server
@@ -73,7 +74,7 @@ def error_payload(exc: ToolError) -> dict[str, Any]:
 @pytest.mark.req("R-COMPDAY-CONNECTOR")
 def test_version_and_registered_tools_and_annotations() -> None:
     pyproject = tomllib.loads((PACKAGE_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert pyproject["project"]["version"] == server.SERVER_VERSION == __version__ == "2.12.0"
+    assert pyproject["project"]["version"] == server.SERVER_VERSION == __version__ == mcp_core.__version__
 
     tools = registered_tools(server.mcp)
     names = {tool.name for tool in tools}

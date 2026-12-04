@@ -79,7 +79,7 @@ from apteka_connector.settings import get_settings
 # START_BLOCK_RUNTIME_STATE
 _settings = get_settings()
 
-SERVER_VERSION = "2.12.0"
+SERVER_VERSION = "3.0.0"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 ALLOWED_HOSTS: tuple[str, ...] = BY_NAME["apteka"].page_hosts if "apteka" in BY_NAME else extract.ALLOWED_HOSTS

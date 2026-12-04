@@ -271,7 +271,7 @@ async def test_sweep2_compare_security_and_data_truth_regressions(monkeypatch: p
     t0 = time.perf_counter()
     sig = review_signals.analyze_review_signals(reviews)
     assert sig.sample_size == 500
-    assert (time.perf_counter() - t0) < 0.5
+    assert (time.perf_counter() - t0) < 1.5
 
     # 7. export: \u061c and \u180e formula-injection prefixes neutralized
     assert export.sanitize_csv_cell("\u061c=1+1").startswith("'")

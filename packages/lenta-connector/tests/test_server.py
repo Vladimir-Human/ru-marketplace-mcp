@@ -13,6 +13,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+import mcp_core
 import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
@@ -61,7 +62,7 @@ def stub_cdp(
 @pytest.mark.req("R-TOOL-SCHEMA")
 async def test_version_tools_annotations_and_guide_pointers() -> None:
     pyproject = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
-    assert pyproject["project"]["version"] == server.SERVER_VERSION == __version__ == "2.12.0"
+    assert pyproject["project"]["version"] == server.SERVER_VERSION == __version__ == mcp_core.__version__
 
     async with Client(server.mcp) as client:
         tools = await client.list_tools()

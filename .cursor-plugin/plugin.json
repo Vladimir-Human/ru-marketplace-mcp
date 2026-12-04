@@ -1,7 +1,7 @@
 {
   "name": "ru-marketplace-mcp",
   "displayName": "RU Marketplace MCP (51 площадка РФ и Китая)",
-  "version": "2.12.0",
+  "version": "3.0.0",
   "description": "51 площадка РФ и Китая (маркетплейсы, ПК-железо, 12 продуктовых, 6 DIY, 4 аптеки, 5 цифровых, книги, косметика, объявления и Циан) — 122 MCP-инструмента, 6 промптов и 53 Agent Skills. | Honest read-only price-comparison & shopping MCP engine across 51 RU/CN stores (122 tools, 6 prompts, 53 Agent Skills).",
   "author": {
     "name": "Vladimir-Human",

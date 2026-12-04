@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import mcp_core
 import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
@@ -85,7 +86,7 @@ def stub_request(
 @pytest.mark.req("R-GGSEL-CONNECTOR.hosts-identity")
 def test_version_and_skills_parity() -> None:
     pyproject = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
-    assert pyproject["project"]["version"] == server.SERVER_VERSION == "2.12.0"
+    assert pyproject["project"]["version"] == server.SERVER_VERSION == mcp_core.__version__
 
     primary = REPO_ROOT / "skills" / "ggsel-connector" / "SKILL.md"
     mirror = REPO_ROOT / "dsh" / "skills" / "ggsel-connector" / "SKILL.md"

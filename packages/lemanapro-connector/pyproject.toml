@@ -1,12 +1,12 @@
 [project]
 name = "lemanapro-connector"
-version = "2.12.0"
+version = "3.0.0"
 description = "Lemana PRO (lemanapro.ru) MCP connector — DIY & building materials search and product cards rendered in the operator's Chrome over CDP (QRATOR)"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Vladimir-Human", email = "39053957+Vladimir-Human@users.noreply.github.com" }]
 dependencies = [
-    "mcp-core==2.12.0",
+    "mcp-core==3.0.0",
     "fastmcp>=4.2.1,<5",
     "pydantic>=2.12",
     "pydantic-settings>=2.2",

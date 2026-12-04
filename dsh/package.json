@@ -1,6 +1,6 @@
 {
   "name": "ru-marketplace-mcp-dsh",
-  "version": "2.12.0",
+  "version": "3.0.0",
   "description": "Honest, read-only AI-agent price-comparison & shopping intelligence MCP engine across 51 RU/CN stores (general marketplaces, PC hardware, 12 grocery chains, 6 DIY, 4 pharmacies, 5 digital/gaming stores, books, beauty, classifieds & Cian) — 122 tools, 6 prompts & 53 Agent Skills for DeepSeek Harness",
   "type": "module",
   "license": "MIT",

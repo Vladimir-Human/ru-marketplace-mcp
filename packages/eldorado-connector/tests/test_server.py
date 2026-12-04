@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import mcp_core
 import pytest
 from eldorado_connector import server
 from fastmcp.exceptions import ToolError
@@ -54,7 +55,7 @@ def _stub_fetch_text(monkeypatch: pytest.MonkeyPatch, routes: dict[str, Any]) ->
 # START_BLOCK_CONTRACT_TESTS
 def test_version_matches_pyproject() -> None:
     pyproject = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
-    assert pyproject["project"]["version"] == server.SERVER_VERSION == "2.12.0"
+    assert pyproject["project"]["version"] == server.SERVER_VERSION == mcp_core.__version__
 
 
 async def test_registered_tools_and_docstrings_match_contract() -> None:

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import mcp_core
 import pytest
 from chitaigorod_connector import server
 from fastmcp import Client
@@ -70,7 +71,7 @@ def stub_get(
 @pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 def test_version_and_mcp_contract() -> None:
     pyproject = tomllib.loads((PACKAGE_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert pyproject["project"]["version"] == server.SERVER_VERSION == "2.12.0"
+    assert pyproject["project"]["version"] == server.SERVER_VERSION == mcp_core.__version__
 
     tools = {tool.name: tool for tool in registered_tools(server.mcp)}
     assert set(tools) == {"chitaigorod_search", "chitaigorod_card"}

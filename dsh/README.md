@@ -141,7 +141,7 @@ published GHCR image instead of a local clone:
       - run
       - --rm
       - -i
-      - ghcr.io/vladimir-human/ru-marketplace-mcp:2.12.0
+      - ghcr.io/vladimir-human/ru-marketplace-mcp:3.0.0
       - compare-mcp
     failOnStartupError: false
 ```

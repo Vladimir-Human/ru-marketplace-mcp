@@ -1,5 +1,5 @@
 {
-  "checked_on_utc": "2026-12-02T19:43:45.868820+00:00",
+  "checked_on_utc": "2026-12-04T17:00:22.682446+00:00",
   "digest_excludes": [
     ".grace/evidence/",
     "changes/"
@@ -15,7 +15,7 @@
       ],
       "exit": 0,
       "name": "Ruff (lint)",
-      "seconds": 0.328,
+      "seconds": 0.145,
       "summary": "All checks passed!"
     },
     {
@@ -29,8 +29,8 @@
       ],
       "exit": 0,
       "name": "Ruff (format check)",
-      "seconds": 0.266,
-      "summary": "600 files already formatted"
+      "seconds": 0.159,
+      "summary": "1140 files already formatted"
     },
     {
       "cmd": [
@@ -40,8 +40,8 @@
       ],
       "exit": 0,
       "name": "mypy (host platform)",
-      "seconds": 11.765,
-      "summary": "Success: no issues found in 126 source files"
+      "seconds": 18.31,
+      "summary": "Success: no issues found in 420 source files"
     },
     {
       "cmd": [
@@ -53,8 +53,8 @@
       ],
       "exit": 0,
       "name": "mypy (cross-platform)",
-      "seconds": 0.891,
-      "summary": "Success: no issues found in 126 source files"
+      "seconds": 18.216,
+      "summary": "Success: no issues found in 420 source files"
     },
     {
       "cmd": [
@@ -66,8 +66,8 @@
       ],
       "exit": 0,
       "name": "mypy (cross-platform): darwin",
-      "seconds": 7.969,
-      "summary": "Success: no issues found in 126 source files"
+      "seconds": 17.951,
+      "summary": "Success: no issues found in 420 source files"
     },
     {
       "cmd": [
@@ -76,8 +76,8 @@
       ],
       "exit": 0,
       "name": "No stdout writes in connector code",
-      "seconds": 0.437,
-      "summary": "checked 111 file(s): no stdout writes"
+      "seconds": 1.369,
+      "summary": "checked 366 file(s): no stdout writes"
     },
     {
       "cmd": [
@@ -87,8 +87,8 @@
       ],
       "exit": 0,
       "name": "Generated tool reference is current",
-      "seconds": 2.578,
-      "summary": "{\"ts\":\"2026-12-02T13:23:02\",\"level\":\"INFO\",\"logger\":\"mcp_connector\",\"msg\":{\"event\": \"marketplace.mounted\", \"sources\": [\"wildberries\", \"ozon\", \"yandex\", \"detmir\", \"avito\", \"taobao\", \"megamarket\", \"lamo"
+      "seconds": 4.173,
+      "summary": "{\"ts\":\"2026-12-04T16:34:55\",\"level\":\"INFO\",\"logger\":\"mcp_connector\",\"msg\":{\"event\": \"marketplace.mounted\", \"sources\": [\"wildberries\", \"ozon\", \"yandex\", \"detmir\", \"avito\", \"taobao\", \"megamarket\", \"lamo"
     },
     {
       "cmd": [
@@ -97,7 +97,7 @@
       ],
       "exit": 0,
       "name": "Fixture pins describe their fixtures",
-      "seconds": 2.125,
+      "seconds": 0.741,
       "summary": "excepted: 13 completeness gap(s), each with a dated reason"
     },
     {
@@ -107,7 +107,7 @@
       ],
       "exit": 0,
       "name": "uv.lock revision is not downgraded",
-      "seconds": 0.078,
+      "seconds": 0.045,
       "summary": "uv.lock revision 5 is at or above the floor 5"
     },
     {
@@ -124,7 +124,7 @@
       ],
       "exit": 0,
       "name": "MCP wire-cost baseline",
-      "seconds": 15.282,
+      "seconds": 9.828,
       "summary": "dns           2 tools  ~   376 tok."
     },
     {
@@ -134,8 +134,8 @@
       ],
       "exit": 0,
       "name": "One version, everywhere",
-      "seconds": 0.187,
-      "summary": "version 2.11.2 agreed in 91 places (16 pyproject.toml, 15 __init__.py, 14 SERVER_VERSION, 20 image tag, 3 deployment release pin, 14 mcp-core pin, 1 server.json, 1 MCP registry PyPI version, 1 OCI ima"
+      "seconds": 0.084,
+      "summary": "version 3.0.0 agreed in 286 places (55 pyproject.toml, 54 __init__.py, 53 SERVER_VERSION, 59 image tag, 3 deployment release pin, 53 mcp-core pin, 1 server.json, 1 MCP registry PyPI version, 1 OCI ima"
     },
     {
       "cmd": [
@@ -145,8 +145,8 @@
       ],
       "exit": 0,
       "name": "Generated GRACE verification index is current",
-      "seconds": 0.563,
-      "summary": "[M-GRACE-INDEX][BLOCK_CLI] tested=158 gap=10 untraced=0 mappings=1385 unmarked_tests=1868"
+      "seconds": 0.948,
+      "summary": "[M-GRACE-INDEX][BLOCK_CLI] tested=226 gap=8 untraced=0 mappings=2979 unmarked_tests=2033"
     },
     {
       "cmd": [
@@ -155,7 +155,7 @@
       ],
       "exit": 0,
       "name": "Architecture structure gate",
-      "seconds": 0.781,
+      "seconds": 3.37,
       "summary": ""
     },
     {
@@ -172,8 +172,8 @@
       ],
       "exit": 0,
       "name": "Run offline test suite",
-      "seconds": 1151.703,
-      "summary": "8201 passed, 2 skipped, 45 deselected, 17 xfailed in 1149.01s (0:19:09)"
+      "seconds": 1465.304,
+      "summary": "12709 passed, 2 skipped, 61 deselected in 1460.60s (0:24:20)"
     },
     {
       "cmd": [
@@ -188,16 +188,16 @@
       ],
       "exit": 0,
       "name": "Operational gate regression tests",
-      "seconds": 71.766,
-      "summary": "716 passed, 1 skipped in 70.34s (0:01:10)"
+      "seconds": 45.1,
+      "summary": "838 passed in 43.71s"
     }
   ],
   "index": {
-    "gap": 10,
-    "tested": 158,
+    "gap": 8,
+    "tested": 226,
     "untraced": 0
   },
   "schema": 2,
-  "tree_digest": "e1019b5e10e9ebbd2c74e923284e3c4ec6b3315b936062018613b14f8bbf1314",
-  "version": "2.11.2"
+  "tree_digest": "51c23b719591414f8979c22b04cd9cc2d5cce56ff0ef24f667e62100db9e56fc",
+  "version": "3.0.0"
 }
