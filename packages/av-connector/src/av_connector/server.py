@@ -48,6 +48,7 @@ from mcp_core.errors import (
     RateLimitedError,
     ToolError,
     TransportDownError,
+    UpstreamTimeoutError,
     raise_tool_error,
     raise_tool_error_from,
 )
@@ -108,32 +109,41 @@ _cdp_lock = asyncio.Lock()
 
 # In-page same-origin fetch with strict UTF-8 byte cap via TextEncoder (JSON string output).
 _JS_FETCH = """async (args) => {
-    const res = await fetch(args.url, {
-        method: 'GET',
-        credentials: 'include',
-        headers: args.headers || {},
-        signal: AbortSignal.timeout(args.timeoutMs || 25000),
-    });
-    const text = await res.text();
-    const byteLen = new TextEncoder().encode(text).length;
-    if (byteLen > args.maxBytes) {
+    try {
+        const res = await fetch(args.url, {
+            method: 'GET',
+            credentials: 'include',
+            headers: args.headers || {},
+            signal: AbortSignal.timeout(args.timeoutMs || 25000),
+        });
+        const text = await res.text();
+        const byteLen = new TextEncoder().encode(text).length;
+        if (byteLen > args.maxBytes) {
+            return JSON.stringify({
+                status: res.status,
+                retry_after: res.headers.get('retry-after'),
+                content_type: res.headers.get('content-type') || '',
+                final_url: res.url || '',
+                text: '',
+                body_cap_exceeded: true,
+            });
+        }
         return JSON.stringify({
             status: res.status,
             retry_after: res.headers.get('retry-after'),
             content_type: res.headers.get('content-type') || '',
             final_url: res.url || '',
-            text: '',
-            body_cap_exceeded: true,
+            text: text,
+            body_cap_exceeded: false,
+        });
+    } catch (err) {
+        const name = err && err.name ? String(err.name) : 'Error';
+        const msg = err && err.message ? String(err.message) : String(err);
+        return JSON.stringify({
+            status: 0,
+            fetch_error: `${name}: ${msg}`,
         });
     }
-    return JSON.stringify({
-        status: res.status,
-        retry_after: res.headers.get('retry-after'),
-        content_type: res.headers.get('content-type') || '',
-        final_url: res.url || '',
-        text: text,
-        body_cap_exceeded: false,
-    });
 }"""
 # END_BLOCK_RUNTIME_STATE
 
@@ -221,6 +231,8 @@ async def _cdp_fetch(path: str, *, accept: str, ctx: Context | None) -> dict[str
                 )
         except NavBlocked as exc:
             _raise_nav_blocked(exc)
+        except TimeoutError:
+            raise_tool_error(UpstreamTimeoutError(f"Azbuka Vkusa CDP fetch timed out after {_settings.timeout:g}s"))
     if not isinstance(raw, str):
         raise_tool_error(ParserDriftError("in-page av.ru fetch returned non-string response"))
     try:
@@ -240,7 +252,16 @@ def _check_fetch_envelope(
     not_found_msg: str = "Azbuka Vkusa product not found.",
 ) -> str:
     """Validate HTTP status, byte cap, ServicePipe walls and 429 cooldowns; return body text."""
-    status = int(envelope.get("status") or 0)
+    raw_fetch_error = envelope.get("fetch_error")
+    if isinstance(raw_fetch_error, str) and raw_fetch_error.strip():
+        low_err = raw_fetch_error.lower()
+        if "timeout" in low_err or "aborterror" in low_err or "aborted" in low_err:
+            raise_tool_error(UpstreamTimeoutError(f"Azbuka Vkusa in-page fetch timed out: {_redact(raw_fetch_error)}"))
+        raise_tool_error(TransportDownError(f"Azbuka Vkusa in-page fetch failed: {_redact(raw_fetch_error)}"))
+    raw_status = envelope.get("status")
+    if not isinstance(raw_status, int) or isinstance(raw_status, bool):
+        raise_tool_error(ParserDriftError("av.ru in-page fetch envelope returned non-integer status"))
+    status = raw_status
     text = str(envelope.get("text") or "")
     final_url = str(envelope.get("final_url") or "")
 
@@ -275,7 +296,6 @@ def _check_fetch_envelope(
         )
     if status < 200 or status >= 300:
         raise_tool_error(TransportDownError(f"Azbuka Vkusa upstream returned HTTP {status}"))
-    _record_success()
     return text
 
 
@@ -343,8 +363,10 @@ async def av_search(
 
         attached = R.attach_meta(result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="av_search")
         result.meta = MetaOut(**attached["_meta"])
-        if tier == "cdp" and result.meta.healthy:
-            _cache.set(cache_key, block)
+        if tier == "cdp":
+            _record_success()
+            if result.meta.healthy:
+                _cache.set(cache_key, block)
         return result
     except ToolError:
         raise
@@ -429,8 +451,10 @@ async def av_card(
 
         attached = R.attach_meta(result.model_dump(by_alias=True, exclude={"meta"}), warnings, source="av_card")
         result.meta = MetaOut(**attached["_meta"])
-        if tier == "cdp" and result.meta.healthy:
-            _cache.set(cache_key, data)
+        if tier == "cdp":
+            _record_success()
+            if result.meta.healthy:
+                _cache.set(cache_key, data)
         return result
     except ToolError:
         raise
@@ -497,8 +521,19 @@ async def _av_selfcheck_impl(ctx: Context | None) -> AvSelfcheckResponse:
                     notes=["no search item carried a readable everyday price"],
                 )
             else:
+                drift = R.shape_drift_warning(
+                    block, (k.split(".") for k in SEARCH_REQUIRED_KEYS), source="av_selfcheck"
+                )
                 blocking = R.health_warnings(warnings)
-                if blocking:
+                if drift:
+                    checks["search"] = R.selfcheck_entry(
+                        "drift",
+                        baseline=search_baseline,
+                        reason="shape_drift",
+                        priced=len(priced),
+                        notes=[drift],
+                    )
+                elif blocking:
                     checks["search"] = R.selfcheck_entry(
                         "drift",
                         baseline=search_baseline,
@@ -507,6 +542,7 @@ async def _av_selfcheck_impl(ctx: Context | None) -> AvSelfcheckResponse:
                         notes=blocking[:4],
                     )
                 else:
+                    _record_success()
                     canary_id = priced[0].product_id
                     checks["search"] = R.selfcheck_entry(
                         "healthy",
@@ -542,7 +578,16 @@ async def _av_selfcheck_impl(ctx: Context | None) -> AvSelfcheckResponse:
         except Exception as exc:
             checks["card"] = R.selfcheck_error_entry(exc, baseline=card_baseline)
         else:
-            if card_res.price_rub is None:
+            card_drift = R.shape_drift_warning(data, (k.split(".") for k in CARD_REQUIRED_KEYS), source="av_selfcheck")
+            if card_drift:
+                checks["card"] = R.selfcheck_entry(
+                    "drift",
+                    baseline=card_baseline,
+                    reason="shape_drift",
+                    priced=1 if card_res.price_rub is not None else 0,
+                    notes=[card_drift],
+                )
+            elif card_res.price_rub is None:
                 checks["card"] = R.selfcheck_entry(
                     "drift",
                     baseline=card_baseline,
@@ -559,6 +604,7 @@ async def _av_selfcheck_impl(ctx: Context | None) -> AvSelfcheckResponse:
                     notes=blocking[:4],
                 )
             else:
+                _record_success()
                 checks["card"] = R.selfcheck_entry(
                     "healthy",
                     baseline=card_baseline,

@@ -66,17 +66,20 @@ SITE_BASE = "https://dixy.ru"
 HOME_URL = f"{SITE_BASE}/"
 CATALOG_REFERRER = f"{SITE_BASE}/catalog/"
 
-_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
-_CONTROL_OR_SPACE_RE = re.compile(r"[\x00-\x1f\x7f\s]")
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f\u2060-\u206f\ufe00-\ufe0f]")
+_CONTROL_OR_SPACE_RE = re.compile(r"[\x00-\x1f\x7f\u2060-\u206f\ufe00-\ufe0f\s]")
 # Dixy product slugs are lowercase ASCII alphanumerics + hyphens/underscores (always containing a hyphen,
 # e.g. 'moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819', 'banany-spelye-10e0074360').
 _SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9_-]{1,198}[a-z0-9])$")
 _CARD_PATH_RE = re.compile(r"^/product/([a-z0-9][a-z0-9_-]{1,198}[a-z0-9])/?$", re.I)
 _WEIGHT_G_RE = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*(г|гр|кг|g|kg)\b", re.I)
 _KDD_BADGE_RE = re.compile(r"по карте|клуб\w*", re.I)
+_CASHBACK_LABEL_RE = re.compile(r"к[еэ]шб[еэ]к|cashback|балл|бонус", re.I)
 _QRATOR_WALL_RE = re.compile(r"__qrator|qrator_jsr|qauth_utm|forbidden\s+transaction\s+id:", re.I)
-_LD_SCRIPT_RE = re.compile(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>([\s\S]*?)</script>', re.I)
+_LD_OPEN_RE = re.compile(r'<script\b[^>]*\btype=["\']application/ld\+json["\'][^>]*>', re.I)
+_SCRIPT_CLOSE_RE = re.compile(r"</script\b", re.I)
 _TAG_STRIP_RE = re.compile(r"<[^>]+>")
+_KG_UNITS = frozenset({"кг", "kg", "1 кг", "1 kg"})
 
 
 def _strict_allowed_url(raw: str, hosts: tuple[str, ...]) -> urllib.parse.SplitResult | None:
@@ -95,6 +98,8 @@ def _strict_allowed_url(raw: str, hosts: tuple[str, ...]) -> urllib.parse.SplitR
     if parts.scheme not in {"http", "https"}:
         return None
     if "@" in parts.netloc or parts.username is not None or parts.password is not None:
+        return None
+    if ":" in parts.netloc and not parts.netloc.rsplit(":", 1)[1]:
         return None
     if (parts.scheme == "https" and port not in {None, 443}) or (parts.scheme == "http" and port not in {None, 80}):
         return None
@@ -219,15 +224,24 @@ def extract_init_element_data(html: str) -> dict[str, Any]:
 
 
 def extract_ld_json_product(html: str) -> dict[str, Any] | None:
-    """Extract the first ``schema.org/Product`` JSON-LD object from card HTML if present."""
-    for match in _LD_SCRIPT_RE.finditer(html or ""):
+    """Extract the first ``schema.org/Product`` JSON-LD object from card HTML linearly (O(N))."""
+    source = html or ""
+    pos = 0
+    while True:
+        open_match = _LD_OPEN_RE.search(source, pos)
+        if not open_match:
+            return None
+        close_match = _SCRIPT_CLOSE_RE.search(source, open_match.end())
+        if not close_match:
+            return None
+        body = source[open_match.end() : close_match.start()]
+        pos = close_match.end()
         try:
-            obj = json.loads(match.group(1))
+            obj = json.loads(body)
         except json.JSONDecodeError:
             continue
         if isinstance(obj, dict) and str(obj.get("@type") or "").lower() == "product":
             return obj
-    return None
 
 
 # END_BLOCK_WALLS_AND_EXTRACTION
@@ -306,7 +320,7 @@ def _is_kdd_loyalty(raw: dict[str, Any]) -> tuple[bool, str | None]:
         title = _clean_str(badge.get("title"))
         num = _clean_str(badge.get("num"))
         combined = " ".join(part for part in (num, title) if part)
-        if title and _KDD_BADGE_RE.search(title):
+        if title and _KDD_BADGE_RE.search(title) and not _CASHBACK_LABEL_RE.search(title):
             badge_is_kdd = True
             promo_condition = combined or title
             break
@@ -317,11 +331,22 @@ def _is_kdd_loyalty(raw: dict[str, Any]) -> tuple[bool, str | None]:
     return False, None
 
 
+def _scalar_id(raw: Any) -> str | None:
+    """Convert scalar string/int catalog ids without ever stringifying dict/list reprs."""
+    if isinstance(raw, str):
+        stripped = raw.strip()
+        return stripped or None
+    if isinstance(raw, int) and not isinstance(raw, bool):
+        return str(raw)
+    return None
+
+
 def _parse_prices(
     raw: dict[str, Any],
     *,
     is_available: bool | None,
     is_weighted: bool | None,
+    unit: str | None,
 ) -> tuple[float | None, float | None, int | None, float | None, str | None, float | None, str | None]:
     """Return ``(price_rub, old_price_rub, discount_percent, card_price_rub, promo_condition, unit_price_rub, unit_price_unit)``."""
     if is_available is False or raw.get("hidePrice") is True:
@@ -347,10 +372,11 @@ def _parse_prices(
             pct = round(((old_price_rub - price_rub) / old_price_rub) * 100)
             discount_percent = pct if pct > 0 else None
 
-    # Weighted produce (symbol='кг') quotes per-1-kg directly; never copy card_price_rub into unit_price_rub.
+    # Weighted produce quotes per-1-kg ONLY when unit is explicitly kg (never disguise 100 g as 1 kg).
     unit_price_rub: float | None = None
     unit_price_unit: str | None = None
-    if is_weighted is True and price_rub is not None:
+    unit_low = (unit or "").strip().lower()
+    if is_weighted is True and price_rub is not None and unit_low in _KG_UNITS:
         unit_price_rub = price_rub
         unit_price_unit = "кг"
 
@@ -399,10 +425,10 @@ def parse_search_item(raw: dict[str, Any]) -> DixySearchItemOut:
     is_available = _parse_availability(raw)
     unit, is_weighted, weight_text, weight_g, quantum = _parse_unit_fields(raw)
     price_rub, old_price, discount_pct, card_price, promo_cond, unit_price, unit_unit = _parse_prices(
-        raw, is_available=is_available, is_weighted=is_weighted
+        raw, is_available=is_available, is_weighted=is_weighted, unit=unit
     )
     xml_id = _clean_str(raw.get("xml_id"))
-    catalog_id = str(raw["id"]).strip() if raw.get("id") is not None and not isinstance(raw.get("id"), bool) else None
+    catalog_id = _scalar_id(raw.get("id"))
     url = build_card_page_url(slug) if slug else (page_link(raw.get("url"), SITE_BASE, ALLOWED_HOSTS) or None)
 
     return DixySearchItemOut(
@@ -503,7 +529,7 @@ def parse_search_payload(
         raise ValueError("dixy.ru cards[] contained no item objects")
 
     warnings: list[str] = []
-    warnings.extend(R.validate_items([it.model_dump() for it in items], require_title=True))
+    warnings.extend(R.validate_items([it.model_dump() for it in items], require_title=True, absent_price=None))
 
     in_stock_items = [it for it in items if it.is_available is not False]
     card_only_items = [it for it in in_stock_items if it.price_rub is None and it.card_price_rub is not None]
@@ -517,14 +543,8 @@ def parse_search_payload(
                 f"info:card_price_only: {len(card_only_items)}/{len(in_stock_items)} in-stock item(s) show only a "
                 "Klub Druzey Dixy card price; price_rub kept null"
             )
-        if everyday_candidates:
-            warnings.extend(
-                R.validate_items(
-                    [it.model_dump() for it in everyday_candidates],
-                    require_title=True,
-                    absent_price="no_prices_on_page",
-                )
-            )
+        if everyday_candidates and not any(it.price_rub is not None for it in everyday_candidates):
+            warnings.append("no_prices_on_page")
 
     resp = DixySearchResponse(
         query=query,
@@ -557,12 +577,10 @@ def parse_card_html(
     is_available = _parse_availability(data)
     unit, is_weighted, weight_text, weight_g, quantum = _parse_unit_fields(data)
     price_rub, old_price, discount_pct, card_price, promo_cond, unit_price, unit_unit = _parse_prices(
-        data, is_available=is_available, is_weighted=is_weighted
+        data, is_available=is_available, is_weighted=is_weighted, unit=unit
     )
     xml_id = _clean_str(data.get("xml_id")) or (_clean_str(ld_obj.get("sku")) if isinstance(ld_obj, dict) else None)
-    catalog_id = (
-        str(data["id"]).strip() if data.get("id") is not None and not isinstance(data.get("id"), bool) else None
-    )
+    catalog_id = _scalar_id(data.get("id"))
 
     card = DixyCardResponse(
         product_id=returned_slug,

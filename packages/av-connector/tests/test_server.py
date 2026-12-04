@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from av_connector import parser, server
 from fastmcp.exceptions import ToolError
+from mcp_core import resilience as R
 from mcp_core.output_schema import registered_tools
 from mcp_core.pacing import host_cooldowns
 from mcp_core.sources import MARKETPLACE_PRICE_WORDING
@@ -102,6 +103,7 @@ def _patch_fetch(monkeypatch: pytest.MonkeyPatch, envelopes: list[dict[str, Any]
         ("https://user:pass@av.ru/i/232715/", None),
         ("https://av.ru:8443/i/232715/", None),
         ("http://av.ru:8080/i/232715/", None),
+        ("https://av.ru:/i/232715/", None),
         ("https://av.ru./i/232715/", None),
         ("https://.av.ru/i/232715/", None),
         ("https://av..ru/i/232715/", None),
@@ -233,6 +235,22 @@ async def test_cards_weighted_promo_loyalty_and_zero_price_guard(monkeypatch: py
     assert card_out.card_price_rub == 199.0
     assert card_out.unit_price_rub is None
     assert any(w.startswith("info:card_price_only:") for w in warnings)
+
+    # Label-driven loyalty card ("по карте Вкусомания") separates card price from everyday oldPrice
+    label_loyalty = _load_json("card_promo_388097.json")
+    label_loyalty["priceData"] = {"price": 199.0, "oldPrice": 250.0}
+    label_loyalty["labelsData"] = [{"type": "PRICE", "text": "по карте Вкусомания"}]
+    card_lbl, _ = parser.parse_card_payload(label_loyalty, requested_id="388097", tier="cdp")
+    assert card_lbl.card_price_rub == 199.0
+    assert card_lbl.price_rub == 250.0
+    assert card_lbl.old_price_rub is None
+    assert card_lbl.discount_percent is None
+
+    # Container repr() must never leak into product_id
+    bad_code_item = parser.parse_search_item({"code": {"nested": 1}, "name": "Тест", "priceData": {"price": 100}})
+    assert bad_code_item.product_id == ""
+    with pytest.raises(ValueError, match="mismatch"):
+        parser.parse_card_payload({"code": {"nested": 1}, "name": "Тест"}, requested_id="{'nested': 1}", tier="cdp")
 
 
 # --- R-AV-CONNECTOR.empty-and-health ---
@@ -382,6 +400,8 @@ async def test_selfcheck_uncached_and_mcp_contract(monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.req("R-AV-CONNECTOR.selfcheck-and-contract")
 def test_nuxt_decoder_and_search_path_edges() -> None:
+    import time
+
     # Cycle guard must terminate cleanly rather than recursing forever
     cyclic: list[Any] = [{"self": 0, "ok": 1}, "value"]
     decoded = parser.decode_nuxt_payload(cyclic)
@@ -389,3 +409,120 @@ def test_nuxt_decoder_and_search_path_edges() -> None:
     assert decoded["self"] is None
     assert "sort=price-asc" in parser.build_search_path("сыр", page=2, sort="price_asc")
     assert "page=1" in parser.build_search_path("сыр", page=2, sort="price_asc")
+
+    # P0 ReDoS regression: 5,000 unclosed __NUXT_DATA__ tags must fail linearly (< 50 ms)
+    t0 = time.perf_counter()
+    with pytest.raises(ValueError):
+        parser.extract_search_block_from_html('<script id="__NUXT_DATA__">' * 5000)
+    assert (time.perf_counter() - t0) < 0.05
+
+
+@pytest.mark.req("R-AV-CONNECTOR.walls-cooldown-cache")
+@pytest.mark.asyncio
+async def test_timeout_non_int_status_and_drift_does_not_clear_pacer(monkeypatch: pytest.MonkeyPatch) -> None:
+    from contextlib import asynccontextmanager
+
+    # P1: TimeoutError inside _cdp_fetch -> error="timeout" (UpstreamTimeoutError), not transport_down
+    @asynccontextmanager
+    async def fake_open_page(*args: Any, **kwargs: Any):
+        class _SlowPage:
+            async def evaluate(self, *a: Any, **kw: Any) -> Any:
+                raise TimeoutError("evaluate timed out")
+
+        yield _SlowPage()
+
+    monkeypatch.setattr(server, "open_page", fake_open_page)
+    with pytest.raises(ToolError) as exc_to:
+        await server.av_search("молоко")
+    assert json.loads(str(exc_to.value))["error"] == "timeout"
+
+    # P2: non-integer status string in envelope -> parser_drift (not ValueError/transport_down)
+    _patch_fetch(
+        monkeypatch, [{"status": "oops", "text": "", "final_url": "https://av.ru/", "body_cap_exceeded": False}]
+    )
+    with pytest.raises(ToolError) as exc_st:
+        await server.av_card("232715")
+    assert json.loads(str(exc_st.value))["error"] == "parser_drift"
+
+    # P2: HTTP 200 with garbage non-JSON card must NOT clear pacer refusals
+    server._pacer.record_refusal()
+    assert server._pacer.consecutive_refusals == 1
+    _patch_fetch(monkeypatch, [_envelope("not valid json", status=200)])
+    with pytest.raises(ToolError) as exc_bad_json:
+        await server.av_card("232715")
+    assert json.loads(str(exc_bad_json.value))["error"] == "parser_drift"
+    assert server._pacer.consecutive_refusals == 1
+
+    # In-page AbortError / TimeoutError fetch_error -> error="timeout"; network error -> transport_down
+    _patch_fetch(monkeypatch, [{"status": 0, "fetch_error": "AbortError: The operation was aborted."}])
+    with pytest.raises(ToolError) as exc_abort:
+        await server.av_card("232715")
+    assert json.loads(str(exc_abort.value))["error"] == "timeout"
+
+    _patch_fetch(monkeypatch, [{"status": 0, "fetch_error": "TypeError: Failed to fetch"}])
+    with pytest.raises(ToolError) as exc_net:
+        await server.av_card("232715")
+    assert json.loads(str(exc_net.value))["error"] == "transport_down"
+
+
+@pytest.mark.req("R-AV-CONNECTOR.prices-and-weighted")
+def test_cashback_label_mixed_oos_card_only_and_unicode_format_chars() -> None:
+    # Cashback-only Vkusomania badge must NOT erase everyday price_rub
+    cashback_item = parser.parse_search_item(
+        {
+            "code": "111222",
+            "name": "Молоко 3.2%",
+            "stockData": {"status": {"code": "inStock"}, "stockLevel": 5},
+            "priceData": {"price": 159.0},
+            "labelsData": [{"text": "Кэшбэк 10% Вкусомания"}],
+        }
+    )
+    assert cashback_item.price_rub == 159.0
+    assert cashback_item.card_price_rub is None
+
+    # Mixed OOS + card-only page stays healthy (no false no_prices_on_page)
+    mixed_block = {
+        "pagination": {"totalNumberOfResults": 2, "numberOfPages": 1},
+        "results": [
+            {
+                "code": "111223",
+                "name": "Товар 1",
+                "stockData": {"status": {"code": "outOfStock"}, "stockLevel": 0},
+                "priceData": {"price": 100.0},
+            },
+            {
+                "code": "111224",
+                "name": "Товар 2",
+                "stockData": {"status": {"code": "inStock"}, "stockLevel": 3},
+                "priceData": {"price": 89.0, "isLoyaltyOnly": True},
+            },
+        ],
+    }
+    _resp, warns = parser.parse_search_payload(mixed_block, query="x", page=1, sort="popular", tier="cdp")
+    assert R.health_warnings(warns) == []
+    assert any(w.startswith("info:card_price_only") for w in warns)
+
+    # Title-less OOS item + healthy in-stock item must flag title_missing drift (unhealthy)
+    titleless_oos = {
+        "pagination": {"totalNumberOfResults": 2, "numberOfPages": 1},
+        "results": [
+            {
+                "code": "111225",
+                "name": "",
+                "stockData": {"status": {"code": "outOfStock"}, "stockLevel": 0},
+                "priceData": {},
+            },
+            {
+                "code": "111226",
+                "name": "Сыр",
+                "stockData": {"status": {"code": "inStock"}, "stockLevel": 5},
+                "priceData": {"price": 249.0},
+            },
+        ],
+    }
+    _resp2, warns2 = parser.parse_search_payload(titleless_oos, query="x", page=1, sort="popular", tier="cdp")
+    assert any(w.startswith("title_missing:") for w in R.health_warnings(warns2))
+
+    # Unicode variation selector and format char rejected in product IDs / URLs
+    assert parser.extract_product_id("232715\ufe0f") is None
+    assert parser.extract_product_id("https://av.ru/i/232715\u2060/") is None

@@ -69,9 +69,10 @@ SORT_MAP: dict[str, str] = {
 
 _BARE_CODE_RE = re.compile(r"^\d{4,12}$")
 _CARD_PATH_RE = re.compile(r"^/i/(\d{4,12})/?$")
-_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
-_CONTROL_OR_SPACE_RE = re.compile(r"[\x00-\x1f\x7f\s]")
-_NUXT_SCRIPT_RE = re.compile(r'<script[^>]*\bid=["\']__NUXT_DATA__["\'][^>]*>([\s\S]*?)</script>', re.I)
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f\u2060-\u206f\ufe00-\ufe0f]")
+_CONTROL_OR_SPACE_RE = re.compile(r"[\x00-\x1f\x7f\u2060-\u206f\ufe00-\ufe0f\s]")
+_NUXT_OPEN_RE = re.compile(r'<script\b[^>]*\bid=["\']__NUXT_DATA__["\'][^>]*>', re.I)
+_SCRIPT_CLOSE_RE = re.compile(r"</script\b", re.I)
 _SERVICEPIPE_RE = re.compile(
     r"servicepipe\.tech|js-challenge-loader|id_spinner|/exhkqyad|/xpvnsulc/|"
     r"разверните картинку правильно|кажется,\s*вы используете vpn",
@@ -86,6 +87,7 @@ _LOYALTY_PRICE_KEYS: tuple[str, ...] = (
     "memberPrice",
 )
 _CARD_ONLY_LABEL_RE = re.compile(r"вкусоман|по карте|клубн", re.I)
+_CASHBACK_LABEL_RE = re.compile(r"к[еэ]шб[еэ]к|cashback|балл|бонус", re.I)
 
 
 def _strict_allowed_url(raw: str, hosts: tuple[str, ...]) -> urllib.parse.SplitResult | None:
@@ -104,6 +106,8 @@ def _strict_allowed_url(raw: str, hosts: tuple[str, ...]) -> urllib.parse.SplitR
     if parts.scheme not in {"http", "https"}:
         return None
     if "@" in parts.netloc or parts.username is not None or parts.password is not None:
+        return None
+    if ":" in parts.netloc and not parts.netloc.rsplit(":", 1)[1]:
         return None
     if (parts.scheme == "https" and port not in {None, 443}) or (parts.scheme == "http" and port not in {None, 80}):
         return None
@@ -236,12 +240,16 @@ def decode_nuxt_payload(raw_list: list[Any], *, max_depth: int = 40) -> Any:
 
 
 def extract_search_block_from_html(html: str) -> dict[str, Any]:
-    """Extract and decode ``catalog-/search`` from rendered/SSR av.ru search HTML."""
-    match = _NUXT_SCRIPT_RE.search(html or "")
-    if not match:
+    """Extract and decode ``catalog-/search`` from rendered/SSR av.ru search HTML linearly (O(N))."""
+    source = html or ""
+    open_match = _NUXT_OPEN_RE.search(source)
+    if not open_match:
         raise ValueError("av.ru search HTML missing #__NUXT_DATA__ script block")
+    close_match = _SCRIPT_CLOSE_RE.search(source, open_match.end())
+    if not close_match:
+        raise ValueError("av.ru search HTML #__NUXT_DATA__ script tag is unclosed")
     try:
-        raw_payload = json.loads(match.group(1))
+        raw_payload = json.loads(source[open_match.end() : close_match.start()])
     except json.JSONDecodeError as exc:
         raise ValueError(f"av.ru #__NUXT_DATA__ is not valid JSON: {exc}") from exc
     if not isinstance(raw_payload, list):
@@ -272,6 +280,15 @@ def extract_search_block_from_html(html: str) -> dict[str, Any]:
 def _clean_str(raw: Any) -> str | None:
     text = R.flatten_text(raw)
     return text if text else None
+
+
+def _scalar_str(raw: Any) -> str:
+    """Convert scalar string/int identifiers without ever stringifying dict/list reprs."""
+    if isinstance(raw, str):
+        return raw.strip()
+    if isinstance(raw, int) and not isinstance(raw, bool):
+        return str(raw)
+    return ""
 
 
 def _normalize_image(images: Any) -> str | None:
@@ -352,13 +369,20 @@ def _parse_prices(
             break
 
     price_rub = R.coerce_price(pd.get("price"))
+    raw_price = price_rub
     old_price = R.coerce_price(pd.get("oldPrice"))
+    labels = _parse_labels(raw)
+    has_card_label = any(_CARD_ONLY_LABEL_RE.search(lb) and not _CASHBACK_LABEL_RE.search(lb) for lb in labels)
 
-    # If a label explicitly marks a loyalty-only price with no separate card key, avoid promoting card price.
+    # Separate conditional Vkusomania/loyalty card prices from everyday prices.
     if pd.get("isLoyaltyOnly") is True or pd.get("vkusomaniaOnly") is True:
         if card_price is None and price_rub is not None:
             card_price = price_rub
         price_rub = None
+        old_price = None
+    elif has_card_label and card_price is None and price_rub is not None:
+        card_price = price_rub
+        price_rub = old_price if old_price is not None and old_price > card_price else None
         old_price = None
 
     if price_rub is None or old_price is None or old_price <= price_rub:
@@ -370,10 +394,10 @@ def _parse_prices(
         discount_percent = pct if pct > 0 else None
 
     # Per-kg unit price: av.ru reports pricePerWeight strictly per 1 kg for weighted goods.
-    # Never copy a 100g/200g pack price as 1 kg if pricePerWeight is absent.
+    # Never copy a 100g/200g pack price or a conditional loyalty price as everyday 1 kg rate.
     unit_price_rub: float | None = None
     unit_price_unit: str | None = None
-    if price_rub is not None:
+    if price_rub is not None and price_rub == raw_price:
         ppw = R.coerce_price(pd.get("pricePerWeight"))
         if ppw is not None:
             unit_price_rub = ppw
@@ -411,7 +435,7 @@ def _parse_reviews_summary(raw: dict[str, Any]) -> tuple[float | None, int | Non
 
 def parse_search_item(raw: dict[str, Any]) -> AvSearchItemOut:
     """Normalize one ``av.ru`` search result item onto ``AvSearchItemOut``."""
-    code = str(raw.get("code") or "").strip()
+    code = _scalar_str(raw.get("code"))
     is_available, _stock_level = _parse_availability(raw)
     is_weighted, package_text, weight_g, weight_step_g = _parse_unit_fields(raw)
     price_rub, old_price, discount_pct, card_price, unit_price, unit_unit = _parse_prices(
@@ -484,8 +508,8 @@ def parse_search_payload(
         raise ValueError("av.ru search results[] contained no item objects")
 
     warnings: list[str] = []
-    # Validate titles across every item (including OOS).
-    warnings.extend(R.validate_items([it.model_dump() for it in items], require_title=True))
+    # Validate titles and field sanity across every item (including OOS).
+    warnings.extend(R.validate_items([it.model_dump() for it in items], require_title=True, absent_price=None))
 
     in_stock_items = [it for it in items if it.is_available is not False]
     card_only_items = [it for it in in_stock_items if it.price_rub is None and it.card_price_rub is not None]
@@ -499,14 +523,8 @@ def parse_search_payload(
                 f"info:card_price_only: {len(card_only_items)}/{len(in_stock_items)} in-stock item(s) show only a "
                 "conditional Vkusomania card price; price_rub kept null"
             )
-        if everyday_candidates:
-            warnings.extend(
-                R.validate_items(
-                    [it.model_dump() for it in everyday_candidates],
-                    require_title=True,
-                    absent_price="no_prices_on_page",
-                )
-            )
+        if everyday_candidates and not any(it.price_rub is not None for it in everyday_candidates):
+            warnings.append("no_prices_on_page")
 
     resp = AvSearchResponse(
         query=query,
@@ -530,7 +548,7 @@ def parse_card_payload(
     """Parse an av.ru ``/occ/api/products/<code>`` JSON card, enforcing strict SKU match."""
     if not isinstance(data, dict):
         raise ValueError("av.ru card payload must be a JSON object")
-    returned_code = str(data.get("code") or "").strip()
+    returned_code = _scalar_str(data.get("code"))
     if returned_code != requested_id:
         raise ValueError(f"av.ru card code mismatch: requested {requested_id!r}, got {returned_code!r}")
 

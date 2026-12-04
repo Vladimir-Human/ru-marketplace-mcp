@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 from dixy_connector import parser, server
 from fastmcp.exceptions import ToolError
+from mcp_core import resilience as R
 from mcp_core.output_schema import registered_tools
 from mcp_core.pacing import host_cooldowns
 from mcp_core.sources import MARKETPLACE_PRICE_WORDING
@@ -99,6 +100,7 @@ def _patch_fetch(monkeypatch: pytest.MonkeyPatch, envelopes: list[dict[str, Any]
         ("https://user:pass@dixy.ru/product/banany-spelye-10e0074360/", None),
         ("https://dixy.ru:8443/product/banany-spelye-10e0074360/", None),
         ("http://dixy.ru:8080/product/banany-spelye-10e0074360/", None),
+        ("https://dixy.ru:/product/banany-spelye-10e0074360/", None),
         ("https://dixy.ru./product/banany-spelye-10e0074360/", None),
         ("https://.dixy.ru/product/banany-spelye-10e0074360/", None),
         ("https://dixy..ru/product/banany-spelye-10e0074360/", None),
@@ -193,6 +195,31 @@ async def test_search_regular_promo_kdd_and_weighted_truth(monkeypatch: pytest.M
     assert oos_item.card_price_rub is None
     assert oos_item.unit_price_rub is None
     assert oos_item.discount_percent is None
+
+    # P1: Non-kg weighted item ("100 г") must NEVER be disguised as ₽/кг
+    per_100g = parser.parse_search_item(
+        {
+            "id": "1",
+            "xml_id": "999",
+            "code": "syr-vesovoy-999",
+            "title": "Сыр весовой",
+            "priceSimple": "120.00",
+            "oldPriceSimple": "120.00",
+            "canBuy": True,
+            "variant": "весовой",
+            "symbol": "100 г",
+            "realSymbol": "100 г",
+        }
+    )
+    assert per_100g.is_weighted is True
+    assert per_100g.price_rub == 120.0
+    assert per_100g.unit == "100 г"
+    assert per_100g.unit_price_rub is None
+    assert per_100g.unit_price_unit is None
+
+    # P1: Container repr() must never leak into catalog_id
+    nested_id = parser.parse_search_item({"id": {"nested": 1}, "code": "test-slug-1", "title": "Тест"})
+    assert nested_id.catalog_id is None
 
 
 @pytest.mark.req("R-DIXY-CONNECTOR.prices-kdd-weighted")
@@ -355,6 +382,21 @@ async def test_selfcheck_uncached_and_mcp_contract(monkeypatch: pytest.MonkeyPat
     assert sc_drift.status == "drift_detected"
     assert sc_drift.checks["search"].reason == "no_prices"
 
+    # Selfcheck skips a slug-less item (bare xml_id fallback) and picks the first real slug
+    slugless_first = json.loads(_load_text("search_milk.json"))
+    slugless_first[0]["cards"][0]["url"] = ""
+    slugless_first[0]["cards"][0].pop("code", None)
+    second_slug = "moloko-khutorok-pasterizovannoe-otbornoe-tselnoe-900ml-2000271385"
+    card2_html = _load_text("card_milk.html").replace(
+        "moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819", second_slug
+    )
+    sc_calls = _patch_fetch(
+        monkeypatch, [_envelope(json.dumps(slugless_first, ensure_ascii=False)), _envelope(card2_html)]
+    )
+    sc_skip = await server.dixy_selfcheck()
+    assert sc_skip.status == "success"
+    assert sc_calls[1] == f"/product/{second_slug}/"
+
     # MCP surface: exactly 2 read-only tools, no selfcheck, guide:// pointers, MARKETPLACE_PRICE_WORDING
     tools = {t.name: t for t in registered_tools(server.mcp)}
     assert set(tools) == {"dixy_search", "dixy_card"}
@@ -369,6 +411,8 @@ async def test_selfcheck_uncached_and_mcp_contract(monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.req("R-DIXY-CONNECTOR.selfcheck-and-contract")
 def test_init_element_data_handles_braces_and_escaped_quotes_in_strings() -> None:
+    import time
+
     sample = (
         '<script>module.initElementData({"code":"test-slug-1","title":"Сыр \\"{special}\\" 100г",'
         '"priceSimple":"199.99","oldPriceSimple":"199.99","canBuy":true});</script>'
@@ -376,3 +420,122 @@ def test_init_element_data_handles_braces_and_escaped_quotes_in_strings() -> Non
     parsed = parser.extract_init_element_data(sample)
     assert parsed["code"] == "test-slug-1"
     assert parsed["title"] == 'Сыр "{special}" 100г'
+
+    # P0 ReDoS regression: 5,000 unclosed ld+json tags must finish linearly (< 50 ms)
+    t0 = time.perf_counter()
+    assert parser.extract_ld_json_product('<script type="application/ld+json">' * 5000) is None
+    assert (time.perf_counter() - t0) < 0.05
+
+    # P1: Committed HTML fixtures must contain zero store street addresses
+    for fname in ("card_milk.html", "card_bananas.html"):
+        raw = _load_text(fname)
+        assert "Южнобутовская" not in raw
+        assert "117042" not in raw
+
+
+@pytest.mark.req("R-DIXY-CONNECTOR.walls-cooldown-cache")
+@pytest.mark.asyncio
+async def test_timeout_non_int_status_and_drift_does_not_clear_pacer(monkeypatch: pytest.MonkeyPatch) -> None:
+    from contextlib import asynccontextmanager
+
+    # P1: TimeoutError inside _cdp_fetch -> error="timeout" (UpstreamTimeoutError), not transport_down
+    @asynccontextmanager
+    async def fake_open_page(*args: Any, **kwargs: Any):
+        class _SlowPage:
+            async def evaluate(self, *a: Any, **kw: Any) -> Any:
+                raise TimeoutError("evaluate timed out")
+
+        yield _SlowPage()
+
+    monkeypatch.setattr(server, "open_page", fake_open_page)
+    with pytest.raises(ToolError) as exc_to:
+        await server.dixy_search("молоко")
+    assert json.loads(str(exc_to.value))["error"] == "timeout"
+
+    # P2: non-integer status string in envelope -> parser_drift
+    _patch_fetch(
+        monkeypatch, [{"status": "oops", "text": "", "final_url": "https://dixy.ru/", "body_cap_exceeded": False}]
+    )
+    with pytest.raises(ToolError) as exc_st:
+        await server.dixy_card("banany-spelye-10e0074360")
+    assert json.loads(str(exc_st.value))["error"] == "parser_drift"
+
+    # P2: HTTP 200 with garbage non-JSON listing must NOT clear pacer refusals
+    server._pacer.record_refusal()
+    assert server._pacer.consecutive_refusals == 1
+    _patch_fetch(monkeypatch, [_envelope("not json", status=200)])
+    with pytest.raises(ToolError) as exc_bad_json:
+        await server.dixy_search("молоко")
+    assert json.loads(str(exc_bad_json.value))["error"] == "parser_drift"
+    assert server._pacer.consecutive_refusals == 1
+
+    # In-page AbortError / TimeoutError fetch_error -> error="timeout"; network error -> transport_down
+    _patch_fetch(monkeypatch, [{"status": 0, "fetch_error": "TimeoutError: signal timed out"}])
+    with pytest.raises(ToolError) as exc_abort:
+        await server.dixy_card("banany-spelye-10e0074360")
+    assert json.loads(str(exc_abort.value))["error"] == "timeout"
+
+    _patch_fetch(monkeypatch, [{"status": 0, "fetch_error": "TypeError: Failed to fetch"}])
+    with pytest.raises(ToolError) as exc_net:
+        await server.dixy_card("banany-spelye-10e0074360")
+    assert json.loads(str(exc_net.value))["error"] == "transport_down"
+
+
+@pytest.mark.req("R-DIXY-CONNECTOR.prices-kdd-weighted")
+def test_cashback_badge_mixed_oos_card_only_and_unicode_format_chars() -> None:
+    # Cashback-only badge mentioning card/club must NOT erase everyday price_rub
+    cashback_item = parser.parse_search_item(
+        {
+            "code": "moloko-test-1",
+            "title": "Молоко 3.2%",
+            "canBuy": True,
+            "priceSimple": "129.99",
+            "oldPriceSimple": "129.99",
+            "badges": [{"title": "Кэшбэк 5% по карте"}],
+        }
+    )
+    assert cashback_item.price_rub == 129.99
+    assert cashback_item.card_price_rub is None
+
+    # Mixed OOS + card-only page stays healthy (no false no_prices_on_page)
+    mixed_block = [
+        {
+            "pagenData": {"element_count": 2, "pages_count": 1},
+            "cards": [
+                {
+                    "code": "item-oos-1",
+                    "title": "Товар 1",
+                    "canBuy": False,
+                    "priceSimple": "99.90",
+                },
+                {
+                    "code": "item-kdd-2",
+                    "title": "Товар 2",
+                    "canBuy": True,
+                    "status": "kdd",
+                    "priceSimple": "79.90",
+                    "oldPriceSimple": "79.90",
+                },
+            ],
+        }
+    ]
+    _resp, warns = parser.parse_search_payload(mixed_block, query="x", page=1, tier="cdp")
+    assert R.health_warnings(warns) == []
+    assert any(w.startswith("info:card_price_only") for w in warns)
+
+    # Title-less OOS item + healthy in-stock item must flag title_missing drift (unhealthy)
+    titleless_oos = [
+        {
+            "pagenData": {"element_count": 2, "pages_count": 1},
+            "cards": [
+                {"code": "item-oos-3", "title": "", "canBuy": False, "priceSimple": "0"},
+                {"code": "item-ok-4", "title": "Сыр", "canBuy": True, "priceSimple": "219.90"},
+            ],
+        }
+    ]
+    _resp2, warns2 = parser.parse_search_payload(titleless_oos, query="x", page=1, tier="cdp")
+    assert any(w.startswith("title_missing:") for w in R.health_warnings(warns2))
+
+    # Unicode variation selector and format char rejected in slugs / URLs
+    assert parser.extract_product_slug("banany-spelye-10e0074360\ufe0f") is None
+    assert parser.extract_product_slug("https://dixy.ru/product/banany-spelye-10e0074360\u2060/") is None

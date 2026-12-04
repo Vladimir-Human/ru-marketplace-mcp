@@ -1,7 +1,7 @@
 {
   "url": "https://dixy.ru/product/moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819/",
   "captured_at": "2026-12-04",
-  "method": "captured live via Chrome CDP on the owner's machine; trimmed to title, ld+json Product script, h1 and module.initElementData({...}) with store address, tracking scripts and YMAPS config removed",
+  "method": "captured live via Chrome CDP on the owner's machine; trimmed to title, ld+json Product script, h1 and module.initElementData({...}) with store address & renderedButton, tracking scripts and YMAPS config removed",
   "ground_truth": {
     "slug": "moloko-domik-v-derevne-32-950ml-ultrapasterizovannoe-2000066819",
     "xml_id": "2000066819",
@@ -9,5 +9,6 @@
     "old_price_rub": null,
     "is_weighted": false
   },
-  "sha256": "fd15e29af03262d40ddf099b088c7777de29a533490e58c00a34ba80c1df701b"
+  "sha256": "684d14b6a71fe07e43d99903bdbf07b0faad8e0260308eb01c048264a4b89169",
+  "notes": "Scrubbed item.renderedButton HTML (store pickup address popup) from module.initElementData JSON."
 }
