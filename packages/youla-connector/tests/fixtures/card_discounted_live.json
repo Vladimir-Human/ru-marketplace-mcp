@@ -1,0 +1,434 @@
+{
+  "data": {
+    "id": "6a295d93d18c7942350059e4",
+    "type": "product",
+    "linked_id": null,
+    "name": "Ноутбук Lenovo (живой) под восстановление",
+    "slug": "noutbuk-lenovo-zhivoi-pod-vosstanovlieniie",
+    "price": 520900,
+    "price_type": null,
+    "price_text": "",
+    "discount": 10,
+    "discounted_price": 468800,
+    "date_created": 1781095827,
+    "date_updated": 1794618615,
+    "date_published": 1794618615,
+    "date_sold": null,
+    "date_blocked": null,
+    "date_deleted": null,
+    "date_archivation": 1797210615,
+    "is_published": true,
+    "is_sold": false,
+    "is_deleted": false,
+    "is_blocked": false,
+    "is_archived": false,
+    "is_expiring": false,
+    "is_verified": false,
+    "is_promoted": false,
+    "sold_mode": 0,
+    "archive_mode": 0,
+    "block_mode": 0,
+    "block_type": 0,
+    "block_types": [],
+    "category": 15,
+    "subcategory": 1504,
+    "date_favorited": null,
+    "favorite_counter": 2,
+    "group_id": 1,
+    "url": "/moskva/kompyutery/noutbuki/noutbuk-lenovo-zhivoi-pod-vosstanovlieniie-6a295d93d18c7942350059e4",
+    "url_branch": "https://youla.link/p/6a295d93d18c7942350059e4",
+    "short_url": "https://youla.ru/p6a295d93d18c7942350059e4",
+    "contacts_visible": true,
+    "images": [
+      {
+        "id": "6a295ca9f3d6b02f40004893",
+        "num": 1,
+        "url": "https://cdn1.youla.io/files/images/orig/6a/29/6a295ca9f3d6b02f40004893-2.jpg",
+        "width": 4032,
+        "height": 3024
+      },
+      {
+        "id": "6a295d239680aadabf0a6ba3",
+        "num": 2,
+        "url": "https://cdn1.youla.io/files/images/orig/6a/29/6a295d239680aadabf0a6ba3-2.jpg",
+        "width": 4031,
+        "height": 3023
+      },
+      {
+        "id": "6a295d22a27606c52d0e913c",
+        "num": 3,
+        "url": "https://cdn1.youla.io/files/images/orig/6a/29/6a295d22a27606c52d0e913c-2.jpg",
+        "width": 3024,
+        "height": 4032
+      },
+      {
+        "id": "6a295d21a1cd1436280a7f67",
+        "num": 4,
+        "url": "https://cdn1.youla.io/files/images/orig/6a/29/6a295d21a1cd1436280a7f67-2.jpg",
+        "width": 3024,
+        "height": 4032
+      },
+      {
+        "id": "6a295ca83ea26cf94707dbe4",
+        "num": 5,
+        "url": "https://cdn1.youla.io/files/images/orig/6a/29/6a295ca83ea26cf94707dbe4-2.jpg",
+        "width": 3024,
+        "height": 4032
+      }
+    ],
+    "location": {
+      "latitude": 55.7558,
+      "longitude": 37.6173,
+      "description": "Москва",
+      "city": "576d0612d53f3d80945f8b5d"
+    },
+    "price_with_discount_seller": 468800,
+    "fire_promo_state": 0,
+    "p2p_call_rating_needed": false,
+    "is_default_photo": false,
+    "block_type_text": "",
+    "is_favorite": false,
+    "description": "Ноутбук рабочий под восстановление (для фанатов)\n\nСамовывоз на 209 руб дешевле\n\nТребуется замена поддона, топ кейса, разьема питания (все модульное), отсутствует акб (умер), без SSD\n\nВсе остальное рабочее!\n\nLenovo Z50-70\n\ni7 4510U+iGPU Intel HD 4400, \nNV Gf840m 2 Gb,\n6Gb RAM (Ramaxel 1600 4+2)\n\nПо запросу на ваш накопитель: могу скопировать оригинальную систему (Win8.1) (free), или поставить 10ку (+500), собрать в ваш совместимый корпус (сборка +1000)",
+    "views": 213,
+    "share_url": "https://trk.mail.ru/c/phjpd1?id=6a295d93d18c7942350059e4",
+    "share_text": "Ноутбук Lenovo (живой) под восстановление",
+    "is_product_sale": null,
+    "owner": {
+      "id": "000000000000000000000001",
+      "name": "Продавец",
+      "type": "person",
+      "linked_id": "000000000000000000000001",
+      "is_shop": false,
+      "is_verified": false,
+      "is_blocked": false,
+      "image": {
+        "id": "582268c11c403184a903c067",
+        "num": 1,
+        "url": ""
+      },
+      "date_registered": 1478649981,
+      "display_phone_num": "",
+      "isOnline": false,
+      "onlineText": "Не в сети",
+      "online_text_detailed": "Не в сети",
+      "answerTimeText": "",
+      "settings": {
+        "display_phone": false,
+        "display_phone_to_anon": false,
+        "display_chat": true,
+        "p2p_call_enabled": null,
+        "p2p_video_call_enabled": null,
+        "disabled_call_alert": null,
+        "location": {
+          "description": "Москва"
+        },
+        "call_settings": {
+          "any_call_enabled": true,
+          "system_call_enabled": true,
+          "p2p_call_enabled": true
+        }
+      },
+      "blacklist_status": 0,
+      "verification": {
+        "type": 1,
+        "vk_friends_count": 675,
+        "required_type": 0
+      },
+      "b2b_with_manager": false,
+      "rating_mark": 5,
+      "rating_mark_cnt": 1,
+      "prods_active_cnt": 1,
+      "prods_sold_cnt": 0,
+      "orders_buyer_cnt": 0,
+      "orders_cnt": 0,
+      "orders_seller_cnt": 0,
+      "contacts_active_cnt": 0,
+      "experienced_seller": false
+    },
+    "discounts": {},
+    "contractor": {
+      "id": "000000000000000000000001",
+      "is_user_contact": false,
+      "name": "Продавец",
+      "image": {
+        "id": "582268c11c403184a903c067",
+        "url": "",
+        "height": 0,
+        "width": 0,
+        "num": 1
+      },
+      "date_registered": 1478649981,
+      "settings": {
+        "display_phone": false
+      }
+    },
+    "fields": [],
+    "purchase_available": true,
+    "product_discounts": [],
+    "partner_link": "",
+    "partner_link_title": "Перейти в магазин",
+    "partner_link_description": "",
+    "has_response_to_request": false,
+    "use_promo_create_ab": true,
+    "attributes": [
+      {
+        "id": null,
+        "slug": "category",
+        "values": [
+          {
+            "value": "Компьютерная техника",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": null,
+        "slug": "subcategory",
+        "values": [
+          {
+            "value": "Ноутбуки",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 161244,
+        "slug": "type_classified",
+        "values": [
+          {
+            "id": 172361,
+            "value": "Продаю свое",
+            "seo_slug": "",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 161121,
+        "slug": "sostojanie_general",
+        "values": [
+          {
+            "id": 166110,
+            "value": "Б/у",
+            "seo_slug": "",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 1219,
+        "slug": "notebook_brand",
+        "values": [
+          {
+            "id": 9250,
+            "value": "Lenovo",
+            "seo_slug": "lenovo",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 161156,
+        "slug": "srok_ispolzovania",
+        "values": [
+          {
+            "id": 166257,
+            "value": "4 года и более",
+            "seo_slug": "",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 1218,
+        "slug": "notebook_tip",
+        "values": [
+          {
+            "id": 9236,
+            "value": "Ноутбуки",
+            "seo_slug": "noutbuki",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 1220,
+        "slug": "notebook_diagonal_ekrana",
+        "values": [
+          {
+            "id": 9260,
+            "value": "от 15\" до 16.4\"",
+            "seo_slug": "ot-15-quot-do-16-4-quot",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 161144,
+        "slug": "ram_memory",
+        "values": [
+          {
+            "id": 166201,
+            "value": "6 ГБ",
+            "seo_slug": "6-gb",
+            "order": 1
+          }
+        ]
+      },
+      {
+        "id": 161165,
+        "slug": "zarplata",
+        "values": [
+          {
+            "id": 167439,
+            "value": "За час",
+            "seo_slug": "",
+            "order": 1
+          }
+        ]
+      }
+    ],
+    "support_url": "https://youla.ru/promo/support/index.html",
+    "delivery": [
+      {
+        "type": "self_pickup",
+        "name": "Заберу сам у продавца",
+        "mode": 1,
+        "is_default": true,
+        "fields": []
+      },
+      {
+        "type": "bb_courier",
+        "name": "Доставка курьером Boxberry",
+        "mode": 2,
+        "is_default": false,
+        "fields": [
+          {
+            "slug": "bb_height",
+            "value": 21
+          },
+          {
+            "slug": "bb_width",
+            "value": 32
+          },
+          {
+            "slug": "bb_length",
+            "value": 37
+          },
+          {
+            "slug": "weight",
+            "value": 3500
+          }
+        ]
+      },
+      {
+        "type": "bb_pickup",
+        "name": "Доставка в пункт Boxberry",
+        "mode": 3,
+        "is_default": false,
+        "fields": [
+          {
+            "slug": "bb_height",
+            "value": 21
+          },
+          {
+            "slug": "bb_width",
+            "value": 32
+          },
+          {
+            "slug": "bb_length",
+            "value": 37
+          },
+          {
+            "slug": "weight",
+            "value": 3500
+          }
+        ]
+      },
+      {
+        "type": "cdek_courier",
+        "name": "Доставка курьером СДЭК",
+        "mode": 2,
+        "is_default": false,
+        "fields": [
+          {
+            "slug": "bb_height",
+            "value": 21
+          },
+          {
+            "slug": "bb_width",
+            "value": 32
+          },
+          {
+            "slug": "bb_length",
+            "value": 37
+          },
+          {
+            "slug": "weight",
+            "value": 3500
+          }
+        ]
+      },
+      {
+        "type": "cdek_pickup",
+        "name": "Доставка в пункт СДЭК",
+        "mode": 3,
+        "is_default": false,
+        "fields": [
+          {
+            "slug": "bb_height",
+            "value": 21
+          },
+          {
+            "slug": "bb_width",
+            "value": 32
+          },
+          {
+            "slug": "bb_length",
+            "value": 37
+          },
+          {
+            "slug": "weight",
+            "value": 3500
+          }
+        ]
+      }
+    ],
+    "payment_available": true,
+    "delivery_available": true,
+    "can_buy": true,
+    "delivery_type": 1,
+    "can_promote": false,
+    "paid_boost_button_text": "",
+    "info": {
+      "delivery_info_title": "Доставка стала дешевле!",
+      "delivery_info_description": "При оплате онлайн доставка от 1 рабочего дня",
+      "delivery_info_popup_description": "Покупайте онлайн через Юлу и получайте товар курьером или в пункт выдачи.\r\n\r\nМожно отказаться от покупки в момент осмотра и деньги за товар сразу вернутся.",
+      "payment_info_title": "Безопасная сделка",
+      "payment_info_description": "При оплате онлайн сразу вернем деньги, если товар не устроит",
+      "payment_info_popup_description": "Покупайте онлайн через Юлу, чтобы избежать обмана. Юла резервирует деньги до момента получения товара. \r\n\r\nВы можете отказаться от покупки в момент осмотра, и деньги вернутся на вашу карту.",
+      "delivery_period_text": "",
+      "delivery_info_description_sale_web": "",
+      "is_product_sale": false
+    },
+    "price_description": "-10% при покупке онлайн",
+    "delivery_block": false,
+    "delivery_visible": true,
+    "delivery_enabled": true,
+    "delivery_texts": {
+      "link_delivery_enabled": "https://youla.ru/webview/deliveryterms",
+      "link_delivery_enabled_name": "Условия доставки",
+      "link_delivery_disabled": "https://api.youla.io/popup/delivery/index.html",
+      "link_delivery_disabled_name": "Подробнее о доставке",
+      "text_delivery_enabled": "Ваш товар видят покупатели со всей России. <b> Для вас отправка бесплатна. </b>",
+      "text_delivery_disabled": "Ваш товар не видят покупатели из других городов. Включите бесплатную доставку и продавайте по всей России.",
+      "text_delivery_unavailable": "Юла доставляет товары стоимостью от 100 до 40 000 рублей."
+    },
+    "salary_type": 0,
+    "master_id": null,
+    "is_master_exists": false
+  },
+  "status": 200,
+  "detail": "Product",
+  "uri": "/product/6a295d93d18c7942350059e4"
+}

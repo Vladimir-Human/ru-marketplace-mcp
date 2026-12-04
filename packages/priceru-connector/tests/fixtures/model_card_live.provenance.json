@@ -1,0 +1,10 @@
+{
+  "url": "https://price.ru/v4/models/131846?region_id=1",
+  "captured_at": "2026-12-04",
+  "sha256": "17b6c93b864f4d8ae9a42a078985fe2643e44f441cdfbd7a0b4bce406bd396aa",
+  "method": "real anonymous HTTP GET /v4/models/131846 captured live 2026-12-04 (Moscow region_id=1), specifications trimmed to first 5 entries; tracking token redacted",
+  "ground_truth": {
+    "note": "Model 131846 'Кофеварка Delonghi ECAM 22.110', brand='Delonghi', category='кофеварки и кофемашины', slug='kofevarki-i-kofemashiny/delonghi-ecam-22.110', price_info min=33157/max=57510/avg=44961, shop_count=3, offer_count=6, rating=100 (5.0/5 stars), review_count=3."
+  },
+  "redaction_note": "2026-12-04: view_url tracking token shortened to placeholder"
+}
