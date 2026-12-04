@@ -12,7 +12,7 @@ public `webgate/v2` search and product-card endpoints.
 ## When to use
 
 - Checking everyday and loyalty-card grocery prices across Magnit's assortment
-- Comparing packaged and weighted produce prices per unit (`unit`, `weight_g`, `volume_ml`, `unit_price_rub`)
+- Comparing packaged and weighted produce prices per unit (`unit`, `weight_g`, `volume_ml`, `unit_price_rub`, `card_unit_price_rub`)
 - Inspecting food nutrition facts (`nutrition_per_100g`), composition (`Состав`), brand, and store stock
 
 ## Tools
@@ -31,7 +31,7 @@ from «По карте» (Карта Магнит Плюс) loyalty-card pricing
 - `price_rub` — **everyday single-unit or shelf-step price in roubles** without a loyalty card. **Quote and rank this one.**
 - `card_price_rub` — conditional **«По карте» (Карта Магнит Плюс)** price in roubles when the item carries Magnit's loyalty-card badge (`price_kind="loyalty_card"`). On those items Magnit's webgate API returns only the card price, so `price_rub` is `null` and `old_price_rub` is never promoted into `price_rub`.
 - `old_price_rub` and `discount_percent` — struck-through reference price as displayed by Magnit (not a verified previous price).
-- **Weighted produce (`is_weighted=true`):** `price_rub` / `card_price_rub` is for the displayed shelf step in `unit` (for example `800г`), while `unit_price_rub` carries the base-unit rate for `unit_price_label` (for example `1кг`). Never treat an 800g shelf step as a 1 kg price.
+- **Weighted produce (`is_weighted=true`):** `price_rub` / `card_price_rub` is for the displayed shelf step in `unit` (for example `800г`), while `unit_price_rub` carries the everyday base-unit rate and `card_unit_price_rub` carries the conditional «По карте» base-unit rate for `unit_price_label` (for example `1кг`). Never mix `card_unit_price_rub` into regular `unit_price_rub`, and never treat an 800g shelf step as a 1 kg price.
 
 **A missing, zero, or out-of-stock price is `null`, never `0`.** `price_rub: null`
 means Magnit served no usable everyday price (unavailable, missing, or loyalty-card-only) — never treat it as free.
@@ -56,7 +56,7 @@ store-specific.
 **Many grocery staples quote only a «По карте» price:** Magnit's webgate API
 returns a single `price` field plus a `По карте` badge on loyalty-discounted
 items, without a separate regular shelf price. Those items intentionally report
-`price_rub: null`, `card_price_rub: <amount>`, and `info:loyalty_card_prices`
+`price_rub: null`, `card_price_rub: <amount>` (and `unit_price_rub: null`, `card_unit_price_rub: <rate>` on weighted items), and `info:loyalty_card_prices`
 in `meta.warnings`.
 
 **What this connector cannot do:** Written buyer review texts are not exposed by

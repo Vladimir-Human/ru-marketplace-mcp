@@ -18,7 +18,9 @@ Grocery data-truth invariants:
     ``price_rub=None``.
   - Missing, zero, or out-of-stock prices are ``None`` — never ``0``.
   - Weighted produce exposes explicit ``unit`` (shelf step, e.g. ``"800г"``),
-    ``weight_g``, ``unit_price_rub``, and ``unit_price_label`` (e.g. ``"1кг"``).
+    ``weight_g``, ``unit_price_rub`` (everyday base-unit rate),
+    ``card_unit_price_rub`` (conditional «По карте» base-unit rate), and
+    ``unit_price_label`` (e.g. ``"1кг"``).
   - Only parser-validated, healthy responses enter the in-process TTL cache
     (``R-CACHE-VALIDATED``).
 
@@ -106,6 +108,7 @@ SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00
 SITE_BASE = parser.SITE_BASE
 ALLOWED_HOSTS = parser.ALLOWED_HOSTS
 SEARCH_ENDPOINT = f"{SITE_BASE}/webgate/v2/goods/search"
+_DEFAULT_429_COOLDOWN_S = 30.0
 
 HEADERS = {
     "User-Agent": DEFAULT_USER_AGENT,
@@ -164,8 +167,8 @@ async def _send_request(
             try:
                 if response.status_code == 429:
                     retry_s = parse_retry_after(response.headers.get("retry-after"))
-                    if retry_s and retry_s > 0:
-                        cooldowns.record("magnit.ru", retry_s, reason="rate_limited", status_code=429)
+                    cooldown_s = retry_s if (retry_s and retry_s > 0) else _DEFAULT_429_COOLDOWN_S
+                    cooldowns.record("magnit.ru", cooldown_s, reason="rate_limited", status_code=429)
                 elif 200 <= response.status_code < 300:
                     cooldowns.clear("magnit.ru")
                 limit = (
@@ -195,7 +198,8 @@ async def _send_request(
 def _classify_response(status: int, text: str, label: str) -> dict[str, Any]:
     """Classify HTTP status, challenge shells, and JSON decode into a dict or typed ToolError."""
     if status == 429:
-        raise_tool_error(RateLimitedError("magnit"))
+        active = host_cooldowns().active("magnit.ru")
+        raise_tool_error(RateLimitedError("magnit", retry_after_s=active.remaining_s if active else None))
     if status == 404:
         raise_tool_error(NotFoundError(f"{label}: resource not found", provider="magnit"))
     if status == 422:
@@ -278,11 +282,21 @@ def _effective_validation_row(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _validate_search_items(rows: list[dict[str, Any]]) -> list[str]:
-    """Validate search rows against R-NO-FABRICATION and add informational loyalty-card notes."""
+    """Validate search rows against R-NO-FABRICATION and add informational stock/loyalty notes."""
     if not rows:
         return []
     projected = [_effective_validation_row(row) for row in rows]
-    warnings = R.validate_items(projected, require_title=True, absent_price="no_prices_on_page")
+    warnings = R.validate_items(projected, require_title=True, absent_price=None)
+    in_stock_rows = [row for row in projected if row.get("in_stock") is not False]
+    if in_stock_rows:
+        existing_codes = {w.split(":")[0] for w in warnings}
+        for w in R.validate_items(in_stock_rows, require_title=False, absent_price="no_prices_on_page"):
+            if w.split(":")[0] not in existing_codes:
+                warnings.append(w)
+    else:
+        warnings.append(
+            f"info:all_out_of_stock: all {len(rows)} returned items are out of stock at this Magnit store (prices=None)"
+        )
     loyalty_only = sum(1 for row in rows if row.get("price_rub") is None and row.get("card_price_rub") is not None)
     if loyalty_only:
         warnings.append(
@@ -414,7 +428,8 @@ async def magnit_search(
     «По карте» (Карта Магнит Плюс) prices (`card_price_rub`): when Magnit marks
     an item with «По карте», `price_rub` is None and the card price stays in
     `card_price_rub`. Weighted items expose their shelf step in `unit`/`weight_g`
-    and base-unit rate in `unit_price_rub`/`unit_price_label`.
+    and base-unit rates in `unit_price_rub` (regular) / `card_unit_price_rub`
+    («По карте») with `unit_price_label`.
 
     Missing, zero, or out-of-stock prices are always None — never 0. Zero
     matches return an empty healthy list with `info:no_results`.
@@ -456,6 +471,7 @@ async def magnit_search(
             warnings.extend(_validate_search_items(raw_rows))
 
         items = [MagnitProduct.model_validate(row) for row in raw_rows]
+        healthy = not R.health_warnings(warnings)
         log_event("magnit_search.done", query=text, returned=len(items), total=parsed["total"])
         return MagnitSearchResponse(
             query=text,
@@ -470,8 +486,8 @@ async def magnit_search(
             items=items,
             meta=MetaOut(
                 source="magnit_search",
-                healthy=not R.health_warnings(warnings),
-                warnings=warnings,
+                healthy=healthy,
+                warnings=R.bound_warnings(warnings),
                 extraction="webgate_v2_search",
             ),
         )
@@ -546,6 +562,7 @@ async def magnit_card(
             raise_tool_error(ParserDriftError(f"magnit_card: {exc}", provider="magnit"))
 
         warnings.extend(R.validate_offer(_effective_validation_row(card), require_title=True))
+        healthy = not R.health_warnings(warnings)
         log_event(
             "magnit_card.done", product_id=pid, price=card.get("price_rub"), card_price=card.get("card_price_rub")
         )
@@ -554,8 +571,8 @@ async def magnit_card(
                 **card,
                 "meta": MetaOut(
                     source="magnit_card",
-                    healthy=not R.health_warnings(warnings),
-                    warnings=warnings,
+                    healthy=healthy,
+                    warnings=R.bound_warnings(warnings),
                     extraction="webgate_v2_card",
                 ),
             }

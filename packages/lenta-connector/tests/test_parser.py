@@ -18,6 +18,7 @@ def load_json(name: str) -> dict[str, Any]:
 
 
 @pytest.mark.req("R-INPUT-TRUST")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.privacy-and-isolation")
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
@@ -34,6 +35,7 @@ def test_extract_product_id_valid(raw: str, expected: str) -> None:
 
 
 @pytest.mark.req("R-INPUT-TRUST")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.privacy-and-isolation")
 @pytest.mark.parametrize(
     "raw",
     [
@@ -57,6 +59,7 @@ def test_extract_product_id_rejects_invalid_and_off_host(raw: str) -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.prices")
 def test_parse_search_milk_separates_regular_from_karta_nomer_1() -> None:
     parsed = parser.parse_search(load_json("search_milk.json"))
     assert parsed["total"] == 57
@@ -78,12 +81,14 @@ def test_parse_search_milk_separates_regular_from_karta_nomer_1() -> None:
     assert it0["rating_count"] == 614
     assert it0["url"] == "https://lenta.com/product/moloko-past-pitevoe-32-4-bez-zmzh-rossiya-2000ml-359472/"
 
-    # Item 1: isBlockedForSale=true -> in_stock=False, prices=None (never 0!).
+    # Item 1: isBlockedForSale=true -> in_stock=False, prices AND stale discount_percent/old_price_rub MUST be None!
     it1 = items[1]
     assert it1["product_id"] == "571963"
     assert it1["in_stock"] is False
     assert it1["price_rub"] is None
     assert it1["card_price_rub"] is None
+    assert it1["old_price_rub"] is None
+    assert it1["discount_percent"] is None
 
     # Item 2: available, regular=131.59, card=104.99, 925ml.
     it2 = items[2]
@@ -94,6 +99,7 @@ def test_parse_search_milk_separates_regular_from_karta_nomer_1() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.weighted", "R-LENTA-CONNECTOR.prices")
 def test_parse_search_weighted_apples_preserves_quantum_and_per_kg_prices() -> None:
     parsed = parser.parse_search(load_json("search_apples_weighted.json"))
     items = parsed["items"]
@@ -132,6 +138,7 @@ def test_parse_search_weighted_apples_preserves_quantum_and_per_kg_prices() -> N
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.prices")
 def test_wholesale_bulk_tier_and_zero_prices_stay_separate() -> None:
     raw = copy.deepcopy(load_json("search_milk.json"))
     raw["items"][0]["quantityDiscount"] = [{"quantity": 3, "price": 19999}]
@@ -151,6 +158,7 @@ def test_wholesale_bulk_tier_and_zero_prices_stay_separate() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-LENTA-CONNECTOR")
 def test_parse_search_empty_returns_zero_items() -> None:
     parsed = parser.parse_search(load_json("search_empty.json"))
     assert parsed["items"] == []
@@ -158,6 +166,7 @@ def test_parse_search_empty_returns_zero_items() -> None:
 
 
 @pytest.mark.req("R-NO-PERSONAL-DATA")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.privacy-and-isolation", "R-LENTA-CONNECTOR.prices")
 def test_parse_card_milk_extracts_details_and_omits_reviewer_pii() -> None:
     raw = copy.deepcopy(load_json("card_milk.json"))
     # Plant a reviewer name to prove parser never leaks reviewer PII.
@@ -175,3 +184,32 @@ def test_parse_card_milk_extracts_details_and_omits_reviewer_pii() -> None:
     assert card["nutrition_per_100g"]["calories"] == 67.0
     assert card["review_count"] == 2
     assert "Иван Петров" not in json.dumps(card, ensure_ascii=False)
+
+    # OOS card clears prices AND stale discount_percent/old_price_rub.
+    oos = copy.deepcopy(raw)
+    oos["count"] = 0
+    card_oos, w_oos = parser.parse_card(oos, product_id="359472")
+    assert card_oos["in_stock"] is False
+    assert card_oos["price_rub"] is None
+    assert card_oos["card_price_rub"] is None
+    assert card_oos["old_price_rub"] is None
+    assert card_oos["discount_percent"] is None
+    assert any("info:out_of_stock" in w for w in w_oos)
+
+
+@pytest.mark.req("R-DRIFT")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.privacy-and-isolation")
+def test_parse_card_rejects_mismatched_upstream_id_and_container_repr() -> None:
+    raw = load_json("card_milk.json")
+    with pytest.raises(ValueError, match="does not match"):
+        parser.parse_card(raw, product_id="999999")
+
+    corrupted = copy.deepcopy(raw)
+    corrupted["slug"] = {"bad": 1}
+    card, _ = parser.parse_card(corrupted, product_id="359472")
+    assert card["slug"] == ""
+
+    search_raw = copy.deepcopy(load_json("search_milk.json"))
+    search_raw["items"][0]["slug"] = ["bad"]
+    parsed = parser.parse_search(search_raw)
+    assert parsed["items"][0]["slug"] == ""

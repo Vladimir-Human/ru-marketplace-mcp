@@ -12,6 +12,7 @@
       "unit": "800г",
       "weight_g": 800,
       "unit_price_rub": 134.39,
+      "card_unit_price_rub": null,
       "unit_price_label": "1кг",
       "is_weighted": true
     },
@@ -22,7 +23,8 @@
       "card_price_rub": 47.99,
       "unit": "800г",
       "weight_g": 800,
-      "unit_price_rub": 59.99,
+      "unit_price_rub": null,
+      "card_unit_price_rub": 59.99,
       "unit_price_label": "1кг",
       "is_weighted": true
     }

@@ -11,7 +11,8 @@
     "is_weighted": true,
     "unit": "800г",
     "weight_g": 800,
-    "unit_price_rub": 59.99,
+    "unit_price_rub": null,
+    "card_unit_price_rub": 59.99,
     "unit_price_label": "1кг",
     "in_stock": true
   },

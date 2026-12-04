@@ -14,8 +14,11 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
   2. **Zero / missing / out-of-stock prices:** always ``None``, never ``0``.
   3. **Weighted produce:** ``weighted.isWeighted=true`` keeps ``unit`` equal to
      ``weighted.shelfLabel`` (e.g. ``"800г"``), ``weight_g`` equal to
-     ``weighted.shelfWeight``, and exposes ``unit_price_rub`` + ``unit_price_label``
-     (e.g. ``"1кг"``) so an 800g shelf step is never disguised as a 1 kg price.
+     ``weighted.shelfWeight``, regular per-unit rate in ``unit_price_rub``,
+     conditional «По карте» per-unit rate in ``card_unit_price_rub``, and
+     ``unit_price_label`` (e.g. ``"1кг"``) so an 800g shelf step is never
+     disguised as a 1 kg price and a loyalty rate never leaks into regular
+     ``unit_price_rub``.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Parse Magnit webgate v2 search and card JSON into normalized dicts with grocery price/weight truth.
@@ -128,6 +131,17 @@ def _as_list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
+def _scalar_id_str(raw: Any) -> str:
+    """Return stripped text for scalar str/int identifiers; never stringify dicts, lists, or bools."""
+    if raw is None or isinstance(raw, bool):
+        return ""
+    if isinstance(raw, int):
+        return str(raw)
+    if isinstance(raw, str):
+        return raw.strip()
+    return ""
+
+
 def _parse_kopecks(raw: Any) -> float | None:
     """Convert positive integer/numeric kopecks into roubles via coerce_price; <=0 or invalid -> None."""
     if raw is None or isinstance(raw, bool):
@@ -152,7 +166,7 @@ def _extract_badges(raw_badges: Any) -> tuple[list[str], bool]:
         text = R.flatten_text(entry.get("text")) or ""
         if text and text not in texts:
             texts.append(text)
-        badge_id = str(entry.get("id") or "").strip()
+        badge_id = _scalar_id_str(entry.get("id"))
         if badge_id in _LOYALTY_BADGE_IDS or text.strip().lower() in _LOYALTY_BADGE_TEXTS:
             loyalty = True
     return texts, loyalty
@@ -232,16 +246,17 @@ def _parse_pricing_and_weight(
     weighted = _as_dict(raw_item.get("weighted"))
     is_weighted = bool(weighted.get("isWeighted") is True)
 
-    old_price_rub = _parse_kopecks(promo.get("oldPrice"))
-    raw_disc = R.coerce_int(promo.get("discountPercent"))
-    discount_percent = raw_disc if (raw_disc is not None and 1 <= raw_disc <= 99) else None
-
     if in_stock is False:
+        old_price_rub: float | None = None
+        discount_percent: int | None = None
         raw_price: float | None = None
-        unit_price_rub: float | None = None
+        raw_unit_price: float | None = None
     else:
+        old_price_rub = _parse_kopecks(promo.get("oldPrice"))
+        raw_disc = R.coerce_int(promo.get("discountPercent"))
+        discount_percent = raw_disc if (raw_disc is not None and 1 <= raw_disc <= 99) else None
         raw_price = _parse_kopecks(raw_item.get("price"))
-        unit_price_rub = _parse_kopecks(weighted.get("unitPrice")) if is_weighted else None
+        raw_unit_price = _parse_kopecks(weighted.get("unitPrice")) if is_weighted else None
 
     if raw_price is None:
         price_rub: float | None = None
@@ -256,6 +271,17 @@ def _parse_pricing_and_weight(
         price_rub = raw_price
         card_price_rub = None
         price_kind = "regular"
+
+    if raw_unit_price is None:
+        unit_price_rub: float | None = None
+        card_unit_price_rub: float | None = None
+    elif is_loyalty_card:
+        # Conditional 'По карте' per-unit rate MUST NEVER leak into regular unit_price_rub.
+        unit_price_rub = None
+        card_unit_price_rub = raw_unit_price
+    else:
+        unit_price_rub = raw_unit_price
+        card_unit_price_rub = None
 
     if is_weighted:
         shelf_label = R.flatten_text(weighted.get("shelfLabel")) or "вес"
@@ -280,6 +306,7 @@ def _parse_pricing_and_weight(
         "weight_g": weight_g,
         "volume_ml": volume_ml,
         "unit_price_rub": unit_price_rub,
+        "card_unit_price_rub": card_unit_price_rub,
         "unit_price_label": unit_price_label,
     }
 
@@ -310,10 +337,11 @@ def parse_search(payload: Any, *, store_code: str) -> dict[str, Any]:
     for raw in raw_items:
         if not isinstance(raw, dict):
             continue
-        pid_raw = str(raw.get("id") or raw.get("productId") or "").strip()
-        pid = extract_product_id(pid_raw) or ""
+        raw_id = raw.get("id") if raw.get("id") is not None else raw.get("productId")
+        pid = extract_product_id(_scalar_id_str(raw_id)) or ""
         title = R.flatten_text(raw.get("name")) or ""
-        seo_code = str(raw.get("seoCode") or "").strip()
+        raw_seo = raw.get("seoCode")
+        seo_code = raw_seo.strip() if isinstance(raw_seo, str) else ""
         badges, is_loyalty = _extract_badges(raw.get("badges"))
         in_stock, quantity = _parse_stock(raw)
         pricing = _parse_pricing_and_weight(
@@ -323,7 +351,7 @@ def parse_search(payload: Any, *, store_code: str) -> dict[str, Any]:
             is_loyalty_card=is_loyalty,
         )
         rating, rating_count, review_count = _parse_rating(raw.get("ratings"))
-        item_store = str(raw.get("storeCode") or store_code).strip()
+        item_store = validate_store_code(_scalar_id_str(raw.get("storeCode"))) or store_code
         items.append(
             {
                 "product_id": pid,
@@ -370,7 +398,8 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
         if not isinstance(block, dict):
             continue
         bname = (R.flatten_text(block.get("name")) or "").strip()
-        btype = str(block.get("type") or "").strip()
+        raw_btype = block.get("type")
+        btype = raw_btype.strip() if isinstance(raw_btype, str) else ""
         bval = (R.flatten_text(block.get("value")) or "").strip()
 
         if bname == "Описание" and bval and not description:
@@ -423,12 +452,17 @@ def parse_card(payload: Any, *, product_id: str, store_code: str) -> tuple[dict[
     """Parse ``GET /webgate/v2/goods/{id}/stores/{storeCode}`` JSON into normalized card dict and warnings."""
     if not isinstance(payload, dict):
         raise ValueError("magnit card payload is not a JSON object")
-    pid = extract_product_id(str(payload.get("id") or product_id)) or product_id
+    raw_id = payload.get("id")
+    upstream_pid = extract_product_id(_scalar_id_str(raw_id))
+    if upstream_pid != product_id:
+        raise ValueError(f"magnit card upstream id {raw_id!r} does not match requested product_id {product_id!r}")
+    pid = upstream_pid
     title = R.flatten_text(payload.get("name")) or ""
     if not title:
         raise ValueError("magnit card payload lacks product name")
 
-    seo_code = str(payload.get("seoCode") or "").strip()
+    raw_seo = payload.get("seoCode")
+    seo_code = raw_seo.strip() if isinstance(raw_seo, str) else ""
     badges, is_loyalty = _extract_badges(payload.get("badges"))
     in_stock, quantity = _parse_stock(payload)
     pricing = _parse_pricing_and_weight(
@@ -443,7 +477,7 @@ def parse_card(payload: Any, *, product_id: str, store_code: str) -> tuple[dict[
 
     rating, rating_count, review_count = _parse_rating(payload.get("ratings"))
     pickup_only = payload.get("pickupOnly") if isinstance(payload.get("pickupOnly"), bool) else None
-    item_store = str(payload.get("storeCode") or store_code).strip()
+    item_store = validate_store_code(_scalar_id_str(payload.get("storeCode"))) or store_code
 
     warnings: list[str] = []
     if in_stock is False:

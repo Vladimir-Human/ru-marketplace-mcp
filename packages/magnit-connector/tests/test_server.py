@@ -18,6 +18,7 @@ import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 from magnit_connector import __version__, server
+from mcp_core.pacing import host_cooldowns
 from mcp_core.sources import MARKETPLACE_PRICE_WORDING
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -34,9 +35,11 @@ def error_payload(exc: ToolError) -> dict[str, Any]:
 @pytest.fixture(autouse=True)
 def reset_state(monkeypatch: pytest.MonkeyPatch):
     server._cache.clear()
+    host_cooldowns().clear("magnit.ru")
     monkeypatch.setattr(server._limiter, "min_gap_s", 0.0)
     yield
     server._cache.clear()
+    host_cooldowns().clear("magnit.ru")
 
 
 def stub_send(
@@ -95,6 +98,7 @@ def test_old_price_and_discount_descriptions_use_shared_wording() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.prices")
 async def test_magnit_search_real_fixture_and_caching(monkeypatch: pytest.MonkeyPatch) -> None:
     milk_text = load_text("search_milk.json")
     calls = stub_send(monkeypatch, lambda m, u, b: (200, milk_text))
@@ -116,6 +120,28 @@ async def test_magnit_search_real_fixture_and_caching(monkeypatch: pytest.Monkey
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-CACHE-VALIDATED")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.prices")
+async def test_all_out_of_stock_search_is_healthy_and_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    oos_payload = copy.deepcopy(json.loads(load_text("search_milk.json")))
+    for it in oos_payload["items"]:
+        it["quantity"] = 0
+    oos_text = json.dumps(oos_payload)
+    calls = stub_send(monkeypatch, lambda m, u, b: (200, oos_text))
+
+    first = await server.magnit_search(query="молоко оос", limit=10)
+    assert first.meta.healthy is True
+    assert "no_prices_on_page" not in first.meta.warnings
+    assert any(w.startswith("info:all_out_of_stock") for w in first.meta.warnings)
+    assert all(it.in_stock is False and it.price_rub is None and it.card_price_rub is None for it in first.items)
+    assert len(calls) == 1
+
+    second = await server.magnit_search(query="молоко оос", limit=10)
+    assert second.meta.healthy is True
+    assert len(calls) == 1
+
+
+@pytest.mark.req("R-NO-FABRICATION")
 async def test_magnit_search_empty_is_healthy_with_info_note(monkeypatch: pytest.MonkeyPatch) -> None:
     empty_text = load_text("search_empty.json")
     stub_send(monkeypatch, lambda m, u, b: (200, empty_text))
@@ -128,6 +154,7 @@ async def test_magnit_search_empty_is_healthy_with_info_note(monkeypatch: pytest
 
 
 @pytest.mark.req("R-CACHE-VALIDATED")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.isolation")
 async def test_priceless_search_is_never_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     bad_payload = copy.deepcopy(json.loads(load_text("search_milk.json")))
     for it in bad_payload["items"]:
@@ -147,7 +174,8 @@ async def test_priceless_search_is_never_cached(monkeypatch: pytest.MonkeyPatch)
 
 
 @pytest.mark.req("R-INPUT-TRUST")
-async def test_magnit_card_rejects_foreign_url_before_transport(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.isolation")
+async def test_magnit_card_rejects_foreign_url_and_mismatched_sku(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = stub_send(monkeypatch, lambda m, u, b: (200, load_text("card_coffee_regular.json")))
     for bad in ("https://evil.example/product/8000008410", "00000000", "file:///etc/passwd"):
         with pytest.raises(ToolError) as exc_info:
@@ -158,8 +186,14 @@ async def test_magnit_card_rejects_foreign_url_before_transport(monkeypatch: pyt
     assert error_payload(exc_info.value)["error"] == "bad_request"
     assert calls == []
 
+    # Upstream returning a different SKU ID must raise parser_drift, never silently return wrong item.
+    with pytest.raises(ToolError) as exc_info:
+        await server.magnit_card(product_id_or_url="9999999999")
+    assert error_payload(exc_info.value)["error"] == "parser_drift"
+
 
 @pytest.mark.req("R-ERRORS")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.isolation")
 async def test_timeout_caught_before_transport_error_and_status_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
     def raise_timeout(m: str, u: str, b: Any) -> tuple[int, str]:
         raise httpx.ReadTimeout("timed out")
@@ -196,10 +230,39 @@ async def test_timeout_caught_before_transport_error_and_status_mapping(monkeypa
     assert error_payload(exc_info.value)["error"] == "challenge_required"
 
 
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.isolation")
+async def test_headerless_429_records_default_host_cooldown() -> None:
+    transport = httpx.MockTransport(lambda request: httpx.Response(429, text="Too Many Requests"))
+    async with httpx.AsyncClient(transport=transport) as client:
+        status, _text = await server._send_request(
+            client, "GET", "https://magnit.ru/webgate/v2/goods/8000008410/stores/992301"
+        )
+    assert status == 429
+    assert host_cooldowns().remaining("magnit.ru") > 0.0
+
+
+@pytest.mark.req("R-DRIFT")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.isolation")
+async def test_meta_warnings_are_bounded_preserving_health(monkeypatch: pytest.MonkeyPatch) -> None:
+    milk_text = load_text("search_milk.json")
+    stub_send(monkeypatch, lambda m, u, b: (200, milk_text))
+    monkeypatch.setattr(server, "_validate_search_items", lambda rows: [f"drift_{i}: detail" for i in range(12)])
+
+    resp = await server.magnit_search(query="молоко warnings", limit=10)
+    assert resp.meta.healthy is False
+    assert len(resp.meta.warnings) == 10
+    assert any("warnings_truncated" in w for w in resp.meta.warnings)
+
+
 @pytest.mark.req("R-SELFCHECK-GATES-PRICE")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.isolation")
 async def test_selfcheck_tri_state_and_uncached(monkeypatch: pytest.MonkeyPatch) -> None:
     milk_text = load_text("search_milk.json")
-    card_text = load_text("card_coffee_regular.json")
+    # Patch card fixture id to match the regular-priced milk item 1000169025 selected by selfcheck.
+    card_payload = copy.deepcopy(json.loads(load_text("card_coffee_regular.json")))
+    card_payload["id"] = "1000169025"
+    card_text = json.dumps(card_payload)
 
     def ok_handler(m: str, u: str, b: Any) -> tuple[int, str]:
         if "/goods/search" in u:

@@ -311,15 +311,44 @@ def _classify_response(status: int, text: str, label: str) -> dict[str, Any]:
 # START_BLOCK_VALIDATION_AND_CACHE
 
 
+def _effective_validation_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Project card_price_rub for structural checks when everyday price_rub is absent without mutating public fields."""
+    effective = row.get("price_rub") if row.get("price_rub") is not None else row.get("card_price_rub")
+    return {
+        "title": row.get("title"),
+        "price_rub": effective,
+        "in_stock": row.get("in_stock"),
+        "rating": row.get("rating"),
+        "rating_count": row.get("rating_count"),
+    }
+
+
 def _validate_search_rows(rows: list[dict[str, Any]]) -> list[str]:
-    """Validate Lenta search rows; blocked-for-sale rows legitimately carry price_rub=None."""
+    """Validate Lenta search rows; OOS/blocked and card-only rows must not false-alarm no_prices_on_page."""
     if not rows:
         return []
-    warnings = R.validate_items(rows, require_title=True, absent_price="no_prices_on_page")
-    blocked_cnt = sum(1 for row in rows if row.get("in_stock") is False)
-    if blocked_cnt:
+    projected = [_effective_validation_row(row) for row in rows]
+    warnings = R.validate_items(projected, require_title=True, absent_price=None)
+    in_stock_rows = [row for row in projected if row.get("in_stock") is not False]
+    if in_stock_rows:
+        existing_codes = {w.split(":")[0] for w in warnings}
+        for w in R.validate_items(in_stock_rows, require_title=False, absent_price="no_prices_on_page"):
+            if w.split(":")[0] not in existing_codes:
+                warnings.append(w)
+        blocked_cnt = sum(1 for row in rows if row.get("in_stock") is False)
+        if blocked_cnt:
+            warnings.append(
+                f"info:unavailable_items: {blocked_cnt}/{len(rows)} items are out of stock or blocked for sale (prices=None)"
+            )
+    else:
         warnings.append(
-            f"info:unavailable_items: {blocked_cnt}/{len(rows)} items are out of stock or blocked for sale (prices=None)"
+            f"info:all_out_of_stock: all {len(rows)} returned items are out of stock or blocked for sale (prices=None)"
+        )
+    loyalty_only = sum(1 for row in rows if row.get("price_rub") is None and row.get("card_price_rub") is not None)
+    if loyalty_only:
+        warnings.append(
+            f"info:loyalty_card_prices: {loyalty_only}/{len(rows)} items quote only a conditional "
+            "'Карта №1' price (price_rub=None; see card_price_rub)"
         )
     return warnings
 
@@ -351,7 +380,7 @@ def _cacheable_card(entry: tuple[dict[str, Any], str], *, product_id: str) -> bo
             return False
         if card.get("in_stock") is not False and card.get("price_rub") is None and card.get("card_price_rub") is None:
             return False
-        val_warnings = R.validate_offer(card, require_title=True)
+        val_warnings = R.validate_offer(_effective_validation_row(card), require_title=True)
         return not R.health_warnings(warnings + val_warnings)
     except Exception:
         return False
@@ -466,6 +495,7 @@ async def lenta_search(
             warnings.extend(_validate_search_rows(raw_rows))
 
         items = [LentaProduct.model_validate(row) for row in raw_rows]
+        healthy = not R.health_warnings(warnings)
         total = parsed["total"]
         has_more = bool(total is not None and (offset + len(items)) < total)
         log_event("lenta_search.done", query=text, returned=len(items), total=total, region=region)
@@ -480,8 +510,8 @@ async def lenta_search(
             items=items,
             meta=MetaOut(
                 source="lenta_search",
-                healthy=not R.health_warnings(warnings),
-                warnings=warnings,
+                healthy=healthy,
+                warnings=R.bound_warnings(warnings),
                 extraction="cdp_api_search",
             ),
         )
@@ -547,7 +577,8 @@ async def lenta_card(
         except ValueError as exc:
             raise_tool_error(ParserDriftError(f"lenta_card: {exc}", provider="lenta"))
 
-        warnings.extend(R.validate_offer(card, require_title=True))
+        warnings.extend(R.validate_offer(_effective_validation_row(card), require_title=True))
+        healthy = not R.health_warnings(warnings)
         log_event("lenta_card.done", product_id=pid, price=card.get("price_rub"), card_price=card.get("card_price_rub"))
         return LentaCardResponse.model_validate(
             {
@@ -555,8 +586,8 @@ async def lenta_card(
                 "region": region,
                 "meta": MetaOut(
                     source="lenta_card",
-                    healthy=not R.health_warnings(warnings),
-                    warnings=warnings,
+                    healthy=healthy,
+                    warnings=R.bound_warnings(warnings),
                     extraction="cdp_api_card",
                 ),
             }

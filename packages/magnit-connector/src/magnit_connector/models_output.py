@@ -7,8 +7,9 @@ Prices preserve grocery data truth strictly:
     never mixed into ``price_rub``.
   - ``old_price_rub``: struck-through reference price, qualified with ``MARKETPLACE_PRICE_WORDING``.
   - Weighted produce exposes explicit ``is_weighted``, ``unit`` (e.g. ``"800г"``), ``weight_g``,
-    ``unit_price_rub`` and ``unit_price_label`` (e.g. ``"1кг"``) so a shelf step is never disguised
-    as a full-kilogram price.
+    ``unit_price_rub`` (everyday base-unit rate), ``card_unit_price_rub`` (conditional «По карте»
+    base-unit rate), and ``unit_price_label`` (e.g. ``"1кг"``) so a shelf step is never disguised
+    as a full-kilogram price and a loyalty rate never leaks into regular ``unit_price_rub``.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Define typed search, card, metadata, and tri-state selfcheck responses for Magnit.
@@ -98,13 +99,21 @@ class MagnitProduct(BaseModel):
     unit_price_rub: float | None = Field(
         default=None,
         description=(
-            "Base-unit price in roubles (e.g. per 1 kg from weighted.unitPrice) when upstream provides it; "
-            "follows price_kind (loyalty-card-conditional when price_kind='loyalty_card'). None when absent or OOS."
+            "Regular everyday base-unit price in roubles (e.g. per 1 kg from weighted.unitPrice) without a "
+            "loyalty card. None when absent, out of stock, or when Magnit quotes only a 'По карте' loyalty-card "
+            "price (see card_unit_price_rub)."
+        ),
+    )
+    card_unit_price_rub: float | None = Field(
+        default=None,
+        description=(
+            "Conditional 'По карте' (Карта Магнит Плюс) base-unit price in roubles (e.g. per 1 kg) on weighted "
+            "loyalty-card items. Never mixed into unit_price_rub; None when regular or out of stock."
         ),
     )
     unit_price_label: str = Field(
         default="",
-        description="Base unit label corresponding to unit_price_rub (e.g. '1кг').",
+        description="Base unit label corresponding to unit_price_rub / card_unit_price_rub (e.g. '1кг').",
     )
     in_stock: bool | None = Field(
         default=None,
@@ -187,9 +196,22 @@ class MagnitCardResponse(BaseModel):
     volume_ml: int | None = Field(default=None, description="Package volume in millilitres when known.")
     unit_price_rub: float | None = Field(
         default=None,
-        description="Base-unit price in roubles (e.g. per 1 kg) when upstream provides weighted.unitPrice.",
+        description=(
+            "Regular everyday base-unit price in roubles (e.g. per 1 kg) without a loyalty card. "
+            "None on 'По карте' loyalty-card-only items (see card_unit_price_rub) or when OOS."
+        ),
     )
-    unit_price_label: str = Field(default="", description="Base unit label for unit_price_rub (e.g. '1кг').")
+    card_unit_price_rub: float | None = Field(
+        default=None,
+        description=(
+            "Conditional 'По карте' (Карта Магнит Плюс) base-unit price in roubles (e.g. per 1 kg) on weighted "
+            "loyalty-card items. Never mixed into unit_price_rub; None when regular or OOS."
+        ),
+    )
+    unit_price_label: str = Field(
+        default="",
+        description="Base unit label for unit_price_rub / card_unit_price_rub (e.g. '1кг').",
+    )
     in_stock: bool | None = Field(
         default=None,
         description="True when store quantity > 0 and isMissing is False, False when unavailable, None if unknown.",

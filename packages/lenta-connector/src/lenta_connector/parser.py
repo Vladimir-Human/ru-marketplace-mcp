@@ -123,6 +123,17 @@ def _as_list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
+def _scalar_id_str(raw: Any) -> str:
+    """Return stripped text for scalar str/int identifiers; never stringify dicts, lists, or bools."""
+    if raw is None or isinstance(raw, bool):
+        return ""
+    if isinstance(raw, int):
+        return str(raw)
+    if isinstance(raw, str):
+        return raw.strip()
+    return ""
+
+
 def _parse_kopecks(raw: Any) -> float | None:
     """Convert positive integer/numeric kopecks into roubles via coerce_price; <=0 or invalid -> None."""
     if raw is None or isinstance(raw, bool):
@@ -242,6 +253,7 @@ def _parse_pricing_and_units(raw_item: dict[str, Any], *, in_stock: bool | None)
         price_rub: float | None = None
         card_price_rub: float | None = None
         old_price_rub: float | None = None
+        discount_percent: int | None = None
         unit_price_rub: float | None = None
         card_unit_price_rub: float | None = None
     else:
@@ -273,9 +285,9 @@ def _parse_pricing_and_units(raw_item: dict[str, Any], *, in_stock: bool | None)
             else:
                 unit_price_rub = None
                 card_unit_price_rub = None
+        discount_percent = _parse_discount_badge(raw_item.get("badges"))
 
     wholesale_price_rub, wholesale_min_qty = _parse_wholesale(raw_item, in_stock=in_stock)
-    discount_percent = _parse_discount_badge(raw_item.get("badges"))
 
     sale_unit = (R.flatten_text(units.get("saleUnit")) or "шт").strip()
     sale_qty_raw = units.get("saleUnitQuantity")
@@ -371,8 +383,9 @@ def parse_search(payload: Any) -> dict[str, Any]:
     for raw in raw_items:
         if not isinstance(raw, dict):
             continue
-        pid = extract_product_id(str(raw.get("id") or "")) or ""
-        slug = str(raw.get("slug") or "").strip()
+        pid = extract_product_id(_scalar_id_str(raw.get("id"))) or ""
+        raw_slug = raw.get("slug")
+        slug = raw_slug.strip() if isinstance(raw_slug, str) else ""
         title = R.flatten_text(raw.get("name")) or R.flatten_text(_as_dict(raw.get("display")).get("name")) or ""
         in_stock, quantity = _parse_stock(raw)
         pricing = _parse_pricing_and_units(raw, in_stock=in_stock)
@@ -417,7 +430,8 @@ def _parse_attributes(raw_attrs: Any) -> dict[str, Any]:
             continue
         name = (R.flatten_text(entry.get("name")) or "").strip()
         value = (R.flatten_text(entry.get("value")) or "").strip()
-        alias = str(entry.get("alias") or "").strip().lower()
+        raw_alias = entry.get("alias")
+        alias = raw_alias.strip().lower() if isinstance(raw_alias, str) else ""
         if not name or not value:
             continue
         low = name.lower()
@@ -464,12 +478,17 @@ def parse_card(payload: Any, *, product_id: str) -> tuple[dict[str, Any], list[s
     """
     if not isinstance(payload, dict):
         raise ValueError("lenta card payload is not a JSON object")
-    pid = extract_product_id(str(payload.get("id") or product_id)) or product_id
+    raw_id = payload.get("id")
+    upstream_pid = extract_product_id(_scalar_id_str(raw_id))
+    if upstream_pid != product_id:
+        raise ValueError(f"lenta card upstream id {raw_id!r} does not match requested product_id {product_id!r}")
+    pid = upstream_pid
     title = R.flatten_text(payload.get("name")) or R.flatten_text(_as_dict(payload.get("display")).get("name")) or ""
     if not title:
         raise ValueError("lenta card payload lacks product name")
 
-    slug = str(payload.get("slug") or "").strip()
+    raw_slug = payload.get("slug")
+    slug = raw_slug.strip() if isinstance(raw_slug, str) else ""
     in_stock, quantity = _parse_stock(payload)
     pricing = _parse_pricing_and_units(payload, in_stock=in_stock)
     rating, rating_count = _parse_rating(payload.get("rating"))
@@ -482,6 +501,11 @@ def parse_card(payload: Any, *, product_id: str) -> tuple[dict[str, Any], list[s
     warnings: list[str] = []
     if in_stock is False:
         warnings.append("info:out_of_stock: item is out of stock or blocked for sale at this Lenta store (prices=None)")
+    elif pricing["price_rub"] is None and pricing["card_price_rub"] is not None:
+        warnings.append(
+            "info:loyalty_card_only: Lenta quotes only a conditional 'Карта №1' price for this item "
+            "(price_rub=None; see card_price_rub)"
+        )
     elif pricing["price_rub"] is None and pricing["card_price_rub"] is None:
         warnings.append("no_price: Lenta card returned no usable positive price")
 

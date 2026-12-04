@@ -18,6 +18,7 @@ def load_json(name: str) -> dict[str, Any]:
 
 
 @pytest.mark.req("R-INPUT-TRUST")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.isolation")
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
@@ -37,6 +38,7 @@ def test_extract_product_id_valid(raw: str, expected: str) -> None:
 
 
 @pytest.mark.req("R-INPUT-TRUST")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.isolation")
 @pytest.mark.parametrize(
     "raw",
     [
@@ -62,6 +64,7 @@ def test_extract_product_id_rejects_invalid_and_off_host(raw: str) -> None:
 
 
 @pytest.mark.req("R-INPUT-TRUST")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.isolation")
 def test_validate_store_code() -> None:
     assert parser.validate_store_code("992301") == "992301"
     assert parser.validate_store_code(" 992301 ") == "992301"
@@ -70,6 +73,7 @@ def test_validate_store_code() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.prices")
 def test_parse_search_milk_separates_loyalty_card_from_regular_price() -> None:
     parsed = parser.parse_search(load_json("search_milk.json"), store_code="992301")
     assert parsed["total"] == 28
@@ -118,12 +122,13 @@ def test_parse_search_milk_separates_loyalty_card_from_regular_price() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
-def test_parse_search_weighted_apples_exposes_step_and_unit_price() -> None:
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.weighted", "R-MAGNIT-CONNECTOR.prices")
+def test_parse_search_weighted_apples_separates_loyalty_and_regular_unit_prices() -> None:
     parsed = parser.parse_search(load_json("search_apples_weighted.json"), store_code="992301")
     items = parsed["items"]
     assert len(items) == 3
 
-    # Weighted 800g shelf step with 'По карте': 47.99 for 800g, 59.99 per 1kg.
+    # Weighted 800g shelf step with 'По карте': 47.99 for 800g, conditional 59.99/1kg MUST stay in card_unit_price_rub!
     w_card = items[1]
     assert w_card["product_id"] == "9039215501"
     assert w_card["is_weighted"] is True
@@ -132,10 +137,11 @@ def test_parse_search_weighted_apples_exposes_step_and_unit_price() -> None:
     assert w_card["price_rub"] is None
     assert w_card["card_price_rub"] == 47.99
     assert w_card["price_kind"] == "loyalty_card"
-    assert w_card["unit_price_rub"] == 59.99
+    assert w_card["unit_price_rub"] is None
+    assert w_card["card_unit_price_rub"] == 59.99
     assert w_card["unit_price_label"] == "1кг"
 
-    # Weighted 800g shelf step regular (no 'По карте'): 107.51 for 800g, 134.39 per 1kg.
+    # Weighted 800g shelf step regular (no 'По карте'): 107.51 for 800g, everyday 134.39 per 1kg.
     w_reg = items[2]
     assert w_reg["product_id"] == "3414400007"
     assert w_reg["is_weighted"] is True
@@ -145,10 +151,12 @@ def test_parse_search_weighted_apples_exposes_step_and_unit_price() -> None:
     assert w_reg["card_price_rub"] is None
     assert w_reg["price_kind"] == "regular"
     assert w_reg["unit_price_rub"] == 134.39
+    assert w_reg["card_unit_price_rub"] is None
     assert w_reg["unit_price_label"] == "1кг"
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-MAGNIT-CONNECTOR")
 def test_parse_search_empty_zero_matches() -> None:
     parsed = parser.parse_search(load_json("search_empty.json"), store_code="992301")
     assert parsed["items"] == []
@@ -157,10 +165,12 @@ def test_parse_search_empty_zero_matches() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
-def test_zero_missing_and_out_of_stock_prices_are_none_never_zero() -> None:
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.prices")
+def test_zero_missing_and_out_of_stock_prices_and_promos_are_none_never_zero() -> None:
     raw = copy.deepcopy(load_json("search_milk.json"))
     raw["items"][1]["price"] = 0  # regular item with 0 kopecks
-    raw["items"][2]["quantity"] = 0  # regular item out of stock
+    raw["items"][2]["quantity"] = 0  # regular item out of stock with stale promo
+    raw["items"][2]["promotion"] = {"isPromotion": True, "oldPrice": 12999, "discountPercent": 34}
     raw["items"][0]["price"] = None  # loyalty item missing price
     parsed = parser.parse_search(raw, store_code="992301")
 
@@ -169,11 +179,14 @@ def test_zero_missing_and_out_of_stock_prices_are_none_never_zero() -> None:
     assert parsed["items"][2]["in_stock"] is False
     assert parsed["items"][2]["price_rub"] is None
     assert parsed["items"][2]["card_price_rub"] is None
+    assert parsed["items"][2]["old_price_rub"] is None
+    assert parsed["items"][2]["discount_percent"] is None
     assert parsed["items"][0]["price_rub"] is None
     assert parsed["items"][0]["card_price_rub"] is None
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.prices", "R-MAGNIT-CONNECTOR.weighted")
 def test_parse_card_regular_loyalty_and_weighted() -> None:
     # Regular card (8000008410)
     card_reg, warnings_reg = parser.parse_card(
@@ -204,19 +217,21 @@ def test_parse_card_regular_loyalty_and_weighted() -> None:
     assert card_loy["nutrition_per_100g"]["Ккал"] == "50"
     assert any(w.startswith("info:loyalty_card_only") for w in warnings_loy)
 
-    # Weighted card (9039215501)
+    # Weighted loyalty card (9039215501): unit_price_rub MUST be None, card_unit_price_rub = 59.99!
     card_w, _ = parser.parse_card(load_json("card_apple_weighted.json"), product_id="9039215501", store_code="992301")
     assert card_w["is_weighted"] is True
     assert card_w["unit"] == "800г"
     assert card_w["weight_g"] == 800
     assert card_w["price_rub"] is None
     assert card_w["card_price_rub"] == 47.99
-    assert card_w["unit_price_rub"] == 59.99
+    assert card_w["unit_price_rub"] is None
+    assert card_w["card_unit_price_rub"] == 59.99
     assert card_w["unit_price_label"] == "1кг"
 
 
 @pytest.mark.req("R-NO-FABRICATION")
-def test_parse_card_out_of_stock_clears_prices() -> None:
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.prices")
+def test_parse_card_out_of_stock_clears_prices_and_promos() -> None:
     raw = copy.deepcopy(load_json("card_coffee_regular.json"))
     raw["isMissing"] = True
     raw["quantity"] = 0
@@ -224,7 +239,33 @@ def test_parse_card_out_of_stock_clears_prices() -> None:
     assert card["in_stock"] is False
     assert card["price_rub"] is None
     assert card["card_price_rub"] is None
+    assert card["old_price_rub"] is None
+    assert card["discount_percent"] is None
+    assert card["unit_price_rub"] is None
+    assert card["card_unit_price_rub"] is None
     assert any("info:out_of_stock" in w for w in warnings)
+
+
+@pytest.mark.req("R-DRIFT")
+@pytest.mark.req("R-MAGNIT-CONNECTOR", "R-MAGNIT-CONNECTOR.isolation")
+def test_parse_card_rejects_mismatched_upstream_id_and_container_repr() -> None:
+    raw = load_json("card_coffee_regular.json")
+    with pytest.raises(ValueError, match="does not match"):
+        parser.parse_card(raw, product_id="9999999999", store_code="992301")
+
+    corrupted = copy.deepcopy(raw)
+    corrupted["seoCode"] = {"bad": 1}
+    corrupted["storeCode"] = ["bad"]
+    card, _ = parser.parse_card(corrupted, product_id="8000008410", store_code="992301")
+    assert card["seo_code"] == ""
+    assert card["store_code"] == "992301"
+
+    search_raw = copy.deepcopy(load_json("search_milk.json"))
+    search_raw["items"][0]["seoCode"] = {"nested": True}
+    search_raw["items"][0]["storeCode"] = ["nested"]
+    parsed = parser.parse_search(search_raw, store_code="992301")
+    assert parsed["items"][0]["seo_code"] == ""
+    assert parsed["items"][0]["store_code"] == "992301"
 
 
 @pytest.mark.req("R-DRIFT")

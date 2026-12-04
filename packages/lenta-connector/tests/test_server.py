@@ -94,6 +94,7 @@ def test_old_price_and_discount_descriptions_use_shared_wording() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.prices")
 async def test_lenta_search_real_fixture_and_caching(monkeypatch: pytest.MonkeyPatch) -> None:
     milk_text = load_text("search_milk.json")
     calls = stub_cdp(monkeypatch, lambda m, p, b: (200, milk_text, "moscow"))
@@ -107,11 +108,61 @@ async def test_lenta_search_real_fixture_and_caching(monkeypatch: pytest.MonkeyP
     assert r1.items[0].card_price_rub == 229.99
     assert r1.items[1].in_stock is False
     assert r1.items[1].price_rub is None
+    assert r1.items[1].discount_percent is None
     assert len(calls) == 1
 
     r2 = await server.lenta_search(query="молоко 3.2%", limit=10)
     assert r2.returned == 3
     assert len(calls) == 1
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-CACHE-VALIDATED")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.prices")
+async def test_all_oos_and_card_only_searches_are_healthy_and_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    # 1. All-OOS / blocked page must stay healthy=True and be cached (never false-alarm no_prices_on_page).
+    oos_payload = copy.deepcopy(json.loads(load_text("search_milk.json")))
+    for it in oos_payload["items"]:
+        it["features"]["isBlockedForSale"] = True
+    oos_text = json.dumps(oos_payload)
+    calls_oos = stub_cdp(monkeypatch, lambda m, p, b: (200, oos_text, "moscow"))
+
+    r_oos1 = await server.lenta_search(query="молоко оос", limit=10)
+    assert r_oos1.meta.healthy is True
+    assert "no_prices_on_page" not in r_oos1.meta.warnings
+    assert any(w.startswith("info:all_out_of_stock") for w in r_oos1.meta.warnings)
+    r_oos2 = await server.lenta_search(query="молоко оос", limit=10)
+    assert r_oos2.meta.healthy is True
+    assert len(calls_oos) == 1
+
+    # 2. All-card-only in-stock page (priceRegular missing, card price present) must not false-alarm no_prices_on_page.
+    card_only = copy.deepcopy(json.loads(load_text("search_milk.json")))
+    card_only["items"] = [card_only["items"][0], card_only["items"][2]]
+    for it in card_only["items"]:
+        it["prices"]["priceRegular"] = 0
+    card_text = json.dumps(card_only)
+    calls_card = stub_cdp(monkeypatch, lambda m, p, b: (200, card_text, "moscow"))
+
+    r_c1 = await server.lenta_search(query="молоко карта", limit=10)
+    assert r_c1.meta.healthy is True
+    assert all(it.price_rub is None and it.card_price_rub is not None for it in r_c1.items)
+    assert any(w.startswith("info:loyalty_card_prices") for w in r_c1.meta.warnings)
+    r_c2 = await server.lenta_search(query="молоко карта", limit=10)
+    assert r_c2.meta.healthy is True
+    assert len(calls_card) == 1
+
+
+@pytest.mark.req("R-DRIFT")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.privacy-and-isolation")
+async def test_meta_warnings_are_bounded_preserving_health(monkeypatch: pytest.MonkeyPatch) -> None:
+    milk_text = load_text("search_milk.json")
+    stub_cdp(monkeypatch, lambda m, p, b: (200, milk_text, "moscow"))
+    monkeypatch.setattr(server, "_validate_search_rows", lambda rows: [f"drift_{i}: detail" for i in range(12)])
+
+    resp = await server.lenta_search(query="молоко warnings", limit=10)
+    assert resp.meta.healthy is False
+    assert len(resp.meta.warnings) == 10
+    assert any("warnings_truncated" in w for w in resp.meta.warnings)
 
 
 @pytest.mark.req("R-NO-FABRICATION")
@@ -127,6 +178,7 @@ async def test_lenta_search_empty_is_healthy_with_info_note(monkeypatch: pytest.
 
 
 @pytest.mark.req("R-CACHE-VALIDATED")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.privacy-and-isolation")
 async def test_priceless_search_is_never_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     bad_payload = copy.deepcopy(json.loads(load_text("search_milk.json")))
     for it in bad_payload["items"]:
@@ -147,7 +199,8 @@ async def test_priceless_search_is_never_cached(monkeypatch: pytest.MonkeyPatch)
 
 
 @pytest.mark.req("R-INPUT-TRUST")
-async def test_lenta_card_rejects_foreign_url_before_cdp(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.privacy-and-isolation")
+async def test_lenta_card_rejects_foreign_url_and_mismatched_sku(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = stub_cdp(monkeypatch, lambda m, p, b: (200, load_text("card_milk.json"), "moscow"))
     for bad in ("https://evil.example/product/moloko-359472/", "000000", "file:///etc/passwd"):
         with pytest.raises(ToolError) as exc_info:
@@ -155,8 +208,14 @@ async def test_lenta_card_rejects_foreign_url_before_cdp(monkeypatch: pytest.Mon
         assert error_payload(exc_info.value)["error"] == "bad_request"
     assert calls == []
 
+    # Upstream returning a different item ID must raise parser_drift.
+    with pytest.raises(ToolError) as exc_info:
+        await server.lenta_card(product_id_or_url="999999")
+    assert error_payload(exc_info.value)["error"] == "parser_drift"
+
 
 @pytest.mark.req("R-ERRORS")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.privacy-and-isolation")
 async def test_lenta_error_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_cdp(monkeypatch, lambda m, p, b: (404, '{"message":"Товар не найден"}', "moscow"))
     with pytest.raises(ToolError) as exc_info:
@@ -184,6 +243,7 @@ async def test_lenta_error_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.req("R-SELFCHECK-GATES-PRICE")
+@pytest.mark.req("R-LENTA-CONNECTOR", "R-LENTA-CONNECTOR.privacy-and-isolation")
 async def test_lenta_selfcheck_tri_state_and_uncached(monkeypatch: pytest.MonkeyPatch) -> None:
     milk_text = load_text("search_milk.json")
     card_text = load_text("card_milk.json")
