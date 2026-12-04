@@ -342,3 +342,39 @@ async def test_card_oos_healthy_unrated_none_alias_mismatch_and_all_oos_search(
     assert res.items[0].price_rub is None
     assert res.meta.healthy is True
     assert any(w.startswith("info:all_out_of_stock") for w in res.meta.warnings)
+
+
+@pytest.mark.req("R-ZDRAVCITY-CONNECTOR.isolation")
+async def test_card_drifted_price_keys_not_masked_as_oos(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Missing maxQuantity or renamed price keys must raise no_price drift, never healthy OOS."""
+    for label, prices in (
+        ("missing_max_qty", [{"priceTypeID": "1", "price": "broken_drift", "deliveries": ["courier"]}]),
+        ("drifted_keys", [{"priceTypeID": "1", "cost": 342}]),
+    ):
+        payload = {
+            "props": {
+                "pageProps": {
+                    "productV2": {
+                        "attributes": {
+                            "sku": "0123456",
+                            "alias": f"drift-case-{label}",
+                            "name": "Ибупрофен 400 мг таблетки №20",
+                            "mnns": [{"title": "Ибупрофен"}],
+                        },
+                        "prices": prices,
+                        "reviews": [],
+                    }
+                }
+            }
+        }
+        html = f'<script id="__NEXT_DATA__">{json.dumps(payload)}</script>'
+
+        async def fake_raw(*args: Any, _html: str = html, **kwargs: Any) -> tuple[int, str]:
+            return 200, _html
+
+        monkeypatch.setattr(server, "_request_raw", fake_raw)
+        resp = await server.zdravcity_card(alias_or_url=f"drift-case-{label}")
+        assert resp.meta.healthy is False, label
+        assert any(w.startswith("no_price:") for w in resp.meta.warnings), (label, resp.meta.warnings)
+        assert not any(w.startswith("info:out_of_stock") for w in resp.meta.warnings), label
+        assert len(server._cache) == 0, label

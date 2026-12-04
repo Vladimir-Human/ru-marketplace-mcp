@@ -431,6 +431,17 @@ def _parse_reviews(raw_reviews: Any, limit: int = 10) -> list[ZdravcityReviewOut
     return out
 
 
+def _is_explicit_oos_entry(entry: Any) -> bool:
+    """Return True only when a price entry explicitly signals zero stock or empty deliveries."""
+    if not isinstance(entry, Mapping):
+        return False
+    mq = R.coerce_int(entry.get("maxQuantity"))
+    if mq is not None and mq <= 0:
+        return True
+    deliveries = entry.get("deliveries")
+    return isinstance(deliveries, list) and len(deliveries) == 0
+
+
 def parse_card_html(html: str, *, expected_alias: str | None = None) -> tuple[ZdravcityCardResponse, list[str]]:
     """Parse Zdravcity product card HTML (``productV2``) into ``ZdravcityCardResponse``."""
     data = extract_next_data(html)
@@ -458,15 +469,7 @@ def parse_card_html(html: str, *, expected_alias: str | None = None) -> tuple[Zd
     in_stock = avail_order or avail_book
     if order_p is None and book_p is None:
         explicit_oos = isinstance(raw_prices, list) and (
-            not raw_prices
-            or all(
-                isinstance(entry, Mapping)
-                and (
-                    (R.coerce_int(entry.get("maxQuantity")) or 0) <= 0
-                    or not (isinstance(entry.get("deliveries"), list) and entry.get("deliveries"))
-                )
-                for entry in raw_prices
-            )
+            not raw_prices or all(_is_explicit_oos_entry(entry) for entry in raw_prices)
         )
         if explicit_oos:
             warnings.append("info:out_of_stock: Zdravcity reports item currently out of stock")
