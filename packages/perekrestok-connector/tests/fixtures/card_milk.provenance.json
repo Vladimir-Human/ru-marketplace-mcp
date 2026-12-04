@@ -1,0 +1,22 @@
+{
+  "url": "https://www.perekrestok.ru/api/customer/1.4.1.0/catalog/product/plu2059346",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine (GET /api/customer/1.4.1.0/catalog/product/plu2059346); bestProductReview (contained reviewer username) and advToken nulled for R-FIXTURE-PERSONAL-DATA",
+  "ground_truth": {
+    "product_id": "2059346",
+    "title": "Молоко Домик в деревне стерилизованное 3.2% , 950г",
+    "brand": "Домик в деревне",
+    "price_rub": 99.99,
+    "old_price_rub": 129.99,
+    "card_price_rub": null,
+    "unit": "шт",
+    "is_weighted": false,
+    "weight_g": 950,
+    "volume_ml": 925,
+    "rating": 4.94,
+    "rating_count": 25831,
+    "review_count": 535,
+    "is_available": true
+  },
+  "sha256": "be8e05c87ad861396f045ecf93b9b82675ac73f345c082d42040efa69d8fe5bc"
+}

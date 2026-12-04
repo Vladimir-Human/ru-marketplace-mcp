@@ -1,0 +1,237 @@
+{
+  "plu": 3485660,
+  "name": "Молоко С Нашей Фермы ультрапастеризованное 3.2% БЗМЖ 925мл",
+  "image_links": {
+    "small": [
+      "https://catalog-images.x5static.net/product/1175971-main/320x320.jpeg?updated_at=2026-08-18T09:56:53.055Z"
+    ],
+    "normal": [
+      "https://catalog-images.x5static.net/product/1175971-main/800x800.jpeg?updated_at=2026-08-18T09:56:53.055Z",
+      "https://catalog-images.x5static.net/product/90e18bd838e4f86b0f43a13f44ea32b9-additional/800x800.jpeg",
+      "https://catalog-images.x5static.net/product/f72aea7fe4cb250ffd3fb3d8dba984f5-additional/800x800.jpeg"
+    ]
+  },
+  "uom": "шт",
+  "step": "1.0",
+  "rating": {
+    "rating_average": 4.94,
+    "rates_count": 6431,
+    "reviews_count": null
+  },
+  "promo": {
+    "rebate": {
+      "units_to_activate": 3
+    }
+  },
+  "prices": [
+    {
+      "value": "76.78",
+      "price_signature": "от 3 шт",
+      "placement_type": "promotional_primary"
+    },
+    {
+      "value": "119.99",
+      "placement_type": "regular_secondary"
+    },
+    {
+      "value": "94.99",
+      "price_labels": [
+        {
+          "label": "-21%",
+          "color": "#302E33",
+          "bg_color": "#FFD700"
+        }
+      ],
+      "price_signature": "за 1 шт",
+      "placement_type": "promotional_secondary"
+    }
+  ],
+  "labels": [
+    {
+      "label": "% от 3 шт",
+      "bg_color": "#FFD700",
+      "text_color": "#302E33"
+    },
+    {
+      "label": "От фермера",
+      "icon_url": null,
+      "bg_color": "#98ACC7",
+      "text_color": "#FFFFFF"
+    }
+  ],
+  "cpd_labels": null,
+  "property_clarification": "925 мл",
+  "price_unit_label": null,
+  "package_quantity": "925 мл",
+  "has_age_restriction": false,
+  "stock_limit": "60.00",
+  "median_price": null,
+  "initial_weight_step": "1.0",
+  "min_weight": "1.0",
+  "max_qty_per_order": null,
+  "promo_progressive_labels": null,
+  "prices_cpd": null,
+  "price_piece_unit": null,
+  "description": null,
+  "description_md": null,
+  "description_html": null,
+  "nutrients": [
+    {
+      "value": "3.0",
+      "text": "белки"
+    },
+    {
+      "value": "3.2",
+      "text": "жиры"
+    },
+    {
+      "value": "4.7",
+      "text": "углеводы"
+    },
+    {
+      "value": "60.0",
+      "text": "ккал"
+    }
+  ],
+  "attributes": [
+    {
+      "name": "Вес",
+      "value": "0.925",
+      "uom": "кг"
+    },
+    {
+      "name": "Срок хранения",
+      "value": "180 дн.",
+      "uom": null
+    },
+    {
+      "name": "Условия хранения",
+      "value": "в затемненном помещении при температуре от +2°С до +25°С",
+      "uom": null
+    },
+    {
+      "name": "Бренд",
+      "value": "С Нашей Фермы",
+      "uom": null
+    },
+    {
+      "name": "Страна производства",
+      "value": "Россия",
+      "uom": null
+    },
+    {
+      "name": "Белки",
+      "value": "3.0",
+      "uom": "г"
+    },
+    {
+      "name": "Жиры",
+      "value": "3.2",
+      "uom": "г"
+    },
+    {
+      "name": "Углеводы",
+      "value": "4.7",
+      "uom": "г"
+    },
+    {
+      "name": "Энергетическая ценность",
+      "value": "60.0",
+      "uom": "ккал"
+    },
+    {
+      "name": "Тип молока",
+      "value": "Коровье",
+      "uom": null
+    },
+    {
+      "name": "Жирность молочного продукта",
+      "value": "3,2%",
+      "uom": null
+    },
+    {
+      "name": "Способ обработки молока",
+      "value": "Ультрапастеризованное",
+      "uom": null
+    },
+    {
+      "name": "Тип упаковки",
+      "value": "тетрапак",
+      "uom": null
+    }
+  ],
+  "ingredients": "молоко цельное, молоко обезжиренное",
+  "ingredients_html": null,
+  "is_available": true,
+  "is_various_manufacturers": false,
+  "is_marketplace": false,
+  "marketplace_informer": null,
+  "badges": [],
+  "badge_groups": null,
+  "orange_loyalty_points": null,
+  "can_view_reviews": false,
+  "features": null,
+  "pharmacy": null,
+  "stickers": null,
+  "markdown": null,
+  "social_proof": null,
+  "navigation_section": [
+    {
+      "id": "251C51940",
+      "name": "Молочные продукты, яйца",
+      "type": "category_lvl1",
+      "image_link": "https://catalog-images.x5static.net/category/251C51940-icon-fivedelivery_e359d498d5194786e0d4d29da8e46e3b/345x345.png",
+      "bg_color": "#FFFFFF"
+    },
+    {
+      "id": "251C51941",
+      "name": "Молоко, сливки",
+      "type": "category_lvl2",
+      "image_link": "https://catalog-images.x5static.net/category/251C51941-icon-fivedelivery_2f8b5463af783fb43f75290a9be27963/345x345.png",
+      "bg_color": "#FFFFFF"
+    },
+    {
+      "id": "251C51947",
+      "name": "Молоко",
+      "type": "category_lvl3",
+      "image_link": null,
+      "bg_color": "#FFFFFF"
+    }
+  ],
+  "is_quality_mark": false,
+  "x5_packet_banner": null,
+  "allergens": null,
+  "main_v2_photo": {
+    "product_card_url": "https://catalog-images.x5static.net/product/b9cfbca5a9cf611f37323297da47f675-main_v2/1125x1688.jpeg",
+    "listing_url": "https://catalog-images.x5static.net/product/b9cfbca5a9cf611f37323297da47f675-main_v2/450x450.jpeg"
+  },
+  "service_options": null,
+  "media": {
+    "image_links": {
+      "small": [
+        "https://catalog-images.x5static.net/product/1175971-main/320x320.jpeg?updated_at=2026-08-18T09:56:53.055Z"
+      ],
+      "normal": [
+        "https://catalog-images.x5static.net/product/1175971-main/800x800.jpeg?updated_at=2026-08-18T09:56:53.055Z",
+        "https://catalog-images.x5static.net/product/90e18bd838e4f86b0f43a13f44ea32b9-additional/800x800.jpeg",
+        "https://catalog-images.x5static.net/product/f72aea7fe4cb250ffd3fb3d8dba984f5-additional/800x800.jpeg"
+      ]
+    },
+    "vertical_image_links": {
+      "product_card": "https://catalog-images.x5static.net/product/b9cfbca5a9cf611f37323297da47f675-main_v2/1125x1688.jpeg"
+    },
+    "video_links": {
+      "product_card": "https://storage.okolo.app/files/content/videos/products/card/uuFLd8ONajdaT2OmhuMN4OHjnFmwkM1786969640415.mp4",
+      "listing": null
+    }
+  },
+  "is_from_rec": false,
+  "certification": {
+    "cert_required": true,
+    "cert_notice_text": "Документы качества",
+    "cert_urls": [
+      "https://pub.fsa.gov.ru/rds/declaration/view/20570419"
+    ]
+  },
+  "review_summary": null
+}

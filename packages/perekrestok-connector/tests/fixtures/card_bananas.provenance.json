@@ -1,0 +1,22 @@
+{
+  "url": "https://www.perekrestok.ru/api/customer/1.4.1.0/catalog/product/plu3757",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine (GET /api/customer/1.4.1.0/catalog/product/plu3757); bestProductReview (contained reviewer username) and advToken nulled for R-FIXTURE-PERSONAL-DATA",
+  "ground_truth": {
+    "product_id": "3757",
+    "title": "Бананы",
+    "price_rub": 159.99,
+    "old_price_rub": null,
+    "card_price_rub": null,
+    "unit": "кг",
+    "is_weighted": true,
+    "quantum_g": 500,
+    "weight_g": null,
+    "volume_ml": null,
+    "rating": 4.92,
+    "rating_count": 225679,
+    "review_count": 6440,
+    "is_available": true
+  },
+  "sha256": "b87af870204955a7ebce0f58ce25c77e164a395076438bc13fcd35c7b1475212"
+}

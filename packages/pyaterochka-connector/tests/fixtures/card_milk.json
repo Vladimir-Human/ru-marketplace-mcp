@@ -1,0 +1,200 @@
+{
+  "plu": 4333821,
+  "name": "Молоко Лебедяньмолоко 3.2% БЗМЖ",
+  "image_links": {
+    "small": [
+      "https://catalog-images.x5static.net/product/1603237-main/320x320.jpeg?updated_at=2025-03-14T10:11:16.537Z"
+    ],
+    "normal": [
+      "https://catalog-images.x5static.net/product/1603237-main/800x800.jpeg?updated_at=2025-03-14T10:11:16.537Z"
+    ]
+  },
+  "uom": "шт",
+  "step": "1.0",
+  "rating": {
+    "rating_average": 4.95,
+    "rates_count": 11863,
+    "reviews_count": null
+  },
+  "promo": null,
+  "prices": [
+    {
+      "value": "159.99",
+      "placement_type": "regular_primary"
+    }
+  ],
+  "labels": null,
+  "cpd_labels": null,
+  "property_clarification": "1.4 л",
+  "price_unit_label": null,
+  "package_quantity": "1.4 л",
+  "has_age_restriction": false,
+  "stock_limit": "25.00",
+  "median_price": null,
+  "initial_weight_step": "1.0",
+  "min_weight": "1.0",
+  "max_qty_per_order": null,
+  "promo_progressive_labels": null,
+  "prices_cpd": null,
+  "price_piece_unit": null,
+  "description": null,
+  "description_md": null,
+  "description_html": null,
+  "nutrients": [
+    {
+      "value": "3.0",
+      "text": "белки"
+    },
+    {
+      "value": "3.2",
+      "text": "жиры"
+    },
+    {
+      "value": "4.7",
+      "text": "углеводы"
+    },
+    {
+      "value": "60.0",
+      "text": "ккал"
+    }
+  ],
+  "attributes": [
+    {
+      "name": "Вес",
+      "value": "1.4",
+      "uom": "кг"
+    },
+    {
+      "name": "Срок хранения",
+      "value": "14 дня",
+      "uom": null
+    },
+    {
+      "name": "Условия хранения",
+      "value": "при температуре 4±2°С",
+      "uom": null
+    },
+    {
+      "name": "Бренд",
+      "value": "Лебедяньмолоко",
+      "uom": null
+    },
+    {
+      "name": "Страна производства",
+      "value": "Россия",
+      "uom": null
+    },
+    {
+      "name": "Белки",
+      "value": "3.0",
+      "uom": "г"
+    },
+    {
+      "name": "Жиры",
+      "value": "3.2",
+      "uom": "г"
+    },
+    {
+      "name": "Углеводы",
+      "value": "4.7",
+      "uom": "г"
+    },
+    {
+      "name": "Энергетическая ценность",
+      "value": "60.0",
+      "uom": "ккал"
+    },
+    {
+      "name": "Способ обработки молока",
+      "value": "Пастеризованное",
+      "uom": null
+    },
+    {
+      "name": "Жирность молочного продукта",
+      "value": "3,2%",
+      "uom": null
+    },
+    {
+      "name": "Тип молока",
+      "value": "Коровье",
+      "uom": null
+    },
+    {
+      "name": "Без лактозы",
+      "value": "Нет",
+      "uom": null
+    }
+  ],
+  "ingredients": "цельное молоко, обезжиренное молоко",
+  "ingredients_html": null,
+  "is_available": true,
+  "is_various_manufacturers": false,
+  "is_marketplace": false,
+  "marketplace_informer": null,
+  "badges": [],
+  "badge_groups": null,
+  "orange_loyalty_points": 70,
+  "can_view_reviews": false,
+  "features": null,
+  "pharmacy": null,
+  "stickers": null,
+  "markdown": null,
+  "social_proof": null,
+  "navigation_section": [
+    {
+      "id": "251C51940",
+      "name": "Молочные продукты, яйца",
+      "type": "category_lvl1",
+      "image_link": "https://catalog-images.x5static.net/category/251C51940-icon-fivedelivery_e359d498d5194786e0d4d29da8e46e3b/345x345.png",
+      "bg_color": "#FFFFFF"
+    },
+    {
+      "id": "251C51941",
+      "name": "Молоко, сливки",
+      "type": "category_lvl2",
+      "image_link": "https://catalog-images.x5static.net/category/251C51941-icon-fivedelivery_2f8b5463af783fb43f75290a9be27963/345x345.png",
+      "bg_color": "#FFFFFF"
+    },
+    {
+      "id": "251C51947",
+      "name": "Молоко",
+      "type": "category_lvl3",
+      "image_link": null,
+      "bg_color": "#FFFFFF"
+    }
+  ],
+  "is_quality_mark": false,
+  "x5_packet_banner": null,
+  "allergens": null,
+  "main_v2_photo": {
+    "product_card_url": "https://catalog-images.x5static.net/product/f7929194ca65d96139d6c71064d50461-main_v2/1125x1688.jpeg",
+    "listing_url": "https://catalog-images.x5static.net/product/f7929194ca65d96139d6c71064d50461-main_v2/450x450.jpeg"
+  },
+  "service_options": null,
+  "media": {
+    "image_links": {
+      "small": [
+        "https://catalog-images.x5static.net/product/1603237-main/320x320.jpeg?updated_at=2025-03-14T10:11:16.537Z"
+      ],
+      "normal": [
+        "https://catalog-images.x5static.net/product/1603237-main/800x800.jpeg?updated_at=2025-03-14T10:11:16.537Z"
+      ]
+    },
+    "vertical_image_links": {
+      "product_card": "https://catalog-images.x5static.net/product/f7929194ca65d96139d6c71064d50461-main_v2/1125x1688.jpeg"
+    },
+    "video_links": {
+      "product_card": "https://storage.okolo.app/files/content/videos/products/card/OzknDHLdwNQ2NiH8hMfduhkCmQNdNN1786974397051.mp4",
+      "listing": null
+    }
+  },
+  "is_from_rec": false,
+  "certification": {
+    "cert_required": true,
+    "cert_notice_text": "Документы качества",
+    "cert_urls": [
+      "https://pub.fsa.gov.ru/rds/declaration/view/21305469"
+    ]
+  },
+  "review_summary": null
+}

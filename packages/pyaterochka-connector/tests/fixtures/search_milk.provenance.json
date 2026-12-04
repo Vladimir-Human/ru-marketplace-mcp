@@ -1,0 +1,71 @@
+{
+  "url": "https://5d.5ka.ru/api/catalog/v2/stores/35XY/search?mode=delivery&include_restrict=true&q=%D0%BC%D0%BE%D0%BB%D0%BE%D0%BA%D0%BE+3.2%25&limit=12",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine (default public Moscow store 35XY, no personal address); trimmed to 4 verbatim product records covering regular, unconditional discount, and multi-buy cpd_promo_price (% от 3 шт) cases",
+  "ground_truth": {
+    "query": "молоко 3.2%",
+    "items": [
+      {
+        "product_id": "4333821",
+        "title": "Молоко Лебедяньмолоко 3.2% БЗМЖ",
+        "price_rub": 159.99,
+        "old_price_rub": null,
+        "card_price_rub": null,
+        "unit": "шт",
+        "volume_ml": 1400,
+        "weight_g": null,
+        "rating": 4.95,
+        "review_count": 11863,
+        "is_available": true,
+        "traps": {
+          "orange_loyalty_points": 70
+        }
+      },
+      {
+        "product_id": "4089125",
+        "title": "Молоко Станция Молочная 3.3-6.0% БЗМЖ",
+        "price_rub": 84.99,
+        "old_price_rub": null,
+        "card_price_rub": null,
+        "unit": "шт",
+        "volume_ml": 930,
+        "weight_g": null,
+        "rating": 4.94,
+        "review_count": 16349,
+        "is_available": true,
+        "traps": {
+          "orange_loyalty_points": 59
+        }
+      },
+      {
+        "product_id": "4395494",
+        "title": "Молоко Станция Молочная ультрапастеризованное 3.2% БЗМЖ",
+        "price_rub": 99.99,
+        "old_price_rub": null,
+        "card_price_rub": 82.99,
+        "promo_condition": "от 3 шт",
+        "unit": "шт",
+        "volume_ml": 970,
+        "weight_g": null,
+        "rating": 4.93,
+        "review_count": 40737,
+        "is_available": true
+      },
+      {
+        "product_id": "3485660",
+        "title": "Молоко С Нашей Фермы ультрапастеризованное 3.2% БЗМЖ",
+        "price_rub": 94.99,
+        "old_price_rub": 119.99,
+        "card_price_rub": 76.78,
+        "promo_condition": "от 3 шт",
+        "unit": "шт",
+        "volume_ml": 925,
+        "weight_g": null,
+        "rating": 4.94,
+        "review_count": 6431,
+        "is_available": true
+      }
+    ]
+  },
+  "sha256": "a715adef763096a1097967a2fb1c4a06fb54ef13456e3bf0bfa025ebb86016a8"
+}

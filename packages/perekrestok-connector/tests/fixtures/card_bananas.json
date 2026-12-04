@@ -1,0 +1,484 @@
+{
+  "content": {
+    "id": 32227,
+    "masterData": {
+      "slug": "banany",
+      "plu": "3757",
+      "unit": 2,
+      "unitName": "кг",
+      "quantum": 500,
+      "quantumStep": 500,
+      "weight": null,
+      "volume": null,
+      "ui4code": "FR0907004",
+      "taxGroup": "HB",
+      "ownProduction": false,
+      "privateLabel": true,
+      "isMark": false,
+      "alcoSetUnits": null,
+      "activeNds": 22
+    },
+    "title": "Бананы",
+    "briefTitle": null,
+    "description": null,
+    "plu": "3757",
+    "certification": {
+      "certRequired": true,
+      "certNoticeText": "Документы качества",
+      "certUrls": [
+        "https://pub.fsa.gov.ru/rds/declaration/view/20273828",
+        "https://pub.fsa.gov.ru/rds/declaration/view/20948010",
+        "https://pub.fsa.gov.ru/rds/declaration/view/21160251",
+        "https://pub.fsa.gov.ru/rds/declaration/view/18262638"
+      ]
+    },
+    "rating": 492,
+    "primaryCategory": {
+      "id": 367,
+      "title": "Фрукты, ягоды",
+      "slug": "frukty-agody",
+      "isAlcohol": false,
+      "isTobacco": false,
+      "isExciseAlcohol": false,
+      "isAdultContent": false,
+      "displayStyle": 2,
+      "catalogs": [
+        2,
+        3,
+        4
+      ]
+    },
+    "catalogPrimaryCategory": {
+      "id": 1729,
+      "title": "Праздничный стол",
+      "slug": "prazdnicnyj-stol",
+      "isAlcohol": false,
+      "isTobacco": false,
+      "isExciseAlcohol": false,
+      "isAdultContent": false,
+      "displayStyle": 2,
+      "catalogs": [
+        1
+      ]
+    },
+    "primaryImage": {
+      "id": 2594340,
+      "originName": "remote_upl_68e3d97ceef502.51626806",
+      "fileType": "image",
+      "fileSize": 52870,
+      "width": 800,
+      "height": 800,
+      "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/a3/b9/2e0bd511a949101a41116ca9b255.jpg",
+      "publicUrl": null,
+      "uuid": "9908e800-7a9f-4b30-8fe1-4cf756e35a82"
+    },
+    "primaryMedia": {
+      "id": 2594340,
+      "originName": "remote_upl_68e3d97ceef502.51626806",
+      "fileType": "image",
+      "fileSize": 52870,
+      "width": 800,
+      "height": 800,
+      "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/a3/b9/2e0bd511a949101a41116ca9b255.jpg",
+      "publicUrl": null,
+      "uuid": "9908e800-7a9f-4b30-8fe1-4cf756e35a82"
+    },
+    "images": [
+      {
+        "id": 2594340,
+        "originName": "remote_upl_68e3d97ceef502.51626806",
+        "fileType": "image",
+        "fileSize": 52870,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/a3/b9/2e0bd511a949101a41116ca9b255.jpg",
+        "publicUrl": null,
+        "uuid": "9908e800-7a9f-4b30-8fe1-4cf756e35a82"
+      },
+      {
+        "id": 2594342,
+        "originName": "remote_upl_68e3d97ceefa43.36224494",
+        "fileType": "image",
+        "fileSize": 36612,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/b1/ed/504e85b0c14c5aa0c7e3b9fff5a4.jpg",
+        "publicUrl": null,
+        "uuid": "27207ba6-e82e-43e7-a8db-0e5217bed21a"
+      },
+      {
+        "id": 2564943,
+        "originName": "remote_upl_68dc7d1dbe4b07.82865468",
+        "fileType": "image",
+        "fileSize": 60284,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/c8/84/ecd981d48ea08df02c7137bcefd5.jpg",
+        "publicUrl": null,
+        "uuid": "e7afbd0d-65e5-4719-ac75-d4174c20ab2c"
+      }
+    ],
+    "media": [
+      {
+        "id": 2594340,
+        "originName": "remote_upl_68e3d97ceef502.51626806",
+        "fileType": "image",
+        "fileSize": 52870,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/a3/b9/2e0bd511a949101a41116ca9b255.jpg",
+        "publicUrl": null,
+        "uuid": "9908e800-7a9f-4b30-8fe1-4cf756e35a82"
+      },
+      {
+        "id": 2594342,
+        "originName": "remote_upl_68e3d97ceefa43.36224494",
+        "fileType": "image",
+        "fileSize": 36612,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/b1/ed/504e85b0c14c5aa0c7e3b9fff5a4.jpg",
+        "publicUrl": null,
+        "uuid": "27207ba6-e82e-43e7-a8db-0e5217bed21a"
+      },
+      {
+        "id": 2564943,
+        "originName": "remote_upl_68dc7d1dbe4b07.82865468",
+        "fileType": "image",
+        "fileSize": 60284,
+        "width": 800,
+        "height": 800,
+        "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/c8/84/ecd981d48ea08df02c7137bcefd5.jpg",
+        "publicUrl": null,
+        "uuid": "e7afbd0d-65e5-4719-ac75-d4174c20ab2c"
+      }
+    ],
+    "features": [
+      {
+        "title": "Пищевая ценность на 100г",
+        "displayStyle": 2,
+        "items": [
+          {
+            "title": "Ккал",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "kkal",
+            "displayValues": [
+              "96.0"
+            ],
+            "values": [
+              "96000"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Белки",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "belki",
+            "displayValues": [
+              "1.5 г"
+            ],
+            "values": [
+              "1500"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Жиры",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "jiry",
+            "displayValues": [
+              "0.5 г"
+            ],
+            "values": [
+              "500"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Углеводы",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "uglevody",
+            "displayValues": [
+              "21.0 г"
+            ],
+            "values": [
+              "21000"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          }
+        ]
+      },
+      {
+        "title": "Состав",
+        "displayStyle": 1,
+        "items": [
+          {
+            "title": "Состав",
+            "hideTitle": true,
+            "collapseValue": false,
+            "key": "sostav",
+            "displayValues": [
+              "Бананы."
+            ],
+            "values": [
+              "Бананы."
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          }
+        ]
+      },
+      {
+        "title": "Информация",
+        "displayStyle": 3,
+        "items": [
+          {
+            "title": "Страна",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "strana",
+            "displayValues": [
+              "Эквадор"
+            ],
+            "values": [
+              "ekvador"
+            ],
+            "enumIds": [
+              4798
+            ],
+            "isSearchable": true,
+            "productBrand": null
+          },
+          {
+            "title": "Производитель",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "proizvoditel",
+            "displayValues": [
+              "Тендер"
+            ],
+            "values": [
+              "tender"
+            ],
+            "enumIds": [
+              19349
+            ],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Тип обработки (фрукты/овощи)",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "tip-obrabotki-frukty",
+            "displayValues": [
+              "Целые"
+            ],
+            "values": [
+              "celye"
+            ],
+            "enumIds": [
+              10868
+            ],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Тип продукта",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "tip-produkta",
+            "displayValues": [
+              "Фрукт"
+            ],
+            "values": [
+              "frukt"
+            ],
+            "enumIds": [
+              39449
+            ],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Фасовка",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "fasovka-ovoschifrukty",
+            "displayValues": [
+              "Весовой"
+            ],
+            "values": [
+              "vesovoj"
+            ],
+            "enumIds": [
+              10869
+            ],
+            "isSearchable": true,
+            "productBrand": null
+          }
+        ]
+      },
+      {
+        "title": "Условия хранения",
+        "displayStyle": 3,
+        "items": [
+          {
+            "title": "Срок хранения макс.",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "srok-hraneniya-maks",
+            "displayValues": [
+              "14 дней"
+            ],
+            "values": [
+              "14"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Температура хранения макс.",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "temperatura-hraneniya-maks",
+            "displayValues": [
+              "14 ℃"
+            ],
+            "values": [
+              "14000"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          },
+          {
+            "title": "Температура хранения мин.",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "temperatura-hraneniya-min",
+            "displayValues": [
+              "12 ℃"
+            ],
+            "values": [
+              "12000"
+            ],
+            "enumIds": [],
+            "isSearchable": false,
+            "productBrand": null
+          }
+        ]
+      },
+      {
+        "title": "Свойства товара",
+        "displayStyle": 3,
+        "items": [
+          {
+            "title": "Тип овоща/фрукта/ягоды",
+            "hideTitle": false,
+            "collapseValue": false,
+            "key": "tip-ovoshcha-frukta-yagody",
+            "displayValues": [
+              "Банан"
+            ],
+            "values": [
+              "banan"
+            ],
+            "enumIds": [
+              10935
+            ],
+            "isSearchable": false,
+            "productBrand": null
+          }
+        ]
+      }
+    ],
+    "mainCharacteristics": [],
+    "liked": false,
+    "isReviewAvailable": false,
+    "productReview": null,
+    "ratingCount": 225679,
+    "reviewCount": 6440,
+    "ratingCountAlias": "Более 100 оценок",
+    "borderStyle": null,
+    "medianPrice": 15999,
+    "socialProof": null,
+    "labelCharacteristics": [],
+    "labelStock": null,
+    "labels": [],
+    "bestProductReview": null,
+    "banner": null,
+    "cookingMethods": [],
+    "x5packetBanner": null,
+    "advToken": null,
+    "primaryInfo": [
+      {
+        "title": "Фрукты, ягоды",
+        "subTitle": "Категория",
+        "image": {
+          "id": 7602533,
+          "originName": "фрукты_1.png",
+          "fileType": "image",
+          "fileSize": 140441,
+          "width": 327,
+          "height": 234,
+          "cropUrlTemplate": "https://tsx.x5static.net/i/%s/xdelivery/files/1c/07/b6691604f2780c5649e142a3b898.png",
+          "publicUrl": null,
+          "uuid": "9db56335-4642-42a6-a507-2174cae3cac0"
+        },
+        "deepLink": {
+          "tsx_type": "feed",
+          "category_id": 367
+        },
+        "eventInfo": [
+          {
+            "type": "click",
+            "name": "product_details_category_click",
+            "analyticsInfo": [
+              {
+                "name": "categoryName",
+                "type": "text",
+                "value": "Фрукты, ягоды"
+              },
+              {
+                "name": "categoryId",
+                "type": "int",
+                "value": "367"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "analyticsInfo": [],
+    "video": [],
+    "availableAdditionalOption": null,
+    "balanceStock": 305268,
+    "priceTag": {
+      "price": 15999,
+      "discountMinimumAmount": 0,
+      "grossPrice": null,
+      "labels": [],
+      "pricePerQuantum": null,
+      "grossPricePerQuantum": null,
+      "potentialPointsForOrangeCard": null,
+      "unitPriceWithConditionalDiscount": null,
+      "discountCondition": null
+    },
+    "balanceState": "many"
+  }
+}
