@@ -182,7 +182,7 @@ function Read-PersistedCdpPort {
     $portFile = Join-Path $ProfileDir ".cdp-port.json"
     if (-not (Test-Path -LiteralPath $portFile -PathType Leaf)) { return $null }
     try {
-        $item = Get-Item -LiteralPath $portFile -ErrorAction Stop
+        $item = Get-Item -LiteralPath $portFile -Force -ErrorAction Stop
         if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { return $null }
         if ($item.Length -le 0 -or $item.Length -gt 4096) { return $null }
         $data = (Get-Content -LiteralPath $portFile -Raw -Encoding UTF8) | ConvertFrom-Json
@@ -201,7 +201,7 @@ function Write-PersistedCdpPort {
     $portFile = Join-Path $ProfileDir ".cdp-port.json"
     try {
         if (Test-Path -LiteralPath $portFile) {
-            $item = Get-Item -LiteralPath $portFile -ErrorAction Stop
+            $item = Get-Item -LiteralPath $portFile -Force -ErrorAction Stop
             if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { return }
         }
         $epoch = [Math]::Round(([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0), 3)
