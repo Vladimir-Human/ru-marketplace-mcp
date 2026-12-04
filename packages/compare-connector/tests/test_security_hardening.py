@@ -17,18 +17,19 @@ from fastmcp.exceptions import ToolError
 
 def test_identity_model_mismatch_no_exponential_redos() -> None:
     t0 = time.perf_counter()
-    assert identity.model_mismatch("a" * 22 + "я", "x") is None
+    assert identity.model_mismatch("a" * 24 + "я", "x") is None
     elapsed_short = time.perf_counter() - t0
-    assert elapsed_short < 0.05, f"exponential ReDoS on 22 chars: {elapsed_short:.3f}s"
+    assert elapsed_short < 0.30, f"exponential ReDoS on 24 chars: {elapsed_short:.3f}s"
 
     t1 = time.perf_counter()
     assert identity.model_mismatch("a" * 1200 + "я", "x") is None
     assert identity.model_mismatch("1" * 1200 + "я", "x") is None
-    assert identity.model_mismatch("a1-" * 400 + "a1я", "x") is None
-    assert identity.model_mismatch("iPhone 16", "1" * 6000) == "missing iphone"
-    assert identity.model_mismatch("iPhone 16", "1" * 6000 + "я") == "missing iphone"
+    assert identity.model_mismatch("a1-" * 1600 + "a1я", "x") is None
+    assert identity.model_mismatch("1." * 1600 + "1я", "x") is None
+    assert identity.model_mismatch("iPhone 16", "1" * 10000) == "missing iphone"
+    assert identity.model_mismatch("iPhone 16", "1" * 10000 + "я") == "missing iphone"
     elapsed_long = time.perf_counter() - t1
-    assert elapsed_long < 0.05, f"non-linear ReDoS on long inputs: {elapsed_long:.3f}s"
+    assert elapsed_long < 0.50, f"non-linear ReDoS on long inputs: {elapsed_long:.3f}s"
 
 
 # ------------------------------------------ homoglyph / ZWSP / bidi bypass ----

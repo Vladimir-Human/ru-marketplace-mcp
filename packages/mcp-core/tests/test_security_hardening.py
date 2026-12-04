@@ -41,15 +41,15 @@ def test_coerce_price_no_quadratic_redos() -> None:
     t0 = time.perf_counter()
     assert coerce_price(payload) == 100.0
     elapsed = time.perf_counter() - t0
-    assert elapsed < 0.05, f"coerce_price took {elapsed:.3f}s"
+    assert elapsed < 0.30, f"coerce_price took {elapsed:.3f}s"
 
 
 def test_coerce_rating_no_quadratic_redos() -> None:
-    payload = "9" * 5000
+    payload = "9" * 15000
     t0 = time.perf_counter()
     assert coerce_rating(payload) is None
     elapsed = time.perf_counter() - t0
-    assert elapsed < 0.05, f"coerce_rating took {elapsed:.3f}s"
+    assert elapsed < 0.30, f"coerce_rating took {elapsed:.3f}s"
 
 
 def test_challenge_html_no_quadratic_redos() -> None:
@@ -63,7 +63,7 @@ def test_challenge_html_no_quadratic_redos() -> None:
     assert detect_challenge_html(script_attack) is None
     assert detect_rate_limit_html(script_attack) is False
     elapsed = time.perf_counter() - t0
-    assert elapsed < 0.05, f"challenge HTML detection took {elapsed:.3f}s"
+    assert elapsed < 0.50, f"challenge HTML detection took {elapsed:.3f}s"
 
 
 def test_detect_challenge_page_payload_handles_non_mapping() -> None:

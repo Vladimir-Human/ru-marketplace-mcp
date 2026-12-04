@@ -1499,9 +1499,9 @@ def test_store_rating_regex_removed_and_seller_parser_linear() -> None:
     import time
 
     assert not hasattr(D, "_STORE_RATING_RE")
-    attack = " " * 4000 + "!"
+    attack = " " * 12000 + "!"
     t0 = time.perf_counter()
     assert D._store_from_seller_texts([attack]) == ("!", None)
-    assert D._store_from_seller_texts(["a" + " " * 4000 + "!"]) == ("a" + " " * 4000 + "!", None)
+    assert D._store_from_seller_texts(["a" + " " * 12000 + "!"]) == ("a" + " " * 12000 + "!", None)
     elapsed = time.perf_counter() - t0
-    assert elapsed < 0.05, f"_store_from_seller_texts took {elapsed:.3f}s"
+    assert elapsed < 0.30, f"_store_from_seller_texts took {elapsed:.3f}s"

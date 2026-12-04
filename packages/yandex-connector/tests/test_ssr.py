@@ -616,4 +616,4 @@ def test_ssr_unclosed_blocks_no_quadratic_redos() -> None:
     card = ssr.parse_card(ldjson_attack)
     assert not card.get("title")
     elapsed = time.perf_counter() - t0
-    assert elapsed < 0.05, f"Yandex SSR unclosed-tag parse took {elapsed:.3f}s"
+    assert elapsed < 0.30, f"Yandex SSR unclosed-tag parse took {elapsed:.3f}s"

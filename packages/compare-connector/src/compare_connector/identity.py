@@ -448,9 +448,11 @@ def match_product_identity(expected: ProductIdentity, observed: ProductIdentity)
 # gears. Cyrillic words stay out (they name the category, "наушники", and are spelt
 # many ways), as do sizes (sizes_conflict owns them) and the generic words below.
 _WORD_EDGE = "0-9a-zа-яё"
+_WORD_EDGE_RE = re.compile(rf"[{_WORD_EDGE}]")
 _DECIMAL_RUN = r"[0-9]+(?:[.,][0-9]+)+"
 _LATIN_PART = r"(?>(?:[a-z]++|[0-9]++(?:[.,][0-9]++)*+)++)"
-_LATIN_TOKEN = re.compile(rf"(?<![{_WORD_EDGE}]){_LATIN_PART}(?:[-]{_LATIN_PART})*+(?![{_WORD_EDGE}])")
+# Omit trailing negative lookahead so finditer advances past rejected hyphen/dot runs in O(N).
+_LATIN_TOKEN = re.compile(rf"(?<![{_WORD_EDGE}]){_LATIN_PART}(?:[-]{_LATIN_PART})*+")
 _RUNS = re.compile(rf"[a-z]+|{_DECIMAL_RUN}|[0-9]+")
 # One spelling per product line: titles write "PS5", "PS 5" and "PlayStation 5", "S25+" / "S25 Plus",
 # and hardware suffixes attached ("14600KF", "4070Ti"), hyphenated ("14600-KF") or spaced ("14600 KF").
@@ -536,7 +538,13 @@ def _strip_sizes(text: str) -> str:
 
 
 def _model_tokens(query: str) -> list[str]:
-    tokens = _LATIN_TOKEN.findall(_strip_sizes(_fold(query)))
+    cleaned = _strip_sizes(_fold(query))
+    end_limit = len(cleaned)
+    tokens = [
+        match.group(0)
+        for match in _LATIN_TOKEN.finditer(cleaned)
+        if match.end() == end_limit or _WORD_EDGE_RE.match(cleaned, match.end()) is None
+    ]
     return [token for token in dict.fromkeys(tokens) if token not in _GENERIC_WORDS]
 
 
