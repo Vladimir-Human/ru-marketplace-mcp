@@ -1,0 +1,54 @@
+{
+  "url": "https://www.globus.ru/search?q=%D0%BC%D0%BE%D0%BB%D0%BE%D0%BA%D0%BE+3.2%25",
+  "captured_at": "2026-12-04",
+  "sha256": "8d4a95d3a4aa4b9a627a02d3ea68083393158a30380c4fa37946c83eff1b6425",
+  "method": "real anonymous HTTPS GET /search captured live 2026-12-04 on the owner's machine (query 'молоко 3.2%', store_id=5011); trimmed outside __NEXT_DATA__ and narrowed to 4 verbatim items covering regular, loyalty-card ('по карте'/'без карты'), bulk-tier ('от 5ти шт'), and low-regular pricing",
+  "ground_truth": {
+    "total": 109,
+    "items": [
+      {
+        "id": "601152_ST",
+        "title": "Молоко Авида 3,2%, 900мл",
+        "price_rub": 99.99,
+        "card_price_rub": null,
+        "wholesale_price_rub": null,
+        "volume_ml": 900,
+        "unit_price_rub": 111.1,
+        "in_stock": true
+      },
+      {
+        "id": "713696_ST",
+        "title": "Молоко Viola UHT 3,2%, 973мл",
+        "price_rub": 196.99,
+        "card_price_rub": 176.99,
+        "old_price_rub": null,
+        "volume_ml": 973,
+        "unit_price_rub": 202.46,
+        "in_stock": true,
+        "note": "price_representation.comments=['без карты'] -> additional_value 19699 is regular price, main_value 17699 is Мой Глобус card price"
+      },
+      {
+        "id": "370163_ST",
+        "title": "Молоко топлёное Вкуснотеево 3,2%, 870мл",
+        "price_rub": 193.99,
+        "card_price_rub": null,
+        "wholesale_price_rub": 164.99,
+        "wholesale_min_qty": 5,
+        "volume_ml": 870,
+        "unit_price_rub": 222.98,
+        "in_stock": true
+      },
+      {
+        "id": "331663_ST",
+        "title": "Молоко Свитлогорье 3,2%, 1л",
+        "price_rub": 155.99,
+        "card_price_rub": null,
+        "old_price_rub": null,
+        "volume_ml": 1000,
+        "unit_price_rub": 155.99,
+        "in_stock": true
+      }
+    ]
+  },
+  "redaction_note": "2026-12-04: removed unrelated SSR layout queries, ymaps keys, and replaced random anonymous device_id UUID with zero placeholder"
+}

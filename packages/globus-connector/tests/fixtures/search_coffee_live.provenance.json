@@ -1,0 +1,40 @@
+{
+  "url": "https://www.globus.ru/search?q=%D0%BA%D0%BE%D1%84%D0%B5+%D0%BC%D0%BE%D0%BB%D0%BE%D1%82%D1%8B%D0%B9",
+  "captured_at": "2026-12-04",
+  "sha256": "e60d329ddb44dd469ba351f127ec2c7f6f5e8f8a5bf0f22da9f8bed6f6b40948",
+  "method": "real anonymous HTTPS GET /search captured live 2026-12-04 on the owner's machine (query 'кофе молотый', store_id=5011); trimmed to 3 verbatim items covering unconditional online sale, loyalty-card promo, and bulk от 2x шт promo",
+  "ground_truth": {
+    "total": 175,
+    "items": [
+      {
+        "id": "339373_ST",
+        "title": "Кофе молотый Жокей Классический, 450г",
+        "price_rub": 645.99,
+        "old_price_rub": 679.99,
+        "discount_percent": 5,
+        "card_price_rub": null,
+        "weight_g": 450,
+        "unit_price_rub": 1435.53
+      },
+      {
+        "id": "704929_ST",
+        "title": "Кофе молотый Жокей Крепкий, 225г",
+        "price_rub": 335.99,
+        "card_price_rub": 299.99,
+        "old_price_rub": null,
+        "weight_g": 225,
+        "unit_price_rub": 1493.29
+      },
+      {
+        "id": "137855_ST",
+        "title": "Кофе молотый Jardin Dessert Cup, 250г",
+        "price_rub": 499.99,
+        "wholesale_price_rub": 399.99,
+        "wholesale_min_qty": 2,
+        "weight_g": 250,
+        "unit_price_rub": 1999.96
+      }
+    ]
+  },
+  "redaction_note": "2026-12-04: removed unrelated SSR layout queries, ymaps keys, and replaced anonymous device_id UUID with zero placeholder"
+}
