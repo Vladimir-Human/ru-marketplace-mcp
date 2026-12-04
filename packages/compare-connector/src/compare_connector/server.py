@@ -41,7 +41,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # _available_sources: Apply selection before defensive imports; report unavailable connectors.
 # _require_selected: Reject explicit search/card sources disabled by the operator.
 # adapt.py: OfferBatch and the number/stock/card-id helpers the adapters share (moved out of this file).
-# _read_ozon_card/_search_ozon: Ozon tiles are conditional; one card read ranks the cheapest by its everyday price.
+# adapters.py: Per-source _search_* adapters, _read_ozon_card and _SEARCH_IMPLS (moved out of this file).
 # _run_source: Bound each source query; report native price counts and structured partial failures.
 # _call_card_tool: Dispatch validated source-native card arguments.
 # compare_prices: Validate the query, gather the sources and hand the results to the decision module.
@@ -58,6 +58,7 @@ import importlib
 import json
 import math
 import os
+import sys
 import time
 from collections import OrderedDict
 from collections.abc import Iterable
@@ -86,7 +87,7 @@ from mcp_core.source_selection import canonical, selected
 from mcp_core.sources import BY_NAME, CARD_TOOL_NAMES, COMPARE_SOURCE_NAMES, COMPARE_SOURCES, FOREIGN_CURRENCY_SOURCES
 from pydantic import Field
 
-from compare_connector.adapt import (
+from compare_connector.adapt import (  # noqa: F401
     OfferBatch,
     _as_count,
     _as_price,
@@ -94,7 +95,22 @@ from compare_connector.adapt import (
     _stock_from_label,
     _wb_product_url,
 )
-from compare_connector.customs import CustomsDutyEstimate, ozon_duty_decision, resolve_eur_rub_rate
+from compare_connector.adapters import (  # noqa: F401
+    _ACTIVE_HOST,
+    _read_ozon_card,
+    _search_aliexpress,
+    _search_avito,
+    _search_citilink,
+    _search_dns,
+    _search_lamoda,
+    _search_megamarket,
+    _search_ozon,
+    _search_taobao,
+    _search_wildberries,
+    _search_yandex,
+)
+from compare_connector.adapters import _SEARCH_IMPLS as _DEFAULT_SEARCH_IMPLS
+from compare_connector.customs import resolve_eur_rub_rate
 from compare_connector.decide import (  # noqa: F401
     ResponseOptions,
     _dedupe,
@@ -217,86 +233,6 @@ SEARCHABLE = (
 # END_BLOCK_SOURCE_SELECTION
 
 
-async def _search_wildberries(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``wb_search`` results.
-
-    Fields are read as typed attributes on ``WbCardItem`` rather than by string
-    key, so a rename upstream fails mypy here instead of silently turning a price
-    into ``None``. WB's search can answer with no ``items`` at all, hence the guard.
-    """
-    server = SOURCES["wildberries"]
-    response = await server.wb_search(query=query, page=1)
-
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        # A Wallet-only tile quotes the Wallet price; otherwise the tile price is
-        # the everyday one and the Wallet amount beside it is the conditional one.
-        everyday = item.price_rub if item.price_kind in ("", "regular") else None
-        wallet = item.wallet_price_rub if item.price_kind != "wallet" else item.price_rub
-        decision = decide_conditional_price("wildberries", str(item.nm_id or ""), everyday, wallet, "wallet")
-        batch.append(
-            MarketOffer(
-                source="wildberries",
-                product_id=str(item.nm_id or ""),
-                title=item.name,
-                brand=item.brand,
-                seller=item.supplier,
-                # A struck price is not an everyday fallback for Wallet-only tiles.
-                price_rub=decision.rank_price_rub,
-                price_native=item.price_rub,
-                price_kind=item.price_kind or None,
-                rating=item.review_rating,
-                rating_count=item.feedbacks,
-                # WB's legacy bool uses False for an unreported quantity;
-                # total_quantity tells an unknown from a sold-out.
-                in_stock=item.in_stock if item.total_quantity is not None else None,
-                url=_wb_product_url(item.nm_id),
-            )
-        )
-        if decision.note:
-            batch.warnings.append(decision.note)
-    return batch
-
-
-async def _search_yandex(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``yandex_search`` results.
-
-    ``price_rub`` is the everyday price and the only one that ranks; ``price_with_plus``
-    needs paying with Yandex Pay (earlier Plus), so it rides along in a separate field, never ranked.
-    """
-    server = SOURCES["yandex_market"]
-    response = await server.yandex_search(query=query, page=1, limit=limit)
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        decision = decide_conditional_price(
-            "yandex_market", item.product_id, item.price_rub, item.price_with_plus, "subscription"
-        )
-        batch.append(
-            MarketOffer(
-                source="yandex_market",
-                product_id=item.product_id,
-                variant_id=getattr(item, "sku_id", "") or "",
-                title=item.title,
-                brand=item.brand,
-                seller=item.seller,
-                price_rub=decision.rank_price_rub,
-                price_native=item.price_rub if item.price_rub is not None else item.price_with_plus,
-                price_kind="regular"
-                if item.price_rub is not None
-                else ("subscription" if item.price_with_plus is not None else None),
-                price_with_subscription_rub=item.price_with_plus,
-                rating=item.rating,
-                rating_count=item.rating_count,
-                in_stock=item.in_stock,
-                url=item.url,
-                image_url=getattr(item, "image", ""),
-            )
-        )
-        if decision.note:
-            batch.warnings.append(decision.note)
-    return batch
-
-
 # Seconds kept back from the source's ceiling for the card read of the cheapest
 # Ozon tile, and the least time worth starting that read with: a slow card must
 # not cost the search results already in hand (R-COMPARE-CONDITIONAL-PRICE.ozon-card).
@@ -311,309 +247,7 @@ def _today_utc() -> datetime.date:
     return datetime.datetime.now(datetime.UTC).date()
 
 
-async def _read_ozon_card(
-    server: Any, sku: str, seconds: float
-) -> tuple[float | None, float | None, bool | None, CustomsDutyEstimate | None, str]:
-    """Everyday price, card price, stock, customs estimate and warning/error from one Ozon card."""
-    if seconds < OZON_CARD_MIN_S:
-        return None, None, None, None, f"the {SOURCE_TIMEOUT_S:.0f}s source timeout is nearly spent"
-    try:
-        card = await asyncio.wait_for(server.ozon_card(sku_or_path=sku), timeout=seconds)
-    except TimeoutError:
-        return None, None, None, None, f"no answer within {seconds:.0f}s"
-    except Exception as exc:
-        error = _source_error(exc)
-        return None, None, None, None, str(error.get("error_code") or error.get("status") or "error")
-    avail = getattr(card, "is_available", None)
-    card_in_stock = avail if isinstance(avail, bool) else None
-    everyday = _as_price(getattr(card, "price", None))
-    if everyday is None:
-        return None, None, card_in_stock, None, "the card shows no everyday price"
-    duty = _as_price(getattr(card, "customs_duty_rub", None))
-    card_warnings = getattr(card.meta, "warnings", None) or []
-    if duty is not None or any(str(w).startswith("customs_duty:") for w in card_warnings):
-        as_of = _CUSTOMS_AS_OF.get() or _today_utc()
-        est, note = ozon_duty_decision(sku, everyday, duty, as_of=as_of, eur_rub_rate=_EUR_RUB_RATE.get())
-        if est is None:
-            return None, None, card_in_stock, None, note
-        return everyday, _as_price(getattr(card, "card_price", None)), card_in_stock, est, note
-    return everyday, _as_price(getattr(card, "card_price", None)), card_in_stock, None, ""
-
-
-async def _search_ozon(query: str, limit: int, *, in_stock_only: bool | None = None) -> list[MarketOffer]:
-    """Adapt ``ozon_search`` results; one card read ranks the cheapest comparable tile by everyday/landed price."""
-    started = time.monotonic()
-    server = SOURCES["ozon"]
-    response = await server.ozon_search(query=query)
-    batch = OfferBatch([], response)
-    tiles = [
-        (item, str(item.sku or ""), _as_price(item.price)) for item in (getattr(response, "items", None) or [])[:limit]
-    ]
-    sku = pick_card_candidate(
-        query,
-        ((tile_sku, item.title or "", price, _stock_from_label(item.stock)) for item, tile_sku, price in tiles),
-        in_stock_only=_IN_STOCK_ONLY.get() if in_stock_only is None else in_stock_only,
-    )
-    everyday, card_price, card_in_stock, customs_est, problem = None, None, None, None, ""
-    if sku is not None:
-        seconds = SOURCE_TIMEOUT_S - (time.monotonic() - started) - OZON_CARD_MARGIN_S
-        everyday, card_price, card_in_stock, customs_est, problem = await _read_ozon_card(server, sku, seconds)
-    card_applied = False
-    for item, tile_sku, price in tiles:
-        verified_tile = tile_sku == sku and not card_applied
-        if verified_tile:
-            card_applied = True
-        ranked = everyday is not None and verified_tile
-        if ranked:
-            decision = decide_conditional_price(
-                "ozon", tile_sku, everyday, price if card_price is None else card_price, "card"
-            )
-        else:
-            decision = decide_conditional_price("ozon", tile_sku, None, price, "card")
-        tile_stock = _stock_from_label(item.stock)
-        est = customs_est if ranked else None
-        batch.append(
-            MarketOffer(
-                source="ozon",
-                product_id=tile_sku,
-                title=item.title or "",
-                brand="",
-                seller="",
-                price_rub=est.landed_price_rub if est is not None else decision.rank_price_rub,
-                price_native=everyday if ranked else price,
-                price_kind=None if ranked or price is None else "card",
-                customs_duty_rub=est.duty_rub if est is not None else None,
-                landed_price_rub=est.landed_price_rub if est is not None else None,
-                customs_regime=est.regime if est is not None else None,
-                rating=R.coerce_rating(item.rating),
-                rating_count=_as_count(item.rating_count),
-                in_stock=card_in_stock if (verified_tile and card_in_stock is not None) else tile_stock,
-                url=item.url or "",
-                image_url=getattr(item, "image_url", ""),
-            )
-        )
-        if decision.note:
-            batch.warnings.append(decision.note)
-    if problem:
-        batch.warnings.append(
-            problem
-            if problem.startswith(("customs_duty:", "info:customs_duty_"))
-            else f"ozon_card_unread: ozon/{sku}: {problem}; Ozon tiles quote the Ozon Card price, so none is ranked"
-        )
-    return batch
-
-
-async def _search_avito(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``avito_search`` results.
-
-    Avito is classifieds: no brand, no star rating on listings — seller
-    reputation lives behind avito_seller, not on a search row. price_rub is
-    already a float (None for priceless ads) from the connector itself.
-    """
-    server = SOURCES["avito"]
-    response = await server.avito_search(query=query, page=1)
-
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        offers.append(
-            MarketOffer(
-                source="avito",
-                product_id=str(item.item_id or ""),
-                title=item.title or "",
-                brand="",
-                seller=item.seller_name or "",
-                price_rub=item.price_rub,
-                rating=None,
-                rating_count=None,
-                in_stock=None,
-                url=item.url or "",
-            )
-        )
-    return OfferBatch(offers, response, region=getattr(response, "location_id", "") or "")
-
-
-async def _search_taobao(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``taobao_search`` results, keeping the price in yuan.
-
-    price_rub stays None so a yuan figure can never win a ruble ranking, and
-    the actual price travels in price_native with currency="cny". Converting
-    here would mean baking in an exchange rate that goes stale silently and
-    fabricates bargains; reporting the yuan price and letting the caller
-    convert is the honest option.
-    """
-    server = SOURCES["taobao"]
-    response = await server.taobao_search(query=query, page=1)
-
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        item_id = str(item.item_id or "")
-        url = item.url or ""
-        if item_id and _is_tmall_url(url):
-            _RECENT_TMALL_IDS[item_id] = None
-            _RECENT_TMALL_IDS.move_to_end(item_id)
-            while len(_RECENT_TMALL_IDS) > _MAX_TMALL_IDS:
-                _RECENT_TMALL_IDS.popitem(last=False)
-        elif item_id in _RECENT_TMALL_IDS and url:
-            _RECENT_TMALL_IDS.pop(item_id, None)
-        offers.append(
-            MarketOffer(
-                source="taobao",
-                product_id=item_id,
-                title=item.title or "",
-                brand="",
-                seller=item.shop_name or "",
-                price_rub=None,  # never rank yuan against rubles directly
-                currency="cny",
-                price_native=getattr(item, "price_cny", None),
-                rating=None,
-                rating_count=None,
-                in_stock=None,
-                url=url,
-            )
-        )
-    return OfferBatch(offers, response)
-
-
-async def _search_megamarket(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``megamarket_search`` results (CDP tier; rating present)."""
-    server = SOURCES["megamarket"]
-    response = await server.megamarket_search(query=query)
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        offers.append(
-            MarketOffer(
-                source="megamarket",
-                product_id=str(item.item_id or ""),
-                title=item.title or "",
-                brand="",
-                seller="",
-                price_rub=item.price_rub,
-                rating=item.rating,
-                rating_count=item.rating_count,
-                # The search payload reports isAvailable per item, so pass it
-                # through rather than discarding a stock signal we already have.
-                in_stock=getattr(item, "is_available", None),
-                url=item.url or "",
-                image_url=getattr(item, "image_url", ""),
-            )
-        )
-    return OfferBatch(offers, response)
-
-
-async def _search_lamoda(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``lamoda_search`` results (CDP tier; Lamoda exposes no ratings)."""
-    server = SOURCES["lamoda"]
-    response = await server.lamoda_search(query=query)
-
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        offers.append(
-            MarketOffer(
-                source="lamoda",
-                product_id=str(item.sku or ""),
-                title=item.title or "",
-                brand=item.brand or "",
-                seller="",
-                price_rub=item.price_rub,
-                rating=None,
-                rating_count=None,
-                in_stock=None,
-                url=item.url or "",
-            )
-        )
-    return OfferBatch(offers, response)
-
-
-async def _search_dns(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``dns_search`` results (CDP tier; electronics, no ratings on tiles)."""
-    server = SOURCES["dns"]
-    response = await server.dns_search(query=query)
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        offers.append(
-            MarketOffer(
-                source="dns",
-                product_id=str(item.product_id or ""),
-                title=item.title or "",
-                brand="",
-                seller="",
-                price_rub=item.price_rub,
-                rating=None,
-                rating_count=None,
-                in_stock=None,
-                url=item.url or "",
-                image_url=getattr(item, "image_url", ""),
-            )
-        )
-    return OfferBatch(offers, response)
-
-
-async def _search_citilink(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``citilink_search`` results (CDP tier; electronics)."""
-    server = SOURCES["citilink"]
-    response = await server.citilink_search(query=query)
-
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        offers.append(
-            MarketOffer(
-                source="citilink",
-                product_id=str(item.product_id or ""),
-                title=item.title or "",
-                brand="",
-                seller="",
-                price_rub=item.price_rub,
-                rating=None,
-                rating_count=None,
-                in_stock=None,
-                url=item.url or "",
-            )
-        )
-    return OfferBatch(offers, response)
-
-
-async def _search_aliexpress(query: str, limit: int) -> list[MarketOffer]:
-    """Adapt ``aliexpress_search`` results (CDP tier; prices in rubles).
-
-    The connector already untangles the tile's base/current price pair, so
-    price_rub carries the current price. The page runs in the operator's Chrome:
-    x5sec challenges surface as a ChallengeRequiredError from the connector,
-    which compare reports as source_unavailable rather than a data result.
-    """
-    server = SOURCES["aliexpress"]
-    response = await server.aliexpress_search(query=query)
-    offers: list[MarketOffer] = []
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        offers.append(
-            MarketOffer(
-                source="aliexpress",
-                product_id=str(item.item_id or ""),
-                title=item.title or "",
-                brand="",
-                seller="",
-                price_rub=item.price_rub,
-                rating=item.rating,
-                rating_count=None,
-                in_stock=None,
-                url=item.url or "",
-                image_url=getattr(item, "image_url", ""),
-            )
-        )
-    return OfferBatch(offers, response)
-
-
-_SEARCH_IMPLS = {
-    "wildberries": _search_wildberries,
-    "yandex_market": _search_yandex,
-    "ozon": _search_ozon,
-    "avito": _search_avito,
-    "taobao": _search_taobao,
-    "megamarket": _search_megamarket,
-    "lamoda": _search_lamoda,
-    "dns": _search_dns,
-    "citilink": _search_citilink,
-    "aliexpress": _search_aliexpress,
-}
+_SEARCH_IMPLS = dict(_DEFAULT_SEARCH_IMPLS)
 
 
 # START_BLOCK_SOURCE_OUTCOME
@@ -626,6 +260,7 @@ async def _run_source(name: str, query: str, limit: int) -> tuple[SourceOutcome,
     exception would discard the three that worked.
     """
     started = time.monotonic()
+    host_token = _ACTIVE_HOST.set(sys.modules[__name__])
     try:
         offers = await asyncio.wait_for(_SEARCH_IMPLS[name](query, limit), timeout=SOURCE_TIMEOUT_S)
         # R-COMPARE-PRICE-CONTEXT: when compare received the answer; the payload's own clock is not used.
@@ -651,6 +286,8 @@ async def _run_source(name: str, query: str, limit: int) -> tuple[SourceOutcome,
             ),
             [],
         )
+    finally:
+        _ACTIVE_HOST.reset(host_token)
 
     priced = [offer for offer in offers if offer.price_rub is not None]
     detail = f"{len(offers)} results, {len(priced)} priced"
