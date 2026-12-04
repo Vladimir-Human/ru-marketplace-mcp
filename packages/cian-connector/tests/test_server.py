@@ -1011,3 +1011,10 @@ def test_parse_offers_does_not_fabricate_zero_total_from_boolean():
     assert server._parse_offers({"data": {"offersSerialized": [], "aggregatedCount": False}}) == ([], None)
     assert server._parse_offers({"data": {"offersSerialized": [], "aggregatedCount": True}}) == ([], None)
     assert server._parse_offers({"data": {"offersSerialized": [], "aggregatedCount": 0}}) == ([], 0)
+
+
+def test_extract_offer_id_rejects_oversized_digit_strings_and_zero() -> None:
+    huge = "9" * 5000
+    assert server._extract_offer_id(huge) is None
+    assert server._extract_offer_id(f"https://www.cian.ru/sale/flat/{huge}/") is None
+    assert server._extract_offer_id("000000") is None

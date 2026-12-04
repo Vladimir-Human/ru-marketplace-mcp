@@ -1493,3 +1493,15 @@ def test_card_page_without_strike_evidence_leaves_roles_unknown() -> None:
     assert item is not None
     assert (item["price_rub"], item["wallet_price_rub"], item["price_original_rub"]) == (None, None, None)
     assert any("price roles unknown" in w for w in warnings)
+
+
+def test_store_rating_regex_removed_and_seller_parser_linear() -> None:
+    import time
+
+    assert not hasattr(D, "_STORE_RATING_RE")
+    attack = " " * 4000 + "!"
+    t0 = time.perf_counter()
+    assert D._store_from_seller_texts([attack]) == ("!", None)
+    assert D._store_from_seller_texts(["a" + " " * 4000 + "!"]) == ("a" + " " * 4000 + "!", None)
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 0.05, f"_store_from_seller_texts took {elapsed:.3f}s"

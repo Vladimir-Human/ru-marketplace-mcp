@@ -983,3 +983,11 @@ def test_parse_search_items_rejects_boolean_total():
     assert avito_parse._parse_search_items({"items": [], "totalCount": True}) == ([], None)
     assert avito_parse._parse_search_items({"items": [], "totalCount": False}) == ([], None)
     assert avito_parse._parse_search_items({"items": [], "totalCount": 0}) == ([], 0)
+
+
+def test_extract_item_id_rejects_oversized_digit_strings_and_zero() -> None:
+    huge = "9" * 5000
+    assert server._extract_item_id(huge) is None
+    assert server._extract_item_id(f"item_{huge}") is None
+    assert server._extract_item_id(f"https://www.avito.ru/moskva/x_{huge}") is None
+    assert server._extract_item_id("000000") is None

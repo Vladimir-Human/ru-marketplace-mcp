@@ -233,7 +233,6 @@ _RATING_ONLY_RE = re.compile(r"^(\d(?:[.,]\d)?)$")
 _STORE_RATING_ONLY_RE = re.compile(r"^(\d[.,]\d)$")
 _COUNT_ONLY_RE = re.compile(rf"^[·•]?{_SP}*(\d[\d \u00a0\u2009\u202f]*){_SP}+оцен", re.IGNORECASE)
 _BRAND_NAME_RE = re.compile(r"^(.{1,80}?) / (.+)$")
-_STORE_RATING_RE = re.compile(r"^(.*?)[\s★]*(\d[.,]\d)?\s*$")
 _COUNTRY_RE = re.compile(r"^([A-Z]{2})\s*,")
 _BUY_LINES = frozenset({"купить сейчас", "добавить в корзину", "в корзину", "купить"})
 _OUT_OF_STOCK_RE = re.compile(r"нет в наличии|товар закончился|сообщить о поступлении|нет на складе", re.IGNORECASE)
@@ -514,7 +513,7 @@ _NAME_LIKE_RE = re.compile(r"[A-Za-zА-Яа-яЁё]{3,}")
 _NOT_A_STORE = re.compile(
     r"^(смотрите также|стать продавцом|похожие|все товары|в каталог|оценки|отзыв|поделитесь|розыгрыш)", re.IGNORECASE
 )
-_STORE_WITH_RATING_RE = re.compile(r"^(.+?)[\s★]*(\d[.,]\d)$")
+_STORE_WITH_RATING_RE = re.compile(r"^(.*[^\s★])[\s★]*+(\d[.,]\d)$")
 
 
 def _store_from_buy_block(tail: list[str], delivery_index: int | None) -> tuple[str, float | None]:

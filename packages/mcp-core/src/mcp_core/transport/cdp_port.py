@@ -10,7 +10,7 @@ Chrome without ever attaching to an unrelated browser on another port.
 # START_MODULE_CONTRACT
 # PURPOSE: Manage CDP host/port env parsing, persisted scraping-profile port state, and loopback free-port fallback.
 # SCOPE: Loopback-only fallback policy, atomic .cdp-port.json I/O, candidate range parsing, and bind-verified free port selection.
-# DEPENDS: mcp_core.logging; mcp_core.transport.cdp_probe; stdlib errno,json,math,os,socket,tempfile,time,collections.abc,pathlib.
+# DEPENDS: mcp_core.logging; mcp_core.transport.cdp_probe; stdlib errno,json,math,os,socket,tempfile,threading,time,collections.abc,pathlib.
 # LINKS: M-CDP-PORT; M-CDP-PROBE; M-CHROME-CDP; R-CDP-PORT-FALLBACK; R-CDP-PORT-OWNER.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -43,6 +43,7 @@ import os
 import socket
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
@@ -61,6 +62,11 @@ LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 _DISABLED_VALUES = frozenset({"0", "false", "no", "off"})
 _WSAEADDRINUSE = 10048
 _WSAEACCES = 10013
+_REPLACE_RETRIES = 30
+_REPLACE_BASE_DELAY_S = 0.001
+_REPLACE_MAX_DELAY_S = 0.015
+_READ_RETRIES = 8
+_PERSIST_LOCK = threading.Lock()
 
 
 def _parse_valid_port(raw: str | None) -> int | None:
@@ -107,7 +113,11 @@ def host_from_env(environ: Mapping[str, str] | None = None) -> str:
     """Resolve ``CHROME_CDP_HOST``, falling back to loopback on malformed values."""
     env = os.environ if environ is None else environ
     raw = env.get("CHROME_CDP_HOST", "127.0.0.1").strip()
-    if not raw or any(ch in raw for ch in ("/", "@", " ")):
+    if (
+        not raw
+        or any(ch in raw for ch in ("/", "\\", "@", "?", "#"))
+        or any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in raw)
+    ):
         return "127.0.0.1"
     if ":" in raw:
         if raw.startswith("[") and raw.endswith("]"):
@@ -215,16 +225,25 @@ def port_file_path(profile_dir: str | Path) -> Path:
 def read_persisted_port(profile_dir: str | Path) -> int | None:
     """Read a validated loopback port from ``SCRAPING_PROFILE/.cdp-port.json``."""
     path = port_file_path(profile_dir)
-    try:
-        if path.is_symlink() or not path.is_file():
+    with _PERSIST_LOCK:
+        try:
+            if path.is_symlink() or not path.is_file():
+                return None
+            raw = b""
+            for attempt in range(_READ_RETRIES):
+                try:
+                    with path.open("rb") as handle:
+                        raw = handle.read(_PORT_FILE_MAX_BYTES + 1)
+                    break
+                except PermissionError:
+                    if attempt == _READ_RETRIES - 1:
+                        raise
+                    time.sleep(_REPLACE_BASE_DELAY_S)
+            if not raw or len(raw) > _PORT_FILE_MAX_BYTES:
+                return None
+            data = json.loads(raw.decode("utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
             return None
-        with path.open("rb") as handle:
-            raw = handle.read(_PORT_FILE_MAX_BYTES + 1)
-        if not raw or len(raw) > _PORT_FILE_MAX_BYTES:
-            return None
-        data = json.loads(raw.decode("utf-8"))
-    except (OSError, UnicodeDecodeError, ValueError):
-        return None
     if not isinstance(data, dict):
         return None
     port = data.get("port")
@@ -244,6 +263,19 @@ def read_persisted_port(profile_dir: str | Path) -> int | None:
     return port
 
 
+def _atomic_replace(src: Path, dst: Path) -> None:
+    """Replace ``dst`` with ``src``, retrying transient Windows NTFS sharing collisions."""
+    stagger = (threading.get_ident() % 7) * 0.0005
+    for attempt in range(_REPLACE_RETRIES):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == _REPLACE_RETRIES - 1:
+                raise
+            time.sleep(min(_REPLACE_BASE_DELAY_S * (attempt + 1), _REPLACE_MAX_DELAY_S) + stagger)
+
+
 # START_CONTRACT: write_persisted_port
 # PURPOSE: Atomically persist a launched fallback loopback port inside SCRAPING_PROFILE.
 # INPUTS: Scraping profile path, validated loopback port and host, optional spawned Chrome PID.
@@ -258,59 +290,61 @@ def write_persisted_port(
     pid: int | None = None,
 ) -> bool:
     """Atomically write ``SCRAPING_PROFILE/.cdp-port.json`` without leaking paths."""
-    if not (1 <= port <= 65535) or host not in LOOPBACK_HOSTS:
+    if isinstance(port, bool) or not isinstance(port, int) or not (1 <= port <= 65535) or host not in LOOPBACK_HOSTS:
         return False
     directory = Path(profile_dir)
     target = port_file_path(directory)
     tmp_path: Path | None = None
-    try:
-        directory.mkdir(parents=True, exist_ok=True)
-        if target.is_symlink():
-            return False
-        payload = json.dumps(
-            {
-                "version": 1,
-                "host": host,
-                "port": port,
-                "updated_at": round(time.time(), 3),
-                "pid": pid if isinstance(pid, int) and not isinstance(pid, bool) and pid > 0 else None,
-            },
-            sort_keys=True,
-        )
-        fd, raw_tmp = tempfile.mkstemp(prefix=".cdp-port.", suffix=".tmp", dir=str(directory))
-        tmp_path = Path(raw_tmp)
+    with _PERSIST_LOCK:
         try:
-            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(payload + "\n")
-                handle.flush()
-                os.fsync(handle.fileno())
-        except BaseException:
+            directory.mkdir(parents=True, exist_ok=True)
+            if target.is_symlink():
+                return False
+            payload = json.dumps(
+                {
+                    "version": 1,
+                    "host": host,
+                    "port": port,
+                    "updated_at": round(time.time(), 3),
+                    "pid": pid if isinstance(pid, int) and not isinstance(pid, bool) and pid > 0 else None,
+                },
+                sort_keys=True,
+            )
+            fd, raw_tmp = tempfile.mkstemp(prefix=".cdp-port.", suffix=".tmp", dir=str(directory))
+            tmp_path = Path(raw_tmp)
             try:
-                tmp_path.unlink(missing_ok=True)
-            except OSError:
-                pass
-            raise
-        os.replace(tmp_path, target)
-        tmp_path = None
-        return True
-    except OSError as exc:
-        log_event("cdp.port_persist_failed", port=port, error_type=type(exc).__name__)
-        if tmp_path is not None:
-            try:
-                tmp_path.unlink(missing_ok=True)
-            except OSError:
-                pass
-        return False
+                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+                    handle.write(payload + "\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            except BaseException:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                raise
+            _atomic_replace(tmp_path, target)
+            tmp_path = None
+            return True
+        except OSError as exc:
+            log_event("cdp.port_persist_failed", port=port, error_type=type(exc).__name__)
+            if tmp_path is not None:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            return False
 
 
 def clear_persisted_port(profile_dir: str | Path) -> None:
     """Remove an existing regular ``.cdp-port.json`` when Chrome runs on the default port."""
     target = port_file_path(profile_dir)
-    try:
-        if target.exists() and not target.is_symlink() and target.is_file():
-            target.unlink()
-    except OSError:
-        return
+    with _PERSIST_LOCK:
+        try:
+            if target.exists() and not target.is_symlink() and target.is_file():
+                target.unlink()
+        except OSError:
+            return
 
 
 def sync_persisted_port(
@@ -347,7 +381,7 @@ def _try_exclusive_bind(bind_host: str, port: int, family: int) -> tuple[bool, i
 
 def is_loopback_port_free(host: str, port: int) -> bool:
     """True when nothing holds ``port`` on loopback and Chrome can bind it."""
-    if host not in LOOPBACK_HOSTS or not (1 <= port <= 65535):
+    if host not in LOOPBACK_HOSTS or isinstance(port, bool) or not isinstance(port, int) or not (1 <= port <= 65535):
         return False
     ok_v4, _ = _try_exclusive_bind("127.0.0.1", port, socket.AF_INET)
     if not ok_v4:

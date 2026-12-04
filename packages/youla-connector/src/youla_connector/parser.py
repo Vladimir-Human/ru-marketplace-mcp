@@ -111,7 +111,10 @@ def kopecks_to_rub(value: Any) -> float | None:
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        num = float(value)
+        try:
+            num = float(value)
+        except OverflowError:
+            return None
     else:
         return None
     if not math.isfinite(num) or num <= 0:

@@ -166,7 +166,7 @@ _REVIEW_SORT_ALIASES = {
     "lowest": "score_asc",
     "complaints": "score_asc",
 }
-PRODUCT_SLUG_RE = re.compile(r"^/product/(?:[^/]*-)?(\d+)/?$")
+PRODUCT_SLUG_RE = re.compile(r"^/product/(?:[^/]*-)?([0-9]+)/?$")
 
 # How many search tiles one answer carries. The composer page holds more, so
 # the answer names the parsed total separately and says when it cut the page.
@@ -618,7 +618,9 @@ def _decode_composer_json(status_code: int, body: str, tier: str, what: str, *, 
 
 def _canonical_product_path_from_input(raw_input: str) -> tuple[str | None, dict[str, Any] | None]:
     raw = raw_input.strip()
-    if raw.isdigit():
+    if raw.isascii() and raw.isdigit():
+        if len(raw) > 64 or int(raw) <= 0:
+            return None, {"status": "error", "type": "invalid_arguments", "message": "Ozon product id must be positive"}
         return f"/product/{raw}/", None
     try:
         parts = urllib.parse.urlsplit(raw)
@@ -643,7 +645,7 @@ def _canonical_product_path_from_input(raw_input: str) -> tuple[str | None, dict
     if not normalized.endswith("/"):
         normalized += "/"
     match = PRODUCT_SLUG_RE.match(normalized)
-    if not match:
+    if not match or len(match.group(1)) > 64 or int(match.group(1)) <= 0:
         return None, {
             "status": "error",
             "type": "invalid_arguments",

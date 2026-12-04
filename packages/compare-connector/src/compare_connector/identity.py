@@ -2,7 +2,7 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Extract and compare product identifiers, capacity/packaging/color tokens, size/model lists and query model tokens.
 # SCOPE: Pure text/identifier helpers with no I/O, network or browser access.
-# DEPENDS: Pydantic; stdlib re, unicodedata, collections.abc, typing.
+# DEPENDS: Pydantic; mcp_core.text_norm; stdlib re, unicodedata, collections.abc, typing.
 # LINKS: M-COMPARE; M-COMPARE-DECIDE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-SIZE-LIST;
 #        R-COMPARE-MODEL-LIST; R-COMPARE-MODEL-TOKENS; R-COMPARE-DEEP-TRAPS.
 # END_MODULE_CONTRACT
@@ -23,6 +23,7 @@ import unicodedata
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from mcp_core.text_norm import normalize_text
 from pydantic import BaseModel, Field
 
 
@@ -67,7 +68,7 @@ def _text(value: Any) -> str:
     # particular, 400638133393.1 must never become a valid GTIN after cleanup.
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         return ""
-    return unicodedata.normalize("NFC", str(value).strip())
+    return unicodedata.normalize("NFC", normalize_text(str(value).strip()))
 
 
 def normalize_mpn(value: Any) -> str:
@@ -448,8 +449,8 @@ def match_product_identity(expected: ProductIdentity, observed: ProductIdentity)
 # many ways), as do sizes (sizes_conflict owns them) and the generic words below.
 _WORD_EDGE = "0-9a-zа-яё"
 _DECIMAL_RUN = r"[0-9]+(?:[.,][0-9]+)+"
-_LATIN_PART = rf"(?:[a-z]+|{_DECIMAL_RUN}|[0-9]+)+"
-_LATIN_TOKEN = re.compile(rf"(?<![{_WORD_EDGE}]){_LATIN_PART}(?:[-]{_LATIN_PART})*(?![{_WORD_EDGE}])")
+_LATIN_PART = r"(?>(?:[a-z]++|[0-9]++(?:[.,][0-9]++)*+)++)"
+_LATIN_TOKEN = re.compile(rf"(?<![{_WORD_EDGE}]){_LATIN_PART}(?:[-]{_LATIN_PART})*+(?![{_WORD_EDGE}])")
 _RUNS = re.compile(rf"[a-z]+|{_DECIMAL_RUN}|[0-9]+")
 # One spelling per product line: titles write "PS5", "PS 5" and "PlayStation 5", "S25+" / "S25 Plus",
 # and hardware suffixes attached ("14600KF", "4070Ti"), hyphenated ("14600-KF") or spaced ("14600 KF").
@@ -513,7 +514,7 @@ _NEXT_WORD = re.compile(r"[\s-]*([0-9a-zа-яё]+)")
 
 
 def _fold(text: str) -> str:
-    folded = unicodedata.normalize("NFKC", text).casefold()
+    folded = unicodedata.normalize("NFKC", normalize_text(text)).casefold()
     for pattern, spelling in _ALIASES:
         folded = pattern.sub(spelling, folded)
     return folded

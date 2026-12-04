@@ -1566,6 +1566,12 @@ def _windows_chrome_ua_override(browser_version: Mapping[str, Any]) -> dict[str,
 
 
 # START_BLOCK_OWNED_NAVIGATION
+def _create_target_params() -> dict[str, Any]:
+    # Omit background on win32/headless (Chrome 158+ defers Page init/detach).
+    bg = STEALTH and not HEADLESS and sys.platform != "win32"
+    return {"url": "about:blank", "background": True} if bg else {"url": "about:blank"}
+
+
 @asynccontextmanager
 async def _raw_cdp_page(
     url: str,
@@ -1589,14 +1595,8 @@ async def _raw_cdp_page(
     async with _websockets.connect(
         browser_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S
     ) as bws:
-        # ``background`` keeps the new tab from activating the window: without
-        # it Chrome comes to the front on every call (and macOS follows it to
-        # its Space). Chrome-only parameter, and this path is Chrome-only.
-        create_params: dict[str, Any] = {"url": "about:blank"}
-        if STEALTH:
-            create_params["background"] = True
         browser = _RawCdpPage(bws, "")
-        created = await browser._send("Target.createTarget", create_params, timeout=_RAW_CONNECT_TIMEOUT_S)
+        created = await browser._send("Target.createTarget", _create_target_params(), timeout=_RAW_CONNECT_TIMEOUT_S)
         target_id = created.get("targetId")
         if not isinstance(target_id, str) or not target_id:
             raise RuntimeError("CDP Target.createTarget returned no targetId")
@@ -1917,7 +1917,7 @@ async def _new_tab(ctx: BrowserContext) -> Page:
 
     try:
         async with asyncio.timeout(_TAB_OP_TIMEOUT_S):
-            created = await cdp.send("Target.createTarget", {"url": "about:blank", "background": True})
+            created = await cdp.send("Target.createTarget", _create_target_params())
             created_id = created.get("targetId")
             if not isinstance(created_id, str) or not created_id:
                 raise RuntimeError("CDP Target.createTarget returned no targetId")

@@ -1331,3 +1331,8 @@ def test_parse_items_rejects_boolean_total():
     assert server._parse_items({"items": [], "total": True}) == ([], None, True)
     assert server._parse_items({"items": [], "total": False}) == ([], None, True)
     assert server._parse_items({"items": [], "total": 0}) == ([], 0, True)
+
+
+def test_extract_item_id_rejects_zero_and_oversized_ids() -> None:
+    for bad in ("0", "00000", "0_123", "https://megamarket.ru/catalog/details/item-00000/", "9" * 5000):
+        assert server._extract_item_id(bad) is None, f"expected None for {bad[:30]!r}"

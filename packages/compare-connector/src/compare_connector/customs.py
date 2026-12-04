@@ -56,7 +56,10 @@ def _rub(amount: float) -> str:
 def _valid_non_negative(value: object) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    number = float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
     return number if math.isfinite(number) and number >= 0.0 else None
 
 
@@ -65,7 +68,10 @@ def parse_eur_rub_rate(raw: object) -> float | None:
     if raw is None or isinstance(raw, bool):
         return None
     if isinstance(raw, (int, float)):
-        number = float(raw)
+        try:
+            number = float(raw)
+        except OverflowError:
+            return None
     elif isinstance(raw, str):
         text = raw.strip()
         if not text:
@@ -117,15 +123,20 @@ def calculate_customs_duty(
         return None
     if as_of >= RF_2027_VAT_START:
         duty = round(price * VAT_2027_RATE, 2)
+        landed = round(price + duty, 2)
+        if not (math.isfinite(duty) and math.isfinite(landed)):
+            return None
         return CustomsDutyEstimate(
             duty_rub=duty,
-            landed_price_rub=round(price + duty, 2),
+            landed_price_rub=landed,
             regime=REGIME_RF_2027_VAT22,
         )
     rate = parse_eur_rub_rate(eur_rub_rate)
     if rate is None:
         return None
     price_eur = price / rate
+    if not math.isfinite(price_eur):
+        return None
     if price_eur <= PRE_2027_THRESHOLD_EUR:
         return CustomsDutyEstimate(
             duty_rub=0.0,
@@ -133,9 +144,12 @@ def calculate_customs_duty(
             regime=REGIME_RF_PRE_2027,
         )
     duty = round((price_eur - PRE_2027_THRESHOLD_EUR) * PRE_2027_DUTY_RATE * rate + broker, 2)
+    landed = round(price + duty, 2)
+    if not (math.isfinite(duty) and math.isfinite(landed)):
+        return None
     return CustomsDutyEstimate(
         duty_rub=duty,
-        landed_price_rub=round(price + duty, 2),
+        landed_price_rub=landed,
         regime=REGIME_RF_PRE_2027,
     )
 
@@ -155,30 +169,35 @@ def ozon_duty_decision(
 ) -> tuple[CustomsDutyEstimate | None, str]:
     """Resolve an Ozon Global card's customs duty from Ozon's widget estimate or fallback RF formula."""
     label = f"ozon/{sku or '?'}"
+    everyday_num = parse_eur_rub_rate(everyday)
+    if everyday_num is None:
+        return None, f"customs_duty: {label} checkout price is invalid; cannot estimate customs duty"
     valid_widget = parse_eur_rub_rate(widget_duty)
     if valid_widget is not None:
         duty = round(valid_widget, 2)
-        landed = round(everyday + duty, 2)
-        est = CustomsDutyEstimate(duty_rub=duty, landed_price_rub=landed, regime=REGIME_OZON_ESTIMATE)
-        note = (
-            f"info:customs_duty_included: {label}: checkout {_rub(everyday)} ₽ + ~{_rub(duty)} ₽ "
-            f"customs duty ({REGIME_OZON_ESTIMATE}) = {_rub(landed)} ₽ landed"
-        )
-        return est, note
-    calculated = calculate_customs_duty(everyday, as_of=as_of, eur_rub_rate=eur_rub_rate)
+        landed = round(everyday_num + duty, 2)
+        if math.isfinite(duty) and math.isfinite(landed):
+            est = CustomsDutyEstimate(duty_rub=duty, landed_price_rub=landed, regime=REGIME_OZON_ESTIMATE)
+            note = (
+                f"info:customs_duty_included: {label}: checkout {_rub(everyday_num)} ₽ + ~{_rub(duty)} ₽ "
+                f"customs duty ({REGIME_OZON_ESTIMATE}) = {_rub(landed)} ₽ landed"
+            )
+            return est, note
+    rate = parse_eur_rub_rate(eur_rub_rate)
+    calculated = calculate_customs_duty(everyday_num, as_of=as_of, eur_rub_rate=rate)
     if calculated is not None:
         if calculated.regime == REGIME_RF_2027_VAT22:
             rule_text = f"{REGIME_RF_2027_VAT22}: 0 EUR threshold, 22% VAT"
         else:
-            rule_text = f"{REGIME_RF_PRE_2027}: 200 EUR threshold at {eur_rub_rate:g} RUB/EUR"
+            rule_text = f"{REGIME_RF_PRE_2027}: 200 EUR threshold at {rate:g} RUB/EUR"
         note = (
-            f"info:customs_duty_estimated: {label}: checkout {_rub(everyday)} ₽ + ~{_rub(calculated.duty_rub)} ₽ "
+            f"info:customs_duty_estimated: {label}: checkout {_rub(everyday_num)} ₽ + ~{_rub(calculated.duty_rub)} ₽ "
             f"customs duty ({rule_text}) = {_rub(calculated.landed_price_rub)} ₽ landed"
         )
         return calculated, note
     note = (
         f"customs_duty: {label} also needs a customs payment on delivery (amount not stated) "
-        f"that its {_rub(everyday)} ₽ price leaves out, so it is not ranked; "
+        f"that its {_rub(everyday_num)} ₽ price leaves out, so it is not ranked; "
         "pass eur_rub_rate or set COMPARE_EUR_RUB_RATE to estimate"
     )
     return None, note

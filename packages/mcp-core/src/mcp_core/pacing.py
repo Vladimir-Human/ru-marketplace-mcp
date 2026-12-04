@@ -255,11 +255,16 @@ class HostCooldowns:
         key = normalize_host(host)
         if not key or isinstance(retry_after_s, bool):
             return 0.0
-        delay = float(retry_after_s)
+        try:
+            delay = float(retry_after_s)
+        except (OverflowError, TypeError, ValueError):
+            return 0.0
         if not math.isfinite(delay) or delay <= 0.0:
             return 0.0
         now = self._now()
         candidate_until = now + delay
+        if not math.isfinite(candidate_until):
+            return 0.0
         existing = self._entries.get(key)
         if existing is not None and existing.until > now:
             if candidate_until > existing.until:

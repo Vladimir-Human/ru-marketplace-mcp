@@ -277,3 +277,9 @@ def test_a_search_hit_without_the_flag_is_unknown():
     assert item_state.search_availability({"id": 1, "isReserved": "true"}) == "unknown"
     assert item_state.search_availability({"id": 1, "isReserved": True}) == "reserved"
     assert item_state.search_availability({"id": 1, "isReserved": False}) == "active"
+
+
+def test_photo_url_allowed_rejects_control_chars_and_rub_bounds_huge_ints() -> None:
+    assert item_state.photo_url_allowed("https://00.img.avito.st/\r\nX-Evil: 1") is False
+    assert item_state.photo_url_allowed("https://00.img.avito.st/\x00a.jpg") is False
+    assert item_state._rub(10**400) is None

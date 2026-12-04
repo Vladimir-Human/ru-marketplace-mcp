@@ -245,6 +245,8 @@ class _FakeContext:
 
 async def test_new_tab_creates_the_target_in_the_background_when_stealth_is_on(monkeypatch):
     monkeypatch.setattr(chrome_cdp, "STEALTH", True)
+    monkeypatch.setattr(chrome_cdp, "HEADLESS", False)
+    monkeypatch.setattr(chrome_cdp.sys, "platform", "darwin")
     cdp = _FakeCdp()
     ctx = _FakeContext(_FakeBrowser(cdp))
 

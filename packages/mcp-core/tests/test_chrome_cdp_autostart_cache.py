@@ -93,13 +93,22 @@ async def test_concurrent_callers_after_a_failure_make_exactly_one_attempt(autos
 
 
 @pytest.mark.req("R-CDP-AUTOSTART-NEGATIVE-CACHE")
-async def test_a_caller_already_waiting_on_the_lock_does_not_retry(autostart):
+async def test_a_caller_already_waiting_on_the_lock_does_not_retry(autostart, monkeypatch):
+    contended = asyncio.Event()
+
+    class _SignallingLock(asyncio.Lock):
+        async def acquire(self) -> bool:
+            if self.locked():
+                contended.set()
+            return await super().acquire()
+
+    monkeypatch.setattr(chrome_cdp, "_AUTOSTART_LOCK", _SignallingLock())
     autostart["release"].clear()
     first = asyncio.create_task(chrome_cdp._ensure_cdp_running())
     assert await asyncio.to_thread(autostart["entered"].wait, 2.0) is True
 
     second = asyncio.create_task(chrome_cdp._ensure_cdp_running())
-    await asyncio.sleep(0.01)  # the second caller is now parked on the autostart lock
+    await asyncio.wait_for(contended.wait(), timeout=2.0)
 
     autostart["release"].set()
     first_result = await first

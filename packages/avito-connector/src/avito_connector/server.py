@@ -172,7 +172,7 @@ AVITO_HEADERS = {
 }
 
 # Item URL slugs: /moskva/noutbuki/thinkpad_x1_1234567890 — the id is the tail.
-_ITEM_ID_RE = re.compile(r"_(\d{6,})(?:\?|/|$)")
+_ITEM_ID_RE = re.compile(r"_([0-9]{6,64})(?:\?|/|$)")
 # Paths a full URL may keep: an item-page shape only — /<id>, /<slug>_<id> or
 # /<city>/<category>/<slug>_<id>, the shapes of every captured item URL and
 # fixture. Every segment is a plain ASCII slug ([A-Za-z0-9_-]): that is what
@@ -490,10 +490,10 @@ def _extract_item_id(raw: str) -> int | None:
     never existed.
     """
     raw = raw.strip()
-    if raw.isdigit():
-        return int(raw) if len(raw) >= 6 else None
-    if re.fullmatch(rf"{_SLUG_CHARS}+_(\d{{6,}})", raw):
-        return int(raw.rsplit("_", 1)[-1])
+    if raw.isascii() and raw.isdigit():
+        return (int(raw) or None) if 6 <= len(raw) <= 64 else None
+    if m := re.fullmatch(rf"{_SLUG_CHARS}+_([0-9]{{6,64}})", raw):
+        return int(m.group(1)) or None
     if raw.startswith("/") and not raw.startswith("//") and "\\" not in raw:
         path = urllib.parse.urlsplit(raw).path
     elif url_on_hosts(raw, ALLOWED_HOSTS, allow_schemeless=True):
@@ -501,7 +501,7 @@ def _extract_item_id(raw: str) -> int | None:
     else:
         return None
     match = _ITEM_ID_RE.search(path)
-    return int(match.group(1)) if match else None
+    return (int(match.group(1)) or None) if match else None
 
 
 def _valid_location_id(raw: str) -> bool:

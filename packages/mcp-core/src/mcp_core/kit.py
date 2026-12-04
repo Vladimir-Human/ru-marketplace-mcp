@@ -99,28 +99,48 @@ def blocked_error(message: str, *, pacer: Pacer, detail: str = "", status_code: 
 # START_BLOCK_HOST_POLICY
 
 
+def _has_control_chars(text: str) -> bool:
+    return any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text)
+
+
 def url_on_hosts(url: str, hosts: Collection[str], *, allow_schemeless: bool = False) -> bool:
     """HTTP(S) on an exact host; only a leading-dot entry admits subdomains.
 
     Input checks and navigation share this rule (R-NAV-HOSTS.invariant).
-    Malformed authorities and browser-significant backslashes fail closed.
-    Only input parsers may opt into HTTPS for links with no scheme and no //;
-    navigation keeps requiring an explicit HTTP(S) scheme.
+    Malformed authorities, userinfo, control chars, leading/empty DNS labels,
+    and browser-significant backslashes fail closed. Only input parsers may
+    opt into HTTPS for links with no scheme and no //; navigation keeps
+    requiring an explicit HTTP(S) scheme.
     """
+    if not isinstance(url, str) or not url or _has_control_chars(url):
+        return False
     try:
         parts = urllib.parse.urlsplit(url)
         if allow_schemeless and not parts.scheme and "//" not in url:
             parts = urllib.parse.urlsplit("https://" + url)
         _ = parts.port
-        host = (parts.hostname or "").rstrip(".").lower()
+        raw_host = (parts.hostname or "").lower()
     except ValueError:
         return False
-    allowed = {item.lower().rstrip(".") for item in hosts}
+    if (
+        not raw_host
+        or raw_host.startswith(".")
+        or ".." in raw_host
+        or parts.username is not None
+        or parts.password is not None
+        or "@" in parts.netloc
+        or "\\" in parts.netloc
+    ):
+        return False
+    host = raw_host[:-1] if raw_host.endswith(".") else raw_host
+    allowed = {item.lower().removesuffix(".") for item in hosts}
     return (
         parts.scheme in {"http", "https"}
         and bool(host)
-        and "\\" not in parts.netloc
-        and (host in allowed or any(item.startswith(".") and host.endswith(item) for item in allowed))
+        and (
+            host in allowed
+            or any(item.startswith(".") and len(host) > len(item) and host.endswith(item) for item in allowed)
+        )
     )
 
 
@@ -129,9 +149,13 @@ def page_link(raw: object, site: str, hosts: Collection[str]) -> str:
 
     A site-relative path ("/catalog/...") becomes ``site`` + path; an https link on
     ``hosts`` (the registry's page_hosts) is kept; anything else - another host, plain
-    http, a scheme-relative "//host" or a bare path - is dropped as empty.
+    http, a scheme-relative "//host", control chars, userinfo or a bare path - is dropped as empty.
     """
-    path = raw.strip() if isinstance(raw, str) else ""
+    if not isinstance(raw, str):
+        return ""
+    path = raw.strip(" ")
+    if not path or _has_control_chars(path):
+        return ""
     if path.startswith("/") and not path.startswith("//") and "\\" not in path:
         return site.rstrip("/") + path
     return path if path.startswith("https://") and url_on_hosts(path, hosts) else ""

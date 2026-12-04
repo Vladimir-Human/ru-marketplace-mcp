@@ -493,30 +493,30 @@ async def test_degraded_yandex_rows_never_rank_with_a_subscription_price(monkeyp
 
 async def test_sources_run_concurrently(monkeypatch):
     """Serial queries would make a four-source comparison unusably slow."""
-    started: list[float] = []
+    started: list[str] = []
+    all_started = asyncio.Event()
 
-    async def make(delay: float):
+    def make(name: str):
         async def impl(query, limit):
-            started.append(asyncio.get_running_loop().time())
-            await asyncio.sleep(delay)
+            started.append(name)
+            if len(started) == 3:
+                all_started.set()
+            # Deterministic concurrency barrier: serial execution deadlocks and times out.
+            await asyncio.wait_for(all_started.wait(), timeout=2.0)
             return [offer("x", 100.0)]
 
         return impl
 
     impls = {
-        "wildberries": await make(0.1),
-        "yandex_market": await make(0.1),
-        "ozon": await make(0.1),
+        "wildberries": make("wildberries"),
+        "yandex_market": make("yandex_market"),
+        "ozon": make("ozon"),
     }
     stub_sources(monkeypatch, impls)
 
-    loop_start = asyncio.get_running_loop().time()
     await server.compare_prices(query="тест")
-    elapsed = asyncio.get_running_loop().time() - loop_start
 
-    assert len(started) == 3
-    # Concurrent: ~0.1s total rather than ~0.3s serial.
-    assert elapsed < 0.25
+    assert sorted(started) == ["ozon", "wildberries", "yandex_market"]
 
 
 # -------------------------------------------------------------- validation ----

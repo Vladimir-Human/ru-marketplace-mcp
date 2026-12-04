@@ -604,3 +604,16 @@ def test_parse_search_still_falls_back_to_schema_org_when_zone_is_missing():
     assert result["items"][0]["source"] == "ld+json"
     assert result["items"][0]["price_with_plus"] == 123.0
     assert "price_rub" not in result["items"][0]
+
+
+def test_ssr_unclosed_blocks_no_quadratic_redos() -> None:
+    import time
+
+    patch_attack = '<noframes data-apiary="patch">' * 2000
+    ldjson_attack = '<script type="application/ld+json">' * 2000
+    t0 = time.perf_counter()
+    assert ssr.parse_search(patch_attack)["items"] == []
+    card = ssr.parse_card(ldjson_attack)
+    assert not card.get("title")
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 0.05, f"Yandex SSR unclosed-tag parse took {elapsed:.3f}s"

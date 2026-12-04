@@ -5,7 +5,7 @@ import json
 import time
 from contextlib import asynccontextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from threading import Thread, Timer
+from threading import Event, Thread, Timer
 from unittest.mock import Mock
 
 import pytest
@@ -15,12 +15,17 @@ from mcp_core.transport import chrome_cdp
 
 @pytest.fixture
 def endpoint(monkeypatch):
-    reply = [404, b"", 0.0]
+    reply: list = [404, b"", 0.0, None, None]
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            status, body, delay = reply if self.path == "/json/version" else (404, b"", 0.0)
-            time.sleep(delay)
+            status, body, delay, arrived, gate = reply if self.path == "/json/version" else (404, b"", 0.0, None, None)
+            if arrived is not None:
+                arrived.set()
+            if gate is not None:
+                gate.wait(timeout=5.0)
+            elif delay:
+                time.sleep(delay)
             self.send_response(status)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -41,9 +46,9 @@ def endpoint(monkeypatch):
         monkeypatch.setattr(chrome_cdp, "_autostart_failure", None)
         worker = None
 
-        def listen(status=404, body=b"", delay=0.0):
+        def listen(status=404, body=b"", delay=0.0, *, arrived=None, gate=None):
             nonlocal worker
-            reply[:] = [status, body, delay]
+            reply[:] = [status, body, delay, arrived, gate]
             if worker is None:  # A later call only changes the answer.
                 server.server_activate()
                 worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
@@ -245,7 +250,9 @@ async def _enter_get_browser():
 async def test_a_slow_devtools_answer_does_not_stall_other_coroutines(endpoint, monkeypatch, call):
     port, listen = endpoint
     version = json.dumps({"webSocketDebuggerUrl": f"ws://127.0.0.1:{port}/devtools/browser/test"}).encode()
-    listen(200, version, delay=2.0)
+    arrived = Event()
+    gate = Event()
+    listen(200, version, arrived=arrived, gate=gate)
 
     @asynccontextmanager
     async def attached_browser():
@@ -253,19 +260,26 @@ async def test_a_slow_devtools_answer_does_not_stall_other_coroutines(endpoint, 
 
     monkeypatch.setattr(chrome_cdp, "_attach_browser", attached_browser)
     ticks = 0
+    target_ticks = 20
 
     async def other_tool_call():
         nonlocal ticks
-        while True:
-            await asyncio.sleep(0.05)
+        loop = asyncio.get_running_loop()
+        while ticks < target_ticks:
+            tick_done: asyncio.Future[None] = loop.create_future()
+            loop.call_soon(tick_done.set_result, None)
+            await tick_done
             ticks += 1
 
-    other = asyncio.create_task(other_tool_call())
+    probe_task = asyncio.create_task(call())
     try:
-        await call()
+        assert await asyncio.wait_for(asyncio.to_thread(arrived.wait, 5.0), timeout=5.0) is True
+        await asyncio.wait_for(other_tool_call(), timeout=2.0)
+        assert not probe_task.done(), "probe finished before DevTools gate opened"
     finally:
-        other.cancel()
-    assert ticks >= 20, f"the event loop ran only {ticks} ticks during a 2 s probe"
+        gate.set()
+    await asyncio.wait_for(probe_task, timeout=5.0)
+    assert ticks == target_ticks
 
 
 @pytest.mark.req("R-CDP-PORT-OWNER.slow-answer")

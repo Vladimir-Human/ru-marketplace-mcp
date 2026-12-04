@@ -148,7 +148,7 @@ _QUERY_TYPE: dict[tuple[str, str], str] = {
 RoomCount = Literal[1, 2, 3, 4, 5, 6, 7, 9]
 _ROOM_CHOICES = frozenset(get_args(RoomCount))
 _REGION_RE = re.compile(r"^\d{1,7}$")
-_OFFER_ID_RE = re.compile(r"cian\.ru/(?:sale|rent)/[a-z-]+/(\d{6,})(?:[/?#]|$)")
+_OFFER_ID_RE = re.compile(r"cian\.ru/(?:sale|rent)/[a-z-]+/([0-9]{6,64})(?:[/?#]|$)")
 _WAF_MARKER = "cian_waf_block"
 _BOT_CHECK = "cian_bot_check_page"  # the search transport's answer for a tab on the bot check
 # The JSON API's captcha demand, live 2026-11-16: HTTP 403, errors[].code captchaRequired.
@@ -677,10 +677,10 @@ def _extract_offer_id(raw: str) -> int | None:
     ('123') instead of fetching an id that never existed.
     """
     raw = raw.strip()
-    if raw.isdigit():
-        return int(raw) if len(raw) >= 6 else None
+    if raw.isascii() and raw.isdigit():
+        return (int(raw) or None) if 6 <= len(raw) <= 64 else None
     match = _OFFER_ID_RE.search(raw) if url_on_hosts(raw, ALLOWED_HOSTS, allow_schemeless=True) else None
-    return int(match.group(1)) if match else None
+    return (int(match.group(1)) or None) if match else None
 
 
 def _range(low: float | int | None, high: float | int | None) -> dict[str, float | int]:

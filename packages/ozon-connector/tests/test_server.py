@@ -1414,3 +1414,9 @@ def test_review_cursor_is_rebuilt_from_validated_parts_only():
         "?page=0&page_key=abc&sort=usefulness_desc",
     ):
         assert server._safe_review_page_path("123", value) is None
+
+
+def test_canonical_product_path_rejects_zero_and_oversized_ids() -> None:
+    for bad in ("0", "0000", "/product/0/", "https://www.ozon.ru/product/item-0/", "9" * 5000):
+        path, err = server._canonical_product_path_from_input(bad)
+        assert path is None and err is not None, f"expected reject for {bad[:30]!r}, got {path!r}"

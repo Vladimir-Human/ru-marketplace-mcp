@@ -535,8 +535,8 @@ def photo_urls(html: str, item_id: int | None, limit: int = 20) -> list[str]:
 
 
 def photo_url_allowed(url: str) -> bool:
-    """https on ``*.img.avito.st`` only, without credentials or a port other than 443."""
-    if not isinstance(url, str):
+    """https on ``*.img.avito.st`` only, without credentials, control chars, or a port other than 443."""
+    if not isinstance(url, str) or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url):
         return False
     try:
         parts = urlsplit(url)
@@ -547,6 +547,8 @@ def photo_url_allowed(url: str) -> bool:
     return (
         parts.scheme == "https"
         and bool(_PHOTO_HOST.fullmatch(host))
+        and "@" not in parts.netloc
+        and "\\" not in parts.netloc
         and parts.username is None
         and parts.password is None
         and port in (None, 443)
@@ -650,10 +652,10 @@ def _rub(value: Any) -> int | None:
     if isinstance(value, bool):
         return None
     if isinstance(value, int):
-        return value if value > 0 else None
+        return value if 0 < value <= 999_999_999_999 else None
     if isinstance(value, str):
         digits = re.sub(r"[\s\u00a0\u2009\u202f]", "", value)
-        if digits.isdigit() and len(digits) <= 12:
+        if digits.isascii() and digits.isdigit() and len(digits) <= 12:
             return int(digits) or None
     return None
 

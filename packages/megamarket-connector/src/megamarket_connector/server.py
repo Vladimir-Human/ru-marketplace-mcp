@@ -168,10 +168,16 @@ async def _polite_wait() -> None:
 
 
 def _extract_item_id(raw: str) -> str | None:
-    """Pull a goods id out of a megamarket.ru URL or a bare numeric/offer id."""
-    if match := _BARE_ITEM_ID_RE.fullmatch(raw.strip()):
-        return match.group(1)
-    return host_checked_id(raw, hosts=ALLOWED_HOSTS, path_re=_ITEM_ID_RE, bare_re=_BARE_ITEM_ID_RE)
+    """Pull a positive goods id out of a megamarket.ru URL or a bare numeric/offer id."""
+    match = _BARE_ITEM_ID_RE.fullmatch(raw.strip())
+    item_id = (
+        match.group(1)
+        if match
+        else host_checked_id(raw, hosts=ALLOWED_HOSTS, path_re=_ITEM_ID_RE, bare_re=_BARE_ITEM_ID_RE)
+    )
+    if not item_id or not item_id.isascii() or not item_id.isdigit() or len(item_id) > 64 or int(item_id) <= 0:
+        return None
+    return item_id
 
 
 # START_BLOCK_BROWSER_SESSION
