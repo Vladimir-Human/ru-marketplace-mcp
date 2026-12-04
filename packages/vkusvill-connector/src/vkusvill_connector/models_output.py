@@ -49,7 +49,8 @@ class VkusvillProduct(BaseModel):
         default=None,
         description=(
             "Everyday single-unit retail price in roubles (per price_unit, e.g. /шт or /кг). "
-            "None when absent or unparseable — never 0. Never carries wholesale_price_rub or card_price_rub."
+            "None when absent, unparseable, or out of stock (in_stock=False) — never 0. "
+            "Never carries wholesale_price_rub or card_price_rub."
         ),
     )
     wholesale_price_rub: float | None = Field(
@@ -150,7 +151,8 @@ class VkusvillCardResponse(BaseModel):
         default=None,
         description=(
             "Everyday single-unit retail price in roubles (per price_unit). "
-            "None when absent or unparseable — never 0. Never carries wholesale_price_rub or card_price_rub."
+            "None when absent, unparseable, or out of stock (in_stock=False) — never 0. "
+            "Never carries wholesale_price_rub or card_price_rub."
         ),
     )
     wholesale_price_rub: float | None = Field(

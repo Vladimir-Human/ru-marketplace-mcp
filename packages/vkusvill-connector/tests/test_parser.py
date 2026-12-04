@@ -344,6 +344,85 @@ def test_looks_like_captcha_flags_qrator_wall_but_never_healthy_pages() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
+def test_parse_card_honors_cart_button_data_is_green_and_log_price_name() -> None:
+    """Card CartButton data-is-green / data-log-price-name isolate conditional prices even without a notice div."""
+    base = load("card_milk.html")
+    assert 'data-is-green=""' in base and 'data-log-price-name=""' in base
+
+    green_html = base.replace('data-is-green=""', 'data-is-green="Y"', 1)
+    green = parser.parse_card(green_html, slug="moloko-3-49759")
+    assert green["price_rub"] is None
+    assert green["card_price_rub"] == 115.0
+    assert green["wholesale_price_rub"] is None
+
+    bulk_html = base.replace('data-log-price-name=""', 'data-log-price-name="ОЦ,#FF6E00"', 1)
+    bulk = parser.parse_card(bulk_html, slug="moloko-3-49759")
+    assert bulk["price_rub"] is None
+    assert bulk["wholesale_price_rub"] == 115.0
+    assert bulk["card_price_rub"] is None
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
+def test_out_of_stock_clears_all_prices_on_search_and_card() -> None:
+    """Out-of-stock (in_stock=False) listings never retain stale price_rub or unit_price_rub."""
+    oos_search_html = load("search_milk.html").replace("В корзину", "Нет в наличии", 1)
+    s_parsed = parser.parse_search(oos_search_html, page=1)
+    first = s_parsed["items"][0]
+    assert first["in_stock"] is False
+    assert first["price_rub"] is None
+    assert first["wholesale_price_rub"] is None
+    assert first["card_price_rub"] is None
+    assert first["old_price_rub"] is None
+    assert first["unit_price_rub"] is None
+    assert first["unit_price_unit"] == ""
+    # Second item remains in stock with its real price intact.
+    assert s_parsed["items"][1]["in_stock"] is True
+    assert s_parsed["items"][1]["price_rub"] is not None
+
+    oos_card_html = load("card_milk.html").replace("https://schema.org/InStock", "https://schema.org/OutOfStock", 1)
+    c_parsed = parser.parse_card(oos_card_html, slug="moloko-3-49759")
+    assert c_parsed["in_stock"] is False
+    assert c_parsed["price_rub"] is None
+    assert c_parsed["wholesale_price_rub"] is None
+    assert c_parsed["card_price_rub"] is None
+    assert c_parsed["old_price_rub"] is None
+    assert c_parsed["unit_price_rub"] is None
+    assert c_parsed["unit_price_unit"] == ""
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+def test_parse_card_flattens_drifted_jsonld_containers_without_repr_leak() -> None:
+    """Drifted JSON-LD lists/dicts flatten cleanly via R.flatten_text and never leak Python repr()."""
+    drifted = (
+        '<script type="application/ld+json">'
+        '{"@type":"Product","name":["Молоко","alt"],"brand":{"name":["ВкусВилл"]},'
+        '"description":{"text":"Натуральное молоко"},'
+        '"image":{"@type":"ImageObject","url":"https://img.vkusvill.ru/pim/a.jpg"},'
+        '"additionalProperty":[{"name":["Состав"],"value":["Молоко цельное"]}]}'
+        "</script>"
+    )
+    parsed = parser.parse_card(drifted, slug="moloko-3-49759")
+    assert parsed["status"] == parser.ParseStatus.OK
+    assert parsed["title"] == "Молоко"
+    assert parsed["brand"] == "ВкусВилл"
+    assert parsed["description"] == "Натуральное молоко"
+    assert parsed["composition"] == "Молоко цельное"
+    assert parsed["image"] == "https://img.vkusvill.ru/pim/a.jpg"
+
+    empty_nested = (
+        '<script type="application/ld+json">'
+        '{"@type":"Product","name":{"nested":{"x":1}},"brand":{"name":{}},"description":[{}]}'
+        "</script>"
+    )
+    parsed2 = parser.parse_card(empty_nested, slug="moloko-3-49759")
+    assert parsed2["title"] == ""
+    assert parsed2["brand"] == ""
+    assert parsed2["description"] == ""
+
+
+@pytest.mark.req("R-NO-FABRICATION")
 def test_parser_resists_malformed_jsonld_nested_html_and_unclosed_scripts() -> None:
     broken = '<script type="application/ld+json">{bad json</script><script type="application/ld+json">[]</script>'
     assert parser.parse_card(broken)["status"] == parser.ParseStatus.EMPTY_CARD

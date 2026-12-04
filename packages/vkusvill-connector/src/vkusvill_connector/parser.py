@@ -323,6 +323,44 @@ def _coerce_macro(raw: Any) -> float | None:
     return val if math.isfinite(val) and 0.0 <= val <= 1000.0 else None
 
 
+def _extract_cart_price_attrs(block: str) -> tuple[str, str]:
+    """Extract ``(data-log-price-name, data-is-green)`` from ``CartButton__content--add`` inside ``block``."""
+    log_name = ""
+    is_green = ""
+    for btn_m in re.finditer(
+        r'<button\b[^>]*class=["\'][^"\']*\bCartButton__content--add\b[^"\']*["\'][^>]*>', block, re.I
+    ):
+        btn_tag = btn_m.group(0)
+        if not log_name:
+            lp_m = re.search(r'data-log-price-name=["\']([^"\']*)["\']', btn_tag, re.I)
+            if lp_m and lp_m.group(1).strip():
+                log_name = lp_m.group(1).strip()
+        if not is_green:
+            gr_m = re.search(r'data-is-green=["\']([^"\']*)["\']', btn_tag, re.I)
+            if gr_m and gr_m.group(1).strip():
+                is_green = gr_m.group(1).strip()
+        if log_name and is_green:
+            break
+    return log_name, is_green
+
+
+def _ld_str(value: Any, *keys: str) -> str:
+    """Flatten JSON-LD text without ever leaking Python list/dict repr()."""
+    return _clean_text(R.flatten_text(value, *keys) or "")
+
+
+def _clear_oos_prices(prices: dict[str, Any]) -> None:
+    """Clear all price fields when an item is out of stock (R-NO-FABRICATION)."""
+    prices["price_rub"] = None
+    prices["wholesale_price_rub"] = None
+    prices["card_price_rub"] = None
+    prices["old_price_rub"] = None
+    prices["price_text"] = ""
+    prices["wholesale_price_text"] = ""
+    prices["card_price_text"] = ""
+    prices["old_price_text"] = ""
+
+
 def looks_like_captcha(html: str) -> bool:
     """True when ``html`` is a Qrator/WAF bot-challenge wall rather than a VkusVill page."""
     if not html:
@@ -494,14 +532,12 @@ def _parse_listing_item(block: str) -> dict[str, Any] | None:
     pb_html = _extract_balanced_div(block, pb_m.start()) or "" if pb_m else ""
 
     btn_m = re.search(r'<button\b[^>]*class=["\'][^"\']*\bCartButton__content--add\b[^"\']*["\'][^>]*>', block, re.I)
-    btn_tag = btn_m.group(0) if btn_m else ""
-    lp_m = re.search(r'data-log-price-name=["\']([^"\']*)["\']', btn_tag, re.I)
-    gr_m = re.search(r'data-is-green=["\']([^"\']*)["\']', btn_tag, re.I)
+    log_price_name, is_green_attr = _extract_cart_price_attrs(block)
 
     prices = _extract_price_roles(
         pb_html,
-        log_price_name=lp_m.group(1) if lp_m else "",
-        is_green_attr=gr_m.group(1) if gr_m else "",
+        log_price_name=log_price_name,
+        is_green_attr=is_green_attr,
     )
     unit_price_rub, unit_price_unit = _derive_unit_price(
         prices["price_rub"],
@@ -534,6 +570,11 @@ def _parse_listing_item(block: str) -> dict[str, Any] | None:
         in_stock = True
     else:
         in_stock = None
+
+    if in_stock is False:
+        _clear_oos_prices(prices)
+        unit_price_rub = None
+        unit_price_unit = ""
 
     img_tag_m = re.search(r'<img\b[^>]*class=["\'][^"\']*\bProductCard__imageImg\b[^"\']*["\'][^>]*>', block, re.I)
     image = ""
@@ -706,8 +747,8 @@ def _extract_jsonld_objects(html: str) -> tuple[dict[str, Any], str]:
                 if isinstance(elems, list) and len(elems) >= 2:
                     # Last entry is the product itself; penultimate is the leaf category.
                     cand = elems[-2]
-                    if isinstance(cand, dict) and isinstance(cand.get("name"), str):
-                        category = _clean_text(cand["name"])
+                    if isinstance(cand, dict):
+                        category = _ld_str(cand.get("name"))
     return product_ld, category
 
 
@@ -728,8 +769,8 @@ def _parse_additional_properties(props: Any) -> dict[str, Any]:
     for entry in props:
         if not isinstance(entry, dict):
             continue
-        label = _clean_text(str(entry.get("name") or "")).lower()
-        val = _clean_text(str(entry.get("value") or ""))
+        label = _ld_str(entry.get("name")).lower()
+        val = _ld_str(entry.get("value"))
         if not label or not val:
             continue
         if "вес/объем" in label or "вес/объём" in label:
@@ -832,27 +873,23 @@ def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
     col_html = col_block or ""
 
     h1_m = re.search(r"<h1\b[^>]*>(.*?)</h1>", col_html, re.S | re.I)
-    title = _clean_text(h1_m.group(1)) if h1_m else _clean_text(str(product_ld.get("name") or ""))
+    title = _clean_text(h1_m.group(1)) if h1_m else _ld_str(product_ld.get("name"))
 
     xmlid_m = re.search(r'data-xmlid=["\'](\d+)["\']', col_open, re.I) or re.search(
         r'data-id=["\'](\d+)["\']', col_open, re.I
     )
-    sku_val = product_ld.get("sku")
-    product_id = (
-        xmlid_m.group(1)
-        if xmlid_m
-        else (str(sku_val) if isinstance(sku_val, (int, str)) and str(sku_val).isdigit() else "")
-    )
-    ld_url = str(product_ld.get("url") or "")
+    sku_text = R.flatten_text(product_ld.get("sku")) or ""
+    product_id = xmlid_m.group(1) if xmlid_m else (sku_text if sku_text.isdigit() else "")
+    ld_url = R.flatten_text(product_ld.get("url"), "url", "@id") or ""
     resolved_slug = slug or extract_slug(ld_url) or ""
     if not product_id and resolved_slug:
         product_id = product_id_from_slug(resolved_slug)
     url = card_url(resolved_slug) if resolved_slug else page_link(ld_url, SITE_BASE, ALLOWED_HOSTS)
 
     brand_node = product_ld.get("brand")
-    brand = _clean_text(str(brand_node.get("name") or "")) if isinstance(brand_node, dict) else ""
+    brand = _ld_str(brand_node.get("name") if isinstance(brand_node, dict) else brand_node)
 
-    description = _clean_text(str(product_ld.get("description") or ""))
+    description = _ld_str(product_ld.get("description"))
     if len(description) > 1200:
         description = description[:1197].rstrip() + "..."
 
@@ -860,13 +897,14 @@ def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
 
     hp_m = re.search(r'<div\b[^>]*class=["\'][^"\']*\bProduct__headPrice\b[^"\']*["\'][^>]*>', col_html, re.I)
     hp_html = (_extract_balanced_div(col_html, hp_m.start()) or "") if hp_m else col_html
-    prices = _extract_price_roles(hp_html)
+    log_price_name, is_green_attr = _extract_cart_price_attrs(col_html)
+    prices = _extract_price_roles(hp_html, log_price_name=log_price_name, is_green_attr=is_green_attr)
     weight_text, weight_g, volume_ml, unit_price_rub, unit_price_unit, is_weighted = _extract_card_weight_and_unit(
         col_html, col_open, title, props["weight_prop"], prices
     )
 
     offers = product_ld.get("offers")
-    avail_uri = str(offers.get("availability") or "") if isinstance(offers, dict) else ""
+    avail_uri = (R.flatten_text(offers.get("availability")) or "") if isinstance(offers, dict) else ""
     in_stock, availability = _stock_from_schema(avail_uri)
     if in_stock is None and col_html:
         low_col = col_html.lower()
@@ -875,16 +913,16 @@ def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
         elif "в корзину" in low_col:
             in_stock, availability = True, "В наличии"
 
+    if in_stock is False:
+        _clear_oos_prices(prices)
+        unit_price_rub = None
+        unit_price_unit = ""
+
     agg = product_ld.get("aggregateRating")
     rating = R.coerce_rating(agg.get("ratingValue")) if isinstance(agg, dict) else None
     review_count = R.coerce_int(agg.get("reviewCount")) if isinstance(agg, dict) else None
 
-    ld_imgs = product_ld.get("image")
-    image = (
-        _image_url(str(ld_imgs[0]))
-        if isinstance(ld_imgs, list) and ld_imgs
-        else (_image_url(ld_imgs) if isinstance(ld_imgs, str) else "")
-    )
+    image = _image_url(R.flatten_text(product_ld.get("image"), "url", "contentUrl") or "")
 
     return {
         "status": ParseStatus.OK,

@@ -47,9 +47,10 @@ separate:
 - `old_price_rub` — struck-through reference price on unconditional sales (e.g.
   «Исчезающий вид»), as the marketplace shows it; not a verified previous price.
 
-**A missing price is `null`, never `0`.** `price_rub: null` means VkusVill
-served no usable single-unit price — treat it as missing data, never as a free
-item.
+**A missing or out-of-stock price is `null`, never `0`.** `price_rub: null`
+means VkusVill served no usable single-unit price or the item is out of stock
+(`in_stock: false`, all price fields cleared to `null`) — treat it as missing
+or unavailable, never as a free item or a rankable stale price.
 
 ## Weight and unit pricing
 

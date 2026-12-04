@@ -286,6 +286,58 @@ async def test_http_and_parse_errors_map_to_distinct_codes(
     assert error_payload(exc_info.value)["error"] == expected_code
 
 
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
+async def test_search_all_out_of_stock_is_healthy_and_clears_prices(monkeypatch: pytest.MonkeyPatch) -> None:
+    oos_html = load("search_milk.html").replace("В корзину", "Нет в наличии")
+    stub_get(monkeypatch, {"/search/?q=": (200, oos_html)})
+
+    res = await server.vkusvill_search(query="молоко 3.2%", limit=5)
+
+    assert res.returned == 3
+    assert all(item.in_stock is False for item in res.items)
+    assert all(item.price_rub is None and item.unit_price_rub is None for item in res.items)
+    assert res.meta.healthy is True
+    assert any(w.startswith("info:all_out_of_stock:") for w in res.meta.warnings)
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
+async def test_card_out_of_stock_is_healthy_with_null_price_and_info_warning(monkeypatch: pytest.MonkeyPatch) -> None:
+    oos_card = load("card_milk.html").replace("https://schema.org/InStock", "https://schema.org/OutOfStock", 1)
+    stub_get(monkeypatch, {"/goods/moloko-3-49759/": (200, oos_card)})
+
+    res = await server.vkusvill_card(slug_or_url="moloko-3-49759")
+
+    assert res.in_stock is False
+    assert res.price_rub is None
+    assert res.unit_price_rub is None
+    assert res.meta.healthy is True
+    assert any(w.startswith("info:out_of_stock:") for w in res.meta.warnings)
+
+
+@pytest.mark.req("R-CACHE-VALIDATED")
+async def test_warnings_are_bounded_by_resilience_bound_warnings(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_get(monkeypatch, {"/search/?q=": (200, load("search_milk.html"))})
+    monkeypatch.setattr(server, "_search_warnings", lambda *a, **k: [f"warn_{i}: detail" for i in range(15)])
+
+    res = await server.vkusvill_search(query="молоко 3.2%", limit=3)
+
+    assert res.meta.healthy is False
+    assert len(res.meta.warnings) == 10
+    assert "warnings_truncated" in res.meta.warnings[-1]
+    assert "suppressed" in res.meta.warnings[-1]
+
+    stub_get(monkeypatch, {"/goods/moloko-3-49759/": (200, load("card_milk.html"))})
+    monkeypatch.setattr(
+        server, "_refused_price_warnings", lambda *a, **k: [f"card_warn_{i}: detail" for i in range(14)]
+    )
+    card = await server.vkusvill_card(slug_or_url="moloko-3-49759")
+    assert card.meta.healthy is False
+    assert len(card.meta.warnings) == 10
+    assert "warnings_truncated" in card.meta.warnings[-1]
+
+
 @pytest.mark.req("R-CACHE-VALIDATED")
 async def test_priceless_or_unhealthy_pages_never_enter_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     broken_card = load("card_milk.html").replace("115&thinsp;", "0&thinsp;", 1)

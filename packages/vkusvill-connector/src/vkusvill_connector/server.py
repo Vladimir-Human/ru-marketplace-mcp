@@ -35,7 +35,8 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _classify_http_status: Map non-200 or empty HTTP responses to typed ConnectorErrors.
-# _cacheable_entry: Admit only parser-validated, healthy pages to the TTL cache (R-CACHE-VALIDATED).
+# _search_warnings: Build search health and info warnings (gating no_prices_on_page on in-stock items).
+# _cacheable_html: Admit only parser-validated, healthy pages to the TTL cache (R-CACHE-VALIDATED).
 # _fetch_html: Bounded retried GET with TimeoutException caught before TransportError.
 # _guard_parse_status: Map captcha/empty/drift parse statuses to typed ToolErrors.
 # _refused_price_warnings: Surface ambiguous displayed price text refused by coerce_price.
@@ -155,6 +156,28 @@ def _classify_http_status(status: int, html: str, label: str) -> None:
         raise_tool_error(TransportDownError(f"{label}: empty response body", provider="vkusvill"))
 
 
+def _search_warnings(
+    items: list[dict[str, Any]],
+    raw_items: list[dict[str, Any]],
+    *,
+    is_empty: bool,
+    query_text: str,
+) -> list[str]:
+    """Compute health and informational warnings for a VkusVill search response."""
+    if is_empty:
+        return [f"info:no_results: VkusVill found no products for {query_text!r}"]
+    if not items:
+        return []
+    warnings: list[str] = list(R.validate_items(items, require_title=True))
+    in_stock_items = [it for it in items if it.get("in_stock") is not False]
+    if in_stock_items and all(it.get("price_rub") is None for it in in_stock_items):
+        warnings.append("no_prices_on_page: every in-stock item lacks a readable everyday price — likely markup drift")
+    elif not in_stock_items:
+        warnings.append("info:all_out_of_stock: every matching item on this page is out of stock (price_rub is null)")
+    warnings.extend(_refused_price_warnings(raw_items))
+    return warnings
+
+
 def _cacheable_html(html: str, *, kind: str, page: int = 1) -> bool:
     """Admit only parser-validated, healthy pages to the in-process TTL cache (R-CACHE-VALIDATED)."""
     try:
@@ -174,8 +197,7 @@ def _cacheable_html(html: str, *, kind: str, page: int = 1) -> bool:
             return True
         if all(not (it.get("title") or it.get("price_rub")) for it in items):
             return False
-        warnings = R.validate_items(items, require_title=True, absent_price="no_prices_on_page")
-        warnings.extend(_refused_price_warnings(items))
+        warnings = _search_warnings(items, items, is_empty=False, query_text="")
         return not R.health_warnings(warnings)
     except Exception:
         return False
@@ -361,14 +383,13 @@ async def vkusvill_search(
             items.append(prod)
             raw_items.append(raw)
 
-        warnings: list[str] = []
-        if parsed["status"] == parser.ParseStatus.EMPTY:
-            warnings.append(f"info:no_results: VkusVill found no products for {text!r}")
-        elif items:
-            warnings.extend(
-                R.validate_items([p.model_dump() for p in items], require_title=True, absent_price="no_prices_on_page")
-            )
-            warnings.extend(_refused_price_warnings(raw_items))
+        warnings = _search_warnings(
+            [p.model_dump() for p in items],
+            raw_items,
+            is_empty=(parsed["status"] == parser.ParseStatus.EMPTY),
+            query_text=text,
+        )
+        healthy = not R.health_warnings(warnings)
 
         log_event("[M-VKUSVILL][SEARCH] done", query=text, returned=len(items), total=parsed.get("total"))
         return VkusvillSearchResponse(
@@ -381,8 +402,8 @@ async def vkusvill_search(
             items=items,
             meta=MetaOut(
                 source="vkusvill_search",
-                healthy=not R.health_warnings(warnings),
-                warnings=warnings,
+                healthy=healthy,
+                warnings=R.bound_warnings(warnings),
                 extraction="search_html",
             ),
         )
@@ -448,13 +469,13 @@ async def vkusvill_card(
             )
 
         warnings: list[str] = []
-        if parsed.get("price_rub") is None and not parsed.get("price_text"):
-            if parsed.get("in_stock") is False:
-                warnings.append("info:out_of_stock_no_price: item is out of stock with no listed everyday price")
-            else:
-                warnings.append("no_price: no usable everyday single-unit price on the card")
+        if parsed.get("in_stock") is False:
+            warnings.append("info:out_of_stock: item is out of stock on VkusVill (price_rub is null)")
+        elif parsed.get("price_rub") is None and not parsed.get("price_text"):
+            warnings.append("no_price: no usable everyday single-unit price on the card")
         warnings.extend(_refused_price_warnings([parsed]))
         warnings.extend(R.validate_offer(parsed, require_title=True))
+        healthy = not R.health_warnings(warnings)
 
         log_event("[M-VKUSVILL][CARD] done", slug=slug, price=parsed.get("price_rub"), warnings=len(warnings))
         return VkusvillCardResponse(
@@ -492,8 +513,8 @@ async def vkusvill_card(
             image=str(parsed.get("image") or ""),
             meta=MetaOut(
                 source="vkusvill_card",
-                healthy=not R.health_warnings(warnings),
-                warnings=warnings,
+                healthy=healthy,
+                warnings=R.bound_warnings(warnings),
                 extraction="card_html",
             ),
         )
