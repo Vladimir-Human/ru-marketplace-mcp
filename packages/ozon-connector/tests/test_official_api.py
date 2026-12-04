@@ -16,7 +16,6 @@ import pytest
 from fastmcp.exceptions import ToolError
 from ozon_connector import server
 from ozon_connector.settings import OzonSettings
-from pydantic import SecretStr
 
 _CLIENT_ID = "88442211"
 _API_KEY = "ozon-live-secret-api-key-776655"
@@ -80,7 +79,9 @@ async def test_ozon_card_official_api_reads_v3_info_and_v5_prices(monkeypatch):
         assert request.headers.get("Client-Id") == _CLIENT_ID
         assert request.headers.get("Api-Key") == _API_KEY
         seen.append(request.url.path)
+        req_body = json.loads(request.content.decode("utf-8"))
         if request.url.path == "/v3/product/info/list":
+            assert req_body == {"sku": [123456789]}
             return httpx.Response(
                 200,
                 json={
@@ -89,8 +90,8 @@ async def test_ozon_card_official_api_reads_v3_info_and_v5_prices(monkeypatch):
                             "id": 55501,
                             "name": "Ozon Official Mouse",
                             "offer_id": "M-01",
-                            "price": "0",
-                            "old_price": "3990.00",
+                            "price": "0.0000",
+                            "old_price": "3990.0000",
                             "stocks": {"present": 7, "reserved": 0},
                             "sources": [{"sku": 123456789}],
                         }
@@ -98,6 +99,7 @@ async def test_ozon_card_official_api_reads_v3_info_and_v5_prices(monkeypatch):
                 },
             )
         if request.url.path == "/v5/product/info/prices":
+            assert req_body == {"filter": {"product_id": ["55501"], "visibility": "ALL"}, "limit": 100}
             return httpx.Response(
                 200,
                 json={
@@ -106,8 +108,8 @@ async def test_ozon_card_official_api_reads_v3_info_and_v5_prices(monkeypatch):
                             "product_id": 55501,
                             "offer_id": "M-01",
                             "price": {
-                                "price": "2990.00",
-                                "old_price": "3990.00",
+                                "price": "1000.0000",
+                                "old_price": "3990.0000",
                                 "currency_code": "RUB",
                             },
                         }
@@ -124,7 +126,7 @@ async def test_ozon_card_official_api_reads_v3_info_and_v5_prices(monkeypatch):
 
     assert seen == ["/v3/product/info/list", "/v5/product/info/prices"]
     assert res.title == "Ozon Official Mouse"
-    assert res.price == 2990.0
+    assert res.price == 1000.0
     assert res.price_original == 3990.0
     assert res.card_price is None
     assert res.is_available is True
@@ -144,11 +146,11 @@ async def test_ozon_card_official_api_zero_price_stays_none(monkeypatch):
         if request.url.path == "/v3/product/info/list":
             return httpx.Response(
                 200,
-                json={"items": [{"id": 55502, "name": "Unpriced Item", "price": "0.00", "stocks": {"present": 0}}]},
+                json={"items": [{"id": 55502, "name": "Unpriced Item", "price": "0.0000", "stocks": {"present": 0}}]},
             )
         return httpx.Response(
             200,
-            json={"items": [{"product_id": 55502, "price": {"price": "0.00", "old_price": ""}}], "total": 1},
+            json={"items": [{"product_id": 55502, "price": {"price": "0.0000", "old_price": ""}}], "total": 1},
         )
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
@@ -169,7 +171,11 @@ async def test_ozon_reviews_and_search_official_and_auto_fallback(monkeypatch):
     monkeypatch.setenv("OZON_API_MODE", "official")
 
     def handler(request: httpx.Request) -> httpx.Response:
+        req_body = json.loads(request.content.decode("utf-8"))
         if request.url.path == "/v1/review/list":
+            # Ozon /v1/review/list sort_dir orders by published_at; must stay DESC even for sort="worst".
+            assert req_body["sort_dir"] == "DESC"
+            assert req_body["limit"] == 100
             return httpx.Response(
                 200,
                 json={
@@ -180,8 +186,14 @@ async def test_ozon_reviews_and_search_official_and_auto_fallback(monkeypatch):
                             "rating": 5,
                             "text": "Good build",
                             "published_at": "2026-11-10T08:00:00Z",
-                            "likes_amount": 3,
-                            "photos_amount": 1,
+                            "photos_amount": 2,
+                        },
+                        {
+                            "id": "r3",
+                            "sku": 123456789,
+                            "rating": 2,
+                            "text": "Noisy wheel",
+                            "published_at": "2026-11-08T08:00:00Z",
                         },
                         {
                             "id": "r2",
@@ -196,11 +208,13 @@ async def test_ozon_reviews_and_search_official_and_auto_fallback(monkeypatch):
                 },
             )
         if request.url.path == "/v3/product/list":
+            assert req_body == {"filter": {"visibility": "ALL"}, "limit": 100}
             return httpx.Response(
                 200,
                 json={"result": {"items": [{"product_id": 55501, "offer_id": "M-01"}], "total": 1, "last_id": ""}},
             )
         if request.url.path == "/v3/product/info/list":
+            assert req_body == {"product_id": [55501]}
             return httpx.Response(
                 200,
                 json={
@@ -209,8 +223,8 @@ async def test_ozon_reviews_and_search_official_and_auto_fallback(monkeypatch):
                             "id": 55501,
                             "name": "Ozon Official Mouse",
                             "offer_id": "M-01",
-                            "price": "2990",
-                            "old_price": "3500",
+                            "price": "2990.0000",
+                            "old_price": "3500.0000",
                             "sources": [{"sku": 123456789}],
                         }
                     ]
@@ -220,17 +234,24 @@ async def test_ozon_reviews_and_search_official_and_auto_fallback(monkeypatch):
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         monkeypatch.setattr(official_api, "_build_client", lambda **kw: client)
-        rev = await server.ozon_reviews("123456789", limit=10)
+        rev = await server.ozon_reviews("123456789", limit=10, sort="worst")
         srch = await server.ozon_search("mouse")
 
     assert rev.meta.source_tier == "official_api"
-    assert rev.returned == 1
-    assert rev.own_reviews == 1
+    assert rev.returned == 2
+    assert rev.own_reviews == 2
+    assert rev.reviews_count is None  # one-page store pool is never reported as product total
+    assert [r.score for r in rev.reviews] == [2, 5]
     assert rev.reviews[0].item_id == 123456789
+    assert rev.reviews[0].useful is None
+    assert rev.reviews[0].photos is None  # omitted photos_amount stays None, never 0
+    assert rev.reviews[1].photos == 2
+    assert any("official_api_partial_reviews" in w for w in rev.meta.warnings)
 
     assert srch.meta.source_tier == "official_api"
     assert srch.count == 1
     assert srch.items[0].price == 2990.0
+    assert srch.items[0].price_original == 3500.0
     assert any("official_api_seller_catalog_only" in w for w in srch.meta.warnings)
 
     # Auto mode: card not in seller catalog falls back to web composer
@@ -288,14 +309,33 @@ async def test_ozon_official_errors_redact_credentials(caplog, monkeypatch, stat
     assert _CLIENT_ID not in caplog.text
 
 
-@pytest.mark.req("R-OFFICIAL-API-OPTIN.secret-hygiene")
-def test_ozon_settings_masks_credentials():
-    settings = OzonSettings(client_id=SecretStr(_CLIENT_ID), api_key=SecretStr(_API_KEY))
-    assert settings.client_id.get_secret_value() == _CLIENT_ID
-    assert settings.api_key.get_secret_value() == _API_KEY
+@pytest.mark.req("R-OFFICIAL-API-OPTIN.secret-hygiene", "R-OFFICIAL-API-OPTIN.keyless-default")
+async def test_ozon_settings_ignores_dotenv_and_handles_mode_variants(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(f"OZON_CLIENT_ID={_CLIENT_ID}\nOZON_API_KEY={_API_KEY}\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    settings = OzonSettings()
     dumped = json.dumps(settings.model_dump(mode="json"))
-    assert "**********" in dumped
     for secret in (_CLIENT_ID, _API_KEY):
         assert secret not in repr(settings)
-        assert secret not in str(settings)
         assert secret not in dumped
+
+    async def _composer(path, ctx):
+        widgets = {
+            "webPrice-1": json.dumps({"price": "2 490 ₽", "isAvailable": True}),
+            "webProductHeading-1": json.dumps({"title": "Keyless Ozon Item"}),
+        }
+        return 200, json.dumps({"widgetStates": widgets}), "curl_cffi"
+
+    monkeypatch.setattr(server, "_settings", settings)
+    monkeypatch.setattr(server, "_fetch_composer", _composer)
+    res = await server.ozon_card("123456789")
+    assert res.meta.source_tier == ""
+
+    # Uppercase and mistyped OZON_API_MODE must never crash OzonSettings() at startup.
+    monkeypatch.setenv("OZON_API_MODE", "OFFICIAL")
+    assert OzonSettings().api_mode == "OFFICIAL"
+    monkeypatch.setenv("OZON_API_MODE", "typo_mode")
+    assert OzonSettings().api_mode == "typo_mode"
+    with pytest.raises(ToolError) as excinfo:
+        await server.ozon_card("123456789")
+    assert json.loads(str(excinfo.value))["error"] == "bad_request"

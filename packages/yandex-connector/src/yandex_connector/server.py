@@ -118,6 +118,7 @@ from mcp_core.errors import (
     raise_tool_error_from,
 )
 from mcp_core.logging import log_event
+from mcp_core.official_api import bypass_official
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
@@ -703,15 +704,14 @@ async def yandex_selfcheck(ctx: Context | None = None) -> YandexSelfcheckRespons
     reliable and the SSR parsers were never exercised.
     """
     log_event("yandex_selfcheck.start")
-
     checks: dict[str, YandexSelfcheckEntry] = {}
     probe_product_id: str | None = None
     probe_id_degraded = False
-
     # 1) Search — also supplies a live product id for the card probe, so the
     #    canary never depends on a hardcoded SKU that may be delisted.
     try:
-        search = await yandex_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
+        with bypass_official():
+            search = await yandex_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
         priced = [item for item in search.items if item.price_rub is not None]
         # "ssr" and "zone" are both parser verdicts: the collection parser or the
         # first-screen zone parser read real product state and the rows carry
@@ -769,7 +769,8 @@ async def yandex_selfcheck(ctx: Context | None = None) -> YandexSelfcheckRespons
     # 2) Card, using the id search just produced.
     if probe_product_id:
         try:
-            card = await yandex_card(product_id=probe_product_id, include_reviews=True, ctx=None)
+            with bypass_official():
+                card = await yandex_card(product_id=probe_product_id, include_reviews=True, ctx=None)
             healthy = bool(card.title) and (card.price_rub is not None or card.price_with_plus is not None)
             notes = [] if healthy else ["card parsed but carried no title or price"]
             if probe_id_degraded:

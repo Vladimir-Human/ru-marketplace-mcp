@@ -706,6 +706,7 @@ async def ozon_card(
             raise_tool_error(BadRequestError(error.get("message", "invalid sku_or_path")))
 
         assert target_path is not None
+        log_event(f"ozon_card: {target_path}", logger_name=__name__)
         sku = target_path.strip("/").split("/")[1]
         official, official_note = await official_api.try_card(_settings, sku, target_path, proxy=_proxy())
         if official is not None:
@@ -951,6 +952,7 @@ async def _ozon_reviews_impl(
     target_path = base_reviews if api_sort == _DEFAULT_REVIEW_SORT else f"{base_reviews}?sort={api_sort}"
     if not PRODUCT_REVIEWS_PAGED_RE.match(target_path):
         raise_tool_error(BadRequestError("SSRF guard: bad reviews path"))
+    log_event(f"ozon_reviews: {target_path} (limit={limit}, sort={api_sort})", logger_name=__name__)
     official, official_note = await official_api.try_reviews(
         _settings, sku, target_path, limit, api_sort, proxy=_proxy()
     )
@@ -1464,6 +1466,7 @@ async def _ozon_search_impl(
         return official
     search_params = httpx.QueryParams({"text": query, "page": str(page)})
     search_path = f"/search/?{search_params}"
+    log_event(f"ozon_search: {query} page={page}", logger_name=__name__)
 
     status_code, body, tier = await _fetch_composer(search_path, ctx)
 

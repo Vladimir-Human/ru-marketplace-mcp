@@ -93,8 +93,8 @@ def _build_client(*, timeout_s: float, proxy: str | None) -> httpx.AsyncClient |
 
 def _resolve(settings: AvitoSettings) -> tuple[ApiMode, str, str]:
     mode = resolve_api_mode(settings.api_mode, "AVITO_API_MODE")
-    client_id = read_secret_env(settings.client_id, "AVITO_CLIENT_ID")
-    client_secret = read_secret_env(settings.client_secret, "AVITO_CLIENT_SECRET")
+    client_id = read_secret_env(None, "AVITO_CLIENT_ID")
+    client_secret = read_secret_env(None, "AVITO_CLIENT_SECRET")
     return mode, client_id, client_secret
 
 
@@ -253,6 +253,8 @@ async def try_card(
         )
         title_val = str(matched.get("title") or "") or None
         warnings = [*R.validate_offer({"title": title_val, "price_rub": price_rub}), _SCOPE_NOTE]
+        if photos > 0:
+            warnings.append("info:official_api_no_photos: Avito official API does not expose gallery photo URLs")
         log_event("[M-AVITO-OFFICIAL][BLOCK_PUBLIC_ADAPTERS] avito_card.done", level=logging.DEBUG, item_id=item_id)
         card = AvitoCardResponse(
             status="success",
@@ -266,7 +268,7 @@ async def try_card(
             tier_used="official_api",
             availability=availability,
             availability_evidence=evidence,
-            photos_status="none_on_page" if photos > 0 else None,
+            photos_status=None,
         )
         card.meta = MetaOut(
             source="avito_card",
@@ -373,13 +375,14 @@ async def try_search(
             settings,
             client_id,
             client_secret,
-            params={"per_page": 100, "page": page, "status": "active" if not include_inactive else "active,old"},
+            params={"per_page": 100, "page": page, "status": "active,old"},
             proxy=proxy,
             client=client,
         )
         resources = _extract_resources(items_data)
         needle = query.strip().casefold()
         out_items: list[AvitoSearchItemOut] = []
+        excluded_inactive = 0
         for row in resources:
             title = str(row.get("title") or "")
             addr = str(row.get("address") or "")
@@ -387,6 +390,9 @@ async def try_search(
             if needle and needle not in f"{title} {addr} {cat_name}".casefold():
                 continue
             avail, _ = _map_availability(row.get("status"))
+            if not include_inactive and avail != "active":
+                excluded_inactive += 1
+                continue
             out_items.append(
                 AvitoSearchItemOut(
                     item_id=R.coerce_int(row.get("id")),
@@ -402,6 +408,10 @@ async def try_search(
             "info:official_api_seller_catalog_only: Avito official API searched only the authenticated account's own "
             "listings, not public Avito"
         )
+        warnings.append(
+            "info:official_api_partial_catalog: Avito /core/v1/items scans one page (up to 100 own listings) "
+            "without an upstream match total; total_count is omitted"
+        )
         search_resp = AvitoSearchResponse(
             status="success",
             query=query,
@@ -409,9 +419,9 @@ async def try_search(
             location_id=location_id,
             tier_used="official_api",
             count=len(out_items),
-            total_count=len(out_items),
+            total_count=None,
             items=out_items,
-            excluded_inactive=0,
+            excluded_inactive=excluded_inactive,
         )
         search_resp.meta = MetaOut(
             source="avito_search",

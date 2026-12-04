@@ -176,7 +176,8 @@ def test_official_api_secret_env_vars_are_registered_and_redacted(caplog, monkey
         ("Client-Id: 9988776655", "9988776655"),
         ("X-Client-Secret: wb-partner-secret-xyz", "wb-partner-secret-xyz"),
         ("grant_type=client_credentials&client_secret=avitoSecret998877&scope=items", "avitoSecret998877"),
-        ("access_token=avitoBearerRuntimeToken112233&expires_in=86400", "avitoBearerRuntimeToken112233"),
+        ('{"access_token": "avitoJsonRawTok112233", "expires_in": 86400}', "avitoJsonRawTok112233"),
+        ('{"client_secret": "avitoJsonClientSec445566"}', "avitoJsonClientSec445566"),
     ],
 )
 def test_official_api_headers_and_form_secrets_are_redacted_idempotently(text, secret):

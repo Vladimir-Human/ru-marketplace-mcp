@@ -87,28 +87,27 @@ def _build_client(*, timeout_s: float, proxy: str | None) -> httpx.AsyncClient |
 
 def _resolve(settings: WBSettings) -> tuple[ApiMode, str]:
     mode = resolve_api_mode(settings.api_mode, "WB_API_MODE")
-    token = read_secret_env(settings.api_key, "WB_API_KEY")
+    token = read_secret_env(None, "WB_API_KEY")
     return mode, token
 
 
-def _extract_official_prices(goods_entry: dict[str, Any] | None) -> tuple[float | None, float | None, float | None]:
-    """Return (price_rub, price_original_rub, wallet_price_rub) without ever fabricating 0."""
+def _extract_official_prices(goods_entry: dict[str, Any] | None) -> tuple[float | None, float | None]:
+    """Return (price_rub, price_original_rub) without fabricating 0 or mislabeling WB Club as WB Wallet."""
     if not isinstance(goods_entry, dict):
-        return None, None, None
+        return None, None
     sizes = goods_entry.get("sizes")
     if not isinstance(sizes, list):
-        return None, None, None
+        return None, None
     for size in sizes:
         if not isinstance(size, dict):
             continue
         base = R.coerce_price(size.get("price"))
         discounted = R.coerce_price(size.get("discountedPrice"))
-        club = R.coerce_price(size.get("clubDiscountedPrice"))
         current = discounted if discounted is not None else base
         original = base if (base is not None and current is not None and base > current) else None
-        if current is not None or original is not None or club is not None:
-            return current, original, club
-    return None, None, None
+        if current is not None or original is not None:
+            return current, original
+    return None, None
 
 
 def _extract_card_color(card: dict[str, Any]) -> str:
@@ -130,9 +129,7 @@ def _extract_card_color(card: dict[str, Any]) -> str:
 
 def _card_to_item(card: dict[str, Any], goods_by_nm: dict[int, dict[str, Any]]) -> dict[str, Any]:
     nm_id = R.coerce_int(card.get("nmID"))
-    price_rub, price_orig, wallet_price = _extract_official_prices(
-        goods_by_nm.get(nm_id) if nm_id is not None else None
-    )
+    price_rub, price_orig = _extract_official_prices(goods_by_nm.get(nm_id) if nm_id is not None else None)
     return {
         "nm_id": nm_id,
         "name": _decode_mojibake(card.get("title") or card.get("vendorCode") or ""),
@@ -147,7 +144,7 @@ def _card_to_item(card: dict[str, Any], goods_by_nm: dict[int, dict[str, Any]]) 
         "in_stock": False,
         "price_rub": price_rub,
         "price_original_rub": price_orig,
-        "wallet_price_rub": wallet_price,
+        "wallet_price_rub": None,
         "price_kind": "regular" if price_rub is not None else "",
         "transport": "official_api",
     }
@@ -317,7 +314,7 @@ async def try_reviews(
                 allowed_hosts=OFFICIAL_HOSTS,
                 provider="wb",
                 headers=headers,
-                params={"isAnswered": answered, "take": 500, "skip": 0, "order": "dateDesc"},
+                params={"isAnswered": answered, "take": 5000, "skip": 0, "order": "dateDesc"},
                 timeout_s=settings.timeout,
                 max_bytes=settings.max_body_bytes,
                 retries=settings.net_retries,
@@ -372,16 +369,20 @@ async def try_reviews(
             {
                 "returned": len(feedback_items),
                 "feedbacks": [item.model_dump() for item in feedback_items],
-                "feedback_count": len(pool),
+                "feedback_count": None,
             }
         )
         warnings.append(_SCOPE_NOTE)
+        warnings.append(
+            "info:official_api_partial_reviews: WB Feedbacks API scanned up to 5000 answered + 5000 unanswered "
+            "store-wide feedbacks filtered by imtId; feedback_count is omitted"
+        )
         return (
             WbReviewsResponse(
                 imt_id=imt_id,
                 sort=sort_mode,
                 pool_size=len(pool),
-                feedback_count=len(pool),
+                feedback_count=None,
                 valuation=None,
                 valuation_distribution=None,
                 feedbacks=feedback_items,
@@ -424,7 +425,7 @@ async def try_questions(
                 allowed_hosts=OFFICIAL_HOSTS,
                 provider="wb",
                 headers=headers,
-                params={"isAnswered": answered, "take": 500, "skip": 0, "order": "dateDesc"},
+                params={"isAnswered": answered, "take": 5000, "skip": 0, "order": "dateDesc"},
                 timeout_s=settings.timeout,
                 max_bytes=settings.max_body_bytes,
                 retries=settings.net_retries,

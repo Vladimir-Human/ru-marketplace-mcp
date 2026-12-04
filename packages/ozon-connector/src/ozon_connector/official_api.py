@@ -29,6 +29,7 @@ products, prices, and reviews (and ``/v1/review/list`` requires Premium Plus).
 from __future__ import annotations
 
 import logging
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import httpx
@@ -70,9 +71,30 @@ def _build_client(*, timeout_s: float, proxy: str | None) -> httpx.AsyncClient |
 
 def _resolve(settings: OzonSettings) -> tuple[ApiMode, str, str]:
     mode = resolve_api_mode(settings.api_mode, "OZON_API_MODE")
-    client_id = read_secret_env(settings.client_id, "OZON_CLIENT_ID")
-    api_key = read_secret_env(settings.api_key, "OZON_API_KEY")
+    client_id = read_secret_env(None, "OZON_CLIENT_ID")
+    api_key = read_secret_env(None, "OZON_API_KEY")
     return mode, client_id, api_key
+
+
+def _coerce_ozon_price(raw: Any) -> float | None:
+    """Parse Ozon Seller API price strings (including 4-decimal '1000.0000') without fabricating 0."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, (int, float)):
+        val = float(raw)
+        return val if (val > 0 and val == val and val != float("inf")) else None
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return None
+        try:
+            dec = Decimal(text)
+        except InvalidOperation:
+            return None
+        if not dec.is_finite() or dec <= 0:
+            return None
+        return float(dec)
+    return None
 
 
 def _headers(client_id: str, api_key: str) -> dict[str, str]:
@@ -200,15 +222,15 @@ async def try_card(
             )
         item = items[0]
         product_id = R.coerce_int(item.get("id"))
-        price_val = R.coerce_price(item.get("price"))
-        old_val = R.coerce_price(item.get("old_price"))
+        price_val = _coerce_ozon_price(item.get("price"))
+        old_val = _coerce_ozon_price(item.get("old_price"))
         if product_id is not None and product_id > 0:
             price_map = await _fetch_prices_by_product_id(settings, headers, [product_id], proxy=proxy, secrets=secrets)
             p_entry = price_map.get(product_id)
             if isinstance(p_entry, dict) and isinstance(p_entry.get("price"), dict):
                 p_obj = p_entry["price"]
-                v5_price = R.coerce_price(p_obj.get("price"))
-                v5_old = R.coerce_price(p_obj.get("old_price"))
+                v5_price = _coerce_ozon_price(p_obj.get("price"))
+                v5_old = _coerce_ozon_price(p_obj.get("old_price"))
                 if v5_price is not None:
                     price_val = v5_price
                 if v5_old is not None:
@@ -266,7 +288,8 @@ async def try_reviews(
         headers = _headers(client_id, api_key)
         secrets = (client_id, api_key)
         client = _build_client(timeout_s=settings.timeout, proxy=proxy)
-        sort_dir = "ASC" if api_sort == "score_asc" else "DESC"
+        # /v1/review/list sort_dir orders by published_at (not rating); keep DESC so
+        # score_asc does not fetch the oldest store-wide reviews before client-side sorting.
         try:
             resp = await request_json(
                 "POST",
@@ -274,7 +297,7 @@ async def try_reviews(
                 allowed_hosts=OFFICIAL_HOSTS,
                 provider="ozon",
                 headers=headers,
-                json_body={"limit": min(100, max(20, limit)), "sort_dir": sort_dir, "status": "ALL"},
+                json_body={"limit": 100, "sort_dir": "DESC", "status": "ALL"},
                 timeout_s=settings.timeout,
                 max_bytes=settings.max_body_bytes,
                 proxy=proxy,
@@ -304,8 +327,8 @@ async def try_reviews(
                     text=str(raw.get("text") or "")[:1500],
                     positive="",
                     negative="",
-                    useful=R.coerce_int(raw.get("likes_amount")),
-                    photos=R.coerce_int(raw.get("photos_amount")) or 0,
+                    useful=None,
+                    photos=R.coerce_int(raw.get("photos_amount")),
                     date=str(raw.get("published_at") or "") or None,
                     item_id=item_sku,
                 )
@@ -321,10 +344,14 @@ async def try_reviews(
             matched.sort(key=lambda r: r.score or 99)
         sliced = matched[:limit]
         warnings = R.validate_review_block(
-            {"returned": len(sliced), "reviews": [r.model_dump() for r in sliced], "reviews_count": len(matched)}
+            {"returned": len(sliced), "reviews": [r.model_dump() for r in sliced], "reviews_count": None}
         )
         warnings.append(
             "info:official_api_scope: Ozon Seller API /v1/review/list returns only reviews for the authenticated seller account"
+        )
+        warnings.append(
+            "info:official_api_partial_reviews: Ozon /v1/review/list scans one page (up to 100 newest store-wide "
+            "reviews) filtered client-side by SKU; reviews_count is omitted"
         )
         rev_resp = OzonReviewsResponse(
             status="success",
@@ -332,7 +359,7 @@ async def try_reviews(
             tier_used="official_api",
             sort=api_sort,
             rating_score=None,
-            reviews_count=len(matched),
+            reviews_count=None,
             distribution={},
             pages_fetched=1,
             returned=len(sliced),
@@ -383,7 +410,7 @@ async def try_search(
             allowed_hosts=OFFICIAL_HOSTS,
             provider="ozon",
             headers=headers,
-            json_body={"filter": {"visibility": "ALL"}, "limit": 100, "last_id": ""},
+            json_body={"filter": {"visibility": "ALL"}, "limit": 100},
             timeout_s=settings.timeout,
             max_bytes=settings.max_body_bytes,
             proxy=proxy,
@@ -416,8 +443,8 @@ async def try_search(
             if needle and needle not in title.casefold() and needle not in offer_id.casefold():
                 continue
             sku = _extract_sku(item, fallback=R.coerce_int(item.get("id")))
-            price = R.coerce_price(item.get("price"))
-            old_raw = R.coerce_price(item.get("old_price"))
+            price = _coerce_ozon_price(item.get("price"))
+            old_raw = _coerce_ozon_price(item.get("old_price"))
             orig = old_raw if (old_raw is not None and (price is None or old_raw > price)) else None
             canonical = f"/product/{sku}/" if sku else None
             primary_img = item.get("primary_image")

@@ -14,7 +14,6 @@ import logging
 import httpx
 import pytest
 from fastmcp.exceptions import ToolError
-from pydantic import SecretStr
 from yandex_connector import server
 from yandex_connector.settings import YandexSettings
 
@@ -96,6 +95,37 @@ async def test_yandex_card_and_search_official_api_discover_business_and_parse_m
                 },
             )
         if request.url.path == "/v2/businesses/77701/offer-mappings":
+            assert request.url.params.get("limit") == "200"
+            assert json.loads(request.content.decode("utf-8")) == {}
+            page_token = request.url.params.get("page_token")
+            if not page_token:
+                return httpx.Response(
+                    200,
+                    json={
+                        "status": "OK",
+                        "result": {
+                            "paging": {"nextPageToken": "tok-page-2"},
+                            "offerMappings": [
+                                {
+                                    "offer": {
+                                        "offerId": "SKU-77",
+                                        "name": "Yandex Official Blender",
+                                        "vendor": "BlendCo",
+                                        "description": "600W glass jar",
+                                        "pictures": ["https://avatars.mds.yandex.net/get-mpic/1/orig"],
+                                        "basicPrice": {"value": 4500, "currencyId": "RUR", "discountBase": 5500},
+                                    },
+                                    "mapping": {
+                                        "marketSku": 999888,
+                                        "marketModelId": 123456,
+                                        "marketModelName": "BlendCo Pro",
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                )
+            assert page_token == "tok-page-2"
             return httpx.Response(
                 200,
                 json={
@@ -104,33 +134,19 @@ async def test_yandex_card_and_search_official_api_discover_business_and_parse_m
                         "offerMappings": [
                             {
                                 "offer": {
-                                    "offerId": "SKU-77",
-                                    "name": "Yandex Official Blender",
-                                    "vendor": "BlendCo",
-                                    "description": "600W glass jar",
-                                    "pictures": ["https://avatars.mds.yandex.net/get-mpic/1/orig"],
-                                    "basicPrice": {"value": 4500, "currencyId": "RUR", "discountBase": 5500},
-                                },
-                                "mapping": {
-                                    "marketSku": 999888,
-                                    "marketModelId": 123456,
-                                    "marketModelName": "BlendCo Pro",
-                                },
-                            },
-                            {
-                                "offer": {
                                     "offerId": "SKU-78",
                                     "name": "Zero Priced Blender",
                                     "vendor": "BlendCo",
                                     "basicPrice": {"value": 0, "currencyId": "RUR"},
                                 },
                                 "mapping": {"marketSku": 999889, "marketModelId": 123457},
-                            },
+                            }
                         ]
                     },
                 },
             )
         if request.url.path == "/v2/businesses/77701/goods-feedback":
+            assert json.loads(request.content.decode("utf-8")) == {"modelIds": [123456]}
             return httpx.Response(
                 200,
                 json={
@@ -154,6 +170,7 @@ async def test_yandex_card_and_search_official_api_discover_business_and_parse_m
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         monkeypatch.setattr(official_api, "_build_client", lambda **kw: client)
         card = await server.yandex_card("123456", include_reviews=True)
+        card_p2 = await server.yandex_card("123457", include_reviews=False)
         srch = await server.yandex_search("blender")
 
     assert "GET /v2/campaigns" in seen
@@ -163,11 +180,14 @@ async def test_yandex_card_and_search_official_api_discover_business_and_parse_m
     assert card.price_rub == 4500.0
     assert card.price_before_discount_rub == 5500.0
     assert card.price_with_plus is None
+    assert card.review_count is None  # capped feedback page is never reported as total
     assert card.meta.source_tier == "official_api"
     assert card.meta.extraction == "official_api"
     assert len(card.reviews) == 1
     assert card.reviews[0].rating == 5
     assert "Мария" not in json.dumps(card.model_dump(), ensure_ascii=False)
+    assert card_p2.title == "Zero Priced Blender"
+    assert card_p2.price_rub is None
 
     assert srch.meta.source_tier == "official_api"
     assert srch.meta.extraction == "official_api"
@@ -175,6 +195,66 @@ async def test_yandex_card_and_search_official_api_discover_business_and_parse_m
     assert srch.items[0].price_rub == 4500.0
     assert srch.items[1].price_rub is None  # 0 must NEVER become 0.0
     assert any("official_api_seller_catalog_only" in w for w in srch.meta.warnings)
+
+
+@pytest.mark.req("R-OFFICIAL-API-OPTIN.honest-routing")
+async def test_yandex_card_reviews_use_model_id_not_sku_and_skip_non_digit_offer_id(monkeypatch):
+    from yandex_connector import official_api
+
+    official_api.clear_caches()
+    monkeypatch.setenv("YANDEX_MARKET_API_KEY", _API_KEY)
+    monkeypatch.setenv("YANDEX_MARKET_BUSINESS_ID", "77701")
+    monkeypatch.setenv("YANDEX_MARKET_API_MODE", "official")
+
+    feedback_bodies: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v2/businesses/77701/offer-mappings":
+            return httpx.Response(
+                200,
+                json={
+                    "status": "OK",
+                    "result": {
+                        "offerMappings": [
+                            {
+                                "offer": {
+                                    "offerId": "SKU-WITH-MODEL",
+                                    "name": "Mapped By SKU",
+                                    "basicPrice": {"value": 3000, "currencyId": "RUR"},
+                                },
+                                "mapping": {"marketSku": 999001, "marketModelId": 555002},
+                            },
+                            {
+                                "offer": {
+                                    "offerId": "SKU-NOMODEL",
+                                    "name": "Unmapped Offer",
+                                    "basicPrice": {"value": 2500, "currencyId": "RUR"},
+                                },
+                                "mapping": {"marketSku": 999002},
+                            },
+                        ]
+                    },
+                },
+            )
+        if request.url.path == "/v2/businesses/77701/goods-feedback":
+            body = json.loads(request.content.decode("utf-8"))
+            feedback_bodies.append(body)
+            return httpx.Response(200, json={"status": "OK", "result": {"feedbacks": []}})
+        raise AssertionError(f"unexpected {request.url}")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        monkeypatch.setattr(official_api, "_build_client", lambda **kw: client)
+        by_sku = await server.yandex_card("999001", include_reviews=True)
+        by_sku_no_model = await server.yandex_card("999002", include_reviews=True)
+        by_offer_direct, _ = await official_api.try_card(server._settings, "SKU-NOMODEL", True, proxy=None)
+
+    assert by_sku.title == "Mapped By SKU"
+    assert feedback_bodies == [{"modelIds": [555002]}]  # marketModelId, NOT marketSku 999001
+    assert by_sku_no_model.title == "Unmapped Offer"
+    assert any("official_api_reviews_unavailable" in w for w in by_sku_no_model.meta.warnings)
+    assert by_offer_direct is not None
+    assert by_offer_direct.title == "Unmapped Offer"
+    assert any("official_api_reviews_unavailable" in w for w in by_offer_direct.meta.warnings)
 
 
 @pytest.mark.req("R-OFFICIAL-API-OPTIN.honest-routing", "R-OFFICIAL-API-OPTIN.secret-hygiene")
@@ -208,15 +288,81 @@ async def test_yandex_official_errors_classify_and_redact(caplog, monkeypatch, s
     assert _API_KEY not in caplog.text
 
 
-@pytest.mark.req("R-OFFICIAL-API-OPTIN.secret-hygiene")
-def test_yandex_settings_masks_api_key():
-    settings = YandexSettings(api_key=SecretStr(_API_KEY))
-    assert settings.api_key.get_secret_value() == _API_KEY
+@pytest.mark.req("R-OFFICIAL-API-OPTIN.secret-hygiene", "R-OFFICIAL-API-OPTIN.keyless-default")
+async def test_yandex_settings_ignores_dotenv_and_handles_mode_variants(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(f"YANDEX_MARKET_API_KEY={_API_KEY}\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    settings = YandexSettings()
     dumped = json.dumps(settings.model_dump(mode="json"))
     assert _API_KEY not in repr(settings)
-    assert _API_KEY not in str(settings)
     assert _API_KEY not in dumped
-    assert "**********" in dumped
+
+    collections = {
+        "price": {"p": {"mainPrice": {"price": {"value": 1900, "currency": "RUR"}}, "oldPrices": []}},
+        "titleV2": {"t": {"title": "Keyless SSR Kettle"}},
+        "allPrices": {"a": {"baobab": {"productId": "123456", "skuId": "sku1"}}},
+    }
+    html = '<html><noframes data-apiary="patch">' + json.dumps({"collections": collections}) + "</noframes></html>"
+
+    async def _fake_html(url, label, ctx):
+        return html
+
+    monkeypatch.setattr(server, "_settings", settings)
+    monkeypatch.setattr(server, "_fetch_html", _fake_html)
+    card = await server.yandex_card("123456", include_reviews=False)
+    assert card.meta.source_tier == ""
+
+    # Uppercase and mistyped modes must never crash YandexSettings() at startup.
+    monkeypatch.setenv("YANDEX_MARKET_API_MODE", "OFFICIAL")
+    assert YandexSettings().api_mode == "OFFICIAL"
+    monkeypatch.setenv("YANDEX_MARKET_API_MODE", "typo_mode")
+    assert YandexSettings().api_mode == "typo_mode"
+    with pytest.raises(ToolError) as excinfo:
+        await server.yandex_card("123456", include_reviews=False)
+    assert json.loads(str(excinfo.value))["error"] == "bad_request"
+
+
+@pytest.mark.req("R-OFFICIAL-API-OPTIN.honest-routing")
+async def test_yandex_selfcheck_bypasses_official_mode(monkeypatch):
+    from yandex_connector import official_api
+
+    official_api.clear_caches()
+    monkeypatch.setenv("YANDEX_MARKET_API_KEY", _API_KEY)
+    monkeypatch.setenv("YANDEX_MARKET_BUSINESS_ID", "77701")
+    monkeypatch.setenv("YANDEX_MARKET_API_MODE", "official")
+
+    official_calls = 0
+
+    def forbid_official(request: httpx.Request) -> httpx.Response:
+        nonlocal official_calls
+        official_calls += 1
+        raise AssertionError("selfcheck must test SSR parsers, not official API")
+
+    ssr_calls: list[str] = []
+    collections = {
+        "price": {
+            "p": {
+                "mainPrice": {"price": {"value": 1900, "currency": "RUR"}},
+                "oldPrices": [{"type": "regular", "price": {"value": 2100, "currency": "RUR"}}],
+            }
+        },
+        "titleV2": {"t": {"title": "SSR Selfcheck Kettle"}},
+        "allPrices": {"a": {"baobab": {"productId": "123456", "skuId": "sku1"}}},
+    }
+    html = '<html><noframes data-apiary="patch">' + json.dumps({"collections": collections}) + "</noframes></html>"
+
+    async def _fake_html(url, label, ctx):
+        ssr_calls.append(label)
+        return html
+
+    monkeypatch.setattr(server, "_fetch_html", _fake_html)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(forbid_official)) as client:
+        monkeypatch.setattr(official_api, "_build_client", lambda **kw: client)
+        res = await server.yandex_selfcheck()
+
+    assert official_calls == 0
+    assert "yandex_search" in ssr_calls
+    assert res.checks["search"].state in {"healthy", "inconclusive", "drift"}
 
 
 @pytest.mark.req("R-OFFICIAL-API-OPTIN.honest-routing")

@@ -14,7 +14,6 @@ import logging
 import httpx
 import pytest
 from fastmcp.exceptions import ToolError
-from pydantic import SecretStr
 from wb_connector import server
 from wb_connector.settings import WBSettings
 
@@ -200,7 +199,7 @@ async def test_wb_card_official_api_merges_content_and_prices_and_preserves_null
     assert first.name == "Demo Kettle"
     assert first.price_rub == 4000.0
     assert first.price_original_rub == 5000.0
-    assert first.wallet_price_rub == 3800.0
+    assert first.wallet_price_rub is None  # clubDiscountedPrice is WB Club, NEVER WB Wallet
     assert first.transport == "official_api"
     assert second.nm_id == 1002
     assert second.price_rub is None  # 0 must NEVER become 0.0
@@ -218,6 +217,7 @@ async def test_wb_reviews_and_questions_official_api_strip_personal_names(monkey
         assert request.headers.get("Authorization") == _SECRET_TOKEN
         assert request.url.host == "feedbacks-api.wildberries.ru"
         if request.url.path == "/api/v1/feedbacks":
+            assert request.url.params.get("take") == "5000"
             answered = request.url.params.get("isAnswered") == "true"
             rows = (
                 [
@@ -261,6 +261,8 @@ async def test_wb_reviews_and_questions_official_api_strip_personal_names(monkey
 
     assert reviews.meta.source_tier == "official_api"
     assert reviews.host_used == "feedbacks-api.wildberries.ru"
+    assert reviews.feedback_count is None  # store-wide capped fetch is never reported as total
+    assert any("official_api_partial_reviews" in w for w in reviews.meta.warnings)
     assert len(reviews.feedbacks) == 1
     assert reviews.feedbacks[0].rating == 5
     assert "Иван" not in json.dumps(reviews.model_dump(), ensure_ascii=False)
@@ -365,15 +367,47 @@ async def test_wb_official_errors_classify_honestly_and_never_leak_token(
     assert _SECRET_TOKEN not in caplog.text
 
 
-@pytest.mark.req("R-OFFICIAL-API-OPTIN.secret-hygiene")
-def test_wb_settings_masks_api_key():
-    settings = WBSettings(api_key=SecretStr(_SECRET_TOKEN))
-    assert settings.api_key.get_secret_value() == _SECRET_TOKEN
+@pytest.mark.req("R-OFFICIAL-API-OPTIN.secret-hygiene", "R-OFFICIAL-API-OPTIN.keyless-default")
+async def test_wb_settings_ignores_dotenv_and_handles_mode_variants(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(f"WB_API_KEY={_SECRET_TOKEN}\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    settings = WBSettings().model_copy(update={"transport": "api"})
     dumped = json.dumps(settings.model_dump(mode="json"))
     assert _SECRET_TOKEN not in repr(settings)
-    assert _SECRET_TOKEN not in str(settings)
     assert _SECRET_TOKEN not in dumped
-    assert "**********" in dumped
+
+    async def _public_fetch(client, url, *args, **kwargs):
+        return (
+            200,
+            json.dumps(
+                {
+                    "products": [
+                        {
+                            "id": 123456,
+                            "name": "Keyless WB Lamp",
+                            "brand": "LightCo",
+                            "totalQuantity": 2,
+                            "sizes": [{"price": {"product": 150000, "basic": 200000}}],
+                        }
+                    ]
+                }
+            ),
+            None,
+        )
+
+    monkeypatch.setattr(server, "_settings", settings)
+    monkeypatch.setattr(server, "_safe_get_text", _public_fetch)
+    res = await server.wb_card([123456])
+    assert res.meta.source_tier == ""
+
+    # Uppercase and mistyped modes must never crash WBSettings() at startup.
+    monkeypatch.setenv("WB_API_MODE", "OFFICIAL")
+    assert WBSettings().api_mode == "OFFICIAL"
+    monkeypatch.setenv("WB_API_MODE", "typo_mode")
+    assert WBSettings().api_mode == "typo_mode"
+    with pytest.raises(ToolError) as excinfo:
+        await server.wb_card([123456])
+    assert json.loads(str(excinfo.value))["error"] == "bad_request"
 
 
 @pytest.mark.req("R-OFFICIAL-API-OPTIN.honest-routing")

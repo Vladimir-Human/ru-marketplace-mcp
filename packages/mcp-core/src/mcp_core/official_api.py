@@ -20,14 +20,15 @@ Hard guarantees enforced here:
 # START_MODULE_CONTRACT
 # PURPOSE: Execute bounded, host-allowlisted, read-only official API JSON requests and in-memory OAuth2 token caching.
 # SCOPE: Shared opt-in official API transport, mode/env helpers and status classification; no connector imports or disk storage.
-# DEPENDS: httpx; pydantic SecretStr; mcp_core.errors,http,logging,redact,transport.http_tier; stdlib asyncio,collections.abc,dataclasses,hashlib,json,logging,os,time,typing,urllib.parse.
+# DEPENDS: httpx; pydantic SecretStr; mcp_core.errors,http,logging,redact,transport.http_tier; stdlib asyncio,collections.abc,contextlib,contextvars,dataclasses,hashlib,json,logging,os,time,typing,urllib.parse.
 # LINKS: M-OFFICIAL-API; M-HTTP-TIER; M-REDACT; M-ERRORS; R-OFFICIAL-API-OPTIN; R-READ-ONLY; R-CREDENTIALS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ApiMode: Enumerate supported routing modes ('auto', 'official', 'web').
 # OfficialApiResponse: Carry status, parsed JSON payload, headers and final URL.
+# bypass_official: Context manager forcing web/CDP path inside selfcheck canaries.
 # resolve_api_mode: Resolve effective API mode from runtime env var or settings default.
-# read_secret_env: Read runtime secret from env vars first, falling back to settings SecretStr.
+# read_secret_env: Read runtime secret strictly from process os.environ (never from disk/.env settings).
 # should_use_official: Decide whether to invoke official API or enforce missing-credential errors.
 # validate_official_url: Enforce HTTPS-only exact host allowlist without userinfo or non-443 ports.
 # request_json: Perform bounded read-only GET/POST JSON request with honest status mapping and secret scrubbing.
@@ -43,7 +44,9 @@ import logging
 import os
 import time
 import urllib.parse
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -75,6 +78,17 @@ from mcp_core.transport.http_tier import (
 ApiMode = Literal["auto", "official", "web"]
 ALLOWED_METHODS: frozenset[str] = frozenset({"GET", "POST"})
 _VALID_MODES: frozenset[str] = frozenset({"auto", "official", "web"})
+_BYPASS_OFFICIAL: ContextVar[bool] = ContextVar("_BYPASS_OFFICIAL", default=False)
+
+
+@contextmanager
+def bypass_official() -> Iterator[None]:
+    """Temporarily force the public web/SSR/CDP path (used by parser selfchecks)."""
+    token = _BYPASS_OFFICIAL.set(True)
+    try:
+        yield
+    finally:
+        _BYPASS_OFFICIAL.reset(token)
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,23 +121,23 @@ def resolve_api_mode(configured_mode: str, env_var: str, *alias_env_vars: str) -
     return mode  # type: ignore[return-value]
 
 
-def read_secret_env(configured: SecretStr | str, *env_names: str) -> str:
-    """Read a runtime credential from env vars first, falling back to a SecretStr setting.
+def read_secret_env(_configured: SecretStr | str | None, *env_names: str) -> str:
+    """Read a runtime credential strictly from process ``os.environ``.
 
-    An explicitly present (even empty) env var overrides the settings default so
-    operators and tests can cleanly disable credentials at runtime without mutating
-    on-disk configuration.
+    The first positional argument is intentionally ignored so credentials loaded
+    from on-disk ``.env`` files via Pydantic settings can never activate official
+    mode (R-CREDENTIALS / R-OFFICIAL-API-OPTIN.secret-hygiene).
     """
     for name in env_names:
         if name in os.environ:
             return (os.environ.get(name) or "").strip()
-    if isinstance(configured, SecretStr):
-        return (configured.get_secret_value() or "").strip()
-    return (configured or "").strip()
+    return ""
 
 
 def should_use_official(mode: ApiMode, has_credentials: bool, *, provider: str, env_hint: str) -> bool:
     """Return True when the official API path should run; raise in strict official mode without keys."""
+    if _BYPASS_OFFICIAL.get():
+        return False
     if mode == "web":
         return False
     if mode == "official":

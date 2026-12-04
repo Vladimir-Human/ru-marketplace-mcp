@@ -1185,12 +1185,15 @@
     <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_official_errors_classify_and_redact" requirements="R-OFFICIAL-API-OPTIN.honest-routing,R-OFFICIAL-API-OPTIN.secret-hygiene" />
     <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_official_mode_missing_creds_raises_auth_missing" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
     <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_official_private_seller_name_is_nulled_and_auto_mode_falls_back" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
-    <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_settings_masks_oauth_credentials" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_selfcheck_bypasses_official_mode" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_settings_ignores_dotenv_and_handles_mode_variants" requirements="R-OFFICIAL-API-OPTIN.keyless-default,R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/mcp-core/tests/test_official_api.py" name="test_bypass_official_forces_web_path" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
     <test file="packages/mcp-core/tests/test_official_api.py" name="test_mode_and_secret_resolution" requirements="R-OFFICIAL-API-OPTIN.keyless-default" />
     <test file="packages/mcp-core/tests/test_official_api.py" name="test_oauth2_cache_mints_caches_refreshes_and_never_leaks_secret" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
     <test file="packages/mcp-core/tests/test_official_api.py" name="test_request_json_enforces_body_cap_and_rejects_redirects_and_non_json" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
     <test file="packages/mcp-core/tests/test_official_api.py" name="test_request_json_maps_timeout_and_scrubs_secrets" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
     <test file="packages/mcp-core/tests/test_official_api.py" name="test_request_json_never_retries_4xx_or_429" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
+    <test file="packages/mcp-core/tests/test_official_api.py" name="test_request_json_production_build_client_disables_redirects_and_closes" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
     <test file="packages/mcp-core/tests/test_official_api.py" name="test_request_json_refuses_mutating_http_methods" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
     <test file="packages/mcp-core/tests/test_official_api.py" name="test_request_json_retries_503_then_succeeds" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
     <test file="packages/mcp-core/tests/test_official_api.py" name="test_validate_official_url_rejects_disallowed_urls" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
@@ -1202,7 +1205,7 @@
     <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_official_errors_redact_credentials" requirements="R-OFFICIAL-API-OPTIN.honest-routing,R-OFFICIAL-API-OPTIN.secret-hygiene" />
     <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_official_mode_missing_creds_raises_auth_missing" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
     <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_reviews_and_search_official_and_auto_fallback" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
-    <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_settings_masks_credentials" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_settings_ignores_dotenv_and_handles_mode_variants" requirements="R-OFFICIAL-API-OPTIN.keyless-default,R-OFFICIAL-API-OPTIN.secret-hygiene" />
     <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_card_auto_mode_falls_back_to_public_web_for_third_party_sku" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
     <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_card_official_api_merges_content_and_prices_and_preserves_null_price" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
     <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_keyless_default_uses_public_web_api_without_official_calls" requirements="R-OFFICIAL-API-OPTIN.keyless-default" />
@@ -1210,14 +1213,16 @@
     <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_official_mode_without_key_raises_auth_missing" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
     <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_reviews_and_questions_official_api_strip_personal_names" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
     <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_search_auto_mode_stays_public_and_official_mode_declares_seller_scope" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
-    <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_settings_masks_api_key" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_settings_ignores_dotenv_and_handles_mode_variants" requirements="R-OFFICIAL-API-OPTIN.keyless-default,R-OFFICIAL-API-OPTIN.secret-hygiene" />
     <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_web_mode_ignores_set_api_key" requirements="R-OFFICIAL-API-OPTIN.keyless-default" />
     <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_auto_mode_falls_back_to_ssr_for_third_party_card_and_public_search" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
     <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_card_and_search_official_api_discover_business_and_parse_mappings" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_card_reviews_use_model_id_not_sku_and_skip_non_digit_offer_id" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
     <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_keyless_default_keeps_ssr_path" requirements="R-OFFICIAL-API-OPTIN.keyless-default" />
     <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_official_errors_classify_and_redact" requirements="R-OFFICIAL-API-OPTIN.honest-routing,R-OFFICIAL-API-OPTIN.secret-hygiene" />
     <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_official_mode_without_key_raises_auth_missing" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
-    <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_settings_masks_api_key" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_selfcheck_bypasses_official_mode" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
+    <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_settings_ignores_dotenv_and_handles_mode_variants" requirements="R-OFFICIAL-API-OPTIN.keyless-default,R-OFFICIAL-API-OPTIN.secret-hygiene" />
   </requirement>
   <requirement id="R-OFFLINE" kind="rule" state="gap" gaps="G-OFFLINE-UNTESTED" />
   <requirement id="R-OLD-BUILD-INFO" kind="requirement" state="tested">

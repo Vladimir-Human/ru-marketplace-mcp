@@ -103,6 +103,7 @@ from mcp_core.errors import (
 )
 from mcp_core.kit import blocked_error, bounded_attempt, polite_wait, sync_curl_get, url_on_hosts
 from mcp_core.logging import log_event
+from mcp_core.official_api import bypass_official
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.pacing import Pacer
 from mcp_core.redact import redact_error_text as _redact
@@ -985,7 +986,8 @@ async def avito_selfcheck(ctx: Context | None = None) -> AvitoSelfcheckResponse:
     """
     log_event("avito_selfcheck.start")
     try:
-        result = await _avito_selfcheck_impl(ctx)
+        with bypass_official():
+            result = await _avito_selfcheck_impl(ctx)
         log_event("avito_selfcheck.done", status=result.status)
         return result
     except ToolError:

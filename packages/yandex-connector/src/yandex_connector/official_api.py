@@ -82,7 +82,7 @@ def _build_client(*, timeout_s: float, proxy: str | None) -> httpx.AsyncClient |
 
 def _resolve(settings: YandexSettings) -> tuple[ApiMode, str]:
     mode = resolve_api_mode(settings.api_mode, "YANDEX_MARKET_API_MODE", "YANDEX_API_MODE")
-    api_key = read_secret_env(settings.api_key, "YANDEX_MARKET_API_KEY", "YANDEX_API_KEY")
+    api_key = read_secret_env(None, "YANDEX_MARKET_API_KEY", "YANDEX_API_KEY")
     return mode, api_key
 
 
@@ -140,6 +140,9 @@ async def _resolve_business_id(
     )
 
 
+_MAX_OFFER_PAGES = 5
+
+
 async def _fetch_offer_mappings(
     settings: YandexSettings,
     api_key: str,
@@ -147,28 +150,51 @@ async def _fetch_offer_mappings(
     *,
     proxy: str | None,
     client: httpx.AsyncClient | None,
-) -> list[dict[str, Any]]:
-    resp = await request_json(
-        "POST",
-        f"{_BASE}/businesses/{business_id}/offer-mappings",
-        allowed_hosts=OFFICIAL_HOSTS,
-        provider="yandex",
-        headers={"Api-Key": api_key, "Content-Type": "application/json"},
-        json_body={"limit": 200},
-        timeout_s=settings.timeout,
-        max_bytes=settings.max_body_bytes,
-        retries=settings.net_retries,
-        backoff_s=settings.net_backoff_s,
-        proxy=proxy,
-        client=client,
-        extra_secrets=(api_key,),
-    )
-    if not isinstance(resp.data, dict):
-        raise ParserDriftError("Yandex Partner API offer-mappings response is not an object", provider="yandex")
-    result = resp.data.get("result")
-    if not isinstance(result, dict) or not isinstance(result.get("offerMappings"), list):
-        raise ParserDriftError("Yandex Partner API offer-mappings missing result.offerMappings list", provider="yandex")
-    return [row for row in result["offerMappings"] if isinstance(row, dict)]
+    target_pid: str | None = None,
+) -> tuple[list[dict[str, Any]], bool]:
+    collected: list[dict[str, Any]] = []
+    page_token = ""
+    truncated = False
+    for page_idx in range(_MAX_OFFER_PAGES):
+        params: dict[str, Any] = {"limit": 200}
+        if page_token:
+            params["page_token"] = page_token
+        resp = await request_json(
+            "POST",
+            f"{_BASE}/businesses/{business_id}/offer-mappings",
+            allowed_hosts=OFFICIAL_HOSTS,
+            provider="yandex",
+            headers={"Api-Key": api_key, "Content-Type": "application/json"},
+            params=params,
+            json_body={},
+            timeout_s=settings.timeout,
+            max_bytes=settings.max_body_bytes,
+            retries=settings.net_retries,
+            backoff_s=settings.net_backoff_s,
+            proxy=proxy,
+            client=client,
+            extra_secrets=(api_key,),
+        )
+        if not isinstance(resp.data, dict):
+            raise ParserDriftError("Yandex Partner API offer-mappings response is not an object", provider="yandex")
+        result = resp.data.get("result")
+        if not isinstance(result, dict) or not isinstance(result.get("offerMappings"), list):
+            raise ParserDriftError(
+                "Yandex Partner API offer-mappings missing result.offerMappings list", provider="yandex"
+            )
+        rows = [row for row in result["offerMappings"] if isinstance(row, dict)]
+        collected.extend(rows)
+        if target_pid and any(target_pid in _mapping_ids(r) for r in rows):
+            break
+        paging = _as_dict(result.get("paging"))
+        next_tok = str(paging.get("nextPageToken") or "").strip()
+        if not next_tok:
+            break
+        if page_idx == _MAX_OFFER_PAGES - 1:
+            truncated = True
+            break
+        page_token = next_tok
+    return collected, truncated
 
 
 def _extract_prices(offer: dict[str, Any]) -> tuple[float | None, float | None, str]:
@@ -208,7 +234,7 @@ async def _fetch_feedbacks(
     settings: YandexSettings,
     api_key: str,
     business_id: str,
-    product_id: str,
+    model_id: int,
     *,
     proxy: str | None,
     client: httpx.AsyncClient | None,
@@ -220,7 +246,7 @@ async def _fetch_feedbacks(
             allowed_hosts=OFFICIAL_HOSTS,
             provider="yandex",
             headers={"Api-Key": api_key, "Content-Type": "application/json"},
-            json_body={"modelIds": [int(product_id)]},
+            json_body={"modelIds": [model_id]},
             timeout_s=settings.timeout,
             max_bytes=settings.max_body_bytes,
             retries=settings.net_retries,
@@ -252,7 +278,11 @@ async def _fetch_feedbacks(
                 comment=str(desc.get("comment") or "")[:1500],
             )
         )
-    return reviews, None
+    note = (
+        "info:official_api_partial_reviews: Partner API goods-feedback returns one bounded page (up to 20 shown); "
+        "review_count is omitted"
+    )
+    return reviews, note
 
 
 # START_BLOCK_PUBLIC_ADAPTERS
@@ -272,7 +302,9 @@ async def try_card(
             return None, None
         client = _build_client(timeout_s=settings.timeout, proxy=proxy)
         business_id = await _resolve_business_id(settings, api_key, proxy=proxy, client=client)
-        mappings = await _fetch_offer_mappings(settings, api_key, business_id, proxy=proxy, client=client)
+        mappings, truncated = await _fetch_offer_mappings(
+            settings, api_key, business_id, proxy=proxy, client=client, target_pid=pid
+        )
         matched = next((m for m in mappings if pid in _mapping_ids(m)), None)
         if matched is None:
             if mode == "auto":
@@ -290,10 +322,21 @@ async def try_card(
         price_rub, old_rub, currency = _extract_prices(offer)
         reviews: list[YandexReview] = []
         warnings: list[str] = [_SCOPE_NOTE]
+        if truncated:
+            warnings.append(
+                f"info:official_api_partial_catalog: scanned first {_MAX_OFFER_PAGES} pages of offer-mappings"
+            )
         if include_reviews:
-            reviews, rev_note = await _fetch_feedbacks(settings, api_key, business_id, pid, proxy=proxy, client=client)
-            if rev_note:
-                warnings.append(rev_note)
+            if model_id.isdigit() and int(model_id) > 0:
+                reviews, rev_note = await _fetch_feedbacks(
+                    settings, api_key, business_id, int(model_id), proxy=proxy, client=client
+                )
+                if rev_note:
+                    warnings.append(rev_note)
+            else:
+                warnings.append(
+                    "info:official_api_reviews_unavailable: offer mapping has no numeric marketModelId for goods-feedback"
+                )
         title = str(offer.get("name") or mapping.get("marketModelName") or offer_id)
         warnings.extend(R.validate_offer({"title": title, "price_rub": price_rub}, require_title=True))
         discount_pct = (
@@ -319,7 +362,7 @@ async def try_card(
                 offers_count=None,
                 rating=None,
                 rating_count=None,
-                review_count=len(reviews) if include_reviews else None,
+                review_count=None,
                 rating_stars={},
                 reviews=reviews,
                 url=ssr.card_url(model_id or pid),
@@ -358,7 +401,7 @@ async def try_search(
             )
         client = _build_client(timeout_s=settings.timeout, proxy=proxy)
         business_id = await _resolve_business_id(settings, api_key, proxy=proxy, client=client)
-        mappings = await _fetch_offer_mappings(settings, api_key, business_id, proxy=proxy, client=client)
+        mappings, truncated = await _fetch_offer_mappings(settings, api_key, business_id, proxy=proxy, client=client)
         needle = query.strip().casefold()
         products: list[YandexProduct] = []
         for entry in mappings:
@@ -398,12 +441,17 @@ async def try_search(
             "info:official_api_seller_catalog_only: Yandex Market Partner API searched only the authenticated "
             "business's own offers, not public Yandex Market"
         )
+        if truncated:
+            warnings.append(
+                f"info:official_api_partial_catalog: scanned first {_MAX_OFFER_PAGES} pages of offer-mappings; "
+                "total_available reflects only scanned pages"
+            )
         return (
             YandexSearchResponse(
                 query=query,
                 page=page,
                 page_count=max(1, (len(products) + limit - 1) // limit) if products else 1,
-                total_available=len(products),
+                total_available=None if truncated else len(products),
                 has_next_page=(start + len(page_items)) < len(products),
                 returned=len(page_items),
                 items=page_items,

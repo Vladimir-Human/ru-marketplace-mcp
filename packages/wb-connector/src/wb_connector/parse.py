@@ -6,7 +6,7 @@ Moved verbatim out of server.py (move-only); server.py re-imports every name, so
 # START_MODULE_CONTRACT
 # PURPOSE: Pure parsing and routing helpers for the Wildberries tools (no network).
 # SCOPE: Basket host for an nm id, product flattening and prices, response shape checks, review dates, search ids, menu nodes.
-# DEPENDS: mcp_core.resilience, mcp_core.errors, mcp_core.logging; models_output; settings.
+# DEPENDS: fastmcp ToolError; mcp_core.resilience, mcp_core.errors, mcp_core.logging; models_output; settings; stdlib datetime,json,math,string,typing.
 # LINKS: M-WB; R-WB-BASKET-ROUTE; R-OUTPUT-PAGE-URLS.wb; packages/wb-connector/tests.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP

@@ -16,7 +16,6 @@ import pytest
 from avito_connector import server
 from avito_connector.settings import AvitoSettings
 from fastmcp.exceptions import ToolError
-from pydantic import SecretStr
 
 _CLIENT_ID = "avito_cid_665544"
 _CLIENT_SECRET = "avito_csec_super_secret_998877"
@@ -130,6 +129,14 @@ async def test_avito_official_api_card_seller_and_search_with_oauth_cache(monkey
                             "url": "https://www.avito.ru/moskva/noutbuki/thinkpad_free_4612345679",
                             "address": "Москва",
                         },
+                        {
+                            "id": 4612345680,
+                            "title": "ThinkPad Old Inactive",
+                            "price": 60000,
+                            "status": "old",
+                            "url": "https://www.avito.ru/moskva/noutbuki/thinkpad_old_4612345680",
+                            "address": "Москва",
+                        },
                     ],
                 },
             )
@@ -148,9 +155,9 @@ async def test_avito_official_api_card_seller_and_search_with_oauth_cache(monkey
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         monkeypatch.setattr(official_api, "_build_client", lambda **kw: client)
-        card = await server.avito_card("4612345678")
+        card = await server.avito_card("4612345678", photos=2)
         seller = await server.avito_seller("https://www.avito.ru/brands/techstore")
-        srch = await server.avito_search("thinkpad")
+        srch = await server.avito_search("thinkpad", include_inactive=False)
 
     # Token minted ONCE and reused in memory across all three tool calls
     assert token_calls == 1
@@ -159,6 +166,8 @@ async def test_avito_official_api_card_seller_and_search_with_oauth_cache(monkey
     assert card.title == "ThinkPad X1 Carbon"
     assert card.price_rub == 75000.0
     assert card.availability == "active"
+    assert card.photos_status is None  # API does not expose photos; never claim none_on_page
+    assert any("official_api_no_photos" in w for w in card.meta.warnings)
     assert card.tier_used == "official_api"
     assert card.meta.source_tier == "official_api"
 
@@ -175,9 +184,12 @@ async def test_avito_official_api_card_seller_and_search_with_oauth_cache(monkey
     assert srch.tier_used == "official_api"
     assert srch.meta.source_tier == "official_api"
     assert srch.count == 2
+    assert srch.total_count is None  # one-page /core/v1/items scan has no upstream total
+    assert srch.excluded_inactive == 1
     assert srch.items[0].price_rub == 75000.0
     assert srch.items[1].price_rub is None  # 0 must NEVER become 0.0
     assert any("official_api_seller_catalog_only" in w for w in srch.meta.warnings)
+    assert any("official_api_partial_catalog" in w for w in srch.meta.warnings)
 
 
 @pytest.mark.req("R-OFFICIAL-API-OPTIN.honest-routing", "R-OFFICIAL-API-OPTIN.secret-hygiene")
@@ -186,6 +198,7 @@ async def test_avito_official_api_card_seller_and_search_with_oauth_cache(monkey
     [
         (401, f"invalid client_secret={_CLIENT_SECRET} {_CLIENT_ID}", "auth_missing"),
         (403, f"forbidden Bearer {_RUNTIME_TOKEN}", "permission_denied"),
+        (500, f"upstream rejected raw {_RUNTIME_TOKEN} without prefix", "transport_down"),
         (429, "too many requests", "rate_limited"),
         (200, '{"unexpected": true}', "parser_drift"),
     ],
@@ -217,17 +230,87 @@ async def test_avito_official_errors_classify_and_redact(caplog, monkeypatch, st
         assert secret not in caplog.text
 
 
-@pytest.mark.req("R-OFFICIAL-API-OPTIN.secret-hygiene")
-def test_avito_settings_masks_oauth_credentials():
-    settings = AvitoSettings(client_id=SecretStr(_CLIENT_ID), client_secret=SecretStr(_CLIENT_SECRET))
-    assert settings.client_id.get_secret_value() == _CLIENT_ID
-    assert settings.client_secret.get_secret_value() == _CLIENT_SECRET
+@pytest.mark.req("R-OFFICIAL-API-OPTIN.secret-hygiene", "R-OFFICIAL-API-OPTIN.keyless-default")
+async def test_avito_settings_ignores_dotenv_and_handles_mode_variants(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(
+        f"AVITO_CLIENT_ID={_CLIENT_ID}\nAVITO_CLIENT_SECRET={_CLIENT_SECRET}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    settings = AvitoSettings()
     dumped = json.dumps(settings.model_dump(mode="json"))
-    assert "**********" in dumped
     for secret in (_CLIENT_ID, _CLIENT_SECRET):
         assert secret not in repr(settings)
-        assert secret not in str(settings)
         assert secret not in dumped
+
+    product = {
+        "@type": "Product",
+        "sku": "4612345678",
+        "name": "Keyless Avito Phone",
+        "offers": {"price": "19500", "priceCurrency": "RUB"},
+    }
+    html = '<script type="application/ld+json">' + json.dumps(product) + "</script>"
+
+    async def _cdp_page(url, ctx):
+        return 200, html, "cdp"
+
+    monkeypatch.setattr(server, "_settings", settings)
+    monkeypatch.setattr(server, "_fetch_item_page", _cdp_page)
+    res = await server.avito_card("4612345678")
+    assert res.meta.source_tier == ""
+
+    # Uppercase and mistyped modes must never crash AvitoSettings() at startup.
+    monkeypatch.setenv("AVITO_API_MODE", "OFFICIAL")
+    assert AvitoSettings().api_mode == "OFFICIAL"
+    monkeypatch.setenv("AVITO_API_MODE", "typo_mode")
+    assert AvitoSettings().api_mode == "typo_mode"
+    with pytest.raises(ToolError) as excinfo:
+        await server.avito_card("4612345678")
+    assert json.loads(str(excinfo.value))["error"] == "bad_request"
+
+
+@pytest.mark.req("R-OFFICIAL-API-OPTIN.honest-routing")
+async def test_avito_selfcheck_bypasses_official_mode(monkeypatch):
+    from avito_connector import official_api
+
+    official_api.clear_caches()
+    monkeypatch.setenv("AVITO_CLIENT_ID", _CLIENT_ID)
+    monkeypatch.setenv("AVITO_CLIENT_SECRET", _CLIENT_SECRET)
+    monkeypatch.setenv("AVITO_API_MODE", "official")
+
+    official_calls = 0
+
+    def forbid_official(request: httpx.Request) -> httpx.Response:
+        nonlocal official_calls
+        official_calls += 1
+        raise AssertionError("selfcheck must test web/CDP parsers, not official API")
+
+    product = {
+        "@type": "Product",
+        "sku": "4612345678",
+        "name": "Selfcheck Phone",
+        "offers": {"price": "19500", "priceCurrency": "RUB"},
+    }
+    html = '<script type="application/ld+json">' + json.dumps(product) + "</script>"
+
+    async def _public_search(url, ctx):
+        return (
+            200,
+            json.dumps({"totalCount": 1, "items": [{"id": 4612345678, "title": "Selfcheck Phone", "price": 19500}]}),
+            "curl_cffi",
+        )
+
+    async def _cdp_page(url, ctx):
+        return 200, html, "cdp"
+
+    monkeypatch.setattr(server, "_fetch", _public_search)
+    monkeypatch.setattr(server, "_fetch_item_page", _cdp_page)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(forbid_official)) as client:
+        monkeypatch.setattr(official_api, "_build_client", lambda **kw: client)
+        res = await server.avito_selfcheck()
+
+    assert official_calls == 0
+    assert res.checks["card"].state == "healthy"
 
 
 @pytest.mark.req("R-OFFICIAL-API-OPTIN.honest-routing", "R-NO-PERSONAL-DATA.avito")

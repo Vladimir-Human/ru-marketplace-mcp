@@ -14,6 +14,7 @@ import json
 
 import httpx
 import pytest
+from mcp_core import official_api as official_api_mod
 from mcp_core.errors import (
     AuthMissingError,
     BadRequestError,
@@ -32,7 +33,6 @@ from mcp_core.official_api import (
     should_use_official,
     validate_official_url,
 )
-from pydantic import SecretStr
 
 ALLOWED = frozenset({"api.example.ru"})
 
@@ -274,12 +274,60 @@ def test_mode_and_secret_resolution(monkeypatch):
     with pytest.raises(AuthMissingError, match="TEST_API_KEY"):
         should_use_official("official", False, provider="test", env_hint="TEST_API_KEY")
 
-    assert read_secret_env(SecretStr("from-settings"), "TEST_API_KEY") == "from-settings"
+    assert read_secret_env(None, "TEST_API_KEY") == ""
     monkeypatch.setenv("TEST_API_KEY", "from-env")
-    assert read_secret_env(SecretStr("from-settings"), "TEST_API_KEY") == "from-env"
+    assert read_secret_env(None, "TEST_API_KEY") == "from-env"
     monkeypatch.setenv("TEST_API_KEY", "")
-    assert read_secret_env(SecretStr("from-settings"), "TEST_API_KEY") == ""
+    assert read_secret_env(None, "TEST_API_KEY") == ""
+    # Disk-loaded settings fallback is forbidden: only runtime os.environ counts.
+    monkeypatch.delenv("TEST_API_KEY", raising=False)
+    assert read_secret_env("from-dotenv-on-disk", "TEST_API_KEY") == ""
 
+    monkeypatch.setenv("TEST_API_MODE", "OFFICIAL")
+    assert resolve_api_mode("auto", "TEST_API_MODE") == "official"
     monkeypatch.setenv("TEST_API_MODE", "bogus")
     with pytest.raises(BadRequestError, match="TEST_API_MODE"):
         resolve_api_mode("auto", "TEST_API_MODE")
+
+
+@pytest.mark.req("R-OFFICIAL-API-OPTIN.read-only-and-hosts")
+async def test_request_json_production_build_client_disables_redirects_and_closes(monkeypatch):
+    build_kwargs: dict[str, object] = {}
+    closed = False
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "api.example.ru"
+        return httpx.Response(200, json={"ok": True})
+
+    class _TrackedClient(httpx.AsyncClient):
+        async def aclose(self) -> None:
+            nonlocal closed
+            closed = True
+            await super().aclose()
+
+    def fake_build_client(**kwargs):
+        build_kwargs.update(kwargs)
+        return _TrackedClient(
+            transport=httpx.MockTransport(handler),
+            follow_redirects=bool(kwargs.get("follow_redirects", True)),
+        )
+
+    monkeypatch.setattr(official_api_mod, "build_client", fake_build_client)
+    resp = await request_json(
+        "GET",
+        "https://api.example.ru/v1/ping",
+        allowed_hosts=ALLOWED,
+        provider="example",
+    )
+    assert resp.data == {"ok": True}
+    assert build_kwargs.get("follow_redirects") is False
+    assert closed is True
+
+
+@pytest.mark.req("R-OFFICIAL-API-OPTIN.honest-routing")
+def test_bypass_official_forces_web_path():
+    with official_api_mod.bypass_official():
+        assert should_use_official("official", False, provider="test", env_hint="TEST_API_KEY") is False
+        assert should_use_official("official", True, provider="test", env_hint="TEST_API_KEY") is False
+    with pytest.raises(AuthMissingError):
+        should_use_official("official", False, provider="test", env_hint="TEST_API_KEY")
