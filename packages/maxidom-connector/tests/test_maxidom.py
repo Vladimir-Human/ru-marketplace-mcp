@@ -47,12 +47,16 @@ def _reset_state(monkeypatch: pytest.MonkeyPatch) -> None:
         ("https://www.maxidom.ru/catalog/laminat/1001605094/\n", None),
         ("https://www.maxidom.ru:/catalog/laminat/1001605094/", None),
         ("https://www.maxidom.ru/catalog/laminat/1001605094/\u200b", None),
+        ("https://www.maxidom.ru/catalog/laminat/1001605094/\u00ad", None),
+        ("https://www.maxidom.ru/catalog/te st/1001605094/", None),
         ("https://www.maxidom.ru/catalog/../1001605094/", None),
     ],
 )
 def test_extract_code_strict_hosts_and_ports(raw: str, expected_code: str | None) -> None:
     code, _path = parser.extract_code_and_path(raw)
     assert code == expected_code
+    assert parser.strict_page_url_path("/catalog/te st/1001605094/", parser.PAGE_HOSTS) is None
+    assert parser.strict_page_url_path("https://www.maxidom.ru/catalog/a\u00ad/1001605094/", parser.PAGE_HOSTS) is None
 
 
 @pytest.mark.req("R-MAXIDOM-CONNECTOR.prices")
@@ -111,6 +115,53 @@ def test_comment_stripping_hidden_zero_units_and_oos_clearing() -> None:
     assert parsed[1]["discount_percent"] is None
     assert parsed[1]["secondary_price_rub"] is None
 
+    # <sup>2</sup> unit preservation, <sup>99</sup> fractional kopecks, nested <div> in price block, club>=price cleared
+    sup_html = """
+    <html><body><script>var productCount = '4';</script>
+    <article class="l-product">
+      <a itemprop="url" href="/catalog/plitka/1001999901/"><span itemprop="name">Плитка м2</span></a>
+      <div class="lvl1__product-body-line-info-available">В наличии</div>
+      <div class="l-product__price-base">350<span>₽/м<sup>2</sup></span></div>
+    </article>
+    <article class="l-product">
+      <a itemprop="url" href="/catalog/kraska/1001999902/"><span itemprop="name">Краска с копейками</span></a>
+      <div class="lvl1__product-body-line-info-available">В наличии</div>
+      <div class="l-product__price-base">1 290<sup>99</sup><span>₽/шт.</span></div>
+      <div class="l-product__price-card">1 290<sup>99</sup> ₽</div>
+    </article>
+    <article class="l-product">
+      <a itemprop="url" href="/catalog/laminat/1001999903/"><span itemprop="name">Ламинат копейки м2</span></a>
+      <div class="lvl1__product-body-line-info-available">В наличии</div>
+      <div class="l-product__price-base">350<sup>50</sup><span>₽/м<sup>2</sup></span></div>
+    </article>
+    <article class="l-product">
+      <a itemprop="url" href="/catalog/dreli/1001999904/"><span itemprop="name">Вложенный div</span></a>
+      <div class="lvl1__product-body-line-info-available">В наличии</div>
+      <div class="l-product__price-base"><div class="inner">450</div><span>₽/шт.</span></div>
+    </article>
+    </body></html>
+    """
+    sup_items = parser.parse_search_html(sup_html)["items"]
+    assert sup_items[0]["price_rub"] == 350.0 and sup_items[0]["price_unit"] == "м²"
+    assert sup_items[1]["price_rub"] == 1290.99 and sup_items[1]["price_unit"] == "шт."
+    assert sup_items[1]["club_price_rub"] is None
+    assert sup_items[2]["price_rub"] == 350.5 and sup_items[2]["price_unit"] == "м²"
+    assert sup_items[3]["price_rub"] == 450.0 and sup_items[3]["price_unit"] == "шт."
+
+    # Card measure with <sup>2</sup> must preserve 'м²'
+    sup_card_html = (
+        '<html><body><script>var tgConfig = {"product_id":"1001999905","product_name":"Плитка",'
+        '"product_price":350,"product_originalPrice":0};</script><h1>Плитка</h1>'
+        '<span class="lvl1__product-body-buy-price-measure">₽/м<sup>2</sup></span>'
+        '<div class="flypage__product-essence-available-adress-howmuch">В наличии: 5 м²</div></body></html>'
+    )
+    sup_card = parser.parse_card_html(
+        sup_card_html,
+        requested_code="1001999905",
+        canonical_url="https://www.maxidom.ru/catalog/plitka/1001999905/",
+    )
+    assert sup_card["price_unit"] == "м²"
+
 
 @pytest.mark.req("R-MAXIDOM-CONNECTOR.search")
 async def test_search_live_fixtures_drill_laminat_empty(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -143,6 +194,24 @@ async def test_search_live_fixtures_drill_laminat_empty(monkeypatch: pytest.Monk
     assert res_emp.returned == 0
     assert res_emp.meta.healthy is True
     assert any(w.startswith("info:no_results") for w in res_emp.meta.warnings)
+
+    # Drifted page-1 search with total=84 and 0 tiles (even with "результаты поиска" header) must raise ParserDriftError
+    drift_page = (
+        "<html><body><script>var productCount = '84';</script>"
+        "<h1>Результаты поиска по запросу шуруповерт</h1></body></html>"
+    )
+
+    async def fake_drift(_c: Any, _url: str, **_kw: Any) -> tuple[int, str, float | None]:
+        return 200, drift_page, None
+
+    monkeypatch.setattr(server, "_get_html_with_retries", fake_drift)
+    with pytest.raises(ToolError, match="parser_drift"):
+        await server.maxidom_search(query="дрейф пусто", page=1)
+    assert server._cache.get("search:дрейф пусто:1:12") is None
+    res_p9 = await server.maxidom_search(query="дрейф пусто", page=9)
+    assert res_p9.returned == 0
+    assert res_p9.total_available == 84
+    assert res_p9.has_next_page is False
 
 
 @pytest.mark.req("R-MAXIDOM-CONNECTOR.card")
@@ -234,6 +303,16 @@ async def test_429_cooldown_fast_fails_and_clears_on_200(monkeypatch: pytest.Mon
     assert calls == calls_before
 
     host_cooldowns().clear(server.FETCH_HOST)
+
+    # HTTP 200 unparseable HTML drift must NOT reset consecutive_refusals
+    async def drift_200(_c: Any, _url: str, **_kw: Any) -> tuple[int, str, float | None]:
+        return 200, "<html><body>broken template</body></html>", None
+
+    monkeypatch.setattr(server, "_get_html_with_retries", drift_200)
+    with pytest.raises(ToolError, match="parser_drift"):
+        await server.maxidom_search(query="дрейф200")
+    assert server._pacer.consecutive_refusals == 1
+
     drill = _read("search_drill_live.html")
 
     async def ok_get(_c: Any, _url: str, **_kw: Any) -> tuple[int, str, float | None]:

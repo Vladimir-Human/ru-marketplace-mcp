@@ -56,11 +56,15 @@ def _reset_state(monkeypatch: pytest.MonkeyPatch) -> None:
         ("https://lemanapro.ru/product/p-89348554/\n", None),
         ("https://lemanapro.ru:/product/p-89348554/", None),
         ("https://lemanapro.ru/product/p-89348554/\u200b", None),
+        ("https://lemanapro.ru/product/p-89348554/\u00ad", None),
+        ("https://lemanapro.ru/product/te st-89348554/", None),
         ("https://lemanapro.ru/product/../p-89348554/", None),
     ],
 )
 def test_extract_product_id_strict_hosts_and_ports(raw: str, expected: str | None) -> None:
     assert extract.extract_product_id(raw) == expected
+    assert extract.strict_page_url_path("/product/te st-89348554/", extract.PAGE_HOSTS) is None
+    assert extract.strict_page_url_path("https://lemanapro.ru/product/p\u00ad-89348554/", extract.PAGE_HOSTS) is None
 
 
 @pytest.mark.req("R-LEMANAPRO-CONNECTOR.search")
@@ -185,6 +189,32 @@ def test_dual_unit_club_separation_and_oos_clearing() -> None:
     assert oos["secondary_price_rub"] is None
     assert oos["secondary_old_price_rub"] is None
     assert oos["club_price_rub"] is None
+
+    # Explicit fulfillment channels all False must remain OOS even when webEligible=True or isPro=True
+    assert (
+        extract._resolve_in_stock(
+            {
+                "homeDeliveryEligible": False,
+                "relayPointEligible": False,
+                "storeDeliveryEligible": False,
+                "webEligible": True,
+            }
+        )
+        is False
+    )
+    assert (
+        extract._resolve_in_stock({"homeDeliveryEligible": False, "storeDeliveryEligible": False, "isPro": True})
+        is False
+    )
+    # Fallback to webEligible ONLY when no explicit fulfillment keys exist
+    assert extract._resolve_in_stock({"webEligible": True}) is True
+    # Unknown boolean keys alone return None
+    assert extract._resolve_in_stock({"isPro": True}) is None
+
+    # club_price >= price_rub duplicates everyday price -> must be cleared to None
+    eq_club = extract.parse_search_row({**row, "main_price": 1000.0, "club_price": 1000.0})
+    assert eq_club["price_rub"] == 1000.0
+    assert eq_club["club_price_rub"] is None
 
 
 @pytest.mark.req("R-LEMANAPRO-CONNECTOR.card")
@@ -325,6 +355,40 @@ async def test_all_oos_search_healthy_and_drift_uncached(monkeypatch: pytest.Mon
     r_drift = await server.lemanapro_search(query="drift test")
     assert r_drift.meta.healthy is False
     assert server._cache.get(f"search:{extract.build_search_url('drift test')}:12") is None
+
+    # Page-1 empty drift (products=[], total_count=500, empty_notice=False) must raise ParserDriftError uncached
+    async def fake_empty_drift(_url: str, _js: str, _wait: int, _ctx: Any) -> dict[str, Any]:
+        return {
+            "has_state": True,
+            "qrator_wall": False,
+            "empty_notice": False,
+            "total_count": 500,
+            "products": [],
+        }
+
+    monkeypatch.setattr(server, "_cdp_render", fake_empty_drift)
+    with pytest.raises(ToolError, match="parser_drift"):
+        await server.lemanapro_search(query="пустой дрейф", page=1)
+    assert server._cache.get(f"search:{extract.build_search_url('пустой дрейф')}:12") is None
+    # Out-of-range page > 1 preserves total_available=500
+    res_p9 = await server.lemanapro_search(query="пустой дрейф", page=9)
+    assert res_p9.returned == 0
+    assert res_p9.total_available == 500
+    assert res_p9.has_next_page is False
+
+    # Page-1 empty drift with total_count=None and empty_notice=False must also raise ParserDriftError
+    async def fake_none_drift(_url: str, _js: str, _wait: int, _ctx: Any) -> dict[str, Any]:
+        return {
+            "has_state": True,
+            "qrator_wall": False,
+            "empty_notice": False,
+            "total_count": None,
+            "products": [],
+        }
+
+    monkeypatch.setattr(server, "_cdp_render", fake_none_drift)
+    with pytest.raises(ToolError, match="parser_drift"):
+        await server.lemanapro_search(query="пустой ноль", page=1)
 
 
 @pytest.mark.req("R-LEMANAPRO-CONNECTOR.walls")

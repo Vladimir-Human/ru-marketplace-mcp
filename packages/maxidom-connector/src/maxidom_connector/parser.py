@@ -62,8 +62,12 @@ _CARD_AVAIL_RE = re.compile(
     re.IGNORECASE,
 )
 _CARD_IMG_SRC_RE = re.compile(r'src="(/upload/iblock/[^"]{1,260}\.(?:jpg|jpeg|png|webp))"', re.IGNORECASE)
+_SUP_KOPECK_RE = re.compile(r"(\d)\s*<sup[^>]{0,60}>\s*(\d{2})\s*</sup>", re.IGNORECASE)
+_SUP_SQ_RE = re.compile(r"<sup[^>]{0,60}>\s*2\s*</sup>", re.IGNORECASE)
+_SUP_CU_RE = re.compile(r"<sup[^>]{0,60}>\s*3\s*</sup>", re.IGNORECASE)
 _INVISIBLE_CHARS = frozenset(
-    "\u200b\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2060\u2061\u2062\u2063\u2064\ufeff"
+    "\u00ad\u200b\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2060\u2061\u2062\u2063\u2064\ufeff"
+    + "".join(chr(c) for c in range(0xFE00, 0xFE10))
 )
 
 _ACTIVE_CHALLENGE_MARKERS: tuple[str, ...] = (
@@ -91,7 +95,7 @@ def strict_page_url_path(raw: str, allowed_hosts: tuple[str, ...]) -> str | None
     if not isinstance(raw, str) or _has_control_chars(raw):
         return None
     text = raw.strip()
-    if not text or "\\" in text or ".." in text or "%2e" in text.lower():
+    if not text or any(ch.isspace() for ch in text) or "\\" in text or ".." in text or "%2e" in text.lower():
         return None
     if text.startswith("/"):
         if text.startswith("//"):
@@ -167,10 +171,22 @@ def clean_html(value: str) -> str:
     return _WS_RE.sub(" ", html_lib.unescape(stripped)).strip()
 
 
+def _normalize_sup_markup(raw: str) -> str:
+    """Preserve Maxidom ``<sup>`` fractional kopecks (``1 290<sup>99</sup>``) and area/volume units (``м<sup>2</sup>``)."""
+    if "<sup" not in raw.lower():
+        return raw
+    text = _SUP_KOPECK_RE.sub(r"\1.\2", raw)
+    text = _SUP_SQ_RE.sub("²", text)
+    return _SUP_CU_RE.sub("³", text)
+
+
 def _normalize_unit(raw: str) -> str:
-    unit = clean_html(raw).strip().lstrip("/").strip()
-    if unit.lower() in {"м2", "m2", "м 2"}:
+    unit = clean_html(_normalize_sup_markup(raw)).strip().lstrip("/").strip()
+    low = unit.lower()
+    if low in {"м2", "m2", "м 2"}:
         return "м²"
+    if low in {"м3", "m3", "м 3"}:
+        return "м³"
     return unit
 
 
@@ -239,10 +255,29 @@ def _parse_price_div(block: str, cls_prefix: str) -> tuple[str, str]:
         if needle not in cls_attr.lower():
             pos = tag_end + 1
             continue
-        close_idx = low.find("</div>", tag_end + 1)
-        if close_idx < 0:
-            return "", ""
-        return cls_attr, block[tag_end + 1 : close_idx]
+        depth = 1
+        scan = tag_end + 1
+        n = len(low)
+        while depth > 0:
+            nxt_close = low.find("</div>", scan)
+            if nxt_close < 0:
+                return "", ""
+            nxt_open = low.find("<div", scan, nxt_close)
+            if nxt_open >= 0:
+                after = nxt_open + 4
+                if after < n and low[after] in (" ", "\t", "\n", "\r", ">", "/"):
+                    gt = block.find(">", after, nxt_close)
+                    if gt >= 0:
+                        depth += 1
+                        scan = gt + 1
+                        continue
+                scan = after
+                continue
+            depth -= 1
+            if depth == 0:
+                return cls_attr, block[tag_end + 1 : nxt_close]
+            scan = nxt_close + 6
+        return "", ""
 
 
 def _find_tag_inner_linear(html_text: str, open_prefix: str, close_tag: str, max_inner: int = 2_000) -> str:
@@ -384,7 +419,7 @@ def _parse_article_tile(raw_article: str) -> dict[str, Any]:
 
     # Price + selling unit from .l-product__price-base
     _base_cls, base_inner = _parse_price_div(article, "l-product__price-base")
-    base_text = clean_html(base_inner)
+    base_text = clean_html(_normalize_sup_markup(base_inner))
     price_unit = ""
     price_rub: float | None = None
     if in_stock is not False:
@@ -411,7 +446,7 @@ def _parse_article_tile(raw_article: str) -> dict[str, Any]:
         and "hidden" not in old_cls.lower()
         and "d-none" not in old_cls.lower()
     ):
-        cand = R.coerce_price(clean_html(old_inner))
+        cand = R.coerce_price(clean_html(_normalize_sup_markup(old_inner)))
         if cand is not None and cand > price_rub:
             old_price = cand
 
@@ -430,7 +465,7 @@ def _parse_article_tile(raw_article: str) -> dict[str, Any]:
         and "d-none" not in metre_cls.lower()
         and "hidden" not in metre_cls.lower()
     ):
-        m_text = clean_html(metre_inner)
+        m_text = clean_html(_normalize_sup_markup(metre_inner))
         mm = _PRICE_NUM_UNIT_RE.search(m_text)
         if mm:
             sec_price = R.coerce_price(mm.group(1))
@@ -440,7 +475,9 @@ def _parse_article_tile(raw_article: str) -> dict[str, Any]:
     club_cls, club_inner = _parse_price_div(article, "l-product__price-card")
     club_price: float | None = None
     if in_stock is not False and club_inner and "hidden" not in club_cls.lower() and "d-none" not in club_cls.lower():
-        club_price = R.coerce_price(clean_html(club_inner))
+        club_price = R.coerce_price(clean_html(_normalize_sup_markup(club_inner)))
+        if price_rub is not None and club_price is not None and club_price >= price_rub:
+            club_price = None
 
     brief_specs = _extract_brief_specs_linear(article)
 
@@ -474,6 +511,8 @@ def parse_search_html(html_text: str) -> dict[str, Any]:
     total = int(cnt_m.group(1)) if cnt_m else None
 
     if not articles:
+        if total is not None and total > 0:
+            return {"items": [], "total_available": total}
         low = html_text.lower()
         is_empty = (
             (total == 0)
@@ -622,8 +661,9 @@ def parse_card_html(html_text: str, *, requested_code: str, canonical_url: str) 
     price_unit = ""
     meas_inner = _find_class_inner_linear(clean, "lvl1__product-body-buy-price-measure", "</span>", max_inner=120)
     if meas_inner:
-        um = _UNIT_SLASH_RE.search(clean_html(meas_inner))
-        price_unit = _normalize_unit(um.group(1)) if um else _normalize_unit(meas_inner)
+        meas_norm = clean_html(_normalize_sup_markup(meas_inner))
+        um = _UNIT_SLASH_RE.search(meas_norm)
+        price_unit = _normalize_unit(um.group(1)) if um else _normalize_unit(meas_norm)
 
     if in_stock is not False:
         price_rub = R.coerce_price(raw_price)

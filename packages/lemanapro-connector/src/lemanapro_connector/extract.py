@@ -68,7 +68,15 @@ _SORT_IDS: dict[str, str] = {
 
 
 _INVISIBLE_CHARS = frozenset(
-    "\u200b\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2060\u2061\u2062\u2063\u2064\ufeff"
+    "\u00ad\u200b\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2060\u2061\u2062\u2063\u2064\ufeff"
+    + "".join(chr(c) for c in range(0xFE00, 0xFE10))
+)
+_FULFILLMENT_KEYS: tuple[str, ...] = (
+    "homeDeliveryEligible",
+    "relayPointEligible",
+    "storeDeliveryEligible",
+    "pickupEligible",
+    "deliveryEligible",
 )
 
 
@@ -81,7 +89,7 @@ def strict_page_url_path(raw: str, allowed_hosts: tuple[str, ...]) -> str | None
     if not isinstance(raw, str) or _has_control_chars(raw):
         return None
     text = raw.strip()
-    if not text or "\\" in text or ".." in text or "%2e" in text.lower():
+    if not text or any(ch.isspace() for ch in text) or "\\" in text or ".." in text or "%2e" in text.lower():
         return None
     if text.startswith("/"):
         if text.startswith("//"):
@@ -375,10 +383,13 @@ def _clean_text(value: object) -> str:
 def _resolve_in_stock(eligibility: object) -> bool | None:
     if not isinstance(eligibility, Mapping) or not eligibility:
         return None
-    bool_vals = [v for v in eligibility.values() if isinstance(v, bool)]
-    if not bool_vals:
-        return None
-    return any(bool_vals)
+    channel_bools = [eligibility[k] for k in _FULFILLMENT_KEYS if isinstance(eligibility.get(k), bool)]
+    if channel_bools:
+        return any(channel_bools)
+    web = eligibility.get("webEligible")
+    if isinstance(web, bool):
+        return web
+    return None
 
 
 def _resolve_prices(
@@ -408,6 +419,8 @@ def _resolve_prices(
     )
 
     club_price = R.coerce_price(raw.get("club_price"))
+    if price_rub is not None and club_price is not None and club_price >= price_rub:
+        club_price = None
     return price_rub, price_unit, old_price, discount_pct, sec_price, sec_unit, sec_old, club_price
 
 

@@ -50,7 +50,7 @@ SEARCH_REQUIRED_FAMILIES: tuple[tuple[str, ...], ...] = (
 
 _BARE_ARTICLE_RE = re.compile(r"^[1-9]\d{4,11}$")
 _PRODUCT_PATH_RE = re.compile(r"^/product/[a-z0-9][a-z0-9_-]{1,260}-([1-9]\d{4,11})/?$", re.IGNORECASE)
-_NEXT_DATA_OPEN = '<script id="__NEXT_DATA__" type="application/json">'
+_NEXT_DATA_OPEN_RE = re.compile(r'<script\b[^>]{0,400}\bid=["\']__NEXT_DATA__["\'][^>]{0,400}>', re.IGNORECASE)
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
 
@@ -74,7 +74,8 @@ _MAX_DESCRIPTION_CHARS = 2_000
 
 # START_BLOCK_INPUT_AND_LINKS
 _INVISIBLE_CHARS = frozenset(
-    "\u200b\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2060\u2061\u2062\u2063\u2064\ufeff"
+    "\u00ad\u200b\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2060\u2061\u2062\u2063\u2064\ufeff"
+    + "".join(chr(c) for c in range(0xFE00, 0xFE10))
 )
 
 
@@ -87,7 +88,7 @@ def strict_page_url_path(raw: str, allowed_hosts: tuple[str, ...]) -> str | None
     if not isinstance(raw, str) or _has_control_chars(raw):
         return None
     text = raw.strip()
-    if not text or "\\" in text or ".." in text or "%2e" in text.lower():
+    if not text or any(ch.isspace() for ch in text) or "\\" in text or ".." in text or "%2e" in text.lower():
         return None
     if text.startswith("/"):
         if text.startswith("//"):
@@ -227,6 +228,8 @@ def _resolve_prices(
             sec_unit = R.flatten_text(alt.get("unit")) or ""
 
     club_price = kopecks_to_rub(raw_price.get("clubPrice")) or kopecks_to_rub(raw_price.get("proPrice"))
+    if price_rub is not None and club_price is not None and club_price >= price_rub:
+        club_price = None
     return price_rub, price_unit, old_price_rub, discount_percent, sec_price, sec_unit, club_price
 
 
@@ -235,11 +238,11 @@ def _resolve_prices(
 
 # START_BLOCK_NEXT_DATA_PARSERS
 def extract_next_data(html_text: str) -> dict[str, Any]:
-    """Extract and parse ``<script id="__NEXT_DATA__">`` JSON object from Baucenter HTML."""
-    start = html_text.find(_NEXT_DATA_OPEN)
-    if start < 0:
+    """Extract and parse ``<script id="__NEXT_DATA__">`` JSON object from Baucenter HTML in O(N)."""
+    match = _NEXT_DATA_OPEN_RE.search(html_text)
+    if not match:
         raise ValueError("Baucenter HTML missing __NEXT_DATA__ script tag")
-    json_start = start + len(_NEXT_DATA_OPEN)
+    json_start = match.end()
     end = html_text.find("</script>", json_start)
     if end < 0:
         raise ValueError("Baucenter __NEXT_DATA__ script tag is unterminated")
@@ -331,11 +334,19 @@ def parse_search_html(html_text: str) -> dict[str, Any]:
 
     items = [parse_search_item(row) for row in raw_list]
     total = R.coerce_int(sp.get("count"))
-    if not items:
-        total = 0
-    elif total is not None and total < 0:
+    if total is not None and total < 0:
         total = None
-    return {"items": items, "total_available": total, "search_page": sp}
+    # Baucenter's Redux initialState keeps default count=1 with isLoadedBalance=False and sortingList=[] on empty search.
+    unpopulated_default = (
+        sp.get("nothingFound") is None
+        and total == 1
+        and sp.get("isLoadedBalance") is False
+        and not sp.get("sortingList")
+    )
+    honest_empty = not items and (sp.get("nothingFound") is True or total == 0 or unpopulated_default)
+    if honest_empty:
+        total = 0
+    return {"items": items, "total_available": total, "honest_empty": honest_empty, "search_page": sp}
 
 
 def parse_card_html(html_text: str, *, requested_article: str) -> dict[str, Any]:
@@ -447,14 +458,21 @@ def merge_card_with_live_search_row(card: dict[str, Any], live_row: Mapping[str,
         merged["secondary_price_rub"] = None
         merged["secondary_price_unit"] = ""
         merged["club_price_rub"] = None
-    elif merged.get("price_rub") is None and live_row.get("price_rub") is not None:
-        merged["price_rub"] = live_row["price_rub"]
-        merged["price_unit"] = live_row.get("price_unit", "")
-        merged["old_price_rub"] = live_row.get("old_price_rub")
-        merged["discount_percent"] = live_row.get("discount_percent")
-        merged["secondary_price_rub"] = live_row.get("secondary_price_rub")
-        merged["secondary_price_unit"] = live_row.get("secondary_price_unit", "")
-        merged["club_price_rub"] = live_row.get("club_price_rub")
+    else:
+        if merged.get("price_rub") is None and live_row.get("price_rub") is not None:
+            merged["price_rub"] = live_row["price_rub"]
+            merged["old_price_rub"] = live_row.get("old_price_rub")
+            merged["discount_percent"] = live_row.get("discount_percent")
+        if not merged.get("price_unit") and live_row.get("price_unit"):
+            merged["price_unit"] = live_row["price_unit"]
+        if merged.get("secondary_price_rub") is None and live_row.get("secondary_price_rub") is not None:
+            merged["secondary_price_rub"] = live_row["secondary_price_rub"]
+            merged["secondary_price_unit"] = live_row.get("secondary_price_unit", "")
+        if merged.get("club_price_rub") is None and live_row.get("club_price_rub") is not None:
+            cand_club = live_row["club_price_rub"]
+            cur_price = merged.get("price_rub")
+            if cur_price is None or cand_club < cur_price:
+                merged["club_price_rub"] = cand_club
     if merged.get("rating") is None and live_row.get("rating") is not None:
         merged["rating"] = live_row["rating"]
     if merged.get("review_count") is None and live_row.get("review_count") is not None:
@@ -464,7 +482,7 @@ def merge_card_with_live_search_row(card: dict[str, Any], live_row: Mapping[str,
 
 def looks_like_challenge(body: str) -> bool:
     """Detect DDoS-Guard or WAF challenge walls (only when __NEXT_DATA__ is absent)."""
-    if _NEXT_DATA_OPEN in (body or ""):
+    if _NEXT_DATA_OPEN_RE.search(body or ""):
         return False
     low = (body or "")[:12_000].lower()
     return any(marker in low for marker in _CHALLENGE_MARKERS)

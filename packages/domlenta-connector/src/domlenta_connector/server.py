@@ -187,6 +187,12 @@ def _raise_transport_exception(exc: Exception, label: str) -> None:
     raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}: {detail}", provider="domlenta"))
 
 
+def _record_success() -> None:
+    _pacer.record_success()
+    host_cooldowns().clear(FETCH_HOST)
+    host_cooldowns().clear_source("domlenta")
+
+
 def _classify_and_decode(status: int, text: str, retry_after: float | None, label: str) -> Any:
     if status == 429:
         delay = retry_after if (retry_after is not None and retry_after > 0) else DEFAULT_429_COOLDOWN_S
@@ -227,9 +233,6 @@ def _classify_and_decode(status: int, text: str, retry_after: float | None, labe
         raise_tool_error(ParserDriftError(f"{label}: response was not valid JSON ({exc})", provider="domlenta"))
         raise AssertionError("unreachable") from exc  # pragma: no cover
 
-    _pacer.record_success()
-    host_cooldowns().clear(FETCH_HOST)
-    host_cooldowns().clear_source("domlenta")
     return data
 
 
@@ -303,9 +306,12 @@ def _card_warnings(parsed: dict[str, Any]) -> list[str]:
     return warnings
 
 
-def _cacheable_search(payload: Any, limit: int) -> bool:
+def _cacheable_search(payload: Any, limit: int, *, page: int = 1) -> bool:
     try:
         parsed = parser.parse_search_payload(payload)
+        total = parsed["total_available"]
+        if page == 1 and not parsed["items"] and total is not None and total > 0:
+            return False
         items = [_to_product(row) for row in parsed["items"][:limit]]
         return not R.health_warnings(_search_warnings(payload, items, ""))
     except Exception:
@@ -400,7 +406,7 @@ async def _run_search(
             cache_key,
             "domlenta_search",
             use_cache=use_cache,
-            cache_if=lambda data: _cacheable_search(data, limit),
+            cache_if=lambda data: _cacheable_search(data, limit, page=page),
         )
         try:
             parsed = parser.parse_search_payload(payload)
@@ -410,10 +416,22 @@ async def _run_search(
             raise_tool_error(ParserDriftError(f"domlenta_search: {exc}", provider="domlenta"))
             raise AssertionError("unreachable") from exc  # pragma: no cover
 
+        total = parsed["total_available"]
+        if page == 1 and not parsed["items"] and total is not None and total > 0:
+            if use_cache:
+                _cache.invalidate(cache_key)
+            raise_tool_error(
+                ParserDriftError(
+                    f"domlenta_search: page 1 returned 0 items while upstream reported total={total}",
+                    provider="domlenta",
+                )
+            )
+        if not cached:
+            _record_success()
+
         items = [_to_product(row) for row in parsed["items"][:limit]]
         warnings = _search_warnings(payload, items, text)
-        total = parsed["total_available"]
-        has_next = total is not None and (offset + len(items)) < total
+        has_next = bool(items) and total is not None and (offset + len(items)) < total
         healthy = not R.health_warnings(warnings)
         log_event("domlenta_search.done", query=text[:60], returned=len(items), total=total, cached=cached)
         return DomlentaSearchResponse(
@@ -472,6 +490,8 @@ async def _run_card(product_id_or_url: str, *, region_id: int, use_cache: bool) 
                 _cache.invalidate(cache_key)
             raise_tool_error(ParserDriftError(f"domlenta_card: {exc}", provider="domlenta"))
             raise AssertionError("unreachable") from exc  # pragma: no cover
+        if not cached:
+            _record_success()
 
         if parsed["status"] == "not_found":
             if use_cache:

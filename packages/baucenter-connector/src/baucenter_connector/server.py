@@ -175,6 +175,12 @@ def _raise_transport_exception(exc: Exception, label: str) -> None:
     raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}: {detail}", provider="baucenter"))
 
 
+def _record_success() -> None:
+    _pacer.record_success()
+    host_cooldowns().clear(FETCH_HOST)
+    host_cooldowns().clear_source("baucenter")
+
+
 def _classify_html_response(status: int, text: str, retry_after: float | None, label: str) -> str:
     if status == 429:
         delay = retry_after if (retry_after is not None and retry_after > 0) else DEFAULT_429_COOLDOWN_S
@@ -201,9 +207,6 @@ def _classify_html_response(status: int, text: str, retry_after: float | None, l
     if not text.strip():
         raise_tool_error(TransportDownError(f"{label}: empty response body", provider="baucenter", status_code=status))
 
-    _pacer.record_success()
-    host_cooldowns().clear(FETCH_HOST)
-    host_cooldowns().clear_source("baucenter")
     return text
 
 
@@ -299,11 +302,13 @@ def _card_warnings(parsed: dict[str, Any]) -> list[str]:
     return warnings
 
 
-def _cacheable_search(html_text: Any, limit: int) -> bool:
+def _cacheable_search(html_text: Any, limit: int, *, page: int = 1) -> bool:
     if not isinstance(html_text, str):
         return False
     try:
         parsed = parser.parse_search_html(html_text)
+        if page == 1 and not parsed["items"] and not parsed["honest_empty"]:
+            return False
         items = [_to_product(row) for row in parsed["items"][:limit]]
         return not R.health_warnings(_search_warnings(parsed["search_page"], items, ""))
     except Exception:
@@ -339,7 +344,7 @@ async def _run_search(query: str, *, page: int, limit: int, use_cache: bool) -> 
                 html_text = await _cache.get_or_fetch(
                     cache_key,
                     lambda: _fetch_html(url, "baucenter_search"),
-                    cache_if=lambda raw: _cacheable_search(raw, limit),
+                    cache_if=lambda raw: _cacheable_search(raw, limit, page=page),
                 )
         else:
             html_text = await _fetch_html(url, "baucenter_search")
@@ -352,10 +357,22 @@ async def _run_search(query: str, *, page: int, limit: int, use_cache: bool) -> 
             raise_tool_error(ParserDriftError(f"baucenter_search: {exc}", provider="baucenter"))
             raise AssertionError("unreachable") from exc  # pragma: no cover
 
+        total = parsed["total_available"]
+        if page == 1 and not parsed["items"] and not parsed["honest_empty"]:
+            if use_cache:
+                _cache.invalidate(cache_key)
+            raise_tool_error(
+                ParserDriftError(
+                    f"baucenter_search: page 1 returned 0 items while upstream reported count={total}",
+                    provider="baucenter",
+                )
+            )
+        if not cached:
+            _record_success()
+
         items = [_to_product(row) for row in parsed["items"][:limit]]
         warnings = _search_warnings(parsed["search_page"], items, text)
-        total = parsed["total_available"]
-        has_next = total is not None and ((page - 1) * 36 + len(items)) < total
+        has_next = bool(items) and total is not None and ((page - 1) * 36 + len(items)) < total
         healthy = not R.health_warnings(warnings)
         log_event("baucenter_search.done", query=text[:60], returned=len(items), total=total, cached=cached)
         return BaucenterSearchResponse(
@@ -404,6 +421,7 @@ async def _fetch_merged_card(article: str, supplied_path: str | None) -> dict[st
         raise_tool_error(ParserDriftError(f"baucenter_card: {exc}", provider="baucenter"))
         raise AssertionError("unreachable") from exc  # pragma: no cover
 
+    _record_success()
     if card_parsed.get("status") == "not_found":
         raise_tool_error(NotFoundError(f"baucenter_card: article {article} not found", provider="baucenter"))
     return parser.merge_card_with_live_search_row(card_parsed, live_row)

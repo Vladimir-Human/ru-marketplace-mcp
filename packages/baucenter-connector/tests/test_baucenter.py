@@ -48,12 +48,16 @@ def _reset_state(monkeypatch: pytest.MonkeyPatch) -> None:
         ("https://baucenter.ru/product/laminat-150000941/\r", None),
         ("https://baucenter.ru:/product/laminat-150000941/", None),
         ("https://baucenter.ru/product/laminat-150000941/\u200b", None),
+        ("https://baucenter.ru/product/laminat-150000941/\u00ad", None),
+        ("https://baucenter.ru/product/te st-150000941/", None),
         ("https://baucenter.ru/product/../laminat-150000941/", None),
     ],
 )
 def test_extract_article_strict_hosts_and_ports(raw: str, expected_article: str | None) -> None:
     article, _path = parser.extract_article_and_path(raw)
     assert article == expected_article
+    assert parser.strict_page_url_path("/product/te st-150000941/", parser.PAGE_HOSTS) is None
+    assert parser.strict_page_url_path("https://baucenter.ru/product/item\u00ad-150000941/", parser.PAGE_HOSTS) is None
 
 
 @pytest.mark.req("R-BAUCENTER-CONNECTOR.prices")
@@ -101,6 +105,42 @@ def test_dual_unit_kopeck_pricing_and_oos_clearing() -> None:
     card_ssr = parser.parse_card_html(_read("card_drill_live.html"), requested_article="706000602")
     assert card_ssr["price_rub"] is None
 
+    # clubPrice >= price_rub duplicates everyday price -> must be cleared to None
+    eq_club = parser.parse_search_item(
+        {
+            **promo_row,
+            "price": {"main": {"price": 659000, "unit": "шт."}, "clubPrice": 659000},
+        }
+    )
+    assert eq_club["price_rub"] == 6590.0
+    assert eq_club["club_price_rub"] is None
+
+    # Club-only live row merged into SSR card must preserve club_price_rub, secondary_price_rub, and price_unit
+    merged_club = parser.merge_card_with_live_search_row(
+        card_ssr,
+        {
+            "in_stock": True,
+            "price_rub": None,
+            "price_unit": "шт.",
+            "secondary_price_rub": 900.0,
+            "secondary_price_unit": "упак.",
+            "club_price_rub": 500.0,
+        },
+    )
+    assert merged_club["price_rub"] is None
+    assert merged_club["club_price_rub"] == 500.0
+    assert merged_club["secondary_price_rub"] == 900.0
+    assert merged_club["secondary_price_unit"] == "упак."
+    assert merged_club["price_unit"] == "шт."
+
+    # __NEXT_DATA__ tag with reordered attributes and nonce/crossorigin must still parse
+    reordered = (
+        '<html><body><script type="application/json" nonce="abc" id="__NEXT_DATA__" crossorigin="anonymous">'
+        '{"props":{"pageProps":{"initialState":{"search-page":{"count":0,"nothingFound":true,"list":[]}}}}}'
+        "</script></body></html>"
+    )
+    assert parser.parse_search_html(reordered)["total_available"] == 0
+
 
 @pytest.mark.req("R-BAUCENTER-CONNECTOR.search")
 async def test_search_live_fixtures_drill_laminat_empty(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -138,6 +178,35 @@ async def test_search_live_fixtures_drill_laminat_empty(monkeypatch: pytest.Monk
     assert res_emp.returned == 0
     assert res_emp.meta.healthy is True
     assert any(w.startswith("info:no_results") for w in res_emp.meta.warnings)
+
+    # Page-1 empty drift (count=116, list=[], nothingFound=False) must raise ParserDriftError uncached
+    # and page=9 out-of-range must preserve total_available=116 (never overwrite to 0)
+    drift_nd = {
+        "props": {
+            "pageProps": {
+                "initialState": {
+                    "search-page": {"count": 116, "nothingFound": False, "isLoadedBalance": True, "list": []}
+                }
+            }
+        }
+    }
+    drift_html = (
+        '<html><body><script id="__NEXT_DATA__" type="application/json">'
+        f"{json.dumps(drift_nd, ensure_ascii=False)}"
+        "</script></body></html>"
+    )
+
+    async def fake_drift(_c: Any, _url: str, **_kw: Any) -> tuple[int, str, float | None]:
+        return 200, drift_html, None
+
+    monkeypatch.setattr(server, "_get_html_with_retries", fake_drift)
+    with pytest.raises(ToolError, match="parser_drift"):
+        await server.baucenter_search(query="дрейф пусто", page=1)
+    assert server._cache.get("search:дрейф пусто:1:12") is None
+    res_p9 = await server.baucenter_search(query="дрейф пусто", page=9)
+    assert res_p9.returned == 0
+    assert res_p9.total_available == 116
+    assert res_p9.has_next_page is False
 
 
 @pytest.mark.req("R-BAUCENTER-CONNECTOR.card")
@@ -200,6 +269,16 @@ async def test_429_cooldown_fast_fails_and_clears_on_200(monkeypatch: pytest.Mon
     assert calls == calls_before
 
     host_cooldowns().clear(server.FETCH_HOST)
+
+    # HTTP 200 unparseable HTML drift must NOT reset consecutive_refusals
+    async def drift_200(_c: Any, _url: str, **_kw: Any) -> tuple[int, str, float | None]:
+        return 200, "<html><body>not next data</body></html>", None
+
+    monkeypatch.setattr(server, "_get_html_with_retries", drift_200)
+    with pytest.raises(ToolError, match="parser_drift"):
+        await server.baucenter_search(query="дрейф200")
+    assert server._pacer.consecutive_refusals == 1
+
     drill_html = _read("search_drill_live.html")
 
     async def ok_get(_c: Any, _url: str, **_kw: Any) -> tuple[int, str, float | None]:

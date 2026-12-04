@@ -291,13 +291,26 @@ async def _run_search(
             _cache.invalidate(cache_key)
             raise_tool_error(ParserDriftError(f"lemanapro_search: {exc}", provider="lemanapro"))
             raise AssertionError("unreachable") from exc  # pragma: no cover
+
+        total = parsed["total_available"]
+        if (
+            page == 1
+            and not parsed["items"]
+            and ((total is not None and total > 0) or (total is None and not parsed["empty_notice"]))
+        ):
+            _cache.invalidate(cache_key)
+            raise_tool_error(
+                ParserDriftError(
+                    f"lemanapro_search: page 1 returned 0 items without empty notice (total_count={total})",
+                    provider="lemanapro",
+                )
+            )
         if tier == "cdp":
             _record_success()
 
         items = [_to_product(row) for row in parsed["items"][:limit]]
         warnings = _search_warnings(payload, items, cleaned)
-        total = parsed["total_available"]
-        has_next = total is not None and ((page - 1) * 30 + len(items)) < total
+        has_next = bool(items) and total is not None and ((page - 1) * 30 + len(items)) < total
         healthy = not R.health_warnings(warnings)
 
         if tier == "cdp" and use_cache and healthy:

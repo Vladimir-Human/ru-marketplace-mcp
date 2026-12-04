@@ -51,11 +51,15 @@ def _reset_state(monkeypatch: pytest.MonkeyPatch) -> None:
         ("https://new.domlenta.ru/product/item-5859/\n", None),
         ("https://new.domlenta.ru:/product/item-5859/", None),
         ("https://new.domlenta.ru/product/item-5859/\u200b", None),
+        ("https://new.domlenta.ru/product/item-5859/\u00ad", None),
+        ("https://new.domlenta.ru/product/te st-5859/", None),
         ("https://new.domlenta.ru/product/../item-5859/", None),
     ],
 )
 def test_extract_product_id_strict_hosts_and_ports(raw: str, expected: str | None) -> None:
     assert parser.extract_product_id(raw) == expected
+    assert parser.strict_page_url_path("/product/te st-5859/", parser.PAGE_HOSTS) is None
+    assert parser.strict_page_url_path("https://new.domlenta.ru/product/item\u00ad-5859/", parser.PAGE_HOSTS) is None
 
 
 @pytest.mark.req("R-DOMLENTA-CONNECTOR.prices")
@@ -107,6 +111,13 @@ def test_kopeck_conversion_diy_units_and_oos_clearing() -> None:
     assert oos_parsed["secondary_price_rub"] is None
     assert oos_parsed["club_price_rub"] is None
 
+    # club_price >= price_rub duplicates everyday price -> must be cleared to None
+    eq_club = parser.parse_offer_row({**in_stock_row, "price": 100000, "club_price": 100000})
+    assert eq_club["price_rub"] == 1000.0
+    assert eq_club["club_price_rub"] is None
+    hi_club = parser.parse_offer_row({**in_stock_row, "price": 100000, "club_price": 120000})
+    assert hi_club["club_price_rub"] is None
+
 
 @pytest.mark.req("R-DOMLENTA-CONNECTOR.search")
 async def test_search_live_fixtures_drill_laminat_and_empty(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -145,6 +156,21 @@ async def test_search_live_fixtures_drill_laminat_and_empty(monkeypatch: pytest.
     assert res_emp.returned == 0
     assert res_emp.meta.healthy is True
     assert any(w.startswith("info:no_results") for w in res_emp.meta.warnings)
+
+    # Page-1 empty drift (data=[] with total=500) must raise ParserDriftError uncached; page=9 preserves total=500
+    drift_empty = {"data": [], "meta": {"pagination": {"total": 500}}}
+
+    async def fake_drift_empty(_c: Any, _url: str, **_kw: Any) -> tuple[int, str, float | None]:
+        return 200, json.dumps(drift_empty, ensure_ascii=False), None
+
+    monkeypatch.setattr(server, "_post_json_with_retries", fake_drift_empty)
+    with pytest.raises(ToolError, match="parser_drift"):
+        await server.domlenta_search(query="шуруповерт дрейф", page=1)
+    assert server._cache.get("search:1:шуруповерт дрейф:relevance:1:12") is None
+    res_p9 = await server.domlenta_search(query="шуруповерт дрейф", page=9)
+    assert res_p9.returned == 0
+    assert res_p9.total_available == 500
+    assert res_p9.has_next_page is False
 
 
 @pytest.mark.req("R-DOMLENTA-CONNECTOR.card")
@@ -200,6 +226,16 @@ async def test_429_records_cooldown_fast_fails_and_recovers_on_200(monkeypatch: 
 
     # Clearing cooldown and getting valid 200 resets refusals and clears cooldown
     host_cooldowns().clear(server.FETCH_HOST)
+
+    # First prove HTTP 200 unparseable drift does NOT clear consecutive refusals
+    async def drift_200(_c: Any, _url: str, **_kw: Any) -> tuple[int, str, float | None]:
+        return 200, json.dumps({"unexpected": True}), None
+
+    monkeypatch.setattr(server, "_post_json_with_retries", drift_200)
+    with pytest.raises(ToolError, match="parser_drift"):
+        await server.domlenta_search(query="дрейф200")
+    assert server._pacer.consecutive_refusals == 1
+
     drill = _load("search_drill_live.json")
 
     async def ok_post(_c: Any, _url: str, **_kw: Any) -> tuple[int, str, float | None]:

@@ -172,6 +172,12 @@ def _raise_transport_exception(exc: Exception, label: str) -> None:
     raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}: {detail}", provider="maxidom"))
 
 
+def _record_success() -> None:
+    _pacer.record_success()
+    host_cooldowns().clear(FETCH_HOST)
+    host_cooldowns().clear_source("maxidom")
+
+
 def _classify_html_response(status: int, text: str, retry_after: float | None, label: str) -> str:
     if status == 429:
         delay = retry_after if (retry_after is not None and retry_after > 0) else DEFAULT_429_COOLDOWN_S
@@ -196,9 +202,6 @@ def _classify_html_response(status: int, text: str, retry_after: float | None, l
     if not text.strip():
         raise_tool_error(TransportDownError(f"{label}: empty response body", provider="maxidom", status_code=status))
 
-    _pacer.record_success()
-    host_cooldowns().clear(FETCH_HOST)
-    host_cooldowns().clear_source("maxidom")
     return text
 
 
@@ -286,11 +289,14 @@ def _card_warnings(parsed: dict[str, Any]) -> list[str]:
     return warnings
 
 
-def _cacheable_search(html_text: Any, limit: int) -> bool:
+def _cacheable_search(html_text: Any, limit: int, *, page: int = 1) -> bool:
     if not isinstance(html_text, str):
         return False
     try:
         parsed = parser.parse_search_html(html_text)
+        total = parsed["total_available"]
+        if page == 1 and not parsed["items"] and total is not None and total > 0:
+            return False
         items = [_to_product(row) for row in parsed["items"][:limit]]
         return not R.health_warnings(_search_warnings(items, ""))
     except Exception:
@@ -326,7 +332,7 @@ async def _run_search(query: str, *, page: int, limit: int, use_cache: bool) -> 
                 html_text = await _cache.get_or_fetch(
                     cache_key,
                     lambda: _fetch_html(url, "maxidom_search"),
-                    cache_if=lambda raw: _cacheable_search(raw, limit),
+                    cache_if=lambda raw: _cacheable_search(raw, limit, page=page),
                 )
         else:
             html_text = await _fetch_html(url, "maxidom_search")
@@ -339,10 +345,22 @@ async def _run_search(query: str, *, page: int, limit: int, use_cache: bool) -> 
             raise_tool_error(ParserDriftError(f"maxidom_search: {exc}", provider="maxidom"))
             raise AssertionError("unreachable") from exc  # pragma: no cover
 
+        total = parsed["total_available"]
+        if page == 1 and not parsed["items"] and total is not None and total > 0:
+            if use_cache:
+                _cache.invalidate(cache_key)
+            raise_tool_error(
+                ParserDriftError(
+                    f"maxidom_search: page 1 returned 0 tiles while upstream reported productCount={total}",
+                    provider="maxidom",
+                )
+            )
+        if not cached:
+            _record_success()
+
         items = [_to_product(row) for row in parsed["items"][:limit]]
         warnings = _search_warnings(items, text)
-        total = parsed["total_available"]
-        has_next = total is not None and ((page - 1) * 30 + len(items)) < total
+        has_next = bool(items) and total is not None and ((page - 1) * 30 + len(items)) < total
         healthy = not R.health_warnings(warnings)
         log_event("maxidom_search.done", query=text[:60], returned=len(items), total=total, cached=cached)
         return MaxidomSearchResponse(
@@ -385,10 +403,12 @@ async def _fetch_parsed_card(code: str, supplied_path: str | None) -> dict[str, 
     card_url = f"{parser.SITE_BASE}{card_path}"
     card_html = await _fetch_html(card_url, "maxidom_card")
     try:
-        return parser.parse_card_html(card_html, requested_code=code, canonical_url=card_url)
+        parsed_card = parser.parse_card_html(card_html, requested_code=code, canonical_url=card_url)
     except ValueError as exc:
         raise_tool_error(ParserDriftError(f"maxidom_card: {exc}", provider="maxidom"))
         raise AssertionError("unreachable") from exc  # pragma: no cover
+    _record_success()
+    return parsed_card
 
 
 async def _run_card(product_id_or_url: str, *, use_cache: bool) -> MaxidomCardResponse:
