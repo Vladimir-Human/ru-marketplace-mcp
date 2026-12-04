@@ -1,0 +1,11 @@
+{
+  "url": "https://supergraph.metro-cc.ru/graphql",
+  "captured_at": "2026-12-03",
+  "method": "Real anonymous HTTPS POST GraphQL search(text='zzz_nonexistent_product_99999', storeId=10) verbatim",
+  "ground_truth": {
+    "total": 0,
+    "items_count": 0
+  },
+  "redaction_note": "Verbatim zero-match GraphQL response; zero personal data present",
+  "sha256": "384218267ebd926181c1124e9da7c6af456725f36db18be9b2406cbf91cd2077"
+}

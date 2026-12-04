@@ -1,0 +1,12 @@
+{
+  "url": "https://www.auchan.ru/v1/search?merchantId=1&page=1&perPage=10",
+  "captured_at": "2026-12-03",
+  "method": "Real anonymous HTTPS POST JSON (query='zzz_nonexistent_product_99999') verbatim",
+  "ground_truth": {
+    "products_counter": 0,
+    "digi_is_zero_query": true,
+    "items_count": 0
+  },
+  "redaction_note": "Verbatim zero-match API response; no personal data present",
+  "sha256": "bfd45e7b385fd9da0144439092cacb4693c3f7860ee956facf0b7e951af5b972"
+}

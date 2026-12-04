@@ -1,0 +1,115 @@
+{
+  "data": {
+    "search": {
+      "products": {
+        "total": 5,
+        "products": [
+          {
+            "article": 469749,
+            "slug": "moloko-raspak-tselnoye-sukhoye-gost-26-150g",
+            "name": "Молоко Распак Цельное сухое ГОСТ 26%, 150г",
+            "packing": {
+              "size": 1,
+              "type": "шт"
+            },
+            "stocks": [
+              {
+                "store_id": 10,
+                "value": 46,
+                "text": "Товара много",
+                "eshop_availability": true,
+                "cashback_percentage": null,
+                "prices": {
+                  "price": 242,
+                  "old_price": null,
+                  "is_promo": false,
+                  "discount": null,
+                  "levels": [
+                    {
+                      "count": 3,
+                      "price": 199
+                    },
+                    {
+                      "count": 15,
+                      "price": 174
+                    }
+                  ],
+                  "online_levels": [
+                    {
+                      "count": 3,
+                      "price": 218,
+                      "discount": 10
+                    }
+                  ],
+                  "offline": {
+                    "price": 219,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                },
+                "prices_per_unit": {
+                  "price": 242,
+                  "old_price": null
+                }
+              }
+            ]
+          },
+          {
+            "article": 516308,
+            "slug": "molokosoderzhaschij-produkt-s-saharom-rastitelnym-zhirom-cguschenka-slavyanka-gost-1kg",
+            "name": "Молокосодержащий продукт Славянка БМП Сгущенка с сахаром 8.5%, 1кг",
+            "packing": {
+              "size": 1,
+              "type": "шт"
+            },
+            "stocks": [
+              {
+                "store_id": 10,
+                "value": 510,
+                "text": "Товара много",
+                "eshop_availability": true,
+                "cashback_percentage": null,
+                "prices": {
+                  "price": 218,
+                  "old_price": null,
+                  "is_promo": false,
+                  "discount": null,
+                  "levels": [
+                    {
+                      "count": 3,
+                      "price": 199
+                    },
+                    {
+                      "count": 6,
+                      "price": 189
+                    }
+                  ],
+                  "online_levels": [
+                    {
+                      "count": 3,
+                      "price": 196,
+                      "discount": 10
+                    }
+                  ],
+                  "offline": {
+                    "price": 214,
+                    "old_price": null,
+                    "type": null,
+                    "offline_discount": null,
+                    "offline_promo": false
+                  }
+                },
+                "prices_per_unit": {
+                  "price": 218,
+                  "old_price": null
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

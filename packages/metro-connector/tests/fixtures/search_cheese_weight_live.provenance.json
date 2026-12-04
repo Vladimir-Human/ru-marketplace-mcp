@@ -1,0 +1,28 @@
+{
+  "url": "https://supergraph.metro-cc.ru/graphql",
+  "captured_at": "2026-12-03",
+  "method": "Real anonymous HTTPS POST GraphQL search(text='сыр весовой', storeId=10) trimmed from 6 to 3 products",
+  "ground_truth": {
+    "total": 673,
+    "first_item": {
+      "article": "82834",
+      "slug": "400g-syr-maasdam-45-excelsior-bzmzh",
+      "price_rub": 507.6,
+      "old_price_rub": 575.6,
+      "unit_price_rub": 1269.0,
+      "unit_price_basis": "per_kg",
+      "pack_size": 0.4,
+      "unit": "кг",
+      "weight_g": 400,
+      "wholesale_tiers": [
+        {
+          "min_qty": 1.1,
+          "price_rub": 1199.0,
+          "price_unit": "per_kg"
+        }
+      ]
+    }
+  },
+  "redaction_note": "Trimmed products array from 6 to 3 verbatim objects; zero personal data present",
+  "sha256": "207f8d6da194cd784d3b84b7fa910932df72d6f9d97f762de381d4c52b669d26"
+}

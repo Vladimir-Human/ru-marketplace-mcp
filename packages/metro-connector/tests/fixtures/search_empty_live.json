@@ -1,0 +1,11 @@
+{
+  "data": {
+    "search": {
+      "products": {
+        "total": 0,
+        "is_zero_tc": false,
+        "products": []
+      }
+    }
+  }
+}
