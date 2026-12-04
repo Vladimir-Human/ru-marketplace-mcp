@@ -226,19 +226,19 @@ _SEARCH_EXTRACT_TEMPLATE = """
         // into the weak candidates, and the largest of them gets promoted to
         // the strikethrough — a 3.5e16-rouble "old price". Same framing
         // doctrine as the Citilink PriceBlock scope.
-        const priceRoot = card.querySelector('[class*="price-wrap"]') || card;
+        const priceRoot = selectRegularPriceRoot(card, '[class*="price-wrap"]') || card;
         // A price block with Lamoda's own current-price markup marks its struck price
         // too: read it only from that element, never from another amount (#304).
-        const oldPriceEl = priceRoot.querySelector('[class*="__price-old"], [class*="d-card__old-price"]');
-        const oldPriceMarked = !!priceRoot.querySelector(
+        const oldPriceEl = selectRegularPriceEl(priceRoot, '[class*="__price-old"], [class*="d-card__old-price"]');
+        const oldPriceMarked = Array.from(priceRoot.querySelectorAll(
             '[class*="__price-new"], [class*="__price-single"], [class*="d-card__current-price"]'
-        );
+        )).some(el => !isNonRegularPriceKind(el, priceRoot));
         const brandEl = card.querySelector('[class*="brand-name"]');
         out.push({
             sku: m[1],
             title: title,
             brand: cleanText(brandEl),
-            old_price_text: cleanText(oldPriceEl),
+            old_price_text: cleanPriceText(oldPriceEl),
             old_price_marked: oldPriceMarked,
             price_texts: priceTextsIn(priceRoot),
             url: href

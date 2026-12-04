@@ -555,9 +555,7 @@ def _parse_search_items(payload: dict) -> tuple[list[dict[str, Any]], int | None
         raise ParserDriftError(
             "Avito search payload has no items list at items, catalog.items or data.items", provider="avito"
         )
-    total = R.first_present(payload, "totalCount", "total", "count")
-    if not isinstance(total, int):
-        total = R.coerce_int(total)
+    total = R.coerce_int(R.first_present(payload, "totalCount", "total", "count"))
     out: list[dict[str, Any]] = []
     for it in items_raw:
         if not isinstance(it, dict):

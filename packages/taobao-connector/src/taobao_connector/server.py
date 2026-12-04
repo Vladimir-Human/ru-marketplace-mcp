@@ -279,16 +279,16 @@ _SEARCH_EXTRACT_TEMPLATE = """
         // Reassemble the display parts; Python's coerce_price still does the
         // parsing. Without a priceInt node, fall back to the shared glyph hunt
         // (the older layout renders one glyph-attached price node).
-        const priceRoot = card.querySelector('[class*="priceWrapper"], [class*="PriceWrapper"]') || card;
+        const priceRoot = selectRegularPriceRoot(card, '[class*="priceWrapper"], [class*="PriceWrapper"]') || card;
         let price_texts = priceTextsIn(priceRoot);
-        const intEl = priceRoot.querySelector('[class*="priceInt"]');
+        const intEl = selectRegularPriceEl(priceRoot, '[class*="priceInt"]');
         if (intEl) {
-            const intPart = cleanText(intEl);
+            const intPart = cleanPriceText(intEl);
             if (intPart) {
-                const unitEl = priceRoot.querySelector('[class*="unit"]');
-                const floatEl = priceRoot.querySelector('[class*="priceFloat"]');
-                const unit = unitEl && cleanText(unitEl) ? cleanText(unitEl) : '';
-                const floatPart = floatEl && cleanText(floatEl) ? cleanText(floatEl) : '';
+                const unitEl = selectRegularPriceRoot(priceRoot, '[class*="unit"]');
+                const floatEl = selectRegularPriceEl(priceRoot, '[class*="priceFloat"]');
+                const unit = unitEl && cleanPriceText(unitEl) ? cleanPriceText(unitEl) : '';
+                const floatPart = floatEl && cleanPriceText(floatEl) ? cleanPriceText(floatEl) : '';
                 price_texts = {
                     attached: [unit + intPart + floatPart].concat(price_texts.attached),
                     other: price_texts.other
@@ -393,13 +393,16 @@ _CARD_EXTRACT_TEMPLATE = """
     // price lands among the weak candidates. Reassemble the display parts;
     // Python's coerce_price still does the parsing. Without those blocks, fall
     // back to the shared glyph hunt (older layouts).
-    const priceRoot = document.querySelector('[class*="priceWrap"], [class*="PriceWrap"]') || document.body;
+    const priceRoot = selectRegularPriceRoot(document, '[class*="priceWrap"], [class*="PriceWrap"]') || document.body;
     let priceTexts = priceTextsIn(priceRoot);
     const assembled = [];
     let hasHighlight = false;
     for (const blockSel of ['[class*="highlightPrice"]', '[class*="subPrice"]']) {
         for (const block of priceRoot.querySelectorAll(blockSel)) {
-            const spans = Array.from(block.querySelectorAll('[class*="symbol"], [class*="text"]'));
+            if (isNonRegularPriceKind(block, priceRoot)) continue;
+            if (block.children.length === 0 && isNonRegularPriceText(cleanText(block))) continue;
+            const spans = Array.from(block.querySelectorAll('[class*="symbol"], [class*="text"]'))
+                .filter(s => !isNonRegularPriceKind(s, block));
             if (!spans.length) continue;
             const parts = [];
             for (let i = 0; i < spans.length; i++) {
@@ -411,11 +414,11 @@ _CARD_EXTRACT_TEMPLATE = """
                         sib = sib.nextSibling;
                     }
                 }
-                const t = cleanText(spans[i]);
+                const t = cleanPriceText(spans[i]);
                 if (t) parts.push(t);
             }
             const joined = parts.join('');
-            if (joined && /\\d/.test(joined)) {
+            if (joined && /\\d/.test(joined) && !isNonRegularPriceText(joined)) {
                 if (blockSel.includes('highlightPrice')) hasHighlight = true;
                 assembled.push(joined);
             }

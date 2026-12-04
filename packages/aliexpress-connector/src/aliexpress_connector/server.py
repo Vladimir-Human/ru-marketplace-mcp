@@ -283,7 +283,8 @@ _SEARCH_EXTRACT_TEMPLATE = """
             if (el.children.length) continue;
             const t = (el.textContent || '').replace(/\\s+/g, ' ').trim();
             if (!t || t.length > 400) continue;
-            if (DECOY_RE.test(t)) continue;
+            if (isNonRegularPriceKind(el, tile)) continue;
+            if (DECOY_RE.test(t) || (CONDITIONAL_PRICE_RE.test(t) && HAS_GLYPH.test(t))) continue;
             if (/с\\s+купоном/i.test(t) || /^[\\d\\s\\u00a0.,+-]+\\s*₽$/i.test(t)) continue;
             if (/купили$/i.test(t) || /^до\\s+\\d+\\s+дн/i.test(t) || /^(бесплатно|рекомендуем)$/i.test(t)) continue;
             const digits = ((t.match(/\\d/g) || []).length);
@@ -376,6 +377,8 @@ def _scored_prices(
     if not attached_raw:
         return regular, coupon
     for candidate in attached_raw:
+        if R.is_conditional_price_text(candidate):
+            continue
         text = str(candidate).strip().lower()
         if text.startswith("+"):
             continue

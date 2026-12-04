@@ -27,6 +27,8 @@ step, not something already in place.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # DECOY_MARKERS: The one list of non-price text markers, shared with the DOM decoy regex.
+# CONDITIONAL_PRICE_MARKERS: Shared conditional-price wording (card/promo/subscription).
+# is_conditional_price_text/is_decoy_price_text: Classify conditional and decoy price strings.
 # first_present: Bind the first non-null alias while preserving false/empty values.
 # deep_first: Search nested dict/list payloads within a depth bound.
 # coerce_int: Parse unambiguous counts or return None.
@@ -299,17 +301,9 @@ def coerce_price(value: Any) -> float | None:
     return None
 
 
-# Text markers for a number that is NOT the price: monthly instalments, loyalty
-# bonuses, discount badges, delivery-point counts, ratings, savings, and
-# (Taobao) sales counts like «200+人付款» — the number of buyers, which a naive
-# read promotes into a plausible-looking price.
-#
-# ONE list, and both consumers are generated from it: the display-string guard
-# in _parse_money_string below and the DOM extractor's JavaScript decoy regex
-# (mcp_core.dom). A second hand-written list is how the two quietly stop
-# agreeing — someone adds a marker to the Python side, the other never sees it,
-# and the bug reads as a mysterious wrong price rather than a stale list.
-# Adding a marker anywhere means adding it here.
+# Text markers for a number that is NOT the price (instalments, bonuses,
+# discounts, delivery-point counts, ratings, savings, Taobao sales counts).
+# ONE list shared with mcp_core.dom's JS decoy regex so the two cannot drift.
 DECOY_MARKERS: tuple[str, ...] = (
     "мес",
     "долями",
@@ -347,6 +341,37 @@ _NON_FEE_CLAUSE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Conditional-price qualifiers (card-only, promo-code, subscription, wallet) —
+# kept distinct from DECOY_MARKERS so coerce_price still parses explicit card fields
+# while regular-price selectors (mcp_core.dom, price_from_texts) skip them.
+CONDITIONAL_PRICE_MARKERS: tuple[str, ...] = (
+    "с картой",
+    "по карте",
+    "с ozon картой",
+    "с озон картой",
+    "по клубной карте",
+    "по промокоду",
+    "промокод",
+    "для подписчиков",
+    "по подписке",
+    "с подпиской",
+    "с кошельком",
+    "с wb кошельком",
+    "клубная цена",
+)
+_CONDITIONAL_PRICE_RE = re.compile("|".join(re.escape(m) for m in CONDITIONAL_PRICE_MARKERS), re.IGNORECASE)
+
+
+def is_conditional_price_text(value: Any) -> bool:
+    """True when display text names a conditional price (card/promo/subscription)."""
+    return isinstance(value, str) and bool(_CONDITIONAL_PRICE_RE.search(" ".join(value.split())))
+
+
+def is_decoy_price_text(value: Any) -> bool:
+    """True when display text carries a shared non-price decoy marker."""
+    return isinstance(value, str) and bool(_DECOY_RE.search(_NON_FEE_CLAUSE_RE.sub(" ", " ".join(value.split()))))
+
+
 # Magnitude shorthands make the digits a different number than they read:
 # '12万' is 120 000 CNY, '1.2K' is 1 200 and '15 тыс.' is 15 000. Returning the
 # digits alone understates the price, so a marker right after the number is
@@ -370,14 +395,9 @@ def _parse_money_string(s: str) -> float | None:
     """
     if not s:
         return None
-    # Normalize unicode spaces to plain space, drop currency/letters except sep.
+    # Normalize unicode spaces to plain space, drop non-price decoys (DECOY_MARKERS;
+    # "от" stays a real price — shared with the DOM extractor's JavaScript regex).
     t = s.replace("\u2009", " ").replace("\u00a0", " ").replace("\u202f", " ")
-    # A display blob that names a saving, a discount, an instalment, a bonus or a
-    # delivery-point count is not the item's price: those figures sit beside the
-    # real price and are smaller, so a "cheapest" ranking would pick one of them.
-    # DECOY_MARKERS is the project's ONE list of such words, shared with the DOM
-    # extractor's JavaScript; "от" ("from") is NOT in it — a listing's "from"
-    # price is a real price.
     if _DECOY_RE.search(_NON_FEE_CLAUSE_RE.sub(" ", t)):
         return None
     # Find number-like tokens: digits with optional grouping and one decimal tail.
@@ -1172,7 +1192,7 @@ def price_from_texts(*candidates: Any) -> float | None:
     price. Order the candidates most-specific-first and let this pick.
     """
     for candidate in candidates:
-        price = coerce_price(candidate)
+        price = None if is_conditional_price_text(candidate) else coerce_price(candidate)
         if price is not None:
             return price
     return None

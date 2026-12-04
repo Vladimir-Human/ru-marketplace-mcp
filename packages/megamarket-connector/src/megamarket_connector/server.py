@@ -800,9 +800,7 @@ def _parse_items(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], int | N
     )
     container = next((c for c in candidates if isinstance(c, list)), None)
     items_raw = container if container is not None else []
-    total = R.first_present(payload, "total", "totalCount", "count")
-    if not isinstance(total, int):
-        total = R.coerce_int(total)
+    total = R.coerce_int(R.first_present(payload, "total", "totalCount", "count"))
     out: list[dict[str, Any]] = []
     for it in items_raw:
         if not isinstance(it, dict):

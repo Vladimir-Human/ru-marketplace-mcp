@@ -144,6 +144,62 @@ def test_a_resolved_exception_is_reported(tmp_path, monkeypatch, capsys) -> None
     assert "not needed any more" in capsys.readouterr().out
 
 
+@pytest.mark.req("R-PROVENANCE-COMPLETENESS")
+def test_a_nested_fixture_without_a_sidecar_fails_the_gate(tmp_path, monkeypatch, capsys) -> None:
+    """Fixtures placed in nested subdirectories under fixtures/ must not bypass the gate."""
+    sub = _fixtures(tmp_path) / "nested"
+    sub.mkdir()
+    (sub / "card.html").write_bytes(b"<html>live</html>")
+
+    code, output = _run(tmp_path, monkeypatch, capsys)
+
+    assert code == 1
+    assert "nested/card.html" in output
+
+
+@pytest.mark.req("R-PROVENANCE-COMPLETENESS")
+def test_an_uppercase_fixture_suffix_is_checked_by_the_gate(tmp_path, monkeypatch, capsys) -> None:
+    """Uppercase extensions (.HTML/.JSON) must not slip past suffix matching."""
+    fixtures = _fixtures(tmp_path)
+    body = b"<html>live</html>"
+    (fixtures / "CARD.HTML").write_bytes(body)
+
+    code, output = _run(tmp_path, monkeypatch, capsys)
+
+    assert code == 1
+    assert "CARD.HTML" in output
+
+    (fixtures / "CARD.provenance.json").write_text(
+        json.dumps({"sha256": hashlib.sha256(body).hexdigest()}), encoding="utf-8"
+    )
+    code_ok, output_ok = _run(tmp_path, monkeypatch, capsys)
+    assert code_ok == 0
+    assert "ok" in output_ok
+
+
+@pytest.mark.req("R-PROVENANCE-COMPLETENESS")
+def test_dangling_known_exceptions_and_known_stale_fail_the_gate(tmp_path, monkeypatch, capsys) -> None:
+    """An allowlist entry pointing to a nonexistent file must fail loudly."""
+    _fixtures(tmp_path)
+    missing = "packages/demo-connector/tests/fixtures/missing.provenance.json"
+    monkeypatch.setattr(gate, "ROOT", tmp_path)
+    monkeypatch.setattr(gate, "KNOWN_EXCEPTIONS", {missing: "2026-11-02: deleted"}, raising=False)
+    monkeypatch.setattr(gate, "KNOWN_STALE", {}, raising=False)
+
+    code_exc = gate.main()
+    out_exc = capsys.readouterr().out
+    assert code_exc == 1
+    assert missing in out_exc
+
+    monkeypatch.setattr(gate, "KNOWN_EXCEPTIONS", {}, raising=False)
+    monkeypatch.setattr(gate, "KNOWN_STALE", {missing: "2026-11-02: deleted"}, raising=False)
+
+    code_stale = gate.main()
+    out_stale = capsys.readouterr().out
+    assert code_stale == 1
+    assert missing in out_stale
+
+
 # --- the positive controls: the valid cases still work --------------------
 
 

@@ -24,40 +24,9 @@ from . import test_capture_mutation as capture
 # START_BLOCK_CAPTURE_MUTATIONS
 TEXT_PATHS = (r"^widgetStates\.tileGridDesktop.*\.items\[\]\.mainState\[\]\.textDS\.text$",)
 # Only regular current entries are mutation targets, not originals or already card-only tiles.
-# Red run, regular entries only: these insert-before seeds lose or replace the regular amount.
-VIOLATION_SEEDS = (
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
-    13,
-    14,
-    15,
-    19,
-    20,
-    22,
-    23,
-    24,
-    25,
-    28,
-    30,
-    31,
-    32,
-    34,
-    36,
-    37,
-    38,
-    40,
-    41,
-    43,
-    44,
-    46,
-)
-EXCLUSIONS = tuple(
-    ("search_composer_live.json", mutation, seed) for mutation in ("m5", "m6e") for seed in VIOLATION_SEEDS
-)
+# Former insert-before red seeds; all 50 seeds now run without exclusions.
+EXCLUSIONS: tuple[tuple[str, str, int], ...] = ()
+REGRESSION_SEED = 0
 
 
 def _regular_price_entry(value, parent: dict, key: str) -> bool:
@@ -106,12 +75,7 @@ def test_capture_m5_m6_task_facts(name: str, mutation: str) -> None:
 
 @pytest.mark.req("R-CAPTURE-MUTATION.conditional-price", "R-CAPTURE-MUTATION.split-payment")
 @pytest.mark.parametrize("mutation", ("m5", "m6e"))
-@pytest.mark.parametrize("seed", (VIOLATION_SEEDS[0],))
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Ozon selects a preceding conditional/split display instead of the unchanged regular price (known gap G-CAPTURE-MUTATION-ADJACENT-PRICE)",
-)
+@pytest.mark.parametrize("seed", (REGRESSION_SEED,))
 def test_adjacent_price_keeps_ozon_regular_price(mutation: str, seed: int) -> None:
     raw = (capture.FIXTURES / "search_composer_live.json").read_text(encoding="utf-8")
     mutated = preserving_case(

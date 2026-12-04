@@ -352,6 +352,7 @@ def test_the_gate_rejects_an_avito_city_url_and_accepts_its_city_free_form(
     }
     path.write_text(json.dumps(payload), encoding="utf-8")
     monkeypatch.setattr(gate, "ROOT", tmp_path)
+    monkeypatch.setattr(gate, "KNOWN_EXCEPTIONS", {}, raising=False)
 
     assert gate.main() == 1
     output = capsys.readouterr().out
@@ -385,6 +386,7 @@ def test_fixture_provenance_may_keep_its_avito_capture_url(tmp_path: Path, monke
         encoding="utf-8",
     )
     monkeypatch.setattr(gate, "ROOT", tmp_path)
+    monkeypatch.setattr(gate, "KNOWN_EXCEPTIONS", {}, raising=False)
 
     assert gate.main() == 0
 

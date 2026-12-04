@@ -77,7 +77,7 @@
     <test file="packages/taobao-connector/tests/test_server.py" name="test_unhealthy_search_and_card_responses_are_not_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/wb-connector/tests/test_helpers.py" name="test_cache_serves_a_repeated_validated_read" requirements="R-CACHE-VALIDATED" title="An agent walks the same SKU repeatedly; the second look must not re-hit WB." />
   </requirement>
-  <requirement id="R-CAPTURE-MUTATION" kind="requirement" state="tested" gaps="G-CAPTURE-MUTATION-ADJACENT-PRICE">
+  <requirement id="R-CAPTURE-MUTATION" kind="requirement" state="tested">
     <test file="packages/aliexpress-connector/tests/test_capture_mutation.py" name="test_capture_equivalent" requirements="R-CAPTURE-MUTATION.equivalent" />
     <test file="packages/aliexpress-connector/tests/test_capture_mutation.py" name="test_capture_no_invented_price" requirements="R-CAPTURE-MUTATION.no-invented-price" />
     <test file="packages/aliexpress-connector/tests/test_capture_mutation_m5_m6.py" name="test_adjacent_price_minimal_violation" requirements="R-CAPTURE-MUTATION.conditional-price,R-CAPTURE-MUTATION.split-payment" />
@@ -147,6 +147,10 @@
     <test file="packages/mcp-core/tests/test_capture_mutation_m5_m6.py" name="test_preserving_gate_rejects_a_vacuous_seller_mutation" requirements="R-CAPTURE-MUTATION.seller-text" />
     <test file="packages/mcp-core/tests/test_capture_mutation_m5_m6.py" name="test_seller_gate_tracks_every_emitted_id_not_just_the_product_id" requirements="R-CAPTURE-MUTATION.seller-text" />
     <test file="packages/mcp-core/tests/test_capture_mutation_m5_m6.py" name="test_split_payment_candidates_never_replace_captured_regular_price" requirements="R-CAPTURE-MUTATION.split-payment" />
+    <test file="packages/mcp-core/tests/test_dom.py" name="test_js_helpers_skip_adjacent_card_and_split_siblings_and_keep_parent_glyph" requirements="R-CAPTURE-MUTATION.split-payment" />
+    <test file="packages/mcp-core/tests/test_dom.py" name="test_prices_from_tile_rejects_conditional_card_and_promo_prices" requirements="R-CAPTURE-MUTATION.conditional-price" />
+    <test file="packages/mcp-core/tests/test_dom.py" name="test_the_js_conditional_price_regex_is_generated_from_the_python_list" requirements="R-CAPTURE-MUTATION.conditional-price" title="Conditional-price markers share one source of truth between Python and JS." />
+    <test file="packages/mcp-core/tests/test_resilience.py" name="test_conditional_price_markers_reject_regular_selection_but_keep_explicit_coerce_price" requirements="R-CAPTURE-MUTATION.conditional-price" />
     <test file="packages/mcp-core/tests/test_resources.py" name="test_registered_metadata_is_static_offline_after_hostile_marketplace_output" requirements="R-CAPTURE-MUTATION.static-metadata" />
     <test file="packages/mcp-core/tests/test_resources.py" name="test_static_metadata_oracle_rejects_planted_marketplace_text" requirements="R-CAPTURE-MUTATION.static-metadata" />
     <test file="packages/megamarket-connector/tests/test_capture_mutation.py" name="test_capture_equivalent" requirements="R-CAPTURE-MUTATION.equivalent" />
@@ -1132,9 +1136,12 @@
     <test file="packages/avito-connector/tests/test_sale_price.py" name="test_a_percent_that_is_not_a_number_is_computed_from_the_prices" requirements="R-NO-FABRICATION" />
     <test file="packages/avito-connector/tests/test_sale_price.py" name="test_a_product_offer_at_the_struck_price_takes_the_sale_price" requirements="R-NO-FABRICATION" title="A schema.org offer may carry the listing price; the card state says what the buyer pays." />
     <test file="packages/avito-connector/tests/test_sale_price.py" name="test_the_sale_of_another_item_is_not_read" requirements="R-NO-FABRICATION" />
+    <test file="packages/avito-connector/tests/test_server.py" name="test_parse_search_items_rejects_boolean_total" requirements="R-NO-FABRICATION" />
     <test file="packages/avito-connector/tests/test_server.py" name="test_search_and_card_nullify_non_unit_postfix_and_disabled_prices" requirements="R-NO-FABRICATION" />
+    <test file="packages/cian-connector/tests/test_server.py" name="test_as_float_rejects_non_finite_and_overflow" requirements="R-NO-FABRICATION" />
     <test file="packages/cian-connector/tests/test_server.py" name="test_card_metro_reads_travel_time_and_travel_type" requirements="R-NO-FABRICATION" />
     <test file="packages/cian-connector/tests/test_server.py" name="test_foreign_currency_offer_reads_rur_prices_never_raw_usd_or_eur" requirements="R-NO-FABRICATION" />
+    <test file="packages/cian-connector/tests/test_server.py" name="test_parse_offers_does_not_fabricate_zero_total_from_boolean" requirements="R-NO-FABRICATION" />
     <test file="packages/cian-connector/tests/test_server.py" name="test_square_meter_price_type_uses_total_rur_or_explicit_m2_unit" requirements="R-NO-FABRICATION" />
     <test file="packages/citilink-connector/tests/test_url_buyblock_and_models.py" name="test_card_without_buyblock_ignores_recommendation_basket_button" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_card_verification_records.py" name="test_wb_wallet_only_price_is_not_certified" requirements="R-NO-FABRICATION" title="R-COMPARE-CONDITIONAL-PRICE.verify, R-NO-FABRICATION: a DOM card whose price_rub" />
@@ -1148,11 +1155,14 @@
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_free_shipping_and_duty_free_labels_keep_price_while_thresholds_and_currency_deltas_fail" requirements="R-NO-FABRICATION" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_validate_review_block_counts_negative_only_reviews_as_text" requirements="R-NO-FABRICATION" />
     <test file="packages/megamarket-connector/tests/test_server.py" name="test_extract_item_id_reads_trailing_goods_id_not_model_digits_and_strips_merchant_suffix" requirements="R-NO-FABRICATION" />
+    <test file="packages/megamarket-connector/tests/test_server.py" name="test_parse_items_rejects_boolean_total" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_card_oos_and_blank_query.py" name="test_websale_before_webprice_clears_oos_fallback_and_yields_to_webprice" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_card_extractor_preserves_range_separator_in_highlight_price" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_card_extractor_rejects_zhi_and_dual_glyph_tilde_ranges" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_login_wall_markers_ignore_link_poor_search_pages_that_have_items" requirements="R-NO-FABRICATION" />
+    <test file="packages/wb-connector/tests/test_dom_decoy_and_selector.py" name="test_dom_prices_in_rejects_non_finite_overflow" requirements="R-NO-FABRICATION" />
     <test file="packages/wb-connector/tests/test_dom_decoy_and_selector.py" name="test_dom_prices_in_rejects_plus_and_emdash_surcharges" requirements="R-NO-FABRICATION" />
+    <test file="packages/wb-connector/tests/test_dom_decoy_and_selector.py" name="test_dom_rating_parsers_reject_out_of_range_scores" requirements="R-NO-FABRICATION" />
   </requirement>
   <requirement id="R-NO-MCP-LOGGING" kind="requirement" state="tested">
     <test file="packages/avito-connector/tests/test_server.py" name="test_fetch_debug_never_leaks_tier1_exception_secrets" requirements="R-NO-MCP-LOGGING.diagnostics" />
@@ -1268,6 +1278,7 @@
     <test file="scripts/test_provenance_completeness.py" name="test_a_dated_exception_silences_the_gap_it_covers" requirements="R-PROVENANCE-COMPLETENESS" title="A listed gap is tolerated, with its reason on record." />
     <test file="scripts/test_provenance_completeness.py" name="test_a_fixture_without_a_sidecar_fails_the_gate" requirements="R-PROVENANCE-COMPLETENESS" title="A captured fixture with no sidecar is evidence nobody captured." />
     <test file="scripts/test_provenance_completeness.py" name="test_a_matching_pin_still_passes" requirements="R-PROVENANCE-COMPLETENESS" title="The ordinary case: a sidecar with a pin that matches its fixture." />
+    <test file="scripts/test_provenance_completeness.py" name="test_a_nested_fixture_without_a_sidecar_fails_the_gate" requirements="R-PROVENANCE-COMPLETENESS" title="Fixtures placed in nested subdirectories under fixtures/ must not bypass the gate." />
     <test file="scripts/test_provenance_completeness.py" name="test_a_pin_written_for_a_crlf_checkout_is_not_stale" requirements="R-PROVENANCE-COMPLETENESS" title="The committed pins must not be reported stale because of line endings." />
     <test file="scripts/test_provenance_completeness.py" name="test_a_resolved_exception_is_reported" requirements="R-PROVENANCE-COMPLETENESS" title="An exception whose gap is gone must not outlive the problem." />
     <test file="scripts/test_provenance_completeness.py" name="test_a_sidecar_without_a_sha256_pin_fails_the_gate" requirements="R-PROVENANCE-COMPLETENESS" title="An unpinned sidecar describes nothing: the gate used to skip it." />
@@ -1275,6 +1286,8 @@
     <test file="scripts/test_provenance_completeness.py" name="test_a_wrong_pin_still_fails_the_gate" requirements="R-PROVENANCE-COMPLETENESS" title="The drift the gate was built for keeps failing." />
     <test file="scripts/test_provenance_completeness.py" name="test_an_exception_covers_only_its_own_defect" requirements="R-PROVENANCE-COMPLETENESS" title="A dated exception for a missing pin must not hide a missing fixture." />
     <test file="scripts/test_provenance_completeness.py" name="test_an_unusable_pin_fails_the_gate" requirements="R-PROVENANCE-COMPLETENESS" title="A pin that is not a sha256 digest cannot describe a file." />
+    <test file="scripts/test_provenance_completeness.py" name="test_an_uppercase_fixture_suffix_is_checked_by_the_gate" requirements="R-PROVENANCE-COMPLETENESS" title="Uppercase extensions (.HTML/.JSON) must not slip past suffix matching." />
+    <test file="scripts/test_provenance_completeness.py" name="test_dangling_known_exceptions_and_known_stale_fail_the_gate" requirements="R-PROVENANCE-COMPLETENESS" title="An allowlist entry pointing to a nonexistent file must fail loudly." />
     <test file="scripts/test_provenance_completeness.py" name="test_the_repository_passes_the_gate" requirements="R-PROVENANCE-COMPLETENESS" title="The real repository: every committed pin still describes its fixture." />
   </requirement>
   <requirement id="R-PYPI-BUNDLE" kind="requirement" state="tested">

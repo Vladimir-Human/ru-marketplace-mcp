@@ -202,19 +202,19 @@ _SEARCH_EXTRACT_TEMPLATE = """
         }
 
         // data-meta-price is exact and needs no parsing; keep the display strings
-        // as a fallback for the day the attribute goes away.
-        const metaPriceEl = card.querySelector('[data-meta-price]');
+        // as a fallback for the day the attribute goes away, skipping conditional/split siblings.
+        const metaPriceEl = selectRegularPriceEl(card, '[data-meta-price]', null, 'data-meta-price');
         const metaPrice = metaPriceEl ? metaPriceEl.getAttribute('data-meta-price') : null;
-        const priceEl = card.querySelector('[data-meta-name="Snippet__price"]');
-        const oldPriceEl = card.querySelector('[data-meta-name="Snippet__old-price"]');
+        const priceEl = selectRegularPriceEl(card, '[data-meta-name="Snippet__price"]');
+        const oldPriceEl = selectRegularPriceEl(card, '[data-meta-name="Snippet__old-price"]');
 
         const candidates = priceTextsIn(card);
         out.push({
             product_id: m[1],
             title: title,
             price_meta: metaPrice,
-            price_text: cleanText(priceEl),
-            old_price_text: cleanText(oldPriceEl),
+            price_text: cleanPriceText(priceEl),
+            old_price_text: cleanPriceText(oldPriceEl),
             price_texts: candidates,
             url: href
         });
@@ -264,13 +264,13 @@ _CARD_EXTRACT_TEMPLATE = """
     };
     const rawBuyBlock = document.querySelector('[data-meta-name="ProductHeader"], [data-meta-name="PriceBlock"], [class*="product-price"], [class*="price-block"], [itemprop="offers"]');
     const buyBlock = rawBuyBlock && !inRail(rawBuyBlock) ? rawBuyBlock : null;
-    const metaPriceEl = buyBlock ? buyBlock.querySelector('[data-meta-price]') : null;
+    const metaPriceEl = buyBlock ? selectRegularPriceEl(buyBlock, '[data-meta-price]', null, 'data-meta-price') : null;
     const metaPrice = metaPriceEl ? metaPriceEl.getAttribute('data-meta-price') : null;
     const priceEl = buyBlock
-        ? buyBlock.querySelector('[data-meta-name="PriceBlock__price"], [data-meta-name="Snippet__price"], [data-meta-name="ProductPrice__price"]')
+        ? selectRegularPriceEl(buyBlock, '[data-meta-name="PriceBlock__price"], [data-meta-name="Snippet__price"], [data-meta-name="ProductPrice__price"]')
         : null;
     const oldPriceEl = buyBlock
-        ? buyBlock.querySelector('[data-meta-name="PriceBlock__additional-price"], [data-meta-name="Snippet__old-price"], [data-meta-name="ProductPrice__old-price"]')
+        ? selectRegularPriceEl(buyBlock, '[data-meta-name="PriceBlock__additional-price"], [data-meta-name="Snippet__old-price"], [data-meta-name="ProductPrice__old-price"]')
         : null;
     const priceTexts = priceTextsIn(buyBlock);
 
@@ -283,14 +283,14 @@ _CARD_EXTRACT_TEMPLATE = """
     const bodyText = document.body ? (cleanTextWithout(document.body, ['script', 'style', railSel]) || (document.body.textContent ? '' : '')) : '';
     let available = null;
     if (buyBlock && /Нет в наличии|Под заказ|Закончился/i.test(buyText)) available = false;
-    else if (buyBlock && (basketBtn || metaPrice || cleanText(priceEl) || /В наличии|В корзину|Купить/i.test(buyText))) available = true;
+    else if (buyBlock && (basketBtn || metaPrice || cleanPriceText(priceEl) || /В наличии|В корзину|Купить/i.test(buyText))) available = true;
     else if (/Нет в наличии|Под заказ|Закончился/i.test(bodyText)) available = false;
 
     return JSON.stringify({
         title: title,
         price_meta: metaPrice,
-        price_text: cleanText(priceEl),
-        old_price_text: cleanText(oldPriceEl),
+        price_text: cleanPriceText(priceEl),
+        old_price_text: cleanPriceText(oldPriceEl),
         price_texts: priceTexts,
         is_available: available,
         page_title: document.title || '',
