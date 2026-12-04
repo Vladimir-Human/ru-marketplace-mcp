@@ -1,0 +1,42 @@
+{
+  "url": "https://www.onlinetrade.ru/sitesearch.html?query=Intel+Core+i5-14600K",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine; trimmed only of header, navigation, footer and analytics scripts outside .goods__items — every attribute and element inside the tiles is verbatim",
+  "ground_truth": {
+    "query": "Intel Core i5-14600K",
+    "items": [
+      {
+        "product_id": "3954067",
+        "title": "Процессор INTEL Core i5-14600KF LGA1700 OEM",
+        "mpn": "CM8071504821014",
+        "price_rub": 23149,
+        "old_price_rub": null,
+        "club_price_rub": null,
+        "rating": 5.0,
+        "review_count": 7,
+        "is_available": true,
+        "traps": {
+          "on_bonus_rub": 347,
+          "discount_badge": "-7%",
+          "internal_basket_id": 2803050
+        }
+      },
+      {
+        "product_id": "3971487",
+        "title": "Процессор INTEL Core i5-14600K LGA1700 OEM (CM8071504821015)",
+        "mpn": "CM8071504821015",
+        "price_rub": 23899,
+        "old_price_rub": null,
+        "club_price_rub": null,
+        "rating": 5.0,
+        "review_count": 2,
+        "is_available": true,
+        "traps": {
+          "on_bonus_rub": 358,
+          "internal_basket_id": 2818505
+        }
+      }
+    ]
+  },
+  "sha256": "afbc27627ef3e510ccf7d1e0407651568e2d8c8df5e35d680f78e962597719f6"
+}

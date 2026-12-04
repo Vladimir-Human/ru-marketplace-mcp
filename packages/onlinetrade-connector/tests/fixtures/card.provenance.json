@@ -1,0 +1,22 @@
+{
+  "url": "https://www.onlinetrade.ru/catalogue/protsessory-c342/intel/protsessor_intel_core_i5_14600kf_lga1700_oem_cm8071504821014-3954067.html",
+  "captured_at": "2026-12-04",
+  "method": "captured live through Chrome over CDP on the owner's machine; trimmed to h1, aggregateRating, marksLine, [itemprop=offers] buy block, descr__techicalBrand__item, and two verbatim accessory recommendation tiles (reviews, header/footer, third-party Yandex Pay iframe and scripts elided)",
+  "ground_truth": {
+    "product_id": "3954067",
+    "mpn": "CM8071504821014",
+    "title": "Процессор INTEL Core i5-14600KF LGA1700 OEM",
+    "price_rub": 23149,
+    "old_price_rub": 24949,
+    "club_price_rub": null,
+    "is_available": true,
+    "rating": 5.0,
+    "review_count": 7,
+    "traps": {
+      "on_bonus_rub": 347,
+      "discount_badge": "-7%",
+      "recommendation_price_rub": 459
+    }
+  },
+  "sha256": "0eab47e577cd52dc55c3fe6f4268f4321de2094eb0276fcffc528f0adb7a438b"
+}
