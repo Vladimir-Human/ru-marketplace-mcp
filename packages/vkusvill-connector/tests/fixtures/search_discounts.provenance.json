@@ -1,0 +1,30 @@
+{
+  "url": "https://vkusvill.ru/goods/set-vashi-skidki/",
+  "captured_at": "2026-12-03",
+  "method": "Real HTTPS GET (UTF-8) trimmed to 2 orange bulk-tier (ОЦ) tiles and 1 red clearance (ИКЦ) tile",
+  "ground_truth": {
+    "items_in_fixture": 3,
+    "bulk_kg_738": {
+      "price_rub": 230.0,
+      "wholesale_price_rub": 196.0,
+      "old_price_rub": null,
+      "price_unit": "кг"
+    },
+    "bulk_piece_92177": {
+      "price_rub": 82.0,
+      "wholesale_price_rub": 72.0,
+      "old_price_rub": null,
+      "price_unit": "шт",
+      "weight_g": 20.0
+    },
+    "clearance_56687": {
+      "price_rub": 66.0,
+      "old_price_rub": 110.0,
+      "wholesale_price_rub": null,
+      "price_unit": "шт",
+      "weight_g": 140.0
+    }
+  },
+  "redaction_note": "Removed chrome/scripts/SVG paths; ProductCard price blocks and CartButton data attributes preserved verbatim",
+  "sha256": "a7f57f29f2412016169aa0e30cbe13584852fe8e7f465a212345f017bcd86a1c"
+}
