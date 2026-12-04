@@ -1,0 +1,13 @@
+{
+  "url": "https://api.ggsel.com/elastic/goods/query",
+  "captured_at": "2026-12-04",
+  "sha256": "aba32b015b0fca2bfa84742e9f3365ee017ebcdc6d0f8e4c47c5f044fb642dd8",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS POST (search_term='Cyberpunk 2077', sort='sortByPriceUp', currency='RUB', limit=5); kept verbatim",
+  "ground_truth": {
+    "query": "Cyberpunk 2077",
+    "sort": "sortByPriceUp",
+    "first_id": "104192897",
+    "first_price_rub": 90.0,
+    "note": "Cheapest listing is a shared Steam account (content_type_id=1, 90 RUB), followed by GOG DLC/activation and offline accounts (content_type_id=31)."
+  }
+}

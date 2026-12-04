@@ -1,0 +1,11 @@
+{
+  "url": "https://api.digiseller.com/api/cataloguer/front/products?ownerId=plati&productName=zzzznonexistent99999&currency=RUB&page=1&count=5&sortBy=popular&getProductsRecursive=true&includeAggregations=false&fuzzy=false&lang=ru-RU",
+  "captured_at": "2026-12-04",
+  "sha256": "065579f7d25c2b358516331e84c5165e7759a0837684168cccc3c0097aa2df83",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET for nonexistent query; kept verbatim",
+  "ground_truth": {
+    "query": "zzzznonexistent99999",
+    "total_count": 0,
+    "items_count": 0
+  }
+}

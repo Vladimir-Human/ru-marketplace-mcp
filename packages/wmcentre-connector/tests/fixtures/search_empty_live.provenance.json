@@ -1,0 +1,11 @@
+{
+  "url": "https://wmcentre.su/products/zzzznonexistent99999",
+  "captured_at": "2026-12-04",
+  "sha256": "1d827cad8124da45ed8806eedaa32dbdc4cd65e816dfe87b190d75db3a377b8f",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET (301 from /search?searchstr=zzzznonexistent99999); trimmed to <main> containing live product_end empty banner",
+  "ground_truth": {
+    "query": "zzzznonexistent99999",
+    "items_count": 0,
+    "empty_notice": true
+  }
+}

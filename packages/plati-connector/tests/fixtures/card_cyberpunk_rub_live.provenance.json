@@ -1,0 +1,17 @@
+{
+  "url": "https://api.digiseller.com/api/products/4758641/data?currency=RUB&lang=ru-RU",
+  "captured_at": "2026-12-04",
+  "sha256": "428490f822dc9f2d52460b4c36cd057922731e70912634730fc4796bd6bc5bb3",
+  "method": "captured live on 2026-12-04 via anonymous HTTPS GET; payment_methods trimmed to 3 entries, emails scrubbed if any",
+  "ground_truth": {
+    "product_id": "4758641",
+    "price_rub": 799.0,
+    "currency": "RUB",
+    "in_stock": true,
+    "delivery_type": "gift",
+    "seller_name": "LegitMarket",
+    "sales_count": 900,
+    "good_feedback": 49,
+    "bad_feedback": 0
+  }
+}
