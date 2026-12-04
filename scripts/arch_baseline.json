@@ -7,7 +7,6 @@
   },
   "functions": {
     "packages/cian-connector/src/cian_connector/server.py::cian_search": 161,
-    "packages/compare-connector/src/compare_connector/server.py::compare_prices": 110,
     "packages/marketplace-connector/src/marketplace_connector/cli.py::cmd_setup": 191,
     "packages/mcp-core/src/mcp_core/transport/chrome_cdp.py::_raw_owned_popup": 181,
     "packages/ozon-connector/src/ozon_connector/server.py::_ozon_reviews_impl": 243,
@@ -22,6 +21,7 @@
   "pure": [
     "packages/bit28-connector/src/bit28_connector/parser.py",
     "packages/compare-connector/src/compare_connector/decide.py",
+    "packages/compare-connector/src/compare_connector/unit_price.py",
     "packages/compday-connector/src/compday_connector/parser.py",
     "packages/eldorado-connector/src/eldorado_connector/parser.py",
     "packages/kns-connector/src/kns_connector/parser.py",

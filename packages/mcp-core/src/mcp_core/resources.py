@@ -163,6 +163,8 @@ _NATIVE_OUTPUT_FIELDS = {
         "searchable",
         "not_installed",
         "deselected",
+        "categories",
+        "presets",
         "notes",
         "source_timeout_s",
         "server_version",

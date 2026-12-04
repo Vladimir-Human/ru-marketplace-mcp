@@ -28,9 +28,12 @@ rank its rows against rouble sources.
 
 ## Tools
 
-- `compare_prices(query, per_source_limit=5, sources=None, in_stock_only=False)` — the main tool.
+- `compare_prices(query, per_source_limit=5, sources=None, in_stock_only=False, sort_by="price", eur_rub_rate=None)` — the main tool.
   Returns offers cheapest-first plus a per-source outcome report.
-- `compare_sources()` — which marketplaces this installation can query. Call it
+  - `sources` accepts canonical names, aliases, or `@<category>` presets (`@general`, `@hardware`, `@electronics`, `@fashion`, `@kids`, `@classifieds`, `@real_estate`, `@cross_border`, `@aggregator`, `@grocery`), alone or mixed (e.g. `["@electronics", "ozon"]`). Unknown `@presets` fail with `bad_request` listing valid presets.
+  - Offers with an explicit weight, volume, or pack count in the title (including multipacks like `6 × 0.5 л` or `12x85 г`) populate `package_quantity`, `unit_price_unit` (`kg` | `l` | `pcs`), and `unit_price_rub` (`null` when absent — never fabricated). Set `sort_by="unit_price"` to rank by price per canonical unit within one compatible unit family (with warnings for missing quantities or mixed units).
+- `compare_basket(items, sources=None, per_source_limit=10, in_stock_only=False, sort_by="price", eur_rub_rate=None)` — compare a 2..15-item shopping list at once with bounded concurrency. Returns per-item comparable winners (`cheapest_comparable`), `single_store_totals` (full-coverage stores ranked first by lowest `total_rub`; missing items stay absent and never become `0`), and the optimal `split_basket_total_rub` plus `split_savings_rub` vs the cheapest full-coverage single store (`null` when no store covers all items).
+- `compare_sources()` — which marketplaces this installation can query, including each source's `categories` and active searchable `@category` `presets`. Call it
   when a comparison comes back partial and you need to know why.
 - `compare_verify_offer(source, product_id_or_url, expected_price_rub=None, expected_identity=None, expected_variant_id=None)` — verify the winning offer
   through its native card tool without enabling the full unified marketplace

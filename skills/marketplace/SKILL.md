@@ -8,10 +8,10 @@ description: Use this skill when the operator wants the full marketplace mount, 
 One server mounting every installed connector as a namespaced toolset:
 `wb_*`, `ozon_*`, `yandex_*`, `detmir_*`, `avito_*`, `taobao_*`, `megamarket_*`,
 `lamoda_*`, `dns_*`, `citilink_*`, `aliexpress_*`, `cian_*` plus
-`compare_prices` / `compare_sources` and its own `marketplace_sources` and
-`marketplace_health`. Tool names keep their prefixes, so habits and configs
-carry over — but the operator wires a single `marketplace` entry instead of
-thirteen. The server exposes 39 tools.
+`compare_prices` / `compare_basket` / `compare_sources` and its own
+`marketplace_sources` and `marketplace_health`. Tool names keep their prefixes,
+so habits and configs carry over — but the operator wires a single `marketplace`
+entry instead of per-source entries. The server exposes 60 tools.
 
 ## When to use
 - "Where is X cheapest" — compare_prices fans out across all searchable sources
@@ -84,19 +84,20 @@ thirteen. The server exposes 39 tools.
 - A source whose optional deps are missing is simply absent from the set —
   `marketplace_sources` says which and why.
 - Set `MARKETPLACE_SOURCES` on the unified server to mount only a comma-separated
-  subset (`wildberries,ozon,compare`); unset or blank keeps every source. The
-  aliases `wb`, `ym`/`yandex`, `detmir`, and `ali` work too. Unknown names fail
-  at startup instead of silently producing a partial server, and deselected
-  sources are reported with a `deselected` reason.
+  subset (`wildberries,ozon,compare`) or `@<category>` presets (`@hardware,compare`,
+  `@electronics,ozon,compare`); unset or blank keeps every source. The aliases
+  `wb`, `ym`/`yandex`, `detmir`, and `ali` work too. Unknown names or unknown
+  `@presets` fail at startup instead of silently producing a partial server, and
+  deselected sources are reported with a `deselected` reason.
 - compare_prices ranks on everyday ruble prices; Taobao (CNY) is reported in
   `price_native` but never ranked against rubles.
 ## DSH activation
 
 In DeepSeek Harness the default profile mounts `compare-mcp`, which exposes
-exactly 4 tools: `compare_prices`, `compare_sources`, `compare_verify_offer`
-and `compare_browser_snapshot`.
+exactly 5 tools: `compare_prices`, `compare_basket`, `compare_sources`,
+`compare_verify_offer` and `compare_browser_snapshot`.
 
-The middle `decision-mcp` profile adds `decision_inspect` (5 tools). This
+The middle `decision-mcp` profile adds `decision_inspect` (6 tools). This
 skill's own tools — `marketplace_sources` and `marketplace_health` — and every
 per-marketplace tool need `RU_MARKETPLACE_MCP_FULL=1` and a profile restart;
 do not call them in the default mode.

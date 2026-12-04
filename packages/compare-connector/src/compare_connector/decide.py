@@ -11,12 +11,12 @@ Nothing in this module fetches, waits, sleeps or writes to stdout: it is on the
 architecture gate's pure list.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-MODEL-TOKENS; R-COMPARE-COMPARABLE-OUTLIER; R-NO-FABRICATION: rank everyday/landed-ruble offers, warn about accessories, conditions, outliers, other models and variant conflicts, and build the comparison answer.
+# PURPOSE: R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-COMPARE-MODEL-TOKENS; R-COMPARE-COMPARABLE-OUTLIER; R-NO-FABRICATION: rank everyday/landed-ruble and unit-price offers, warn about accessories, conditions, outliers, other models and variant/quantity conflicts, and build the comparison answer.
 # SCOPE: Pure decisions over the results a comparison gathered; no source access, no browser, no model, no stdout.
-# REQUIREMENTS: R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-MODEL-TOKENS; R-COMPARE-COMPARABLE-OUTLIER; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-INTERFACE-GUARDS.output-size.
-# DEPENDS: compare_connector.customs; compare_connector.identity; compare_connector.models_output (CompareResponse, MarketOffer, SourceOutcome); mcp_core.logging (stderr events); stdlib datetime, json, math, re, collections.abc, dataclasses.
+# REQUIREMENTS: R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-OZON-CUSTOMS-DUTY; R-COMPARE-MODEL-TOKENS; R-COMPARE-COMPARABLE-OUTLIER; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-INTERFACE-GUARDS.output-size.
+# DEPENDS: compare_connector.customs; compare_connector.identity; compare_connector.models_output (CompareResponse, MarketOffer, SourceOutcome); compare_connector.unit_price; mcp_core.logging (stderr events); stdlib datetime, json, math, re, collections.abc, dataclasses, typing.
 # SCHEMA: CompareResponse keeps its fields, types and meanings; this module only fills them.
-# LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-DECIDE; M-LOGGING; R-STDOUT; R-NO-MCP-LOGGING; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY.
+# LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-LOGGING; R-STDOUT; R-NO-MCP-LOGGING; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ResponseOptions: Carry what the tool knew before the gather into the decision.
@@ -47,7 +47,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 
@@ -69,6 +69,15 @@ from compare_connector.identity import (
     sizes_conflict,
 )
 from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
+from compare_connector.unit_price import (
+    SortBy,
+    UnitName,
+    enrich_offers_unit_price,
+    extract_quantities,
+    format_quantities,
+    quantities_conflict,
+    rank_offers_by_unit_price,
+)
 
 
 @dataclass(frozen=True)
@@ -77,7 +86,8 @@ class ResponseOptions:
 
     `active` names the marketplaces that were queried, `missing` the ones that
     were asked for but are not installed, `in_stock_only` says whether only
-    offers with confirmed stock may rank, and `server_version` is the version
+    offers with confirmed stock may rank, `sort_by` chooses total everyday RUB
+    ('price') or unit price ('unit_price'), and `server_version` is the version
     the answer reports.
     """
 
@@ -88,6 +98,8 @@ class ResponseOptions:
     eur_rub_rate: float | None = None
     as_of: date | None = None
     eur_rub_rate_warning: str | None = None
+    sort_by: SortBy = "price"
+    fit_answer: bool = True
 
 
 def _dedupe(offers: Iterable[MarketOffer]) -> list[MarketOffer]:
@@ -456,6 +468,17 @@ def _variant_mismatch_warning(count: int, stated: Iterable[frozenset[str]], aske
     return f"identity_mismatch: {count} {verb} {values}, query asks {format_variant_tokens(asked)}; not comparable"
 
 
+def _quantity_mismatch_warning(
+    count: int,
+    stated: Iterable[Mapping[UnitName, float]],
+    asked: Mapping[UnitName, float],
+) -> str:
+    """One compact warning per call for explicit weight/volume/pack-count contradictions."""
+    verb = "offer states" if count == 1 else "offers state"
+    values = format_quantities(stated)
+    return f"identity_mismatch: {count} {verb} {values}, query asks {format_quantities(asked)}; not comparable"
+
+
 def _relevance_warnings(
     query: str,
     priced: list[MarketOffer],
@@ -512,21 +535,33 @@ _COMPARABLE_OUTLIER_SHARE = 0.25
 _COMPARABLE_OUTLIER_MIN_OFFERS = 4
 
 
-def _split_comparable_outliers(comparable: list[MarketOffer]) -> tuple[list[MarketOffer], list[MarketOffer]]:
-    """The leading like-for-like offers under a quarter of their median, and the rest (both in price order)."""
+def _split_comparable_outliers(
+    comparable: list[MarketOffer],
+    *,
+    sort_by: SortBy = "price",
+) -> tuple[list[MarketOffer], list[MarketOffer]]:
+    """The leading like-for-like offers under a quarter of their median, and the rest (both in rank order)."""
     if len(comparable) < _COMPARABLE_OUTLIER_MIN_OFFERS:
         return [], comparable
-    prices = sorted(offer.price_rub or 0.0 for offer in comparable)
-    cut = prices[len(prices) // 2] * _COMPARABLE_OUTLIER_SHARE
+    use_unit = sort_by == "unit_price" and all(offer.unit_price_rub is not None for offer in comparable)
+    values = sorted((offer.unit_price_rub if use_unit else offer.price_rub) or 0.0 for offer in comparable)
+    cut = values[len(values) // 2] * _COMPARABLE_OUTLIER_SHARE
     count = 0
-    while count < len(comparable) and (comparable[count].price_rub or 0.0) < cut:
+    while (
+        count < len(comparable)
+        and ((comparable[count].unit_price_rub if use_unit else comparable[count].price_rub) or 0.0) < cut
+    ):
         count += 1
     return comparable[:count], comparable[count:]
 
 
-def _comparable_winner(comparable: list[MarketOffer]) -> tuple[list[MarketOffer], MarketOffer | None]:
+def _comparable_winner(
+    comparable: list[MarketOffer],
+    *,
+    sort_by: SortBy = "price",
+) -> tuple[list[MarketOffer], MarketOffer | None]:
     """The skipped outliers and cheapest_comparable: the first like-for-like offer that is not one."""
-    outliers, rest = _split_comparable_outliers(comparable)
+    outliers, rest = _split_comparable_outliers(comparable, sort_by=sort_by)
     return outliers, (rest[0] if rest else None)
 
 
@@ -655,9 +690,11 @@ def _is_comparable_offer(
     query_lists_models: bool = False,
     query_packaging: frozenset[str] = frozenset(),
     query_colors: frozenset[str] = frozenset(),
+    query_quantities: Mapping[UnitName, float] | None = None,
     size_excluded: list[frozenset[str]] | None = None,
     packaging_excluded: list[frozenset[str]] | None = None,
     color_excluded: list[frozenset[str]] | None = None,
+    quantity_excluded: list[dict[UnitName, float]] | None = None,
 ) -> bool:
     """Whether an offer passes every like-for-like check for cheapest_comparable and card selection."""
     if _looks_like_an_accessory(offer.title, query) or _looks_like_another_condition(offer.title, query):
@@ -681,6 +718,12 @@ def _is_comparable_offer(
         if color_excluded is not None:
             color_excluded.append(title_colors)
         return False
+    if query_quantities:
+        title_quantities = extract_quantities(offer.title)
+        if quantities_conflict(query_quantities, title_quantities):
+            if quantity_excluded is not None:
+                quantity_excluded.append(title_quantities)
+            return False
     return True
 
 
@@ -690,9 +733,11 @@ def _select_comparable(query: str, priced: list[MarketOffer]) -> tuple[list[Mark
     query_lists_models = lists_models(query)
     query_packaging = extract_packaging_tokens(query)
     query_colors = extract_color_tokens(query)
+    query_quantities = extract_quantities(query)
     size_excluded: list[frozenset[str]] = []
     packaging_excluded: list[frozenset[str]] = []
     color_excluded: list[frozenset[str]] = []
+    quantity_excluded: list[dict[UnitName, float]] = []
     comparable = [
         offer
         for offer in priced
@@ -703,9 +748,11 @@ def _select_comparable(query: str, priced: list[MarketOffer]) -> tuple[list[Mark
             query_lists_models=query_lists_models,
             query_packaging=query_packaging,
             query_colors=query_colors,
+            query_quantities=query_quantities,
             size_excluded=size_excluded,
             packaging_excluded=packaging_excluded,
             color_excluded=color_excluded,
+            quantity_excluded=quantity_excluded,
         )
     ]
     mismatch_warnings: list[str] = []
@@ -717,7 +764,35 @@ def _select_comparable(query: str, priced: list[MarketOffer]) -> tuple[list[Mark
         )
     if color_excluded:
         mismatch_warnings.append(_variant_mismatch_warning(len(color_excluded), color_excluded, query_colors))
+    if quantity_excluded:
+        mismatch_warnings.append(
+            _quantity_mismatch_warning(len(quantity_excluded), quantity_excluded, query_quantities)
+        )
     return comparable, mismatch_warnings
+
+
+def comparable_offers(
+    query: str,
+    offers: list[MarketOffer],
+    *,
+    in_stock_only: bool = False,
+    sort_by: SortBy = "price",
+) -> list[MarketOffer]:
+    """Return outlier-filtered comparable everyday-RUB offers in rank order (shared by compare_basket)."""
+    priced = [offer for offer in offers if _ranks_in_rubles(offer) and (not in_stock_only or offer.in_stock is True)]
+    if sort_by == "unit_price":
+        preferred_unit = next(iter(extract_quantities(query)), None)
+        _ranked, primary, target_unit, _warnings = rank_offers_by_unit_price(priced, preferred_unit=preferred_unit)
+        comparable, _ = _select_comparable(query, primary)
+        _outliers, rest = _split_comparable_outliers(
+            comparable,
+            sort_by="unit_price" if target_unit is not None else "price",
+        )
+        return rest
+    priced_sorted = sorted(priced, key=lambda offer: offer.price_rub or 0.0)
+    comparable, _ = _select_comparable(query, priced_sorted)
+    _outliers, rest = _split_comparable_outliers(comparable, sort_by="price")
+    return rest
 
 
 def pick_card_candidate(
@@ -739,6 +814,7 @@ def pick_card_candidate(
     query_lists_models = lists_models(query)
     query_packaging = extract_packaging_tokens(query)
     query_colors = extract_color_tokens(query)
+    query_quantities = extract_quantities(query)
     best_comparable: tuple[int, float, str] | None = None
     best_fallback: tuple[int, float, str] | None = None
     for product_id, title, amount, in_stock in tiles:
@@ -756,6 +832,7 @@ def pick_card_candidate(
             query_lists_models=query_lists_models,
             query_packaging=query_packaging,
             query_colors=query_colors,
+            query_quantities=query_quantities,
         ):
             if best_comparable is None or key < best_comparable[:2]:
                 best_comparable = (*key, product_id)
@@ -839,6 +916,40 @@ def _fit_answer(response: CompareResponse, limit: int = ANSWER_CHAR_LIMIT) -> Co
         offers = offers[:-1]
 
 
+def _rank_priced_offers(
+    offers: list[MarketOffer],
+    *,
+    in_stock_only: bool,
+    sort_by: SortBy,
+    preferred_unit: UnitName | None,
+) -> tuple[list[MarketOffer], list[MarketOffer], list[MarketOffer], list[MarketOffer], SortBy, list[str]]:
+    """Split ruble-priced offers from unpriced ones and rank according to ``sort_by``."""
+    # Rank on everyday ruble prices only. The currency check is explicit rather
+    # than implied by price_rub being None: an adapter that starts populating
+    # price_rub from a foreign-currency field should fail this filter, not
+    # quietly win the comparison.
+    priced_all = [offer for offer in offers if _ranks_in_rubles(offer)]
+    priced_eligible = [offer for offer in priced_all if not in_stock_only or offer.in_stock is True]
+    unit_warnings: list[str] = []
+    if sort_by == "unit_price":
+        priced, rank_pool, target_unit, unit_warnings = rank_offers_by_unit_price(
+            priced_eligible,
+            preferred_unit=preferred_unit,
+        )
+        outlier_sort: SortBy = "unit_price" if target_unit is not None else "price"
+    else:
+        priced = sorted(priced_eligible, key=lambda offer: offer.price_rub or 0.0)
+        rank_pool = priced
+        outlier_sort = "price"
+    # Unpriced offers keep their place at the end rather than being dropped:
+    # "found, but not priced in rubles" is information, and for Taobao the yuan
+    # price still rides along in price_native.
+    unpriced = [
+        offer for offer in offers if not _ranks_in_rubles(offer) or (in_stock_only and offer.in_stock is not True)
+    ]
+    return priced_all, priced, rank_pool, unpriced, outlier_sort, unit_warnings
+
+
 def build_response(
     query: str,
     results: list[tuple[SourceOutcome, list[MarketOffer]]],
@@ -854,6 +965,8 @@ def build_response(
     outcomes = [outcome for outcome, _ in results]
     offers: list[MarketOffer] = _dedupe(offer for _, source_offers in results for offer in source_offers)
     offers, customs_warnings = apply_aliexpress_customs(offers, as_of=options.as_of, eur_rub_rate=options.eur_rub_rate)
+    preferred_unit = next(iter(extract_quantities(query)), None)
+    offers = enrich_offers_unit_price(offers, preferred_unit=preferred_unit)
 
     for name in options.missing:
         outcomes.append(
@@ -864,46 +977,38 @@ def build_response(
             )
         )
 
-    # Rank on everyday ruble prices only. The currency check is explicit rather
-    # than implied by price_rub being None: an adapter that starts populating
-    # price_rub from a foreign-currency field should fail this filter, not
-    # quietly win the comparison.
-    priced_all = [offer for offer in offers if _ranks_in_rubles(offer)]
-    priced = sorted(
-        (offer for offer in priced_all if not options.in_stock_only or offer.in_stock is True),
-        key=lambda offer: offer.price_rub or 0.0,
+    priced_all, priced, rank_pool, unpriced, outlier_sort, unit_warnings = _rank_priced_offers(
+        offers,
+        in_stock_only=options.in_stock_only,
+        sort_by=options.sort_by,
+        preferred_unit=preferred_unit,
     )
-    # Unpriced offers keep their place at the end rather than being dropped:
-    # "found, but not priced in rubles" is information, and for Taobao the yuan
-    # price still rides along in price_native.
-    unpriced = [
-        offer
-        for offer in offers
-        if not _ranks_in_rubles(offer) or (options.in_stock_only and offer.in_stock is not True)
-    ]
     ranked = priced + unpriced
     foreign = [offer for offer in offers if offer.currency != "rub"]
 
     ok_sources = [outcome.source for outcome in outcomes if outcome.status == "ok"]
     failed_sources = [outcome.source for outcome in outcomes if outcome.status != "ok"]
 
-    cheapest = priced[0] if priced else None
+    cheapest = rank_pool[0] if rank_pool else None
     # Explicit text keeps an offer out of the like-for-like candidate rather than merely warning about it: a size the
     # query states and the title contradicts, a title missing a model word or number the query names
     # (R-COMPARE-MODEL-TOKENS), a title listing several sizes or, unless the query does, several models
     # (R-COMPARE-SIZE-LIST, R-COMPARE-MODEL-LIST). The offer keeps its rank and may remain plain cheapest.
-    comparable, mismatch_warnings = _select_comparable(query, priced)
-    outliers, cheapest_comparable = _comparable_winner(comparable)
+    comparable, mismatch_warnings = _select_comparable(query, rank_pool)
+    outliers, cheapest_comparable = _comparable_winner(comparable, sort_by=outlier_sort)
     price_spread = None
     if len(priced) >= 2:
-        low, high = priced[0].price_rub, priced[-1].price_rub
-        if low is not None and high is not None and _valid_price(low) and _valid_price(high):
-            price_spread = round(high - low, 2)
+        valid_prices = [
+            offer.price_rub for offer in priced if offer.price_rub is not None and _valid_price(offer.price_rub)
+        ]
+        if len(valid_prices) >= 2:
+            price_spread = round(max(valid_prices) - min(valid_prices), 2)
 
     warnings = _mixed_regions_notes(outcomes)
     if options.eur_rub_rate_warning:
         warnings.append(options.eur_rub_rate_warning)
     warnings.extend(customs_warnings)
+    warnings.extend(unit_warnings)
     if failed_sources:
         warnings.append(
             f"partial: {len(failed_sources)} of {len(outcomes)} marketplaces did not answer "
@@ -962,19 +1067,18 @@ def build_response(
         ok_sources=len(ok_sources),
         failed=len(failed_sources),
     )
-    return _fit_answer(
-        CompareResponse(
-            query=query,
-            sources_queried=options.active,
-            sources_ok=ok_sources,
-            complete=not failed_sources,
-            total_offers=len(ranked),
-            cheapest=cheapest,
-            cheapest_comparable=cheapest_comparable,
-            price_spread_rub=price_spread,
-            offers=ranked,
-            source_outcomes=outcomes,
-            warnings=warnings,
-            server_version=options.server_version,
-        )
+    response = CompareResponse(
+        query=query,
+        sources_queried=options.active,
+        sources_ok=ok_sources,
+        complete=not failed_sources,
+        total_offers=len(ranked),
+        cheapest=cheapest,
+        cheapest_comparable=cheapest_comparable,
+        price_spread_rub=price_spread,
+        offers=ranked,
+        source_outcomes=outcomes,
+        warnings=warnings,
+        server_version=options.server_version,
     )
+    return _fit_answer(response) if options.fit_answer else response

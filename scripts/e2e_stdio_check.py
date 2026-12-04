@@ -33,8 +33,8 @@ from mcp_core.sources import SOURCES
 # `tools` facts. The unified server exposes the `marketplace` profile's 39 model-facing tools.
 EXPECTED_TOOLS = {spec.console_script: spec.tools for spec in SOURCES}
 # decision-mcp is the compare connector's second console script — the middle
-# profile, not a source of its own: the four compare tools plus decision_inspect.
-EXPECTED_TOOLS["decision-mcp"] = 5
+# profile, not a source of its own: all compare tools plus decision_inspect.
+EXPECTED_TOOLS["decision-mcp"] = EXPECTED_TOOLS["compare-mcp"] + 1
 
 TIMEOUT_S = 60.0
 # How the client opens the connection in each protocol era.

@@ -227,10 +227,19 @@ offers keeps excluded/unpriced offers at the end; in_stock_only requires
 confirmed stock for ranking but does not discard unconfirmed offers.
 cheapest is the raw lowest eligible price; cheapest_comparable additionally
 excludes accessories, goods made for the device, copies, other conditions,
-explicit size/packaging (OEM/Tray/MPK vs BOX)/color contradictions, titles
-listing several sizes or models ("V11/V15"), and titles that miss a Latin model
-word or number of the query or add conflicting model/hardware suffixes (Pro,
-Max, K/KF/KS/F, X/XT/XTX/X3D/G, Ti, Super).
+explicit size/packaging (OEM/Tray/MPK vs BOX)/color/quantity (weight, volume,
+pack count) contradictions, titles listing several sizes or models ("V11/V15"),
+and titles that miss a Latin model word or number of the query or add
+conflicting model/hardware suffixes (Pro, Max, K/KF/KS/F, X/XT/XTX/X3D/G, Ti,
+Super).
+Unit pricing: explicit weight (kg), volume (l) or pack count (pcs) — including
+multipacks such as 6 × 0.5 л or 12x85 г — populates package_quantity,
+unit_price_unit and unit_price_rub on MarketOffer (null when absent, never
+fabricated). sort_by="unit_price" ranks offers by unit_price_rub within one
+compatible unit family and warns when offers omit quantity or span incompatible
+units (e.g. kg vs pcs). sources accepts @<category> presets (e.g. @hardware,
+@electronics, @grocery) alongside explicit names/aliases; unknown @presets raise
+BadRequestError listing valid presets.
 Cross-border customs duty: Ozon Global cards with a stated duty and AliExpress
 offers (when eur_rub_rate / COMPARE_EUR_RUB_RATE is given pre-2027, or from
 2027-01-01 at 22% VAT) populate customs_duty_rub, landed_price_rub and
@@ -256,8 +265,10 @@ MARKETPLACE_SOURCES are bad_request, not silently queried. Individual source
 failures do NOT raise — they are reported in `source_outcomes`.""",
     "compare_sources": """## Return Format
 
-Plain object: {installed, searchable, not_installed, deselected, notes,
-source_timeout_s, server_version, server_started_at, process_id}. notes
+Plain object: {installed, searchable, not_installed, deselected, categories,
+presets, notes, source_timeout_s, server_version, server_started_at, process_id}.
+categories maps each comparison source to its registry category tags; presets maps
+each @<category> preset to currently searchable sources in that category. notes
 explains per-source access quirks (CDP-only sources, currencies, missing
 text search). installed and searchable include only sources allowed by
 MARKETPLACE_SOURCES; cached imports do not override deselection.

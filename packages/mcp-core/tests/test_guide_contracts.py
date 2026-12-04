@@ -46,6 +46,7 @@ CALLS = {
     "cian_search": {"deal": "sale"},
     "citilink_card": {"product_url": "1234567"},
     "citilink_search": {"query": "laptop"},
+    "compare_basket": {"items": ["Demo laptop", "laptop"], "sources": ["wildberries"]},
     "compare_browser_snapshot": {"handoff_id": "synthetic_handle_123", "include_image": True},
     "compare_prices": {"query": "laptop", "sources": ["wildberries"]},
     "compare_sources": {},
@@ -598,6 +599,11 @@ async def test_each_guide_matches_public_tool_answer(monkeypatch, tool_name):
     if tool_name == "compare_prices":
         assert answer["cheapest"]["price_rub"] == 1234
         assert answer["cheapest_comparable"]["price_rub"] == 1234
+    if tool_name == "compare_basket":
+        assert answer["best_single_store"] == "wildberries"
+        assert answer["best_single_store_total_rub"] == 2468
+        assert answer["split_basket_total_rub"] == 2468
+        assert answer["split_savings_rub"] == 0
     if tool_name == "ozon_search":
         # R-OZON-SEARCH-NUMERIC: JSON numbers/null, not localized display strings.
         assert answer["count"] == 3

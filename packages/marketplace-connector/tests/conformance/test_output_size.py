@@ -432,6 +432,11 @@ BUDGETS: dict[str, Budget] = {
         "per_source_limit=20, but short native fixtures cannot supply 20 offers each; only the largest-native-fixture combination is measured "
         "(20 searchable sources, capped at 40,000 by _fit_answer; compare-connector tests/test_answer_size.py).",
     ),
+    "compare_basket": Budget(
+        None,
+        "",
+        "Multi-item fan-out across 2..15 queries over compare_prices; bounded to 40,000 characters by fit_basket_response (compare-connector tests/test_basket.py).",
+    ),
     "compare_verify_offer": Budget(
         5410,
         "card_9700x.html",

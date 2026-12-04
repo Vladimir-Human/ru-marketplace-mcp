@@ -16,43 +16,45 @@ a Cyrillic character as 1/3 token and any other character as 1/4.
 
 | Profile | Console script | Tools | `tools/list` bytes | Tokens (≈) |
 | --- | --- | ---: | ---: | ---: |
-| compare | `compare-mcp` | 4 | 7160 | ≈1.8k |
-| decision | `decision-mcp` | 5 | 8206 | ≈2.0k |
-| full | `marketplace-mcp` | 59 | 81919 | ≈20.3k |
+| compare | `compare-mcp` | 5 | 9472 | ≈2.4k |
+| decision | `decision-mcp` | 6 | 10518 | ≈2.6k |
+| full | `marketplace-mcp` | 60 | 84231 | ≈20.9k |
 
 ## compare — `compare-mcp`
 
-4 tools, 7160 `tools/list` bytes (≈1.8k tokens).
+5 tools, 9472 `tools/list` bytes (≈2.4k tokens).
 
-Resources (5): `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `marketplace://errors`.
+Resources (6): `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
 and the error mapping that used to sit in the description; `marketplace://errors` lists
 every error code.
 
-### compare — `compare_*` (4 tools)
+### compare — `compare_*` (5 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
+| `compare_basket` | `items: array[string], sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket. |
 | `compare_browser_snapshot` | `handoff_id: string, include_image: boolean = null` | Return a retained page's viewport as an MCP image for the client's native vision. |
-| `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false, eur_rub_rate: number = null` | Price one product across every configured Russian marketplace at once. |
+| `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Price one product across every configured Russian marketplace at once. |
 | `compare_sources` | `—` | Report which marketplaces this installation can actually query. |
 | `compare_verify_offer` | `source: string, product_id_or_url: string, expected_price_rub: number = null, expected_identity: object = null, expected_variant_id: string = null` | Verify one compared offer through its marketplace card tool. |
 
 ## decision — `decision-mcp`
 
-5 tools, 8206 `tools/list` bytes (≈2.0k tokens).
+6 tools, 10518 `tools/list` bytes (≈2.6k tokens).
 
-Resources (6): `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://decision/decision_inspect`, `marketplace://errors`.
+Resources (7): `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://decision/decision_inspect`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
 and the error mapping that used to sit in the description; `marketplace://errors` lists
 every error code.
 
-### compare — `compare_*` (4 tools)
+### compare — `compare_*` (5 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
+| `compare_basket` | `items: array[string], sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket. |
 | `compare_browser_snapshot` | `handoff_id: string, include_image: boolean = null` | Return a retained page's viewport as an MCP image for the client's native vision. |
-| `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false, eur_rub_rate: number = null` | Price one product across every configured Russian marketplace at once. |
+| `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Price one product across every configured Russian marketplace at once. |
 | `compare_sources` | `—` | Report which marketplaces this installation can actually query. |
 | `compare_verify_offer` | `source: string, product_id_or_url: string, expected_price_rub: number = null, expected_identity: object = null, expected_variant_id: string = null` | Verify one compared offer through its marketplace card tool. |
 
@@ -64,9 +66,9 @@ every error code.
 
 ## full — `marketplace-mcp`
 
-59 tools, 81919 `tools/list` bytes (≈20.3k tokens).
+60 tools, 84231 `tools/list` bytes (≈20.9k tokens).
 
-Resources (60): `guide://aliexpress/aliexpress_card`, `guide://aliexpress/aliexpress_search`, `guide://avito/avito_card`, `guide://avito/avito_search`, `guide://avito/avito_seller`, `guide://bit28/bit28_card`, `guide://bit28/bit28_search`, `guide://cian/cian_card`, `guide://cian/cian_search`, `guide://citilink/citilink_card`, `guide://citilink/citilink_search`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compday/compday_card`, `guide://compday/compday_search`, `guide://detmir/detmir_card`, `guide://detmir/detmir_categories`, `guide://detmir/detmir_category`, `guide://dns/dns_card`, `guide://dns/dns_search`, `guide://eldorado/eldorado_card`, `guide://eldorado/eldorado_search`, `guide://kns/kns_card`, `guide://kns/kns_search`, `guide://lamoda/lamoda_card`, `guide://lamoda/lamoda_search`, `guide://marketplace/marketplace_health`, `guide://marketplace/marketplace_sources`, `guide://megamarket/megamarket_card`, `guide://megamarket/megamarket_search`, `guide://mvideo/mvideo_card`, `guide://mvideo/mvideo_search`, `guide://nix/nix_card`, `guide://nix/nix_search`, `guide://onlinetrade/onlinetrade_card`, `guide://onlinetrade/onlinetrade_search`, `guide://ozon/ozon_card`, `guide://ozon/ozon_reviews`, `guide://ozon/ozon_search`, `guide://priceru/priceru_card`, `guide://priceru/priceru_search`, `guide://regard/regard_card`, `guide://regard/regard_search`, `guide://taobao/taobao_card`, `guide://taobao/taobao_search`, `guide://wb/wb_card`, `guide://wb/wb_categories`, `guide://wb/wb_category_products`, `guide://wb/wb_questions`, `guide://wb/wb_reviews`, `guide://wb/wb_root_info`, `guide://wb/wb_search`, `guide://wb/wb_seller`, `guide://yandex/yandex_card`, `guide://yandex/yandex_search`, `guide://youla/youla_card`, `guide://youla/youla_search`, `marketplace://errors`.
+Resources (61): `guide://aliexpress/aliexpress_card`, `guide://aliexpress/aliexpress_search`, `guide://avito/avito_card`, `guide://avito/avito_search`, `guide://avito/avito_seller`, `guide://bit28/bit28_card`, `guide://bit28/bit28_search`, `guide://cian/cian_card`, `guide://cian/cian_search`, `guide://citilink/citilink_card`, `guide://citilink/citilink_search`, `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_prices`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compday/compday_card`, `guide://compday/compday_search`, `guide://detmir/detmir_card`, `guide://detmir/detmir_categories`, `guide://detmir/detmir_category`, `guide://dns/dns_card`, `guide://dns/dns_search`, `guide://eldorado/eldorado_card`, `guide://eldorado/eldorado_search`, `guide://kns/kns_card`, `guide://kns/kns_search`, `guide://lamoda/lamoda_card`, `guide://lamoda/lamoda_search`, `guide://marketplace/marketplace_health`, `guide://marketplace/marketplace_sources`, `guide://megamarket/megamarket_card`, `guide://megamarket/megamarket_search`, `guide://mvideo/mvideo_card`, `guide://mvideo/mvideo_search`, `guide://nix/nix_card`, `guide://nix/nix_search`, `guide://onlinetrade/onlinetrade_card`, `guide://onlinetrade/onlinetrade_search`, `guide://ozon/ozon_card`, `guide://ozon/ozon_reviews`, `guide://ozon/ozon_search`, `guide://priceru/priceru_card`, `guide://priceru/priceru_search`, `guide://regard/regard_card`, `guide://regard/regard_search`, `guide://taobao/taobao_card`, `guide://taobao/taobao_search`, `guide://wb/wb_card`, `guide://wb/wb_categories`, `guide://wb/wb_category_products`, `guide://wb/wb_questions`, `guide://wb/wb_reviews`, `guide://wb/wb_root_info`, `guide://wb/wb_search`, `guide://wb/wb_seller`, `guide://yandex/yandex_card`, `guide://yandex/yandex_search`, `guide://youla/youla_card`, `guide://youla/youla_search`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
 and the error mapping that used to sit in the description; `marketplace://errors` lists
 every error code.
@@ -107,12 +109,13 @@ every error code.
 | `citilink_card` | `product_url: string` | Fetch one Citilink product card. |
 | `citilink_search` | `query: string` | Search Citilink, rendered in the operator's Chrome. |
 
-### compare — `compare_*` (4 tools)
+### compare — `compare_*` (5 tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
+| `compare_basket` | `items: array[string], sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket. |
 | `compare_browser_snapshot` | `handoff_id: string, include_image: boolean = null` | Return a retained page's viewport as an MCP image for the client's native vision. |
-| `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false, eur_rub_rate: number = null` | Price one product across every configured Russian marketplace at once. |
+| `compare_prices` | `query: string, per_source_limit: integer = 5, sources: array[string] = null, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Price one product across every configured Russian marketplace at once. |
 | `compare_sources` | `—` | Report which marketplaces this installation can actually query. |
 | `compare_verify_offer` | `source: string, product_id_or_url: string, expected_price_rub: number = null, expected_identity: object = null, expected_variant_id: string = null` | Verify one compared offer through its marketplace card tool. |
 
