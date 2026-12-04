@@ -34,7 +34,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # LINKS: M-NIX; M-NIX-PARSER; M-HTTP-TIER; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-MCP-LOGGING; R-STDOUT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# _ensure_session_id: Fetch and memoize an anonymous NIX PHPSESSID cookie from /include/footer2.php.
+# _ensure_anon_cookie: Fetch and memoize an anonymous NIX storefront cookie from /include/footer2.php.
 # _post_fast_search: Send a bounded, paced, signed POST to /scripts/action.php/FastSearch/goods.
 # _fetch_search_json: Fetch and validate-cache FastSearch JSON, refreshing session once on null reply.
 # _resolve_card_url: Resolve a numeric good_id via one strict same-host 301 from /goods.php.
@@ -135,8 +135,8 @@ mcp = FastMCP(
 _limiter = RateLimiter(min_gap_s=_settings.min_gap)
 _cache: TTLCache[Any] = TTLCache(ttl_s=_settings.cache_ttl, max_entries=128)
 _BYPASS_CACHE: ContextVar[bool] = ContextVar("_nix_bypass_cache", default=False)
-_session_id: str = ""
-_session_lock = asyncio.Lock()
+_anon_cookie: str = ""
+_cookie_lock = asyncio.Lock()
 
 
 def _proxy() -> str | None:
@@ -169,31 +169,31 @@ async def _get_bytes_with_retries(
     return resp.status_code, resp.raw_bytes, resp.encoding, resp.location
 
 
-async def _ensure_session_id(client: httpx.AsyncClient, *, force_refresh: bool = False) -> str:
-    """Obtain an anonymous ``PHPSESSID`` cookie from NIX ``/include/footer2.php``."""
-    global _session_id
-    async with _session_lock:
-        if _session_id and not force_refresh:
-            return _session_id
+async def _ensure_anon_cookie(client: httpx.AsyncClient, *, force_refresh: bool = False) -> str:
+    """Obtain an anonymous storefront cookie from NIX ``/include/footer2.php``."""
+    global _anon_cookie
+    async with _cookie_lock:
+        if _anon_cookie and not force_refresh:
+            return _anon_cookie
         status, _raw, _enc, _loc = await _get_bytes_with_retries(client, f"{SITE_BASE}/include/footer2.php")
         if status == 429:
             raise_tool_error(RateLimitedError("nix"))
         if status != 200:
             raise_tool_error(
-                TransportDownError(f"nix_search: session bootstrap HTTP {status}", provider="nix", status_code=status)
+                TransportDownError(f"nix_search: cookie bootstrap HTTP {status}", provider="nix", status_code=status)
             )
-        ssid = (client.cookies.get("PHPSESSID") or "").strip()
-        if not ssid:
+        cookie_val = (client.cookies.get("PHPSESSID") or "").strip()
+        if not cookie_val:
             raise_tool_error(
-                TransportDownError("nix_search: NIX did not issue a PHPSESSID session cookie", provider="nix")
+                TransportDownError("nix_search: NIX did not issue a PHPSESSID storefront cookie", provider="nix")
             )
-        _session_id = ssid
-        return ssid
+        _anon_cookie = cookie_val
+        return cookie_val
 
 
 async def _post_fast_search(
     client: httpx.AsyncClient,
-    ssid: str,
+    anon_cookie: str,
     query: str,
     page: int,
     store: str,
@@ -214,9 +214,9 @@ async def _post_fast_search(
         "keywords": query,
     }
     data = {k: str(v) for k, v in params.items()}
-    data["sign"] = parser.fast_search_sign(ssid, params)
+    data["sign"] = parser.fast_search_sign(anon_cookie, params)
     url = f"{SITE_BASE}/scripts/action.php/FastSearch/goods"
-    headers = {**AJAX_HEADERS, "Cookie": f"PHPSESSID={ssid}"}
+    headers = {**AJAX_HEADERS, "Cookie": f"PHPSESSID={anon_cookie}"}
 
     resp = await request_with_retries(
         client,
@@ -290,12 +290,12 @@ async def _fetch_search_json(query: str, page: int, store: str) -> Any:
         client = build_client(timeout_s=_settings.timeout, headers=HEADERS, proxy=_proxy())
         async with client:
             try:
-                ssid = await _ensure_session_id(client, force_refresh=False)
-                status, text = await _post_fast_search(client, ssid, query, page, store)
+                anon_cookie = await _ensure_anon_cookie(client, force_refresh=False)
+                status, text = await _post_fast_search(client, anon_cookie, query, page, store)
                 if status == 200 and text.strip() == "null":
                     # Expired/rotated anonymous PHPSESSID: refresh once and retry.
-                    ssid = await _ensure_session_id(client, force_refresh=True)
-                    status, text = await _post_fast_search(client, ssid, query, page, store)
+                    anon_cookie = await _ensure_anon_cookie(client, force_refresh=True)
+                    status, text = await _post_fast_search(client, anon_cookie, query, page, store)
             except ToolError:
                 raise
             except ConnectorError as exc:

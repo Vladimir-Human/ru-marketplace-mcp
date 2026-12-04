@@ -294,10 +294,12 @@ async def _static_metadata_snapshot() -> dict:
 
 
 def _assert_static_metadata(clean: dict, network_off: dict, marketplace_texts: tuple[str, ...]) -> None:
-    assert clean == network_off, "tool descriptions, schemas or guides changed with network off/seller output"
+    if clean != network_off:
+        raise AssertionError("tool descriptions, schemas or guides changed with network off/seller output")
     serialized = json.dumps(network_off, ensure_ascii=False)
     for text in marketplace_texts:
-        assert text not in serialized, f"marketplace text contaminated static metadata: {text!r}"
+        if text in serialized:
+            raise AssertionError(f"marketplace text contaminated static metadata: {text!r}")
 
 
 @pytest.mark.req("R-CAPTURE-MUTATION.static-metadata")

@@ -124,9 +124,9 @@ def urlencode_1251(text: str) -> str:
     return "".join(out)
 
 
-def fast_search_sign(ssid: str, params: dict[str, Any]) -> str:
-    """Compute NIX ``FastSearch/goods`` MD5 request signature over ``PHPSESSID`` + sorted params."""
-    parts: list[str] = [ssid]
+def fast_search_sign(anon_cookie: str, params: dict[str, Any]) -> str:
+    """Compute NIX ``FastSearch/goods`` MD5 request checksum over anonymous storefront cookie + sorted params."""
+    parts: list[str] = [anon_cookie]
     for key in sorted(params):
         if key in ("sign", "credentials"):
             continue
@@ -135,7 +135,7 @@ def fast_search_sign(ssid: str, params: dict[str, Any]) -> str:
             continue
         parts.append(f"{key}-obj" if isinstance(val, (list, dict)) else str(val))
     src = urlencode_1251("|".join(parts))
-    return hashlib.md5(src.encode("ascii")).hexdigest()
+    return hashlib.md5(src.encode("ascii"), usedforsecurity=False).hexdigest()
 
 
 # END_BLOCK_ENCODING_AND_SIGNING

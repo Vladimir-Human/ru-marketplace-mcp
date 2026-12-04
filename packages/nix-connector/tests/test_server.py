@@ -1,6 +1,6 @@
 """Offline tool-layer tests for the NIX MCP connector.
 
-Only HTTP transport seams (``_ensure_session_id``, ``_post_fast_search``,
+Only HTTP transport seams (``_ensure_anon_cookie``, ``_post_fast_search``,
 ``_get_bytes_with_retries``) are replaced; real fixtures, real cp1251 decoding,
 real parsers, real validation, real caching, and real MCP client schemas run.
 """
@@ -38,7 +38,7 @@ def error_payload(exc: ToolError) -> dict[str, Any]:
 def reset_state(monkeypatch: pytest.MonkeyPatch):
     server._cache.clear()
     host_cooldowns().reset()
-    monkeypatch.setattr(server, "_session_id", "")
+    monkeypatch.setattr(server, "_anon_cookie", "")
     monkeypatch.setattr(server._limiter, "min_gap_s", 0.0)
     yield
     server._cache.clear()
@@ -49,23 +49,23 @@ def stub_search(
     monkeypatch: pytest.MonkeyPatch,
     replies: list[tuple[int, str]],
     *,
-    ssid: str = "a" * 32,
+    anon_cookie: str = "a" * 32,
 ) -> list[dict[str, Any]]:
     calls: list[dict[str, Any]] = []
     idx = 0
 
-    async def fake_session(client: Any, *, force_refresh: bool = False) -> str:
+    async def fake_cookie(client: Any, *, force_refresh: bool = False) -> str:
         calls.append({"session_refresh": force_refresh})
-        return ssid
+        return anon_cookie
 
     async def fake_post(client: Any, s: str, query: str, page: int, store: str) -> tuple[int, str]:
         nonlocal idx
-        calls.append({"ssid": s, "query": query, "page": page, "store": store})
+        calls.append({"cookie": s, "query": query, "page": page, "store": store})
         reply = replies[min(idx, len(replies) - 1)]
         idx += 1
         return reply
 
-    monkeypatch.setattr(server, "_ensure_session_id", fake_session)
+    monkeypatch.setattr(server, "_ensure_anon_cookie", fake_cookie)
     monkeypatch.setattr(server, "_post_fast_search", fake_post)
     return calls
 
@@ -363,15 +363,15 @@ async def test_priceless_search_and_instock_card_never_poison_cache(monkeypatch:
     bad_text = json.dumps(bad_payload, ensure_ascii=False)
     calls = 0
 
-    async def fake_ssid(*args: Any, **kwargs: Any) -> str:
-        return "test_ssid"
+    async def fake_cookie(*args: Any, **kwargs: Any) -> str:
+        return "test_cookie"
 
     async def flaky_search(*args: Any, **kwargs: Any) -> tuple[int, str]:
         nonlocal calls
         calls += 1
         return 200, (bad_text if calls == 1 else good_text)
 
-    monkeypatch.setattr(server, "_ensure_session_id", fake_ssid)
+    monkeypatch.setattr(server, "_ensure_anon_cookie", fake_cookie)
     monkeypatch.setattr(server, "_post_fast_search", flaky_search)
 
     bad_res = await server.nix_search(query="i5-14600K")
@@ -489,5 +489,5 @@ async def test_nix_http_helpers_respect_host_cooldowns(monkeypatch: pytest.Monke
         assert hits == 1
 
         with pytest.raises(RateLimitedError):
-            await server._post_fast_search(client, "ssid", "cpu", 1, "moscow")
+            await server._post_fast_search(client, "cookie", "cpu", 1, "moscow")
         assert hits == 1, "active HostCooldowns window recorded by GET must fast-fail POST without hitting upstream"

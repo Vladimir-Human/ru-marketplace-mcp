@@ -68,6 +68,7 @@ _BASE = "https://api.partner.market.yandex.ru/v2"
 _ENV_HINT = "YANDEX_MARKET_API_KEY"
 _SCOPE_NOTE = "info:official_api_scope: Yandex Market Partner API v2 reads only the authenticated business's own offers"
 _BUSINESS_ID_CACHE: dict[str, str] = {}
+_CACHE_SALT = os.urandom(16)
 
 
 def clear_caches() -> None:
@@ -105,7 +106,7 @@ async def _resolve_business_id(
         if not configured.isdigit():
             raise BadRequestError(f"YANDEX_MARKET_BUSINESS_ID must be digits only, got {configured!r}")
         return configured
-    cache_key = hashlib.sha256(api_key.encode()).hexdigest()
+    cache_key = hashlib.pbkdf2_hmac("sha256", api_key.encode("utf-8"), _CACHE_SALT, 100_000).hex()
     cached = _BUSINESS_ID_CACHE.get(cache_key)
     if cached:
         return cached
