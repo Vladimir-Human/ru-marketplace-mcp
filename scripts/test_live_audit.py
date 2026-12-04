@@ -150,9 +150,11 @@ def test_phase_a_registry_coverage_and_wb_split(audit: Any, measured_costs: dict
         if spec.name in cases["fixed_queries"]
         for tool in registered_tools(importlib.import_module(spec.module).mcp)
     }
+    from mcp_core.sources import BY_NAME
+
     plans = [audit.plan_run(cases, ids, measured_costs, "A", n) for n in (1, 2)]
     names = [call["tool"] for plan in plans for call in plan]
-    assert len(expected) == len(names) == 33
+    assert len(expected) == len(names) == sum(BY_NAME[s].tools for s in cases["fixed_queries"])
     assert set(names) == expected
     assert [sum(call["source"] == "wildberries" for call in plan) for plan in plans] == [3, 5]
     assert all(

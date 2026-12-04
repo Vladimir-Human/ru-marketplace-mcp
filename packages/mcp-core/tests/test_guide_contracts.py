@@ -40,6 +40,8 @@ CALLS = {
     "avito_card": {"item_id_or_url": "4612345678"},
     "avito_search": {"query": "laptop"},
     "avito_seller": {"seller_id_or_url": "seller123"},
+    "bit28_card": {"product_id_or_url": "https://28bit.ru/protsessor-amd-ryzen-7-9700x-oem-100-000001404/"},
+    "bit28_search": {"query": "ryzen"},
     "cian_card": {"offer_id_or_url": "331002424"},
     "cian_search": {"deal": "sale"},
     "citilink_card": {"product_url": "1234567"},
@@ -53,6 +55,8 @@ CALLS = {
         "expected_price_rub": 1234,
         "expected_identity": {"brand": "Demo"},
     },
+    "compday_card": {"product_id_or_url": "https://www.compday.ru/komplektuyuszie/protsessory/482304.htm"},
+    "compday_search": {"query": "ryzen"},
     "decision_inspect": {"source": "ozon", "product_id_or_url": "1234"},
     "detmir_card": {"product_id": 1234},
     "detmir_categories": {},
@@ -68,6 +72,8 @@ CALLS = {
     "ozon_card": {"sku_or_path": "1234"},
     "ozon_reviews": {"sku_or_path": "1234", "limit": 2},
     "ozon_search": {"query": "laptop"},
+    "regard_card": {"product_id_or_url": "702624"},
+    "regard_search": {"query": "ryzen"},
     "taobao_card": {"item_id_or_url": "123456789012"},
     "taobao_search": {"query": "laptop"},
     "wb_card": {"nm_ids": [1234]},
@@ -387,6 +393,16 @@ def _prepare(monkeypatch, tool_name, mode="normal"):
             payload = {"punish": True, "page_title": "Check", "items": []}
         method = "_cdp_card" if tool_name.endswith("card") else "_cdp_render_search"
         _stub(monkeypatch, module, method, payload)
+    elif prefix == "regard":
+        monkeypatch.setattr(module._limiter, "min_gap_s", 0.0)
+        _stub(monkeypatch, module, "_post_text_with_retries", (200, _fixture("regard", "search_ryzen_live.json"), None))
+        _stub(monkeypatch, module, "get_text_with_retries", (200, _fixture("regard", "card_ryzen_live.json")))
+    elif prefix == "compday":
+        filename = "card_482304.html" if tool_name.endswith("card") else "search_9700x.html"
+        _stub(monkeypatch, module, "_fetch_html", _fixture("compday", filename))
+    elif prefix == "bit28":
+        filename = "card_9700x.html" if tool_name.endswith("card") else "search_9700x.html"
+        _stub(monkeypatch, module, "_fetch_html", _fixture("bit28", filename))
     elif prefix == "marketplace":
         monkeypatch.setattr(
             chrome_cdp,

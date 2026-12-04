@@ -74,6 +74,18 @@ def _native_response(source: str):
     if source == "wildberries":
         payload = json.loads(_fixture(package, "search_v9_live.json").read_text(encoding="utf-8"))
         return "wb_search", models.WbSearchResponse(items=[native._card_item_dict(payload["products"][0])])
+    if source == "regard":
+        payload = json.loads(_fixture(package, "search_ryzen_live.json").read_text(encoding="utf-8"))
+        items = native.parser.parse_search_payload(payload)["items"]
+        return "regard_search", models.RegardSearchResponse(items=items[:1])
+    if source == "compday":
+        html = _fixture(package, "search_9700x.html").read_text(encoding="utf-8")
+        items = native.parser.parse_search(html)["items"]
+        return "compday_search", models.CompdaySearchResponse(items=items[:1])
+    if source == "bit28":
+        html = _fixture(package, "search_9700x.html").read_text(encoding="utf-8")
+        items = native.parser.parse_search(html)["items"]
+        return "bit28_search", models.Bit28SearchResponse(items=items[:1])
     filename = "search_grid_live.html" if source in {"lamoda", "taobao"} else "search_grid.html"
     page_url = {
         "dns": "https://www.dns-shop.ru/search/?q=ноутбук",

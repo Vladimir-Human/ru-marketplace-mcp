@@ -68,17 +68,10 @@ def test_all_comparison_sources_have_a_wheelhouse_dependency() -> None:
         and any(isinstance(target, ast.Name) and target.id == "SEARCHABLE" for target in node.targets)
     )
     names = {element.value for element in searchable.elts if isinstance(element, ast.Constant)}
+    from mcp_core.sources import SOURCES
+
     package_for_source = {
-        "wildberries": "wb-connector",
-        "yandex_market": "yandex-connector",
-        "ozon": "ozon-connector",
-        "avito": "avito-connector",
-        "taobao": "taobao-connector",
-        "megamarket": "megamarket-connector",
-        "lamoda": "lamoda-connector",
-        "dns": "dns-connector",
-        "citilink": "citilink-connector",
-        "aliexpress": "aliexpress-connector",
+        spec.name: spec.package for spec in SOURCES if spec.card_tool is not None and spec.text_search
     }
     metadata = tomllib.loads((ROOT / "packages" / "compare-connector" / "pyproject.toml").read_text(encoding="utf-8"))[
         "project"

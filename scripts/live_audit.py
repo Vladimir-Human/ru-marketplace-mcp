@@ -201,7 +201,7 @@ def _phase_c(
     if not isinstance(queries, list) or len(queries) != 8:
         raise ValueError("missing eight compare queries for cycle")
     # compare_prices searches only the text-search sources by default (Detsky Mir is card-only).
-    sources = [s for s in COMPARE_SOURCES if BY_NAME[s].text_search][:11]
+    sources = [s for s in COMPARE_SOURCES if BY_NAME[s].text_search]
     query_costs = {
         _group(cases, s): costs.get((s, "listing"), live_matrix.SEED_COSTS.get((s, "listing"), 1)) for s in sources
     }
