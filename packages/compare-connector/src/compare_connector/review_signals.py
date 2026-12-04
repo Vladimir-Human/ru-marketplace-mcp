@@ -68,9 +68,20 @@ _MAX_PREVIEW_CHARS = 120
 _INVISIBLE_UNICODE_RE = re.compile(r"[\u00ad\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 _NON_WORD_RE = re.compile(r"[^\w\s]", re.UNICODE)
 _NEGATION_BEFORE_RE = re.compile(
-    r"(?<!\w)(?:без|не|нет|ни|никак\w*|отсутству\w*|исключен\w*)\s+(?:какого-либо\s+|всякого\s+|особого\s+|сильного\s+)?$",
+    r"(?<!\w)(?:без|не|нет|ни|никак\w*|отсутству\w*|исключен\w*)\s+"
+    r"(?:(?:какого\s+либо|какой\s+либо|каких\s+либо|всякого|особого|сильного|лишнего|заметного)\s+)?"
+    r"(?:[а-яёa-z0-9]+\s+(?:и|или)\s+)?$",
     re.IGNORECASE,
 )
+_NEGATION_AFTER_RE = re.compile(
+    r"^\s*(?:(?:и|или)\s+[а-яёa-z0-9]+\s+)?"
+    r"(?:нет|нету|не\s+обнаружен\w*|не\s+выявлен\w*|не\s+замечен\w*|не\s+наблюда\w*|не\s+было|не\s+бывает|отсутству\w*|исключен\w*)(?!\w)",
+    re.IGNORECASE,
+)
+_EMAIL_PII_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_URL_PII_RE = re.compile(r"(?:https?://|www\.|t\.me/)\S+", re.IGNORECASE)
+_HANDLE_PII_RE = re.compile(r"(?<!\w)@[A-Za-z0-9_]{3,}")
+_PHONE_PII_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{8,}\d)(?!\d)")
 
 _RU_DOT_DATE_RE = re.compile(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})$")
 _RU_TEXT_DATE_RE = re.compile(r"^(\d{1,2})\s+([а-яё]+)\s+(\d{4})(?:\s*г\.?)?$", re.IGNORECASE)
@@ -546,6 +557,19 @@ def _jaccard(left: frozenset[str], right: frozenset[str]) -> float:
     return len(left & right) / union_size if union_size else 0.0
 
 
+def _scrub_preview_pii(text: str) -> str:
+    """Scrub emails, URLs, handles and phone numbers before exposing a duplicate sample preview."""
+    scrubbed = _EMAIL_PII_RE.sub("[email]", text)
+    scrubbed = _URL_PII_RE.sub("[url]", scrubbed)
+    scrubbed = _HANDLE_PII_RE.sub("[handle]", scrubbed)
+
+    def _replace_phone(match: re.Match[str]) -> str:
+        digits = sum(ch.isdigit() for ch in match.group(0))
+        return "[phone]" if 10 <= digits <= 15 else match.group(0)
+
+    return _PHONE_PII_RE.sub(_replace_phone, scrubbed)
+
+
 def _analyze_duplicates(
     items: list[_NormalizedReview],
     *,
@@ -615,7 +639,7 @@ def _analyze_duplicates(
         c_edges = grouped_edges[root]
         sims = [sim for _, _, sim, _ in c_edges]
         exact_cnt = sum(1 for _, _, _, exact in c_edges if exact)
-        preview = by_idx[sorted_nodes[0]].raw_text[:_MAX_PREVIEW_CHARS]
+        preview = _scrub_preview_pii(by_idx[sorted_nodes[0]].raw_text)[:_MAX_PREVIEW_CHARS]
         clusters.append(
             DuplicateCluster(
                 review_indices=sorted_nodes,
@@ -721,7 +745,8 @@ def _matches_defect_positively(
         return True
     for match in positive_pattern.finditer(text):
         before = text[max(0, match.start() - 64) : match.start()]
-        if not _NEGATION_BEFORE_RE.search(before):
+        after = text[match.end() : match.end() + 48]
+        if not _NEGATION_BEFORE_RE.search(before) and not _NEGATION_AFTER_RE.search(after):
             return True
     return False
 

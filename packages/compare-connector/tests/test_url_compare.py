@@ -62,6 +62,9 @@ class TestResolveProductUrl:
             "https://www.regard.ru.evil.example/product/123",
             "https://.regard.ru/product/123",
             "https://www.regard.ru../product/123",
+            "https://www.regard.ru:8443/product/123",
+            "http://www.ozon.ru:8080/product/123",
+            "https://www.ozon.ru:22/product/123",
             "https://user:pass@www.regard.ru/product/123",
             "https://www.regard.ru\\@evil.example/product/123",
             "https://www.regard.ru/product/123\r\nX-Test: 1",
@@ -143,6 +146,28 @@ class TestExtractCanonicalQuery:
         assert "Solgar" in res.query
         assert "Vitamin D3" in res.query
         assert "1000 МЕ" in res.query
+
+    def test_preserves_title_dosage_with_brand_model_and_native_old_price_keys(self) -> None:
+        # Dosage & pack count appear only in title (no explicit `dosage` field), alongside brand+model.
+        card = {
+            "brand": "Solgar",
+            "model": "Vitamin D3",
+            "title": "Solgar Vitamin D3 1000 МЕ 100 капсул Оригинал",
+            "price_rub": 1450.0,
+            "price_original_rub": 1890.0,
+        }
+        res = extract_canonical_query(card, source="yandex_market")
+        assert "1000 МЕ" in res.query
+        assert "100 капсул" in res.query
+        assert res.source_old_price_rub == 1890.0
+
+        # Also recognize connector-native old-price aliases (Ozon/WB/Bit28/Compday).
+        for key in ("price_original", "price_before_discount_rub", "price_old_rub"):
+            r_alias = extract_canonical_query(
+                {"title": "AMD Ryzen 5 7500F", "price_rub": 14000.0, key: 16500.0},
+                source="ozon",
+            )
+            assert r_alias.source_old_price_rub == 16500.0
 
     def test_unwraps_wb_and_detmir_envelopes_and_respects_conditional_prices(self) -> None:
         wb_payload = {
@@ -382,3 +407,30 @@ class TestCompareFromUrl:
         assert res.savings_rub is None
         assert res.savings_pct is None
         assert res.cheaper_comparable_offers == []
+
+    async def test_exclude_source_store_respects_marketplace_sources_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("MARKETPLACE_SOURCES", "ozon,wildberries,yandex_market")
+        seen_sources: list[list[str] | None] = []
+
+        async def stub_card(source: str, url: str) -> tuple[dict[str, Any], str]:
+            return ({"brand": "Apple", "model": "iPhone 15 256GB", "price_rub": 80000.0}, "101")
+
+        async def stub_compare(**kwargs: Any) -> CompareResponse:
+            seen_sources.append(kwargs["sources"])
+            return CompareResponse(
+                query=kwargs["query"],
+                sources_queried=kwargs["sources"] or [],
+                sources_ok=[],
+                complete=True,
+                total_offers=0,
+                offers=[],
+                server_version="2.12.0",
+            )
+
+        await compare_from_url(
+            "https://www.ozon.ru/product/iphone-15-101/",
+            exclude_source_store=True,
+            card_fetcher=stub_card,
+            price_comparer=stub_compare,
+        )
+        assert seen_sources == [["wildberries", "yandex_market"]]

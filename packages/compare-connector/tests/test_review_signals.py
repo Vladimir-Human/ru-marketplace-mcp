@@ -160,6 +160,14 @@ class TestNearDuplicateShingles:
         assert report.duplicates.compared_reviews == 10
         assert report.duplicates.truncated is True
 
+    def test_scrubs_contact_pii_from_duplicate_sample_preview(self) -> None:
+        spam = "Пишите на почту scammer@example.com или звоните +7 (999) 123-45-67 или @badhandle https://evil.example/promo отличный товар!"
+        report = analyze_review_signals([{"rating": 5, "text": spam}, {"rating": 5, "text": spam}])
+        assert len(report.duplicates.clusters) == 1
+        dumped = report.model_dump_json()
+        for leaked in ("scammer@example.com", "999", "123-45-67", "@badhandle", "evil.example"):
+            assert leaked not in dumped
+
 
 class TestShortFiveStarAndRatingSkew:
     def test_detects_zero_text_and_ultra_short_five_star_inflation(self) -> None:
@@ -236,6 +244,15 @@ class TestDefectTopicsAndAdversarialInputs:
         for item in report.defect_topics:
             assert 5 not in item.review_indices
             assert item.low_rating_count == 1
+
+    def test_negation_handles_hyphenated_modifiers_coordinated_nouns_and_post_negation(self) -> None:
+        positive_reviews = [
+            {"rating": 5, "text": "Работает тихо, без какого-либо шума и перегрева, дефектов нет, брака нет."},
+            {"rating": 5, "text": "Повреждений и дефектов не обнаружено, подделки нет, перегрева не замечено."},
+        ]
+        report = analyze_review_signals(positive_reviews)
+        assert all(cnt == 0 for cnt in report.defect_topic_counts.values()), report.defect_topic_counts
+        assert report.defect_topics == []
 
     def test_adversarial_ratings_unicode_and_prompt_injection_never_crash(self) -> None:
         reviews = [

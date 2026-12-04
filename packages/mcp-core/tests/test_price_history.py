@@ -184,6 +184,46 @@ class TestSqliteStorageRetentionAndSafety:
         res = compare_price_history("regard", "gpu-1", db_path=db_path, limit=100)
         assert res.observation_count == 30
 
+    def test_same_second_fractional_timestamps_sort_chronologically_in_sqlite(self, tmp_path: Path) -> None:
+        db_path = tmp_path / "order.sqlite3"
+        t_base = datetime(2026, 12, 1, 12, 0, 0, tzinfo=UTC)
+        # Insert whole-second 100.0 followed by +500ms 200.0; SQLite must preserve exact chronological order.
+        record_observations(
+            [
+                PriceObservation(
+                    source="ozon",
+                    product_id="ord-1",
+                    price_rub=100.0,
+                    observed_at="2026-12-01T12:00:00Z",
+                ),
+                PriceObservation(
+                    source="ozon",
+                    product_id="ord-1",
+                    price_rub=200.0,
+                    observed_at="2026-12-01T12:00:00.500000Z",
+                ),
+            ],
+            db_path=db_path,
+            now=t_base + timedelta(minutes=1),
+        )
+        res = compare_price_history("ozon", "ord-1", db_path=db_path, limit=10)
+        assert [o.price_rub for o in res.observations] == [100.0, 200.0]
+
+    def test_corrupted_sqlite_file_returns_clean_redacted_warning_instead_of_crashing(self, tmp_path: Path) -> None:
+        bad_db = tmp_path / "corrupt_history.sqlite3"
+        bad_db.write_bytes(b"definitely-not-a-valid-sqlite-database-header")
+
+        res = compare_price_history("ozon", "123", current_price_rub=5000.0, db_path=bad_db)
+        assert res.enabled is True
+        assert res.db_exists is True
+        assert res.observation_count == 0
+        assert res.observations == []
+        assert res.analysis is not None
+        assert res.analysis.count == 0
+        assert any(w.startswith("price_history_read_error:") for w in res.warnings)
+        # Never leak the local absolute path or OS username in warnings.
+        assert str(tmp_path) not in " ".join(res.warnings)
+
 
 class TestAnalyzePriceHistory:
     def test_computes_exact_stats_deltas_and_trends(self) -> None:
@@ -275,6 +315,18 @@ class TestAnalyzePriceHistory:
         assert mixed.count == 1
         assert mixed.min_price_rub == 4000.0
         assert any(f.code == "thin_history" for f in mixed.flags)
+
+    def test_analyze_price_history_excludes_conditional_and_foreign_currency_rows(self) -> None:
+        obs = [
+            {"price_rub": 10000.0, "price_kind": "regular", "currency": "rub", "observed_at": "2026-12-01T10:00:00Z"},
+            {"price_rub": 5000.0, "price_kind": "wallet", "currency": "rub", "observed_at": "2026-12-02T10:00:00Z"},
+            {"price_rub": 4800.0, "price_kind": "card", "currency": "rub", "observed_at": "2026-12-03T10:00:00Z"},
+            {"price_rub": 100.0, "price_kind": "regular", "currency": "cny", "observed_at": "2026-12-04T10:00:00Z"},
+        ]
+        report = analyze_price_history(obs, current_price_rub=10000.0)
+        assert report.count == 1
+        assert report.min_price_rub == 10000.0
+        assert report.median_price_rub == 10000.0
 
     def test_compare_price_history_rejects_invalid_inputs(self) -> None:
         with pytest.raises(BadRequestError):

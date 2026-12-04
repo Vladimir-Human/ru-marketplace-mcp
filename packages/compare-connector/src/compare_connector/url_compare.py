@@ -35,7 +35,7 @@ from mcp_core import resilience as R
 from mcp_core.errors import BadRequestError
 from mcp_core.kit import url_on_hosts
 from mcp_core.logging import log_event
-from mcp_core.source_selection import canonical
+from mcp_core.source_selection import canonical, selected
 from mcp_core.sources import BY_NAME, COMPARE_SOURCES, SOURCES
 from pydantic import BaseModel, Field
 
@@ -246,6 +246,9 @@ def resolve_product_url(url: str) -> ResolvedProductUrl:
 
     if parts.scheme not in {"http", "https"}:
         raise BadRequestError("url must use an explicit http:// or https:// scheme")
+    allowed_port = 443 if parts.scheme == "https" else 80
+    if parts.port not in (None, allowed_port):
+        raise BadRequestError(f"url port {parts.port} is not allowed for {parts.scheme}")
     if parts.username is not None or parts.password is not None:
         raise BadRequestError("url must not contain embedded userinfo credentials")
     raw_host = parts.hostname or ""
@@ -358,7 +361,19 @@ def _extract_source_prices(
         native_cond = R.coerce_price(record.get("price_with_plus"))
         return None, native_cond, "rub", price_kind, None
 
-    old_price = R.coerce_price(R.first_present(record, "old_price_rub", "old_price", "base_price_rub", default=None))
+    old_price = R.coerce_price(
+        R.first_present(
+            record,
+            "old_price_rub",
+            "old_price",
+            "base_price_rub",
+            "price_old_rub",
+            "price_original_rub",
+            "price_original",
+            "price_before_discount_rub",
+            default=None,
+        )
+    )
     if price_kind and price_kind != "regular":
         return None, parsed_price, "rub", price_kind, old_price
     return parsed_price, parsed_price, "rub", price_kind, old_price
@@ -454,7 +469,8 @@ def extract_canonical_query(
     extra_qualifiers = [
         *sizes,
         *packaging,
-        *[_clean_text(record.get(k)) for k in ("color", "colour", "dosage", "volume", "weight", "size")],
+        *[_clean_text(record.get(k)) for k in ("color", "colour")],
+        *dosage_tokens,
     ]
     for qualifier in extra_qualifiers:
         if not qualifier:
@@ -518,7 +534,12 @@ def _resolve_target_sources(
             raise BadRequestError("no target marketplaces remain after filtering sources")
         return normalized
     if exclude_source_store:
-        others = [name for name in COMPARE_SOURCES if name != resolved_source and BY_NAME[name].text_search]
+        chosen = selected()
+        others = [
+            name
+            for name in COMPARE_SOURCES
+            if name != resolved_source and BY_NAME[name].text_search and (chosen is None or name in chosen)
+        ]
         if not others:
             raise BadRequestError("no other comparable marketplaces are available")
         return others

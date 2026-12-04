@@ -542,6 +542,7 @@ async def get_cbr_rate(
     date_req: dt.date | None = None,
     client: httpx.AsyncClient | None = None,
     cache: TTLCache[CbrDailySnapshot] | None = None,
+    cooldowns: HostCooldowns | None = None,
     timeout_s: float = CBR_TIMEOUT_S,
     use_cache: bool = True,
 ) -> tuple[CbrRate, CbrDailySnapshot, bool]:
@@ -554,6 +555,7 @@ async def get_cbr_rate(
         date_req=date_req,
         client=client,
         cache=cache,
+        cooldowns=cooldowns,
         timeout_s=timeout_s,
         use_cache=use_cache,
     )
@@ -582,6 +584,7 @@ async def resolve_eur_rub_rate(
     env: Mapping[str, str] | None = None,
     client: httpx.AsyncClient | None = None,
     cache: TTLCache[CbrDailySnapshot] | None = None,
+    cooldowns: HostCooldowns | None = None,
     timeout_s: float = CBR_TIMEOUT_S,
 ) -> EurRubResolution:
     """Resolve EUR/RUB: explicit parameter -> COMPARE_EUR_RUB_RATE -> opt-in CBR daily rate.
@@ -615,7 +618,13 @@ async def resolve_eur_rub_rate(
         return EurRubResolution(rate=None, source="none")
 
     try:
-        rate, snapshot, from_cache = await get_cbr_rate("EUR", client=client, cache=cache, timeout_s=timeout_s)
+        rate, snapshot, from_cache = await get_cbr_rate(
+            "EUR",
+            client=client,
+            cache=cache,
+            cooldowns=cooldowns,
+            timeout_s=timeout_s,
+        )
     except ConnectorError as exc:
         return EurRubResolution(
             rate=None,
@@ -637,6 +646,7 @@ async def convert_cny_to_rub_indicative(
     snapshot: CbrDailySnapshot | None = None,
     client: httpx.AsyncClient | None = None,
     cache: TTLCache[CbrDailySnapshot] | None = None,
+    cooldowns: HostCooldowns | None = None,
     timeout_s: float = CBR_TIMEOUT_S,
 ) -> IndicativeCnyConversion:
     """Return an indicative CNY -> RUB reference via official CBR rates, preserving native CNY.
@@ -665,7 +675,13 @@ async def convert_cny_to_rub_indicative(
         active_snapshot = snapshot
     else:
         try:
-            rate, active_snapshot, _ = await get_cbr_rate("CNY", client=client, cache=cache, timeout_s=timeout_s)
+            rate, active_snapshot, _ = await get_cbr_rate(
+                "CNY",
+                client=client,
+                cache=cache,
+                cooldowns=cooldowns,
+                timeout_s=timeout_s,
+            )
         except ConnectorError as exc:
             return IndicativeCnyConversion(
                 available=False,

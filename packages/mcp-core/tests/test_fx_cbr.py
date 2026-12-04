@@ -430,3 +430,38 @@ class TestFxResolutionHelpers:
         assert failed.indicative_price_rub is None
         assert failed.cny_rub_rate is None
         assert failed.error_code == "transport_down"
+
+    async def test_helpers_forward_isolated_cooldowns_without_touching_global_state(self) -> None:
+        isolated = HostCooldowns()
+        isolated.record("www.cbr.ru", 120.0, reason="rate_limited", status_code=429)
+        calls = 0
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            return httpx.Response(200, content=_raw_cbr_bytes())
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with pytest.raises(RateLimitedError):
+                await get_cbr_rate("EUR", client=client, cooldowns=isolated, use_cache=False)
+
+            eur_res = await resolve_eur_rub_rate(
+                None,
+                auto_cbr=True,
+                client=client,
+                cache=TTLCache(ttl_s=60.0),
+                cooldowns=isolated,
+            )
+            assert eur_res.rate is None
+            assert eur_res.source == "unavailable"
+            assert eur_res.warning is not None and "rate_limited" in eur_res.warning
+
+            cny_res = await convert_cny_to_rub_indicative(
+                100.0,
+                client=client,
+                cache=TTLCache(ttl_s=60.0),
+                cooldowns=isolated,
+            )
+            assert cny_res.available is False
+            assert cny_res.error_code == "rate_limited"
+        assert calls == 0

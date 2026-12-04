@@ -276,7 +276,15 @@ def _parse_iso_utc(raw: object) -> dt.datetime | None:
 
 
 def _format_utc(value: dt.datetime) -> str:
-    return value.astimezone(dt.UTC).isoformat().replace("+00:00", "Z")
+    return _ensure_utc(value).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
+_LOCAL_PATH_RE = re.compile(r"[A-Za-z]:\\[^\s'\"]+|/(?:Users|home|tmp|var)/[^\s'\"]+")
+
+
+def _redact_db_error(exc: Exception) -> str:
+    cleaned = _LOCAL_PATH_RE.sub("<path>", redact_error_text(str(exc)))
+    return " ".join(cleaned.split())[:160] or type(exc).__name__
 
 
 def _clean_title(raw: str) -> str:
@@ -541,6 +549,10 @@ def _extract_valid_points(
     points: list[tuple[dt.datetime, float, str]] = []
     for item in observations:
         data: Mapping[str, Any] = item.model_dump() if isinstance(item, PriceObservation) else item
+        currency = str(data.get("currency") or "rub").strip().lower()
+        price_kind = str(data.get("price_kind") or "regular").strip().lower()
+        if currency != "rub" or price_kind not in _VALID_PRICE_KINDS:
+            continue
         price = _positive_finite(data.get("price_rub"))
         ts = _parse_iso_utc(data.get("observed_at"))
         if price is None or ts is None:
@@ -827,14 +839,36 @@ def compare_price_history(
     if claimed_old_price_rub is not None and _positive_finite(claimed_old_price_rub) is None:
         raise BadRequestError("claimed_old_price_rub must be a finite positive number")
 
-    enabled, db_exists, observations = query_observations(
-        src,
-        pid,
-        variant_id=variant_id,
-        limit=limit,
-        db_path=db_path,
-        env=env,
-    )
+    try:
+        enabled, db_exists, observations = query_observations(
+            src,
+            pid,
+            variant_id=variant_id,
+            limit=limit,
+            db_path=db_path,
+            env=env,
+        )
+    except (sqlite3.Error, OSError) as exc:
+        safe_err = _redact_db_error(exc)
+        log_event("price_history.read_failed", source=src, error=safe_err)
+        analysis = analyze_price_history(
+            [],
+            current_price_rub=current_price_rub,
+            claimed_old_price_rub=claimed_old_price_rub,
+            window_days=window_days,
+            as_of=as_of,
+        )
+        return PriceHistoryResponse(
+            enabled=True,
+            db_exists=True,
+            source=src,
+            product_id=pid,
+            variant_id=variant_id.strip(),
+            observation_count=0,
+            observations=[],
+            analysis=analysis,
+            warnings=[f"price_history_read_error: unable to read local price history ({safe_err})"],
+        )
     if not enabled:
         return PriceHistoryResponse(
             enabled=False,
