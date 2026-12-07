@@ -34,7 +34,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           # A publishing job builds from a clean resolver, never a restored cache.
           enable-cache: false
@@ -82,7 +82,7 @@ jobs:
           PY
 
       - name: Attach artifacts to the GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           # Two explicit globs, not dist/*: uv writes a one-byte ".gitignore"
           # into its output directory, and a bare wildcard uploads it as a
