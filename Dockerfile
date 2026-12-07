@@ -106,7 +106,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --all-packages --frozen --no-dev
 
 # ---- Stage 2: runtime -------------------------------------------------------
-FROM python:3.12-slim-trixie@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS runtime
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 
 # Run as an unprivileged user: a scraper reachable over HTTP should not be root
 # inside its container. Create the user first so the copied tree is owned by it.
