@@ -38,7 +38,7 @@ servers without running the test suite or installing Node.
 | --- | --- | --- |
 | **`compare`** *(default)*<br>`compare-mcp` | 9 tools · 6 prompts · ≈3.9k | Compare prices, baskets, URLs, price history, review signals, watchlists & verify offers |
 | **`decision`**<br>`decision-mcp` | 10 tools · 6 prompts · ≈4.2k | Compare + `decision_inspect` shortlist card/reviews |
-| **`full`**<br>`marketplace-mcp` | 122 tools · 6 prompts · ≈44.7k | Direct per-store search, reviews, seller IDs, groceries, DIY, pharmacy, digital & Cian (`MARKETPLACE_SOURCES` + `@category` presets narrow it) |
+| **`full`**<br>`marketplace-mcp` | 123 tools · 6 prompts · ≈44.9k | Direct per-store search, reviews, seller IDs, groceries, DIY, pharmacy, digital & Cian (`MARKETPLACE_SOURCES` + `@category` presets narrow it) |
 | Single store<br>`--per-source` | 2–8 tools · min. | Only one connector out of 54 console scripts (`wb-mcp`, `ozon-mcp`, `vkusvill-mcp`, `cian-mcp`, …) |
 
 Start with the guided setup:
@@ -81,7 +81,7 @@ it prints `cordis.patch.yml` rows. Restart the client afterwards.
 The default `--profile compare` runs `compare-mcp`: 9 price-comparison
 tools plus 6 built-in prompts, the cheapest per request.
 `--profile decision` adds shortlist card inspection (10 tools), and
-`--profile full` runs `marketplace-mcp` with all 122 tools across 51 stores
+`--profile full` runs `marketplace-mcp` with all 123 tools across 51 stores
 (measured per profile in [TOOLS.md](TOOLS.md); use `MARKETPLACE_SOURCES` with
 canonical names, aliases, or `@category` presets such as `@hardware,ozon,compare`
 to trim the full mount). To print a ready-to-paste snippet without touching

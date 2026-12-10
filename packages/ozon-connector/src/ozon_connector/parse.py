@@ -24,6 +24,8 @@ from typing import Any
 
 from mcp_core import resilience as R
 
+from ozon_connector.seller import card_seller_id
+
 
 # START_BLOCK_WIDGET_AND_REVIEW_PARSERS
 def _price_str_to_float(s: Any) -> float | None:
@@ -82,7 +84,11 @@ def _parse_widgets(payload: dict) -> dict[str, Any]:
                 out["title"] = data["title"]
             seller = data.get("seller") or {}
             if isinstance(seller, dict) and seller and "seller" not in out:
-                out["seller"] = {"name": seller.get("name"), "link": seller.get("link")}
+                out["seller"] = {
+                    "name": seller.get("name"),
+                    "link": seller.get("link"),
+                    "seller_id": card_seller_id(seller),
+                }
 
         elif "webShortCharacteristics" in key:
             chars = data.get("characteristics")

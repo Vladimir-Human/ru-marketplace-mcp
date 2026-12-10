@@ -6,7 +6,7 @@ This file gives AI coding agents and autonomous installers the shortest determin
 
 ## What it is
 
-`ru-marketplace-mcp` provides read-only MCP servers and cross-store price comparison across **51 Russian and Chinese stores** (53 MCP servers, 54 stdio console scripts, 122 unified tools, 6 built-in MCP prompts, 53 Agent Skills):
+`ru-marketplace-mcp` provides read-only MCP servers and cross-store price comparison across **51 Russian and Chinese stores** (53 MCP servers, 54 stdio console scripts, 123 unified tools, 6 built-in MCP prompts, 53 Agent Skills):
 - **General (`@general`, 4):** `wildberries`, `ozon`, `yandex_market`, `megamarket`
 - **PC Hardware, Electronics & Aggregator (`@hardware` 9, `@electronics` 8, `@aggregator` 1):** `dns`, `citilink`, `onlinetrade`, `regard`, `compday`, `bit28`, `kns`, `nix`, `mvideo`, `eldorado`, `priceru`
 - **Groceries & Express (`@grocery`, 12):** `vkusvill`, `globus`, `magnit`, `lenta`, `auchan`, `metro`, `pyaterochka`, `perekrestok`, `av`, `dixy`, `lavka`, `yandex_eda`
@@ -32,10 +32,10 @@ Every mounted tool schema is sent on **every** model turn (measured from `tools/
 | --- | --- | ---: | ---: | --- |
 | **`compare`** *(default)* | `compare-mcp` | 9 | ≈3.9k tokens | Cross-store comparison (`compare_prices`), basket optimization (`compare_basket`), URL-to-compare (`compare_from_url`), opt-in SQLite price history & watches (`compare_price_history`, `compare_watchlist`), review signals (`compare_review_signals`), card verification (`compare_verify_offer`), `compare_sources`, `compare_browser_snapshot`. |
 | **`decision`** | `decision-mcp` | 10 | ≈4.2k tokens | `compare-mcp` plus `decision_inspect` to inspect a shortlisted native card (optionally with reviews). |
-| **`full`** | `marketplace-mcp` | 122 | ≈44.7k tokens | Direct per-store search, cards, reviews, Q&A, seller tax IDs, catalogs, or Cian real estate across all 51 stores. Trim aggressively with `MARKETPLACE_SOURCES` using canonical names, aliases (`wb`, `ym`, `5ka`, `vv`, `obi`, `lemana`, `vi`, …), or any of the 15 `@category` presets (e.g. `MARKETPLACE_SOURCES="@hardware,wildberries,ozon,compare"`). |
+| **`full`** | `marketplace-mcp` | 123 | ≈44.9k tokens | Direct per-store search, cards, reviews, Q&A, seller tax IDs, catalogs, or Cian real estate across all 51 stores. Trim aggressively with `MARKETPLACE_SOURCES` using canonical names, aliases (`wb`, `ym`, `5ka`, `vv`, `obi`, `lemana`, `vi`, …), or any of the 15 `@category` presets (e.g. `MARKETPLACE_SOURCES="@hardware,wildberries,ozon,compare"`). |
 | Single store (`--per-source`) | `wb-mcp`, `ozon-mcp`, `vkusvill-mcp`, `cian-mcp`, … | 2–8 | minimal | Only one specific connector out of 54 console scripts (`--per-source` is mutually exclusive with `--profile`). |
 
-> **Entrypoint note:** `uvx ru-marketplace-mcp <subcommand>` runs the operator CLI (`setup`, `install`, `config`, `doctor`, `compare`, `watchlist`, `browser`, `unblock`, `serve`, `help`). Bare `uvx ru-marketplace-mcp` with **no** arguments starts the 122-tool `marketplace-mcp` stdio server. To run the compact 9-tool server over `uvx`, invoke `uvx --from ru-marketplace-mcp compare-mcp`.
+> **Entrypoint note:** `uvx ru-marketplace-mcp <subcommand>` runs the operator CLI (`setup`, `install`, `config`, `doctor`, `compare`, `watchlist`, `browser`, `unblock`, `serve`, `help`). Bare `uvx ru-marketplace-mcp` with **no** arguments starts the 123-tool `marketplace-mcp` stdio server. To run the compact 9-tool server over `uvx`, invoke `uvx --from ru-marketplace-mcp compare-mcp`.
 >
 > **Skills note:** PyPI / `uvx` wheels do **not** include the 53 Agent Skills in `skills/`. Clone the repository, pull the Docker image (`/app/skills/`), or install a plugin bundle (`.claude-plugin`, `.cursor-plugin`, `.codex-plugin`, `dsh/`) when the host client loads `SKILL.md` files.
 

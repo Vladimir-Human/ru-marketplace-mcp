@@ -488,6 +488,20 @@ an empty widgetStates payload returns a healthy response with null fields.
 Args:
     sku_or_path: SKU integer-as-string, full Ozon URL, or /product/<digits>/ path.
                  Other paths are rejected (SSRF prevention).""",
+    "ozon_seller": """## Return Format
+
+Pass the numeric `seller.seller_id` from `ozon_card`, when present. Reads
+Ozon's public seller disclosure. Legal name, INN, KPP, OGRN/OGRNIP, and labelled
+foreign registration codes are nullable or omitted when Ozon does not supply
+them. Identifiers are checked for format only; no government register is queried.
+Only the public storefront is supported (`OZON_API_MODE=auto` or `web`).
+
+## Error Format
+
+`bad_request` for invalid seller IDs or unsupported API mode, `not_found` for
+HTTP 404, `parser_drift` for unrecognized disclosure data. The shared Ozon
+transport reports challenges, rate limits, and connectivity errors.
+""",
     "ozon_reviews": """## Return Format
 
 OzonReviewsResponse; serialized fields and aliases are generated below.

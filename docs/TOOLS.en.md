@@ -51,13 +51,14 @@ Key comparison guarantees:
 
 If WB's API returns HTTP 403 from your network, `wb_search` and `wb_card` automatically re-read through WB's rendered page in your local Chrome (`WB_DOM_FALLBACK=1` by default; `WB_DOM_FALLBACK=0` disables fallback; `WB_TRANSPORT=dom` forces rendered pages). On DOM search tiles `price_rub` is the WB Wallet price (`price_kind: wallet`); the card reports regular, Wallet, and struck-through prices separately. See [ANTI_BOT.md](ANTI_BOT.md#when-the-api-refuses-rendered-pages-wb_transportdom) and [OFFICIAL_APIS.md](OFFICIAL_APIS.md) for opt-in `WB_API_KEY`.
 
-### Ozon — `ozon_*` (3 tools, HTTP → Chrome / opt-in API)
+### Ozon — `ozon_*` (4 tools, HTTP → Chrome / opt-in API)
 
 | Tool | What it does |
 | --- | --- |
 | `ozon_search(query)` | Text search with everyday vs Ozon Card price separation |
 | `ozon_card(sku_or_path)` | Product detail, stock, seller, cross-border customs estimate |
 | `ozon_reviews(sku_or_path, limit, sort)` | Review pool with per-review `item_id`, `own_reviews`, and `pool_variants` |
+| `ozon_seller(seller_id)` | Public legal name and labelled tax IDs. Use `ozon_card.seller.seller_id` when available. Format checks only; no registry verification. |
 
 Ozon rejects datacenter traffic, so the connector is two-tier: TLS impersonation first, then an in-page fetch inside your own local Chrome over CDP when challenged ([CDP_SETUP.md](CDP_SETUP.md)). Because Ozon pools reviews across sibling products and brands on one card family, every review carries `item_id` and the response reports `requested_item_id`, `own_reviews`, and `pool_variants` — filter by `item_id` before summarizing. Opt-in Seller API (`OZON_CLIENT_ID` + `OZON_API_KEY`) is documented in [OFFICIAL_APIS.md](OFFICIAL_APIS.md).
 

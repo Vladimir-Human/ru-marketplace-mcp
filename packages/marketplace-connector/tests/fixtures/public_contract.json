@@ -3828,6 +3828,36 @@
       "type": "object"
     }
   },
+  "ozon_seller": {
+    "output": {
+      "properties": {
+        "foreign_codes": {},
+        "full_name": {},
+        "inn": {},
+        "kpp": {},
+        "meta": {},
+        "name": {},
+        "ogrn": {},
+        "seller_id": {},
+        "tier_used": {}
+      },
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "seller_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9223372036854775807,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seller_id"
+      ],
+      "type": "object"
+    }
+  },
   "perekrestok_card": {
     "output": {
       "properties": {
