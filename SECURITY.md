@@ -13,7 +13,7 @@
 
 ## Чего проект касается, а чего нет
 
-Ни один из 51 коннектора и ни один из 122 инструментов не оформляет заказы, не
+Ни один из 51 коннектора и ни один из 123 инструментов не оформляет заказы, не
 меняет цены, не публикует отзывы и не отправляет мутирующих запросов (`PUT`,
 `PATCH`, `DELETE`). Все площадки работают без API-ключей, токенов, паролей и
 файлов `.env`, а базовые настройки задают только таймауты, паузы, регион и
@@ -133,7 +133,7 @@ transport tier is involved.
 
 ## What this touches and what it does not
 
-All 51 connectors and 122 tools are strictly read-only: they never place orders,
+All 51 connectors and 123 tools are strictly read-only: they never place orders,
 modify prices, post reviews, or perform mutating requests (`PUT`, `PATCH`,
 `DELETE`). Default knobs are purely operational (timeouts, pacing, region,
 proxy); no API keys, tokens, passwords, or `.env` files are needed.

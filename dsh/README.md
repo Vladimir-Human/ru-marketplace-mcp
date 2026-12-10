@@ -4,7 +4,7 @@ Read-only MCP servers and price comparison across
 51 Russian and Chinese stores: general marketplaces, PC hardware &
 electronics, 12 grocery & express chains, 6 DIY chains, 4 pharmacies, 5 digital
 goods/gaming stores, books, beauty, fashion, kids, classifieds, and Cian real
-estate — 122 unified tools and 6 built-in MCP prompts. This bundle ships **53
+estate — 123 unified tools and 6 built-in MCP prompts. This bundle ships **53
 Agent Skills** plus three mutually exclusive MCP server rows that are **off by
 default**. (Using Claude, Cursor, VS Code, Windsurf, Antigravity, Gemini CLI,
 or Codex instead? Run `uvx ru-marketplace-mcp setup` or
@@ -26,7 +26,7 @@ from each server's `tools/list` by `scripts/gen_tools_doc.py` (the estimate
 | Skills only (default) | 53 skill catalog entries; no MCP schemas | 0 |
 | `compare-mcp` (recommended) | ~3.9k tokens per request | 9 |
 | `decision-mcp` (shortlist inspection) | ~4.2k tokens per request | 10 |
-| `marketplace-mcp` (full) | ~44.7k tokens per request | 122 |
+| `marketplace-mcp` (full) | ~44.9k tokens per request | 123 |
 <!-- tools-cost-dsh:end -->
 
 The per-source `*_selfcheck` probes are CLI-only (`marketplace-mcp doctor`);
@@ -108,7 +108,7 @@ export RU_MARKETPLACE_MCP_FULL=1     # POSIX shell
 ```
 
 The enabled row then changes from `compare-mcp` (9 tools) to `marketplace-mcp`
-(122 tools; narrow via `MARKETPLACE_SOURCES` and `@category` presets). All
+(123 tools; narrow via `MARKETPLACE_SOURCES` and `@category` presets). All
 three rows share `serverName: rumarket`, and their `disabled` conditions are
 mutually exclusive, so exactly one server instance runs at a time.
 
@@ -146,7 +146,7 @@ published GHCR image instead of a local clone:
     failOnStartupError: false
 ```
 
-Omit `compare-mcp` to run the default 122-tool unified server (`marketplace-mcp`),
+Omit `compare-mcp` to run the default 123-tool unified server (`marketplace-mcp`),
 or pass `decision-mcp` (10 tools). Its tool set matches that release tag;
 unreleased tools in this source checkout are not present in older images.
 

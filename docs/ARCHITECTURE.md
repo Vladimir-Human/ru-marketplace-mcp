@@ -21,7 +21,7 @@ ru-marketplace-mcp/
 │   ├── {aliexpress,taobao}-connector/                            cross-border (@cross_border, 2)
 │   ├── {avito,youla,cian}-connector/                             classifieds & real estate (3)
 │   ├── compare-connector/                 cross-store engine     → compare-mcp (9 tools) + decision-mcp (10 tools)
-│   └── marketplace-connector/             unified mount + CLI    → marketplace-mcp (122 tools)
+│   └── marketplace-connector/             unified mount + CLI    → marketplace-mcp (123 tools)
 ├── skills/                                53 Agent Skills, one per server (mirrored byte-for-byte in dsh/skills/)
 ├── scripts/                               CDP launchers, generators, version/provenance/arch/GRACE gates
 ├── docs/                                  architecture, setup, anti-bot, official APIs, tools

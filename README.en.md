@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Glama score](https://glama.ai/mcp/servers/Vladimir-Human/ru-marketplace-mcp/badges/score.svg)](https://glama.ai/mcp/servers/Vladimir-Human/ru-marketplace-mcp)
 
-Live prices, stock, ratings, reviews, and seller legal details across 51 Russian and Chinese stores: general marketplaces, PC hardware and electronics, 12 grocery and express chains, 6 DIY chains, 4 pharmacy chains, 5 digital goods and gaming stores, books, beauty, fashion, kids, classifieds, and Cian real estate. The distribution ships 53 MCP servers (54 stdio console scripts), 122 unified tools, 6 built-in MCP prompts, and 53 Agent Skills in `skills/`.
+Live prices, stock, ratings, reviews, and seller legal details across 51 Russian and Chinese stores: general marketplaces, PC hardware and electronics, 12 grocery and express chains, 6 DIY chains, 4 pharmacy chains, 5 digital goods and gaming stores, books, beauty, fashion, kids, classifieds, and Cian real estate. The distribution ships 53 MCP servers (54 stdio console scripts), 123 unified tools, 6 built-in MCP prompts, and 53 Agent Skills in `skills/`.
 
 `compare_prices` and `compare_basket` compute the actual checkout cost: they separate accessories, refurbished units, and lookalike SKUs (`cheapest_comparable`), keep conditional WB Wallet, Ozon Card, Yandex Pay, and loyalty-card offers out of everyday rankings, normalize pack sizes to `RUB/kg` and `RUB/L` (`sort_by="unit_price"`), estimate RF cross-border customs duty (2026 EAEU / 2027+ FZ No. 363-FZ 22% VAT), and flag inflated struck-through discounts. Connectors are strictly read-only, keyless by default, and never solve CAPTCHAs: 30 stores use anonymous HTTP, 3 use hybrid HTTP + Chrome CDP, 18 run inside your local Chrome (only Taobao and Megamarket need a shopper login), and 4 support opt-in read-only Official/Partner APIs ([docs/OFFICIAL_APIS.md](docs/OFFICIAL_APIS.md)).
 
@@ -49,7 +49,7 @@ Every mounted MCP tool schema is paid on each model turn, so `setup` and `instal
 | --- | --- | --- |
 | `compare` *(default)*<br>`compare-mcp` | 9 tools · ≈3.9k | Price comparison, basket optimization, URL lookup, price history, review signals, watchlist, card check |
 | `decision`<br>`decision-mcp` | 10 tools · ≈4.2k | Everything in `compare` plus `decision_inspect` for shortlist cards and reviews |
-| `full`<br>`marketplace-mcp` | 122 tools · ≈44.7k | Direct per-store search, reviews, seller tax IDs, catalogs, Cian across 51 stores (trim via `MARKETPLACE_SOURCES` and `@category`) |
+| `full`<br>`marketplace-mcp` | 123 tools · ≈44.9k | Direct per-store search, reviews, seller tax IDs, catalogs, Cian across 51 stores (trim via `MARKETPLACE_SOURCES` and `@category`) |
 | Single store<br>`--per-source` | 2–8 tools · min. | Only one connector (`wb-mcp`, `ozon-mcp`, `vkusvill-mcp`, `cian-mcp`, …) |
 
 > Do not run these servers in one agent session with tools that read private data and can send it out without your approval, and keep a separate scraping Chrome profile without email or banking ([SECURITY.md](SECURITY.md#security)).
@@ -135,7 +135,7 @@ Access tiers in the table: `HTTP` — anonymous HTTP without a browser (30 store
 
 | Vertical (`@preset`) | Stores and tool counts | Access |
 | --- | --- | --- |
-| General (`@general`, 4) | Wildberries (`wb`, 8), Ozon (3), Yandex Market (`ym`, 2), Megamarket (2) | WB (`HTTP`, CDP on 403), Ozon (`HTTP → Chrome`), YM (`HTTP`), MM (`Chrome + login`); `opt-in API` (WB, Ozon, YM) |
+| General (`@general`, 4) | Wildberries (`wb`, 8), Ozon (4), Yandex Market (`ym`, 2), Megamarket (2) | WB (`HTTP`, CDP on 403), Ozon (`HTTP → Chrome`), YM (`HTTP`), MM (`Chrome + login`); `opt-in API` (WB, Ozon, YM) |
 | PC Hardware, Electronics, Aggregator (`@hardware` 9, `@electronics` 8, `@aggregator` 1) | DNS, Citilink, OnlineTrade, Regard, CompDay, 28bit, KNS, NIX, M.Video, Eldorado, Price.ru (11 × 2) | `HTTP`: Regard, CompDay, 28bit, KNS, NIX, M.Video, Eldorado, Price.ru; `Chrome`: DNS, Citilink, OnlineTrade |
 | Groceries & Express (`@grocery`, 12) | VkusVill, Globus, Magnit, Auchan, Metro, Yandex Lavka, Yandex Eda, Lenta, Pyaterochka, Perekrestok, Azbuka Vkusa, Dixy (12 × 2) | `HTTP`: VkusVill, Globus, Magnit, Auchan, Metro, Lavka; `HTTP → Chrome`: Yandex Eda; `Chrome`: Lenta, Pyaterochka, Perekrestok, Azbuka Vkusa, Dixy |
 | DIY & Building (`@diy`, 6) | DOM Lenta (ex-OBI), Baucenter, Maxidom, Petrovich, VseInstrumenti *(also `@hardware`)*, Lemana PRO (6 × 2) | `HTTP`: DOM Lenta, Baucenter, Maxidom; `Chrome`: Petrovich, VseInstrumenti, Lemana PRO |
@@ -144,9 +144,9 @@ Access tiers in the table: `HTTP` — anonymous HTTP without a browser (30 store
 | Books, Beauty, Fashion, Kids (4) | Chitai-Gorod (`@books`, 2), Gold Apple (`@beauty`, 2), Lamoda (`@fashion`, 2), Detsky Mir (`@kids`, 3) | `HTTP`: Chitai-Gorod, Detsky Mir (category/card only); `HTTP → Chrome`: Lamoda; `Chrome`: Gold Apple |
 | Cross-Border (`@cross_border`, 2) | AliExpress RU (2), Taobao (2) | `Chrome`: AliExpress (RF duty); `Chrome + login`: Taobao (`cny`) |
 | Classifieds & Real Estate (`@classifieds` 2, `@real_estate` 1) | Avito (3), Youla (2), Cian (2) | `HTTP`: Youla; `Chrome`: Avito (`opt-in API`), Cian (excluded from `compare_prices`) |
-| Compare Engine (`compare`) | `compare-mcp` (9), `decision-mcp` (10), `marketplace-mcp` (+2 own = 122) | fans out across 49 searchable (50 card-verifiable) stores |
+| Compare Engine (`compare`) | `compare-mcp` (9), `decision-mcp` (10), `marketplace-mcp` (+2 own = 123) | fans out across 49 searchable (50 card-verifiable) stores |
 
-Release totals: 51 stores (49 text-searchable in `compare_prices`; Detsky Mir is category/card-only; Cian is real estate only), 53 MCP servers in `server.json`, 54 stdio console scripts (including `decision-mcp`), 122 unified tools in `marketplace-mcp`, 6 MCP prompts, and 53 Agent Skills. Run `marketplace-mcp doctor` from your environment for live status.
+Release totals: 51 stores (49 text-searchable in `compare_prices`; Detsky Mir is category/card-only; Cian is real estate only), 53 MCP servers in `server.json`, 54 stdio console scripts (including `decision-mcp`), 123 unified tools in `marketplace-mcp`, 6 MCP prompts, and 53 Agent Skills. Run `marketplace-mcp doctor` from your environment for live status.
 
 MPStats analytics moved to the official MPStats MCP server (`https://mcp.mpstats.io/mcp?token=<your MPStats token>`) and are not part of `ru-marketplace-mcp`.
 
@@ -293,7 +293,7 @@ VS Code (`Code/User/mcp.json` uses `"servers"` and `"type": "stdio"`):
 }
 ```
 
-To mount only a subset of the 122 unified tools, pass canonical names, aliases (`wb`, `ym`, `detmir`, `ali`, `5ka`, `vv`, `obi`, `lemana`, `vi`, `ot`, …), or any of the 15 `@category` presets (`@general`, `@hardware`, `@electronics`, `@grocery`, `@diy`, `@pharmacy`, `@digital`, `@fashion`, `@kids`, `@books`, `@beauty`, `@classifieds`, `@cross_border`, `@aggregator`, `@real_estate`) in `MARKETPLACE_SOURCES`:
+To mount only a subset of the 123 unified tools, pass canonical names, aliases (`wb`, `ym`, `detmir`, `ali`, `5ka`, `vv`, `obi`, `lemana`, `vi`, `ot`, …), or any of the 15 `@category` presets (`@general`, `@hardware`, `@electronics`, `@grocery`, `@diy`, `@pharmacy`, `@digital`, `@fashion`, `@kids`, `@books`, `@beauty`, `@classifieds`, `@cross_border`, `@aggregator`, `@real_estate`) in `MARKETPLACE_SOURCES`:
 
 ```json
 {
@@ -345,7 +345,7 @@ That installs all 53 skills immediately and no MCP tools: all three MCP rows sta
 <!-- tools-cost:start -->
 A mounted server is paid on every request — ≈3.9k tokens for the
 recommended price-comparison profile, ≈4.2k for the decision profile and
-≈44.7k for the full set (estimated from `tools/list`; details in
+≈44.9k for the full set (estimated from `tools/list`; details in
 [docs/TOOLS.md](docs/TOOLS.md)) — so opting in is left to you.
 <!-- tools-cost:end -->
 [dsh/README.md](dsh/README.md) covers enabling it and switching profiles.
@@ -354,7 +354,7 @@ recommended price-comparison profile, ≈4.2k for the decision profile and
 
 ## Tools & Agent Skills
 
-- [docs/TOOLS.md](docs/TOOLS.md) — auto-generated schema reference for all 122 tools, MCP resources (`guide://...`, `marketplace://errors`), and measured context cost.
+- [docs/TOOLS.md](docs/TOOLS.md) — auto-generated schema reference for all 123 tools, MCP resources (`guide://...`, `marketplace://errors`), and measured context cost.
 - [docs/TOOLS.en.md](docs/TOOLS.en.md) — per-store capabilities, quirks, and price traps across all 51 stores ([Russian: docs/TOOLS.ru.md](docs/TOOLS.ru.md)).
 - 53 Agent Skills in `skills/` (one per store plus `compare-prices` and `marketplace`; byte-identical vendor copy in `dsh/skills/`). Each skill tells the agent when to use a store, what it lacks, and which fields require verification. Parity is enforced in CI by [test_skills_parity.py](packages/marketplace-connector/tests/test_skills_parity.py) and [test_dsh_bundle.py](packages/marketplace-connector/tests/test_dsh_bundle.py). PyPI wheels do not bundle `skills/` — use the plugin manifests (`.claude-plugin`, `.cursor-plugin`, `.codex-plugin`, `dsh/`), the Docker image (`/app/skills/`), or a git clone to load them.
 

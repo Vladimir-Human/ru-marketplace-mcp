@@ -2,13 +2,13 @@ Before changing this repository, read [AGENTS.md](AGENTS.md).
 
 # ru-marketplace-mcp — Gemini CLI & Agent Context
 
-Read-only MCP servers and price comparison across **51 Russian and Chinese stores** (53 MCP servers, 54 stdio console scripts, 122 unified tools, 6 built-in MCP prompts, and **53 Agent Skills**): universal marketplaces, PC hardware & electronics, 12 grocery & express chains, 6 DIY chains, 4 pharmacies, 5 digital goods/gaming stores, books, beauty, fashion, kids, classifieds, and Cian real estate.
+Read-only MCP servers and price comparison across **51 Russian and Chinese stores** (53 MCP servers, 54 stdio console scripts, 123 unified tools, 6 built-in MCP prompts, and **53 Agent Skills**): universal marketplaces, PC hardware & electronics, 12 grocery & express chains, 6 DIY chains, 4 pharmacies, 5 digital goods/gaming stores, books, beauty, fashion, kids, classifieds, and Cian real estate.
 
 ## Profiles (`mcpServers`)
 
 - `compare-mcp` (9 tools, 6 prompts, ~3.9k tokens): cross-store price comparison, basket optimization, URL-to-compare, opt-in SQLite price history & watchlist, review signals, offer verification, and browser snapshot (`compare_prices`, `compare_basket`, `compare_from_url`, `compare_price_history`, `compare_review_signals`, `compare_watchlist`, `compare_verify_offer`, `compare_sources`, `compare_browser_snapshot`).
 - `decision-mcp` (10 tools, 6 prompts, ~4.2k tokens): `compare-mcp` + `decision_inspect` for shortlist card and review inspection.
-- `marketplace-mcp` (122 tools, 6 prompts, ~44.7k tokens): mounts all 51 stores plus `compare`, `marketplace_sources`, and `marketplace_health` (`gemini-extension.json` and `.mcp.json` use this profile so all 53 bundled skills in `skills/` have their tools mounted; trim with `MARKETPLACE_SOURCES` and `@category` presets such as `@hardware,ozon,compare` or `@grocery,compare`).
+- `marketplace-mcp` (123 tools, 6 prompts, ~44.9k tokens): mounts all 51 stores plus `compare`, `marketplace_sources`, and `marketplace_health` (`gemini-extension.json` and `.mcp.json` use this profile so all 53 bundled skills in `skills/` have their tools mounted; trim with `MARKETPLACE_SOURCES` and `@category` presets such as `@hardware,ozon,compare` or `@grocery,compare`).
 
 ## Invariants
 

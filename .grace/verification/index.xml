@@ -2281,6 +2281,14 @@
     <test file="packages/ozon-connector/tests/test_search_parser_live.py" name="test_search_returns_numeric_issue_fields_from_a_captured_tile" requirements="R-OZON-SEARCH-NUMERIC.fields" title="R-OZON-SEARCH-NUMERIC: localized display values become RUB/score/count numbers." />
     <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_live_composer_normalization_matches_shape_golden" requirements="R-OZON-SEARCH-NUMERIC.wire" />
   </requirement>
+  <requirement id="R-OZON-SELLER" kind="requirement" state="tested">
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_card_does_not_guess_missing_or_conflicting_seller_id" requirements="R-OZON-SELLER" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_card_id_round_trips_to_public_seller" requirements="R-OZON-SELLER,R-OZON-SELLER.disclosure" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_invalid_ids_and_official_mode_do_not_fetch" requirements="R-OZON-SELLER" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_return_only_labelled_format_valid_codes" requirements="R-OZON-SELLER" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_seller_errors_are_distinct_and_have_no_body_preview" requirements="R-OZON-SELLER" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_transport_uses_fixed_endpoint_and_does_not_cache_modal" requirements="R-OZON-SELLER" />
+  </requirement>
   <requirement id="R-PEREKRESTOK-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_adversarial_kopeck_overflow_bool_nan_and_non_string_fields_stay_safe" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_conditional_discount_and_loyalty_never_overwrite_price_rub" requirements="R-PEREKRESTOK-CONNECTOR.prices" />

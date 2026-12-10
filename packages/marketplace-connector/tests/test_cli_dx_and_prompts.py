@@ -195,7 +195,7 @@ def test_sweep2_cli_redos_and_non_mapping_hardening(monkeypatch: pytest.MonkeyPa
     # 2. cli PROFILE_DETAILS, USAGE line count/pipe split, dynamic _probe_cdp
     assert "9 comparison tools" in cli.PROFILE_DETAILS["compare"]
     assert "10 tools" in cli.PROFILE_DETAILS["decision"]
-    assert "122 tools" in cli.PROFILE_DETAILS["full"]
+    assert "123 tools" in cli.PROFILE_DETAILS["full"]
     assert len(cli.USAGE.splitlines()) <= 25
     assert " | " not in cli.USAGE
 

@@ -10,7 +10,7 @@ startCommand:
           - decision
           - full
         default: compare
-        description: "MCP server profile across 51 RU/CN stores: compare (9 tools, 6 prompts), decision (10 tools, 6 prompts), or full (122 tools, 6 prompts)"
+        description: "MCP server profile across 51 RU/CN stores: compare (9 tools, 6 prompts), decision (10 tools, 6 prompts), or full (123 tools, 6 prompts)"
   commandFunction: |-
     (config) => {
       const scripts = { compare: "compare-mcp", decision: "decision-mcp", full: "marketplace-mcp" };

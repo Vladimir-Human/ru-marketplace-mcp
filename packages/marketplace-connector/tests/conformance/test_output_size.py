@@ -379,6 +379,7 @@ BUDGETS: dict[str, Budget] = {
         "3 captured rows; schema has no numeric page maximum (prose says 10); use page=10, no last/full-page capture.",
     ),
     "ozon_card": Budget(None, "", "No committed card fixture; cache tests synthesize composer/card responses."),
+    "ozon_seller": Budget(None, "", "No committed disclosure capture; parsed fields are independently bounded."),
     "yandex_search": Budget(
         2131,
         "search_washer.html",
