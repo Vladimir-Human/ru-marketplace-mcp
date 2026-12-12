@@ -9,6 +9,7 @@
 # _strip_userinfo: Remove user:password material up to the last URL-token at sign.
 # _redact_env_values: Replace the exact current values of secret environment variables, longest first.
 # redact_error_text: Scrub known token/cookie/JWT/API-header shapes before truncating text.
+# safe_block_detail: Scrub block detail strings, collapse raw HTML/JSON bodies, and scrub embedded URL queries before truncating.
 # redact_url: Scrub sensitive query parameters and proxy userinfo.
 # redact_value: Redact every string in a JSON-shaped value, leaving other types.
 # END_MODULE_MAP
@@ -145,6 +146,19 @@ def redact_error_text(text: str, max_len: int = 500) -> str:
     redacted = _COOKIE_PAIR_RE.sub(r"\1<redacted>", redacted)
     redacted = _JWT_RE.sub("<redacted>", redacted)
     return redacted[:max_len]
+
+
+_URL_QUERY_RE = re.compile(r"(https?://[^\s'\"<>?#]+)[?#][^\s'\"<>]+")
+
+
+def safe_block_detail(detail: str, limit: int = 160) -> str:
+    """Redact credentials/query tokens and collapse raw HTML/JSON bodies before truncating."""
+    cleaned = redact_error_text(detail, max_len=max(len(detail), limit)).lstrip() if detail else ""
+    if not cleaned:
+        return ""
+    if cleaned[0] in "<{[":
+        return "<html body>" if cleaned[0] == "<" else "<json body>"
+    return _URL_QUERY_RE.sub(r"\1?<redacted>", cleaned)[:limit]
 
 
 def redact_url(url: str) -> str:

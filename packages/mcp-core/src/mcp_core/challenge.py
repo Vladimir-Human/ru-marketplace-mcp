@@ -9,26 +9,30 @@ clear it cleanly via browser handoff or ``marketplace-mcp unblock``.
 # START_MODULE_CONTRACT
 # PURPOSE: Centralize positive-evidence challenge and rate-limit detection across HTTP and CDP connectors.
 # SCOPE: Pure URL/HTML/payload classifiers and typed error builders; no network, no browser I/O, no CAPTCHA solving.
-# DEPENDS: mcp_core.errors; stdlib collections.abc,dataclasses,re,typing,urllib.parse.
+# DEPENDS: mcp_core.errors; stdlib collections,collections.abc,dataclasses,json,re,typing,urllib.parse.
 # LINKS: M-CHALLENGE; M-ERRORS; M-KIT; M-SOURCES; R-EARLY-BLOCK-HANDOFF; R-CHALLENGE-ACTION; R-ERRORS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # BOT_CHECK_PATH: Shared anti-bot interstitial path (/xpvnsulc/) used by Lamoda, Megamarket and Cian.
 # ChallengeMatch: Canonical challenge_type and bounded diagnostic reason.
 # on_bot_check_page: Return True when a URL path starts with BOT_CHECK_PATH.
-# detect_challenge_url: Detect positive challenge routes (/xpvnsulc/, /punish, /showcaptcha, /cdn-cgi/challenge-platform).
+# detect_challenge_url: Detect positive challenge routes (/xpvnsulc/, /punish, /showcaptcha, /cdn-cgi/challenge-platform, abt/captcha/cf_chl).
 # detect_challenge_html: Detect Cloudflare, SmartCaptcha, Qrator, x5sec, ServicePipe and verify-human HTML walls.
 # detect_rate_limit_html: Detect HTTP-429 / Too-Many-Requests HTML walls returned with HTTP 200 or 429.
+# detect_challenge_json: Detect positive CAPTCHA URLs, challenge redirects or explicit flags in JSON error payloads.
 # detect_challenge_page_payload: Detect positive challenge signals on rendered CDP extractor dict payloads.
 # classify_non_json_response: Map non-JSON challenge or 429 HTML bodies to ChallengeRequiredError or RateLimitedError.
+# classify_http_challenge: Map HTTP challenge HTML or JSON bodies to ChallengeRequiredError without leaking raw URLs/bodies.
 # classify_nav_blocked: Map NavBlocked challenge URLs and optional 429 statuses to typed connector errors.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
+import json
 import re
 import urllib.parse
-from collections.abc import Mapping
+from collections import deque
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -37,9 +41,11 @@ from mcp_core.errors import ChallengeRequiredError, RateLimitedError
 __all__ = [
     "BOT_CHECK_PATH",
     "ChallengeMatch",
+    "classify_http_challenge",
     "classify_nav_blocked",
     "classify_non_json_response",
     "detect_challenge_html",
+    "detect_challenge_json",
     "detect_challenge_page_payload",
     "detect_challenge_url",
     "detect_rate_limit_html",
@@ -61,6 +67,18 @@ _HTML_LOOKALIKE_RE = re.compile(r"<!doctype\s+html|<html\b|<head\b|<title\b|<bod
 _PUNISH_PATH_RE = re.compile(r"(?:^|/)punish(?:/|$|\?)", re.IGNORECASE)
 _SHOWCAPTCHA_PATH_RE = re.compile(r"(?:^|/)showcaptcha(?:/|$)", re.IGNORECASE)
 _CF_PATH_RE = re.compile(r"/cdn-cgi/challenge-platform(?:/|$)", re.IGNORECASE)
+_OZON_ABT_PATH_RE = re.compile(
+    r"^/(?:__ozon/)?abt[-_]?(?:complaints|challenge)(?:/|$)|^/abt/challenge(?:/|$)",
+    re.IGNORECASE,
+)
+_GENERIC_CAPTCHA_PATH_RE = re.compile(r"/(?:api/)?(?:captcha|antibot|challenge)(?:/|$)", re.IGNORECASE)
+_CATALOG_URL_PREFIXES = ("/product/", "/search", "/category/", "/brand/", "/seller/", "/catalog/")
+_JSON_BODY_MAX_CHARS = 262_144
+_CAPTCHA_URL_KEYS = frozenset({"captchaurl", "challengeurl", "verifyurl", "unblockurl", "antiboturl"})
+_GENERIC_URL_KEYS = frozenset({"url", "redirecturl", "redirect", "location", "iframeurl", "actionurl", "href"})
+_CHALLENGE_BOOL_KEYS = frozenset({"captcharequired", "iscaptcha", "needcaptcha"})
+_CHALLENGE_CODE_KEYS = frozenset({"error", "code", "type"})
+_CHALLENGE_CODES = frozenset({"captcha", "captcha_required", "challenge_required"})
 
 # Positive challenge-only vendor HTML markup signatures (never bare "captcha",
 # passive Cloudflare /scripts/jsd/main.js beacons, or passive ServicePipe loaders).
@@ -189,11 +207,16 @@ def detect_challenge_url(url: object) -> ChallengeMatch | None:
     if not isinstance(url, str) or not url.strip():
         return None
     try:
-        parts = urllib.parse.urlsplit(url)
+        parts = urllib.parse.urlsplit(url.strip())
     except ValueError:
         return None
+    host = (parts.hostname or "").lower()
     path = parts.path or ""
     query = parts.query or ""
+    if host == "challenges.cloudflare.com":
+        return ChallengeMatch("cloudflare", "Cloudflare challenge host")
+    if host.startswith("captcha."):
+        return ChallengeMatch("captcha", "CAPTCHA challenge host")
     if path.startswith(BOT_CHECK_PATH):
         return ChallengeMatch("bot_check", "bot-check interstitial (/xpvnsulc/)")
     if _PUNISH_PATH_RE.search(path) or "x5secdata=" in query.lower():
@@ -202,6 +225,17 @@ def detect_challenge_url(url: object) -> ChallengeMatch | None:
         return ChallengeMatch("smartcaptcha", "SmartCaptcha URL (/showcaptcha)")
     if _CF_PATH_RE.search(path):
         return ChallengeMatch("cloudflare", "Cloudflare challenge URL")
+    for key, _ in urllib.parse.parse_qsl(query, keep_blank_values=True):
+        key_low = key.lower()
+        if key_low.startswith("__cf_chl_"):
+            return ChallengeMatch("cloudflare", "Cloudflare challenge query parameter")
+        if key_low == "abt_att":
+            return ChallengeMatch("captcha", "Ozon anti-bot challenge URL parameter")
+    if not path.lower().startswith(_CATALOG_URL_PREFIXES):
+        if _OZON_ABT_PATH_RE.search(path):
+            return ChallengeMatch("captcha", "Ozon anti-bot challenge URL")
+        if _GENERIC_CAPTCHA_PATH_RE.search(path):
+            return ChallengeMatch("captcha", "anti-bot challenge URL")
     return None
 
 
@@ -337,6 +371,57 @@ def detect_rate_limit_html(body: str | None) -> bool:
 # START_BLOCK_PAYLOAD_AND_ERRORS
 
 
+def detect_challenge_json(data: object) -> ChallengeMatch | None:
+    """Detect positive CAPTCHA URLs or challenge flags inside a parsed JSON error body.
+
+    Non-empty ``widgetStates`` or ``items`` immediately return None so real catalog
+    responses never false-positive. Walk depth and container count stay strictly bounded.
+    """
+    if not isinstance(data, Mapping):
+        return None
+    widget_states = data.get("widgetStates")
+    if isinstance(widget_states, Mapping) and widget_states:
+        return None
+    items = data.get("items")
+    if isinstance(items, list) and items:
+        return None
+
+    queue: deque[tuple[object, int]] = deque([(data, 0)])
+    visited = 0
+    seen_ids: set[int] = set()
+    while queue and visited < 64:
+        node, depth = queue.popleft()
+        if id(node) in seen_ids:
+            continue
+        seen_ids.add(id(node))
+        visited += 1
+        if isinstance(node, Mapping):
+            for key, val in node.items():
+                if isinstance(key, str):
+                    norm_key = key.lower().replace("_", "").replace("-", "")
+                    raw_key = key.lower()
+                    if isinstance(val, str):
+                        text = val.strip()
+                        is_url = text.startswith(("http://", "https://", "/"))
+                        if norm_key in _CAPTCHA_URL_KEYS and is_url:
+                            matched = detect_challenge_url(text)
+                            kind = matched.challenge_type if matched else "captcha"
+                            return ChallengeMatch(kind, "CAPTCHA URL in JSON response")
+                        if norm_key in _GENERIC_URL_KEYS and is_url and (matched := detect_challenge_url(text)):
+                            return matched
+                        if raw_key in _CHALLENGE_CODE_KEYS and text.lower() in _CHALLENGE_CODES:
+                            return ChallengeMatch("captcha", "challenge flag in JSON response")
+                    elif norm_key in _CHALLENGE_BOOL_KEYS and val is True:
+                        return ChallengeMatch("captcha", "challenge flag in JSON response")
+                if depth < 4 and isinstance(val, (Mapping, Sequence)) and not isinstance(val, (str, bytes, bytearray)):
+                    queue.append((val, depth + 1))
+        elif isinstance(node, Sequence) and not isinstance(node, (str, bytes, bytearray)) and depth < 4:
+            for item in node:
+                if isinstance(item, (Mapping, Sequence)) and not isinstance(item, (str, bytes, bytearray)):
+                    queue.append((item, depth + 1))
+    return None
+
+
 def detect_challenge_page_payload(
     data: Mapping[str, Any],
     *,
@@ -405,6 +490,42 @@ def classify_non_json_response(
     via = f" via {tier}" if tier else ""
     return ChallengeRequiredError(
         f"{provider} returned a {match.challenge_type} challenge page instead of {what} JSON{via} ({match.reason}).",
+        provider=provider,
+        challenge_type=match.challenge_type,
+        user_action=user_action,
+    )
+
+
+def classify_http_challenge(
+    status_code: int,
+    body: str,
+    *,
+    provider: str,
+    what: str,
+    tier: str = "",
+    url: str = "",
+    user_action: str | None = None,
+) -> ChallengeRequiredError | None:
+    """Classify an HTTP block body (HTML or JSON) as ChallengeRequiredError when positive evidence matches.
+
+    Never includes the raw response body or raw challenge/CAPTCHA URL in the error message.
+    """
+    match = detect_challenge_url(url) if url else None
+    if match is None and isinstance(body, str) and body.strip():
+        stripped = body.lstrip()
+        if stripped.startswith("{") and len(body) <= _JSON_BODY_MAX_CHARS:
+            try:
+                parsed = json.loads(body)
+            except ValueError:
+                parsed = None
+            match = detect_challenge_json(parsed) if parsed is not None else None
+        else:
+            match = detect_challenge_html(body, url=url)
+    if match is None:
+        return None
+    via = f" via {tier}" if tier else ""
+    return ChallengeRequiredError(
+        f"{provider} returned HTTP {status_code} with a {match.challenge_type} challenge for {what}{via} ({match.reason}).",
         provider=provider,
         challenge_type=match.challenge_type,
         user_action=user_action,

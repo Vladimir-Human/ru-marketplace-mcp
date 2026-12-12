@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from mcp_core.challenge import (
     BOT_CHECK_PATH,
     ChallengeMatch,
+    classify_http_challenge,
     classify_nav_blocked,
     classify_non_json_response,
     detect_challenge_html,
+    detect_challenge_json,
     detect_challenge_page_payload,
     detect_challenge_url,
     detect_rate_limit_html,
@@ -281,3 +285,78 @@ def test_classify_nav_blocked_handles_challenge_url_and_429_policy() -> None:
     # Bare 403 on normal URL returns None so caller keeps its transport_down handling.
     bare_403 = NavBlocked(403, "https://www.ozon.ru/search/?text=phone")
     assert classify_nav_blocked(bare_403, provider="ozon") is None
+
+
+@pytest.mark.req("R-EARLY-BLOCK-HANDOFF.http-403-challenge", "R-EARLY-BLOCK-HANDOFF.no-false-drift")
+@pytest.mark.parametrize(
+    ("url", "expected_type"),
+    [
+        ("https://challenges.cloudflare.com/turnstile/v0/api.js", "cloudflare"),
+        ("https://captcha.ozon.ru/check?foo=1", "captcha"),
+        ("https://www.ozon.ru/?__cf_chl_tk=abc123", "cloudflare"),
+        ("https://www.ozon.ru/abt?abt_att=1", "captcha"),
+        ("https://www.ozon.ru/__ozon/abt-complaints/v1/verify", "captcha"),
+        ("https://www.ozon.ru/abt/challenge/step", "captcha"),
+        ("https://www.ozon.ru/api/captcha/init", "captcha"),
+        ("https://www.ozon.ru/antibot/check", "captcha"),
+    ],
+)
+def test_detect_challenge_url_handles_cf_and_ozon_abt_routes(url: str, expected_type: str) -> None:
+    match = detect_challenge_url(url)
+    assert match is not None
+    assert match.challenge_type == expected_type
+
+
+@pytest.mark.req("R-EARLY-BLOCK-HANDOFF.http-403-challenge", "R-EARLY-BLOCK-HANDOFF.no-false-drift")
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.ozon.ru/search/?text=captcha",
+        "https://www.ozon.ru/product/captcha-book-123/",
+        "https://www.ozon.ru/seller/captcha-store-123/",
+        "https://www.ozon.ru/category/antibot-123/",
+        "https://www.ozon.ru/brand/challenge-456/",
+    ],
+)
+def test_detect_challenge_url_guards_catalog_routes(url: str) -> None:
+    assert detect_challenge_url(url) is None
+
+
+@pytest.mark.req("R-EARLY-BLOCK-HANDOFF.http-403-challenge", "R-EARLY-BLOCK-HANDOFF.no-false-drift")
+def test_detect_challenge_json_positive_and_negative_controls() -> None:
+    assert detect_challenge_json({"captchaUrl": "https://www.ozon.ru/verify?token=secret"}) is not None
+    nested = {"error": {"challenge_url": "https://challenges.cloudflare.com/cdn-cgi/l/chk"}}
+    m_nested = detect_challenge_json(nested)
+    assert m_nested is not None and m_nested.challenge_type == "cloudflare"
+    assert detect_challenge_json({"url": "https://www.ozon.ru/__ozon/abt-complaints/"}) is not None
+    assert detect_challenge_json({"captchaRequired": True}) is not None
+    assert detect_challenge_json({"code": "challenge_required"}) is not None
+
+    # Negative guards: live widget payloads, plain 403 objects, false flags, non-mappings.
+    assert detect_challenge_json({"widgetStates": {"tileGridDesktop-1": "{}"}, "captchaUrl": "https://x.test"}) is None
+    assert detect_challenge_json({"items": [{"sku": 1}], "captchaRequired": True}) is None
+    assert detect_challenge_json({"error": "forbidden", "message": "Access denied"}) is None
+    assert detect_challenge_json({"captchaRequired": False, "captchaUrl": ""}) is None
+    assert detect_challenge_json("not-a-dict") is None
+
+
+@pytest.mark.req("R-EARLY-BLOCK-HANDOFF.http-403-challenge")
+def test_classify_http_challenge_redacts_urls_and_ignores_bare_403() -> None:
+    secret_url = "https://www.ozon.ru/__ozon/abt-complaints/?abt_att=secret_tok_999"
+    json_body = f'{{"error": "blocked", "captchaUrl": "{secret_url}"}}'
+    err = classify_http_challenge(403, json_body, provider="ozon", what="search", tier="cdp")
+    assert isinstance(err, ChallengeRequiredError)
+    assert err.provider == "ozon"
+    assert err.challenge_type == "captcha"
+    msg_json = json.dumps(err.to_dict())
+    assert "secret_tok_999" not in msg_json
+    assert "abt-complaints" not in msg_json
+
+    html_body = "<!doctype html><html><head><title>Just a moment...</title></head><body>cf_chl_opt</body></html>"
+    html_err = classify_http_challenge(403, html_body, provider="ozon", what="search", tier="cdp")
+    assert isinstance(html_err, ChallengeRequiredError)
+    assert html_err.challenge_type == "cloudflare"
+    assert "cf_chl_opt" not in json.dumps(html_err.to_dict())
+
+    assert classify_http_challenge(403, '{"error": "forbidden"}', provider="ozon", what="search", tier="cdp") is None
+    assert classify_http_challenge(403, "", provider="ozon", what="search", tier="cdp") is None
