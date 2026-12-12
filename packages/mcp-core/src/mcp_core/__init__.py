@@ -70,8 +70,8 @@ __all__ = [
 ]
 
 # START_BLOCK_RELEASE_METADATA
-__version__ = "3.0.1"
-__release_date__ = "2026-12-04"
+__version__ = "3.0.2"
+__release_date__ = "2026-12-12"
 # END_BLOCK_RELEASE_METADATA
 
 _ERRORS_EXPORTS = frozenset(
