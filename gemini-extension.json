@@ -1,7 +1,7 @@
 {
   "name": "ru-marketplace-mcp",
   "version": "3.0.1",
-  "description": "51 площадка РФ и Китая (маркетплейсы, ПК-железо, 12 продуктовых, 6 DIY, 4 аптеки, 5 цифровых, книги, косметика, объявления и Циан) — 122 MCP-инструмента, 6 промптов и 53 навыка. | Read-only MCP servers and price comparison across 51 RU/CN stores (122 tools, 6 prompts, 53 Agent Skills).",
+  "description": "51 площадка РФ и Китая (маркетплейсы, ПК-железо, 12 продуктовых, 6 DIY, 4 аптеки, 5 цифровых, книги, косметика, объявления и Циан) — 123 MCP-инструмента, 6 промптов и 53 навыка. | Read-only MCP servers and price comparison across 51 RU/CN stores (123 tools, 6 prompts, 53 Agent Skills).",
   "mcpServers": {
     "marketplace": {
       "command": "uvx",

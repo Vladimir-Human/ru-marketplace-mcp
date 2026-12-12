@@ -100,6 +100,7 @@ from ozon_connector.models_output import (
     OzonReviewsResponse,
     OzonSearchResponse,
     OzonSelfcheckResponse,
+    OzonSellerResponse,
 )
 from ozon_connector.parse import (
     _coerce_review_item_id as _coerce_review_item_id,
@@ -116,6 +117,9 @@ from ozon_connector.parse import (
 from ozon_connector.parse import (
     _ts_to_iso as _ts_to_iso,
 )
+from ozon_connector.seller import MAX_SELLER_ID
+from ozon_connector.seller import seller_id as parse_seller_id
+from ozon_connector.seller_tool import read_seller
 from ozon_connector.settings import get_settings
 from ozon_connector.shape_reference import SEARCH_REQUIRED_FAMILIES
 
@@ -359,6 +363,10 @@ def _canonical_composer_path(api_path: str) -> str:
     parts = urllib.parse.urlsplit(api_path)
     if parts.scheme or parts.netloc or parts.fragment:
         raise ValueError("composer path must be a relative ozon route")
+    if parts.path == "/modal/shop-in-shop-info" and parts.query.startswith("seller_id="):
+        if sid := parse_seller_id(parts.query.removeprefix("seller_id=")):
+            return f"/modal/shop-in-shop-info?seller_id={sid}"
+        raise ValueError("invalid seller disclosure path")
     normalized_path = posixpath.normpath(parts.path or "/")
     if not normalized_path.startswith("/"):
         normalized_path = "/" + normalized_path
@@ -424,6 +432,7 @@ async def _cdp_fetch_json(api_url: str, ctx: Context | None) -> tuple[int, str]:
                     const cap = args.cap;
                     const res = await fetch(url, {
                         credentials: 'include',
+                        redirect: url.includes('/entrypoint-api.bx/') ? 'error' : 'follow',
                         headers: {
                             'Accept': 'application/json',
                             'x-o3-app-name': 'dweb_client',
@@ -468,6 +477,8 @@ async def _cdp_fetch_json(api_url: str, ctx: Context | None) -> tuple[int, str]:
 
 def _cacheable_composer(body: str, path: str) -> bool:
     """Use the public parsers and output types before storing composer data."""
+    if path.startswith("/modal/"):
+        return False  # The raw disclosure can contain unrelated seller contact data.
     try:
         payload = json.loads(body)
         if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
@@ -504,7 +515,10 @@ async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str,
         safe_path = _canonical_composer_path(api_path)
     except ValueError as exc:
         return 0, str(exc), "invalid_path"
-    api_url = f"https://www.ozon.ru/api/composer-api.bx/page/json/v2?url={urllib.parse.quote(safe_path, safe='/')}"
+    is_disclosure = safe_path.startswith("/modal/")
+    api = "entrypoint-api.bx" if is_disclosure else "composer-api.bx"
+    encoded_path = urllib.parse.quote(safe_path, safe="" if is_disclosure else "/")
+    api_url = f"https://www.ozon.ru/api/{api}/page/json/v2?url={encoded_path}"
 
     cached = _cache.get(safe_path)
     if cached is not None:
@@ -526,6 +540,8 @@ async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str,
             status, body = await _run_sync_bounded(
                 _sync_curl_get, api_url, _proxy(), timeout_s=max(0.01, float(TIMEOUT))
             )
+            if is_disclosure and status == 404:
+                return status, "", "curl_cffi"
             if status == 429:
                 _pacer.record_refusal()
                 host_cooldowns().record("www.ozon.ru", 30.0, reason="http 429", status_code=429)
@@ -1672,6 +1688,27 @@ async def _ozon_selfcheck_impl(ctx: Context | None) -> OzonSelfcheckResponse:
     result["config_loaded"] = config_loaded
     result["tool_count"] = tool_count
     return OzonSelfcheckResponse(**result)
+
+
+@mcp.tool(
+    name="ozon_seller",
+    annotations=ToolAnnotations(
+        read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True
+    ),
+)
+async def ozon_seller(
+    seller_id: Annotated[
+        int, Field(gt=0, le=MAX_SELLER_ID, strict=True, description="Public seller ID from ozon_card.")
+    ],
+    ctx: Context | None = None,
+) -> OzonSellerResponse:
+    """Read an Ozon seller's public legal disclosure.
+
+    Full field list and error codes: `guide://ozon/ozon_seller`.
+    """
+    return await read_seller(
+        seller_id, ctx, api_mode=_settings.api_mode, fetch=_fetch_composer, check_status=_raise_composer_status
+    )
 
 
 # Advertised output schemas are the dominant constant cost of an MCP mount:

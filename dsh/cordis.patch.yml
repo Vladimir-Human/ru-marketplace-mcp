@@ -49,7 +49,7 @@
           - decision-mcp
         failOnStartupError: false
 
-    # Deliberate full-mount choice: 122 model-facing tools across 51 stores, the largest tool
+    # Deliberate full-mount choice: 123 model-facing tools across 51 stores, the largest tool
     # list per request (see docs/TOOLS.md). Operator-only *_selfcheck tools are no longer published over
     # MCP; `marketplace-mcp doctor` still runs them from the CLI.
     - id: ru-marketplace-full

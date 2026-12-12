@@ -127,7 +127,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         module="marketplace_connector.server",
         console_script="marketplace-mcp",
         tool_prefix="",
-        tools=122,
+        tools=123,
     ),
 )
 

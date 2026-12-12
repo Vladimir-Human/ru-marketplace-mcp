@@ -67,13 +67,14 @@ Ozon Карта, Яндекс Пэй, карты лояльности супер
 [ANTI_BOT.md](ANTI_BOT.md#when-the-api-refuses-rendered-pages-wb_transportdom) и
 [OFFICIAL_APIS.md](OFFICIAL_APIS.md) (opt-in `WB_API_KEY`).
 
-### Ozon — `ozon_*` (3 инструмента, HTTP → Chrome / opt-in API)
+### Ozon — `ozon_*` (4 инструмента, HTTP → Chrome / opt-in API)
 
 | Инструмент | Что делает |
 | --- | --- |
 | `ozon_search(query)` | Поиск по тексту с разделением обычной цены и Ozon Карты |
 | `ozon_card(sku_or_path)` | Карточка товара, остатки, продавец, оценка таможенной пошлины Ozon Global |
 | `ozon_reviews(sku_or_path, limit, sort)` | Отзывы с привязкой `item_id`, счётчиком `own_reviews` и картой `pool_variants` |
+| `ozon_seller(seller_id)` | Публичное юридическое наименование и подписанные налоговые номера. Передайте `ozon_card.seller.seller_id`, если он есть. Проверяется формат, запросов к госреестрам нет. |
 
 Двухуровневый доступ: TLS-имперсонация, затем fetch внутри вашего Chrome по CDP
 при челлендже ([CDP_SETUP.md](CDP_SETUP.md)). Поскольку Ozon объединяет отзывы

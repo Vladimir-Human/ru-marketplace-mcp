@@ -24,6 +24,10 @@ tier 1 usually answers and Chrome is never touched.
 
 ## Tools available
 - `ozon_card(sku_or_path)` — fetch full product card via composer-api.bx
+- `ozon_seller(seller_id)` — read public seller legal details. Pass the numeric
+  `seller.seller_id` from `ozon_card` when present. Tax IDs are checked for
+  format; the tool does not query government registers. Use `OZON_API_MODE=auto`
+  or `web`.
 - `ozon_search(query, page)` — search Ozon catalog; `page` is 1..10, one page per call
 - `ozon_reviews(sku_or_path, limit, sort)` — product reviews; the rating and the
   star distribution belong to the card family's review POOL, not to the SKU you
