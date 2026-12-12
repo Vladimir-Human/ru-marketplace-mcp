@@ -3,7 +3,7 @@
   "name": "io.github.Vladimir-Human/ru-marketplace-mcp",
   "description": "Read-only MCP servers and price comparison for 51 RU/CN stores (122 tools, keyless by default)",
   "title": "ru-marketplace-mcp",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "websiteUrl": "https://github.com/Vladimir-Human/ru-marketplace-mcp",
   "repository": {
     "url": "https://github.com/Vladimir-Human/ru-marketplace-mcp",
@@ -77,7 +77,7 @@
     {
       "registryType": "pypi",
       "identifier": "ru-marketplace-mcp",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
@@ -85,7 +85,7 @@
     },
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/vladimir-human/ru-marketplace-mcp:3.0.1",
+      "identifier": "ghcr.io/vladimir-human/ru-marketplace-mcp:3.0.2",
       "runtimeHint": "docker",
       "transport": {
         "type": "stdio"
