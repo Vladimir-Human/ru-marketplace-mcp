@@ -961,6 +961,7 @@ INCONCLUSIVE_REASONS = frozenset(
         "not_authenticated",
         "transport_down",
         "blocked",
+        "challenge_required",
         "rate_limited",
         "timeout",
         "baseline_gone",
