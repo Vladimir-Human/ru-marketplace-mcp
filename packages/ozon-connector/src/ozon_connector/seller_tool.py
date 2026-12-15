@@ -7,6 +7,7 @@
 # LINKS: M-OZON-SELLER-TOOL; R-OZON-SELLER.disclosure; R-ERROR-PASSTHROUGH; R-CACHE-VALIDATED.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# _require_public_id: Reject malformed IDs without quoting client input on the wire.
 # register_seller: Bind the tool to this server's settings, transport and common response decoder.
 # read_seller: Validate mode/ID, perform one read, and construct a typed, minimized result.
 # END_MODULE_MAP
@@ -23,7 +24,7 @@ from mcp_core.errors import BadRequestError, NotFoundError, ParserDriftError, ra
 from mcp_core.logging import log_event
 from mcp_core.official_api import resolve_api_mode
 from mcp_core.resilience import health_warnings
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 
 from ozon_connector.models_output import OzonSellerResponse
 from ozon_connector.seller import MAX_SELLER_ID, parse_disclosure
@@ -31,6 +32,14 @@ from ozon_connector.seller import seller_id as parse_seller_id
 
 Fetch = Callable[[str, Context | None], Awaitable[tuple[int, str, str]]]
 Decode = Callable[[int, str, str], dict[str, Any]]
+
+
+def _require_public_id(value: object) -> int:
+    # Pydantic's default validation error includes the original input value.
+    # Raise the same public error before type coercion and on direct calls.
+    if type(value) is not int or parse_seller_id(value) is None:
+        raise_tool_error(BadRequestError("seller_id must be a positive Ozon seller ID"))
+    return value
 
 
 def register_seller(
@@ -44,7 +53,9 @@ def register_seller(
     )
     async def ozon_seller(
         seller_id: Annotated[
-            int, Field(gt=0, le=MAX_SELLER_ID, strict=True, description="Public seller ID from ozon_card.")
+            int,
+            Field(gt=0, le=MAX_SELLER_ID, strict=True, description="Public seller ID from ozon_card."),
+            BeforeValidator(_require_public_id),
         ],
         ctx: Context | None = None,
     ) -> OzonSellerResponse:
@@ -71,8 +82,7 @@ def register_seller(
 async def read_seller(
     seller_id: int, ctx: Context | None, api_mode: str, fetch: Fetch, decode: Decode
 ) -> OzonSellerResponse:
-    if type(seller_id) is not int or parse_seller_id(seller_id) is None:
-        raise_tool_error(BadRequestError("seller_id must be a positive Ozon seller ID"))
+    seller_id = _require_public_id(seller_id)
     try:
         mode = resolve_api_mode(api_mode, "OZON_API_MODE")
     except BadRequestError:

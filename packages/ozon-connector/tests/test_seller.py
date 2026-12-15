@@ -321,3 +321,20 @@ def test_current_seller_cell_requires_an_explicit_seller_id(cell, sticky, expect
         "webRecommendedSeller-3": {"seller": {"sellerId": 99}},
     }
     assert _parse_widgets({"widgetStates": widgets})["seller"]["seller_id"] == expected
+
+
+@pytest.mark.req("R-OZON-SELLER.disclosure", "R-NO-PERSONAL-DATA", "R-ERROR-PASSTHROUGH")
+async def test_bad_seller_id_on_mcp_wire_is_typed_and_never_echoes_input(monkeypatch, caplog):
+    from fastmcp import Client
+
+    fetch = AsyncMock()
+    monkeypatch.setattr(server, "_fetch_composer", fetch)
+    marker = "private-id@example.com"
+    async with Client(server.mcp) as client:
+        for bad in [marker, True, "42", 0, -1, 2**63, None, {"contact": marker}]:
+            result = await client.call_tool("ozon_seller", {"seller_id": bad}, raise_on_error=False)
+            assert result.is_error
+            text = result.content[0].text
+            assert marker not in text and marker not in caplog.text
+            assert json.loads(text)["error"] == "bad_request"
+    fetch.assert_not_awaited()

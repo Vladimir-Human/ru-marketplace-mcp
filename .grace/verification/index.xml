@@ -1270,6 +1270,7 @@
     <test file="packages/compare-connector/tests/test_connector_error_passthrough.py" name="test_a_busy_handoff_keeps_its_status_and_retry_delay" requirements="R-ERROR-PASSTHROUGH" title="409 and the delay are what the caller acts on: they must survive." />
     <test file="packages/compare-connector/tests/test_connector_error_passthrough.py" name="test_compare_keeps_the_busy_delay_of_a_source" requirements="R-ERROR-PASSTHROUGH" title="Through compare, the machine fields reach the outcome as well." />
     <test file="packages/mcp-core/tests/test_errors.py" name="test_raise_tool_error_and_passthrough_json_redaction_and_old_build" requirements="R-ERROR-PASSTHROUGH" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_bad_seller_id_on_mcp_wire_is_typed_and_never_echoes_input" requirements="R-ERROR-PASSTHROUGH" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_no_seller_text_in_transport_failures" requirements="R-ERROR-PASSTHROUGH" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_unexpected_seller_error_is_typed_without_private_text" requirements="R-ERROR-PASSTHROUGH" />
     <test file="packages/yandex-connector/tests/test_ldjson_and_403_truth.py" name="test_unexpected_internal_error_wraps_into_tool_error" requirements="R-ERROR-PASSTHROUGH" />
@@ -2119,6 +2120,7 @@
     <test file="packages/metro-connector/tests/test_parser.py" name="test_parse_card_real_fixtures_and_review_privacy" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_output_models_and_graphql_queries_exclude_personal_fields" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_output_models_contain_no_sensitive_personal_field_names" requirements="R-NO-PERSONAL-DATA" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_bad_seller_id_on_mcp_wire_is_typed_and_never_echoes_input" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_mixed_names_do_not_export_contact_or_address" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_tier_one_error_has_no_disclosure_excerpt_in_debug_logs" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_public_reviews_omit_author" requirements="R-NO-PERSONAL-DATA.removed" />
@@ -2305,6 +2307,7 @@
   </requirement>
   <requirement id="R-OZON-SELLER" kind="requirement" state="tested" gaps="G-OZON-SELLER-LIVE">
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_ambiguous_disclosures_do_not_assign_a_number_to_the_wrong_store" requirements="R-OZON-SELLER.disclosure" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_bad_seller_id_on_mcp_wire_is_typed_and_never_echoes_input" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_bare_number_is_not_by_itself_a_phone" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_card_does_not_guess_missing_or_conflicting_seller_id" requirements="R-OZON-SELLER" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_card_id_round_trips_to_public_seller" requirements="R-OZON-SELLER,R-OZON-SELLER.disclosure" />
