@@ -844,24 +844,28 @@ class _MainCartStock(HTMLParser):
             scope = "detail"
         elif tag == "div" and scope == "detail" and "_basket" in classes and "CartButton" in classes:
             scope = "basket"
-        elif tag == "button" and scope == "basket" and "CartButton__content--add" in classes:
-            scope = "add"
+        elif scope == "basket" and (
+            (tag == "button" and "CartButton__content--add" in classes)
+            or (tag in {"div", "span"} and "Product__availability" in classes)
+        ):
+            scope = "label"
             self._label.clear()
         self._stack.append((tag, scope))
 
     def handle_data(self, data: str) -> None:
-        if self._stack and self._stack[-1][1] == "add":
+        if self._stack and self._stack[-1][1] == "label":
             self._label.append(data)
 
     def handle_endtag(self, tag: str) -> None:
         if not self._stack or self._stack[-1][0] != tag:
             return
         _, scope = self._stack.pop()
-        if tag == "button" and scope == "add":
+        # Nested spans can split the label. Decide only when its outer element closes.
+        if scope == "label" and self._stack and self._stack[-1][1] == "basket":
             label = _WS_RE.sub(" ", " ".join(self._label)).strip().casefold()
             if label in _OUT_OF_STOCK:
                 self.unavailable = True
-            elif label == "в корзину":
+            elif tag == "button" and label == "в корзину":
                 self.available = True
 
 
@@ -968,7 +972,7 @@ def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
     avail_uri = (R.flatten_text(offers.get("availability")) or "") if isinstance(offers, dict) else ""
     in_stock, availability = _stock_from_schema(avail_uri)
     stock_conflict = False
-    if in_stock is not False and "CartButton__content--add" in col_html:
+    if in_stock is not False and ("CartButton__content--add" in col_html or "Product__availability" in col_html):
         cart = _MainCartStock(product_id)
         cart.feed(col_html)
         if cart.unavailable:

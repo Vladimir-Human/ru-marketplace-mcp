@@ -2096,6 +2096,7 @@
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_parse_search_missing_zero_or_decoy_price_is_none_never_zero" requirements="R-NO-FABRICATION" />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_parse_search_weighted_and_variable_weight_cheese_never_mixes_per_kg_into_piece_price" requirements="R-NO-FABRICATION" title="Real cheese capture has loose /кг items, variable-weight ~100g/~370g pieces, and a lazy skeleton." />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_parser_resists_malformed_jsonld_nested_html_and_unclosed_scripts" requirements="R-NO-FABRICATION" />
+    <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_unavailable_label_replacing_the_cart_button" requirements="R-NO-FABRICATION" title="Replace the main purchase button entirely, not just its text." />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_card_out_of_stock_is_healthy_with_null_price_and_info_warning" requirements="R-NO-FABRICATION" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_search_all_out_of_stock_is_healthy_and_clears_prices" requirements="R-NO-FABRICATION" />
     <test file="packages/wb-connector/tests/test_dom_decoy_and_selector.py" name="test_dom_prices_in_rejects_non_finite_overflow" requirements="R-NO-FABRICATION" />
@@ -2891,6 +2892,7 @@
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_parse_search_empty_capture_returns_healthy_empty" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.empty" />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_parse_search_milk_extracts_real_capture_prices_weights_and_pagination" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_parse_search_weighted_and_variable_weight_cheese_never_mixes_per_kg_into_piece_price" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.weighted" title="Real cheese capture has loose /кг items, variable-weight ~100g/~370g pieces, and a lazy skeleton." />
+    <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_unavailable_label_replacing_the_cart_button" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" title="Replace the main purchase button entirely, not just its text." />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_card_orange_bulk_returns_single_unit_price_not_bulk" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_card_out_of_stock_is_healthy_with_null_price_and_info_warning" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_card_returns_real_milk_fixture_and_accepts_full_url" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.isolation" />

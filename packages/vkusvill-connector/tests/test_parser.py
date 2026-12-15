@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -418,6 +419,35 @@ def test_main_cart_unavailable_beats_stale_schema(fixture: str, unavailable: str
     assert parsed["unit_price_unit"] == ""
     if fixture == "card_cheese_varwt.html":
         assert parsed["is_weighted"] is True and parsed["weight_g"] == 100.0
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.parametrize("fixture", ["card_milk.html", "card_orange_bulk.html"])
+@pytest.mark.parametrize("stale", [True, False])
+def test_unavailable_label_replacing_the_cart_button(fixture: str, stale: bool) -> None:
+    """Replace the main purchase button entirely, not just its text."""
+    html = load(fixture)
+    if not stale:
+        html = html.replace("https://schema.org/InStock", "", 1)
+    label = '<div class="Product__availability">Нет&nbsp;<span>в наличии</span></div>'
+    mutated, count = re.subn(
+        r'<button\b[^>]*class="[^"]*CartButton__content--add[^"]*"[^>]*>.*?</button>',
+        label,
+        html,
+        count=1,
+        flags=re.S,
+    )
+    assert count == 1
+    card = parser.parse_card(mutated)
+    assert card["in_stock"] is False and card["stock_conflict"] is stale
+    assert all(
+        card[key] is None
+        for key in ("price_rub", "unit_price_rub", "wholesale_price_rub", "card_price_rub", "old_price_rub")
+    )
+    for decoy in ("hidden", 'aria-hidden="true"', 'data-product-id="999999"'):
+        masked = parser.parse_card(mutated.replace(label, label.replace("<div ", f"<div {decoy} "), 1))
+        assert masked["in_stock"] is (True if stale else None) and not masked["stock_conflict"]
 
 
 @pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
