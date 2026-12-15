@@ -65,6 +65,7 @@ _WS_RE = re.compile(r"\s+")
 _DIV_TAG_RE = re.compile(r"<(/?)div\b[^>]*>", re.IGNORECASE)
 _SUPERPRICE_CLASS = r"""\sclass\s*=\s*["'](?:[^"']*\s)?superprice(?:\s[^"']*)?["']"""
 _OFFER_TAG_RE = re.compile(r"<(/?)(span|div)\b[^>]*>", re.IGNORECASE)
+_MONTHLY_UNIT_RE = re.compile(r"^(?:(?:руб\.?|₽)?\s*/\s*(?:мес|месяц)\b|в\s+месяц\b)", re.IGNORECASE)
 _DECOY_DIV_RE = re.compile(
     r"""<div\b[^>]*(?:\sid\s*=\s*["']online_credit["']"""
     r"""|\sclass\s*=\s*["'](?:[^"']*\s)?pc-component-used(?:\s[^"']*)?["'])[^>]*>""",
@@ -517,6 +518,14 @@ def _card_superprice_text(html: str) -> str:
         depth += -1 if tag.group(1) else 1
         if depth == 0:
             value = _strip_price_prefix(_clean_text(html[start : tag.start()]), ("СУПЕРЦЕНА",))
+            if not value:
+                continue
+            # An adjacent unit can still qualify the amount as a monthly payment.
+            tail = html[tag.end() : tag.end() + 256]
+            sibling = re.match(r"\s*<span\b[^>]*>([^<]*)</span>", tail, re.IGNORECASE)
+            unit = _clean_text(sibling.group(1) if sibling else tail.split("<", 1)[0])
+            if _MONTHLY_UNIT_RE.match(unit):
+                return "monthly installment, not a superprice"
             if raw is not None and R.coerce_price(raw) != R.coerce_price(value):
                 return "conflicting superprice spans"
             raw = value

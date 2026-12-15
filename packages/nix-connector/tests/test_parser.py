@@ -257,6 +257,27 @@ def test_card_superprice_only_uses_its_own_span(amount: str, expected: float | N
     assert "18:00" not in parsed["superprice_text"]
 
 
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("offers", "expected"),
+    [
+        ('<span class="superprice">1 031</span><span> руб/мес</span>', None),
+        ('<span class="superprice">27 655 / 26 000 руб.</span><span class="superprice"></span>', None),
+        ('<span class="superprice">27 655 руб.</span><span class="superprice"></span>', 27655.0),
+    ],
+)
+def test_card_superprice_rejects_adjacent_monthly_unit_and_preserves_refusal(
+    offers: str, expected: float | None
+) -> None:
+    html = load_text("card_i5_14600k.html")
+    promo = '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span>'
+    assert promo in html
+    card = parser.parse_card(html.replace(promo, offers))
+    assert card["price_rub"] == 28509.0
+    assert card["superprice_rub"] == expected
+    assert bool(card["superprice_text"]) is (expected is None)
+
+
 @pytest.mark.req("R-NIX-CONNECTOR", "R-NIX-CONNECTOR.prices", "R-NO-FABRICATION")
 def test_card_superprice_ignores_decoys_and_rejects_conflicting_siblings() -> None:
     html = load_text("card_i5_14600k.html")

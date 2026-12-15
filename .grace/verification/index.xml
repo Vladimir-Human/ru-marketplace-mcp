@@ -2052,6 +2052,7 @@
     <test file="packages/metro-connector/tests/test_server.py" name="test_search_returns_parsed_items_with_wholesale_tiers" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_ignores_decoys_and_rejects_conflicting_siblings" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_only_uses_its_own_span" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_rejects_adjacent_monthly_unit_and_preserves_refusal" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_extracts_all_three_price_tiers_and_ignores_credit_decoy" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_ignores_pc_component_used_added_button_when_price_absent" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_refused_visible_price_never_resurrects_meta_and_oos_clears_prices" requirements="R-NO-FABRICATION" />
