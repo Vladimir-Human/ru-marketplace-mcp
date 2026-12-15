@@ -234,6 +234,11 @@
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_cart_stock_conflict_is_not_cached_and_recovers_on_mcp" requirements="R-CACHE-VALIDATED" title="Only the HTTP response is changed; the real MCP handler and TTL cache must recover." />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_priceless_or_unhealthy_pages_never_enter_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_warnings_are_bounded_by_resilience_bound_warnings" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_all_wrong_identities_rejected_then_refetched" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_partial_price_drift_does_not_drop_good_rows_or_poison_batch" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_positive_stock_without_price_recovers" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_wrong_row_dropped_without_penalizing_requested_subset" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_legacy_search_cannot_seed_unhealthy_cards_in_the_shared_cache" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/wb-connector/tests/test_helpers.py" name="test_cache_serves_a_repeated_validated_read" requirements="R-CACHE-VALIDATED" title="An agent walks the same SKU repeatedly; the second look must not re-hit WB." />
     <test file="packages/zdravcity-connector/tests/test_zdravcity.py" name="test_drift_response_never_cached" requirements="R-CACHE-VALIDATED" />
   </requirement>
@@ -2640,6 +2645,7 @@
   <requirement id="R-SCHEMA-LIMITS" kind="requirement" state="tested">
     <test file="packages/cian-connector/tests/test_input_schema.py" name="test_the_advertised_schema_states_the_room_enum" requirements="R-SCHEMA-LIMITS" title="The closed set of room counts is an enum in the schema." />
     <test file="packages/wb-connector/tests/test_batch_schema.py" name="test_the_advertised_schema_states_the_batch_limits" requirements="R-SCHEMA-LIMITS" title="The limits are machine-readable, not prose in the description." />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_rejects_json_boolean_ids_before_io" requirements="R-SCHEMA-LIMITS" />
   </requirement>
   <requirement id="R-SEARCH-COUNT-HONEST" kind="requirement" state="tested">
     <test file="packages/ozon-connector/tests/test_search_count_contract.py" name="test_the_search_count_is_the_number_of_returned_items" requirements="R-SEARCH-COUNT-HONEST" title="R06: count is len(items), and a cut page says so." />
@@ -2985,6 +2991,19 @@
   <requirement id="R-WB-BASKET-ROUTE" kind="requirement" state="tested">
     <test file="packages/wb-connector/tests/test_page_links_and_routing.py" name="test_an_nm_id_above_the_route_map_uses_the_configured_fallback" requirements="R-WB-BASKET-ROUTE" />
     <test file="packages/wb-connector/tests/test_page_links_and_routing.py" name="test_the_basket_host_follows_wbs_route_map" requirements="R-WB-BASKET-ROUTE" />
+  </requirement>
+  <requirement id="R-WB-CARD-COOLDOWN" kind="requirement" state="tested">
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_honors_retry_after_without_fetch_or_dom_fallback" requirements="R-WB-CARD-COOLDOWN" />
+  </requirement>
+  <requirement id="R-WB-CARD-INTEGRITY" kind="requirement" state="tested">
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_all_wrong_identities_rejected_then_refetched" requirements="R-WB-CARD-INTEGRITY.identity" />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_keeps_preexisting_integral_input_coercion" requirements="R-WB-CARD-INTEGRITY.input" />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_partial_price_drift_does_not_drop_good_rows_or_poison_batch" requirements="R-WB-CARD-INTEGRITY.price" />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_positive_stock_without_price_recovers" requirements="R-WB-CARD-INTEGRITY.price" />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_preserves_healthy_price_controls" requirements="R-WB-CARD-INTEGRITY.price" />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_rejects_json_boolean_ids_before_io" requirements="R-WB-CARD-INTEGRITY.input" />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_wrong_row_dropped_without_penalizing_requested_subset" requirements="R-WB-CARD-INTEGRITY.identity" />
+    <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_legacy_search_cannot_seed_unhealthy_cards_in_the_shared_cache" requirements="R-WB-CARD-INTEGRITY.shared-cache" />
   </requirement>
   <requirement id="R-WB-CATEGORY-SELECTOR" kind="requirement" state="tested">
     <test file="packages/wb-connector/tests/test_dom_decoy_and_selector.py" name="test_wb_category_products_mcp_call_accepts_650_char_subject_selector" requirements="R-WB-CATEGORY-SELECTOR" />
