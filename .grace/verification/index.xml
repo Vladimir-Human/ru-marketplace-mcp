@@ -1018,6 +1018,9 @@
     <test file="packages/compare-connector/tests/test_card_verification_records.py" name="test_yandex_ssr_and_slug_product_urls_dispatch_numeric_id" requirements="R-COMPARE-VERIFY-OFFER-URL" title="Deep-compare C2: SSR search fixtures emit /product/&lt;id&gt;?hid=... and Market also serves /product--&lt;slug&gt;/&lt;id&gt;." />
     <test file="packages/compare-connector/tests/test_card_verification_records.py" name="test_yandex_verify_never_takes_digits_from_another_url" requirements="R-COMPARE-VERIFY-OFFER-URL" />
   </requirement>
+  <requirement id="R-COMPARE-VERIFY-PRICE-TYPE" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_verify_offer_price_type.py" name="test_mcp_verify_offer_rejects_bool_before_card_dispatch" requirements="R-COMPARE-VERIFY-PRICE-TYPE" title="Wire booleans are not ruble prices, even though Python floats accept them." />
+  </requirement>
   <requirement id="R-COMPDAY-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_detects_out_of_stock_text" requirements="R-COMPDAY-CONNECTOR" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_motherboard_multi_day_availability" requirements="R-COMPDAY-CONNECTOR" />

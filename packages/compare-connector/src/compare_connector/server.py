@@ -26,7 +26,7 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 # compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
 # compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
 # compare_review_signals: Compute pure statistical review authenticity and recurring defect signals.
-# compare_verify_offer: Re-read a card and compare price, identity and stock evidence.
+# compare_verify_offer: Reject boolean expected prices before MCP coercion, then re-read a card and compare evidence.
 # compare_sources: Report searchable/installed/deselected source capabilities, categories and @category presets.
 # compare_browser_snapshot: Deliver a controlled browser snapshot using vision policy.
 # END_MODULE_MAP
@@ -87,7 +87,7 @@ from mcp_core.sources import (
     COMPARE_SOURCES,
     FOREIGN_CURRENCY_SOURCES,
 )
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 
 from compare_connector.adapt import (  # noqa: F401
     OfferBatch,
@@ -858,6 +858,14 @@ async def _call_card_tool(name: str, product_id_or_url: str, *, include_reviews:
     return payload, requested_numeric_id
 
 
+def _reject_boolean_expected_price(value: Any) -> Any:
+    # R-COMPARE-VERIFY-PRICE-TYPE: the MCP binder would otherwise turn booleans
+    # into 1.0 and 0.0 before the direct-call guard can see their original type.
+    if isinstance(value, bool):
+        raise_tool_error(BadRequestError("expected_price_rub must be a finite non-negative price"))
+    return value
+
+
 @mcp.tool(
     name="compare_verify_offer",
     annotations=ToolAnnotations(
@@ -881,6 +889,7 @@ async def compare_verify_offer(
             allow_inf_nan=False,
             description="Price returned by compare_prices; used to report a live card delta.",
         ),
+        BeforeValidator(_reject_boolean_expected_price),
     ] = None,
     expected_identity: Annotated[
         ProductIdentity | None,
