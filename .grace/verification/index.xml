@@ -1098,6 +1098,12 @@
     <test file="packages/dixy-connector/tests/test_server.py" name="test_selfcheck_uncached_and_mcp_contract" requirements="R-DIXY-CONNECTOR.selfcheck-and-contract" />
     <test file="packages/dixy-connector/tests/test_server.py" name="test_timeout_non_int_status_and_drift_does_not_clear_pacer" requirements="R-DIXY-CONNECTOR.walls-cooldown-cache" />
   </requirement>
+  <requirement id="R-DNS-CARD-OFFER" kind="requirement" state="tested">
+    <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_fallback_counts_only_main_stock_text" requirements="R-DNS-CARD-OFFER" />
+    <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_keeps_only_the_main_offer" requirements="R-DNS-CARD-OFFER" />
+    <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_uses_current_offers_own_strikethrough_and_stock" requirements="R-DNS-CARD-OFFER" />
+    <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_with_missing_main_offer_does_not_borrow_one" requirements="R-DNS-CARD-OFFER" />
+  </requirement>
   <requirement id="R-DNS-FIRST-VISIT-PRICES" kind="requirement" state="tested">
     <test file="packages/dns-connector/tests/test_analog_and_card_truth.py" name="test_card_extractor_scopes_to_product_card_top_and_marks_sold_out" requirements="R-DNS-FIRST-VISIT-PRICES" />
     <test file="packages/dns-connector/tests/test_first_visit_prices.py" name="test_a_first_render_without_any_price_is_rendered_once_more" requirements="R-DNS-FIRST-VISIT-PRICES" />
@@ -2003,6 +2009,10 @@
     <test file="packages/detmir-connector/tests/test_server.py" name="test_parse_product_availability_checks_warehouse_codes_stores_and_explicit_booleans" requirements="R-NO-FABRICATION" />
     <test file="packages/detmir-connector/tests/test_server.py" name="test_parse_product_coerces_rating_on_five_point_scale" requirements="R-NO-FABRICATION" />
     <test file="packages/dns-connector/tests/test_analog_and_card_truth.py" name="test_card_without_product_card_top_ignores_aside_recommendation_price_and_stock" requirements="R-NO-FABRICATION" />
+    <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_fallback_counts_only_main_stock_text" requirements="R-NO-FABRICATION" />
+    <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_keeps_only_the_main_offer" requirements="R-NO-FABRICATION" />
+    <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_uses_current_offers_own_strikethrough_and_stock" requirements="R-NO-FABRICATION" />
+    <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_with_missing_main_offer_does_not_borrow_one" requirements="R-NO-FABRICATION" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_card_only_promo_never_leaks_into_everyday_price_rub" requirements="R-NO-FABRICATION" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_conflicting_old_card_and_wholesale_prices_are_dropped_with_warnings" requirements="R-NO-FABRICATION" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_explicit_zero_or_invalid_price_representation_never_resurrects_raw_price" requirements="R-NO-FABRICATION" />

@@ -115,3 +115,133 @@ def test_availability_fallback_reads_text_content_not_inner_text() -> None:
     code = "\n".join(line.split("//")[0] for line in server._CARD_EXTRACT_JS.splitlines())
     assert "innerText" not in code, "card extractor went back to innerText"
     assert "textContent" in code
+
+
+def _mutate_card(mutation: str) -> dict:
+    """Move the captured buy/stock blocks into a top, then introduce a competing offer."""
+    return _extract(
+        """() => {
+            const top = document.createElement('div');
+            top.className = 'product-card-top';
+            top.append(...document.body.children);
+            document.body.append(top);
+            const price = top.querySelector('.product-buy__price');
+            const stock = top.querySelector('.order-avail-wrap');
+            const rail = document.createElement('aside');
+            rail.className = 'recommend-rail';
+            const other = price.cloneNode(true);
+            other.textContent = '1 290 ₽';
+            const prev = price.cloneNode(true);
+            prev.className = 'product-buy__prev';
+            prev.textContent = '89 990 ₽';
+            const otherStock = stock.cloneNode(true);
+            otherStock.querySelector('.available').textContent = 'Нет в наличии';
+            rail.append(other, prev, otherStock);
+        """
+        + mutation
+        + f"return ({server._CARD_EXTRACT_JS})();"
+        + "}"
+    )
+
+
+@pytest.mark.req("R-DNS-CARD-OFFER", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "top.prepend(rail);",
+        "top.append(rail);",
+        "top.before(rail);",
+        "top.after(rail);",
+        "top.prepend(rail); top.replaceWith(...top.children);",
+        "top.prepend(rail); price.className = 'product-buy__price_alt';",
+        "top.classList.add('product-card-top_with-slider');",
+        "top.prepend(rail); rail.outerHTML = '<div class=catalog-product>' + rail.innerHTML + '</div>';",
+        "top.prepend(rail); rail.outerHTML = '<div class=product-card-top>' + rail.innerHTML + '</div>';",
+        "top.before(rail); rail.outerHTML = '<div class=product-card-top>' + rail.innerHTML + '</div>';",
+        "price.append(rail);",
+        "stock.querySelector('.available').append(rail);",
+        "document.body.className = 'order-avail-wrap'; top.prepend(otherStock.querySelector('.available'));",
+    ],
+    ids=[
+        "inside-first",
+        "inside-last",
+        "before-top",
+        "after-top",
+        "no-top",
+        "price-wrapper-fallback",
+        "card-modifier",
+        "catalog-tile",
+        "nested-card",
+        "preceding-card",
+        "inside-price",
+        "inside-stock",
+        "outside-stock-ancestor",
+    ],
+)
+def test_card_keeps_only_the_main_offer(mutation: str) -> None:
+    payload = _mutate_card(mutation)
+    assert payload["price_text"] == "58 999 ₽"
+    assert payload["old_price_text"] is None
+    assert payload["availability_text"] == "В наличии"
+    assert payload["is_available"] is True
+
+
+@pytest.mark.req("R-DNS-CARD-OFFER", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "price.remove(); stock.remove(); top.prepend(rail);",
+        "price.replaceWith(rail); stock.remove();",
+        "price.remove(); stock.remove(); top.after(other, prev, otherStock);",
+    ],
+    ids=["only-rail", "rail-in-price-wrap", "other-offer-outside"],
+)
+def test_card_with_missing_main_offer_does_not_borrow_one(mutation: str) -> None:
+    payload = _mutate_card(mutation)
+    assert payload["price_text"] is None
+    assert payload["old_price_text"] is None
+    assert payload["availability_text"] is None
+    assert payload["is_available"] is None
+
+
+@pytest.mark.req("R-DNS-CARD-OFFER", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    "mutation,expected",
+    [
+        ("rail.textContent = 'В наличии'; top.append(rail);", None),
+        ("rail.textContent = 'Нет в наличии'; top.append(rail);", None),
+        ("top.append('В наличии', rail);", True),
+        ("top.append('Нет в наличии'); rail.textContent = 'В наличии'; top.append(rail);", False),
+        ("top.insertAdjacentHTML('beforeend', '<script>Нет в наличии</script>');", None),
+        ("top.insertAdjacentHTML('beforeend', '<style>p{content:\"В наличии\"}</style>');", None),
+        ("top.append('В наличии', rail); top.replaceWith(...top.childNodes);", True),
+        ("top.querySelector('h1').textContent = 'Нет в наличии';", None),
+    ],
+    ids=["rail-in", "rail-out", "main-in", "main-out", "script", "style", "no-top", "title"],
+)
+def test_card_fallback_counts_only_main_stock_text(mutation: str, expected: bool | None) -> None:
+    payload = _mutate_card("stock.remove();" + mutation)
+    assert payload["price_text"] == "58 999 ₽"
+    assert payload["availability_text"] is None
+    assert payload["is_available"] is expected
+
+
+@pytest.mark.req("R-DNS-CARD-OFFER", "R-NO-FABRICATION")
+def test_card_uses_current_offers_own_strikethrough_and_stock() -> None:
+    payload = _mutate_card(
+        """
+        const ownPrev = prev.cloneNode(true);
+        ownPrev.textContent = '69 990 ₽';
+        price.append(ownPrev);
+        stock.className = 'stock';
+        rail.className = 'accessories-rail';
+        const otherTop = document.createElement('div');
+        otherTop.className = 'product-card-top';
+        otherTop.append(...rail.children);
+        rail.append(otherTop);
+        top.before(rail);
+        """
+    )
+    assert payload["price_text"] == "58 999 ₽"
+    assert payload["old_price_text"] == "69 990 ₽"
+    assert payload["is_available"] is True

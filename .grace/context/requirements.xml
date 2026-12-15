@@ -462,6 +462,9 @@ the rest become issues.</detail>
     <invariant id="R-CITILINK-429-WARMUP.other-outcomes" owner="M-CITILINK" proof="test">A first page that loads, or is refused with a status other than 429, makes no home page view. A Qrator wall on the home page answers challenge_required with provider citilink and no retry. Another refused status on the home page or on the retry answers transport_down naming that status, as a first refusal does.</invariant>
     <invariant id="R-CITILINK-429-WARMUP.live-effect" owner="M-CITILINK" proof="log">On the owner's machine, a live Citilink 429 followed by a citilink.warmup log line with outcome cleared shows the home page view gets past a real 429.</invariant>
   </requirement>
+  <requirement id="R-DNS-CARD-OFFER" status="accepted" source="Offline DNS card capture mutations, 2026-12-15; R-NO-FABRICATION">
+    <says>dns_card reads current price, strikethrough and stock from the main product, not accessory or recommendation rails inside or outside its card. Without a stock widget, explicit stock text in the same offer counts, but scripts, styles and product titles do not. A missing price or stock signal stays null, including on pages without a card-top wrapper.</says>
+  </requirement>
   <requirement id="R-DNS-FIRST-VISIT-PRICES" status="accepted" source="First-run probe (plan P3-1), 2026-11-17: on a new scraping profile the first DNS search rendered tiles without a single price and doctor reported parser drift; the next navigation priced the same tiles">
     <says>dns_search and dns_selfcheck render a search page once more when it yields tiles and not one of them carries a price text, and the page is no Qrator wall. One more render at most: a page that stays unpriced is answered as before (no_prices_on_page, and drift in doctor), a priced page or a wall is never rendered again. The second render is a counted navigation like the first.</says>
   </requirement>
