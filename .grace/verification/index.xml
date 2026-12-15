@@ -2111,6 +2111,7 @@
     <test file="packages/ozon-connector/tests/test_card_oos_and_blank_query.py" name="test_websale_before_webprice_clears_oos_fallback_and_yields_to_webprice" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_card_official_api_reads_v3_info_and_v5_prices" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_card_official_api_zero_price_stays_none" requirements="R-NO-FABRICATION" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_requires_rendered_price_and_buy_control" requirements="R-NO-FABRICATION" title="Synthetic widget states stay fixed while only the rendered offer changes." />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_ambiguous_disclosures_do_not_assign_a_number_to_the_wrong_store" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_current_seller_cell_requires_an_explicit_seller_id" requirements="R-NO-FABRICATION" title="Synthetic: sellerId is meaningful if present, a UI cell's id is not." />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_malformed_second_name_does_not_make_codes_attributable" requirements="R-NO-FABRICATION" />
@@ -2376,6 +2377,7 @@
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_fails_closed" requirements="R-OZON-SELLER.open-card" />
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_never_echoes_contact_or_driver_detail" requirements="R-OZON-SELLER.open-card" />
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_projection_from_synthetic_html" requirements="R-OZON-SELLER.open-card" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_requires_rendered_price_and_buy_control" requirements="R-OZON-SELLER.open-card" title="Synthetic widget states stay fixed while only the rendered offer changes." />
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_to_matching_seller" requirements="R-OZON-SELLER.open-card" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_ambiguous_disclosures_do_not_assign_a_number_to_the_wrong_store" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_bad_seller_id_on_mcp_wire_is_typed_and_never_echoes_input" requirements="R-OZON-SELLER.disclosure" />

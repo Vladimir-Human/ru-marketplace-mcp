@@ -175,3 +175,66 @@ def test_open_card_projection_from_synthetic_html(tmp_path):
     widgets["webPrice"]["price"] = "150 ₽"
     widgets["webStickyProducts"]["sku"] = 456
     assert project() is None
+
+
+@pytest.mark.req("R-OZON-SELLER.open-card", "R-NO-FABRICATION")
+def test_open_card_requires_rendered_price_and_buy_control(tmp_path):
+    """Synthetic widget states stay fixed while only the rendered offer changes."""
+    from html import escape
+
+    from mcp_core.domtest import JsdomUnavailable, run_extractor
+    from ozon_connector.open_card import EXTRACT
+
+    state = {
+        "webStickyProducts": {"sku": 123, "name": "Product", "seller": {"name": "Store", "id": 42}},
+        "webCurrentSeller": {"sellerCell": {"centerBlock": {"title": {"text": "Store"}}}},
+        "webProductHeading": {"title": "Product"},
+        "webPrice": {"price": "150 ₽", "cardPrice": "100 ₽", "originalPrice": "500 ₽", "isAvailable": True},
+    }
+    path = tmp_path / "offer.html"
+    path.write_text(
+        f'<link rel="canonical" href="{URL}"><h1>Product</h1>Store О магазине<main></main>'
+        + "".join(f'<div id="state-{k}-1" data-state="{escape(json.dumps(v))}"></div>' for k, v in state.items()),
+        encoding="utf-8",
+    )
+    price = '<div data-widget="webPrice">150 ₽ 100 ₽ <s>500 ₽</s></div>'
+    changed = '<div data-widget="webPrice">260 ₽</div>'
+    cart = '<div data-widget="webAddToCart">В корзину</div>'
+    no_stock = '<div data-widget="webAddToCart">Нет в наличии</div>'
+    cases = {
+        "current": price + cart,
+        "hidden_first": f"<section hidden>{price}</section>{changed}{cart}",
+        "hidden_stale": f'<section style="display:none">{changed}</section>{price}{cart}',
+        "hidden_only": price.replace("<div", '<div style="display:none"') + cart,
+        "opacity": f'<section style="opacity:0">{price}</section>{cart}',
+        "concealed": f'<section style="content-visibility:hidden">{price}</section>{cart}',
+        "struck": f'<section style="text-decoration:line-through">{price}</section>{cart}',
+        "old_only": '<div data-widget="webPrice"><del>150 ₽</del> 260 ₽</div>' + cart,
+        "conflict": price + changed + cart,
+        "nested": price.replace("150 ₽", '<span style="visibility:hidden">150 ₽</span>260 ₽') + cart,
+        "optional": price.replace("100 ₽", '<span style="opacity:0">100 ₽</span>') + cart,
+        "restored": '<div data-widget="webPrice" style="visibility:hidden">260 ₽'
+        '<span style="visibility:visible">150 ₽ 100 ₽</span></div>' + cart,
+        "hidden_buy": price + f'<div style="display:none">{cart}</div>' + no_stock,
+        "inert": price + f'<div aria-hidden="true">{cart}</div>' + no_stock,
+        "disabled": price + cart.replace("В корзину", "<button disabled>Купить</button>") + no_stock,
+    }
+    # Reuse one jsdom process, evaluating the production extractor anew on each DOM.
+    js = (
+        "() => { const run = (" + EXTRACT + "); const offers = " + json.dumps(cases) + ";"
+        "return Object.fromEntries(Object.entries(offers).map(([name, html]) => {"
+        "document.querySelector('main').innerHTML = html;"
+        "return [name, run({sku:'123', disclosure:false})?.price ?? null]; })); }"
+    )
+    try:
+        results = run_extractor(js, path, page_url=URL)
+    except JsdomUnavailable as exc:
+        pytest.skip(str(exc))
+    full = state["webPrice"]
+    expected = {
+        "current": full,
+        "hidden_stale": full,
+        "optional": {k: v for k, v in full.items() if k != "cardPrice"},
+        "restored": {k: v for k, v in full.items() if k != "originalPrice"},
+    }
+    assert results == {name: expected.get(name) for name in cases}

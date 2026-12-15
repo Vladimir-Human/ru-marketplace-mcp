@@ -3,7 +3,7 @@
 # PURPOSE: Project the selected card's public offer and About Store tooltip without navigation.
 # SCOPE: Explicit process opt-in, loopback only, no startup, clicks, requests or cache.
 # DEPENDS: M-CHROME-CDP, M-OZON-SELLER, M-ERRORS, M-OFFICIAL-API.
-# LINKS: M-OZON-OPEN-CARD; R-OZON-SELLER.open-card; R-NO-PERSONAL-DATA.
+# LINKS: M-OZON-OPEN-CARD; R-OZON-SELLER.open-card; R-NO-PERSONAL-DATA; R-NO-FABRICATION.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # selected_sku: Validate the process opt-in independently of tool arguments.
@@ -84,14 +84,56 @@ EXTRACT = r"""({sku, disclosure}) => {
     const badge = current.header?.badge;
     for (const entry of [badge?.subscribed, badge?.unsubscribed]) collect(entry?.common?.action?.params, ['sellerId']);
     const compact = s => String(s).replace(/\s/g, '');
-    const shown = compact(text(document.querySelector('[data-widget="webPrice"]')));
-    const amounts = new Set(shown.match(/[0-9]+(?:[,.][0-9]+)?₽/g) || []);
-    if (!price?.price || !amounts.has(compact(price.price)) || typeof price.isAvailable !== 'boolean') return null;
-    const buy = Array.from(document.querySelectorAll('[data-widget="webAddToCart"]'))
-        .some(el => /в корзину|купить/i.test(text(el)));
-    if (price.isAvailable !== buy) return null;
+    // innerText on a hidden widget falls back to textContent. Inspect the
+    // actual text nodes instead: CSS visibility can be restored on a child,
+    // but display:none, zero opacity and a strike higher up still apply.
+    const styles = new WeakMap();
+    const styleOf = el => {
+        if (!styles.has(el)) styles.set(el, window.getComputedStyle(el));
+        return styles.get(el);
+    };
+    const rendered = (root, control = false) => {
+        const nodes = document.createTreeWalker(root, 4); // SHOW_TEXT
+        let current = '', original = '';
+        next: while (nodes.nextNode()) {
+            const parent = nodes.currentNode.parentElement;
+            if (['hidden', 'collapse'].includes(styleOf(parent).visibility)) continue;
+            let struck = false;
+            for (let el = parent; el; el = el.parentElement) {
+                const css = styleOf(el);
+                if (el.matches('script, style, [hidden], [aria-hidden="true" i]') ||
+                    css.display === 'none' || css.getPropertyValue('content-visibility') === 'hidden' ||
+                    (css.opacity !== '' && Number(css.opacity.replace(/%$/, '')) === 0)) continue next;
+                if (control && el.matches(':disabled, [aria-disabled="true" i], [inert]')) continue next;
+                if (el.matches('s, del, strike') ||
+                    /\bline-through\b/.test(css.textDecorationLine + ' ' + css.textDecoration)) struck = true;
+            }
+            const value = nodes.currentNode.textContent;
+            if (struck) original += value;
+            else current += value;
+        }
+        return {current, original};
+    };
+    const amounts = s => new Set(compact(s).match(/[0-9]+(?:[,.][0-9]+)?₽/g) || []);
+    const prices = [];
+    for (const el of document.querySelectorAll('[data-widget="webPrice"]')) {
+        const {current, original} = rendered(el);
+        if (!current.trim() && !original.trim()) continue;
+        const live = amounts(current);
+        if (!price?.price || !live.has(compact(price.price))) return null;
+        prices.push({live, old: amounts(original)});
+    }
+    if (!prices.length || typeof price.isAvailable !== 'boolean') return null;
+    const controls = Array.from(document.querySelectorAll('[data-widget="webAddToCart"]'),
+        el => rendered(el, true).current);
+    const buy = controls.some(label => /в\s+корзину|купить/i.test(label));
+    if (price.isAvailable !== buy || (buy && controls.some(label => /нет\s+в\s+наличии/i.test(label)))) return null;
     const offer = {price: price.price, isAvailable: price.isAvailable};
-    for (const k of ['cardPrice','originalPrice']) if (price[k] && amounts.has(compact(price[k]))) offer[k] = price[k];
+    for (const k of ['cardPrice','originalPrice']) {
+        const amount = compact(price[k]);
+        if (price[k] && prices.some(p => p.live.has(amount) || (k === 'originalPrice' && p.old.has(amount))))
+            offer[k] = price[k];
+    }
     const duty = states('webIconWithText').find(x => x?.params?.mode === 'customsDuty');
     if (!duty && /таможенн(?:ый|ую|ая)\s+(?:плат[её]ж|пошлин)/i.test(displayed)) return null;
     const result = {sku, title: heading.title, ids, name, price: offer};
