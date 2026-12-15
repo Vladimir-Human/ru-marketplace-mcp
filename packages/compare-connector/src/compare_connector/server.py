@@ -695,6 +695,16 @@ async def compare_from_url(
         raise_tool_error(exc)
 
 
+def _reject_boolean_number(message: str) -> BeforeValidator:
+    # Check before the MCP binder can turn a boolean into price 0/1 or watch id 1.
+    def check(value: Any) -> Any:
+        if isinstance(value, bool):
+            raise_tool_error(BadRequestError(message))
+        return value
+
+    return BeforeValidator(check)
+
+
 @mcp.tool(
     name="compare_price_history",
     annotations=ToolAnnotations(
@@ -714,10 +724,12 @@ def compare_price_history(
     current_price_rub: Annotated[
         float | None,
         Field(default=None, gt=0, allow_inf_nan=False, description="Current RUB price to evaluate against history."),
+        _reject_boolean_number("current_price_rub must be a positive price"),
     ] = None,
     claimed_old_price_rub: Annotated[
         float | None,
         Field(default=None, gt=0, allow_inf_nan=False, description="Seller claimed old RUB price for discount checks."),
+        _reject_boolean_number("claimed_old_price_rub must be a positive price"),
     ] = None,
 ) -> PriceHistoryResponse:
     """Read opt-in local SQLite price history and flag factual fake-discount anomalies.
@@ -776,7 +788,9 @@ def compare_watchlist(
     ] = "list",
     query: Annotated[str | None, Field(default=None, max_length=200, description="Product query.")] = None,
     target_price_rub: Annotated[
-        float | None, Field(default=None, gt=0, allow_inf_nan=False, description="Target RUB price.")
+        float | None,
+        Field(default=None, gt=0, allow_inf_nan=False, description="Target RUB price."),
+        _reject_boolean_number("target_price_rub must be a positive price"),
     ] = None,
     sources: Annotated[list[str] | None, Field(default=None, description="Optional source list.")] = None,
     sort_by: Annotated[Literal["price", "unit_price"], Field(default="price", description="Sort basis.")] = "price",
@@ -784,15 +798,23 @@ def compare_watchlist(
         str | None, Field(default=None, max_length=1000, description="Public HTTPS ref link.")
     ] = None,
     note: Annotated[str, Field(default="", max_length=300, description="Optional note.")] = "",
-    watch_id: Annotated[int | None, Field(default=None, ge=1, description="Watch id.")] = None,
+    watch_id: Annotated[
+        int | None,
+        Field(default=None, ge=1, description="Watch id."),
+        _reject_boolean_number("watch_id must be a positive integer"),
+    ] = None,
     current_best_rub: Annotated[
-        float | None, Field(default=None, gt=0, allow_inf_nan=False, description="Current best RUB.")
+        float | None,
+        Field(default=None, gt=0, allow_inf_nan=False, description="Current best RUB."),
+        _reject_boolean_number("current_best_rub must be a positive price"),
     ] = None,
     current_source: Annotated[str, Field(default="", max_length=60, description="Current source.")] = "",
     current_title: Annotated[str, Field(default="", max_length=300, description="Current title.")] = "",
     current_link: Annotated[str, Field(default="", max_length=1000, description="Current HTTPS link.")] = "",
     historical_min_rub: Annotated[
-        float | None, Field(default=None, gt=0, allow_inf_nan=False, description="Historical min RUB.")
+        float | None,
+        Field(default=None, gt=0, allow_inf_nan=False, description="Historical min RUB."),
+        _reject_boolean_number("historical_min_rub must be a positive price"),
     ] = None,
 ) -> WatchlistResponse:
     """Manage opt-in local SQLite price-drop watches (list/add/remove/evaluate; zero writes when unset).
@@ -858,14 +880,6 @@ async def _call_card_tool(name: str, product_id_or_url: str, *, include_reviews:
     return payload, requested_numeric_id
 
 
-def _reject_boolean_expected_price(value: Any) -> Any:
-    # R-COMPARE-VERIFY-PRICE-TYPE: the MCP binder would otherwise turn booleans
-    # into 1.0 and 0.0 before the direct-call guard can see their original type.
-    if isinstance(value, bool):
-        raise_tool_error(BadRequestError("expected_price_rub must be a finite non-negative price"))
-    return value
-
-
 @mcp.tool(
     name="compare_verify_offer",
     annotations=ToolAnnotations(
@@ -889,7 +903,7 @@ async def compare_verify_offer(
             allow_inf_nan=False,
             description="Price returned by compare_prices; used to report a live card delta.",
         ),
-        BeforeValidator(_reject_boolean_expected_price),
+        _reject_boolean_number("expected_price_rub must be a finite non-negative price"),
     ] = None,
     expected_identity: Annotated[
         ProductIdentity | None,
