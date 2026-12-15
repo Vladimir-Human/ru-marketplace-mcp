@@ -70,6 +70,41 @@ async def test_boolean_remove_cannot_delete_watch_one(local_db):
         assert (await client.call_tool(_WATCH, {})).structured_content["watches"] == []
 
 
+@pytest.mark.req("R-COMPARE-LOCAL-NUMBERS", "R-PRICE-WATCHLIST.validation")
+@pytest.mark.parametrize("state", ["missing", "empty", "populated"])
+@pytest.mark.parametrize("invalid", [2**63, str(2**63)])
+async def test_oversized_watch_id_is_rejected_before_sqlite(monkeypatch, local_db, state, invalid):
+    recorded = []
+    async with Client(server.mcp) as client:
+        if state != "missing":
+            add = {"action": "add", "query": "Тест", "target_price_rub": 100}
+            row = (await client.call_tool(_WATCH, add)).structured_content["watch"]
+            assert row["watch_id"] == 1
+            if state == "empty":
+                await client.call_tool(_WATCH, {"action": "remove", "watch_id": "1"})
+            else:
+                recorded.append(row)
+        assert local_db.exists() is (state != "missing")
+
+        calls = []
+
+        def unexpected_dispatch(*args, **kwargs):
+            calls.append((args, kwargs))
+            raise AssertionError("oversized watch_id reached the local data layer")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(server, "run_watchlist_action", unexpected_dispatch)
+            for action in ({"action": "remove"}, _EVALUATE):
+                result = await client.call_tool(_WATCH, {**action, "watch_id": invalid}, raise_on_error=False)
+                assert not calls
+                assert result.is_error and "bad_request" in result.content[0].text
+        for limit in (2**63 - 1, str(2**63 - 1)):
+            result = await client.call_tool(_WATCH, {"action": "remove", "watch_id": limit})
+            assert result.structured_content["removed"] is False
+        assert (await client.call_tool(_WATCH, {})).structured_content["watches"] == recorded
+        assert local_db.exists() is (state != "missing")
+
+
 @pytest.mark.req("R-COMPARE-LOCAL-NUMBERS")
 async def test_local_number_schema_and_coercible_prices_stay_compatible(local_db):
     async with Client(server.mcp) as client:

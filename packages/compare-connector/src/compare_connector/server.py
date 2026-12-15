@@ -695,6 +695,9 @@ async def compare_from_url(
         raise_tool_error(exc)
 
 
+_MAX_SQLITE_WATCH_ID = 2**63 - 1
+
+
 def _reject_boolean_number(message: str) -> BeforeValidator:
     # Check before the MCP binder can turn a boolean into price 0/1 or watch id 1.
     def check(value: Any) -> Any:
@@ -821,6 +824,10 @@ def compare_watchlist(
 
     Full field list and error codes: `guide://compare/compare_watchlist`.
     """
+    # The binder has normalized numeric strings. Check SQLite's signed rowid
+    # limit before any lookup, even if the database does not exist yet.
+    if isinstance(watch_id, int) and watch_id > _MAX_SQLITE_WATCH_ID:
+        raise_tool_error(BadRequestError(f"watch_id must be at most {_MAX_SQLITE_WATCH_ID}"))
     try:
         return run_watchlist_action(
             action,

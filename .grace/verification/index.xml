@@ -938,6 +938,7 @@
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_bool_fails_before_local_read_or_write" requirements="R-COMPARE-LOCAL-NUMBERS" />
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_boolean_remove_cannot_delete_watch_one" requirements="R-COMPARE-LOCAL-NUMBERS" />
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_local_number_schema_and_coercible_prices_stay_compatible" requirements="R-COMPARE-LOCAL-NUMBERS" />
+    <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_oversized_watch_id_is_rejected_before_sqlite" requirements="R-COMPARE-LOCAL-NUMBERS" />
   </requirement>
   <requirement id="R-COMPARE-MODEL-LIST" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_compact_slash_model_lists_are_detected_without_false_positives" requirements="R-COMPARE-MODEL-LIST" />
@@ -2503,6 +2504,7 @@
   <requirement id="R-PRICE-WATCHLIST" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_bool_fails_before_local_read_or_write" requirements="R-PRICE-WATCHLIST.validation" />
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_boolean_remove_cannot_delete_watch_one" requirements="R-PRICE-WATCHLIST.crud-and-coexist,R-PRICE-WATCHLIST.evaluate" />
+    <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_oversized_watch_id_is_rejected_before_sqlite" requirements="R-PRICE-WATCHLIST.validation" />
     <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_cli_watchlist_opt_in_and_crud" requirements="R-PRICE-WATCHLIST.crud-and-coexist,R-PRICE-WATCHLIST.opt-in" />
     <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_compare_watchlist_tool_list_crud_and_evaluate" requirements="R-PRICE-WATCHLIST.crud-and-coexist,R-PRICE-WATCHLIST.evaluate,R-PRICE-WATCHLIST.opt-in" />
     <test file="packages/mcp-core/tests/test_watchlist.py" name="test_corrupt_db_redacts_os_paths_and_never_crashes" requirements="R-PRICE-WATCHLIST.corrupt-safe" title="Corrupt SQLite files return structured warnings stripping OS paths and secret material." />
