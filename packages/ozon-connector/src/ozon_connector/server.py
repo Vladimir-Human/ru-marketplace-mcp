@@ -7,7 +7,7 @@ search and public seller disclosures. Only log structured diagnostics to stderr.
 # PURPOSE: Expose Ozon product cards, reviews, search and public seller disclosures.
 # SCOPE: Read-only tools; allowlisted paths; bounded impersonated HTTP/CDP fallback; opt-in Ozon-owned Windows identity.
 # INVARIANTS: Require a dict widgetStates before any success; keep later-page drift partial; preserve valid empty containers.
-# DEPENDS: FastMCP; httpx; curl_cffi; mcp_core process/CDP/kit; models_output; settings; shape_reference; M-OZON-SELLER-TOOL.
+# DEPENDS: FastMCP; httpx; curl_cffi; mcp_core process/CDP/kit; models_output; settings; shape_reference; M-OZON-SELLER-TOOL; M-OZON-OPEN-CARD.
 # LINKS: R-OZON-SELLER; R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; M-OZON; M-KIT; M-COMPARE; M-MARKETPLACE; R-OZON-SEARCH-NUMERIC; R-OZON-CDP-FAILURE-HINT; R-OZON-CUSTOMS-DUTY; R-OZON-CHROME-COMPAT; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; packages/ozon-connector/tests; M-SOURCES; R-NAV-HOSTS.invariant; R-CDP-QUEUE-CREDIT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -86,7 +86,7 @@ from mcp_core.transport import proxy_from_env
 from mcp_core.transport.chrome_cdp import NavBlocked, cdp_setup_hint, open_page
 from pydantic import Field
 
-from ozon_connector import official_api
+from ozon_connector import official_api, open_card
 from ozon_connector.customs import customs_duty, customs_warning
 from ozon_connector.models_output import (
     OzonCardResponse,
@@ -711,13 +711,7 @@ async def ozon_card(
     ],
     ctx: Context | None = None,
 ) -> OzonCardResponse:
-    """Fetch Ozon product card data via composer-api.bx.
-
-    Tier-1 (curl_cffi) tried first. Falls back to Tier-2 (Chrome CDP at port
-    9222) when Tier-1 hits Cloudflare 403. Tier-2 requires the operator running Chrome
-    via scripts/start_chrome_cdp.ps1 (Windows) or scripts/start_chrome_cdp.sh (Linux/macOS) first.
-
-    fields the page does not carry are None, never 0; an empty payload is a healthy response, not an error.
+    """Read an Ozon product card. Missing fields stay null.
 
     Full field list and error codes: `guide://ozon/ozon_card`.
     """
@@ -731,11 +725,15 @@ async def ozon_card(
         assert target_path is not None
         log_event(f"ozon_card: {target_path}", logger_name=__name__)
         sku = target_path.strip("/").split("/")[1]
-        official, official_note = await official_api.try_card(_settings, sku, target_path, proxy=_proxy())
-        if official is not None:
-            return official
-        status_code, body, tier = await _fetch_composer(target_path, ctx)
-        payload = _decode_composer_json(status_code, body, tier, "card", err_limit=200)
+        official_note = None
+        if selected := open_card.selected_sku(_settings.api_mode):
+            payload, tier = await open_card.card_payload(selected, sku), open_card.TIER
+        else:
+            official, official_note = await official_api.try_card(_settings, sku, target_path, proxy=_proxy())
+            if official is not None:
+                return official
+            status_code, body, tier = await _fetch_composer(target_path, ctx)
+            payload = _decode_composer_json(status_code, body, tier, "card", err_limit=200)
 
         parsed = _parse_widgets(payload)
         duty_shown, parsed["customs_duty_rub"] = customs_duty(payload["widgetStates"])

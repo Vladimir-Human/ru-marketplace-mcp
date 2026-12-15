@@ -1479,6 +1479,7 @@
   </requirement>
   <requirement id="R-HEALTH-CONTRACT" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_attach_meta_keeps_an_informational_note_out_of_health" requirements="R-HEALTH-CONTRACT" title="R-ITEM-HONESTY: healthy is False for any doubt about the data, and an" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_challenge_and_customs_are_not_silent_success" requirements="R-HEALTH-CONTRACT" />
   </requirement>
   <requirement id="R-HTTP-CORS-PNA" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_main.py" name="test_compare_and_decision_entrypoints_accept_http_cors_flags" requirements="R-HTTP-CORS-PNA.cli-flags" />
@@ -2121,6 +2122,8 @@
     <test file="packages/metro-connector/tests/test_parser.py" name="test_parse_card_real_fixtures_and_review_privacy" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_output_models_and_graphql_queries_exclude_personal_fields" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_output_models_contain_no_sensitive_personal_field_names" requirements="R-NO-PERSONAL-DATA" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_never_echoes_contact_or_driver_detail" requirements="R-NO-PERSONAL-DATA" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_projection_from_synthetic_html" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_bad_seller_id_on_mcp_wire_is_typed_and_never_echoes_input" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_mixed_names_do_not_export_contact_or_address" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_reject_names_with_address_or_contact_shapes_without_separators" requirements="R-NO-PERSONAL-DATA" />
@@ -2308,6 +2311,12 @@
     <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_live_composer_normalization_matches_shape_golden" requirements="R-OZON-SEARCH-NUMERIC.wire" />
   </requirement>
   <requirement id="R-OZON-SELLER" kind="requirement" state="tested" gaps="G-OZON-SELLER-LIVE">
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_bad_opt_in_does_not_enable_a_different_transport" requirements="R-OZON-SELLER.open-card" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_challenge_and_customs_are_not_silent_success" requirements="R-OZON-SELLER.open-card" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_fails_closed" requirements="R-OZON-SELLER.open-card" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_never_echoes_contact_or_driver_detail" requirements="R-OZON-SELLER.open-card" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_projection_from_synthetic_html" requirements="R-OZON-SELLER.open-card" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_to_matching_seller" requirements="R-OZON-SELLER.open-card" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_ambiguous_disclosures_do_not_assign_a_number_to_the_wrong_store" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_bad_seller_id_on_mcp_wire_is_typed_and_never_echoes_input" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_card_does_not_guess_missing_or_conflicting_seller_id" requirements="R-OZON-SELLER" />

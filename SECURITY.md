@@ -189,6 +189,13 @@ to, including every session logged into that profile.
 | Scheme guard in `open_page` | Aiming the browser at `file:///` |
 | Per-connector host allowlists | Crafted inputs becoming requests to unrelated or private endpoints |
 
+For Ozon, an operator may explicitly select one public product already open
+in this dedicated Chrome. Set `OZON_API_MODE=web` and `OZON_OPEN_CARD_SKU` to
+the numeric SKU in the server process. Use the existing loopback CDP port.
+Only `ozon_card` and `ozon_seller` use this snapshot. They do not refresh, click,
+read cookies, open tabs or retry over HTTP. A closed, duplicate or mismatched
+tab fails the read. Unset the SKU to restore normal routing.
+
 The dedicated profile is the primary control. Log into marketplaces there and
 nothing else. Full detail: [docs/CDP_SETUP.md](docs/CDP_SETUP.md).
 

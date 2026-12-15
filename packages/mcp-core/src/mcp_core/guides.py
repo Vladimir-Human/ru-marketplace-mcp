@@ -477,6 +477,10 @@ OzonCardResponse; serialized fields and aliases are generated below on success.
 price is the regular ruble amount; card_price requires an Ozon card and is
 not a substitute for a missing regular price. price_original is a reference.
 Fields are null when the page does not carry them, never invented zero.
+With OZON_API_MODE=web and OZON_OPEN_CARD_SKU set to the requested SKU, the
+source is one already open product in local Chrome (tier cdp_open_card).
+This snapshot can be stale. No navigation, refresh or network fallback occurs.
+Reviews, ratings, seller links and characteristics are not read in this mode.
 
 ## Error Format
 
@@ -496,6 +500,8 @@ may contain a legal name, INN, KPP, OGRN/OGRNIP or labelled foreign codes.
 Missing or ambiguous fields and names mixed with contact details are withheld.
 Identifiers are checked for format only; no government register is queried.
 Only the public storefront is supported (`OZON_API_MODE=auto` or `web`).
+With OZON_API_MODE=web and OZON_OPEN_CARD_SKU set, only the current seller's
+About Store tooltip on that open product is read. A changed ID is rejected.
 
 ## Error Format
 

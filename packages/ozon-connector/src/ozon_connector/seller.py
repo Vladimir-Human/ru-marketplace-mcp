@@ -9,6 +9,7 @@
 # START_MODULE_MAP
 # seller_id/card_seller_id: Only explicit, unambiguous positive IDs are accepted.
 # card_seller: Reconcile current-seller identities independently of widget order.
+# parse_about: Normalize the first legal-name line of the public About Store tooltip.
 # parse_disclosure: Reject malformed, conflicting and mixed-contact seller fields.
 # END_MODULE_MAP
 
@@ -151,11 +152,27 @@ def _disclosure_lines(widgets: dict[str, Any]) -> list[str]:
 
 def parse_disclosure(widgets: dict[str, Any]) -> tuple[dict[str, str], list[str]]:
     """Return validated values and warnings. Empty fields with no warnings signal unknown shape."""
+    return _parse_lines(_disclosure_lines(widgets))
+
+
+def parse_about(lines: object) -> tuple[dict[str, str], list[str]]:
+    """Only a standalone company name in the first position may use the FZCO suffix."""
+    if not isinstance(lines, list) or not lines or not all(isinstance(s, str) for s in lines):
+        return {}, []
+    first, *rest = lines
+    if any(line.upper().endswith(" FZCO") for line in rest):
+        return {}, ["invalid_seller_field: full_name is malformed or conflicting"]
+    if re.fullmatch(r"[A-Z][A-Z &'-]{0,230} FZCO", first) and not _LABEL.search(first):
+        first = "Full legal name: " + first
+    return _parse_lines([first, *rest])
+
+
+def _parse_lines(lines: list[str]) -> tuple[dict[str, str], list[str]]:
     fields: dict[str, str] = {}
     invalid: set[str] = set()
     seen_names: dict[str, str] = {}
     ambiguous_store = False
-    for line in _disclosure_lines(widgets):
+    for line in lines:
         matches = list(_LABEL.finditer(line))
         legal_prefix = line[: matches[0].start()].strip(" ,;:") if matches else line
         values = [("full_name", "", legal_prefix)] if _LEGAL_FORM.match(legal_prefix) else []

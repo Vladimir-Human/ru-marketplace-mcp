@@ -2,8 +2,8 @@
 
 # START_MODULE_CONTRACT
 # PURPOSE: Register ozon_seller, validate its inputs and expose only parsed public legal fields.
-# SCOPE: One paced public read through the shared composer transport, no modal cache or body logging.
-# DEPENDS: M-OZON-SELLER; M-ERRORS; M-RESILIENCE; M-LOGGING; M-OFFICIAL-API; local models_output.
+# SCOPE: One paced public request or an explicitly selected open tab, no disclosure cache or body logging.
+# DEPENDS: M-OZON-OPEN-CARD; M-OZON-SELLER; M-ERRORS; M-RESILIENCE; M-LOGGING; M-OFFICIAL-API; local models_output.
 # LINKS: M-OZON-SELLER-TOOL; R-OZON-SELLER.disclosure; R-ERROR-PASSTHROUGH; R-CACHE-VALIDATED.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -26,8 +26,9 @@ from mcp_core.official_api import resolve_api_mode
 from mcp_core.resilience import health_warnings
 from pydantic import BeforeValidator, Field
 
+from ozon_connector import open_card
 from ozon_connector.models_output import OzonSellerResponse
-from ozon_connector.seller import MAX_SELLER_ID, parse_disclosure
+from ozon_connector.seller import MAX_SELLER_ID, parse_about, parse_disclosure
 from ozon_connector.seller import seller_id as parse_seller_id
 
 Fetch = Callable[[str, Context | None], Awaitable[tuple[int, str, str]]]
@@ -89,10 +90,15 @@ async def read_seller(
         raise_tool_error(BadRequestError("OZON_API_MODE must be auto, official, or web"))
     if mode == "official":
         raise_tool_error(BadRequestError("ozon_seller reads the public storefront; use OZON_API_MODE=auto or web"))
-    status, body, tier = await fetch(f"/modal/shop-in-shop-info?seller_id={seller_id}", ctx)
-    if status == 404:
-        raise_tool_error(NotFoundError("No Ozon seller disclosure for this seller ID", provider="ozon"))
-    fields, warnings = parse_disclosure(decode(status, body, tier)["widgetStates"])
+    if selected := open_card.selected_sku(api_mode):
+        row = await open_card.read(selected, seller_id=seller_id)
+        fields, warnings = parse_about(row.get("about"))
+        tier = open_card.TIER
+    else:
+        status, body, tier = await fetch(f"/modal/shop-in-shop-info?seller_id={seller_id}", ctx)
+        if status == 404:
+            raise_tool_error(NotFoundError("No Ozon seller disclosure for this seller ID", provider="ozon"))
+        fields, warnings = parse_disclosure(decode(status, body, tier)["widgetStates"])
     if not fields and not warnings:
         raise_tool_error(ParserDriftError("Ozon seller disclosure widgets were not recognized", provider="ozon"))
     foreign_codes = {key: fields.pop(key) for key in ("uscc", "unp", "bin") if key in fields}
