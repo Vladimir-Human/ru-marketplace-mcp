@@ -110,6 +110,7 @@ from taobao_connector.models_output import (
     TaobaoSearchResponse,
     TaobaoSelfcheckResponse,
 )
+from taobao_connector.rendered_dom import RENDERED_TEXT_JS
 from taobao_connector.settings import get_settings
 from taobao_connector.shape_reference import (
     SEARCH_REQUIRED_FAMILIES,
@@ -389,31 +390,7 @@ _CARD_EXTRACT_TEMPLATE = """
     // R-TAOBAO-CARD-PRICE: only the main SKU current role supplies the
     // payable price, never the original price or a hidden sticky copy.
     const panel = document.getElementById('tbpcDetail_SkuPanelBody');
-    const styleCache = new WeakMap();
-    const rendered = (node) => {
-        if (!styleCache.has(node)) styleCache.set(node, window.getComputedStyle(node));
-        return styleCache.get(node);
-    };
-    const concealed = 'script, style, [hidden], [aria-hidden="true" i]';
-    const hardHidden = (node) => node.matches(concealed) || rendered(node).display === 'none';
-    const blocked = (node, exclude) => {
-        for (; node; node = node.parentElement) if (hardHidden(node) || exclude?.(node)) return true;
-        return false;
-    };
-    // A descendant can restore CSS visibility, but not ancestor display:none.
-    const visibleTexts = (root, exclude) => {
-        if (blocked(root, exclude)) return '';
-        const parts = [];
-        const walker = document.createTreeWalker(root, 5, {
-            acceptNode(node) {
-                if (node.nodeType !== 3) return hardHidden(node) || exclude?.(node) ? 2 : 3;
-                const v = rendered(node.parentElement).visibility;
-                return v === 'hidden' || v === 'collapse' ? 2 : 1;
-            }
-        });
-        while (walker.nextNode()) parts.push(walker.currentNode.textContent || '');
-        return parts.join('');
-    };
+    //__RENDERED_TEXT_HELPERS__
     const scope = panel || document;
     const wrapSelector = '[class*="priceWrap"], [class*="PriceWrap"]';
     const structuralRoot = selectRegularPriceRoot(scope, wrapSelector);
@@ -422,7 +399,11 @@ _CARD_EXTRACT_TEMPLATE = """
         || structuralRoot || panel || document.body;
     const currentSelector = '[class*="highlightPrice"], .Price--current';
     const originalSelector = '[class*="subPrice"], .Price--original';
-    const struck = (node, style = rendered(node)) => /\\bline-through\\b/.test(style.textDecorationLine || style.textDecoration);
+    const struck = (node) => {
+        const style = rendered(node);
+        // jsdom can retain computed longhand "none" alongside the shorthand.
+        return /\\bline-through\\b/.test(style.textDecorationLine + ' ' + style.textDecoration);
+    };
     const readRole = (root, selector) => {
         const texts = new Set();
         const current = selector === currentSelector;
@@ -516,7 +497,9 @@ _CARD_EXTRACT_TEMPLATE = """
 }
 """
 
-_CARD_EXTRACT_JS = _CARD_EXTRACT_TEMPLATE.replace("//__SHARED_HELPERS__", JS_HELPERS)
+_CARD_EXTRACT_JS = _CARD_EXTRACT_TEMPLATE.replace("//__SHARED_HELPERS__", JS_HELPERS).replace(
+    "//__RENDERED_TEXT_HELPERS__", RENDERED_TEXT_JS
+)
 # END_BLOCK_DOM_EXTRACTION
 
 

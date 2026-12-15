@@ -14,6 +14,24 @@ FIXTURE = Path(__file__).parent / "fixtures" / "item_card_live.html"
     "css,inline,widget,price,challenge",
     [
         (".priceWrap--tE_ZpfEc{display:none}", "", "", None, False),
+        (".priceWrap--tE_ZpfEc{content-visibility:hidden}", "", "", None, False),
+        (".priceWrap--tE_ZpfEc{opacity:0}", "", "", None, False),
+        (".text--jyiUrkMu{opacity:0}", "", "", None, False),
+        (".priceWrap--tE_ZpfEc{opacity:.5}", "", "", 83.6, False),
+        (
+            "",
+            "",
+            '<div style="opacity:0"><i style="opacity:1">Please complete CAPTCHA</i></div>',
+            83.6,
+            False,
+        ),
+        (
+            "",
+            "",
+            '<div style="content-visibility:hidden"><i>PLEASE COMPLETE CAPTCHA</i></div>',
+            83.6,
+            False,
+        ),
         (".text--jyiUrkMu{text-decoration:line-through}", "", "", None, False),
         ("", ' style="display :  none"', "", None, False),
         (
