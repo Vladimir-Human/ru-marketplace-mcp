@@ -142,6 +142,23 @@ ledger` показывает, сколько уже израсходовано. 
 перед релизом обновите в [LIVE_STATUS.md](LIVE_STATUS.md) раздел «Последняя
 проверка перед релизом», а после полного прогона `matrix` и таблицу.
 
+Для релизной сверки используйте отдельную офлайн-команду после всех волн
+`matrix`. Запускайте её из рабочей копии точного коммита-кандидата с локальной
+историей обеих версий и проверенным тегом предыдущего выпуска, например:
+
+```powershell
+python scripts/release_matrix_diff.py --previous-tag v3.0.2
+```
+
+Для патча укажите изменённые источники через `--only`. Сравнение привязано к
+полным SHA тега и `HEAD`; более новые записи другого коммита не подменяют
+эталон. Код `0` означает измеренный результат матрицы, не разрешение на
+публикацию, `1` означает подтверждённый переход `healthy → drift`, `2` —
+недостаточные либо неоднозначные данные, `4` — ошибка ввода или привязки.
+При `needs_human`, `refused` или `inconclusive` следуйте порядку повторной
+проверки из [AGENTS.md](../AGENTS.md#releases); скрипт не повторяет запросы и
+не решает за оператора, допустимы ли две неудачи.
+
 ```powershell
 pwsh scripts\start_chrome_cdp.ps1     # Chrome с CDP на 127.0.0.1:9222
 python scripts\live_check.py selfcheck dns
@@ -372,6 +389,14 @@ entered a rouble ranking; a clean install, image build or CI is red.
    answered, `drift_detected` means the page arrived and the parser did not
    understand it (the only case that calls for a selector fix), `inconclusive`
    means IP, captcha or session got in the way and the source stays unverified.
+   For release comparison, after recording all `matrix` waves, run
+   `python scripts/release_matrix_diff.py --previous-tag v3.0.2` offline on the exact candidate
+   checkout with both sets of local history and the verified previous release tag. For a patch,
+   use `--only` with its changed sources. This pins complete tag and candidate `HEAD` SHAs;
+   newer runs on other commits cannot replace evidence. Exit `0` means a measured matrix result,
+   not clearance to publish, `1` is confirmed `healthy → drift`, `2` is pending evidence, and
+   `4` is invalid input or provenance. For `needs_human`, `refused` or `inconclusive`,
+   follow [AGENTS.md](../AGENTS.md#releases). The script never retries or approves a both-failed exception.
 4. **Compare by eye** — a passing selfcheck is not proof the number is right.
    DNS once went green while every title and price came back empty. Take two or
    three products per source and read the site next to the tool: the price an

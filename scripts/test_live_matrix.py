@@ -925,6 +925,22 @@ def test_diff_marks_current_skipped_card_without_retry(
 
 @pytest.mark.req("R-LIVE-MATRIX")
 @pytest.mark.req("R-LIVE-MATRIX.probes")
+def test_diff_invalid_historical_error_code_is_incomplete(
+    matrix_edges: MatrixEdges, capsys: pytest.CaptureFixture[str]
+) -> None:
+    invalid = _history_row("nix")
+    invalid["listing"]["error_code"] = []
+    listing_only = _history_row("nix", run_id="2025-01-02T00:00:00Z")
+    listing_only["card"] = None
+    matrix_edges.seed_history([invalid, listing_only])
+    assert matrix_edges.run("--only", "nix") == 0
+    assert "diff nix: incomplete previous evidence" in capsys.readouterr().out
+    assert [call[:2] for call in matrix_edges.calls] == [("nix", "listing"), ("nix", "card")]
+    assert len(matrix_edges.rows()) == 3
+
+
+@pytest.mark.req("R-LIVE-MATRIX")
+@pytest.mark.req("R-LIVE-MATRIX.probes")
 def test_first_run_prints_no_baseline_and_one_progress_line_per_source(
     matrix_edges: MatrixEdges,
     capsys: pytest.CaptureFixture[str],

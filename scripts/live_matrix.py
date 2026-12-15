@@ -12,6 +12,7 @@ LINKS: M-LIVE-MATRIX, R-LIVE-MATRIX, R-LIVE-MATRIX.whitelist, R-LIVE-MATRIX.guar
 START_MODULE_MAP
   load_cases           read the data-driven fixed-query/tool/response-field registry
   select_cases         validate --only/--skip without importing connectors
+  _attempted_probe     filter skips and invalid historical error codes
   _expected_cost       newest measured ledger cost, then the seed, then one request
   _card_plan           remove costliest sources' cards until the expected plan fits
   _probe               re-read the ledger before and after the shared tool call
@@ -176,8 +177,8 @@ async def _chrome_major() -> int | None:
     return int(match[1]) if match else None
 
 
-def _history() -> list[dict[str, Any]]:
-    path = REPO_ROOT / ".live-history.jsonl"
+def _history(root: Path | None = None) -> list[dict[str, Any]]:
+    path = (REPO_ROOT if root is None else root) / ".live-history.jsonl"
     if not path.exists():
         return []
     rows = []
@@ -189,10 +190,17 @@ def _history() -> list[dict[str, Any]]:
     return rows
 
 
+def _attempted_probe(probe: Any) -> bool:
+    if not isinstance(probe, dict):
+        return False
+    code = probe.get("error_code")
+    return code is None or (isinstance(code, str) and code not in SKIPPED)
+
+
 def _expected_cost(history: list[dict[str, Any]], source: str, kind: str) -> int:
     for row in reversed(history):
         probe = row.get(kind)
-        if row.get("source") != source or not isinstance(probe, dict) or probe.get("error_code") in SKIPPED:
+        if row.get("source") != source or not _attempted_probe(probe):
             continue
         requests = probe.get("requests")
         if type(requests) is int and requests >= 0:
@@ -255,19 +263,13 @@ def _diff_waves(earlier: list[dict[str, Any]], version: str, commit: str | None)
 def _measured(row: dict[str, Any]) -> bool:
     """A listing failure stands on its own; a healthy listing needs an observed first card."""
     listing = row.get("listing")
-    if not isinstance(listing, dict) or listing.get("error_code") in SKIPPED:
+    if not _attempted_probe(listing):
         return False
     if not all(type(listing.get(key)) is int and listing[key] >= 0 for key in ("items", "priced")):
         return False
     probe = row.get("card") if listing.get("state") == "healthy" else listing
     state = row.get("state")
-    return (
-        isinstance(probe, dict)
-        and probe.get("error_code") not in SKIPPED
-        and isinstance(state, str)
-        and state in STATES
-        and state == probe.get("state")
-    )
+    return _attempted_probe(probe) and isinstance(state, str) and state in STATES and state == probe.get("state")
 
 
 def _print_diff(history: list[dict[str, Any]], rows: list[dict[str, Any]], version: str, run_id: str) -> None:
