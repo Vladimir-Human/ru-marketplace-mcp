@@ -27,14 +27,15 @@ Key upstream behaviours encoded here (verified live 2026-12-03):
 # PURPOSE: Decode cp1251 HTML, validate NIX card inputs, sign FastSearch params, and parse search/card payloads.
 # SCOPE: Pure functions only; strict host/shape validation, separate price tiers, bounded specs extraction.
 # DEPENDS: stdlib enum,hashlib,html,re,typing,urllib.parse; mcp_core.kit, mcp_core.resilience.
-# LINKS: M-NIX; M-NIX-PARSER; M-RESILIENCE; M-KIT; R-NIX-CONNECTOR.prices; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS.
+# LINKS: M-NIX; M-NIX-PARSER; M-RESILIENCE; M-KIT; R-NIX-CONNECTOR.prices; R-NIX-CONNECTOR.isolation; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# ParseStatus: Enumerate search/card parse outcomes (OK, EMPTY, NO_PRODUCTS_FOUND, EMPTY_CARD, CAPTCHA).
+# ParseStatus: Enumerate search/card parse outcomes including CARD_MISMATCH for conflicting product IDs.
 # decode_nix_html: Decode raw NIX HTML bytes honouring windows-1251/cp1251 or declared charset.
 # urlencode_1251: Replicate NIX general.min.js cp1251 percent-encoding for FastSearch request signing.
 # fast_search_sign: Compute MD5 signature over PHPSESSID and sorted non-empty FastSearch parameters.
 # parse_card_target: Host- and shape-validate a numeric good_id or nix.ru /autocatalog/ URL.
+# _CardIdentity: Read primary product IDs only from canonical and main offer markup.
 # looks_like_captcha: Detect bot-challenge walls without false-positiving on normal NIX HTML.
 # parse_search_payload: Parse FastSearch/goods JSON + HTML rows into typed dicts and pagination metadata.
 # parse_card: Parse cp1251 product card HTML into prices, stock, brand/sku, and bounded #PriceTable specs.
@@ -48,6 +49,7 @@ import math
 import re
 import urllib.parse
 from enum import StrEnum
+from html.parser import HTMLParser
 from typing import Any
 
 from mcp_core import resilience as R
@@ -98,6 +100,7 @@ class ParseStatus(StrEnum):
     EMPTY = "empty"
     NO_PRODUCTS_FOUND = "no_products_found"
     EMPTY_CARD = "empty_card"
+    CARD_MISMATCH = "card_mismatch"
     CAPTCHA = "captcha"
 
 
@@ -203,6 +206,58 @@ def is_valid_card_redirect(location: str) -> tuple[str | None, str | None]:
     if not url_on_hosts(target, ALLOWED_HOSTS):
         return None, None
     return parse_card_target(target)
+
+
+class _CardIdentity(HTMLParser):
+    """Collect NIX IDs from the page and primary offer, never replacement widgets or manufacturer SKUs."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.ids: set[str] = set()
+        self.url = ""
+        self.in_head = True
+        self.offer_depth = 0
+        self.ignored_depth = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in ("template", "noscript"):
+            self.ignored_depth += 1
+        if self.ignored_depth:
+            return
+        if tag == "body":
+            self.in_head = False
+        data = dict(attrs)
+        element_id = data.get("id")
+        if tag == "div" and (self.offer_depth or element_id == "goods_prices"):
+            self.offer_depth += 1
+        if self.offer_depth and element_id in ("goods_prices", "add_to_cart"):
+            gid = (data.get("data-good_id") or "").strip()
+            if _GOOD_ID_RE.fullmatch(gid):
+                self.ids.add(gid)
+        if tag != "link":
+            return
+        canonical = self.in_head and "canonical" in (data.get("rel") or "").lower().split()
+        offer_url = self.offer_depth == 1 and "url" in (data.get("itemprop") or "").lower().split()
+        if canonical or offer_url:
+            href = (data.get("href") or "").strip()
+            # A NIX HTTP or scheme-relative link can still identify the wrong
+            # product. Only a safe page_link may appear in the tool response.
+            target = f"https:{href}" if href.startswith("//") else href
+            linked_id, _ = parse_card_target(target) if "/" in target else (None, None)
+            if linked_id:
+                self.ids.add(linked_id)
+                safe_url = page_link(href, SITE_BASE, ALLOWED_HOSTS)
+                if safe_url and (canonical or not self.url):
+                    self.url = safe_url
+
+    def handle_endtag(self, tag: str) -> None:
+        if self.ignored_depth:
+            if tag in ("template", "noscript"):
+                self.ignored_depth -= 1
+        elif tag == "head":
+            self.in_head = False
+        elif tag == "div" and self.offer_depth:
+            self.offer_depth -= 1
 
 
 # END_BLOCK_URL_VALIDATION
@@ -566,7 +621,7 @@ def _card_superprice_text(html: str) -> str:
 # START_CONTRACT: parse_card
 # PURPOSE: Parse a decoded NIX product card HTML page into separate price tiers, stock, and specs.
 # INPUTS: Decoded card HTML string, optional good_id and canonical url.
-# OUTPUTS: Dict with status and typed card fields; missing prices stay None, credit decoys ignored.
+# OUTPUTS: Dict with status and typed card fields; conflicting product IDs yield CARD_MISMATCH without prices.
 # SIDE_EFFECTS: None (pure function).
 # END_CONTRACT: parse_card
 def parse_card(html: str, *, good_id: str = "", url: str = "") -> dict[str, Any]:
@@ -652,23 +707,15 @@ def parse_card(html: str, *, good_id: str = "", url: str = "") -> dict[str, Any]
         superprice_rub = None
         corporate_price_rub = None
 
-    canon_m = re.search(r'<link\b[^>]*\brel=["\']canonical["\'][^>]*\bhref=["\']([^"\']+)["\']', html, re.IGNORECASE)
-    url_m = re.search(
-        r'<link\b[^>]*\bitemprop=["\']url["\'][^>]*\bhref=["\']([^"\']+)["\']', prices_block, re.IGNORECASE
-    )
-    link_match = canon_m or url_m
-    raw_canon = html_lib.unescape(link_match.group(1)).strip() if link_match else ""
-    resolved_url = page_link(raw_canon, SITE_BASE, ALLOWED_HOSTS) or page_link(url, SITE_BASE, ALLOWED_HOSTS)
-
-    resolved_gid = good_id
-    if not resolved_gid:
-        gid_attr = re.search(r'data-good_id=["\'](\d{1,12})["\']', prices_block or html)
-        if gid_attr:
-            resolved_gid = gid_attr.group(1)
-        elif resolved_url:
-            gid_url = re.search(r"_(\d{1,12})\.html$", resolved_url)
-            if gid_url:
-                resolved_gid = gid_url.group(1)
+    identity = _CardIdentity()
+    identity.feed(html)
+    identity.close()
+    url_id, _ = parse_card_target(url)
+    identity.ids.update(gid for gid in (good_id, url_id) if gid)
+    if len(identity.ids) > 1:
+        return {"status": ParseStatus.CARD_MISMATCH}
+    resolved_gid = next(iter(identity.ids), "")
+    resolved_url = identity.url or page_link(url, SITE_BASE, ALLOWED_HOSTS)
 
     og_img = _meta_content(html, "property", "og:image")
     image = page_link(og_img, SITE_BASE, IMAGE_HOSTS)

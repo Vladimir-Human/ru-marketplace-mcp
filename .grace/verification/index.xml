@@ -221,6 +221,9 @@
     <test file="packages/mcp-core/tests/test_cache.py" name="test_get_or_fetch_stores_only_what_cache_if_accepts" requirements="R-CACHE-VALIDATED" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_card_oos_http_errors_and_selfcheck_empty" requirements="R-CACHE-VALIDATED" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_rejected_and_priceless_responses_never_poison_cache" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_accepts_matching_redirect_aliases_and_caches_the_card" requirements="R-CACHE-VALIDATED" title="Only the numeric suffix must match, not the hostname alias, slug or query string." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_a_different_product_before_following_redirect" requirements="R-CACHE-VALIDATED" title="Never fetch or cache another SKU under the requested numeric ID." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_conflicting_product_evidence_before_cache_and_recovers" requirements="R-CACHE-VALIDATED" title="A conflicting HTTP 200 cannot become a healthy cache entry for the requested ID." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_priceless_search_and_instock_card_never_poison_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_rejected_card_is_not_cached_and_recovered_card_is_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_priceless_card_is_never_cached" requirements="R-CACHE-VALIDATED" />
@@ -1909,7 +1912,11 @@
     <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_only_uses_its_own_span" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.prices" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_decode_nix_html_decodes_real_windows_1251_bytes" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.encoding" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_payload_separates_two_price_and_single_price_rows" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.prices" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_accepts_matching_redirect_aliases_and_caches_the_card" requirements="R-NIX-CONNECTOR.isolation" title="Only the numeric suffix must match, not the hostname alias, slug or query string." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_and_selfcheck_keep_superprice_separate_from_supply_dates" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.isolation,R-NIX-CONNECTOR.prices" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_ignores_replacement_ids_and_allows_missing_identity_markers" requirements="R-NIX-CONNECTOR.isolation" title="A replacement widget's data-good_id or a commented link is not the main product." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_a_different_product_before_following_redirect" requirements="R-NIX-CONNECTOR.isolation" title="Never fetch or cache another SKU under the requested numeric ID." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_conflicting_product_evidence_before_cache_and_recovers" requirements="R-NIX-CONNECTOR.isolation" title="A conflicting HTTP 200 cannot become a healthy cache entry for the requested ID." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_first_429_reports_active_cooldown" requirements="R-NIX-CONNECTOR.retry-hint" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_search_returns_parsed_items_from_real_fixture" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.isolation" />
   </requirement>
@@ -2077,6 +2084,8 @@
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_corrupted_right_column_never_falls_back_to_superprice" requirements="R-NO-FABRICATION" title="When the everyday column holds a zero/decoy/ambiguous token, never substitute the superprice." />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_missing_zero_or_decoy_price_is_none_never_zero" requirements="R-NO-FABRICATION" title="When both price cells are empty/zero/decoy, price_rub and superprice_rub stay None." />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_payload_separates_two_price_and_single_price_rows" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_a_different_product_before_following_redirect" requirements="R-NO-FABRICATION" title="Never fetch or cache another SKU under the requested numeric ID." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_conflicting_product_evidence_before_cache_and_recovers" requirements="R-NO-FABRICATION" title="A conflicting HTTP 200 cannot become a healthy cache entry for the requested ID." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_resolves_numeric_id_and_decodes_cp1251_bytes" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_search_returns_parsed_items_from_real_fixture" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_card_oos_and_blank_query.py" name="test_websale_before_webprice_clears_oos_fallback_and_yields_to_webprice" requirements="R-NO-FABRICATION" />

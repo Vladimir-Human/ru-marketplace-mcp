@@ -456,6 +456,112 @@ async def test_priceless_search_and_instock_card_never_poison_cache(monkeypatch:
     assert o2.price_rub is None and oos_calls == 1 and len(server._cache) == 1
 
 
+@pytest.mark.req("R-NIX-CONNECTOR.isolation", "R-NO-FABRICATION", "R-CACHE-VALIDATED")
+@pytest.mark.parametrize(
+    ("target", "status", "location"),
+    [
+        ("123456", 301, "https://www.nix.ru/autocatalog/intel/CPU_756942.html"),
+        ("/goods.php?good_id=123456", 302, "/autocatalog/intel/CPU_756942.html?good_id=123456"),
+    ],
+)
+async def test_card_rejects_a_different_product_before_following_redirect(
+    monkeypatch: pytest.MonkeyPatch, target: str, status: int, location: str
+) -> None:
+    """Never fetch or cache another SKU under the requested numeric ID."""
+    calls: list[str] = []
+    lookup = f"{server.SITE_BASE}/goods.php?good_id=123456"
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        if str(request.url) == lookup:
+            return httpx.Response(status, headers={"Location": location})
+        # A perfectly readable card for the wrong product must not make the lookup succeed.
+        return httpx.Response(200, content=load_text("card_i5_14600k.html").encode("cp1251", errors="replace"))
+
+    monkeypatch.setattr(server, "build_client", lambda **_: httpx.AsyncClient(transport=httpx.MockTransport(respond)))
+    async with Client(server.mcp) as client:
+        for attempt in (1, 2):
+            result = await client.call_tool("nix_card", {"good_id_or_url": target}, raise_on_error=False)
+            assert calls == [lookup] * attempt
+            assert result.is_error and json.loads(result.content[0].text)["error"] == "transport_down"
+            assert len(server._cache) == 0
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.isolation", "R-CACHE-VALIDATED")
+@pytest.mark.parametrize(
+    "location", ["/autocatalog/intel/CPU_756942.html", "https://nix.ru/autocatalog/intel/CPU_756942.html?ref=card"]
+)
+async def test_card_accepts_matching_redirect_aliases_and_caches_the_card(
+    monkeypatch: pytest.MonkeyPatch, location: str
+) -> None:
+    """Only the numeric suffix must match, not the hostname alias, slug or query string."""
+    lookup = f"{server.SITE_BASE}/goods.php?good_id=756942"
+    canonical = f"{server.SITE_BASE}/autocatalog/intel/CPU_756942.html"
+    raw = load_text("card_i5_14600k.html").encode("cp1251", errors="replace")
+    calls = stub_get_bytes(monkeypatch, {lookup: (302, b"", "", location), canonical: (200, raw, "windows-1251", "")})
+    for target in ("756942", "/goods.php?good_id=756942"):
+        card = await server.nix_card(good_id_or_url=target)
+        assert card.good_id == "756942"
+        assert card.url == f"{server.SITE_BASE}/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html"
+        assert card.price_rub == 28509.0 and card.in_stock is True and card.meta.healthy
+    assert calls == [lookup, canonical]
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.isolation", "R-NO-FABRICATION", "R-CACHE-VALIDATED")
+@pytest.mark.parametrize("mismatch", ["whole-card", "canonical", "cart-id", "offer-link", "http-link", "relative-link"])
+async def test_card_rejects_conflicting_product_evidence_before_cache_and_recovers(
+    monkeypatch: pytest.MonkeyPatch, mismatch: str
+) -> None:
+    """A conflicting HTTP 200 cannot become a healthy cache entry for the requested ID."""
+    original = load_text("card_i5_14600k.html")
+    url = f"{server.SITE_BASE}/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html"
+    other = url.replace("756942", "123456")
+    if mismatch == "whole-card":
+        changed = original.replace("756942", "123456")
+    elif mismatch == "canonical":
+        changed = original.replace(f'rel="canonical" href="{url}"', f"href='{other}' rel='canonical'", 1)
+    elif mismatch == "cart-id":
+        changed = original.replace('data-good_id="756942"', "data-good_id='123456'", 1)
+    elif mismatch in ("http-link", "relative-link"):
+        scheme = "http:" if mismatch == "http-link" else ""
+        changed = original.replace(f'href="{url}"', f'href="{other.replace("https:", scheme)}"', 1)
+    else:
+        changed = original.replace(f'itemprop="url" href="{url}"', f'itemprop="url" href="{other}"', 1)
+    assert changed != original
+    replies = {url: (200, changed.encode("cp1251", errors="replace"), "windows-1251", "")}
+    calls = stub_get_bytes(monkeypatch, replies)
+    async with Client(server.mcp) as client:
+        args = {"good_id_or_url": url}
+        first = await client.call_tool("nix_card", args, raise_on_error=False)
+        assert first.is_error and json.loads(first.content[0].text)["error"] == "parser_drift"
+        assert len(server._cache) == 0
+        replies[url] = (200, original.encode("cp1251", errors="replace"), "windows-1251", "")
+        for _ in range(2):
+            repaired = (await client.call_tool("nix_card", args)).structured_content
+            assert repaired["good_id"] == "756942" and repaired["price_rub"] == 28509.0
+            assert repaired["meta"]["healthy"] and repaired["in_stock"] is True
+    assert calls == [url, url]
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.isolation")
+async def test_card_ignores_replacement_ids_and_allows_missing_identity_markers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A replacement widget's data-good_id or a commented link is not the main product."""
+    original = load_text("card_i5_14600k.html")
+    url = f"{server.SITE_BASE}/autocatalog/intel/CPU_756942.html"
+    changed = original.replace('rel="canonical"', 'rel="alternate"', 1).replace('itemprop="url"', 'itemprop="sku"', 1)
+    changed = changed.replace('data-good_id="756942"', "", 1).replace('data-good_id="756942"', 'data-good_id="123456"')
+    assert 'data-good_id="123456"' in changed
+    changed = changed.replace(
+        "</head>", '<!-- <link rel="canonical" href="/autocatalog/intel/CPU_123456.html"> --></head>'
+    )
+    stub_get_bytes(monkeypatch, {url: (200, changed.encode("cp1251", errors="replace"), "windows-1251", "")})
+    card = await server.nix_card(good_id_or_url=url)
+    assert card.good_id == "756942" and card.price_rub == 28509.0 and card.meta.healthy
+    assert card.url == url
+
+
 @pytest.mark.req("R-INPUT-TRUST")
 async def test_card_refuses_off_host_and_unexpected_redirects_as_transport_down(
     monkeypatch: pytest.MonkeyPatch,

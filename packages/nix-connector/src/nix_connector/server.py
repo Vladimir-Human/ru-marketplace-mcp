@@ -31,14 +31,13 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # PURPOSE: Expose read-only NIX product search, cp1251 product cards, and CLI selfcheck over anonymous HTTPS.
 # SCOPE: Paced bounded HTTP reads, anonymous PHPSESSID bootstrap, strict host/shape validation, validated cache.
 # DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/kit/resilience/resources; parser; models_output; settings.
-# LINKS: M-NIX; M-NIX-PARSER; M-HTTP-TIER; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-MCP-LOGGING; R-STDOUT.
+# LINKS: M-NIX; M-NIX-PARSER; M-HTTP-TIER; R-NIX-CONNECTOR.isolation; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-MCP-LOGGING; R-STDOUT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _ensure_anon_cookie: Fetch and memoize an anonymous NIX storefront cookie from /include/footer2.php.
 # _post_fast_search: Send a bounded, paced, signed POST to /scripts/action.php/FastSearch/goods.
 # _fetch_search_json: Fetch and validate-cache FastSearch JSON, refreshing session once on null reply.
-# _resolve_card_url: Resolve a numeric good_id via one strict same-host 301 from /goods.php.
-# _fetch_card_html: Fetch and cp1251-decode a NIX product card page with validated caching.
+# _fetch_card_html: Follow only same-host, same-ID redirects; validate cp1251 cards against the target before caching.
 # nix_search: Search NIX catalog with Moscow store scope, pagination, and separate everyday/superprice.
 # nix_card: Fetch one NIX product card by numeric good_id or nix.ru /autocatalog/ URL.
 # nix_selfcheck: CLI-only tri-state drift canary chaining search into card.
@@ -279,9 +278,9 @@ def _cacheable_search(payload: Any, page: int) -> bool:
 
 def _cacheable_card(entry: tuple[str, str]) -> bool:
     """Admit only parser-validated, healthy card pages into the TTL cache (R-CACHE-VALIDATED)."""
-    _url, html = entry
+    url, html = entry
     try:
-        parsed = parser.parse_card(html)
+        parsed = parser.parse_card(html, url=url)
         if parsed["status"] != parser.ParseStatus.OK or not parsed.get("title"):
             return False
         if parsed.get("in_stock") is not False and parsed.get("price_rub") is None:
@@ -365,8 +364,8 @@ async def _fetch_card_html(good_id: str, canonical_url: str | None) -> tuple[str
                                     status_code=st,
                                 )
                             )
-                        _gid, resolved = parser.is_valid_card_redirect(target)
-                        if resolved:
+                        redirect_id, resolved = parser.is_valid_card_redirect(target)
+                        if resolved and redirect_id == good_id:
                             target_url = resolved
                         else:
                             target_path = urllib.parse.urlsplit(target).path
@@ -423,6 +422,10 @@ async def _fetch_card_html(good_id: str, canonical_url: str | None) -> tuple[str
 def _guard_parse_status(status: str, label: str) -> None:
     if status == parser.ParseStatus.CAPTCHA:
         raise_tool_error(RateLimitedError("nix", retry_after_s=120.0))
+    if status == parser.ParseStatus.CARD_MISMATCH:
+        raise_tool_error(
+            ParserDriftError(f"{label}: conflicting NIX product IDs on the requested card", provider="nix")
+        )
     if status in (parser.ParseStatus.NO_PRODUCTS_FOUND, parser.ParseStatus.EMPTY_CARD):
         raise_tool_error(
             ParserDriftError(
