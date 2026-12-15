@@ -1893,8 +1893,11 @@
     <test file="packages/wb-connector/tests/test_page_hosts.py" name="test_wb_dom_refuses_fetch_only_redirects" requirements="R-NAV-HOSTS.invariant" />
   </requirement>
   <requirement id="R-NIX-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_ignores_decoys_and_rejects_conflicting_siblings" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.prices" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_only_uses_its_own_span" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.prices" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_decode_nix_html_decodes_real_windows_1251_bytes" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.encoding" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_payload_separates_two_price_and_single_price_rows" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.prices" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_and_selfcheck_keep_superprice_separate_from_supply_dates" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.isolation,R-NIX-CONNECTOR.prices" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_search_returns_parsed_items_from_real_fixture" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.isolation" />
   </requirement>
   <requirement id="R-NO-FABRICATION" kind="rule" state="tested">
@@ -2047,6 +2050,8 @@
     <test file="packages/metro-connector/tests/test_parser.py" name="test_parse_search_weighed_cheese_separates_pack_price_from_per_kg_unit_and_tiers" requirements="R-NO-FABRICATION" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_card_by_slug_and_article_from_real_fixtures" requirements="R-NO-FABRICATION" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_search_returns_parsed_items_with_wholesale_tiers" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_ignores_decoys_and_rejects_conflicting_siblings" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_only_uses_its_own_span" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_extracts_all_three_price_tiers_and_ignores_credit_decoy" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_ignores_pc_component_used_added_button_when_price_absent" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_card_refused_visible_price_never_resurrects_meta_and_oos_clears_prices" requirements="R-NO-FABRICATION" />

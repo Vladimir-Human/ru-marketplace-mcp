@@ -211,6 +211,29 @@ async def test_card_resolves_numeric_id_and_decodes_cp1251_bytes(monkeypatch: py
     assert card.meta.healthy is True
 
 
+@pytest.mark.req("R-NIX-CONNECTOR", "R-NIX-CONNECTOR.prices", "R-NIX-CONNECTOR.isolation")
+async def test_card_and_selfcheck_keep_superprice_separate_from_supply_dates(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Reorder two existing siblings in the pinned card: the price now precedes
+    # the delivery time and prepayment tooltip instead of ending the offer div.
+    html = load_text("card_i5_14600k.html")
+    supply = html.index('<span class="goods-supply-type ')
+    promo = html.index('<span class="superprice ', supply)
+    end = html.index("</span></span>", promo) + len("</span></span>")
+    html = html[:supply] + html[promo:end] + html[supply:promo] + html[end:]
+    assert "10.12 c 18:00" in html[html.index('<span class="superprice ') :]
+    stub_search(monkeypatch, [(200, load_text("search_i5_14600k.json"))])
+    url = "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html"
+    calls = stub_get_bytes(monkeypatch, {url: (200, html.encode("cp1251", errors="replace"), "windows-1251", "")})
+
+    card = await server.nix_card(good_id_or_url=url)
+    check = await server.nix_selfcheck()
+    assert (card.price_rub, card.superprice_rub, card.corporate_price_rub) == (28509.0, 27655.0, 29363.0)
+    assert card.meta.healthy and not card.meta.warnings
+    assert check.status == "success"
+    assert check.checks["card"].state == "healthy"
+    assert calls == [url, url]  # selfcheck must bypass the cached card
+
+
 async def test_card_unknown_good_id_redirect_to_price_index_raises_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_get_bytes(
         monkeypatch,

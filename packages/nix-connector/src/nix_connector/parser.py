@@ -27,7 +27,7 @@ Key upstream behaviours encoded here (verified live 2026-12-03):
 # PURPOSE: Decode cp1251 HTML, validate NIX card inputs, sign FastSearch params, and parse search/card payloads.
 # SCOPE: Pure functions only; strict host/shape validation, separate price tiers, bounded specs extraction.
 # DEPENDS: stdlib enum,hashlib,html,re,typing,urllib.parse; mcp_core.kit, mcp_core.resilience.
-# LINKS: M-NIX; M-NIX-PARSER; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS.
+# LINKS: M-NIX; M-NIX-PARSER; M-RESILIENCE; M-KIT; R-NIX-CONNECTOR.prices; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ParseStatus: Enumerate search/card parse outcomes (OK, EMPTY, NO_PRODUCTS_FOUND, EMPTY_CARD, CAPTCHA).
@@ -63,6 +63,13 @@ _CHARSET_RE = re.compile(rb"charset\s*=\s*['\"]?([a-zA-Z0-9_-]+)", re.IGNORECASE
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
 _DIV_TAG_RE = re.compile(r"<(/?)div\b[^>]*>", re.IGNORECASE)
+_SUPERPRICE_CLASS = r"""\sclass\s*=\s*["'](?:[^"']*\s)?superprice(?:\s[^"']*)?["']"""
+_OFFER_TAG_RE = re.compile(r"<(/?)(span|div)\b[^>]*>", re.IGNORECASE)
+_DECOY_DIV_RE = re.compile(
+    r"""<div\b[^>]*(?:\sid\s*=\s*["']online_credit["']"""
+    r"""|\sclass\s*=\s*["'](?:[^"']*\s)?pc-component-used(?:\s[^"']*)?["'])[^>]*>""",
+    re.IGNORECASE,
+)
 _SUPPLY_DATE_RE = re.compile(r"^\d{2}\.\d{2}$")
 
 _CAPTCHA_MARKERS: tuple[str, ...] = (
@@ -466,6 +473,56 @@ def _parse_specs_table(html: str, *, max_specs: int = 30) -> dict[str, str]:
     return specs
 
 
+def _card_superprice_text(html: str) -> str:
+    """Stop at the matching span, not at the last span of the offer div."""
+    if "superprice" not in html.lower():
+        return ""
+    # Superprices sit outside #goods_prices. Do not search the credit calculator
+    # or the already-added button, even if they reuse the same CSS class.
+    parts: list[str] = []
+    pos = 0
+    for decoy in _DECOY_DIV_RE.finditer(html):
+        if decoy.start() < pos:
+            continue
+        parts.append(html[pos : decoy.start()])
+        block = _extract_balanced_div(html, decoy.start())
+        if not block:
+            return "unclosed price decoy"
+        pos = decoy.start() + len(block)
+    if parts:
+        parts.append(html[pos:])
+        html = "".join(parts)
+
+    opening = re.search(rf"<span\b[^>]*{_SUPERPRICE_CLASS}[^>]*>", html, re.IGNORECASE) or re.search(
+        # Older non-span wrappers put the labelled amount in a child span.
+        rf"{_SUPERPRICE_CLASS}[^>]*>СУПЕРЦЕНА[^0-9<]*<span\b[^>]*>",
+        html,
+        re.IGNORECASE,
+    )
+    if not opening:
+        return ""
+    # The amount may be nested in .nowrap. Siblings can contain delivery
+    # dates and times, but two amounts *inside* the offer remain ambiguous.
+    depth = 1
+    start = opening.end()
+    raw: str | None = None
+    for tag in _OFFER_TAG_RE.finditer(html, opening.end()):
+        if tag.group(2).lower() == "div":
+            break
+        if not depth:
+            if not tag.group(1) and re.search(_SUPERPRICE_CLASS, tag.group(), re.IGNORECASE):
+                depth = 1
+                start = tag.end()
+            continue
+        depth += -1 if tag.group(1) else 1
+        if depth == 0:
+            value = _strip_price_prefix(_clean_text(html[start : tag.start()]), ("СУПЕРЦЕНА",))
+            if raw is not None and R.coerce_price(raw) != R.coerce_price(value):
+                return "conflicting superprice spans"
+            raw = value
+    return "unclosed superprice span" if depth else (raw or "")
+
+
 # START_CONTRACT: parse_card
 # PURPOSE: Parse a decoded NIX product card HTML page into separate price tiers, stock, and specs.
 # INPUTS: Decoded card HTML string, optional good_id and canonical url.
@@ -530,18 +587,7 @@ def parse_card(html: str, *, good_id: str = "", url: str = "") -> dict[str, Any]
     bn_refused = bn_raw if (bn_raw and corporate_price_rub is None) else ""
 
     # Conditional branch/prepayment superprice (СУПЕРЦЕНА — 27 655 руб.)
-    sp_m = re.search(
-        r'<span\b[^>]*class=["\'][^"\']*\bsuperprice\b[^"\']*["\'][^>]*>(.*?)</span>\s*</div>',
-        html,
-        re.S | re.IGNORECASE,
-    )
-    if not sp_m:
-        sp_m = re.search(
-            r'class=["\'][^"\']*\bsuperprice\b[^"\']*["\'][^>]*>(?:СУПЕРЦЕНА[^0-9<]*)<span[^>]*>(.*?)</span>',
-            html,
-            re.S | re.IGNORECASE,
-        )
-    sp_raw = _strip_price_prefix(_clean_text(sp_m.group(1)), ("СУПЕРЦЕНА",)) if sp_m else ""
+    sp_raw = _card_superprice_text(html)
     sp_val = R.coerce_price(sp_raw) if sp_raw else None
     superprice_rub = sp_val if (sp_val is not None and (price_rub is None or sp_val < price_rub)) else None
     sp_refused = sp_raw if (sp_raw and sp_val is None) else ""

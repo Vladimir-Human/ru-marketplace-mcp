@@ -234,6 +234,50 @@ def test_parse_card_extracts_all_three_price_tiers_and_ignores_credit_decoy() ->
     assert parsed["url"] == "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html"
 
 
+@pytest.mark.req("R-NIX-CONNECTOR", "R-NIX-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("amount", "expected"),
+    [
+        ('<span class="nowrap">27 655 руб.</span>', 27655.0),
+        ("27 655 руб.", 27655.0),
+        ("1&nbsp;031 руб/мес", None),
+        ("<span>27 655 руб.</span><span>26 000 руб.</span>", None),
+    ],
+)
+def test_card_superprice_only_uses_its_own_span(amount: str, expected: float | None) -> None:
+    html = load_text("card_i5_14600k.html")
+    original = '<span class="nowrap">27 655 руб.</span></span>'
+    assert original in html
+    mutated = html.replace(original, amount + "</span><span>10.12 c 18:00</span>", 1)
+    parsed = parser.parse_card(mutated)
+    assert parsed["price_rub"] == 28509.0
+    assert parsed["corporate_price_rub"] == 29363.0
+    assert parsed["superprice_rub"] == expected
+    assert bool(parsed["superprice_text"]) is (expected is None)
+    assert "18:00" not in parsed["superprice_text"]
+
+
+@pytest.mark.req("R-NIX-CONNECTOR", "R-NIX-CONNECTOR.prices", "R-NO-FABRICATION")
+def test_card_superprice_ignores_decoys_and_rejects_conflicting_siblings() -> None:
+    html = load_text("card_i5_14600k.html")
+    promo = '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span>'
+    assert promo in html
+    decoy = promo.replace("27 655 руб.", "1 031")
+    for marker, suffix in (("Добавлено", ""), ("1&nbsp;031 руб/мес", " руб/мес")):
+        assert marker in html
+        card = parser.parse_card(html.replace(marker, decoy + suffix, 1))
+        assert card["superprice_rub"] == 27655.0
+        assert not card["superprice_text"]
+
+    conflict = parser.parse_card(html.replace(promo, promo + promo.replace("27 655", "26 000")))
+    assert conflict["price_rub"] == 28509.0
+    assert conflict["superprice_rub"] is None and conflict["superprice_text"]
+    malformed = parser.parse_card(html.replace(promo, promo.removesuffix("</span>")))
+    assert malformed["superprice_rub"] is None and malformed["superprice_text"]
+    legacy = '<div class="superprice">СУПЕРЦЕНА: <span><b>27 655</b> руб.</span></div>'
+    assert parser.parse_card(html.replace(promo, legacy))["superprice_rub"] == 27655.0
+
+
 def test_parse_card_returns_empty_card_on_unrecognisable_html() -> None:
     assert parser.parse_card("<html><body>redesigned</body></html>")["status"] == parser.ParseStatus.EMPTY_CARD
 
