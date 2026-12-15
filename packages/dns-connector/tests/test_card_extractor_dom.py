@@ -24,6 +24,7 @@ from pathlib import Path
 
 import pytest
 from dns_connector import server
+from fastmcp import Client
 from mcp_core.domtest import JsdomUnavailable, run_extractor
 
 FIXTURE = Path(__file__).parent / "fixtures" / "card.html"
@@ -245,3 +246,43 @@ def test_card_uses_current_offers_own_strikethrough_and_stock() -> None:
     assert payload["price_text"] == "58 999 ₽"
     assert payload["old_price_text"] == "69 990 ₽"
     assert payload["is_available"] is True
+
+
+@pytest.mark.req("R-DNS-CARD-OFFER.recovery", "R-HEALTH-CONTRACT", "R-CACHE-VALIDATED")
+@pytest.mark.parametrize("variant", ["rail-only", "no-rail", "out-of-stock", "in-stock"])
+async def test_card_offer_completeness_and_recovery(monkeypatch: pytest.MonkeyPatch, variant: str) -> None:
+    mutation = {
+        "rail-only": "price.remove(); stock.remove(); top.prepend(rail);",
+        "no-rail": "price.remove(); stock.remove();",
+        "out-of-stock": "price.remove(); stock.querySelector('.available').textContent = 'Нет в наличии';",
+        "in-stock": "",
+    }[variant]
+    first = _mutate_card(mutation)
+    restored = _extract(server._CARD_EXTRACT_JS)
+    calls = 0
+
+    async def render(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return first if calls == 1 else restored
+
+    monkeypatch.setattr(server, "_cdp_render", render)
+    monkeypatch.setattr(server, "_cache", server.TTLCache(ttl_s=300))
+    async with Client(server.mcp) as client:
+        args = {"product_url": "b7a1667f9b19ed20"}
+        initial = (await client.call_tool("dns_card", args)).structured_content
+        subsequent = (await client.call_tool("dns_card", args)).structured_content
+    assert initial is not None and subsequent is not None
+    meta = initial["_meta"]
+    if variant in {"rail-only", "no-rail"}:
+        assert (initial["price_rub"], initial["old_price_rub"], initial["is_available"]) == (None, None, None)
+        assert (subsequent["price_rub"], subsequent["is_available"], subsequent["tier_used"]) == (58999, True, "cdp")
+        assert calls == 2 and subsequent["_meta"]["healthy"] is True
+        assert meta["healthy"] is False
+        assert any(w.startswith("offer_unverified:") for w in meta["warnings"])
+    else:
+        assert (initial["price_rub"], initial["is_available"]) == (
+            (None, False) if variant == "out-of-stock" else (58999, True)
+        )
+        assert meta["healthy"] is True and not meta["warnings"]
+        assert subsequent["tier_used"] == "cache" and calls == 1

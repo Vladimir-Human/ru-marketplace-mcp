@@ -33,7 +33,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # _render_search: Render a search page; once more when no tile carries a price (R-DNS-FIRST-VISIT-PRICES).
 # _is_qrator_wall: Detect positive document-title or Qrator-markup evidence.
 # dns_search: Reject walls before mapping/cache; flag unrecognized empty grids; warn when a required key vanishes.
-# dns_card: Read the main offer without borrowing current or old prices or stock from rails; reject walls before mapping/cache.
+# dns_card: Read only the main offer; reject walls and do not cache offers with neither price nor stock.
 # dns_selfcheck: Classify walls as inconclusive/blocked; not an MCP tool.
 # END_MODULE_MAP
 
@@ -591,9 +591,10 @@ async def dns_card(
                 tier_used=tier,
             )
             card = result.model_dump(by_alias=True, exclude={"meta"})
-            attached = R.attach_meta(
-                card, R.validate_offer({**card, "in_stock": card.get("is_available")}), source="dns_card"
-            )
+            warnings = R.validate_offer({**card, "in_stock": result.is_available})
+            if price is None and result.is_available is None:
+                warnings.append("offer_unverified: the main DNS offer has neither a current price nor a stock signal")
+            attached = R.attach_meta(card, warnings, source="dns_card")
             result.meta = MetaOut(**attached["_meta"])
             return result
 

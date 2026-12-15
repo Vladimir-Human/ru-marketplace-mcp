@@ -206,6 +206,7 @@
     <test file="packages/compday-connector/tests/test_server.py" name="test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/detmir-connector/tests/test_server.py" name="test_concurrent_card_misses_collapse_onto_one_upstream_fetch" requirements="R-CACHE-VALIDATED" title="Concurrent identical misses share one fetch; rejected payloads stay uncached." />
     <test file="packages/dns-connector/tests/test_analog_and_card_truth.py" name="test_unhealthy_search_and_card_do_not_enter_cache" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_offer_completeness_and_recovery" requirements="R-CACHE-VALIDATED" />
     <test file="packages/eapteka-connector/tests/test_eapteka.py" name="test_drift_response_never_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/globus-connector/tests/test_server.py" name="test_titleless_search_drift_is_unhealthy_uncached_and_fails_selfcheck" requirements="R-CACHE-VALIDATED" />
     <test file="packages/globus-connector/tests/test_server.py" name="test_unhealthy_search_and_card_never_poison_cache" requirements="R-CACHE-VALIDATED" />
@@ -1115,6 +1116,7 @@
   <requirement id="R-DNS-CARD-OFFER" kind="requirement" state="tested">
     <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_fallback_counts_only_main_stock_text" requirements="R-DNS-CARD-OFFER" />
     <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_keeps_only_the_main_offer" requirements="R-DNS-CARD-OFFER" />
+    <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_offer_completeness_and_recovery" requirements="R-DNS-CARD-OFFER.recovery" />
     <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_uses_current_offers_own_strikethrough_and_stock" requirements="R-DNS-CARD-OFFER" />
     <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_with_missing_main_offer_does_not_borrow_one" requirements="R-DNS-CARD-OFFER" />
   </requirement>
@@ -1499,6 +1501,7 @@
     <test file="packages/mcp-core/tests/test_guide_contracts.py" name="test_price_and_partial_notes_match_wire" requirements="R-GUIDE-CONTRACTS" title="R-GUIDE-CONTRACTS: conditional, absent, partial and empty are different." />
   </requirement>
   <requirement id="R-HEALTH-CONTRACT" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
+    <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_offer_completeness_and_recovery" requirements="R-HEALTH-CONTRACT" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_attach_meta_keeps_an_informational_note_out_of_health" requirements="R-HEALTH-CONTRACT" title="R-ITEM-HONESTY: healthy is False for any doubt about the data, and an" />
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_challenge_and_customs_are_not_silent_success" requirements="R-HEALTH-CONTRACT" />
     <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_card_warns_then_recovers_before_caching" requirements="R-HEALTH-CONTRACT" title="The same item must be read again until a single current CNY amount is available." />
