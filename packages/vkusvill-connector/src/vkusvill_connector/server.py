@@ -29,9 +29,9 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Expose read-only VkusVill grocery search, product cards, and CLI selfcheck over anonymous HTTPS.
-# SCOPE: Paced bounded HTTP reads, strict slug/host validation, validated caching, tri-state drift canary.
+# SCOPE: Paced bounded HTTP reads, strict slug/host validation, validated caching excluding stock conflicts, tri-state drift canary.
 # DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/resilience/resources/output_schema/logging/redact; parser; models_output; settings.
-# LINKS: M-VKUSVILL; M-VKUSVILL-PARSER; M-HTTP-TIER; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-MCP-LOGGING; R-STDOUT.
+# LINKS: M-VKUSVILL; M-VKUSVILL-PARSER; M-HTTP-TIER; R-VKUSVILL-CONNECTOR.isolation; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-MCP-LOGGING; R-STDOUT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _classify_http_status: Map non-200 or empty HTTP responses to typed ConnectorErrors.
@@ -185,7 +185,9 @@ def _cacheable_html(html: str, *, kind: str, page: int = 1) -> bool:
             parsed = parser.parse_card(html)
             if parsed["status"] != parser.ParseStatus.OK or not parsed.get("title"):
                 return False
-            if parsed.get("in_stock") is not False and parsed.get("price_rub") is None:
+            if parsed.get("stock_conflict") or (
+                parsed.get("in_stock") is not False and parsed.get("price_rub") is None
+            ):
                 return False
             warnings = _refused_price_warnings([parsed]) + R.validate_offer(parsed, require_title=True)
             return not R.health_warnings(warnings)
@@ -471,6 +473,8 @@ async def vkusvill_card(
         warnings: list[str] = []
         if parsed.get("in_stock") is False:
             warnings.append("info:out_of_stock: item is out of stock on VkusVill (price_rub is null)")
+            if parsed.get("stock_conflict"):
+                warnings.append("stock_conflict: purchase control says unavailable despite positive schema.org stock")
         elif parsed.get("price_rub") is None and not parsed.get("price_text"):
             warnings.append("no_price: no usable everyday single-unit price on the card")
         warnings.extend(_refused_price_warnings([parsed]))

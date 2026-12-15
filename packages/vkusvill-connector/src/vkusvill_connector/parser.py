@@ -26,9 +26,9 @@ Key upstream behaviours encoded here (verified live 2026-12-03):
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Parse VkusVill search listings and product cards purely from UTF-8 HTML.
-# SCOPE: Slug/URL host validation, challenge detection, price-role/unit separation, scoped search & card parsing.
+# SCOPE: Slug/URL host validation, challenge detection, price-role/unit separation, scoped search & purchase-control stock.
 # DEPENDS: stdlib enum,html,json,math,re,typing,urllib.parse; mcp_core.kit, mcp_core.resilience.
-# LINKS: M-VKUSVILL; M-VKUSVILL-PARSER; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS; R-NO-PERSONAL-DATA.
+# LINKS: M-VKUSVILL; M-VKUSVILL-PARSER; R-VKUSVILL-CONNECTOR.prices; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS; R-NO-PERSONAL-DATA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ParseStatus: Enumerate search/card parse outcomes (OK, EMPTY, NO_PRODUCTS_FOUND, EMPTY_CARD, CAPTCHA).
@@ -48,6 +48,7 @@ import math
 import re
 import urllib.parse
 from enum import StrEnum
+from html.parser import HTMLParser
 from typing import Any
 
 from mcp_core import resilience as R
@@ -63,6 +64,7 @@ _GOODS_PATH_RE = re.compile(r"^/goods/([a-z0-9][a-z0-9_-]{0,180}-[1-9][0-9]{0,11
 _DIV_TAG_RE = re.compile(r"<(/?)div\b[^>]*>", re.IGNORECASE)
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
+_OUT_OF_STOCK = ("нет в наличии", "раскупили", "товар закончился", "временно отсутствует")
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 _WHOLESALE_NOTICE_RE = re.compile(
@@ -564,7 +566,7 @@ def _parse_listing_item(block: str) -> dict[str, Any] | None:
 
     low_blk = block.lower()
     in_stock: bool | None
-    if any(tok in low_blk for tok in ("нет в наличии", "раскупили", "товар закончился", "временно отсутствует")):
+    if any(tok in low_blk for tok in _OUT_OF_STOCK):
         in_stock = False
     elif btn_m is not None or "в корзину" in low_blk:
         in_stock = True
@@ -804,6 +806,65 @@ def _parse_additional_properties(props: Any) -> dict[str, Any]:
     return out
 
 
+class _MainCartStock(HTMLParser):
+    """Read only the current product's purchase control, not favourites or recommendations."""
+
+    _VOID_TAGS = frozenset(
+        ["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]
+    )
+
+    def __init__(self, product_id: str) -> None:
+        super().__init__()
+        self.product_id = product_id
+        self.unavailable = False
+        self.available = False
+        self._stack: list[tuple[str, str]] = []
+        self._label: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        # Keep the visibility and product scope of every non-void ancestor.
+        if tag in self._VOID_TAGS:
+            return
+        scope = self._stack[-1][1] if self._stack else ""
+        data = dict(attrs)
+        classes = (data.get("class") or "").split()
+        if (
+            scope == "ignore"
+            or tag in {"template", "noscript", "script", "style"}
+            or "hidden" in data
+            or (data.get("aria-hidden") or "").lower() == "true"
+            or {"hidden", "_hidden", "ProductCard", "VV26_ProductRecomSlider"}.intersection(classes)
+            or re.search(r"(?:display\s*:\s*none|visibility\s*:\s*hidden)", data.get("style") or "", re.I)
+            or any(
+                data.get(key) and data[key] != self.product_id for key in ("data-product-id", "data-xmlid", "data-id")
+            )
+        ):
+            scope = "ignore"
+        elif tag == "div" and "ProductLkBtns" in classes and "_detail" in classes:
+            scope = "detail"
+        elif tag == "div" and scope == "detail" and "_basket" in classes and "CartButton" in classes:
+            scope = "basket"
+        elif tag == "button" and scope == "basket" and "CartButton__content--add" in classes:
+            scope = "add"
+            self._label.clear()
+        self._stack.append((tag, scope))
+
+    def handle_data(self, data: str) -> None:
+        if self._stack and self._stack[-1][1] == "add":
+            self._label.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._stack or self._stack[-1][0] != tag:
+            return
+        _, scope = self._stack.pop()
+        if tag == "button" and scope == "add":
+            label = _WS_RE.sub(" ", " ".join(self._label)).strip().casefold()
+            if label in _OUT_OF_STOCK:
+                self.unavailable = True
+            elif label == "в корзину":
+                self.available = True
+
+
 def _stock_from_schema(availability_url: str) -> tuple[bool | None, str]:
     """Map schema.org availability URI to ``(in_stock, availability_label)``."""
     low = availability_url.strip().lower()
@@ -906,9 +967,19 @@ def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
     offers = product_ld.get("offers")
     avail_uri = (R.flatten_text(offers.get("availability")) or "") if isinstance(offers, dict) else ""
     in_stock, availability = _stock_from_schema(avail_uri)
-    if in_stock is None and col_html:
+    stock_conflict = False
+    if in_stock is not False and "CartButton__content--add" in col_html:
+        cart = _MainCartStock(product_id)
+        cart.feed(col_html)
+        if cart.unavailable:
+            stock_conflict = in_stock is True
+            in_stock, availability = False, "Нет в наличии"
+        elif in_stock is None and cart.available:
+            in_stock, availability = True, "В наличии"
+    elif in_stock is None and col_html:
+        # Preserve the legacy fallback only on cards without cart controls.
         low_col = col_html.lower()
-        if any(tok in low_col for tok in ("нет в наличии", "раскупили", "товар закончился", "временно отсутствует")):
+        if any(tok in low_col for tok in _OUT_OF_STOCK):
             in_stock, availability = False, "Нет в наличии"
         elif "в корзину" in low_col:
             in_stock, availability = True, "В наличии"
@@ -947,6 +1018,7 @@ def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
         "promo_notice": prices["promo_notice"],
         "in_stock": in_stock,
         "availability": availability,
+        "stock_conflict": stock_conflict,
         "rating": rating,
         "review_count": review_count,
         "composition": props["composition"],

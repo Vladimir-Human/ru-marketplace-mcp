@@ -393,6 +393,79 @@ def test_out_of_stock_clears_all_prices_on_search_and_card() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
+@pytest.mark.parametrize(
+    ("fixture", "unavailable", "everyday"),
+    [
+        ("card_milk.html", "Нет в наличии", 115.0),
+        ("card_cheese_varwt.html", "Временно отсутствует", 340.9),
+        ("card_orange_bulk.html", "Раскупили", 82.0),
+    ],
+)
+def test_main_cart_unavailable_beats_stale_schema(fixture: str, unavailable: str, everyday: float) -> None:
+    """Mutate only the main cart label, not a second recommended product or the JSON-LD."""
+    html = load(fixture)
+    assert "https://schema.org/InStock" in html
+    assert parser.parse_card(html)["price_rub"] == everyday
+    conflict = html.replace("В корзину", unavailable, 1)
+    parsed = parser.parse_card(conflict)
+    assert parsed["in_stock"] is False
+    assert parsed["availability"] == "Нет в наличии"
+    assert all(
+        parsed[key] is None
+        for key in ("price_rub", "unit_price_rub", "wholesale_price_rub", "card_price_rub", "old_price_rub")
+    )
+    assert parsed["unit_price_unit"] == ""
+    if fixture == "card_cheese_varwt.html":
+        assert parsed["is_weighted"] is True and parsed["weight_g"] == 100.0
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
+def test_only_current_cart_can_override_positive_schema() -> None:
+    html = load("card_milk.html")
+    # The capture includes the slider name in its initial provenance comment.
+    main, separator, recommended = html.rpartition("VV26_ProductRecomSlider")
+    assert main.count("В корзину") == recommended.count("В корзину") == 1
+    conflict = main.replace("В корзину", "Товар закончился", 1)
+    controls = [
+        main + separator + recommended.replace("В корзину", "Товар закончился"),
+        html.replace("</h1>", "</h1><p>Нет в наличии</p>", 1),
+        html.replace("Выбрать адрес", "Нет в наличии"),
+        html.replace("Выбрать магазин", "Нет в наличии"),
+        conflict.replace("Товар закончился", "<section hidden>Товар закончился</section>") + separator + recommended,
+        conflict.replace('data-product-id="49759"', 'data-product-id="49753"') + separator + recommended,
+        conflict.replace("ProductLkBtns _detail", "ProductLkBtns _detail hidden") + separator + recommended,
+        conflict.replace('class="CartButton _green _basket', 'aria-hidden="true" class="CartButton _green _basket')
+        + separator
+        + recommended,
+    ]
+    for control in controls:
+        assert control != html
+        card = parser.parse_card(control)
+        assert card["in_stock"] is True and card["price_rub"] == 115.0
+    assert parser.parse_card(conflict + separator + recommended)["in_stock"] is False
+    weighted = load("card_cheese_varwt.html")
+    tooltip = weighted.replace("Весовой товар", "Товар закончился", 1)
+    assert tooltip != weighted
+    cheese = parser.parse_card(tooltip)
+    assert cheese["in_stock"] is True and cheese["price_rub"] == 340.9
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
+def test_missing_schema_uses_the_product_control_not_adjacent_text() -> None:
+    html = load("card_milk.html").replace("https://schema.org/InStock", "", 1)
+    available = html.replace("</h1>", "</h1><p>Нет в наличии</p>", 1)
+    assert available != html
+    card = parser.parse_card(available)
+    assert card["in_stock"] is True and card["price_rub"] == 115.0
+
+    unavailable = html.replace("В корзину", "Нет&nbsp;в наличии", 1)
+    oos = parser.parse_card(unavailable)
+    assert oos["in_stock"] is False and oos["price_rub"] is None
+    assert not oos["stock_conflict"]
+
+
+@pytest.mark.req("R-NO-FABRICATION")
 def test_parse_card_flattens_drifted_jsonld_containers_without_repr_leak() -> None:
     """Drifted JSON-LD lists/dicts flatten cleanly via R.flatten_text and never leak Python repr()."""
     drifted = (
