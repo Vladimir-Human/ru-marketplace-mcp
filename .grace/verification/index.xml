@@ -1910,6 +1910,7 @@
     <test file="packages/nix-connector/tests/test_parser.py" name="test_decode_nix_html_decodes_real_windows_1251_bytes" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.encoding" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_payload_separates_two_price_and_single_price_rows" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.prices" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_and_selfcheck_keep_superprice_separate_from_supply_dates" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.isolation,R-NIX-CONNECTOR.prices" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_first_429_reports_active_cooldown" requirements="R-NIX-CONNECTOR.retry-hint" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_search_returns_parsed_items_from_real_fixture" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.isolation" />
   </requirement>
   <requirement id="R-NO-FABRICATION" kind="rule" state="tested">

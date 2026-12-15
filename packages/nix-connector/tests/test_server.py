@@ -505,12 +505,43 @@ async def test_nix_http_helpers_respect_host_cooldowns(monkeypatch: pytest.Monke
 
     monkeypatch.setattr(server._settings, "net_retries", 0)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        status, _raw, _enc, _loc = await server._get_bytes_with_retries(
-            client, f"{server.SITE_BASE}/goods.php?good_id=1"
-        )
-        assert status == 429
+        with pytest.raises(RateLimitedError) as first:
+            await server._get_bytes_with_retries(client, f"{server.SITE_BASE}/goods.php?good_id=1")
+        assert first.value.retry_after_s is not None and 29 < first.value.retry_after_s <= 30
         assert hits == 1
 
         with pytest.raises(RateLimitedError):
             await server._post_fast_search(client, "cookie", "cpu", 1, "moscow")
         assert hits == 1, "active HostCooldowns window recorded by GET must fast-fail POST without hitting upstream"
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.retry-hint")
+@pytest.mark.parametrize("header", ["30", None, "invalid"])
+@pytest.mark.parametrize("mode", ["search", "bootstrap", "id", "url"])
+async def test_first_429_reports_active_cooldown(monkeypatch: pytest.MonkeyPatch, header, mode) -> None:
+    hits = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        hits.append((request.method, request.url.path))
+        return httpx.Response(429, headers={"Retry-After": header} if header is not None else {})
+
+    monkeypatch.setattr(server, "build_client", lambda **_: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    if mode == "search":
+        monkeypatch.setattr(server, "_anon_cookie", "fixture-cookie")
+    if mode in ("search", "bootstrap"):
+        name, args = "nix_search", {"query": "cpu"}
+    else:
+        product = "321164" if mode == "id" else "https://www.nix.ru/autocatalog/cpu/Test_321164.html"
+        name, args = "nix_card", {"good_id_or_url": product}
+    async with Client(server.mcp) as client:
+        for _ in range(2):
+            res = await client.call_tool(name, args, raise_on_error=False)
+            assert res.is_error
+            payload = json.loads(res.content[0].text)
+            assert payload["error"] == "rate_limited"
+            delay = payload.get("retry_after_s", 0)
+            if header == "30":
+                assert 29 < delay <= 30, payload
+            else:
+                assert delay == 0, payload
+    assert len(hits) == (1 if header == "30" else 2)

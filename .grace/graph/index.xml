@@ -214,7 +214,7 @@
       <file path="packages/kns-connector/src/kns_connector/settings.py" note="KNS_* operational settings." />
     </module>
     <module id="M-KNS-PARSER" requirements="R-KNS-CONNECTOR" file="packages/kns-connector/src/kns_connector/parser.py" purpose="Pure offline HTML parser for kns.ru search, 1-hop card redirects, empty spec_offers filtering and product cards" depends="M-RESILIENCE,M-KIT" exports="parse_search,parse_card" />
-    <module id="M-NIX" requirements="R-NIX-CONNECTOR" file="packages/nix-connector/src/nix_connector/server.py" purpose="Anonymous paced HTTPS connector for NIX (nix.ru) FastSearch JSON, cp1251 cards and CLI selfcheck" depends="M-NIX-PARSER,M-HTTP-TIER,M-CACHE,M-ERRORS,M-RESILIENCE,M-MODELS,M-OUTPUT-SCHEMA,M-RESOURCES,M-KIT,M-LOGGING,M-REDACT; FastMCP,httpx,pydantic" exports="mcp,nix_search,nix_card,nix_selfcheck,SERVER_VERSION">
+    <module id="M-NIX" requirements="R-NIX-CONNECTOR" file="packages/nix-connector/src/nix_connector/server.py" purpose="Anonymous paced HTTPS connector for NIX (nix.ru) FastSearch JSON, cp1251 cards and CLI selfcheck; the first HTTP 429 reports the active host cooldown" depends="M-NIX-PARSER,M-HTTP-TIER,M-PACING,M-CACHE,M-ERRORS,M-RESILIENCE,M-MODELS,M-OUTPUT-SCHEMA,M-RESOURCES,M-KIT,M-LOGGING,M-REDACT; FastMCP,httpx,pydantic" exports="mcp,nix_search,nix_card,nix_selfcheck,SERVER_VERSION">
       <file path="packages/nix-connector/src/nix_connector/models_output.py" note="Typed output models keeping everyday price_rub separate from superprice_rub and corporate_price_rub." />
       <file path="packages/nix-connector/src/nix_connector/settings.py" note="NIX_* operational settings." />
     </module>

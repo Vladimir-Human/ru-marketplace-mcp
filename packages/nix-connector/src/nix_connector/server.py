@@ -76,6 +76,7 @@ from mcp_core.errors import (
 from mcp_core.kit import url_on_hosts
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
+from mcp_core.pacing import host_cooldowns
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.transport import (
@@ -146,13 +147,21 @@ def _proxy() -> str | None:
 # START_BLOCK_HTTP_FETCH
 
 
+def _raise_http_cooldown(status: int, url: str) -> None:
+    if status == 429:
+        # Report the pause already recorded by the shared HTTP tier, not an
+        # independently parsed header or a new delay.
+        remaining = host_cooldowns().remaining(urllib.parse.urlsplit(url).hostname or "")
+        raise RateLimitedError("nix", retry_after_s=remaining or None)
+
+
 async def _get_bytes_with_retries(
     client: httpx.AsyncClient,
     url: str,
     *,
     headers: dict[str, str] | None = None,
 ) -> tuple[int, bytes, str, str]:
-    """Bounded retried GET via shared ``request_with_retries`` (respects HostCooldowns)."""
+    """Bounded GET via shared HTTP tier; report the recorded cooldown on 429."""
     resp = await request_with_retries(
         client,
         "GET",
@@ -166,6 +175,7 @@ async def _get_bytes_with_retries(
         provider="nix",
         label="nix_card",
     )
+    _raise_http_cooldown(resp.status_code, url)
     return resp.status_code, resp.raw_bytes, resp.encoding, resp.location
 
 
@@ -232,6 +242,7 @@ async def _post_fast_search(
         provider="nix",
         label="nix_search",
     )
+    _raise_http_cooldown(resp.status_code, url)
     return resp.status_code, resp.text
 
 
