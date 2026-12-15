@@ -248,6 +248,45 @@ def test_card_uses_current_offers_own_strikethrough_and_stock() -> None:
     assert payload["is_available"] is True
 
 
+@pytest.mark.req("R-DNS-CARD-OFFER", "R-NO-FABRICATION")
+@pytest.mark.parametrize("kind", ["related-products", "RelatedProducts", "Recommendations", "recommendations"])
+@pytest.mark.parametrize("missing", [False, True], ids=["complete", "rail-only"])
+def test_card_ignores_related_products_between_the_title_and_buy_block(kind: str, missing: bool) -> None:
+    """An inline recommendation cannot supply an amount or a stock signal, even without a main offer."""
+    payload = _mutate_card(
+        "const related = document.createElement('div');"
+        f"related.className = {json.dumps(kind)};"
+        "related.append(...rail.children);"
+        "top.querySelector('h1').after(related);" + ("price.remove(); stock.remove();" if missing else "")
+    )
+    assert payload["title"].startswith('16" Ноутбук HUAWEI')
+    assert payload["price_text"] == (None if missing else "58 999 ₽")
+    assert payload["old_price_text"] is None
+    assert payload["availability_text"] == (None if missing else "В наличии")
+    assert payload["is_available"] is (None if missing else True)
+
+
+@pytest.mark.req("R-DNS-CARD-OFFER", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    "layout,has_title",
+    [
+        ("", True),
+        ("top.replaceWith(...top.children);", True),
+        ("top.before(top.querySelector('h1'));", True),
+        ("top.querySelector('h1').remove();", False),
+    ],
+    ids=["card", "no-top", "title-outside", "only-foreign-title"],
+)
+def test_card_title_ignores_preceding_recommendation_heading(layout: str, has_title: bool) -> None:
+    """A heading in an accessory rail is never the name of the main product."""
+    payload = _mutate_card("rail.insertAdjacentHTML('afterbegin', '<h1>Accessory</h1>'); top.before(rail);" + layout)
+    if has_title:
+        assert payload["title"].startswith('16" Ноутбук HUAWEI')
+    else:
+        assert payload["title"] is None
+    assert (payload["price_text"], payload["old_price_text"], payload["is_available"]) == ("58 999 ₽", None, True)
+
+
 @pytest.mark.req("R-DNS-CARD-OFFER.recovery", "R-HEALTH-CONTRACT", "R-CACHE-VALIDATED")
 @pytest.mark.parametrize("variant", ["rail-only", "no-rail", "out-of-stock", "in-stock"])
 async def test_card_offer_completeness_and_recovery(monkeypatch: pytest.MonkeyPatch, variant: str) -> None:

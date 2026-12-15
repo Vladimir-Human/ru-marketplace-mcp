@@ -33,7 +33,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # _render_search: Render a search page; once more when no tile carries a price (R-DNS-FIRST-VISIT-PRICES).
 # _is_qrator_wall: Detect positive document-title or Qrator-markup evidence.
 # dns_search: Reject walls before mapping/cache; flag unrecognized empty grids; warn when a required key vanishes.
-# dns_card: Read only the main offer; reject walls and do not cache offers with neither price nor stock.
+# dns_card: Scope title, prices and stock to the main product; reject walls and never cache offers missing both signals.
 # dns_selfcheck: Classify walls as inconclusive/blocked; not an MCP tool.
 # END_MODULE_MAP
 
@@ -279,17 +279,12 @@ _SEARCH_EXTRACT_TEMPLATE = """
 _CARD_EXTRACT_TEMPLATE = """
 () => {
     //__SHARED_HELPERS__
-    // h1 is the product name on a card page; the generic [class*="title"] fallback
-    // could otherwise pick a section heading.
-    const titleEl = document.querySelector('h1')
-        || document.querySelector('[class*="product-card-top__title"]');
-    const title = cleanText(titleEl) || null;
-
     // A recommendation can wrap a mini-card or sit inside the main card.
     // Skip foreign ancestors when picking a node, and foreign descendants
     // when reading a wrapper's text. Never modify the operator's live DOM.
     const excluded = 'script, style, noscript, template, aside, .catalog-product, .product-card-top, '
-        + '[class*="recommend"], [class*="accessor"], [class*="analog"], [class*="similar"], '
+        + '[class*="recommend" i], [class~="related-products" i], [class~="relatedproducts" i], '
+        + '[class*="accessor"], [class*="analog"], [class*="similar"], '
         + '[class*="carousel"], [class*="slider"]';
     const belongsTo = (el, root) => {
         for (let node = el; node && node !== root; node = node.parentElement) {
@@ -308,7 +303,12 @@ _CARD_EXTRACT_TEMPLATE = """
     // Test its parents for rails, then prefer the top holding the product title.
     const tops = Array.from(body.querySelectorAll('.product-card-top:not(aside):not(.catalog-product)'))
         .filter(top => belongsTo(top.parentElement, body));
-    const scope = tops.find(top => top.contains(titleEl)) || tops[0] || body;
+    // Give a product heading in the card priority over a heading in a rail.
+    // Some layouts put the heading next to the card or omit the wrapper.
+    const titleIn = root => firstIn(root, 'h1') || firstIn(root, '[class*="product-card-top__title"]');
+    const scope = tops.find(top => titleIn(top)) || tops[0] || body;
+    const titleEl = titleIn(scope) || (scope === body ? null : titleIn(body));
+    const title = cleanTextWithout(titleEl, [excluded]);
     const pickScopedPrice = (sel, dropSelectors) => {
         let fallback = null;
         for (const el of scope.querySelectorAll(sel)) {
