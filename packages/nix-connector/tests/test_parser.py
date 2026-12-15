@@ -262,6 +262,13 @@ def test_card_superprice_only_uses_its_own_span(amount: str, expected: float | N
     ("offers", "expected"),
     [
         ('<span class="superprice">1 031</span><span> руб/мес</span>', None),
+        ('<span class="superprice">1 031</span><span> руб. в месяц</span>', None),
+        ('<span class="superprice">1 031</span><span>₽ в месяц</span>', None),
+        ('<span class="superprice">1 031</span><span><b>руб/мес</b></span>', None),
+        ('<span class="superprice">1 031</span>&nbsp;<span>руб/мес</span>', None),
+        ('<span class="superprice">1 031</span> ₽ / месяц', None),
+        ('<span class="superprice">27 655 руб.</span><span>10.12 в 18:00, по предоплате</span>', 27655.0),
+        ('<span class="superprice">27 655 руб.</span><div><span>руб/мес</span></div>', 27655.0),
         ('<span class="superprice">27 655 / 26 000 руб.</span><span class="superprice"></span>', None),
         ('<span class="superprice">27 655 руб.</span><span class="superprice"></span>', 27655.0),
     ],

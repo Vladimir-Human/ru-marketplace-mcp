@@ -65,7 +65,8 @@ _WS_RE = re.compile(r"\s+")
 _DIV_TAG_RE = re.compile(r"<(/?)div\b[^>]*>", re.IGNORECASE)
 _SUPERPRICE_CLASS = r"""\sclass\s*=\s*["'](?:[^"']*\s)?superprice(?:\s[^"']*)?["']"""
 _OFFER_TAG_RE = re.compile(r"<(/?)(span|div)\b[^>]*>", re.IGNORECASE)
-_MONTHLY_UNIT_RE = re.compile(r"^(?:(?:руб\.?|₽)?\s*/\s*(?:мес|месяц)\b|в\s+месяц\b)", re.IGNORECASE)
+_MONTHLY_UNIT_RE = re.compile(r"^(?:руб\.?|₽)?\s*(?:/\s*мес(?:яц)?\b|в\s+месяц\b)", re.IGNORECASE)
+_INLINE_UNIT_TAG_RE = re.compile(r"<(/?)(span|b|strong|i|em|small)\b[^>]*>", re.IGNORECASE)
 _DECOY_DIV_RE = re.compile(
     r"""<div\b[^>]*(?:\sid\s*=\s*["']online_credit["']"""
     r"""|\sclass\s*=\s*["'](?:[^"']*\s)?pc-component-used(?:\s[^"']*)?["'])[^>]*>""",
@@ -474,6 +475,25 @@ def _parse_specs_table(html: str, *, max_specs: int = 30) -> dict[str, str]:
     return specs
 
 
+def _adjacent_price_unit(html: str) -> str:
+    """Read a short inline prefix without crossing a block, media, or parent boundary."""
+    stack: list[str] = []
+    end = 0
+    for tag in _HTML_TAG_RE.finditer(html):
+        inline = _INLINE_UNIT_TAG_RE.fullmatch(tag.group())
+        if not inline:
+            return _clean_text(html[: tag.start()])
+        name = inline.group(2).lower()
+        if not inline.group(1):
+            stack.append(name)
+        elif not stack or stack.pop() != name:
+            return _clean_text(html[: tag.start()])
+        elif not stack:
+            return _clean_text(html[: tag.end()])
+        end = tag.end()
+    return _clean_text(html[:end] if stack else html.split("<", 1)[0])
+
+
 def _card_superprice_text(html: str) -> str:
     """Stop at the matching span, not at the last span of the offer div."""
     if "superprice" not in html.lower():
@@ -521,9 +541,7 @@ def _card_superprice_text(html: str) -> str:
             if not value:
                 continue
             # An adjacent unit can still qualify the amount as a monthly payment.
-            tail = html[tag.end() : tag.end() + 256]
-            sibling = re.match(r"\s*<span\b[^>]*>([^<]*)</span>", tail, re.IGNORECASE)
-            unit = _clean_text(sibling.group(1) if sibling else tail.split("<", 1)[0])
+            unit = _adjacent_price_unit(html[tag.end() : tag.end() + 256])
             if _MONTHLY_UNIT_RE.match(unit):
                 return "monthly installment, not a superprice"
             if raw is not None and R.coerce_price(raw) != R.coerce_price(value):
