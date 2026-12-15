@@ -2059,6 +2059,7 @@
     <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_card_official_api_zero_price_stays_none" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_ambiguous_disclosures_do_not_assign_a_number_to_the_wrong_store" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_current_seller_cell_requires_an_explicit_seller_id" requirements="R-NO-FABRICATION" title="Synthetic: sellerId is meaningful if present, a UI cell's id is not." />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_malformed_second_name_does_not_make_codes_attributable" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_seller_id_independent_of_widget_order" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_club_only_price_preserved_without_promoting_to_price_rub" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_invalid_prices_never_become_zero" requirements="R-NO-FABRICATION" />
@@ -2122,6 +2123,7 @@
     <test file="packages/nix-connector/tests/test_server.py" name="test_output_models_contain_no_sensitive_personal_field_names" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_bad_seller_id_on_mcp_wire_is_typed_and_never_echoes_input" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_mixed_names_do_not_export_contact_or_address" requirements="R-NO-PERSONAL-DATA" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_reject_names_with_address_or_contact_shapes_without_separators" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_tier_one_error_has_no_disclosure_excerpt_in_debug_logs" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_public_reviews_omit_author" requirements="R-NO-PERSONAL-DATA.removed" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_output_schemas_contain_zero_personal_fields" requirements="R-NO-PERSONAL-DATA" />
@@ -2308,13 +2310,15 @@
   <requirement id="R-OZON-SELLER" kind="requirement" state="tested" gaps="G-OZON-SELLER-LIVE">
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_ambiguous_disclosures_do_not_assign_a_number_to_the_wrong_store" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_bad_seller_id_on_mcp_wire_is_typed_and_never_echoes_input" requirements="R-OZON-SELLER.disclosure" />
-    <test file="packages/ozon-connector/tests/test_seller.py" name="test_bare_number_is_not_by_itself_a_phone" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_card_does_not_guess_missing_or_conflicting_seller_id" requirements="R-OZON-SELLER" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_card_id_round_trips_to_public_seller" requirements="R-OZON-SELLER,R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_current_seller_cell_requires_an_explicit_seller_id" requirements="R-OZON-SELLER.disclosure" title="Synthetic: sellerId is meaningful if present, a UI cell's id is not." />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_invalid_ids_and_official_mode_do_not_fetch" requirements="R-OZON-SELLER" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_malformed_second_name_does_not_make_codes_attributable" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_mixed_names_do_not_export_contact_or_address" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_no_seller_text_in_transport_failures" requirements="R-OZON-SELLER.disclosure" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_preserve_whole_plain_quoted_and_numeric_registered_names" requirements="R-OZON-SELLER.disclosure" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_reject_names_with_address_or_contact_shapes_without_separators" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_return_only_labelled_format_valid_codes" requirements="R-OZON-SELLER" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_seller_errors_are_distinct_and_have_no_body_preview" requirements="R-OZON-SELLER" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_seller_id_independent_of_widget_order" requirements="R-OZON-SELLER.disclosure" />

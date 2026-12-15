@@ -215,9 +215,58 @@ async def test_mixed_names_do_not_export_contact_or_address(monkeypatch, line):
     assert line not in result.model_dump_json()
 
 
+@pytest.mark.req("R-OZON-SELLER.disclosure", "R-NO-PERSONAL-DATA")
+@pytest.mark.parametrize(
+    ("field", "line"),
+    [
+        ("full_name", "ООО Тест 101000 Заповедный Вымышленная 1"),
+        ("full_name", "Полное наименование: ООО Тест Заповедный Вымышленная 1"),
+        ("name", "Название магазина: Тест Заповедный Вымышленная 1"),
+        ("full_name", "ООО «Тест» Заповедный"),
+        ("full_name", "ООО «Тест 101000 Заповедный Вымышленная 1»"),
+        ("full_name", "Full legal name: Example Ltd 101000"),
+        ("name", "Название магазина: Store101000"),
+        ("full_name", "ООО Тест&#xff11;&#xff10;&#xff11;&#xff10;&#xff10;&#xff10; Вымышленная 2"),
+        ("name", "Название магазина: Тест 8-0000123"),
+    ],
+)
+def test_reject_names_with_address_or_contact_shapes_without_separators(field, line):
+    from ozon_connector.seller import parse_disclosure
+
+    widgets = json.loads(disclosure(line, "ИНН: 0123456789"))["widgetStates"]
+    fields, warnings = parse_disclosure(widgets)
+    assert fields == {"inn": "0123456789"}
+    assert warnings == [f"invalid_seller_field: {field} is malformed or conflicting"]
+
+
+@pytest.mark.req("R-OZON-SELLER.disclosure", "R-NO-FABRICATION")
+@pytest.mark.parametrize("reverse", [False, True])
+def test_malformed_second_name_does_not_make_codes_attributable(reverse):
+    from ozon_connector.seller import parse_disclosure
+
+    names = ["ООО Первый", "ООО Второй адрес Заповедный Вымышленная 4"]
+    if reverse:
+        names.reverse()
+    widgets = json.loads(disclosure(names[0], "ИНН: 0123456789", names[1]))["widgetStates"]
+    fields, warnings = parse_disclosure(widgets)
+    assert fields == {}
+    assert warnings == ["invalid_seller_field: full_name is malformed or conflicting"]
+
+
 @pytest.mark.req("R-OZON-SELLER.disclosure")
-@pytest.mark.parametrize("text", ["ООО Тест 1234567", "ООО «Ромашка-7»", "АО Магазин 24"])
-async def test_bare_number_is_not_by_itself_a_phone(monkeypatch, text):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ООО Тест 1234567",
+        "ООО «Ромашка-7»",
+        "АО Магазин 24",
+        "ООО «Северная Торговая Компания»",
+        "ООО Северная Торговая Компания",
+        "ИП Тестов Пример Примерович",
+        "ООО 7-Листьев",
+    ],
+)
+async def test_preserve_whole_plain_quoted_and_numeric_registered_names(monkeypatch, text):
     monkeypatch.setenv("OZON_API_MODE", "web")
     monkeypatch.setattr(server, "_fetch_composer", AsyncMock(return_value=(200, disclosure(text), "cdp")))
     result = await server.ozon_seller(42)

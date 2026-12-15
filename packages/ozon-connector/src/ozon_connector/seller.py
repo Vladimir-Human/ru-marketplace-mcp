@@ -44,9 +44,11 @@ _LABEL = re.compile(
 )
 # Unlabelled names are recognized only on standalone lines with a legal-form prefix.
 _LEGAL_FORM = re.compile(
-    r"^(?:ООО|АО|ПАО|ОАО|ЗАО|ИП|Общество с ограниченной ответственностью|Индивидуальный предприниматель)\s+\S",
+    r"^(?:ООО|АО|ПАО|ОАО|ЗАО|ИП|Общество с ограниченной ответственностью|Индивидуальный предприниматель)\s+(?=\S)",
     re.IGNORECASE,
 )
+_QUOTED_NAME = re.compile(r'«([^«»"]+)»|"([^«»"]+)"')
+_NAME_NUMBER = re.compile(r"[0-9]+")
 # A name is one line, not a free-text excerpt. Do not salvage a prefix from
 # mixed contact lines; a shorter legal name would be a different assertion.
 _CONTACT = re.compile(
@@ -61,12 +63,34 @@ _CONTACT = re.compile(
 
 
 def _name_only(value: str) -> bool:
-    """Allow simple names, not arbitrary disclosure text, HTML, URLs or addresses."""
-    return (
-        0 < len(value) <= 240
-        and any(ch.isalpha() for ch in value)
-        and all(ch.isalnum() or ch in " &«»'’\"-–" for ch in value)
-        and not _CONTACT.search(value)
+    """Accept only whole name-shaped values; never extract a plausible prefix."""
+    if not (
+        0 < len(value) <= 240 and all(ch.isalnum() or ch in " &«»'’\"-–" for ch in value) and not _CONTACT.search(value)
+    ):
+        return False
+    name = _LEGAL_FORM.sub("", value, count=1)
+    if quoted := _QUOTED_NAME.fullmatch(name):
+        name = quoted[1] or quoted[2]
+    elif any(ch in name for ch in '«»"'):
+        return False  # Unbalanced quote or unexplained material outside the quotation.
+    if not any(ch.isalpha() for ch in name):
+        return False
+    if any(ch.isnumeric() and not ch.isalpha() and not ("0" <= ch <= "9") for ch in name):
+        return False
+
+    # Contact and address text may not contain a separator or an address label.
+    # Accept a single short brand number, not postal-code-sized numbers or
+    # multi-word text followed by a building number. Keep a standalone seven-
+    # digit suffix on a single brand word, which is not evidence of contact by itself.
+    numbers = _NAME_NUMBER.findall(name)
+    if not numbers:
+        return True
+    if len(numbers) != 1:
+        return False
+    number = numbers[0]
+    words = name.split()
+    return (len(words) == 1 and len(number) <= 4) or (
+        len(words) == 2 and words[-1] == number and (len(number) <= 4 or len(number) == 7)
     )
 
 
@@ -129,6 +153,7 @@ def parse_disclosure(widgets: dict[str, Any]) -> tuple[dict[str, str], list[str]
     """Return validated values and warnings. Empty fields with no warnings signal unknown shape."""
     fields: dict[str, str] = {}
     invalid: set[str] = set()
+    seen_names: dict[str, str] = {}
     ambiguous_store = False
     for line in _disclosure_lines(widgets):
         matches = list(_LABEL.finditer(line))
@@ -144,8 +169,11 @@ def parse_disclosure(widgets: dict[str, Any]) -> tuple[dict[str, str], list[str]
             # ambiguous, not permission to silently select the first one.
             valid = bool(re.fullmatch(pattern, value)) if pattern else _name_only(value)
             conflict = field in fields and fields[field] != value
-            if valid and conflict and field in {"name", "full_name"}:
-                ambiguous_store = True
+            if not pattern:
+                # A rejected name is not permission to assign potentially
+                # unrelated codes to a different name in the same modal.
+                conflict = seen_names.setdefault(field, value) != value
+                ambiguous_store |= conflict
             if not valid or conflict:
                 invalid.add(field)
             elif field not in invalid:
