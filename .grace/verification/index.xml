@@ -2819,6 +2819,7 @@
     <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_card_prices_follow_the_main_panel_not_the_hidden_header" requirements="R-TAOBAO-CARD-PRICE" title="Independently mutate the two price copies in the same captured item card." />
     <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_card_warns_then_recovers_before_caching" requirements="R-TAOBAO-CARD-PRICE" title="The same item must be read again until a single current CNY amount is available." />
     <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_live_price_is_assembled_from_the_split_spans" requirements="R-TAOBAO-CARD-PRICE" title="￥83.6 is what the buyer pays (店铺优惠后); ￥95 is the before-discount" />
+    <test file="packages/taobao-connector/tests/test_card_rendered_visibility.py" name="test_rendered_price_and_challenge_through_mcp" requirements="R-TAOBAO-CARD-PRICE" />
   </requirement>
   <requirement id="R-TAOBAO-GRID-LOADING" kind="requirement" state="tested">
     <test file="packages/taobao-connector/tests/test_search_loading.py" name="test_a_page_with_login_routes_is_never_polled_as_a_loading_grid" requirements="R-TAOBAO-GRID-LOADING" title="Pre-release audit 2026-10-30: «加载中» alone used to turn this page into a retryable timeout." />

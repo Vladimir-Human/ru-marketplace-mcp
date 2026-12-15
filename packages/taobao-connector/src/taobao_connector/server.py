@@ -386,30 +386,52 @@ _CARD_EXTRACT_TEMPLATE = """
         title = (titleEl ? cleanText(titleEl) : null) || document.title || null;
     }
 
-    // R-TAOBAO-CARD-PRICE: once the card labels price roles, only a current
-    // block can supply the payable amount. An empty highlightPrice and a
-    // surviving subPrice must not fall back to a glyph scan of the wrapper.
-    // The modern item repeats the price in a hidden sticky header before
-    // the SKU panel. Its stale copy must never substitute for the main one.
+    // R-TAOBAO-CARD-PRICE: only the main SKU current role supplies the
+    // payable price, never the original price or a hidden sticky copy.
     const panel = document.getElementById('tbpcDetail_SkuPanelBody');
-    const priceRoot = selectRegularPriceRoot(panel || document, '[class*="priceWrap"], [class*="PriceWrap"]')
-        || panel || document.body;
-    const currentSelector = '[class*="highlightPrice"], .Price--current';
-    const originalSelector = '[class*="subPrice"], .Price--original';
-    const notCurrent = originalSelector + ', del, s, strike, [style*="line-through" i]';
-    const concealed = '[hidden], [aria-hidden="true" i], [style*="display:none" i], [style*="display: none" i], '
-        + '[style*="visibility:hidden" i], [style*="visibility: hidden" i]';
-    const excludedRole = (block, current) => {
-        for (let node = block; node; node = node.parentElement) {
-            if (node.matches(concealed) || (current && node.matches(notCurrent))) return true;
-        }
+    const styleCache = new WeakMap();
+    const rendered = (node) => {
+        if (!styleCache.has(node)) styleCache.set(node, window.getComputedStyle(node));
+        return styleCache.get(node);
+    };
+    const concealed = 'script, style, [hidden], [aria-hidden="true" i]';
+    const hardHidden = (node) => node.matches(concealed) || rendered(node).display === 'none';
+    const blocked = (node, exclude) => {
+        for (; node; node = node.parentElement) if (hardHidden(node) || exclude?.(node)) return true;
         return false;
     };
+    // A descendant can restore CSS visibility, but not ancestor display:none.
+    const visibleTexts = (root, exclude) => {
+        if (blocked(root, exclude)) return '';
+        const parts = [];
+        const walker = document.createTreeWalker(root, 5, {
+            acceptNode(node) {
+                if (node.nodeType !== 3) return hardHidden(node) || exclude?.(node) ? 2 : 3;
+                const v = rendered(node.parentElement).visibility;
+                return v === 'hidden' || v === 'collapse' ? 2 : 1;
+            }
+        });
+        while (walker.nextNode()) parts.push(walker.currentNode.textContent || '');
+        return parts.join('');
+    };
+    const scope = panel || document;
+    const wrapSelector = '[class*="priceWrap"], [class*="PriceWrap"]';
+    const structuralRoot = selectRegularPriceRoot(scope, wrapSelector);
+    const priceRoot = Array.from(scope.querySelectorAll(wrapSelector))
+        .find(node => !isNonRegularPriceKind(node, scope) && !blocked(node))
+        || structuralRoot || panel || document.body;
+    const currentSelector = '[class*="highlightPrice"], .Price--current';
+    const originalSelector = '[class*="subPrice"], .Price--original';
+    const struck = (node, style = rendered(node)) => /\\bline-through\\b/.test(style.textDecorationLine || style.textDecoration);
     const readRole = (root, selector) => {
         const texts = new Set();
+        const current = selector === currentSelector;
         for (const block of root.querySelectorAll(selector)) {
-            if (isNonRegularPriceKind(block, root) || excludedRole(block, selector === currentSelector)) continue;
-            const text = cleanPriceText(block, ['[class*="title"]', 'script', 'style', notCurrent, concealed]);
+            const exclude = (node) => isNonRegularPriceKind(node, block)
+                || node.matches('[class*="title"]')
+                || (node !== block && node.matches(originalSelector))
+                || (current && (node.matches(originalSelector + ', del, s, strike') || struck(node)));
+            const text = visibleTexts(block, exclude).replace(/\\s+/g, ' ').trim();
             if (!text || isNonRegularPriceText(text)) continue;
             // A partially rendered range can have just ONE number. Do not
             // pass even that endpoint to coerce_price as a single amount.
@@ -419,7 +441,8 @@ _CARD_EXTRACT_TEMPLATE = """
             for (const part of block.querySelectorAll('[class*="text"], .Price--priceText')) {
                 const next = part.nextSibling;
                 if (next && /\\d$/.test(part.textContent) && /^\\d/.test(next.textContent)
-                    && !isNonRegularPriceKind(next, block)) return null;
+                    && visibleTexts(part, exclude).trim()
+                    && (next.nodeType !== 1 || visibleTexts(next, exclude).trim())) return null;
             }
             texts.add(text);
         }
@@ -476,24 +499,8 @@ _CARD_EXTRACT_TEMPLATE = """
     // and the verdict is Python's, not the browser's.
     const punishUrl = /\\/punish\\b|x5secdata=/i.test(String(location && location.href || '')) ? ' punish' : '';
     const wallText = (cleanTextWithout(document.body, ['script', 'style']) || '') + punishUrl;
-    // A card has no search-items gate: discard passive hidden widget subtrees
-    // before transporting challenge text, rather than trusting its title/price.
-    // 5 = SHOW_ELEMENT | SHOW_TEXT; 1/2/3 = ACCEPT/REJECT/SKIP.
-    const challengeParts = [];
-    const challengeWalker = document.createTreeWalker(document.body, 5, {
-        acceptNode(node) {
-            if (node.nodeType === 3) return 1;
-            if (node.matches('script, style, [hidden], [aria-hidden="true"]')) return 2;
-            const style = window.getComputedStyle(node);
-            if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return 2;
-            return 3;
-        }
-    });
-    let challengeNode;
-    while ((challengeNode = challengeWalker.nextNode())) {
-        challengeParts.push(challengeNode.textContent || '');
-    }
-    if (punishUrl) challengeParts.push(punishUrl);
+    // A card has no search-items gate; only rendered challenge wording counts.
+    const challengeText = visibleTexts(document.body) + punishUrl;
     return JSON.stringify({
         title: title,
         ...prices,
@@ -504,7 +511,7 @@ _CARD_EXTRACT_TEMPLATE = """
         anchors_total: document.querySelectorAll('a[href]').length,
         login_anchors: document.querySelectorAll('a[href*="login.jhtml"], a[href*="register.jhtml"]').length,
         body_snippet: wallText.slice(0, 2000),
-        challenge_snippet: challengeParts.join('').replace(/\\s+/g, ' ').trim().slice(0, 2000)
+        challenge_snippet: challengeText.replace(/\\s+/g, ' ').trim().slice(0, 2000)
     });
 }
 """
