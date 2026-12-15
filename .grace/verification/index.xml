@@ -2063,6 +2063,7 @@
     <test file="packages/metro-connector/tests/test_parser.py" name="test_parse_search_weighed_cheese_separates_pack_price_from_per_kg_unit_and_tiers" requirements="R-NO-FABRICATION" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_card_by_slug_and_article_from_real_fixtures" requirements="R-NO-FABRICATION" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_search_returns_parsed_items_with_wholesale_tiers" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_card_monthly_unit_inline_ownership" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_ignores_decoys_and_rejects_conflicting_siblings" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_only_uses_its_own_span" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_rejects_adjacent_monthly_unit_and_preserves_refusal" requirements="R-NO-FABRICATION" />

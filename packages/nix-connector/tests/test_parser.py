@@ -361,3 +361,151 @@ def test_parse_card_refused_visible_price_never_resurrects_meta_and_oos_clears_p
     assert oos_parsed["price_rub"] is None
     assert oos_parsed["superprice_rub"] is None
     assert oos_parsed["corporate_price_rub"] is None
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("offers", "price", "healthy"),
+    [
+        pytest.param(
+            '<span class="superprice">1 031</span><span>руб.</span><span> в месяц</span>',
+            None,
+            False,
+            id="unit-two-siblings",
+        ),
+        pytest.param('<span class="superprice">1 031</span><b>руб</b>/мес', None, False, id="unit-bold-split"),
+        pytest.param(
+            '<span class="superprice">1 031</span><span></span><span>руб/мес</span>', None, False, id="unit-empty"
+        ),
+        pytest.param(
+            '<span class="superprice">1 031</span><!-- подсказка --><span>руб/мес.</span>',
+            None,
+            False,
+            id="unit-comment",
+        ),
+        pytest.param('<span class="superprice">1 031</span><em>руб/мес</em>', None, False, id="unit-em"),
+        pytest.param('<span class="superprice">1 031</span> р./мес.', None, False, id="unit-abbrev"),
+        pytest.param('<span class="superprice">1 031</span> руб. в мес.', None, False, id="unit-abbrev-full"),
+        pytest.param(
+            '<span class="superprice">1 031</span><span>руб/</span><span>мес</span>', None, False, id="unit-slash"
+        ),
+        pytest.param('<span class="superprice">1 031</span><a>руб/мес</a>', None, False, id="unit-link"),
+        pytest.param(
+            '<span class="superprice">1 031</span><span class="superprice"></span> руб/мес',
+            None,
+            False,
+            id="unit-sibling-dup",
+        ),
+        pytest.param('<span class="superprice">1 031 руб/мес</span>', None, False, id="unit-self-contained"),
+        pytest.param(
+            '<span class="superprice">1 031 руб.</span><span>в месяц</span>', None, False, id="unit-after-currency"
+        ),
+        pytest.param('<span class="superprice">1 031</span><span> рублей в месяц</span>', None, False, id="unit-word"),
+        pytest.param(
+            '<span class="superprice">1 031</span><span>руб. <strong>в</strong> месяц</span>',
+            None,
+            False,
+            id="unit-strong",
+        ),
+        pytest.param(
+            '<span class="superprice">1&nbsp;137</span><span> ₽ </span><span> / мес.</span>',
+            None,
+            False,
+            id="unit-real-amount",
+        ),
+        pytest.param('<span class="superprice">1 031</span> руб. / мес.', None, False, id="unit-ruble-month"),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span>10.12</span><span>с 18:00</span>',
+            27655.0,
+            True,
+            id="no-currency-date",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span class="tooltip">Предоплата до 18:00, 10.12</span>',
+            27655.0,
+            True,
+            id="date-neighbor",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span>или 1 031 </span><span>₽ в месяц</span>',
+            27655.0,
+            True,
+            id="amount-before-credit",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><div><span>руб/мес</span></div>',
+            27655.0,
+            True,
+            id="separate-credit",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><a>платеж 1 031 руб/мес</a>',
+            27655.0,
+            True,
+            id="credit-link",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span>руб.</span><span>при оплате 10.12</span>',
+            27655.0,
+            True,
+            id="date-in-partial",
+        ),
+        pytest.param(
+            '<span class="superprice"></span><span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span>',
+            27655.0,
+            True,
+            id="empty-before-valid",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span class="superprice"></span>',
+            27655.0,
+            True,
+            id="duplicate-blank",
+        ),
+        pytest.param(
+            '<span class="superprice">20 000 и 3 500</span><span class="superprice"></span>',
+            None,
+            False,
+            id="ambiguous-before-empty",
+        ),
+        pytest.param(
+            '<span class="superprice"></span><span class="superprice">20 000 / 3 500</span>',
+            None,
+            False,
+            id="ambiguous-after-empty",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">23 999 руб.</span></span>',
+            None,
+            False,
+            id="different-siblings",
+        ),
+        pytest.param('<span class="superprice"></span><span>10.12 в 18:00</span>', None, True, id="empty-alone"),
+        pytest.param('<span class="superprice">1 031</span>', 1031.0, True, id="regular-amount"),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span hidden>руб/мес</span>',
+            27655.0,
+            True,
+            id="hidden-unit",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><img src="x"><span>руб/мес</span>',
+            27655.0,
+            True,
+            id="media-boundary",
+        ),
+        pytest.param(
+            '<span class="superprice">1 031</span><span> руб.</span><span> за месяц</span>',
+            None,
+            False,
+            id="monthly-za",
+        ),
+    ],
+)
+def test_card_monthly_unit_inline_ownership(offers: str, price: float | None, healthy: bool) -> None:
+    html = load_text("card_i5_14600k.html")
+    original = '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span>'
+    assert original in html
+    card = parser.parse_card(html.replace(original, offers))
+    assert (card["price_rub"], card["superprice_rub"], card["corporate_price_rub"]) == (28509.0, price, 29363.0)
+    assert bool(card["superprice_text"]) is not healthy

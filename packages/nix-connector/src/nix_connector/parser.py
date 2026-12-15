@@ -65,8 +65,14 @@ _WS_RE = re.compile(r"\s+")
 _DIV_TAG_RE = re.compile(r"<(/?)div\b[^>]*>", re.IGNORECASE)
 _SUPERPRICE_CLASS = r"""\sclass\s*=\s*["'](?:[^"']*\s)?superprice(?:\s[^"']*)?["']"""
 _OFFER_TAG_RE = re.compile(r"<(/?)(span|div)\b[^>]*>", re.IGNORECASE)
-_MONTHLY_UNIT_RE = re.compile(r"^(?:руб\.?|₽)?\s*(?:/\s*мес(?:яц)?\b|в\s+месяц\b)", re.IGNORECASE)
-_INLINE_UNIT_TAG_RE = re.compile(r"<(/?)(span|b|strong|i|em|small)\b[^>]*>", re.IGNORECASE)
+_MONTHLY_UNIT_RE = re.compile(r"^(?:₽|р\.|руб(?:ль|ля|лей)?\.?)?\s*(?:/|\b(?:в|за)\s+)\s*мес(?:яц)?\b", re.IGNORECASE)
+_UNIT_TOKEN_RE = re.compile(r"<!--[\s\S]*?-->|<[^>]*>")
+_INLINE_UNIT_TAG_RE = re.compile(r"<(/?)(span|b|strong|i|em|small|a)\b[^>]*>", re.IGNORECASE)
+_UNIT_BOUNDARY_RE = re.compile(
+    r"""\s(?:hidden(?=[\s=>])|aria-hidden\s*=\s*["']?true\b|data-(?:good|offer)[_-]?id\s*=)"""
+    r"""|\sstyle\s*=\s*["'][^"']*\b(?:display\s*:\s*none|visibility\s*:\s*hidden)\b""",
+    re.IGNORECASE,
+)
 _DECOY_DIV_RE = re.compile(
     r"""<div\b[^>]*(?:\sid\s*=\s*["']online_credit["']"""
     r"""|\sclass\s*=\s*["'](?:[^"']*\s)?pc-component-used(?:\s[^"']*)?["'])[^>]*>""",
@@ -478,20 +484,27 @@ def _parse_specs_table(html: str, *, max_specs: int = 30) -> dict[str, str]:
 def _adjacent_price_unit(html: str) -> str:
     """Read a short inline prefix without crossing a block, media, or parent boundary."""
     stack: list[str] = []
+    chunks: list[str] = []
     end = 0
-    for tag in _HTML_TAG_RE.finditer(html):
-        inline = _INLINE_UNIT_TAG_RE.fullmatch(tag.group())
-        if not inline:
-            return _clean_text(html[: tag.start()])
+    for tag in _UNIT_TOKEN_RE.finditer(html):
+        chunks.append(html[end : tag.start()])
+        end = tag.end()
+        markup = tag.group()
+        if markup.startswith("<!--"):
+            continue
+        inline = _INLINE_UNIT_TAG_RE.fullmatch(markup)
+        if not inline or _UNIT_BOUNDARY_RE.search(markup):
+            break
         name = inline.group(2).lower()
         if not inline.group(1):
+            if re.search(_SUPERPRICE_CLASS, markup, re.IGNORECASE) and not re.match(r"\s*</span\s*>", html[end:], re.I):
+                break
             stack.append(name)
         elif not stack or stack.pop() != name:
-            return _clean_text(html[: tag.start()])
-        elif not stack:
-            return _clean_text(html[: tag.end()])
-        end = tag.end()
-    return _clean_text(html[:end] if stack else html.split("<", 1)[0])
+            break
+    else:
+        chunks.append(html[end:].split("<", 1)[0])
+    return _clean_text(" ".join(chunks))
 
 
 def _card_superprice_text(html: str) -> str:
