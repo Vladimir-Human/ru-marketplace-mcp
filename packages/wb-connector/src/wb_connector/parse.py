@@ -7,7 +7,7 @@ Moved verbatim out of server.py (move-only); server.py re-imports every name, so
 # PURPOSE: Pure parsing and routing helpers for the Wildberries tools (no network).
 # SCOPE: Basket host for an nm id, product flattening and prices, response shape checks, review dates, search ids, menu nodes.
 # DEPENDS: fastmcp ToolError; mcp_core.resilience, mcp_core.errors, mcp_core.logging; models_output; settings; stdlib datetime,json,math,string,typing.
-# LINKS: M-WB; R-WB-BASKET-ROUTE; R-OUTPUT-PAGE-URLS.wb; packages/wb-connector/tests.
+# LINKS: M-WB; R-WB-BASKET-ROUTE; R-WB-ORIGINAL-PRICE-ROLE; R-OUTPUT-PAGE-URLS.wb; packages/wb-connector/tests.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _basket_for_sku: Basket CDN host for an nm id.
@@ -226,9 +226,8 @@ def _extract_price_rub(p: dict) -> tuple[float | None, float | None]:
                 return (product, _kopeck_to_rub(price.get("basic")))
     sale = _kopeck_to_rub(p.get("salePriceU"))
     base = _kopeck_to_rub(p.get("priceU"))
-    if sale or base:
-        return ((sale or base), (base or sale))
-    return (None, None)
+    # Legacy priceU can stand alone, but salePriceU never proves an original price.
+    return (sale or base, base)
 
 
 def _kopeck_to_rub(v: object) -> float | None:

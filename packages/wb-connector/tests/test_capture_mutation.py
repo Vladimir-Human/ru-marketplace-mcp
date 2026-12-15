@@ -4,13 +4,14 @@
 # PURPOSE: Preserve equivalent product rows and reject invented kopeck-derived prices or nm ids.
 # SCOPE: Both shape-reference inputs; pure _card_item_dict only, no HTTP/DOM/tool shell.
 # DEPENDS: pytest; stdlib json,pathlib; wb_connector.server; mcp_core.testing.capture_mutation.
-# LINKS: M-CAPTURE-MUTATION; R-CAPTURE-MUTATION.equivalent; R-CAPTURE-MUTATION.no-invented-price.
+# LINKS: M-CAPTURE-MUTATION; R-CAPTURE-MUTATION.equivalent; R-CAPTURE-MUTATION.no-invented-price; R-WB-ORIGINAL-PRICE-ROLE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # CASES: Captured search_v9_live/card_v4_live inputs.
 # _parse: Decode and flatten products through the shared real parser.
 # test_capture_equivalent/test_capture_no_invented_price: Shared PYTHON_SEEDS per fixture and mutation.
 # test_missing_original_price_stays_unknown: The m2/m4 seeds that once copied the current price into the original.
+# test_legacy_original_price_stays_unknown: A legacy sale amount is not evidence of a crossed-out price.
 # END_MODULE_MAP
 
 import json
@@ -165,6 +166,21 @@ def test_missing_original_price_stays_unknown(name: str, mutation: str, seed: in
         id_fields=ID_FIELDS,
         allowed_errors=(ConnectorError,),
     )
+
+
+@pytest.mark.req("R-WB-ORIGINAL-PRICE-ROLE")
+@pytest.mark.parametrize("original", [{}, {"priceU": None}, {"priceU": 0}, {"priceU": "invalid"}])
+def test_legacy_original_price_stays_unknown(original: dict) -> None:
+    """Move the captured card's prices to the legacy top-level fields."""
+    (product,) = json.loads((FIXTURES / "card_v4_live.json").read_text(encoding="utf-8"))["products"]
+    price = product.pop("sizes")[0]["price"]
+    product["salePriceU"] = price["product"]
+    product.pop("priceU", None)
+    for base, expected in ((price["basic"], 70824.0), (price["product"], 54676.0)):
+        item = server._card_item_dict({**product, "priceU": base})
+        assert (item["price_rub"], item["price_original_rub"]) == (54676.0, expected)
+    item = server._card_item_dict({**product, **original})
+    assert (item["price_rub"], item["price_original_rub"]) == (54676.0, None)
 
 
 # END_BLOCK_MINIMAL_VIOLATIONS

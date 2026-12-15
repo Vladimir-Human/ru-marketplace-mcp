@@ -2972,6 +2972,7 @@
     <test file="packages/wb-connector/tests/test_dom_search_ready.py" name="test_tiles_that_stay_unpriced_are_taken_after_the_unpriced_window" requirements="R-WB-DOM-SEARCH-PRICED" title="A page of sold-out items shows no price: it is read after a bounded wait." />
   </requirement>
   <requirement id="R-WB-ORIGINAL-PRICE-ROLE" kind="requirement" state="tested">
+    <test file="packages/wb-connector/tests/test_capture_mutation.py" name="test_legacy_original_price_stays_unknown" requirements="R-WB-ORIGINAL-PRICE-ROLE" title="Move the captured card's prices to the legacy top-level fields." />
     <test file="packages/wb-connector/tests/test_capture_mutation.py" name="test_missing_original_price_stays_unknown" requirements="R-WB-ORIGINAL-PRICE-ROLE" />
   </requirement>
   <requirement id="R-WB-SELFCHECK-DOM" kind="requirement" state="tested">
