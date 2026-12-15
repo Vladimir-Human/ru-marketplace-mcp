@@ -261,15 +261,28 @@ def _diff_waves(earlier: list[dict[str, Any]], version: str, commit: str | None)
 
 
 def _measured(row: dict[str, Any]) -> bool:
-    """A listing failure stands on its own; a healthy listing needs an observed first card."""
+    """A listing failure stands on its own; a healthy listing needs a measured first card."""
     listing = row.get("listing")
     if not _attempted_probe(listing):
         return False
-    if not all(type(listing.get(key)) is int and listing[key] >= 0 for key in ("items", "priced")):
+    items, priced = listing.get("items"), listing.get("priced")
+    if type(items) is not int or type(priced) is not int or not 0 <= priced <= items:
         return False
-    probe = row.get("card") if listing.get("state") == "healthy" else listing
+    probe = listing
+    if listing.get("state") == "healthy":
+        probe = row.get("card")
+        if priced == 0 or not _attempted_probe(probe):
+            return False
+        priced = probe.get("priced")
+        if type(priced) is not int or priced < 0:
+            return False
     state = row.get("state")
-    return _attempted_probe(probe) and isinstance(state, str) and state in STATES and state == probe.get("state")
+    return (
+        isinstance(state, str)
+        and state in STATES
+        and state == probe.get("state")
+        and (state != "healthy" or priced > 0)
+    )
 
 
 def _print_diff(history: list[dict[str, Any]], rows: list[dict[str, Any]], version: str, run_id: str) -> None:

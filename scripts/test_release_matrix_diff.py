@@ -15,7 +15,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 import live_budget
 import live_check
 import release_matrix_diff
-from test_live_matrix import LEAK, PRIVATE_PATH, _history_row
+from test_live_matrix import LEAK, PRIVATE_PATH, MatrixEdges, _history_row
+from test_live_matrix import matrix_edges as matrix_edges
 
 
 def _git(root: Path, *args: str) -> str:
@@ -176,3 +177,63 @@ def test_invalid_tag_and_history_fail_without_leaking_fields(
     assert out.out == ""
     assert LEAK not in out.err and PRIVATE_PATH not in out.err
     assert "invalid" in out.err
+
+
+@pytest.mark.req("R-LIVE-MATRIX", "R-LIVE-MATRIX.release_diff")
+@pytest.mark.parametrize(
+    "case",
+    [
+        "state-only-card",
+        "missing-card-price-count",
+        "boolean-card-price-count",
+        "negative-card-price-count",
+        "healthy-card-no-price",
+        "healthy-listing-no-price",
+        "priced-more-than-listed",
+        "candidate-state-only-card",
+    ],
+)
+def test_invalid_measurement_cannot_clear_release(
+    release_repo: ReleaseRepo, capsys: pytest.CaptureFixture[str], case: str
+) -> None:
+    prior = _observation(release_repo.old, 12)
+    candidate = _observation(release_repo.new, 15)
+    if case == "state-only-card":
+        prior["card"] = {"state": "healthy"}
+    elif case == "missing-card-price-count":
+        del prior["card"]["priced"]
+    elif case == "boolean-card-price-count":
+        prior["card"]["priced"] = True
+    elif case == "negative-card-price-count":
+        prior["card"]["priced"] = -1
+    elif case == "healthy-card-no-price":
+        prior["card"]["priced"] = 0
+    elif case == "healthy-listing-no-price":
+        prior["listing"]["priced"] = 0
+    elif case == "priced-more-than-listed":
+        prior["listing"]["priced"] = prior["listing"]["items"] + 1
+    elif case == "candidate-state-only-card":
+        candidate["card"] = {"state": "healthy"}
+    release_repo.rows(prior, candidate)
+    assert release_repo.run("nix") == 2
+    assert "nix: pending; incomplete" in capsys.readouterr().out
+
+
+@pytest.mark.req("R-LIVE-MATRIX", "R-LIVE-MATRIX.release_diff")
+def test_matrix_generated_card_counts_are_valid_release_evidence(
+    matrix_edges: MatrixEdges, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    edge = matrix_edges
+    repo = ReleaseRepo(edge.root)
+    edge.version = "3.0.2"
+    edge.costs["nix", "card"] = 0  # A genuine cached result can send no requests.
+    monkeypatch.setattr(edge.matrix, "_commit", lambda: _git(edge.root, "rev-parse", "--short", "HEAD"))
+    for revision in (repo.old, repo.new):
+        _git(edge.root, "checkout", "--quiet", "--detach", revision)
+        assert edge.run("--only", "nix") == 0
+    rows = edge.rows()
+    assert len(rows) == 2
+    assert [row["card"]["priced"] for row in rows] == [1, 1]
+    assert [row["card"]["requests"] for row in rows] == [0, 0]
+    assert repo.run("nix") == 0
+    assert "nix: observed healthy on previous tag, healthy on candidate" in capsys.readouterr().out

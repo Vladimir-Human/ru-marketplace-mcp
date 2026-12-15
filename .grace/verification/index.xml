@@ -1741,7 +1741,9 @@
     <test file="scripts/test_live_matrix.py" name="test_whole_run_refused_by_ledger_exits_three_without_calls" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_yandex_delta_requires_same_product_and_known_same_offer_sku" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.delta" />
     <test file="scripts/test_release_matrix_diff.py" name="test_healthy_comparison_uses_separate_waves_and_exact_candidate" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
+    <test file="scripts/test_release_matrix_diff.py" name="test_invalid_measurement_cannot_clear_release" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_invalid_tag_and_history_fail_without_leaking_fields" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
+    <test file="scripts/test_release_matrix_diff.py" name="test_matrix_generated_card_counts_are_valid_release_evidence" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_missing_or_unverified_comparison_never_clears" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_regression_uses_the_tag_not_another_build_or_later_challenge" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
   </requirement>
