@@ -4,8 +4,13 @@
 # PURPOSE: Parse the public Ozon seller disclosure and strictly typed seller IDs.
 # SCOPE: Labelled legal names and registration codes only; no inferred jurisdiction or raw text.
 # DEPENDS: Python standard library.
-# LINKS: R-OZON-SELLER.
+# LINKS: M-OZON-SELLER; R-OZON-SELLER.disclosure; R-NO-FABRICATION; R-NO-PERSONAL-DATA.
 # END_MODULE_CONTRACT
+# START_MODULE_MAP
+# seller_id/card_seller_id: Only explicit, unambiguous positive IDs are accepted.
+# card_seller: Reconcile current-seller identities independently of widget order.
+# parse_disclosure: Reject malformed, conflicting and mixed-contact seller fields.
+# END_MODULE_MAP
 
 from __future__ import annotations
 
@@ -42,7 +47,27 @@ _LEGAL_FORM = re.compile(
     r"^(?:ООО|АО|ПАО|ОАО|ЗАО|ИП|Общество с ограниченной ответственностью|Индивидуальный предприниматель)\s+\S",
     re.IGNORECASE,
 )
-_CONTACT = re.compile(r"@|https?://|\+\d|\b[0-9]{7,}\b|\b(?:телефон|адрес|email)\b", re.IGNORECASE)
+# A name is one line, not a free-text excerpt. Do not salvage a prefix from
+# mixed contact lines; a shorter legal name would be a different assertion.
+_CONTACT = re.compile(
+    r"\b(?:тел|телефон|факс|моб|контакты?|адрес|почта|ул|улица|проспект|пер|пр-?т|переулок|дом|д|корпус|"
+    r"строение|кв|квартира|индекс|офис|город|область|обл|район|р-н|шоссе|набережная|"
+    r"tel|phone|fax|e-?mail|mobile|contact|address|street|road|avenue|postcode|website|www)\b"
+    r"|(?:[78][3489][0-9]{9}|9[0-9]{9})\b"
+    r"|(?:[0-9]+[ \-()]+){2,}[0-9]+"
+    r"|(?:地址|电话|邮箱)",
+    re.IGNORECASE,
+)
+
+
+def _name_only(value: str) -> bool:
+    """Allow simple names, not arbitrary disclosure text, HTML, URLs or addresses."""
+    return (
+        0 < len(value) <= 240
+        and any(ch.isalpha() for ch in value)
+        and all(ch.isalnum() or ch in " &«»'’\"-–" for ch in value)
+        and not _CONTACT.search(value)
+    )
 
 
 def seller_id(value: object) -> int | None:
@@ -54,9 +79,22 @@ def seller_id(value: object) -> int | None:
     return None
 
 
-def card_seller_id(seller: dict[str, Any]) -> int | None:
-    ids = {seller_id(seller[key]) for key in ("sellerId", "id") if key in seller}
+def card_seller_id(*sellers: dict[str, Any]) -> int | None:
+    ids = {seller_id(s[key]) for s in sellers for key in ("sellerId", "id") if key in s}
     return next(iter(ids)) if len(ids) == 1 else None
+
+
+def card_seller(sellers: list[dict[str, Any]]) -> dict[str, Any]:
+    """Never attach one store's numeric ID to another's display name or link."""
+    out: dict[str, Any] = {"seller_id": card_seller_id(*sellers)}
+    for key in ("name", "link"):
+        values = [s[key] for s in sellers if s.get(key) not in (None, "")]
+        if values and (not isinstance(values[0], str) or any(v != values[0] for v in values)):
+            out["seller_id"] = None
+            out[key] = None
+        else:
+            out[key] = values[0] if values else None
+    return out
 
 
 def _disclosure_lines(widgets: dict[str, Any]) -> list[str]:
@@ -91,6 +129,7 @@ def parse_disclosure(widgets: dict[str, Any]) -> tuple[dict[str, str], list[str]
     """Return validated values and warnings. Empty fields with no warnings signal unknown shape."""
     fields: dict[str, str] = {}
     invalid: set[str] = set()
+    ambiguous_store = False
     for line in _disclosure_lines(widgets):
         matches = list(_LABEL.finditer(line))
         legal_prefix = line[: matches[0].start()].strip(" ,;:") if matches else line
@@ -101,15 +140,18 @@ def parse_disclosure(widgets: dict[str, Any]) -> tuple[dict[str, str], list[str]
             value = line[match.end() : end].strip(" ,;")
             values.append((field, pattern, value))
         for field, pattern, value in values:
-            if pattern:
-                value = value.split(maxsplit=1)[0].rstrip(",;") if value else ""
-                valid = bool(re.fullmatch(pattern, value))
-            else:
-                valid = bool(value and len(value) <= 240 and "<" not in value and not _CONTACT.search(value))
-            if not valid or (field in fields and fields[field] != value):
+            # Validate the whole segment. A second, unlabelled number is
+            # ambiguous, not permission to silently select the first one.
+            valid = bool(re.fullmatch(pattern, value)) if pattern else _name_only(value)
+            conflict = field in fields and fields[field] != value
+            if valid and conflict and field in {"name", "full_name"}:
+                ambiguous_store = True
+            if not valid or conflict:
                 invalid.add(field)
             elif field not in invalid:
                 fields[field] = value
+    if ambiguous_store:
+        fields.clear()  # No basis for attributing any of the codes to one of two sellers.
     for field in invalid:
         fields.pop(field, None)
     return fields, [f"invalid_seller_field: {field} is malformed or conflicting" for field in sorted(invalid)]

@@ -889,6 +889,7 @@
     "ozon": [
       {"tool": "ozon_search", "kind": "listing"},
       {"tool": "ozon_card", "kind": "card"},
+      {"tool": "ozon_seller", "kwargs": {"seller_id": "$ozon_card:seller_id"}},
       {"tool": "ozon_reviews", "kwargs": {"sku_or_path": "$id", "limit": 1}}
     ],
     "yandex_market": [{"tool": "yandex_search", "kind": "listing"}, {"tool": "yandex_card", "kind": "card"}],

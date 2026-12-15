@@ -4,17 +4,18 @@ Every tool returns a typed Pydantic model instead of a raw dict. Validation
 and transport failures raise ``ToolError`` via ``mcp_core.errors``; these
 models describe only the success (and partial-success) shapes.
 
-The ``meta`` field is populated from the ``_meta`` key that
-``resilience.attach_meta`` writes, and serializes back to ``meta`` on the wire.
+Cards, reviews and search serialize health as ``_meta``. The seller disclosure
+serializes it as ``meta``.
 """
 
 # START_MODULE_CONTRACT
-# PURPOSE: Define typed Ozon card, review, search and selfcheck wire responses.
+# PURPOSE: Define typed Ozon card, seller, review, search and selfcheck wire responses.
 # SCOPE: Review author identity removed; nullable RUB prices, 0..5 ratings, integer counts, the tile's price kind and unchanged aliases/envelopes.
 # DEPENDS: Pydantic; mcp_core.models.
-# LINKS: R-NO-PERSONAL-DATA; M-OZON; R-OZON-SEARCH-NUMERIC; R-COMPARE-IMAGE-URL; R-COMPARE-CONDITIONAL-PRICE; R-OZON-CUSTOMS-DUTY.
+# LINKS: R-OZON-SELLER; R-NO-PERSONAL-DATA; M-OZON; R-OZON-SEARCH-NUMERIC; R-COMPARE-IMAGE-URL; R-COMPARE-CONDITIONAL-PRICE; R-OZON-CUSTOMS-DUTY.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# OzonSellerResponse: Public legal fields only; no raw modal or contact data.
 # OzonCardResponse/OzonReviewsResponse: Card and review response models.
 # OzonSearchItemOut/OzonSearchResponse: Numeric tile values, the tile's price kind and bounded search results.
 # OzonSelfcheckResponse: Operator-only canary response.

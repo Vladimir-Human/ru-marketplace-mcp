@@ -490,10 +490,11 @@ Args:
                  Other paths are rejected (SSRF prevention).""",
     "ozon_seller": """## Return Format
 
-Pass the numeric `seller.seller_id` from `ozon_card`, when present. Reads
-Ozon's public seller disclosure. Legal name, INN, KPP, OGRN/OGRNIP, and labelled
-foreign registration codes are nullable or omitted when Ozon does not supply
-them. Identifiers are checked for format only; no government register is queried.
+Pass the numeric `seller.seller_id` from `ozon_card` when present. A missing or
+conflicting ID is null; never infer it from the store URL. The public disclosure
+may contain a legal name, INN, KPP, OGRN/OGRNIP or labelled foreign codes.
+Missing or ambiguous fields and names mixed with contact details are withheld.
+Identifiers are checked for format only; no government register is queried.
 Only the public storefront is supported (`OZON_API_MODE=auto` or `web`).
 
 ## Error Format

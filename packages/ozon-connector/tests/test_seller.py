@@ -153,3 +153,171 @@ async def test_transport_uses_fixed_endpoint_and_does_not_cache_modal(monkeypatc
             "/api/entrypoint-api.bx/page/json/v2",
         )
         assert parse_qs(parsed.query) == {"url": ["/modal/shop-in-shop-info?seller_id=42"]}
+
+
+# The following are synthetic boundary cases, not captures or a claim about
+# which fields or line layouts a real seller currently exposes.
+@pytest.mark.req("R-OZON-SELLER.disclosure", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("first", "second", "expected"),
+    [
+        ({"name": "Store"}, {"name": "Store", "sellerId": "42"}, 42),
+        ({"id": 42}, {"sellerId": 43}, None),
+        ({"id": 42}, {"sellerId": "42"}, 42),
+        ({"id": 42}, {"sellerId": True}, None),
+        ({"id": 42}, {"id": 42, "sellerId": 43}, None),
+        ({"name": "A", "id": 42}, {"name": "B"}, None),
+        ({"link": "/seller/a/", "id": 42}, {"link": "/seller/b/"}, None),
+        ({"link": "/seller/store-567/"}, {"name": "Store"}, None),
+    ],
+)
+async def test_seller_id_independent_of_widget_order(monkeypatch, first, second, expected):
+    monkeypatch.setenv("OZON_API_MODE", "web")
+    widgets = [
+        ("webProductHeading-1", json.dumps({"seller": first})),
+        ("webStickyProducts-2", {"seller": second}),
+    ]
+    for order in (widgets, widgets[::-1]):
+        body = json.dumps({"widgetStates": dict(order)})
+        monkeypatch.setattr(server, "_fetch_composer", AsyncMock(return_value=(200, body, "cdp")))
+        card = await server.ozon_card("123")
+        assert card.seller is not None and card.seller.seller_id == expected
+
+
+@pytest.mark.req("R-OZON-SELLER.disclosure", "R-NO-PERSONAL-DATA")
+@pytest.mark.parametrize(
+    "line",
+    [
+        "ООО Тест, ул. Примерная, д. 8",
+        "ООО Тест | 8 (000) 000-00-00",
+        "ООО Тест 8 999 123 45 67",
+        "ООО Тест 89991234567",
+        "ООО Тест тел. 123-45-67",
+        "ООО Тест Тел.: 1234567",
+        "ООО Тест ул Примерная 4",
+        "Название магазина: Store | 123 Main Street",
+        "Полное наименование: ООО Тест, г. Москва",
+        "ООО Ромашка; Санкт-Петербург, пр-т Примерный",
+        "Full legal name: Example Ltd | seller@example.com",
+        "Название магазина: Тест https://example.com",
+        "Название магазина: Store, Phone: 555-55-55",
+        "Полное наименование: ООО Магазин &lt;span&gt;| адрес&lt;/span&gt;",
+    ],
+)
+async def test_mixed_names_do_not_export_contact_or_address(monkeypatch, line):
+    monkeypatch.setenv("OZON_API_MODE", "web")
+    body = disclosure(line, "ИНН: 0123456789")
+    monkeypatch.setattr(server, "_fetch_composer", AsyncMock(return_value=(200, body, "cdp")))
+    result = await server.ozon_seller(42)
+    assert result.name is None and result.full_name is None
+    assert result.inn == "0123456789"
+    assert not result.meta.healthy
+    assert line not in result.model_dump_json()
+
+
+@pytest.mark.req("R-OZON-SELLER.disclosure")
+@pytest.mark.parametrize("text", ["ООО Тест 1234567", "ООО «Ромашка-7»", "АО Магазин 24"])
+async def test_bare_number_is_not_by_itself_a_phone(monkeypatch, text):
+    monkeypatch.setenv("OZON_API_MODE", "web")
+    monkeypatch.setattr(server, "_fetch_composer", AsyncMock(return_value=(200, disclosure(text), "cdp")))
+    result = await server.ozon_seller(42)
+    assert result.full_name == text
+    assert result.meta.healthy
+
+
+@pytest.mark.req("R-OZON-SELLER.disclosure", "R-EARLY-BLOCK-HANDOFF.http-403-challenge")
+@pytest.mark.parametrize("status", [403, 200])
+async def test_seller_status_uses_shared_classifier_without_contact_preview(monkeypatch, status):
+    monkeypatch.setenv("OZON_API_MODE", "web")
+    body = json.dumps({"captchaUrl": "https://www.ozon.ru/__ozon/abt-complaints/?abt_att=private_token"})
+    monkeypatch.setattr(server, "_fetch_composer", AsyncMock(return_value=(status, body, "cdp")))
+    with pytest.raises(ToolError) as caught:
+        await server.ozon_seller(42)
+    error = json.loads(str(caught.value))
+    assert error["error"] == "challenge_required"
+    assert error["requires_user_action"] is True and error["retryable_now"] is False
+    assert "private_token" not in str(caught.value) and "abt-complaints" not in str(caught.value)
+
+
+@pytest.mark.req("R-OZON-SELLER.disclosure", "R-ERROR-PASSTHROUGH")
+@pytest.mark.parametrize("status", [0, 403, 404, 429, 500])
+async def test_no_seller_text_in_transport_failures(monkeypatch, status):
+    monkeypatch.setenv("OZON_API_MODE", "web")
+    monkeypatch.setattr(server, "_fetch_composer", AsyncMock(return_value=(status, "SENSITIVE_CONTENT", "cdp")))
+    with pytest.raises(ToolError) as caught:
+        await server.ozon_seller(42)
+    assert "SENSITIVE_CONTENT" not in str(caught.value)
+
+
+@pytest.mark.req("R-OZON-SELLER.disclosure", "R-ERROR-PASSTHROUGH")
+async def test_unexpected_seller_error_is_typed_without_private_text(monkeypatch):
+    from mcp_core.errors import RateLimitedError
+
+    monkeypatch.setenv("OZON_API_MODE", "web")
+    raises = [RuntimeError("private_text"), RateLimitedError("ozon", retry_after_s=46)]
+    monkeypatch.setattr(server, "_fetch_composer", AsyncMock(side_effect=raises))
+    with pytest.raises(ToolError) as caught:
+        await server.ozon_seller(42)
+    err = json.loads(str(caught.value))
+    assert err["error"] == "transport_down" and err["provider"] == "ozon"
+    assert "private_text" not in str(caught.value)
+    with pytest.raises(ToolError) as caught:
+        await server.ozon_seller(42)
+    err = json.loads(str(caught.value))
+    assert err["error"] == "rate_limited" and err["retry_after_s"] == 46
+
+
+@pytest.mark.req("R-OZON-SELLER.disclosure", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("ИНН: 0123456789 1123456789",),
+        ("ИНН: 0123456789, 1123456789",),
+        ("ИНН: 0123456789 / 1123456789",),
+        ("ООО Первый", "ИНН 0123456789", "ООО Второй"),
+        ("Название магазина: One", "ИНН 0123456789", "Название магазина: Two"),
+    ],
+)
+def test_ambiguous_disclosures_do_not_assign_a_number_to_the_wrong_store(lines):
+    from ozon_connector.seller import parse_disclosure
+
+    fields, warnings = parse_disclosure(json.loads(disclosure(*lines))["widgetStates"])
+    assert not fields and warnings
+    assert all("0123456789" not in item and "1123456789" not in item for item in warnings)
+
+
+@pytest.mark.req("R-OZON-SELLER.disclosure", "R-NO-PERSONAL-DATA")
+async def test_tier_one_error_has_no_disclosure_excerpt_in_debug_logs(monkeypatch):
+    monkeypatch.setenv("OZON_API_MODE", "web")
+    monkeypatch.setattr(server, "_polite_wait", AsyncMock())
+    monkeypatch.setattr(server, "_run_sync_bounded", AsyncMock(side_effect=RuntimeError("private-disclosure")))
+    monkeypatch.setattr(server, "_cdp_fetch_json", AsyncMock(return_value=(404, "")))
+    records = []
+    monkeypatch.setattr(server, "log_event", lambda *args, **kwargs: records.append((args, kwargs)))
+    with pytest.raises(ToolError, match="not_found"):
+        await server.ozon_seller(42)
+    assert records and "private-disclosure" not in str(records)
+
+
+@pytest.mark.req("R-OZON-SELLER.disclosure", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("cell", "sticky", "expected"),
+    [
+        ({"sellerId": "42"}, {"name": "Store", "link": "/seller/store/"}, 42),
+        ({"sellerId": 42, "id": "ui-element"}, {"name": "Store"}, 42),
+        ({"sellerId": 42}, {"name": "Store", "id": 43}, None),
+        ({"sellerId": False}, {"id": 42}, None),
+        ({"id": 42, "link": "/seller/store-42/"}, {"name": "Store"}, None),
+        ({"sellerId": 42, "name": "Other"}, {"name": "Store"}, None),
+    ],
+)
+def test_current_seller_cell_requires_an_explicit_seller_id(cell, sticky, expected):
+    """Synthetic: sellerId is meaningful if present, a UI cell's id is not."""
+    from ozon_connector.parse import _parse_widgets
+
+    widgets = {
+        "webCurrentSeller-1": json.dumps({"sellerCell": cell}),
+        "webStickyProducts-2": {"seller": sticky},
+        "webRecommendedSeller-3": {"seller": {"sellerId": 99}},
+    }
+    assert _parse_widgets({"widgetStates": widgets})["seller"]["seller_id"] == expected

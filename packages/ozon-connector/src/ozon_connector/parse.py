@@ -5,8 +5,8 @@ No network, browser, environment or filesystem I/O lives here.
 # START_MODULE_CONTRACT
 # PURPOSE: Normalize Ozon card widgets and review items into plain dicts without fabricating prices or author PII.
 # SCOPE: Pure JSON/dict transformations shared by ozon_connector.server.
-# DEPENDS: mcp_core.resilience; stdlib datetime,json,typing.
-# LINKS: M-OZON-PARSE; M-OZON; M-RESILIENCE; R-NO-FABRICATION; R-NO-PERSONAL-DATA; R-OZON-REVIEW-ITEM-ID.
+# DEPENDS: M-OZON-SELLER; mcp_core.resilience; stdlib datetime,json,typing.
+# LINKS: R-OZON-SELLER; M-OZON-PARSE; M-OZON; M-RESILIENCE; R-NO-FABRICATION; R-NO-PERSONAL-DATA; R-OZON-REVIEW-ITEM-ID.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _price_str_to_float: Parse an Ozon price string via shared R.coerce_price.
@@ -24,7 +24,7 @@ from typing import Any
 
 from mcp_core import resilience as R
 
-from ozon_connector.seller import card_seller_id
+from ozon_connector.seller import card_seller
 
 
 # START_BLOCK_WIDGET_AND_REVIEW_PARSERS
@@ -37,6 +37,7 @@ def _parse_widgets(payload: dict) -> dict[str, Any]:
     widgets = payload.get("widgetStates") or {}
     out: dict[str, Any] = {}
     websale_price = False
+    sellers: list[dict[str, Any]] = []
 
     for key, val in widgets.items():
         try:
@@ -83,18 +84,23 @@ def _parse_widgets(payload: dict) -> dict[str, Any]:
             if "title" not in out and data.get("title"):
                 out["title"] = data["title"]
             seller = data.get("seller") or {}
-            if isinstance(seller, dict) and seller and "seller" not in out:
-                out["seller"] = {
-                    "name": seller.get("name"),
-                    "link": seller.get("link"),
-                    "seller_id": card_seller_id(seller),
-                }
+            if isinstance(seller, dict) and seller:
+                sellers.append(seller)
+
+        elif key.partition("-")[0] == "webCurrentSeller":
+            # This is a UI cell, not a seller object. Its generic id, profile
+            # slug and action URL do not establish the store's numeric ID.
+            cell = data.get("sellerCell")
+            if isinstance(cell, dict) and "sellerId" in cell:
+                sellers.append({k: cell[k] for k in ("sellerId", "name", "link") if k in cell})
 
         elif "webShortCharacteristics" in key:
             chars = data.get("characteristics")
             # a dict-wrapper or non-list drift must not crash the slice
             out["characteristics"] = chars[:30] if isinstance(chars, list) else []
 
+    if sellers:
+        out["seller"] = card_seller(sellers)
     return out
 
 

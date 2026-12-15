@@ -1225,6 +1225,7 @@
     <test file="packages/ozon-connector/tests/test_ozon_403_challenge.py" name="test_ozon_selfcheck_classifies_403_and_200_challenges_without_drift" requirements="R-EARLY-BLOCK-HANDOFF.http-403-challenge" />
     <test file="packages/ozon-connector/tests/test_ozon_403_challenge.py" name="test_ozon_tier1_challenge_still_falls_back_to_tier2_cdp" requirements="R-EARLY-BLOCK-HANDOFF.http-403-challenge" />
     <test file="packages/ozon-connector/tests/test_ozon_403_challenge.py" name="test_ozon_tier1_challenge_with_unreachable_cdp_reports_start_chrome" requirements="R-EARLY-BLOCK-HANDOFF.http-403-challenge" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_seller_status_uses_shared_classifier_without_contact_preview" requirements="R-EARLY-BLOCK-HANDOFF.http-403-challenge" />
   </requirement>
   <requirement id="R-ELDORADO-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/eldorado-connector/tests/test_parser.py" name="test_extract_product_id_rejects_untrusted_or_malformed_inputs" requirements="R-ELDORADO-CONNECTOR,R-ELDORADO-CONNECTOR.hosts" />
@@ -1269,6 +1270,8 @@
     <test file="packages/compare-connector/tests/test_connector_error_passthrough.py" name="test_a_busy_handoff_keeps_its_status_and_retry_delay" requirements="R-ERROR-PASSTHROUGH" title="409 and the delay are what the caller acts on: they must survive." />
     <test file="packages/compare-connector/tests/test_connector_error_passthrough.py" name="test_compare_keeps_the_busy_delay_of_a_source" requirements="R-ERROR-PASSTHROUGH" title="Through compare, the machine fields reach the outcome as well." />
     <test file="packages/mcp-core/tests/test_errors.py" name="test_raise_tool_error_and_passthrough_json_redaction_and_old_build" requirements="R-ERROR-PASSTHROUGH" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_no_seller_text_in_transport_failures" requirements="R-ERROR-PASSTHROUGH" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_unexpected_seller_error_is_typed_without_private_text" requirements="R-ERROR-PASSTHROUGH" />
     <test file="packages/yandex-connector/tests/test_ldjson_and_403_truth.py" name="test_unexpected_internal_error_wraps_into_tool_error" requirements="R-ERROR-PASSTHROUGH" />
   </requirement>
   <requirement id="R-ERRORS" kind="rule" state="tested">
@@ -1631,6 +1634,7 @@
     <test file="scripts/test_live_audit.py" name="test_json_ld_product_offer_not_aggregate_low_price" requirements="R-LIVE-AUDIT.capture" />
     <test file="scripts/test_live_audit.py" name="test_missing_or_false_hook_refuses_before_calls" requirements="R-LIVE-AUDIT.child" />
     <test file="scripts/test_live_audit.py" name="test_new_measured_card_cost_is_used_before_next_call" requirements="R-LIVE-AUDIT.runner" />
+    <test file="scripts/test_live_audit.py" name="test_ozon_seller_only_uses_current_card_identity" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_phase_a_refuses_a_split_that_moved_between_runs" requirements="R-LIVE-AUDIT.runner" title="A matrix run between the two phase A runs changes the history; run 2 refuses instead of guessing." />
     <test file="scripts/test_live_audit.py" name="test_phase_a_registry_coverage_and_wb_split" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_phase_a_runs_keep_their_split_when_run_one_measures_other_costs" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" title="History says WB search and card cost 3; the fake books 1. Run 2 must still take exactly the rest." />
@@ -2052,6 +2056,9 @@
     <test file="packages/ozon-connector/tests/test_card_oos_and_blank_query.py" name="test_websale_before_webprice_clears_oos_fallback_and_yields_to_webprice" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_card_official_api_reads_v3_info_and_v5_prices" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_official_api.py" name="test_ozon_card_official_api_zero_price_stays_none" requirements="R-NO-FABRICATION" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_ambiguous_disclosures_do_not_assign_a_number_to_the_wrong_store" requirements="R-NO-FABRICATION" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_current_seller_cell_requires_an_explicit_seller_id" requirements="R-NO-FABRICATION" title="Synthetic: sellerId is meaningful if present, a UI cell's id is not." />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_seller_id_independent_of_widget_order" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_club_only_price_preserved_without_promoting_to_price_rub" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_invalid_prices_never_become_zero" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_out_of_stock_product_blanks_all_prices" requirements="R-NO-FABRICATION" />
@@ -2112,6 +2119,8 @@
     <test file="packages/metro-connector/tests/test_parser.py" name="test_parse_card_real_fixtures_and_review_privacy" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_output_models_and_graphql_queries_exclude_personal_fields" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_output_models_contain_no_sensitive_personal_field_names" requirements="R-NO-PERSONAL-DATA" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_mixed_names_do_not_export_contact_or_address" requirements="R-NO-PERSONAL-DATA" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_tier_one_error_has_no_disclosure_excerpt_in_debug_logs" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_public_reviews_omit_author" requirements="R-NO-PERSONAL-DATA.removed" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_output_schemas_contain_zero_personal_fields" requirements="R-NO-PERSONAL-DATA" />
     <test file="packages/wb-connector/tests/test_name_privacy.py" name="test_public_wb_omits_user" requirements="R-NO-PERSONAL-DATA.removed" />
@@ -2294,13 +2303,23 @@
     <test file="packages/ozon-connector/tests/test_search_parser_live.py" name="test_search_returns_numeric_issue_fields_from_a_captured_tile" requirements="R-OZON-SEARCH-NUMERIC.fields" title="R-OZON-SEARCH-NUMERIC: localized display values become RUB/score/count numbers." />
     <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_live_composer_normalization_matches_shape_golden" requirements="R-OZON-SEARCH-NUMERIC.wire" />
   </requirement>
-  <requirement id="R-OZON-SELLER" kind="requirement" state="tested">
+  <requirement id="R-OZON-SELLER" kind="requirement" state="tested" gaps="G-OZON-SELLER-LIVE">
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_ambiguous_disclosures_do_not_assign_a_number_to_the_wrong_store" requirements="R-OZON-SELLER.disclosure" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_bare_number_is_not_by_itself_a_phone" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_card_does_not_guess_missing_or_conflicting_seller_id" requirements="R-OZON-SELLER" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_card_id_round_trips_to_public_seller" requirements="R-OZON-SELLER,R-OZON-SELLER.disclosure" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_current_seller_cell_requires_an_explicit_seller_id" requirements="R-OZON-SELLER.disclosure" title="Synthetic: sellerId is meaningful if present, a UI cell's id is not." />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_invalid_ids_and_official_mode_do_not_fetch" requirements="R-OZON-SELLER" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_mixed_names_do_not_export_contact_or_address" requirements="R-OZON-SELLER.disclosure" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_no_seller_text_in_transport_failures" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_return_only_labelled_format_valid_codes" requirements="R-OZON-SELLER" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_seller_errors_are_distinct_and_have_no_body_preview" requirements="R-OZON-SELLER" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_seller_id_independent_of_widget_order" requirements="R-OZON-SELLER.disclosure" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_seller_status_uses_shared_classifier_without_contact_preview" requirements="R-OZON-SELLER.disclosure" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_tier_one_error_has_no_disclosure_excerpt_in_debug_logs" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_transport_uses_fixed_endpoint_and_does_not_cache_modal" requirements="R-OZON-SELLER" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_unexpected_seller_error_is_typed_without_private_text" requirements="R-OZON-SELLER.disclosure" />
+    <test file="scripts/test_live_audit.py" name="test_ozon_seller_only_uses_current_card_identity" requirements="R-OZON-SELLER.disclosure" />
   </requirement>
   <requirement id="R-PEREKRESTOK-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_adversarial_kopeck_overflow_bool_nan_and_non_string_fields_stay_safe" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
