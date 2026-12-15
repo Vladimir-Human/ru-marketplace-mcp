@@ -384,7 +384,7 @@
     </module>
     <module id="M-RELEASE-MATRIX-DIFF" file="scripts/release_matrix_diff.py" purpose="Read-only comparison of matrix evidence pinned to the previous release tag and exact candidate HEAD" depends="M-LIVE-MATRIX; Git; stdlib datetime,os,pathlib,re,subprocess,sys,tomllib" exports="main">
       <file path="scripts/test_release_matrix_diff.py" note="R-LIVE-MATRIX.release_diff tests on real temporary Git histories and fake-only marketplace records." />
-      <note>Confirmed healthy to drift blocks; missing or invalid probe counts and source refusals stay pending. No retries, release mutations or market calls.</note>
+      <note>Confirmed healthy to drift blocks; missing or invalid probe counts and source refusals stay pending. A whole-source skip without new requests leaves the latest candidate observation intact. No retries, release mutations or market calls.</note>
     </module>
     <module id="M-LIVE-AUDIT" file="scripts/live_audit.py" purpose="Private outside-in A/B/C audit through full-profile MCP stdio and same-ledger wrapped child; Ozon seller depends on the current healthy card within the source guard" depends="M-LIVE-BUDGET,M-LIVE-MATRIX,M-LIVE-CHECK,M-SOURCES,M-RESOURCES,M-CHROME-CDP; scripts/e2e_stdio_check.py; jsonschema; stdlib" exports="load_cases,plan_run,child_environment,require_hook,open_session,json_ld_evidence,capture_card,check_answer,compare_trigger,execute_plan,select_options,summary,run">
       <file path="scripts/audit_server.py" note="Budget-first child wrapper; nonce and ledger handshake; full stdio profile; local fake target seam." />

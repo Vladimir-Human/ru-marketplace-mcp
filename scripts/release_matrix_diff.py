@@ -9,6 +9,7 @@ LINKS: M-RELEASE-MATRIX-DIFF, R-LIVE-MATRIX, R-LIVE-MATRIX.release_diff.
 START_MODULE_MAP
   _git          local read-only Git metadata
   _history_at   filtered probes from one exact revision and its own package version
+  _skipped_without_observation  distinguish intact zero-request listing skips from evidence
   main          report blockers, incomplete evidence, or the observed healthy comparison
 END_MODULE_MAP
 END_MODULE_CONTRACT
@@ -89,11 +90,30 @@ def _history_at(
     }
 
 
+def _skipped_without_observation(row: dict[str, Any]) -> bool:
+    """Recognize a whole-source skip, not a partially observed or malformed pair."""
+    listing, code = row.get("listing"), row.get("error_code")
+    return (
+        isinstance(listing, dict)
+        and isinstance(code, str)
+        and code in live_matrix.SKIPPED
+        and row.get("state") == listing.get("state") == "inconclusive"
+        and listing.get("error_code") == code
+        and all(type(listing.get(key)) is int and listing[key] == 0 for key in ("items", "priced", "requests"))
+        and "card" in row
+        and row["card"] is None
+        and row.get("listing_card_delta") is None
+    )
+
+
 def _classify(source: str, before: list[dict[str, Any]], after: list[dict[str, Any]]) -> int:
-    if not after or not live_matrix._measured(after[-1]):
+    latest = next((row for row in reversed(after) if not _skipped_without_observation(row)), None)
+    if latest is None or not live_matrix._measured(latest):
         print(f"{source}: pending; incomplete candidate evidence")
         return INCOMPLETE
-    current = after[-1]["state"]
+    if latest is not after[-1]:
+        print(f"{source}: later zero-request skip did not replace candidate evidence")
+    current = latest["state"]
     measured_before = [row["state"] for row in before if live_matrix._measured(row)]
     if current == "drift" and "healthy" in measured_before:
         print(f"{source}: BLOCK; previous tag was healthy, candidate drift")
@@ -114,6 +134,7 @@ def _classify(source: str, before: list[dict[str, Any]], after: list[dict[str, A
 def main(argv: list[str], root: Path = live_matrix.REPO_ROOT) -> int:
     if argv in (["--help"], ["-h"]):
         print(USAGE)
+        print("Exit codes: 0 observed healthy comparison, 1 regression, 2 pending evidence, 4 invalid input.")
         return 0
     if (
         len(argv) not in (2, 4)

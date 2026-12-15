@@ -1743,9 +1743,11 @@
     <test file="scripts/test_release_matrix_diff.py" name="test_healthy_comparison_uses_separate_waves_and_exact_candidate" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_invalid_measurement_cannot_clear_release" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_invalid_tag_and_history_fail_without_leaking_fields" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
+    <test file="scripts/test_release_matrix_diff.py" name="test_later_skip_cannot_hide_candidate_outcome_or_partial_pair" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_matrix_generated_card_counts_are_valid_release_evidence" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_missing_or_unverified_comparison_never_clears" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_regression_uses_the_tag_not_another_build_or_later_challenge" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
+    <test file="scripts/test_release_matrix_diff.py" name="test_zero_request_skip_keeps_only_existing_candidate_evidence" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
   </requirement>
   <requirement id="R-LIVE-PAUSE" kind="requirement" state="tested">
     <test file="scripts/test_live_audit.py" name="test_a_site_pause_seen_in_the_audit_is_kept_for_later_runs" requirements="R-LIVE-PAUSE" />

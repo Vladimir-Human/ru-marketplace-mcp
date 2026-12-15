@@ -6,6 +6,7 @@ import json
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import live_budget
 import live_check
 import release_matrix_diff
-from test_live_matrix import LEAK, PRIVATE_PATH, MatrixEdges, _history_row
+from test_live_matrix import LEAK, PRIVATE_PATH, MatrixEdges, _history_row, _native_card
 from test_live_matrix import matrix_edges as matrix_edges
 
 
@@ -237,3 +238,108 @@ def test_matrix_generated_card_counts_are_valid_release_evidence(
     assert [row["card"]["requests"] for row in rows] == [0, 0]
     assert repo.run("nix") == 0
     assert "nix: observed healthy on previous tag, healthy on candidate" in capsys.readouterr().out
+
+
+def _record_candidate_history(
+    edge: MatrixEdges, monkeypatch: pytest.MonkeyPatch, *, measured_candidate: bool = True
+) -> ReleaseRepo:
+    repo = ReleaseRepo(edge.root)
+    edge.version = "3.0.2"
+    monkeypatch.setattr(edge.matrix, "_commit", lambda: _git(edge.root, "rev-parse", "--short", "HEAD"))
+    for revision in (repo.old, repo.new):
+        _git(edge.root, "checkout", "--quiet", "--detach", revision)
+        if revision == repo.old or measured_candidate:
+            assert edge.run("--only", "nix") == 0
+    return repo
+
+
+@pytest.mark.req("R-LIVE-MATRIX", "R-LIVE-MATRIX.release_diff")
+@pytest.mark.parametrize("skip", ["budget_skipped", "retry_after_skipped"])
+@pytest.mark.parametrize("measured_candidate", [True, False], ids=["measured-then-skipped", "only-skip"])
+def test_zero_request_skip_keeps_only_existing_candidate_evidence(
+    matrix_edges: MatrixEdges,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    skip: str,
+    measured_candidate: bool,
+) -> None:
+    edge = matrix_edges
+    repo = _record_candidate_history(edge, monkeypatch, measured_candidate=measured_candidate)
+    if measured_candidate:
+        observed = edge.rows()[-1]
+        assert observed["state"] == "healthy"
+        assert observed["listing"]["requests"] == observed["card"]["requests"] == 1
+        assert repo.run("nix") == 0
+    if skip == "budget_skipped":
+        edge.seed_ledger(["nix"] * 7)
+    else:
+        pause = {"until": time.time() + 1200, "until_utc": "2026-12-15 23:59:00", "code": "rate_limited"}
+        (edge.root / "ledger-pauses.json").write_text(json.dumps({"pauses": {"nix": pause}}), encoding="utf-8")
+    calls, ledger = list(edge.calls), (edge.root / "ledger.json").read_bytes()
+    assert edge.run("--only", "nix") == 0
+    assert edge.calls == calls
+    assert (edge.root / "ledger.json").read_bytes() == ledger
+    last = edge.rows()[-1]
+    assert last["error_code"] == skip and last["listing"]["requests"] == 0 and last["card"] is None
+    assert last["commit"] == _git(edge.root, "rev-parse", "--short", "HEAD")
+    capsys.readouterr()
+    assert repo.run("nix") == (0 if measured_candidate else 2)
+    output = capsys.readouterr().out
+    if measured_candidate:
+        assert "nix: observed healthy on previous tag, healthy on candidate" in output
+    else:
+        assert "nix: pending; incomplete candidate evidence" in output
+
+
+@pytest.mark.req("R-LIVE-MATRIX", "R-LIVE-MATRIX.release_diff")
+@pytest.mark.parametrize(
+    ("case", "expected", "line"),
+    [
+        ("listing-challenge", 2, "pending; candidate needs_human"),
+        ("card-refusal", 2, "pending; candidate refused"),
+        ("card-drift", 1, "BLOCK; previous tag was healthy, candidate drift"),
+        ("card-budget-skip", 2, "pending; incomplete candidate evidence"),
+        ("listing-exhausted-after-request", 2, "pending; incomplete candidate evidence"),
+        ("malformed-measured-card", 2, "pending; incomplete candidate evidence"),
+    ],
+)
+def test_later_skip_cannot_hide_candidate_outcome_or_partial_pair(
+    matrix_edges: MatrixEdges,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    case: str,
+    expected: int,
+    line: str,
+) -> None:
+    edge = matrix_edges
+    repo = _record_candidate_history(edge, monkeypatch)
+    if case == "listing-challenge":
+        edge.results["nix", "listing"] = {"error": "challenge_required"}
+    elif case == "card-refusal":
+        edge.results["nix", "card"] = {"error": "permission_denied"}
+    elif case == "card-drift":
+        edge.results["nix", "card"] = _native_card("nix", None)
+    elif case == "card-budget-skip":
+        edge.seed_ledger(["nix"] * 6)
+    elif case == "listing-exhausted-after-request":
+        edge.results["nix", "listing"] = live_budget.BudgetExhausted("synthetic guard after one request")
+
+    assert edge.run("--only", "nix") == 0
+    rows = edge.rows()
+    newest = rows[-1]
+    assert newest["listing"]["requests"] == 1
+    if case == "malformed-measured-card":
+        del newest["card"]["priced"]
+        edge.seed_history(rows)
+    elif case == "listing-exhausted-after-request":
+        assert newest["error_code"] == "budget_skipped" and newest["card"] is None
+    elif case == "card-budget-skip":
+        assert newest["card"]["error_code"] == "budget_skipped"
+
+    edge.seed_ledger(["nix"] * 7)
+    calls = list(edge.calls)
+    assert edge.run("--only", "nix") == 0
+    assert edge.calls == calls
+    capsys.readouterr()
+    assert repo.run("nix") == expected
+    assert f"nix: {line}" in capsys.readouterr().out
