@@ -376,11 +376,11 @@
       <note>R-LIVE-PAUSE: a marketplace's own retry_after_s pause lives in .live-budget-pauses.json next to the ledger, outlives reset, and a request before its end raises PauseActive before booking.</note>
     </module>
     <module id="M-LIVE-MATRIX" file="scripts/live_matrix.py" purpose="On-demand sequential fixed-query listing/first-card matrix with whitelisted history, audit ids and previous-release diff" depends="M-LIVE-CHECK,M-LIVE-BUDGET,M-SOURCES,M-ERRORS; stdlib asyncio,datetime,json,re,subprocess,time,pathlib,urllib.parse" exports="load_cases,select_cases,run">
-      <file path="scripts/audit_cases.json" note="Data-driven fixed queries, tool arguments and native response/identity fields for the 12 marketplaces; Cian price units and Taobao first-item host are retained." />
+      <file path="scripts/audit_cases.json" note="Data-driven fixed queries, tool arguments and native response/identity fields for every marketplace in the current source registry; Cian price units and Taobao first-item host are retained." />
       <file path="scripts/test_live_matrix.py" note="R-LIVE-MATRIX fake-only public-entry tests for whitelist, ledger guard/costs, state catalogue, delta, selection, ids, diff and stop rule." />
       <file path=".live-history.jsonl" note="Gitignored LF append-only whitelisted rows; newest measured request costs and latest measured per-source diff across waves of one previous release commit, with explicit incomplete evidence and same-commit fallback." />
       <file path=".live-ids.json" note="Gitignored first-three ids per source for audit B; updated sources retain the other sources' ids." />
-      <note>The brief prohibits the first real run here; fake evidence is not a live 12-source availability claim. No schedule or publishing path is added.</note>
+      <note>Offline tests cover the current registry without making a live availability or price claim. No schedule or publishing path is added.</note>
     </module>
     <module id="M-RELEASE-MATRIX-DIFF" file="scripts/release_matrix_diff.py" purpose="Read-only comparison of matrix evidence pinned to the previous release tag and exact candidate HEAD" depends="M-LIVE-MATRIX; Git; stdlib datetime,os,pathlib,re,subprocess,sys,tomllib" exports="main">
       <file path="scripts/test_release_matrix_diff.py" note="R-LIVE-MATRIX.release_diff tests on real temporary Git histories and fake-only marketplace records." />
