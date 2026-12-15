@@ -261,6 +261,16 @@ def test_strict_validation_rejects_bad_sources_query_sort_and_watch_id(tmp_path)
     assert not db_file.exists()
 
 
+@pytest.mark.req("R-PRICE-WATCHLIST.validation")
+def test_oversized_watch_id_fails_before_resolving_storage(monkeypatch):
+    def unexpected_resolution(*args, **kwargs):
+        pytest.fail("invalid watch_id reached storage resolution")
+
+    monkeypatch.setattr("mcp_core.watchlist.resolve_watchlist_db_path", unexpected_resolution)
+    with pytest.raises(ValueError, match="watch_id must be at most 9223372036854775807"):
+        remove_watch(None, 2**63)
+
+
 # END_BLOCK_VALIDATION_TESTS
 
 

@@ -68,6 +68,7 @@ VALID_SORT_BY: frozenset[str] = frozenset({"price", "unit_price", "rating", "pop
 VALID_SOURCES: frozenset[str] = frozenset(spec.name for spec in SOURCES if spec.kind == "marketplace")
 
 _MAX_PRICE_RUB = 1e12
+_MAX_SQLITE_WATCH_ID = 2**63 - 1
 _MAX_QUERY_LEN = 200
 _MIN_QUERY_LEN = 2
 _MAX_NOTE_LEN = 300
@@ -298,6 +299,8 @@ def _validate_note(note: Any) -> str:
 def _validate_watch_id(watch_id: Any) -> int:
     if isinstance(watch_id, bool) or not isinstance(watch_id, int) or watch_id <= 0:
         raise ValueError("watch_id must be a positive integer")
+    if watch_id > _MAX_SQLITE_WATCH_ID:
+        raise ValueError(f"watch_id must be at most {_MAX_SQLITE_WATCH_ID}")
     return watch_id
 
 
