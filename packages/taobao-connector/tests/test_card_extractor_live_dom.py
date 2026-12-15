@@ -14,9 +14,11 @@ Needs Node with jsdom and skips without it.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
+from mcp_core.cache import TTLCache
 from mcp_core.dom import prices_from_tile
 from mcp_core.domtest import JsdomUnavailable, run_extractor
 from taobao_connector import server
@@ -27,9 +29,9 @@ PAGE_URL = "https://item.taobao.com/item.htm?id=1048008062319"
 TITLE = "大码美式设计感蓝色扎染拼接格纹吊带连衣裙女胖妹妹收腰显瘦长裙"
 
 
-def _extract() -> dict:
+def _extract(path: Path = FIXTURE) -> dict:
     try:
-        return run_extractor(server._CARD_EXTRACT_JS, FIXTURE, page_url=PAGE_URL)
+        return run_extractor(server._CARD_EXTRACT_JS, path, page_url=PAGE_URL)
     except JsdomUnavailable as exc:
         pytest.skip(str(exc))
 
@@ -42,6 +44,7 @@ def test_live_title_is_the_product_name_not_a_widget_placeholder() -> None:
     assert "按图片搜索" not in (payload["title"] or "")
 
 
+@pytest.mark.req("R-TAOBAO-CARD-PRICE")
 def test_live_price_is_assembled_from_the_split_spans() -> None:
     """￥83.6 is what the buyer pays (店铺优惠后); ￥95 is the before-discount
     figure (优惠前) and reads as the strikethrough. Before the fix both were
@@ -66,3 +69,76 @@ def test_live_shop_and_sales_are_the_short_nodes_not_body_blobs() -> None:
 
 def test_live_description_images_are_counted() -> None:
     assert _extract()["description_images"] == 20
+
+
+@pytest.mark.req("R-TAOBAO-CARD-PRICE", "R-NO-FABRICATION")
+@pytest.mark.parametrize("amount", [None, "", "--", "0", "-1", "83.6至90", "83.6~90", "83.6–90", "83.6至", "~90"])
+def test_before_discount_is_never_a_current_price(tmp_path: Path, amount: str | None) -> None:
+    """Removing or damaging highlightPrice must not promote the surviving ¥95 subPrice."""
+    raw = FIXTURE.read_text(encoding="utf-8")
+    if amount is None:
+        changed = re.sub(r'<div class="highlightPrice[^"]*"[^>]*>.*?</div>', "", raw, flags=re.S)
+    else:
+        changed = raw.replace(">83.6<", f">{amount}<")
+    assert ">83.6<" not in changed and ">95<" in changed and "优惠前" in changed
+    path = tmp_path / "card.html"
+    path.write_text(changed, encoding="utf-8")
+    payload = _extract(path)
+    assert payload["title"] == TITLE
+    assert prices_from_tile(payload)[0] is None
+
+
+@pytest.mark.req("R-TAOBAO-CARD-PRICE", "R-NO-FABRICATION")
+@pytest.mark.parametrize("variant", ["conflict", "crossed", "two-amounts", "two-blocks"])
+def test_ambiguous_or_struck_current_is_not_payable(tmp_path: Path, variant: str) -> None:
+    """Do not pick a price from conflicting marks or concatenate independent amounts."""
+    raw = FIXTURE.read_text(encoding="utf-8")
+    if variant == "conflict":
+        changed = raw.replace('class="highlightPrice', 'class="subPrice highlightPrice')
+    elif variant == "crossed":
+        changed = raw.replace('style="color:#ff5000"', 'style="text-decoration:line-through"')
+    elif variant == "two-amounts":
+        changed = re.sub(r'(<span class="text[^"]*">)83\.6(</span>)', r"\g<1>83\2\g<1>90\2", raw)
+    else:
+        changed = re.sub(
+            r'<div class="highlightPrice[^"]*"[^>]*>.*?</div>',
+            lambda match: match[0] + match[0].replace("83.6", "90"),
+            raw,
+            count=1,
+            flags=re.S,
+        )
+    assert changed != raw
+    path = tmp_path / "card.html"
+    path.write_text(changed, encoding="utf-8")
+    assert prices_from_tile(_extract(path))[0] is None
+
+
+@pytest.mark.req("R-TAOBAO-CARD-PRICE", "R-HEALTH-CONTRACT", "R-CACHE-VALIDATED")
+async def test_card_warns_then_recovers_before_caching(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The same item must be read again until a single current CNY amount is available."""
+    raw = FIXTURE.read_text(encoding="utf-8")
+    path = tmp_path / "card.html"
+    path.write_text(raw.replace(">83.6<", ">83.6～90<"), encoding="utf-8")
+    reads = []
+
+    async def render(url, js, **kwargs):
+        # Only browser navigation is replaced: evaluate the shipped JS on the changing capture.
+        assert url == PAGE_URL and js == server._CARD_EXTRACT_JS
+        reads.append(url)
+        return _extract(path)
+
+    monkeypatch.setattr(server, "_cache", TTLCache(ttl_s=300))
+    monkeypatch.setattr(server, "_cdp_render", render)
+    uncertain = await server.taobao_card(PAGE_URL)
+    assert uncertain.price_cny is None and uncertain.title == TITLE
+    assert uncertain.meta.healthy is False
+    assert any("price_cny" in warning for warning in uncertain.meta.warnings)
+    assert len(server._cache) == 0
+
+    path.write_text(raw.replace(">95<", "><"), encoding="utf-8")
+    recovered = await server.taobao_card(PAGE_URL)
+    cached = await server.taobao_card(PAGE_URL)
+    assert recovered.price_cny == cached.price_cny == 83.6
+    assert recovered.meta.healthy and cached.meta.healthy
+    assert (recovered.tier_used, cached.tier_used) == ("cdp", "cache")
+    assert reads == [PAGE_URL, PAGE_URL]

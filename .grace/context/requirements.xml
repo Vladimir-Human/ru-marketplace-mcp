@@ -143,6 +143,9 @@ the rest become issues.</detail>
   <requirement id="R-TAOBAO-TMALL-SEARCH" source="Owner brief-taobao.md, 2026-10-30, issue 2 and owner decision dated 2026-10-30">
     Include ordinary detail.tmall.com/item.htm listings in Taobao search with their real HTTPS host, id, title, CNY price and shop, preserving item.taobao.com tiles. Deliberately exclude click.simba.taobao.com ad-click trackers because visiting them bills advertisers. Prove extraction offline against a trimmed real 2026-10-30 capture with at least two Taobao tiles, two Tmall tiles and one ad tile, source-derived ground truth and a SHA-256 provenance pin.
   </requirement>
+  <requirement id="R-TAOBAO-CARD-PRICE" source="Offline replay of item_card_live.html and item_card.html, 2026-12-15; R-NO-FABRICATION">
+    On Taobao cards that distinguish current and before-discount prices, only a single positive current CNY amount is payable. Keep the original amount out of the current candidates. If the current amount is absent, unreadable, crossed out, conflicting, non-positive or a range (even a partial one), return price_cny=null on an otherwise readable card, warn with healthy=false and do not cache it. A later read can recover and cache a valid current price without an original price. Retain the glyph fallback for layouts without price roles.
+  </requirement>
   <requirement id="R-TAOBAO-TMALL-CARD" source="Owner brief-taobao.md, 2026-10-30, issue 2">
     Refuse a detail.tmall.com or detail.tmall.hk card URL (with or without a scheme), or a Taobao card navigation rejected for redirecting there, with a clear non-retryable bad_request or not_found error. Say Tmall listings are not readable by taobao_card and search already carries title, price, shop and URL. Do not widen the CDP host policy or mine unrelated hosts for item ids.
   </requirement>

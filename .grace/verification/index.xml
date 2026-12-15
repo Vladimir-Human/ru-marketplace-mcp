@@ -225,6 +225,7 @@
     <test file="packages/nix-connector/tests/test_server.py" name="test_rejected_card_is_not_cached_and_recovered_card_is_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_priceless_card_is_never_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_priceless_search_is_never_cached" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_card_warns_then_recovers_before_caching" requirements="R-CACHE-VALIDATED" title="The same item must be read again until a single current CNY amount is available." />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_unhealthy_search_and_card_responses_are_not_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/uteka-connector/tests/test_uteka.py" name="test_unhealthy_or_drift_response_never_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_cart_stock_conflict_is_not_cached_and_recovers_on_mcp" requirements="R-CACHE-VALIDATED" title="Only the HTTP response is changed; the real MCP handler and TTL cache must recover." />
@@ -1487,6 +1488,7 @@
   <requirement id="R-HEALTH-CONTRACT" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_attach_meta_keeps_an_informational_note_out_of_health" requirements="R-HEALTH-CONTRACT" title="R-ITEM-HONESTY: healthy is False for any doubt about the data, and an" />
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_challenge_and_customs_are_not_silent_success" requirements="R-HEALTH-CONTRACT" />
+    <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_card_warns_then_recovers_before_caching" requirements="R-HEALTH-CONTRACT" title="The same item must be read again until a single current CNY amount is available." />
   </requirement>
   <requirement id="R-HTTP-CORS-PNA" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_main.py" name="test_compare_and_decision_entrypoints_accept_http_cors_flags" requirements="R-HTTP-CORS-PNA.cli-flags" />
@@ -2087,6 +2089,9 @@
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_unrated_product_returns_none_rating" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_search_preserves_club_and_alt_unit_prices_separately" requirements="R-NO-FABRICATION" />
     <test file="packages/priceru-connector/tests/test_server.py" name="test_model_card_never_picks_unavailable_offer_as_cheapest_price" requirements="R-NO-FABRICATION" />
+    <test file="packages/taobao-connector/tests/test_card_extractor_dom.py" name="test_legacy_strikethrough_is_not_the_price_when_current_is_empty" requirements="R-NO-FABRICATION" title="The older layout labels current and original amounts separately too." />
+    <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_ambiguous_or_struck_current_is_not_payable" requirements="R-NO-FABRICATION" title="Do not pick a price from conflicting marks or concatenate independent amounts." />
+    <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_before_discount_is_never_a_current_price" requirements="R-NO-FABRICATION" title="Removing or damaging highlightPrice must not promote the surviving ¥95 subPrice." />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_card_extractor_preserves_range_separator_in_highlight_price" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_card_extractor_rejects_zhi_and_dual_glyph_tilde_ranges" requirements="R-NO-FABRICATION" />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_login_wall_markers_ignore_link_poor_search_pages_that_have_items" requirements="R-NO-FABRICATION" />
@@ -2774,6 +2779,13 @@
     <test file="packages/mcp-core/tests/test_logging.py" name="test_make_stderr_logger_reuses_single_handler_without_propagation" requirements="R-STDOUT" />
     <test file="scripts/test_check_no_print.py" name="test_check_no_print_allows_stderr_logging_and_operator_cli_entrypoints" requirements="R-STDOUT" />
     <test file="scripts/test_check_no_print.py" name="test_check_no_print_rejects_stdout_writes" requirements="R-STDOUT" />
+  </requirement>
+  <requirement id="R-TAOBAO-CARD-PRICE" kind="requirement" state="tested">
+    <test file="packages/taobao-connector/tests/test_card_extractor_dom.py" name="test_legacy_strikethrough_is_not_the_price_when_current_is_empty" requirements="R-TAOBAO-CARD-PRICE" title="The older layout labels current and original amounts separately too." />
+    <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_ambiguous_or_struck_current_is_not_payable" requirements="R-TAOBAO-CARD-PRICE" title="Do not pick a price from conflicting marks or concatenate independent amounts." />
+    <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_before_discount_is_never_a_current_price" requirements="R-TAOBAO-CARD-PRICE" title="Removing or damaging highlightPrice must not promote the surviving ¥95 subPrice." />
+    <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_card_warns_then_recovers_before_caching" requirements="R-TAOBAO-CARD-PRICE" title="The same item must be read again until a single current CNY amount is available." />
+    <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_live_price_is_assembled_from_the_split_spans" requirements="R-TAOBAO-CARD-PRICE" title="￥83.6 is what the buyer pays (店铺优惠后); ￥95 is the before-discount" />
   </requirement>
   <requirement id="R-TAOBAO-GRID-LOADING" kind="requirement" state="tested">
     <test file="packages/taobao-connector/tests/test_search_loading.py" name="test_a_page_with_login_routes_is_never_polled_as_a_loading_grid" requirements="R-TAOBAO-GRID-LOADING" title="Pre-release audit 2026-10-30: «加载中» alone used to turn this page into a retryable timeout." />

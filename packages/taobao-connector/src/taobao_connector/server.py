@@ -48,7 +48,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # PURPOSE: Expose Taobao/Tmall search and Taobao-only item cards with prices kept in CNY.
 # SCOPE: Read-only DOM/state; no ad-click trackers; bounded loading polls; explicit Tmall card refusal; challenge handoffs.
 # DEPENDS: FastMCP; mcp_core DOM/CDP/handoff/cache/kit; models_output; settings; shape_reference.
-# LINKS: M-TAOBAO; M-KIT; M-COMPARE; M-MARKETPLACE; R-TAOBAO-QUERY; R-TAOBAO-TMALL-SEARCH; R-TAOBAO-TMALL-CARD; R-TAOBAO-GRID-LOADING; R-SELFCHECK-GATES-PRICE; M-SOURCES; R-NAV-HOSTS.invariant.
+# LINKS: M-TAOBAO; M-KIT; M-COMPARE; M-MARKETPLACE; R-TAOBAO-QUERY; R-TAOBAO-TMALL-SEARCH; R-TAOBAO-TMALL-CARD; R-TAOBAO-CARD-PRICE; R-TAOBAO-GRID-LOADING; R-SELFCHECK-GATES-PRICE; M-SOURCES; R-NAV-HOSTS.invariant.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _search_url: Build canonical percent-encoded search/cache/handoff URLs.
@@ -61,7 +61,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # _anti_bot_challenge: Read challenge evidence; ignore hidden card widget text.
 # _page_challenge_kind: Classify handoffs from challenge evidence, not card fields.
 # taobao_search: Read rendered Taobao/Tmall tiles, preserve missing prices, time out a loading grid; warn when a required key family vanishes.
-# taobao_card: Refuse Tmall cards clearly; reject challenge evidence before item mapping and success caching.
+# taobao_card: Refuse Tmall cards and challenges; never promote or cache a before-discount amount as current.
 # taobao_selfcheck: Diagnose operator browser/parser health; not an MCP tool.
 # END_MODULE_MAP
 
@@ -386,50 +386,45 @@ _CARD_EXTRACT_TEMPLATE = """
         title = (titleEl ? cleanText(titleEl) : null) || document.title || null;
     }
 
-    // Price: the modern card renders symbol + text spans inside
-    // highlightPrice (the amount the buyer pays) and subPrice (the
-    // before-discount figure). A body-wide glyph hunt misses them: the
-    // candidate spans carry digits only, and their parent's text glues Chinese
-    // labels around the glyph, so the glyph-attachment check fails and THE
-    // price lands among the weak candidates. Reassemble the display parts;
-    // Python's coerce_price still does the parsing. Without those blocks, fall
-    // back to the shared glyph hunt (older layouts).
+    // R-TAOBAO-CARD-PRICE: once the card labels price roles, only a current
+    // block can supply the payable amount. An empty highlightPrice and a
+    // surviving subPrice must not fall back to a glyph scan of the wrapper.
     const priceRoot = selectRegularPriceRoot(document, '[class*="priceWrap"], [class*="PriceWrap"]') || document.body;
-    let priceTexts = priceTextsIn(priceRoot);
-    const assembled = [];
-    let hasHighlight = false;
-    for (const blockSel of ['[class*="highlightPrice"]', '[class*="subPrice"]']) {
-        for (const block of priceRoot.querySelectorAll(blockSel)) {
+    const currentSelector = '[class*="highlightPrice"], .Price--current';
+    const originalSelector = '[class*="subPrice"], .Price--original';
+    const notCurrent = originalSelector + ', del, s, strike, [style*="line-through" i]';
+    const readRole = (selector) => {
+        const texts = new Set();
+        for (const block of priceRoot.querySelectorAll(selector)) {
             if (isNonRegularPriceKind(block, priceRoot)) continue;
-            if (block.children.length === 0 && isNonRegularPriceText(cleanText(block))) continue;
-            const spans = Array.from(block.querySelectorAll('[class*="symbol"], [class*="text"]'))
-                .filter(s => !isNonRegularPriceKind(s, block));
-            if (!spans.length) continue;
-            const parts = [];
-            for (let i = 0; i < spans.length; i++) {
-                if (i > 0) {
-                    let sib = spans[i - 1].nextSibling;
-                    while (sib && sib !== spans[i] && !sib.contains(spans[i])) {
-                        const mid = (sib.textContent || '').trim();
-                        if (/^(?:[-~～–—]+|至)$/.test(mid)) parts.push(mid);
-                        sib = sib.nextSibling;
-                    }
-                }
-                const t = cleanPriceText(spans[i]);
-                if (t) parts.push(t);
+            if (selector === currentSelector && block.matches(notCurrent)) continue;
+            const text = cleanPriceText(block, ['[class*="title"]', 'script', 'style', notCurrent]);
+            if (!text || isNonRegularPriceText(text)) continue;
+            // A partially rendered range can have just ONE number. Do not
+            // pass even that endpoint to coerce_price as a single amount.
+            if (/[~～–—−至起+-]/.test(text)) return null;
+            // Adjacent amount spans with no separator would otherwise
+            // turn 83 and 90 into 8390. A decimal split (83 + .6) is fine.
+            for (const part of block.querySelectorAll('[class*="text"], .Price--priceText')) {
+                const next = part.nextSibling;
+                if (next && /\\d$/.test(part.textContent) && /^\\d/.test(next.textContent)
+                    && !isNonRegularPriceKind(next, block)) return null;
             }
-            const joined = parts.join('');
-            if (joined && /\\d/.test(joined) && !isNonRegularPriceText(joined)) {
-                if (blockSel.includes('highlightPrice')) hasHighlight = true;
-                assembled.push(joined);
-            }
+            texts.add(text);
         }
-    }
-    if (assembled.length) {
-        priceTexts = {
-            attached: hasHighlight ? assembled : assembled.concat(priceTexts.attached),
-            other: hasHighlight ? [] : priceTexts.other
+        return texts.size === 1 ? [...texts][0] : null;
+    };
+    const marked = priceRoot.querySelector(currentSelector + ', ' + originalSelector);
+    let prices;
+    if (marked) {
+        const current = readRole(currentSelector);
+        prices = {
+            price_texts: {attached: current ? [current] : [], other: []},
+            old_price_marked: true,
+            old_price_text: readRole(originalSelector)
         };
+    } else {
+        prices = {price_texts: priceTextsIn(priceRoot)};
     }
 
     let shop = null, sales = null;
@@ -485,7 +480,7 @@ _CARD_EXTRACT_TEMPLATE = """
     if (punishUrl) challengeParts.push(punishUrl);
     return JSON.stringify({
         title: title,
-        price_texts: priceTexts,
+        ...prices,
         shop_name: shop,
         sales: sales,
         description_images: imgs.length,
@@ -968,7 +963,7 @@ async def taobao_card(
             if "不存在" in page_title or "很抱歉" in page_title:
                 raise_tool_error(NotFoundError(f"Taobao item {item_id} reports itself gone ({page_title[:60]})."))
             price, _old = prices_from_tile(payload)
-            if price is None:
+            if price is None and not payload.get("old_price_marked"):
                 price = R.coerce_price(payload.get("price_cny"))
             if title is None and price is None:
                 raise_tool_error(
@@ -977,6 +972,8 @@ async def taobao_card(
                     )
                 )
             card_warnings: list[str] = []
+            if price is None and payload.get("old_price_marked"):
+                card_warnings.append("price_cny: no single current price in the marked price block")
             raw_desc_images = payload.get("description_images")
             desc_images = R.coerce_int(raw_desc_images)
             if desc_images is None:
