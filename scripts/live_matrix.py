@@ -16,7 +16,9 @@ START_MODULE_MAP
   _card_plan           remove costliest sources' cards until the expected plan fits
   _probe               re-read the ledger before and after the shared tool call
   _delta               compare integer RUB prices only with positively matched identity
-  _print_diff          newest previous-release run, falling back to the previous run
+  _diff_waves          single previous-release commit or one same-commit fallback run
+  _measured            exclude skipped probes and untested cards from the diff
+  _print_diff          latest measured pair or listing failure per source across bounded waves
   run                  sequential probes, safe rows, LF append and audit ids
 END_MODULE_MAP
 END_MODULE_CONTRACT
@@ -129,6 +131,10 @@ def _price(item: dict[str, Any], field: str) -> float | None:
 # START_BLOCK_METADATA_AND_HISTORY
 
 
+VERSION_PATTERN = r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+.][0-9A-Za-z.-]+)?"
+COMMIT_PATTERN = r"[0-9a-fA-F]{4,64}"
+
+
 def _utc() -> str:
     return dt.datetime.now(dt.UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
@@ -136,7 +142,7 @@ def _utc() -> str:
 def _package_version() -> str:
     from mcp_core import __version__
 
-    return __version__ if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+.][0-9A-Za-z.-]+)?", __version__) else "unknown"
+    return __version__ if re.fullmatch(VERSION_PATTERN, __version__) else "unknown"
 
 
 def _commit() -> str | None:
@@ -152,7 +158,7 @@ def _commit() -> str | None:
     except (OSError, subprocess.SubprocessError):
         return None
     text = result.stdout.strip()
-    return text if result.returncode == 0 and re.fullmatch(r"[0-9a-fA-F]{4,64}", text) else None
+    return text if result.returncode == 0 and re.fullmatch(COMMIT_PATTERN, text) else None
 
 
 async def _chrome_major() -> int | None:
@@ -222,27 +228,72 @@ def _save_ids(ids: dict[str, list[Any]], run_id: str) -> None:
         stream.write(json.dumps(data, ensure_ascii=False) + "\n")
 
 
+def _diff_waves(earlier: list[dict[str, Any]], version: str, commit: str | None) -> dict[str, list[dict[str, Any]]]:
+    """Pin one previous release and commit before looking up any source. Never stitch different builds."""
+    anchor = next((row for row in reversed(earlier) if row.get("package_version") != version), earlier[-1])
+    release, revision = anchor.get("package_version"), anchor.get("commit")
+    if not isinstance(release, str) or not re.fullmatch(VERSION_PATTERN, release):
+        return {}
+    if not isinstance(revision, str) or not re.fullmatch(COMMIT_PATTERN, revision):
+        return {}
+    if release == version and revision != commit:
+        return {}
+
+    waves: dict[str, list[dict[str, Any]]] = {}
+    for row in earlier:
+        if row.get("package_version") != release or row.get("commit") != revision:
+            continue
+        # Without an earlier release the existing fallback is a single run, not release evidence.
+        if release == version and row["run_id"] != anchor["run_id"]:
+            continue
+        source = row.get("source")
+        if isinstance(source, str):
+            waves.setdefault(source, []).append(row)
+    return waves
+
+
+def _measured(row: dict[str, Any]) -> bool:
+    """A listing failure stands on its own; a healthy listing needs an observed first card."""
+    listing = row.get("listing")
+    if not isinstance(listing, dict) or listing.get("error_code") in SKIPPED:
+        return False
+    if not all(type(listing.get(key)) is int and listing[key] >= 0 for key in ("items", "priced")):
+        return False
+    probe = row.get("card") if listing.get("state") == "healthy" else listing
+    state = row.get("state")
+    return (
+        isinstance(probe, dict)
+        and probe.get("error_code") not in SKIPPED
+        and isinstance(state, str)
+        and state in STATES
+        and state == probe.get("state")
+    )
+
+
 def _print_diff(history: list[dict[str, Any]], rows: list[dict[str, Any]], version: str, run_id: str) -> None:
     earlier = [row for row in history if isinstance(row.get("run_id"), str) and row["run_id"] < run_id]
-    previous = next((row for row in reversed(earlier) if row.get("package_version") != version), None)
-    if previous is None:
-        previous = earlier[-1] if earlier else None
-    if previous is None:
+    if not earlier:
         print("diff: no previous run")
-        return
-    baseline = {row.get("source"): row for row in earlier if row.get("run_id") == previous["run_id"]}
+    baseline = _diff_waves(earlier, version, rows[0].get("commit")) if earlier and rows else {}
     for row in rows:
-        old = baseline.get(row["source"])
-        if old is None:
-            print(f"diff {row['source']}: no previous row")
+        source = row["source"]
+        if not _measured(row) or row.get("commit") is None or version == "unknown":
+            print(f"diff {source}: incomplete current evidence")
             continue
-        state = old.get("state") if old.get("state") in STATES else "inconclusive"
-        listing = old.get("listing") if isinstance(old.get("listing"), dict) else {}
-        items = listing.get("items") if type(listing.get("items")) is int else 0
-        priced = listing.get("priced") if type(listing.get("priced")) is int else 0
+        if not earlier:
+            continue
+        waves = baseline.get(source, [])
+        old = next((candidate for candidate in reversed(waves) if _measured(candidate)), None)
+        if old is None:
+            print(f"diff {source}: incomplete previous evidence (no matching measured row)")
+            continue
+        note = "; later attempt incomplete" if old is not waves[-1] else ""
+        if old["package_version"] == version:
+            note = "; same-commit run, not a previous release"
+        items, priced = old["listing"]["items"], old["listing"]["priced"]
         print(
-            f"diff {row['source']}: state {state} → {row['state']}; "
-            f"items {items} → {row['listing']['items']}; priced {priced} → {row['listing']['priced']}"
+            f"diff {source}: state {old['state']} → {row['state']}; "
+            f"items {items} → {row['listing']['items']}; priced {priced} → {row['listing']['priced']}{note}"
         )
 
 

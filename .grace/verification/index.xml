@@ -1709,6 +1709,11 @@
     <test file="scripts/test_live_matrix.py" name="test_card_expected_cost_is_measured_by_kind_not_listing_cost" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_cian_delta_requires_known_equal_price_units" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.delta" />
     <test file="scripts/test_live_matrix.py" name="test_delta_only_when_both_integer_rub_prices_differ_for_the_same_id" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.delta" />
+    <test file="scripts/test_live_matrix.py" name="test_diff_does_not_borrow_an_unrelated_baseline" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
+    <test file="scripts/test_live_matrix.py" name="test_diff_does_not_call_unmeasured_previous_card_healthy" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
+    <test file="scripts/test_live_matrix.py" name="test_diff_finds_latest_source_in_previous_release_waves" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
+    <test file="scripts/test_live_matrix.py" name="test_diff_later_unattempted_wave_does_not_mask_measured_source" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
+    <test file="scripts/test_live_matrix.py" name="test_diff_marks_current_skipped_card_without_retry" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_diff_uses_previous_release_before_newest_same_release" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_each_catalogue_error_is_mapped_through_public_main" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_exact_recursive_whitelist_and_no_private_result_or_error_output" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.whitelist" />
