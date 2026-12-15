@@ -389,16 +389,27 @@ _CARD_EXTRACT_TEMPLATE = """
     // R-TAOBAO-CARD-PRICE: once the card labels price roles, only a current
     // block can supply the payable amount. An empty highlightPrice and a
     // surviving subPrice must not fall back to a glyph scan of the wrapper.
-    const priceRoot = selectRegularPriceRoot(document, '[class*="priceWrap"], [class*="PriceWrap"]') || document.body;
+    // The modern item repeats the price in a hidden sticky header before
+    // the SKU panel. Its stale copy must never substitute for the main one.
+    const panel = document.getElementById('tbpcDetail_SkuPanelBody');
+    const priceRoot = selectRegularPriceRoot(panel || document, '[class*="priceWrap"], [class*="PriceWrap"]')
+        || panel || document.body;
     const currentSelector = '[class*="highlightPrice"], .Price--current';
     const originalSelector = '[class*="subPrice"], .Price--original';
     const notCurrent = originalSelector + ', del, s, strike, [style*="line-through" i]';
-    const readRole = (selector) => {
+    const concealed = '[hidden], [aria-hidden="true" i], [style*="display:none" i], [style*="display: none" i], '
+        + '[style*="visibility:hidden" i], [style*="visibility: hidden" i]';
+    const excludedRole = (block, current) => {
+        for (let node = block; node; node = node.parentElement) {
+            if (node.matches(concealed) || (current && node.matches(notCurrent))) return true;
+        }
+        return false;
+    };
+    const readRole = (root, selector) => {
         const texts = new Set();
-        for (const block of priceRoot.querySelectorAll(selector)) {
-            if (isNonRegularPriceKind(block, priceRoot)) continue;
-            if (selector === currentSelector && block.matches(notCurrent)) continue;
-            const text = cleanPriceText(block, ['[class*="title"]', 'script', 'style', notCurrent]);
+        for (const block of root.querySelectorAll(selector)) {
+            if (isNonRegularPriceKind(block, root) || excludedRole(block, selector === currentSelector)) continue;
+            const text = cleanPriceText(block, ['[class*="title"]', 'script', 'style', notCurrent, concealed]);
             if (!text || isNonRegularPriceText(text)) continue;
             // A partially rendered range can have just ONE number. Do not
             // pass even that endpoint to coerce_price as a single amount.
@@ -414,14 +425,19 @@ _CARD_EXTRACT_TEMPLATE = """
         }
         return texts.size === 1 ? [...texts][0] : null;
     };
-    const marked = priceRoot.querySelector(currentSelector + ', ' + originalSelector);
+    // The main panel places the original amount in the adjacent summary,
+    // unlike the sticky header or the legacy layout.
+    const summary = priceRoot.nextElementSibling;
+    const originalRoot = panel && summary && summary.matches('[class*="summaryWrap"]') ? summary : priceRoot;
+    const marked = priceRoot.querySelector(currentSelector + ', ' + originalSelector)
+        || originalRoot.querySelector(originalSelector);
     let prices;
     if (marked) {
-        const current = readRole(currentSelector);
+        const current = readRole(priceRoot, currentSelector);
         prices = {
             price_texts: {attached: current ? [current] : [], other: []},
             old_price_marked: true,
-            old_price_text: readRole(originalSelector)
+            old_price_text: readRole(originalRoot, originalSelector)
         };
     } else {
         prices = {price_texts: priceTextsIn(priceRoot)};

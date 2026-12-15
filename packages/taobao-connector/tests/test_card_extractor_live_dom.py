@@ -96,7 +96,10 @@ def test_ambiguous_or_struck_current_is_not_payable(tmp_path: Path, variant: str
     if variant == "conflict":
         changed = raw.replace('class="highlightPrice', 'class="subPrice highlightPrice')
     elif variant == "crossed":
-        changed = raw.replace('style="color:#ff5000"', 'style="text-decoration:line-through"')
+        # The sticky header and the main panel use different colours. Mutate both.
+        changed = re.sub(
+            r'(<div class="highlightPrice[^"]*" )style="[^"]+"', r'\1style="text-decoration:line-through"', raw
+        )
     elif variant == "two-amounts":
         changed = re.sub(r'(<span class="text[^"]*">)83\.6(</span>)', r"\g<1>83\2\g<1>90\2", raw)
     else:
@@ -104,12 +107,55 @@ def test_ambiguous_or_struck_current_is_not_payable(tmp_path: Path, variant: str
             r'<div class="highlightPrice[^"]*"[^>]*>.*?</div>',
             lambda match: match[0] + match[0].replace("83.6", "90"),
             raw,
-            count=1,
             flags=re.S,
         )
     assert changed != raw
     path = tmp_path / "card.html"
     path.write_text(changed, encoding="utf-8")
+    assert prices_from_tile(_extract(path))[0] is None
+
+
+@pytest.mark.req("R-TAOBAO-CARD-PRICE", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("sticky", "visible", "expected"),
+    [("21", "83.6", 83.6), ("", "83.6", 83.6), ("83.6", "", None), ("83.6", "20~200", None), ("83.6", "88", 88.0)],
+)
+def test_card_prices_follow_the_main_panel_not_the_hidden_header(
+    tmp_path: Path, sticky: str, visible: str, expected: float | None
+) -> None:
+    """Independently mutate the two price copies in the same captured item card."""
+    head, marker, body = FIXTURE.read_text(encoding="utf-8").partition('id="tbpcDetail_SkuPanelBody"')
+    assert marker and 'style="display:none;opacity:0" id="tbpcDetail_SkuPanelItemhead_fixed"' in head
+    assert head.count(">83.6<") == body.count(">83.6<") == 1
+    head = head.replace(">83.6<", f">{sticky}<").replace(">95<", ">150<")
+    path = tmp_path / "card.html"
+    path.write_text(head + marker + body.replace(">83.6<", f">{visible}<"), encoding="utf-8")
+    current, old = prices_from_tile(_extract(path))
+    assert current == expected
+    if current is not None:
+        assert old == 95.0
+
+
+@pytest.mark.req("R-TAOBAO-CARD-PRICE", "R-NO-FABRICATION")
+@pytest.mark.parametrize("variant", ["del", "strike", "hidden", "aria-hidden", "display-none", "hidden-amount"])
+def test_card_ignores_concealed_or_struck_price_inside_the_main_panel(tmp_path: Path, variant: str) -> None:
+    """An ancestor may hide or cross out the entire marked amount."""
+    raw = FIXTURE.read_text(encoding="utf-8")
+    if variant == "del":
+        edited = re.sub(r'(<div class="highlightPrice[^"]*"[^>]*>.*?</div>)', r"<del>\1</del>", raw, flags=re.S)
+    elif variant == "hidden-amount":
+        edited = raw.replace(">83.6<", " hidden>83.6<")
+    else:
+        attrs = {
+            "strike": 'style="text-decoration:line-through"',
+            "hidden": "hidden",
+            "aria-hidden": 'aria-hidden="true"',
+            "display-none": 'style="display: none"',
+        }
+        edited = raw.replace('<div class="priceWrap', f'<div {attrs[variant]} class="priceWrap')
+    assert edited != raw
+    path = tmp_path / "card.html"
+    path.write_text(edited, encoding="utf-8")
     assert prices_from_tile(_extract(path))[0] is None
 
 
