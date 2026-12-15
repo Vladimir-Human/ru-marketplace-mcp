@@ -26,9 +26,9 @@ Key upstream behaviours encoded here (verified live 2026-12-03):
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Parse VkusVill search listings and product cards purely from UTF-8 HTML.
-# SCOPE: Slug/URL host validation, challenge detection, price-role/unit separation, scoped search & purchase-control stock.
-# DEPENDS: stdlib enum,html,json,math,re,typing,urllib.parse; mcp_core.kit, mcp_core.resilience.
-# LINKS: M-VKUSVILL; M-VKUSVILL-PARSER; R-VKUSVILL-CONNECTOR.prices; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS; R-NO-PERSONAL-DATA.
+# SCOPE: Slug/URL host validation, challenge detection, price-role/unit separation, scoped search & purchase-control stock, card identity.
+# DEPENDS: stdlib enum,html,html.parser,json,math,re,typing,urllib.parse; mcp_core.kit, mcp_core.resilience.
+# LINKS: M-VKUSVILL; M-VKUSVILL-PARSER; R-VKUSVILL-CONNECTOR.prices; R-VKUSVILL-CONNECTOR.isolation; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS; R-NO-PERSONAL-DATA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ParseStatus: Enumerate search/card parse outcomes (OK, EMPTY, NO_PRODUCTS_FOUND, EMPTY_CARD, CAPTCHA).
@@ -61,6 +61,7 @@ IMAGE_HOSTS: tuple[str, ...] = ("img.vkusvill.ru", "vkusvill.ru", "www.vkusvill.
 # Real VkusVill product slugs always end in -<positive-integer-id> (category paths do not).
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,180}-[1-9][0-9]{0,11}$")
 _GOODS_PATH_RE = re.compile(r"^/goods/([a-z0-9][a-z0-9_-]{0,180}-[1-9][0-9]{0,11})/?$", re.IGNORECASE)
+_PRODUCT_ID_RE = re.compile(r"[1-9][0-9]{0,11}")
 _DIV_TAG_RE = re.compile(r"<(/?)div\b[^>]*>", re.IGNORECASE)
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
@@ -107,6 +108,7 @@ class ParseStatus(StrEnum):
     EMPTY = "empty"
     NO_PRODUCTS_FOUND = "no_products_found"
     EMPTY_CARD = "empty_card"
+    MISMATCHED_CARD = "mismatched_card"
     CAPTCHA = "captcha"
 
 
@@ -917,10 +919,35 @@ def _extract_card_weight_and_unit(
     return weight_text, weight_g, volume_ml, unit_price_rub, unit_price_unit, is_weighted
 
 
+class _CardOpenAttributes(HTMLParser):
+    """Read actual attributes of the scoped main product div, not strings in other attributes."""
+
+    def __init__(self, open_tag: str) -> None:
+        super().__init__()
+        self.values: dict[str, str | None] = {}
+        self.feed(open_tag)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "div":
+            self.values = dict(attrs)
+
+
+def _card_id_from_markup(col_open: str, ld_url: str, ld_slug: str) -> str:
+    attrs = _CardOpenAttributes(col_open).values
+    for key in ("data-xmlid", "data-id"):
+        value = attrs.get(key) or ""
+        if _PRODUCT_ID_RE.fullmatch(value):
+            return value
+    # A validated same-source Product URL is evidence; an arbitrary JSON-LD SKU is not.
+    if ld_url.startswith("/") or url_on_hosts(ld_url, ALLOWED_HOSTS, allow_schemeless=True):
+        return product_id_from_slug(ld_slug)
+    return ""
+
+
 # START_CONTRACT: parse_card
 # PURPOSE: Parse one VkusVill /goods/<slug>/ card strictly inside Product__col--content plus JSON-LD metadata.
 # INPUTS: Raw UTF-8 card HTML and optional canonical slug.
-# OUTPUTS: Dict with status and typed card fields; conditional/per-kg prices never contaminate single-unit price_rub.
+# OUTPUTS: MISMATCHED_CARD if the body proves a different product ID; otherwise typed card fields with price roles kept separate.
 # SIDE_EFFECTS: None (pure function).
 # END_CONTRACT: parse_card
 def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
@@ -940,15 +967,16 @@ def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
     h1_m = re.search(r"<h1\b[^>]*>(.*?)</h1>", col_html, re.S | re.I)
     title = _clean_text(h1_m.group(1)) if h1_m else _ld_str(product_ld.get("name"))
 
-    xmlid_m = re.search(r'data-xmlid=["\'](\d+)["\']', col_open, re.I) or re.search(
-        r'data-id=["\'](\d+)["\']', col_open, re.I
-    )
-    sku_text = R.flatten_text(product_ld.get("sku")) or ""
-    product_id = xmlid_m.group(1) if xmlid_m else (sku_text if sku_text.isdigit() else "")
     ld_url = R.flatten_text(product_ld.get("url"), "url", "@id") or ""
-    resolved_slug = slug or extract_slug(ld_url) or ""
-    if not product_id and resolved_slug:
-        product_id = product_id_from_slug(resolved_slug)
+    ld_slug = extract_slug(ld_url) or ""
+    requested_id = product_id_from_slug(slug)
+    body_id = _card_id_from_markup(col_open, ld_url, ld_slug)
+    if requested_id and body_id and requested_id != body_id:
+        return {"status": ParseStatus.MISMATCHED_CARD}
+
+    sku_text = R.flatten_text(product_ld.get("sku")) or ""
+    resolved_slug = slug or ld_slug
+    product_id = body_id or (sku_text if sku_text.isdigit() else "") or product_id_from_slug(resolved_slug)
     url = card_url(resolved_slug) if resolved_slug else page_link(ld_url, SITE_BASE, ALLOWED_HOSTS)
 
     brand_node = product_ld.get("brand")

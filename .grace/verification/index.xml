@@ -188,6 +188,7 @@
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_429_records_host_cooldown_and_fast_fails_before_opening_chrome" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/priceru-connector/tests/test_server.py" name="test_request_raw_respects_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/pyaterochka-connector/tests/test_server.py" name="test_429_host_cooldown_fast_fails_before_cdp_and_pacer_recovers" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/vkusvill-connector/tests/test_card_stdio.py" name="test_429_reports_initial_wait_and_refuses_io_until_expiry" requirements="R-CACHE-AND-FAULT-ISOLATION,R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/youla-connector/tests/test_server.py" name="test_request_raw_respects_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
   </requirement>
   <requirement id="R-CACHE-VALIDATED" kind="requirement" state="tested">
@@ -231,6 +232,7 @@
     <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_card_warns_then_recovers_before_caching" requirements="R-CACHE-VALIDATED" title="The same item must be read again until a single current CNY amount is available." />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_unhealthy_search_and_card_responses_are_not_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/uteka-connector/tests/test_uteka.py" name="test_unhealthy_or_drift_response_never_cached" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/vkusvill-connector/tests/test_card_stdio.py" name="test_foreign_card_is_refused_before_cache_then_correct_card_caches" requirements="R-CACHE-VALIDATED" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_cart_stock_conflict_is_not_cached_and_recovers_on_mcp" requirements="R-CACHE-VALIDATED" title="Only the HTTP response is changed; the real MCP handler and TTL cache must recover." />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_priceless_or_unhealthy_pages_never_enter_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_warnings_are_bounded_by_resilience_bound_warnings" requirements="R-CACHE-VALIDATED" />
@@ -2924,6 +2926,10 @@
     <test file="scripts/test_bump_version.py" name="test_the_version_check_passes_when_every_declaration_agrees" requirements="R-VERSION" />
   </requirement>
   <requirement id="R-VKUSVILL-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/vkusvill-connector/tests/test_card_stdio.py" name="test_429_reports_initial_wait_and_refuses_io_until_expiry" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.isolation" />
+    <test file="packages/vkusvill-connector/tests/test_card_stdio.py" name="test_foreign_card_is_refused_before_cache_then_correct_card_caches" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.isolation" />
+    <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_card_identity_can_use_scoped_markup_or_same_source_product_url" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.isolation" />
+    <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_card_identity_uses_product_id_not_slug_spelling_or_unproven_sku" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.isolation" />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_conditional_card_or_green_tag_never_promotes_to_price_rub" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" title="Green-tag / loyalty card / Favorite product prices stay in card_price_rub, never price_rub." />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_deli_per_100g_pricing_is_never_disguised_as_whole_package" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.weighted" title="Per-100g deli pricing keeps price_unit='100 г', marks is_weighted=True, and computes per-kg unit_price_rub." />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_main_cart_unavailable_beats_stale_schema" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" title="Mutate only the main cart label, not a second recommended product or the JSON-LD." />

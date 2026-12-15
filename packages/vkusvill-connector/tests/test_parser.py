@@ -481,6 +481,47 @@ def test_only_current_cart_can_override_positive_schema() -> None:
     assert cheese["in_stock"] is True and cheese["price_rub"] == 340.9
 
 
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.isolation")
+@pytest.mark.parametrize("unproven_url", ["https://example.invalid/goods/foreign-999999/", "foreign-999999"])
+def test_card_identity_uses_product_id_not_slug_spelling_or_unproven_sku(unproven_url: str) -> None:
+    html = load("card_milk.html")
+    alias = parser.parse_card(html, slug="alternate-name-49759")
+    assert alias["status"] == parser.ParseStatus.OK
+    assert (alias["product_id"], alias["price_rub"]) == ("49759", 115.0)
+
+    # No main div ID or same-source Product URL: preserve the existing card fallback.
+    unknown = (
+        html.replace('data-xmlid="49759"', "data-other-xmlid='987654'")
+        .replace('data-id="49759"', "data-other-id='987654'")
+        .replace('"sku": 49759', '"sku": 999999')
+        .replace(
+            '"url": "https://vkusvill.ru/goods/moloko-3-49759/"',
+            f'"url": "{unproven_url}"',
+        )
+    )
+    parsed = parser.parse_card(unknown, slug="moloko-3-49759")
+    assert parsed["status"] == parser.ParseStatus.OK
+    assert (parsed["product_id"], parsed["price_rub"]) == ("999999", 115.0)
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.isolation")
+def test_card_identity_can_use_scoped_markup_or_same_source_product_url() -> None:
+    html = load("card_orange_bulk.html")
+    inert_url = html.replace(
+        '"url": "https://vkusvill.ru/goods/syr-khrustyashchaya-motsarella-92177/"',
+        '"url": "https://example.invalid/goods/syr-khrustyashchaya-motsarella-92177/"',
+    )
+    assert inert_url != html
+    markup_only = parser.parse_card(inert_url, slug="moloko-3-49759")
+    assert markup_only == {"status": "mismatched_card"}
+
+    url_only = (
+        html.replace('data-xmlid="92177"', "").replace('data-id="92177"', "").replace('"sku": 92177', '"sku": 49759')
+    )
+    assert url_only != html
+    assert parser.parse_card(url_only, slug="moloko-3-49759") == {"status": "mismatched_card"}
+
+
 @pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
 def test_missing_schema_uses_the_product_control_not_adjacent_text() -> None:
     html = load("card_milk.html").replace("https://schema.org/InStock", "", 1)

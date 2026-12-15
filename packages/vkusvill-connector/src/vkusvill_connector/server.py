@@ -29,9 +29,9 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Expose read-only VkusVill grocery search, product cards, and CLI selfcheck over anonymous HTTPS.
-# SCOPE: Paced bounded HTTP reads, strict slug/host validation, validated caching excluding stock conflicts, tri-state drift canary.
-# DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/resilience/resources/output_schema/logging/redact; parser; models_output; settings.
-# LINKS: M-VKUSVILL; M-VKUSVILL-PARSER; M-HTTP-TIER; R-VKUSVILL-CONNECTOR.isolation; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-MCP-LOGGING; R-STDOUT.
+# SCOPE: Paced bounded HTTP reads, strict slug/host validation, validated caching excluding wrong-product/stock conflicts, source cooldown hints, tri-state drift canary.
+# DEPENDS: FastMCP; httpx; mcp_core transport/pacing/cache/errors/resilience/resources/output_schema/logging/redact; parser; models_output; settings.
+# LINKS: M-VKUSVILL; M-VKUSVILL-PARSER; M-HTTP-TIER; M-PACING; R-VKUSVILL-CONNECTOR.isolation; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-MCP-LOGGING; R-STDOUT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _classify_http_status: Map non-200 or empty HTTP responses to typed ConnectorErrors.
@@ -73,6 +73,7 @@ from mcp_core.errors import (
 )
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
+from mcp_core.pacing import host_cooldowns
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.transport import (
@@ -131,10 +132,12 @@ def _proxy() -> str | None:
 # START_BLOCK_HTTP_FETCH
 
 
-def _classify_http_status(status: int, html: str, label: str) -> None:
+def _classify_http_status(status: int, html: str, label: str, *, url: str) -> None:
     """Turn non-200 or empty HTTP responses into typed ConnectorErrors."""
     if status == 429:
-        raise_tool_error(RateLimitedError("vkusvill"))
+        # The shared transport has already recorded Retry-After for this host.
+        active = host_cooldowns().active(urllib.parse.urlsplit(url).hostname or "")
+        raise_tool_error(RateLimitedError("vkusvill", retry_after_s=active.remaining_s if active else None))
     if status == 404:
         raise_tool_error(NotFoundError(f"{label}: page not found on VkusVill", provider="vkusvill"))
     if status in (401, 403) and parser.looks_like_captcha(html):
@@ -178,11 +181,11 @@ def _search_warnings(
     return warnings
 
 
-def _cacheable_html(html: str, *, kind: str, page: int = 1) -> bool:
+def _cacheable_html(html: str, *, kind: str, page: int = 1, slug: str = "") -> bool:
     """Admit only parser-validated, healthy pages to the in-process TTL cache (R-CACHE-VALIDATED)."""
     try:
         if kind == "card":
-            parsed = parser.parse_card(html)
+            parsed = parser.parse_card(html, slug=slug)
             if parsed["status"] != parser.ParseStatus.OK or not parsed.get("title"):
                 return False
             if parsed.get("stock_conflict") or (
@@ -222,6 +225,8 @@ async def _fetch_html(url: str, *, cache_key: str, kind: str, label: str, page: 
                     limiter=_limiter,
                     error_body_max_bytes=64_000,
                 )
+            except RateLimitedError as exc:
+                raise_tool_error(RateLimitedError("vkusvill", retry_after_s=exc.retry_after_s))
             except httpx.TimeoutException as exc:
                 detail = _redact(str(exc)).strip() or "(timeout)"
                 raise_tool_error(UpstreamTimeoutError(f"{label}: {type(exc).__name__}: {detail}", provider="vkusvill"))
@@ -230,15 +235,16 @@ async def _fetch_html(url: str, *, cache_key: str, kind: str, label: str, page: 
                 detail = _redact(str(exc)).strip() or "(no message)"
                 raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}: {detail}", provider="vkusvill"))
                 raise AssertionError("unreachable") from exc  # pragma: no cover
-        _classify_http_status(status, html, label)
+            _classify_http_status(status, html, label, url=url)
         return html
 
     if _BYPASS_CACHE.get():
         return await fetch()
+    slug = (parser.extract_slug(url) or "") if kind == "card" else ""
     return await _cache.get_or_fetch(
         cache_key,
         fetch,
-        cache_if=lambda html: _cacheable_html(html, kind=kind, page=page),
+        cache_if=lambda html: _cacheable_html(html, kind=kind, page=page, slug=slug),
     )
 
 
@@ -251,6 +257,8 @@ def _guard_parse_status(status: str, label: str) -> None:
         raise_tool_error(
             ChallengeRequiredError(f"{label}: VkusVill returned a Qrator/anti-bot challenge page", provider="vkusvill")
         )
+    if status == parser.ParseStatus.MISMATCHED_CARD:
+        raise_tool_error(ParserDriftError(f"{label}: VkusVill returned a different product", provider="vkusvill"))
     if status in (parser.ParseStatus.NO_PRODUCTS_FOUND, parser.ParseStatus.EMPTY_CARD):
         raise_tool_error(
             ParserDriftError(
