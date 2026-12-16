@@ -19,6 +19,7 @@ START_MODULE_MAP
   _record_comparison: One recording per compare call, from the sources the child captured.
   execute_plan: One call at a time, guard every resolved source, checkpoint private JSON and ids.
   _resolve_args: Arguments from one earlier answer come from one node of it.
+  _resolved: Resolve dependencies, including the typed seller ID of a healthy card in this run.
   _child_refused: Whether the child's budget refused a request during a call (its [refused] stderr line).
   select_options/run/summary: CLI validation, live runner and request-free T3 skeleton.
 END_MODULE_MAP
@@ -133,9 +134,16 @@ def _phase_a(
                 amount += cost
                 split += 1
             chunks = [bundle[:split], bundle[split:]]
+        elif source == "ozon" and sum(sum(c["costs"].values()) for c in bundle) > guard[1]:
+            # A measured search + card can consume 6 requests. Keep the seller
+            # lookup beside the card and move the independent reviews to another run.
+            chunks = [
+                [c for c in bundle if c["tool"] != "ozon_reviews"],
+                [c for c in bundle if c["tool"] == "ozon_reviews"],
+            ]
         for i, chunk in enumerate(chunks):
             amount = sum(sum(c["costs"].values()) for c in chunk)
-            # Keep other source bundles whole and WB chunks in their assigned runs.
+            # Keep WB chunks in their assigned runs. The source guard applies across chunks.
             candidates = (
                 [i]
                 if source == "wildberries"
@@ -714,6 +722,19 @@ def _resolved(
                 resolved["args"]["expected_identity"] = offer["identity"]
             if source == "yandex_market" and offer.get("variant_id"):
                 resolved["args"]["expected_variant_id"] = offer["variant_id"]
+    elif call["tool"] == "ozon_seller":
+        # Restrict the dependency to the current card's typed seller field. A
+        # recursive search could pick an arbitrary attribute or a previous run.
+        card = completed.get("A:ozon_card", {})
+        result = card.get("result") if card.get("state") == "healthy" else None
+        meta = result.get("_meta") if isinstance(result, dict) else None
+        if not isinstance(meta, dict) or meta.get("healthy") is not True:
+            return None
+        seller = result.get("seller")
+        seller_id = seller.get("seller_id") if isinstance(seller, dict) else None
+        if type(seller_id) is not int or not 0 < seller_id < 2**63:
+            return None
+        resolved["args"] = {"seller_id": seller_id}
     elif call["kind"] == "card" and call["key"].startswith("A:"):
         resolved["args"] = _card_args(cases, source, (ids.get(source) or [None])[0])
         if resolved["args"] == {cases["fixed_queries"][source]["card"]["id_argument"]: "$id"}:
@@ -1224,7 +1245,7 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
     costs = _cost_table(cases, previous)
     ids = _load(REPO_ROOT / ".live-ids.json", {})
     guard = (min(GUARD[0], budget.total), min(GUARD[1], budget.per_source))
-    # Phase A's two runs split one inventory by cost. Both plan from history alone, so the
+    # Phase A's runs split one inventory by cost. All plan from history alone, so the
     # other run's measurements cannot move a tool between them (a repeat or a miss).
     plan_costs = _cost_table(cases, []) if args.phase == "A" else costs
     plan = plan_run(cases, ids, plan_costs, args.phase, args.run, cycle=args.cycle, guard=guard)

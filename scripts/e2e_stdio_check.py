@@ -30,7 +30,7 @@ from mcp_core.sources import SOURCES
 # script name -> how many model-facing tools it must expose. Operator-only
 # *_selfcheck canaries are no longer MCP tools (they run via
 # `marketplace-mcp doctor`), and the per-source counts are the source registry's
-# `tools` facts. The unified server exposes the `marketplace` profile's 39 model-facing tools.
+# `tools` facts. The unified server uses the `marketplace` profile's registry count.
 EXPECTED_TOOLS = {spec.console_script: spec.tools for spec in SOURCES}
 # decision-mcp is the compare connector's second console script — the middle
 # profile, not a source of its own: all compare tools plus decision_inspect.

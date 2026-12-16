@@ -12,11 +12,14 @@ LINKS: M-LIVE-MATRIX, R-LIVE-MATRIX, R-LIVE-MATRIX.whitelist, R-LIVE-MATRIX.guar
 START_MODULE_MAP
   load_cases           read the data-driven fixed-query/tool/response-field registry
   select_cases         validate --only/--skip without importing connectors
+  _attempted_probe     filter skips and invalid historical error codes
   _expected_cost       newest measured ledger cost, then the seed, then one request
   _card_plan           remove costliest sources' cards until the expected plan fits
   _probe               re-read the ledger before and after the shared tool call
   _delta               compare integer RUB prices only with positively matched identity
-  _print_diff          newest previous-release run, falling back to the previous run
+  _diff_waves          single previous-release commit or one same-commit fallback run
+  _measured            exclude skipped probes and untested cards from the diff
+  _print_diff          latest measured pair or listing failure per source across bounded waves
   run                  sequential probes, safe rows, LF append and audit ids
 END_MODULE_MAP
 END_MODULE_CONTRACT
@@ -129,6 +132,10 @@ def _price(item: dict[str, Any], field: str) -> float | None:
 # START_BLOCK_METADATA_AND_HISTORY
 
 
+VERSION_PATTERN = r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+.][0-9A-Za-z.-]+)?"
+COMMIT_PATTERN = r"[0-9a-fA-F]{4,64}"
+
+
 def _utc() -> str:
     return dt.datetime.now(dt.UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
@@ -136,7 +143,7 @@ def _utc() -> str:
 def _package_version() -> str:
     from mcp_core import __version__
 
-    return __version__ if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+.][0-9A-Za-z.-]+)?", __version__) else "unknown"
+    return __version__ if re.fullmatch(VERSION_PATTERN, __version__) else "unknown"
 
 
 def _commit() -> str | None:
@@ -152,7 +159,7 @@ def _commit() -> str | None:
     except (OSError, subprocess.SubprocessError):
         return None
     text = result.stdout.strip()
-    return text if result.returncode == 0 and re.fullmatch(r"[0-9a-fA-F]{4,64}", text) else None
+    return text if result.returncode == 0 and re.fullmatch(COMMIT_PATTERN, text) else None
 
 
 async def _chrome_major() -> int | None:
@@ -170,8 +177,8 @@ async def _chrome_major() -> int | None:
     return int(match[1]) if match else None
 
 
-def _history() -> list[dict[str, Any]]:
-    path = REPO_ROOT / ".live-history.jsonl"
+def _history(root: Path | None = None) -> list[dict[str, Any]]:
+    path = (REPO_ROOT if root is None else root) / ".live-history.jsonl"
     if not path.exists():
         return []
     rows = []
@@ -183,10 +190,17 @@ def _history() -> list[dict[str, Any]]:
     return rows
 
 
+def _attempted_probe(probe: Any) -> bool:
+    if not isinstance(probe, dict):
+        return False
+    code = probe.get("error_code")
+    return code is None or (isinstance(code, str) and code not in SKIPPED)
+
+
 def _expected_cost(history: list[dict[str, Any]], source: str, kind: str) -> int:
     for row in reversed(history):
         probe = row.get(kind)
-        if row.get("source") != source or not isinstance(probe, dict) or probe.get("error_code") in SKIPPED:
+        if row.get("source") != source or not _attempted_probe(probe):
             continue
         requests = probe.get("requests")
         if type(requests) is int and requests >= 0:
@@ -222,27 +236,79 @@ def _save_ids(ids: dict[str, list[Any]], run_id: str) -> None:
         stream.write(json.dumps(data, ensure_ascii=False) + "\n")
 
 
+def _diff_waves(earlier: list[dict[str, Any]], version: str, commit: str | None) -> dict[str, list[dict[str, Any]]]:
+    """Pin one previous release and commit before looking up any source. Never stitch different builds."""
+    anchor = next((row for row in reversed(earlier) if row.get("package_version") != version), earlier[-1])
+    release, revision = anchor.get("package_version"), anchor.get("commit")
+    if not isinstance(release, str) or not re.fullmatch(VERSION_PATTERN, release):
+        return {}
+    if not isinstance(revision, str) or not re.fullmatch(COMMIT_PATTERN, revision):
+        return {}
+    if release == version and revision != commit:
+        return {}
+
+    waves: dict[str, list[dict[str, Any]]] = {}
+    for row in earlier:
+        if row.get("package_version") != release or row.get("commit") != revision:
+            continue
+        # Without an earlier release the existing fallback is a single run, not release evidence.
+        if release == version and row["run_id"] != anchor["run_id"]:
+            continue
+        source = row.get("source")
+        if isinstance(source, str):
+            waves.setdefault(source, []).append(row)
+    return waves
+
+
+def _measured(row: dict[str, Any]) -> bool:
+    """A listing failure stands on its own; a healthy listing needs a measured first card."""
+    listing = row.get("listing")
+    if not _attempted_probe(listing):
+        return False
+    items, priced = listing.get("items"), listing.get("priced")
+    if type(items) is not int or type(priced) is not int or not 0 <= priced <= items:
+        return False
+    probe = listing
+    if listing.get("state") == "healthy":
+        probe = row.get("card")
+        if priced == 0 or not _attempted_probe(probe):
+            return False
+        priced = probe.get("priced")
+        if type(priced) is not int or priced < 0:
+            return False
+    state = row.get("state")
+    return (
+        isinstance(state, str)
+        and state in STATES
+        and state == probe.get("state")
+        and (state != "healthy" or priced > 0)
+    )
+
+
 def _print_diff(history: list[dict[str, Any]], rows: list[dict[str, Any]], version: str, run_id: str) -> None:
     earlier = [row for row in history if isinstance(row.get("run_id"), str) and row["run_id"] < run_id]
-    previous = next((row for row in reversed(earlier) if row.get("package_version") != version), None)
-    if previous is None:
-        previous = earlier[-1] if earlier else None
-    if previous is None:
+    if not earlier:
         print("diff: no previous run")
-        return
-    baseline = {row.get("source"): row for row in earlier if row.get("run_id") == previous["run_id"]}
+    baseline = _diff_waves(earlier, version, rows[0].get("commit")) if earlier and rows else {}
     for row in rows:
-        old = baseline.get(row["source"])
-        if old is None:
-            print(f"diff {row['source']}: no previous row")
+        source = row["source"]
+        if not _measured(row) or row.get("commit") is None or version == "unknown":
+            print(f"diff {source}: incomplete current evidence")
             continue
-        state = old.get("state") if old.get("state") in STATES else "inconclusive"
-        listing = old.get("listing") if isinstance(old.get("listing"), dict) else {}
-        items = listing.get("items") if type(listing.get("items")) is int else 0
-        priced = listing.get("priced") if type(listing.get("priced")) is int else 0
+        if not earlier:
+            continue
+        waves = baseline.get(source, [])
+        old = next((candidate for candidate in reversed(waves) if _measured(candidate)), None)
+        if old is None:
+            print(f"diff {source}: incomplete previous evidence (no matching measured row)")
+            continue
+        note = "; later attempt incomplete" if old is not waves[-1] else ""
+        if old["package_version"] == version:
+            note = "; same-commit run, not a previous release"
+        items, priced = old["listing"]["items"], old["listing"]["priced"]
         print(
-            f"diff {row['source']}: state {state} → {row['state']}; "
-            f"items {items} → {row['listing']['items']}; priced {priced} → {row['listing']['priced']}"
+            f"diff {source}: state {old['state']} → {row['state']}; "
+            f"items {items} → {row['listing']['items']}; priced {priced} → {row['listing']['priced']}{note}"
         )
 
 
@@ -253,6 +319,19 @@ def _print_diff(history: list[dict[str, Any]], rows: list[dict[str, Any]], versi
 def _counts(budget: live_budget.Budget, group: str) -> tuple[int, int]:
     entries = budget.ledger.load()
     return len(entries), sum(entry.get("group") == group for entry in entries)
+
+
+def _caused_by_budget_exhausted(exc: BaseException) -> bool:
+    """Walk the active exception chain for a direct BudgetExhausted (never PauseActive)."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        nxt = current.__cause__ if current.__suppress_context__ else current.__context__
+        if type(nxt) is live_budget.BudgetExhausted:
+            return True
+        current = nxt
+    return False
 
 
 async def _probe(
@@ -285,6 +364,8 @@ async def _probe(
     started = time.monotonic()
     result: Any = None
     code: str | None = None
+    refused_before = len(budget.refused)
+    budget_stop = False
     # Connector/budget diagnostics can contain addresses, titles, paths and messages.
     # They must never bypass the matrix whitelist, including on a caught exception.
     with _quiet_diagnostics():
@@ -295,6 +376,7 @@ async def _probe(
             code = "retry_after_skipped"
         except live_budget.BudgetExhausted:
             code = "budget_skipped"
+            budget_stop = True
         except TimeoutError:
             code = "timeout"
         except Exception as exc:
@@ -306,7 +388,13 @@ async def _probe(
                     code = _error_code(json.loads(str(exc)))
                 except (ValueError, TypeError):
                     code = "unknown_error"
+            # Connectors can wrap the cap as transport_down. Walk the active chain
+            # without mining messages, following suppressed causes, or confusing pauses.
+            budget_stop = code == "transport_down" and _caused_by_budget_exhausted(exc)
     _, after = _counts(budget, group)
+    if budget_stop and after > before and group in budget.refused[refused_before:]:
+        # This is a measured attempt, not a skip or evidence of the site's first response.
+        code = "budget_interrupted"
     items = _items(result, case, kind)
     field = case.get(f"{kind}_price_field", "price_rub")
     priced = sum(_price(item, field) is not None for item in items)
@@ -431,7 +519,10 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
         rows.append(row)
         with (REPO_ROOT / ".live-history.jsonl").open("a", encoding="utf-8", newline="\n") as stream:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
-        print(f"{source}: {state}; error_code {error_code}; items {listing['items']}; priced {listing['priced']}")
+        delta_note = "; price_delta=yes" if row["listing_card_delta"] is not None else ""
+        print(
+            f"{source}: {state}; error_code {error_code}; items {listing['items']}; priced {listing['priced']}{delta_note}"
+        )
     _save_ids(ids, run_id)
     _print_diff(history, rows, version, run_id)
     return 3 if total_refused and not attempted else 0

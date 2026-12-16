@@ -108,7 +108,11 @@ def test_wb_uses_longest_cost_guarded_prefix(audit: Any, measured_costs: dict[tu
     assert [call["tool"] for chunk in wb for call in chunk] == [
         tool["tool"] for tool in cases["phase_a_tools"]["wildberries"]
     ]
-    for source in set(cases["fixed_queries"]) - {"wildberries"}:
+    # Ozon now has 3+3+1+1 requests: its reviews need their own run.
+    assert [
+        [c["tool"] for c in plan if c["source"] == "ozon"] for plan in plans if any(c["source"] == "ozon" for c in plan)
+    ] == [["ozon_search", "ozon_card", "ozon_seller"], ["ozon_reviews"]]
+    for source in set(cases["fixed_queries"]) - {"wildberries", "ozon"}:
         assert sum(any(call["source"] == source for call in plan) for plan in plans) == 1
     measured_costs[("wildberries", "other")] = 2
     with pytest.raises(ValueError, match="phase A inventory cannot fit guarded runs"):
@@ -168,6 +172,38 @@ def test_phase_a_registry_coverage_and_wb_split(audit: Any, measured_costs: dict
         for call in plan
         if call["kind"] == "listing"
     )
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-OZON-SELLER.disclosure")
+@pytest.mark.parametrize("measured", [False, True])
+def test_ozon_seller_only_uses_current_card_identity(audit: Any, measured: bool) -> None:
+    cases, ids = inputs(audit)
+    costs = {("ozon", "listing"): 3, ("ozon", "card"): 3 if measured else 1}
+    plans = [audit.plan_run(cases, ids, costs, "A", n) for n in range(1, audit.PHASE_A_RUNS + 1)]
+    ozon = [[c for c in plan if c["source"] == "ozon"] for plan in plans]
+    groups = [group for group in ozon if group]
+    assert len(groups) == (2 if measured else 1)
+    assert [c["tool"] for c in groups[0]][:3] == ["ozon_search", "ozon_card", "ozon_seller"]
+    call = groups[0][2]
+    assert call["args"] == {"seller_id": "$ozon_card:seller_id"}
+    context = {"ozon_card": {"seller": {"seller_id": 99}}}  # old run, not a valid dependency
+    assert audit._resolved(call, cases, ids, context, {}, costs) is None
+    for state, result in [
+        ("healthy", {"seller": {"seller_id": None}, "characteristics": [{"seller_id": 23}]}),
+        ("skipped", {"seller": {"seller_id": 42}}),
+        ("healthy", {"seller": {"seller_id": 42}, "_meta": {"healthy": False}}),
+        ("healthy", {"seller": {"seller_id": 42}, "_meta": {}}),
+        ("healthy", {"seller": {"seller_id": 42}, "_meta": "not a health envelope"}),
+        ("healthy", {"seller": {"seller_id": True}}),
+        ("healthy", {"seller": {"seller_id": 0}}),
+        ("healthy", {"seller": {"seller_id": 2**63}}),
+    ]:
+        result.setdefault("_meta", {"healthy": True})
+        done = {"A:ozon_card": {"state": state, "result": result}}
+        assert audit._resolved(call, cases, ids, context, done, costs) is None
+    result = {"seller": {"seller_id": 42}, "_meta": {"healthy": True}}
+    done = {"A:ozon_card": {"state": "healthy", "result": result}}
+    assert audit._resolved(call, cases, ids, context, done, costs)["args"] == {"seller_id": 42}
 
 
 @pytest.mark.req("R-LIVE-AUDIT.plans")

@@ -27,10 +27,12 @@ NEVER use print() in stdio MCP — corrupts JSON-RPC. Use log_event (stderr).
 # PURPOSE: Expose Wildberries catalog, reviews, questions and seller reads.
 # SCOPE: Read-only MCP tools; paced HTTP/CDN access, optional DOM card/search with API-refusal fallback and transport-aware selfchecks.
 # DEPENDS: FastMCP; httpx; curl_cffi; mcp_core; models_output; settings; dom_transport; shape_reference.
-# LINKS: R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; R-SELFCHECK-GATES-PRICE; R-WB-CATEGORY-SELECTOR; M-WB; M-KIT; M-COMPARE; M-MARKETPLACE; R-WB-SELFCHECK-DOM; R-WB-DOM-FALLBACK; R-EMPTY-NOT-SUCCESS; R-CACHE-VALIDATED; packages/wb-connector/tests.
+# LINKS: R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; R-SELFCHECK-GATES-PRICE; R-WB-CATEGORY-SELECTOR; M-WB; M-KIT; M-COMPARE; M-MARKETPLACE; R-WB-SELFCHECK-DOM; R-WB-DOM-FALLBACK; R-EMPTY-NOT-SUCCESS; R-CACHE-VALIDATED; R-WB-CARD-INTEGRITY; R-WB-CARD-COOLDOWN; packages/wb-connector/tests.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _safe_get_text: Apply bounded HTTP reads, refusal handling and transport fallback.
+# _api_refusal_reason: Classify 401/403/498 or HTML edge-wall responses uniformly across API routes.
+# _api_only_v9_refusal: Stop a strict v9 read at the first refusal, even on the secondary HTTP path.
 # _dom_fallback_reason: Classify an API refusal worth one rendered-page read.
 # _wb_card_dom: Adapt operator-browser cards into the public response model.
 # _wb_search_dom: Adapt operator-browser search with price semantics and region warnings.
@@ -58,6 +60,7 @@ import json
 import logging
 import os as os
 import re
+import sys
 from typing import Annotated, Any, NoReturn
 from urllib.parse import urlsplit
 
@@ -79,15 +82,16 @@ from mcp_core.errors import (
     raise_tool_error,
     raise_tool_error_from,
 )
+from mcp_core.http import parse_retry_after
 from mcp_core.kit import polite_wait
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
-from mcp_core.pacing import Pacer
+from mcp_core.pacing import Pacer, host_cooldowns
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.sources import wb_route
 from mcp_core.transport import get_text_budgeted, proxy_from_env
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 
 from wb_connector import dom_transport, official_api
 from wb_connector.models_output import (
@@ -113,6 +117,7 @@ from wb_connector.parse import (
     _card_item_dict,
     _card_products,  # noqa: F401 - re-exported, read as server._card_products
     _card_products_checked,
+    _checked_card_items,
     _decode_mojibake,
     _expect_json_object,
     _extract_price_rub,  # noqa: F401 - re-exported, read as server._extract_price_rub
@@ -167,10 +172,17 @@ WARNING_LIMIT = 10
 # request AND advertised in the tool schema, so a client sees the limit
 # instead of learning it from a runtime error.
 MAX_CARD_IDS = 100
-# A WB product id is a positive integer: the schema refuses 0 and negatives
-# before the request, and the server-side check still refuses them (a bool is
-# an int in Python, and only the runtime check can refuse it).
-NmId = Annotated[int, Field(gt=0)]
+
+
+def _reject_boolean_nm_id(value: Any) -> Any:
+    # Pydantic's integer binder would consume the original type before the
+    # tool body could distinguish true from a genuine SKU 1.
+    if isinstance(value, bool):
+        raise_tool_error(BadRequestError("nm_ids must be positive integers"))
+    return value
+
+
+NmId = Annotated[int, Field(gt=0), BeforeValidator(_reject_boolean_nm_id)]
 _SELFCHECK_NM = 5535522  # DEFENDER filter — golden-fixture baseline SKU
 _SELFCHECK_IMT = 1002173489  # its imt_id (review pool baseline)
 WB_REVIEW_HOSTS = ("feedbacks2.wb.ru", "feedbacks1.wb.ru")
@@ -242,12 +254,8 @@ _pacer = Pacer(_min_gap)
 _NET_RETRIES = _settings.net_retries  # retries after the first try (so up to 3 attempts)
 _NET_BACKOFF_S = _settings.net_backoff_s
 
-# Cache the (status, text, err) triple keyed by URL. An agent conversation walks
-# the same SKU repeatedly — price, then reviews, then a cross-marketplace
-# comparison — and each of those is a fresh HTTP call without this. Caching the
-# whole triple rather than just successes is deliberate: a rate-limit or block is
-# also worth remembering for a moment, since retrying it immediately is exactly
-# what provoked it. WB_CACHE_TTL=0 disables.
+# Cache validated (status, text, err) triples keyed by URL. Host cooldowns for
+# HTTP 429 are separate and still protect WB when WB_CACHE_TTL=0.
 _cache: TTLCache[tuple[int, str | None, str | None]] = TTLCache(ttl_s=_settings.cache_ttl, max_entries=256)
 
 # Page-1 fingerprints, keyed by (query, dest).
@@ -337,6 +345,7 @@ def _wb_client() -> httpx.AsyncClient:
 # this is an explicit host list rather than a suffix rule. Everything outside it
 # keeps the shared budget/retry machinery.
 _IMPERSONATED_HOSTS = ("card.wb.ru", "search.wb.ru", "catalog.wb.ru")
+_HTTP_429_DEFAULTS = {"card.wb.ru": 30.0, "search.wb.ru": 60.0, "catalog.wb.ru": 30.0}
 _IMPERSONATE_PROFILE = "chrome"
 # Impersonation supplies its own User-Agent and client hints. Sending WB_HEADERS'
 # pinned Chrome 120 UA on top would contradict the handshake curl_cffi just
@@ -348,7 +357,7 @@ _IMPERSONATED_HEADERS = {k: v for k, v in WB_HEADERS.items() if k != "User-Agent
 # can say "this is a standing block, not a blip" — and nothing in this connector
 # told it about a refusal, so a 403 from a gated host was invisible to the very
 # mechanism built to notice it. 429 counts: v9 search answers it by design.
-_REFUSAL_STATUSES = frozenset({401, 403, 429})
+_REFUSAL_STATUSES = frozenset({401, 403, 429, 498})
 
 
 def _refusal_hint() -> str:
@@ -400,22 +409,29 @@ def _is_edge_wall(text: str | None) -> bool:
 # anti-bot code; 429 is deliberately absent because waiting, not a browser,
 # is the fix for a rate limit.
 _WB_API_REFUSAL_STATUSES = frozenset({401, 403, 498})
+_V9_SEARCH_URL = "https://search.wb.ru/exactmatch/ru/common/v9/search"
+
+
+def _api_only_v9_refusal(url: str, result: tuple[int, str | None, str | None]) -> bool:
+    """Stop only an API-only search. An ordinary HTML 5xx is still a server error."""
+    status, text, _ = result
+    return (
+        _settings.transport == "api"
+        and not _settings.dom_fallback
+        and url.partition("?")[0] == _V9_SEARCH_URL
+        and (status in _WB_API_REFUSAL_STATUSES or (status == 200 and _is_edge_wall(text)))
+    )
+
+
+def _api_refusal_reason(status_code: int, text: str | None) -> str | None:
+    if status_code in _WB_API_REFUSAL_STATUSES:
+        return f"HTTP {status_code}"
+    return f"HTML wall, HTTP {status_code}" if status_code != 429 and _is_edge_wall(text) else None
 
 
 def _dom_fallback_reason(status_code: int, text: str | None) -> str | None:
-    """The refusal worth one DOM read, or None when this is not a fallback case.
-
-    Only an outright refusal counts: a 401/403/498 or the edge's HTML wall page.
-    A 429, a network error, parser drift and a bad request keep their existing
-    error paths. ``WB_DOM_FALLBACK=0`` disables the fallback entirely.
-    """
-    if not _settings.dom_fallback:
-        return None
-    if status_code in _WB_API_REFUSAL_STATUSES:
-        return f"HTTP {status_code}"
-    if status_code != 429 and _is_edge_wall(text):
-        return f"HTML wall, HTTP {status_code}"
-    return None
+    """Outright API refusal (401/403/498 or HTML wall) worth one DOM read when WB_DOM_FALLBACK is on."""
+    return _api_refusal_reason(status_code, text) if _settings.dom_fallback else None
 
 
 def _dom_fallback_warning(reason: str) -> str:
@@ -463,7 +479,7 @@ async def _impersonated_get_text(url: str) -> tuple[int, str | None, str | None]
     surfaces to the caller as a transport error.
     """
 
-    def _fetch() -> tuple[int, str | None, str | None]:
+    def _fetch() -> tuple[int, str | None, str | None, float | None]:
         """Read the body through the cap, exactly as the shared path does.
 
         ``stream=True`` is the point: without it the whole response is buffered
@@ -483,25 +499,43 @@ async def _impersonated_get_text(url: str) -> tuple[int, str | None, str | None]
             proxy=_proxy(),
             stream=True,
         )
-        chunks: list[bytes] = []
-        total = 0
-        for chunk in resp.iter_content():
-            if not chunk:
-                continue
-            total += len(chunk)
-            if total > MAX_BODY_BYTES:
-                return resp.status_code, None, f"network: body exceeded {MAX_BODY_BYTES} bytes"
-            chunks.append(chunk)
-        return resp.status_code, _decode_body(b"".join(chunks), resp.headers.get("content-type", "")), None
+        try:
+            if resp.status_code == 429:
+                retry_after = parse_retry_after(resp.headers.get("retry-after"))
+                return 429, None, None, retry_after
+            chunks: list[bytes] = []
+            total = 0
+            for chunk in resp.iter_content():
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > MAX_BODY_BYTES:
+                    return resp.status_code, None, f"network: body exceeded {MAX_BODY_BYTES} bytes", None
+                chunks.append(chunk)
+            return resp.status_code, _decode_body(b"".join(chunks), resp.headers.get("content-type", "")), None, None
+        finally:
+            if (close := getattr(resp, "close", None)) is not None:
+                close()
 
     try:
-        status, text, err = await asyncio.wait_for(asyncio.to_thread(_fetch), timeout=WB_WALL_TIMEOUT)
+        status, text, err, retry_after = await asyncio.wait_for(asyncio.to_thread(_fetch), timeout=WB_WALL_TIMEOUT)
     except TimeoutError:  # asyncio.TimeoutError is an alias of this since 3.11
         return 0, None, f"timeout: no response within {WB_WALL_TIMEOUT}s"
     except Exception as exc:  # curl_cffi raises its own RequestsError hierarchy
+        if isinstance(exc, getattr(sys.modules.get("live_budget"), "BudgetExhausted", ())):
+            raise
         return 0, None, f"network: {exc}"
 
+    if status == 429 and retry_after:
+        host_cooldowns().record(urlsplit(url).hostname or "", retry_after)
     return status, text, err
+
+
+def _wb_rate_limited(url: str, default_s: float | None = None) -> RateLimitedError:
+    host = urlsplit(url).hostname or ""
+    return RateLimitedError(
+        "wb", retry_after_s=host_cooldowns().remaining(host) or _HTTP_429_DEFAULTS.get(host) or default_s
+    )
 
 
 class _PoliteGate:
@@ -571,17 +605,34 @@ async def _safe_get_text(client: httpx.AsyncClient, url: str) -> tuple[int, str 
         cached = _cache.get(url)
         if cached is not None:
             return cached
+        host = urlsplit(url).hostname or ""
+        cooldowns = host_cooldowns()
+        remaining = cooldowns.remaining(host)
+        if remaining:
+            raise RateLimitedError("wb", retry_after_s=remaining)
         if _needs_impersonation(url):
             result = await _impersonated_get_text(url)
-            if not _is_usable(result) and result[0] != 429:
+            if not _is_usable(result) and result[0] != 429 and not _api_only_v9_refusal(url, result):
                 fallback = await _budgeted_get_text(client, url)
-                if _is_usable(fallback) or result[0] == 0:
+                # A later explicit refusal must not disappear behind an earlier transient 5xx.
+                if fallback[0] == 429 or _is_usable(fallback) or result[0] == 0 or _api_only_v9_refusal(url, fallback):
                     result = fallback
         else:
             result = await _budgeted_get_text(client, url)
 
         status, text, err = result
-        if err is None and status == 200 and text is not None and not _is_edge_wall(text):
+        if status == 429:
+            # HTTP tier or curl already recorded a positive Retry-After. Use
+            # the established fallback only when the server did not set one.
+            if host in _HTTP_429_DEFAULTS and not cooldowns.remaining(host):
+                cooldowns.record(host, _HTTP_429_DEFAULTS[host])
+            _pacer.record_refusal()
+        elif _api_only_v9_refusal(url, result):
+            _pacer.record_refusal()
+            if status == 200:
+                # The CLI probe must not parse a wall as JSON and signal schema drift.
+                return status, text, "WB v9 returned an HTML wall instead of JSON"
+        elif err is None and status == 200 and text is not None and not _is_edge_wall(text):
             _pacer.record_success()
         elif err is None and (status in _REFUSAL_STATUSES or _is_edge_wall(text)):
             _pacer.record_refusal()
@@ -817,12 +868,12 @@ async def wb_card(
         try:
             async with _wb_client() as client:
                 status_code, text, err = await _safe_get_text(client, url)
+            if status_code == 429:
+                log_event("wb_card.rate_limited")
+                raise_tool_error(_wb_rate_limited(url))
             if err:
                 log_event("wb_card.network_error", error=_redact(err))
                 raise_tool_error(TransportDownError(err, provider="wb"))
-            if status_code == 429:
-                log_event("wb_card.rate_limited")
-                raise_tool_error(RateLimitedError("wb", retry_after_s=30.0))
             fallback_reason = _dom_fallback_reason(status_code, text)
             if fallback_reason is not None:
                 log_event("wb_card.dom_fallback", reason=fallback_reason)
@@ -837,6 +888,7 @@ async def wb_card(
                         f"WB served an HTML wall page instead of JSON{_refusal_hint()} "
                         "(the edge decided this client is a bot; a missing dest is one way to earn it)",
                         provider="wb",
+                        status_code=status_code,
                     )
                 )
             if status_code != 200:
@@ -864,12 +916,7 @@ async def wb_card(
         if products_error:
             log_event("wb_card.shape_error", error=products_error)
             raise_tool_error(ParserDriftError(f"wb_card response {products_error}", provider="wb"))
-        item_dicts: list[dict[str, Any]] = []
-        for p in products:
-            if not isinstance(p, dict):
-                continue  # non-object product entry must not crash (audit wave-2)
-            item_dicts.append(_card_item_dict(p))
-        warnings = _aggregate_offer_warnings(item_dicts)
+        item_dicts, warnings = _checked_card_items(products, set(nm_ids))
         if official_note:
             warnings.append(official_note)
         log_event("wb_card.done", nm_count=len(nm_ids), items=len(item_dicts))
@@ -877,7 +924,11 @@ async def wb_card(
             dest=dest,
             count=len(item_dicts),
             items=[WbCardItem(**d) for d in item_dicts],
-            meta=MetaOut(source="wb_card", healthy=not R.health_warnings(warnings), warnings=warnings),
+            meta=MetaOut(
+                source="wb_card",
+                healthy=not R.health_warnings(warnings),
+                warnings=R.bound_warnings(warnings, limit=WARNING_LIMIT),
+            ),
         )
         _cache_validated(url, text, healthy=result.meta.healthy)
         return result
@@ -1245,7 +1296,7 @@ async def wb_questions(
                 raise_tool_error(TransportDownError(f"wb_questions: {err}", provider="wb"))
             if status_code == 429:
                 log_event("wb_questions.rate_limited")
-                raise_tool_error(RateLimitedError("wb", retry_after_s=30.0))
+                raise_tool_error(_wb_rate_limited(url, 30.0))
             if status_code != 200:
                 log_event("wb_questions.http_error", status=status_code, skip=offset)
                 raise_tool_error(
@@ -1414,7 +1465,7 @@ async def wb_search(
                 "spp": "30",
             }
         )
-        v9_url = f"https://search.wb.ru/exactmatch/ru/common/v9/search?{v9_params}"
+        v9_url = f"{_V9_SEARCH_URL}?{v9_params}"
         log_event(f"wb_search: {v9_url}", level=logging.DEBUG, logger_name=__name__)
         await _polite_wait()
 
@@ -1432,10 +1483,9 @@ async def wb_search(
                     return await _wb_search_dom(query, dest, page, ctx, fallback_reason=fallback_reason)
                 except Exception as exc:
                     _raise_dom_failure_after_refusal(exc, fallback_reason)
-            if status_code in (401, 403) or (status_code != 429 and _is_edge_wall(text)):
+            if (reason := _api_refusal_reason(status_code, text)) is not None:
                 # A refusal must not become a stale legacy answer (#101).
                 log_event("wb_search.refused", endpoint="v9", status=status_code)
-                reason = f"HTTP {status_code}" if status_code in (401, 403) else f"HTML wall, HTTP {status_code}"
                 raise_tool_error(
                     TransportDownError(
                         f"wb_search: search.wb.ru v9 refused ({reason}); not falling back to the stale legacy id path",
@@ -1447,7 +1497,7 @@ async def wb_search(
                 # v9 is 429-prone by design; surface it honestly rather than
                 # silently degrading to the stale-id path.
                 log_event("wb_search.rate_limited", endpoint="v9")
-                raise_tool_error(RateLimitedError("wb", retry_after_s=60.0))
+                raise_tool_error(_wb_rate_limited(v9_url))
             if err or status_code != 200:
                 v9_error = TransportDownError(
                     _redact(err or f"wb_search v9: HTTP {status_code}"), provider="wb", status_code=status_code
@@ -1489,12 +1539,12 @@ async def wb_search(
                 fallback_error = exc
                 log_event("wb_search.fallback_failed", error=_redact(str(exc)))
                 if v9_error is not None:
-                    if isinstance(exc, ToolError):
-                        raise
                     if isinstance(exc, RateLimitedError):
                         raise_tool_error(exc)
                     if isinstance(v9_error, ParserDriftError):
                         raise_tool_error(v9_error)
+                    if isinstance(exc, ToolError):
+                        raise
                     raise_tool_error(exc)
 
         if not products:
@@ -1623,7 +1673,7 @@ async def _fetch_first_json(urls: list[str], label: str, ctx: Context | None) ->
                 last_error = f"HTTP 404 [url={url}]"
                 continue
             if status_code == 429:
-                raise_tool_error(RateLimitedError("wb"))
+                raise_tool_error(_wb_rate_limited(url))
             if status_code != 200:
                 last_error = f"HTTP {status_code} [url={url}]"
                 continue
@@ -1660,10 +1710,9 @@ async def _search_via_search_goods(
     try:
         async with _wb_client() as client:
             status_code, text, err = await _safe_get_text(client, sg_url)
-        if status_code in (401, 403) or (status_code != 429 and _is_edge_wall(text)):
+        if (reason := _api_refusal_reason(status_code, text)) is not None:
             # A refused id list is not an empty search result (#101).
             log_event("wb_search.refused", endpoint="search_goods", status=status_code)
-            reason = f"HTTP {status_code}" if status_code in (401, 403) else f"HTML wall, HTTP {status_code}"
             raise_tool_error(
                 TransportDownError(
                     f"wb_search: legacy search-goods ids request refused ({reason})",
@@ -1672,7 +1721,7 @@ async def _search_via_search_goods(
                 )
             )
         if status_code == 429:
-            raise RateLimitedError("wb")
+            raise _wb_rate_limited(sg_url)
         if err or status_code != 200:
             raise TransportDownError(
                 _redact(err or f"wb_search search-goods: HTTP {status_code}"), provider="wb", status_code=status_code
@@ -1716,10 +1765,9 @@ async def _search_via_search_goods(
     try:
         async with _wb_client() as client:
             status_code, text, err = await _safe_get_text(client, card_url)
-        if status_code in (401, 403) or (status_code != 429 and _is_edge_wall(text)):
+        if (reason := _api_refusal_reason(status_code, text)) is not None:
             # Refused enrichment must not hide behind no_results (#101).
             log_event("wb_search.refused", endpoint="fallback_enrich", status=status_code)
-            reason = f"HTTP {status_code}" if status_code in (401, 403) else f"HTML wall, HTTP {status_code}"
             raise_tool_error(
                 TransportDownError(
                     f"wb_search: legacy card.wb.ru enrichment request refused ({reason})",
@@ -1728,7 +1776,7 @@ async def _search_via_search_goods(
                 )
             )
         if status_code == 429:
-            raise RateLimitedError("wb")
+            raise _wb_rate_limited(card_url)
         if err or status_code != 200:
             raise TransportDownError(
                 _redact(err or f"wb_search fallback card: HTTP {status_code}"), provider="wb", status_code=status_code
@@ -1750,7 +1798,14 @@ async def _search_via_search_goods(
     # wb_search builds these items the same way; a page it would reject is not stored.
     WbCardResponse(items=[WbCardItem(**_card_item_dict(p)) for p in products])
     _cache_validated(sg_url, sg_text)
-    _cache_validated(card_url, text)
+    # The legacy search and wb_card use the same URL key. Search can still
+    # return its fallback results, but must not put a bad card into their cache.
+    try:
+        _, card_warnings = _checked_card_items(products, set(page_ids))
+    except ParserDriftError:
+        pass
+    else:
+        _cache_validated(card_url, text, healthy=not R.health_warnings(card_warnings))
     return products, len(ids)
 
 
@@ -2066,7 +2121,7 @@ async def wb_category_products(
             raise_tool_error(TransportDownError(f"wb_category_products: {err}", provider="wb"))
         if status_code == 429:
             log_event("wb_category_products.rate_limited")
-            raise_tool_error(RateLimitedError("wb", retry_after_s=30.0))
+            raise_tool_error(_wb_rate_limited(url))
         if status_code == 404:
             # A real shard answering 404 means this shard/query pair is not a
             # category feed — usually a stale selector from a cached menu.

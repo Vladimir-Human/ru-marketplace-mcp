@@ -48,7 +48,7 @@ enforces this across the connector source, `mcp_core.runtime` included.
 
 ## Unified source selection
 
-The unified `marketplace-mcp` server mounts all 51 stores plus `compare` (122
+The unified `marketplace-mcp` server mounts all 51 stores plus `compare` (123
 tools) by default. Set `MARKETPLACE_SOURCES` to a comma-separated list of
 canonical names, aliases (`wb`, `ym`/`yandex`, `detmir`, `ali`, `5ka`, `vv`,
 `obi`, `lemana`, `vi`, `ot`, …), or any of the **15 `@category` presets**

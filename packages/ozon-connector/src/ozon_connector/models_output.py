@@ -4,17 +4,18 @@ Every tool returns a typed Pydantic model instead of a raw dict. Validation
 and transport failures raise ``ToolError`` via ``mcp_core.errors``; these
 models describe only the success (and partial-success) shapes.
 
-The ``meta`` field is populated from the ``_meta`` key that
-``resilience.attach_meta`` writes, and serializes back to ``meta`` on the wire.
+Cards, reviews and search serialize health as ``_meta``. The seller disclosure
+serializes it as ``meta``.
 """
 
 # START_MODULE_CONTRACT
-# PURPOSE: Define typed Ozon card, review, search and selfcheck wire responses.
+# PURPOSE: Define typed Ozon card, seller, review, search and selfcheck wire responses.
 # SCOPE: Review author identity removed; nullable RUB prices, 0..5 ratings, integer counts, the tile's price kind and unchanged aliases/envelopes.
 # DEPENDS: Pydantic; mcp_core.models.
-# LINKS: R-NO-PERSONAL-DATA; M-OZON; R-OZON-SEARCH-NUMERIC; R-COMPARE-IMAGE-URL; R-COMPARE-CONDITIONAL-PRICE; R-OZON-CUSTOMS-DUTY.
+# LINKS: R-OZON-SELLER; R-NO-PERSONAL-DATA; M-OZON; R-OZON-SEARCH-NUMERIC; R-COMPARE-IMAGE-URL; R-COMPARE-CONDITIONAL-PRICE; R-OZON-CUSTOMS-DUTY.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# OzonSellerResponse: Public legal fields only; no raw modal or contact data.
 # OzonCardResponse/OzonReviewsResponse: Card and review response models.
 # OzonSearchItemOut/OzonSearchResponse: Numeric tile values, the tile's price kind and bounded search results.
 # OzonSelfcheckResponse: Operator-only canary response.
@@ -40,6 +41,19 @@ class MetaOut(MetaOutBase):
 class OzonSellerOut(BaseModel):
     name: str | None = Field(default=None, description="Seller display name.")
     link: str | None = Field(default=None, description="Seller profile link.")
+    seller_id: int | None = Field(default=None, description="Public seller ID for ozon_seller, when supplied by Ozon.")
+
+
+class OzonSellerResponse(BaseModel):
+    seller_id: int = Field(description="Requested Ozon seller ID.")
+    name: str | None = Field(default=None, description="Displayed store name, when disclosed.")
+    full_name: str | None = Field(default=None, description="Legal name disclosed by Ozon.")
+    inn: str | None = Field(default=None, description="Disclosed Russian INN, checked for format.")
+    kpp: str | None = Field(default=None, description="Disclosed Russian KPP, checked for format.")
+    ogrn: str | None = Field(default=None, description="Disclosed Russian OGRN or OGRNIP, checked for format.")
+    foreign_codes: dict[str, str] = Field(default_factory=dict, description="Explicitly labelled foreign codes.")
+    tier_used: str = Field(description="Transport that read the public disclosure.")
+    meta: MetaOut = Field(description="Ozon disclosure source and validation warnings.")
 
 
 class OzonCardResponse(BaseModel):

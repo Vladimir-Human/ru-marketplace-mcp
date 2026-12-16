@@ -55,6 +55,8 @@ CARD_GOLDEN = [
     "challenge_snippet:str",
     "description_images:int",
     "login_anchors:int",
+    "old_price_marked:bool",
+    "old_price_text:str",
     "page_title:str",
     "price_texts.attached[]:str",
     "price_texts.other:empty_array",
@@ -71,6 +73,8 @@ CARD_GOLDEN = [
 # same login wall).
 # Measured again 2026-10-13 with the real extractor over item_card.html: cards
 # also carry a visibility-filtered challenge_snippet, separate from wall text.
+# Re-measured 2026-12-15 on item_card.html and item_card_live.html: the
+# before-discount amount is now transported separately, never in attached[].
 
 
 def _extract(js_source: str, fixture: Path, page_url: str) -> dict:

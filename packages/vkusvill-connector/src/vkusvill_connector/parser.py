@@ -26,9 +26,9 @@ Key upstream behaviours encoded here (verified live 2026-12-03):
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Parse VkusVill search listings and product cards purely from UTF-8 HTML.
-# SCOPE: Slug/URL host validation, challenge detection, price-role/unit separation, scoped search & card parsing.
-# DEPENDS: stdlib enum,html,json,math,re,typing,urllib.parse; mcp_core.kit, mcp_core.resilience.
-# LINKS: M-VKUSVILL; M-VKUSVILL-PARSER; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS; R-NO-PERSONAL-DATA.
+# SCOPE: Slug/URL host validation, challenge detection, price-role/unit separation, scoped search & purchase-control stock, card identity.
+# DEPENDS: stdlib enum,html,html.parser,json,math,re,typing,urllib.parse; mcp_core.kit, mcp_core.resilience.
+# LINKS: M-VKUSVILL; M-VKUSVILL-PARSER; R-VKUSVILL-CONNECTOR.prices; R-VKUSVILL-CONNECTOR.isolation; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS; R-NO-PERSONAL-DATA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ParseStatus: Enumerate search/card parse outcomes (OK, EMPTY, NO_PRODUCTS_FOUND, EMPTY_CARD, CAPTCHA).
@@ -48,6 +48,7 @@ import math
 import re
 import urllib.parse
 from enum import StrEnum
+from html.parser import HTMLParser
 from typing import Any
 
 from mcp_core import resilience as R
@@ -60,9 +61,11 @@ IMAGE_HOSTS: tuple[str, ...] = ("img.vkusvill.ru", "vkusvill.ru", "www.vkusvill.
 # Real VkusVill product slugs always end in -<positive-integer-id> (category paths do not).
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,180}-[1-9][0-9]{0,11}$")
 _GOODS_PATH_RE = re.compile(r"^/goods/([a-z0-9][a-z0-9_-]{0,180}-[1-9][0-9]{0,11})/?$", re.IGNORECASE)
+_PRODUCT_ID_RE = re.compile(r"[1-9][0-9]{0,11}")
 _DIV_TAG_RE = re.compile(r"<(/?)div\b[^>]*>", re.IGNORECASE)
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
+_OUT_OF_STOCK = ("нет в наличии", "раскупили", "товар закончился", "временно отсутствует")
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 _WHOLESALE_NOTICE_RE = re.compile(
@@ -105,6 +108,7 @@ class ParseStatus(StrEnum):
     EMPTY = "empty"
     NO_PRODUCTS_FOUND = "no_products_found"
     EMPTY_CARD = "empty_card"
+    MISMATCHED_CARD = "mismatched_card"
     CAPTCHA = "captcha"
 
 
@@ -564,7 +568,7 @@ def _parse_listing_item(block: str) -> dict[str, Any] | None:
 
     low_blk = block.lower()
     in_stock: bool | None
-    if any(tok in low_blk for tok in ("нет в наличии", "раскупили", "товар закончился", "временно отсутствует")):
+    if any(tok in low_blk for tok in _OUT_OF_STOCK):
         in_stock = False
     elif btn_m is not None or "в корзину" in low_blk:
         in_stock = True
@@ -804,6 +808,71 @@ def _parse_additional_properties(props: Any) -> dict[str, Any]:
     return out
 
 
+class _MainCartStock(HTMLParser):
+    """Read only the current product's purchase control, not favourites or recommendations."""
+
+    _VOID_TAGS = frozenset(
+        ["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]
+    )
+
+    def __init__(self, product_id: str) -> None:
+        super().__init__()
+        self.product_id = product_id
+        self.unavailable = False
+        self.available = False
+        self._stack: list[tuple[str, str]] = []
+        self._label: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        # Keep the visibility and product scope of every non-void ancestor.
+        if tag in self._VOID_TAGS:
+            return
+        scope = self._stack[-1][1] if self._stack else ""
+        data = dict(attrs)
+        classes = (data.get("class") or "").split()
+        if (
+            scope == "ignore"
+            or tag in {"template", "noscript", "script", "style"}
+            or "hidden" in data
+            or (data.get("aria-hidden") or "").lower() == "true"
+            or {"hidden", "_hidden", "ProductCard", "VV26_ProductRecomSlider"}.intersection(classes)
+            or re.search(r"(?:display\s*:\s*none|visibility\s*:\s*hidden)", data.get("style") or "", re.I)
+            or any(
+                data.get(key) and data[key] != self.product_id for key in ("data-product-id", "data-xmlid", "data-id")
+            )
+        ):
+            scope = "ignore"
+        elif tag == "div" and "ProductLkBtns" in classes and "_detail" in classes:
+            scope = "detail"
+        elif tag == "div" and scope == "detail" and "_basket" in classes and "CartButton" in classes:
+            scope = "basket"
+        elif (scope == "basket" and tag == "button" and "CartButton__content--add" in classes) or (
+            scope in {"detail", "basket"} and tag in {"div", "span"} and "Product__availability" in classes
+        ):
+            scope = "label"
+            self._label.clear()
+        self._stack.append((tag, scope))
+
+    def handle_data(self, data: str) -> None:
+        if self._stack and self._stack[-1][1] == "label":
+            self._label.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        idx = next((i for i in range(len(self._stack) - 1, -1, -1) if self._stack[i][0] == tag), -1)
+        if idx == -1:
+            return
+        _, scope = self._stack[idx]
+        del self._stack[idx:]
+        parent_scope = self._stack[-1][1] if self._stack else ""
+        # Nested or unclosed inline spans can split the label. Decide when its outer control closes.
+        if scope == "label" and parent_scope in {"detail", "basket"}:
+            label = _WS_RE.sub(" ", " ".join(self._label)).strip().casefold()
+            if label in _OUT_OF_STOCK:
+                self.unavailable = True
+            elif tag == "button" and parent_scope == "basket" and label == "в корзину":
+                self.available = True
+
+
 def _stock_from_schema(availability_url: str) -> tuple[bool | None, str]:
     """Map schema.org availability URI to ``(in_stock, availability_label)``."""
     low = availability_url.strip().lower()
@@ -852,10 +921,38 @@ def _extract_card_weight_and_unit(
     return weight_text, weight_g, volume_ml, unit_price_rub, unit_price_unit, is_weighted
 
 
+class _CardOpenAttributes(HTMLParser):
+    """Read actual attributes of the scoped main product div, not strings in other attributes."""
+
+    def __init__(self, open_tag: str) -> None:
+        super().__init__()
+        self.values: dict[str, str | None] = {}
+        self.feed(open_tag)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "div":
+            self.values = dict(attrs)
+
+
+def _card_ids_from_markup(col_open: str, ld_url: str, ld_slug: str) -> set[str]:
+    attrs = _CardOpenAttributes(col_open).values
+    ids = {
+        value
+        for key in ("data-xmlid", "data-id")
+        if (value := (attrs.get(key) or "").strip()) and _PRODUCT_ID_RE.fullmatch(value)
+    }
+    # A validated same-source Product URL is evidence; an arbitrary JSON-LD SKU is not.
+    if (ld_url.startswith("/") or url_on_hosts(ld_url, ALLOWED_HOSTS, allow_schemeless=True)) and (
+        url_id := product_id_from_slug(ld_slug)
+    ):
+        ids.add(url_id)
+    return ids
+
+
 # START_CONTRACT: parse_card
 # PURPOSE: Parse one VkusVill /goods/<slug>/ card strictly inside Product__col--content plus JSON-LD metadata.
 # INPUTS: Raw UTF-8 card HTML and optional canonical slug.
-# OUTPUTS: Dict with status and typed card fields; conditional/per-kg prices never contaminate single-unit price_rub.
+# OUTPUTS: MISMATCHED_CARD if the body proves a different product ID; otherwise typed card fields with price roles kept separate.
 # SIDE_EFFECTS: None (pure function).
 # END_CONTRACT: parse_card
 def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
@@ -875,15 +972,17 @@ def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
     h1_m = re.search(r"<h1\b[^>]*>(.*?)</h1>", col_html, re.S | re.I)
     title = _clean_text(h1_m.group(1)) if h1_m else _ld_str(product_ld.get("name"))
 
-    xmlid_m = re.search(r'data-xmlid=["\'](\d+)["\']', col_open, re.I) or re.search(
-        r'data-id=["\'](\d+)["\']', col_open, re.I
-    )
-    sku_text = R.flatten_text(product_ld.get("sku")) or ""
-    product_id = xmlid_m.group(1) if xmlid_m else (sku_text if sku_text.isdigit() else "")
     ld_url = R.flatten_text(product_ld.get("url"), "url", "@id") or ""
-    resolved_slug = slug or extract_slug(ld_url) or ""
-    if not product_id and resolved_slug:
-        product_id = product_id_from_slug(resolved_slug)
+    ld_slug = extract_slug(ld_url) or ""
+    requested_id = product_id_from_slug(slug)
+    body_ids = _card_ids_from_markup(col_open, ld_url, ld_slug)
+    if len(body_ids) > 1 or (requested_id and body_ids and requested_id not in body_ids):
+        return {"status": ParseStatus.MISMATCHED_CARD}
+    body_id = next(iter(body_ids), "")
+
+    sku_text = R.flatten_text(product_ld.get("sku")) or ""
+    resolved_slug = slug or ld_slug
+    product_id = body_id or (sku_text if sku_text.isdigit() else "") or product_id_from_slug(resolved_slug)
     url = card_url(resolved_slug) if resolved_slug else page_link(ld_url, SITE_BASE, ALLOWED_HOSTS)
 
     brand_node = product_ld.get("brand")
@@ -906,9 +1005,19 @@ def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
     offers = product_ld.get("offers")
     avail_uri = (R.flatten_text(offers.get("availability")) or "") if isinstance(offers, dict) else ""
     in_stock, availability = _stock_from_schema(avail_uri)
-    if in_stock is None and col_html:
+    stock_conflict = False
+    if in_stock is not False and ("CartButton__content--add" in col_html or "Product__availability" in col_html):
+        cart = _MainCartStock(product_id)
+        cart.feed(col_html)
+        if cart.unavailable:
+            stock_conflict = in_stock is True
+            in_stock, availability = False, "Нет в наличии"
+        elif in_stock is None and cart.available:
+            in_stock, availability = True, "В наличии"
+    elif in_stock is None and col_html:
+        # Preserve the legacy fallback only on cards without cart controls.
         low_col = col_html.lower()
-        if any(tok in low_col for tok in ("нет в наличии", "раскупили", "товар закончился", "временно отсутствует")):
+        if any(tok in low_col for tok in _OUT_OF_STOCK):
             in_stock, availability = False, "Нет в наличии"
         elif "в корзину" in low_col:
             in_stock, availability = True, "В наличии"
@@ -947,6 +1056,7 @@ def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
         "promo_notice": prices["promo_notice"],
         "in_stock": in_stock,
         "availability": availability,
+        "stock_conflict": stock_conflict,
         "rating": rating,
         "review_count": review_count,
         "composition": props["composition"],

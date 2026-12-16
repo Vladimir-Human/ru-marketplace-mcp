@@ -234,6 +234,78 @@ def test_parse_card_extracts_all_three_price_tiers_and_ignores_credit_decoy() ->
     assert parsed["url"] == "https://www.nix.ru/autocatalog/intel/CPU-Intel-Core-i5-14600K-LGA1700_756942.html"
 
 
+@pytest.mark.req("R-NIX-CONNECTOR", "R-NIX-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("amount", "expected"),
+    [
+        ('<span class="nowrap">27 655 руб.</span>', 27655.0),
+        ("27 655 руб.", 27655.0),
+        ("1&nbsp;031 руб/мес", None),
+        ("<span>27 655 руб.</span><span>26 000 руб.</span>", None),
+    ],
+)
+def test_card_superprice_only_uses_its_own_span(amount: str, expected: float | None) -> None:
+    html = load_text("card_i5_14600k.html")
+    original = '<span class="nowrap">27 655 руб.</span></span>'
+    assert original in html
+    mutated = html.replace(original, amount + "</span><span>10.12 c 18:00</span>", 1)
+    parsed = parser.parse_card(mutated)
+    assert parsed["price_rub"] == 28509.0
+    assert parsed["corporate_price_rub"] == 29363.0
+    assert parsed["superprice_rub"] == expected
+    assert bool(parsed["superprice_text"]) is (expected is None)
+    assert "18:00" not in parsed["superprice_text"]
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("offers", "expected"),
+    [
+        ('<span class="superprice">1 031</span><span> руб/мес</span>', None),
+        ('<span class="superprice">1 031</span><span> руб. в месяц</span>', None),
+        ('<span class="superprice">1 031</span><span>₽ в месяц</span>', None),
+        ('<span class="superprice">1 031</span><span><b>руб/мес</b></span>', None),
+        ('<span class="superprice">1 031</span>&nbsp;<span>руб/мес</span>', None),
+        ('<span class="superprice">1 031</span> ₽ / месяц', None),
+        ('<span class="superprice">27 655 руб.</span><span>10.12 в 18:00, по предоплате</span>', 27655.0),
+        ('<span class="superprice">27 655 руб.</span><div><span>руб/мес</span></div>', 27655.0),
+        ('<span class="superprice">27 655 / 26 000 руб.</span><span class="superprice"></span>', None),
+        ('<span class="superprice">27 655 руб.</span><span class="superprice"></span>', 27655.0),
+    ],
+)
+def test_card_superprice_rejects_adjacent_monthly_unit_and_preserves_refusal(
+    offers: str, expected: float | None
+) -> None:
+    html = load_text("card_i5_14600k.html")
+    promo = '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span>'
+    assert promo in html
+    card = parser.parse_card(html.replace(promo, offers))
+    assert card["price_rub"] == 28509.0
+    assert card["superprice_rub"] == expected
+    assert bool(card["superprice_text"]) is (expected is None)
+
+
+@pytest.mark.req("R-NIX-CONNECTOR", "R-NIX-CONNECTOR.prices", "R-NO-FABRICATION")
+def test_card_superprice_ignores_decoys_and_rejects_conflicting_siblings() -> None:
+    html = load_text("card_i5_14600k.html")
+    promo = '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span>'
+    assert promo in html
+    decoy = promo.replace("27 655 руб.", "1 031")
+    for marker, suffix in (("Добавлено", ""), ("1&nbsp;031 руб/мес", " руб/мес")):
+        assert marker in html
+        card = parser.parse_card(html.replace(marker, decoy + suffix, 1))
+        assert card["superprice_rub"] == 27655.0
+        assert not card["superprice_text"]
+
+    conflict = parser.parse_card(html.replace(promo, promo + promo.replace("27 655", "26 000")))
+    assert conflict["price_rub"] == 28509.0
+    assert conflict["superprice_rub"] is None and conflict["superprice_text"]
+    malformed = parser.parse_card(html.replace(promo, promo.removesuffix("</span>")))
+    assert malformed["superprice_rub"] is None and malformed["superprice_text"]
+    legacy = '<div class="superprice">СУПЕРЦЕНА: <span><b>27 655</b> руб.</span></div>'
+    assert parser.parse_card(html.replace(promo, legacy))["superprice_rub"] == 27655.0
+
+
 def test_parse_card_returns_empty_card_on_unrecognisable_html() -> None:
     assert parser.parse_card("<html><body>redesigned</body></html>")["status"] == parser.ParseStatus.EMPTY_CARD
 
@@ -289,3 +361,342 @@ def test_parse_card_refused_visible_price_never_resurrects_meta_and_oos_clears_p
     assert oos_parsed["price_rub"] is None
     assert oos_parsed["superprice_rub"] is None
     assert oos_parsed["corporate_price_rub"] is None
+
+
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("offers", "price", "healthy"),
+    [
+        pytest.param(
+            '<span class="superprice">1 031</span><span>руб.</span><span> в месяц</span>',
+            None,
+            False,
+            id="unit-two-siblings",
+        ),
+        pytest.param('<span class="superprice">1 031</span><b>руб</b>/мес', None, False, id="unit-bold-split"),
+        pytest.param(
+            '<span class="superprice">1 031</span><span></span><span>руб/мес</span>', None, False, id="unit-empty"
+        ),
+        pytest.param(
+            '<span class="superprice">1 031</span><!-- подсказка --><span>руб/мес.</span>',
+            None,
+            False,
+            id="unit-comment",
+        ),
+        pytest.param('<span class="superprice">1 031</span><em>руб/мес</em>', None, False, id="unit-em"),
+        pytest.param('<span class="superprice">1 031</span> р./мес.', None, False, id="unit-abbrev"),
+        pytest.param('<span class="superprice">1 031</span> руб. в мес.', None, False, id="unit-abbrev-full"),
+        pytest.param(
+            '<span class="superprice">1 031</span><span>руб/</span><span>мес</span>', None, False, id="unit-slash"
+        ),
+        pytest.param('<span class="superprice">1 031</span><a>руб/мес</a>', None, False, id="unit-link"),
+        pytest.param(
+            '<span class="superprice">1 031</span><span class="superprice"></span> руб/мес',
+            None,
+            False,
+            id="unit-sibling-dup",
+        ),
+        pytest.param('<span class="superprice">1 031 руб/мес</span>', None, False, id="unit-self-contained"),
+        pytest.param(
+            '<span class="superprice">1 031 руб.</span><span>в месяц</span>', None, False, id="unit-after-currency"
+        ),
+        pytest.param('<span class="superprice">1 031</span><span> рублей в месяц</span>', None, False, id="unit-word"),
+        pytest.param(
+            '<span class="superprice">1 031</span><span>руб. <strong>в</strong> месяц</span>',
+            None,
+            False,
+            id="unit-strong",
+        ),
+        pytest.param(
+            '<span class="superprice">1&nbsp;137</span><span> ₽ </span><span> / мес.</span>',
+            None,
+            False,
+            id="unit-real-amount",
+        ),
+        pytest.param('<span class="superprice">1 031</span> руб. / мес.', None, False, id="unit-ruble-month"),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span>10.12</span><span>с 18:00</span>',
+            27655.0,
+            True,
+            id="no-currency-date",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span class="tooltip">Предоплата до 18:00, 10.12</span>',
+            27655.0,
+            True,
+            id="date-neighbor",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span>или 1 031 </span><span>₽ в месяц</span>',
+            27655.0,
+            True,
+            id="amount-before-credit",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><div><span>руб/мес</span></div>',
+            27655.0,
+            True,
+            id="separate-credit",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><a>платеж 1 031 руб/мес</a>',
+            27655.0,
+            True,
+            id="credit-link",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span>руб.</span><span>при оплате 10.12</span>',
+            27655.0,
+            True,
+            id="date-in-partial",
+        ),
+        pytest.param(
+            '<span class="superprice"></span><span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span>',
+            27655.0,
+            True,
+            id="empty-before-valid",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span class="superprice"></span>',
+            27655.0,
+            True,
+            id="duplicate-blank",
+        ),
+        pytest.param(
+            '<span class="superprice">20 000 и 3 500</span><span class="superprice"></span>',
+            None,
+            False,
+            id="ambiguous-before-empty",
+        ),
+        pytest.param(
+            '<span class="superprice"></span><span class="superprice">20 000 / 3 500</span>',
+            None,
+            False,
+            id="ambiguous-after-empty",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">23 999 руб.</span></span>',
+            None,
+            False,
+            id="different-siblings",
+        ),
+        pytest.param('<span class="superprice"></span><span>10.12 в 18:00</span>', None, True, id="empty-alone"),
+        pytest.param('<span class="superprice">1 031</span>', 1031.0, True, id="regular-amount"),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><span hidden>руб/мес</span>',
+            27655.0,
+            True,
+            id="hidden-unit",
+        ),
+        pytest.param(
+            '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span><img src="x"><span>руб/мес</span>',
+            27655.0,
+            True,
+            id="media-boundary",
+        ),
+        pytest.param(
+            '<span class="superprice">1 031</span><span> руб.</span><span> за месяц</span>',
+            None,
+            False,
+            id="monthly-za",
+        ),
+    ],
+)
+def test_card_monthly_unit_inline_ownership(offers: str, price: float | None, healthy: bool) -> None:
+    html = load_text("card_i5_14600k.html")
+    original = '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span>'
+    assert original in html
+    card = parser.parse_card(html.replace(original, offers))
+    assert (card["price_rub"], card["superprice_rub"], card["corporate_price_rub"]) == (28509.0, price, 29363.0)
+    assert bool(card["superprice_text"]) is not healthy
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("checked", "first_kind", "expected_price", "expected_corp"),
+    [
+        ("cheap", "fast", 24556.0, 25292.0),
+        ("cheap", "cheap", 24556.0, 25292.0),
+        ("fast", "cheap", 24591.0, 25329.0),
+        ("fast", "fast", 24591.0, 25329.0),
+    ],
+)
+def test_card_active_supply_type_checked_radio_wins_over_dom_order(
+    checked: str, first_kind: str, expected_price: float, expected_corp: float
+) -> None:
+    """The checked supply-type radio selects the active retail and b/n prices regardless of DOM order."""
+    html = load_text("card_i5_14600k.html")
+    cheap_price = (
+        '<div class="price pc-component-non-used pc-component-inactive goods-supply-type-cheap">'
+        'ЦЕНА: <span class="nowrap">24 556 руб.</span></div>'
+    )
+    fast_price = (
+        '<div class="price pc-component-non-used pc-component-inactive goods-supply-type-fast">'
+        'ЦЕНА: <span class="nowrap">24 591 руб.</span></div>'
+    )
+    cheap_bn = (
+        '<div class="price_bn pc-component-inactive goods-supply-type-cheap">'
+        'за б/н юрлицам: <span class="nowrap">25 292 руб.</span></div>'
+    )
+    fast_bn = (
+        '<div class="price_bn pc-component-inactive goods-supply-type-fast">'
+        'за б/н юрлицам: <span class="nowrap">25 329 руб.</span></div>'
+    )
+    prices_pair = (cheap_price + fast_price) if first_kind == "cheap" else (fast_price + cheap_price)
+    bn_pair = (cheap_bn + fast_bn) if first_kind == "cheap" else (fast_bn + cheap_bn)
+    radios = (
+        f'<input class="type-of-supply-input" type="radio" name="contact" value="cheap"'
+        f'{' checked=""' if checked == "cheap" else ""} data-offer-type="null">'
+        f'<input class="type-of-supply-input" type="radio" name="contact" value="fast"'
+        f"{' checked=""' if checked == 'fast' else ''} data-offer-type='{{&quot;OfferID&quot;:1}}'>"
+    )
+    old_price = '<div class="price pc-component-non-used pc-component-inactive">ЦЕНА: <span class="nowrap">28 509 руб.</span></div>'
+    old_bn = '<div class="price_bn pc-component-inactive">за б/н юрлицам: <span class="nowrap">29 363 руб.</span></div>'
+    assert old_price in html and old_bn in html
+    mutated = html.replace(old_price, prices_pair, 1).replace(old_bn, bn_pair + radios, 1)
+    mutated = mutated.replace('content="28509"', f'content="{int(expected_price)}"', 1)
+
+    parsed = parser.parse_card(mutated, good_id="756942")
+    assert parsed["price_rub"] == expected_price
+    assert parsed["corporate_price_rub"] == expected_corp
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.prices")
+def test_card_empty_superprice_span_in_earlier_branch_div_does_not_hide_later_superprice() -> None:
+    """An empty .superprice span inside an earlier branch div must not stop lookup before a later div."""
+    html = load_text("card_i5_14600k.html")
+    original = '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span>'
+    assert original in html
+    earlier_branch = '<div class="goods-offer-msk"><span class="superprice"></span></div>'
+    mutated = html.replace(original, f"{earlier_branch}<div class='goods-offer-msk'>{original}</div>", 1)
+
+    parsed = parser.parse_card(mutated, good_id="756942")
+    assert parsed["price_rub"] == 28509.0
+    assert parsed["superprice_rub"] == 27655.0
+    assert parsed["superprice_text"] == ""
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.isolation", "R-NAV-HOSTS")
+@pytest.mark.parametrize(
+    ("html_snippet", "expected_gid", "expected_url"),
+    [
+        (
+            '<div id="goods_offers" data-url="https://www.nix.ru/goods.php?view=offers&amp;good_id=756942&amp;hash=abc" class="goods-supply-type-cheap"></div>',
+            "756942",
+            "https://www.nix.ru/goods.php?view=offers&good_id=756942&hash=abc",
+        ),
+        (
+            '<div class="x" data-url="https://nix.ru/goods.php?view=offers&amp;good_id=756942" id="goods_offers"></div>',
+            "756942",
+            "https://nix.ru/goods.php?view=offers&good_id=756942",
+        ),
+        (
+            '<template><div id="goods_offers" data-url="https://www.nix.ru/goods.php?view=offers&amp;good_id=756942"></div></template>',
+            "756942",
+            None,
+        ),
+        (
+            '<div id="goods_offers" data-url="http://www.nix.ru/goods.php?view=offers&amp;good_id=756942"></div>',
+            "756942",
+            None,
+        ),
+        (
+            '<div id="goods_offers" data-url="https://www.nix.ru/goods.php?view=offers&amp;good_id=756942#frag"></div>',
+            "756942",
+            None,
+        ),
+        (
+            '<div id="goods_offers" data-url="https://www.nix.ru/goods.php?view=offers&amp;good_id=123456"></div>',
+            "756942",
+            None,
+        ),
+        (
+            '<div id="goods_offers" data-url="https://evil.example/goods.php?view=offers&amp;good_id=756942"></div>',
+            "756942",
+            None,
+        ),
+        (
+            '<div id="goods_offers" data-url="https://www.nix.ru/goods.php?view=offers&amp;good_id=756942&amp;good_id=&amp;view="></div>',
+            "756942",
+            None,
+        ),
+        (
+            '<div id="goods_offers" data-url="https://www.nix.ru/goods.php?view=offers&amp;good_id=756942&amp;good_id="></div>',
+            "756942",
+            None,
+        ),
+    ],
+)
+def test_extract_offers_url_validates_host_scheme_path_and_good_id(
+    html_snippet: str, expected_gid: str, expected_url: str | None
+) -> None:
+    assert parser.extract_offers_url(html_snippet, expected_good_id=expected_gid) == expected_url
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.prices", "R-NIX-CONNECTOR.isolation")
+def test_parse_offers_fragment_and_merge_live_offers_preserve_static_metadata() -> None:
+    static_card = parser.parse_card(load_text("card_i5_14600k.html"), good_id="756942")
+    fragment = (
+        '<div id="goods_prices" itemprop="offers" itemscope itemtype="http://schema.org/Offer">'
+        '<meta id="meta_price" itemprop="price" content="24556" />'
+        '<link itemprop="availability" href="http://schema.org/InStock" />'
+        '<div id="add_to_cart" class="btn CanBeSold" data-good_id="756942">'
+        '<div class="price goods-supply-type-fast">ЦЕНА: <span>24 591 руб.</span></div>'
+        '<div class="price goods-supply-type-cheap">ЦЕНА: <span>24 556 руб.</span></div>'
+        '<div class="price_bn goods-supply-type-cheap">за б/н юрлицам: <span>25 292 руб.</span></div>'
+        '<input class="type-of-supply-input" type="radio" value="cheap" checked="">'
+        '<input class="type-of-supply-input" type="radio" value="fast">'
+        "</div></div>"
+        '<div class="goods-offer-msk"><span class="superprice">СУПЕРЦЕНА — <span>23 820 руб.</span></span></div>'
+    )
+    offers = parser.parse_offers_fragment(fragment, expected_good_id="756942")
+    assert offers["status"] == parser.ParseStatus.OK
+    merged = parser.merge_live_offers(static_card, offers)
+    assert (merged["price_rub"], merged["superprice_rub"], merged["corporate_price_rub"]) == (
+        24556.0,
+        23820.0,
+        25292.0,
+    )
+    assert merged["title"] == static_card["title"]
+    assert merged["brand"] == static_card["brand"]
+    assert merged["sku"] == static_card["sku"]
+    assert merged["specs"] == static_card["specs"]
+    assert merged["url"] == static_card["url"]
+    assert merged["image"] == static_card["image"]
+
+    wrong = parser.parse_offers_fragment(fragment.replace("756942", "999999"), expected_good_id="756942")
+    assert wrong["status"] == parser.ParseStatus.CARD_MISMATCH
+    assert parser.parse_offers_fragment("<div>nothing here</div>", expected_good_id="756942")["status"] == (
+        parser.ParseStatus.EMPTY_CARD
+    )
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize("mode", ["wrapper_class_only", "outer_radio"])
+def test_active_supply_type_reads_goods_offers_wrapper_and_outer_radios(mode: str) -> None:
+    """Supply selection must inspect #goods_offers wrapper class and radios outside #goods_prices."""
+    inner_prices = (
+        '<div id="goods_prices" itemprop="offers" itemscope itemtype="http://schema.org/Offer">'
+        '<meta id="meta_price" itemprop="price" content="24556" />'
+        '<link itemprop="availability" href="http://schema.org/InStock" />'
+        '<div id="add_to_cart" class="btn CanBeSold" data-good_id="756942">'
+        '<div class="price goods-supply-type-fast">ЦЕНА: <span>24 591 руб.</span></div>'
+        '<div class="price goods-supply-type-cheap">ЦЕНА: <span>24 556 руб.</span></div>'
+        '<div class="price_bn goods-supply-type-fast">за б/н юрлицам: <span>25 329 руб.</span></div>'
+        '<div class="price_bn goods-supply-type-cheap">за б/н юрлицам: <span>25 292 руб.</span></div>'
+        "</div></div>"
+    )
+    if mode == "wrapper_class_only":
+        fragment = f'<div id="goods_offers" class="goods-supply-type-cheap">{inner_prices}</div>'
+    else:
+        fragment = (
+            f"{inner_prices}"
+            '<div class="supply-controls">'
+            '<input class="type-of-supply-input" type="radio" name="contact" value="cheap" checked="">'
+            '<input class="type-of-supply-input" type="radio" name="contact" value="fast">'
+            "</div>"
+        )
+    offers = parser.parse_offers_fragment(fragment, expected_good_id="756942")
+    assert offers["status"] == parser.ParseStatus.OK
+    assert offers["price_rub"] == 24556.0
+    assert offers["corporate_price_rub"] == 25292.0

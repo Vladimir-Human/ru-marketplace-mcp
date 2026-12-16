@@ -1,24 +1,14 @@
-"""Ozon MCP connector.
+"""Read-only Ozon tools over paced HTTP and the operator's Chrome CDP (port 9222).
 
-Two-tier strategy (Nov 2026 verified on the operator's residential IP):
-  Tier 1: curl_cffi impersonate=chrome124 — usually 403 because Cloudflare __cf_bm
-    JS challenge. Tried first since 0 setup cost.
-  Tier 2: Chrome CDP — connect to the operator's logged-in browser at 127.0.0.1:9222,
-    fetch composer-api.bx from inside live session. Required Chrome started
-    via scripts/start_chrome_cdp.ps1 (Windows) or scripts/start_chrome_cdp.sh (Linux/macOS).
-
-SECURITY: Tier-2 fetch() runs INSIDE the operator's authenticated ozon.ru session.
-sku_or_path inputs are normalized + allowlisted to prevent SSRF that would
-exfiltrate /api/v3/personal/orders or navigate to /i/logout.
-
-NEVER use print() in stdio MCP — corrupts JSON-RPC. Use log_event (stderr).
+Browser reads run inside an authenticated session. Restrict paths to products,
+search and public seller disclosures. Only log structured diagnostics to stderr.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Expose Ozon product cards, reviews and search through composer data.
+# PURPOSE: Expose Ozon product cards, reviews, search and public seller disclosures.
 # SCOPE: Read-only tools; allowlisted paths; bounded impersonated HTTP/CDP fallback; opt-in Ozon-owned Windows identity.
 # INVARIANTS: Require a dict widgetStates before any success; keep later-page drift partial; preserve valid empty containers.
-# DEPENDS: FastMCP; httpx; curl_cffi; mcp_core process/CDP/kit; models_output; settings; shape_reference.
-# LINKS: R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; M-OZON; M-KIT; M-COMPARE; M-MARKETPLACE; R-OZON-SEARCH-NUMERIC; R-OZON-CDP-FAILURE-HINT; R-OZON-CUSTOMS-DUTY; R-OZON-CHROME-COMPAT; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; packages/ozon-connector/tests; M-SOURCES; R-NAV-HOSTS.invariant; R-CDP-QUEUE-CREDIT.
+# DEPENDS: FastMCP; httpx; curl_cffi; mcp_core process/CDP/kit; models_output; settings; shape_reference; M-OZON-SELLER-TOOL; M-OZON-OPEN-CARD.
+# LINKS: R-OZON-SELLER; R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; M-OZON; M-KIT; M-COMPARE; M-MARKETPLACE; R-OZON-SEARCH-NUMERIC; R-OZON-CDP-FAILURE-HINT; R-OZON-CUSTOMS-DUTY; R-OZON-CHROME-COMPAT; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; packages/ozon-connector/tests; M-SOURCES; R-NAV-HOSTS.invariant; R-CDP-QUEUE-CREDIT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _sync_call_in_process: Bound synchronous work in a scrubbed, terminable child.
@@ -37,6 +27,7 @@ NEVER use print() in stdio MCP — corrupts JSON-RPC. Use log_event (stderr).
 #              publish count as the number of returned items, name the parsed total
 #              separately and warn when the 30-item cap cut the page; a runtime
 #              shape-drift warning fires when a required key family vanishes.
+# ozon_seller: Read one public disclosure without a raw cache or body previews.
 # ozon_selfcheck: Report operator transport/parser health; not an MCP tool.
 # _cacheable_composer: Keep rejected responses out of the cache (R-CACHE-VALIDATED).
 # _all_tiers_failed_error: Say "start Chrome" only when Chrome was not reached (R-OZON-CDP-FAILURE-HINT).
@@ -95,7 +86,7 @@ from mcp_core.transport import proxy_from_env
 from mcp_core.transport.chrome_cdp import NavBlocked, cdp_setup_hint, open_page
 from pydantic import Field
 
-from ozon_connector import official_api
+from ozon_connector import official_api, open_card
 from ozon_connector.customs import customs_duty, customs_warning
 from ozon_connector.models_output import (
     OzonCardResponse,
@@ -118,6 +109,8 @@ from ozon_connector.parse import (
 from ozon_connector.parse import (
     _ts_to_iso as _ts_to_iso,
 )
+from ozon_connector.seller import seller_id as parse_seller_id
+from ozon_connector.seller_tool import register_seller
 from ozon_connector.settings import get_settings
 from ozon_connector.shape_reference import SEARCH_REQUIRED_FAMILIES
 
@@ -132,9 +125,7 @@ mcp = FastMCP(
     ),
 )
 
-# Strict allowlist for paths we are willing to navigate inside the operator's authenticated
-# ozon.ru session. /product/<digits>/ and /search/?text=... are the only routes
-# the tools actually need; everything else is a potential SSRF vector.
+# Product allowlist; _canonical_composer_path separately validates search and the seller modal.
 PRODUCT_PATH_RE = re.compile(r"^/product/\d+/?$")
 PRODUCT_REVIEWS_PATH_RE = re.compile(r"^/product/\d+/reviews/?$")
 # Paginated reviews path is built INTERNALLY from validated components (never the
@@ -361,6 +352,10 @@ def _canonical_composer_path(api_path: str) -> str:
     parts = urllib.parse.urlsplit(api_path)
     if parts.scheme or parts.netloc or parts.fragment:
         raise ValueError("composer path must be a relative ozon route")
+    if parts.path == "/modal/shop-in-shop-info" and parts.query.startswith("seller_id="):
+        if sid := parse_seller_id(parts.query.removeprefix("seller_id=")):
+            return f"/modal/shop-in-shop-info?seller_id={sid}"
+        raise ValueError("invalid seller disclosure path")
     normalized_path = posixpath.normpath(parts.path or "/")
     if not normalized_path.startswith("/"):
         normalized_path = "/" + normalized_path
@@ -397,13 +392,8 @@ def _canonical_composer_path(api_path: str) -> str:
 async def _cdp_fetch_json(api_url: str, ctx: Context | None) -> tuple[int, str]:
     """Tier-2: open ozon.ru in the operator's logged-in Chrome, fetch JSON from inside.
 
-    Receives FULL api_url (composer-api.bx URL with ?url= query), not raw path.
-    Serialized via _cdp_lock to prevent burst-call tab spam in the operator's Chrome.
-
-    The fetch JS enforces the same MAX_BODY_BYTES cap as Tier-1 to defend
-    against an upstream / MITM serving an inflated response that would
-    OOM the connector through the CDP -> Python serialization pipeline.
-    page.evaluate is wrapped in asyncio.wait_for to bound JS hangs.
+    Receives an allowlisted full URL, never a raw path. _cdp_lock serializes tabs;
+    the JS read bounds response size using MAX_BODY_BYTES before serialization.
     """
 
     async def _attempt() -> tuple[int, str]:
@@ -426,6 +416,7 @@ async def _cdp_fetch_json(api_url: str, ctx: Context | None) -> tuple[int, str]:
                     const cap = args.cap;
                     const res = await fetch(url, {
                         credentials: 'include',
+                        redirect: url.includes('/entrypoint-api.bx/') ? 'error' : 'follow',
                         headers: {
                             'Accept': 'application/json',
                             'x-o3-app-name': 'dweb_client',
@@ -470,6 +461,8 @@ async def _cdp_fetch_json(api_url: str, ctx: Context | None) -> tuple[int, str]:
 
 def _cacheable_composer(body: str, path: str) -> bool:
     """Use the public parsers and output types before storing composer data."""
+    if path.startswith("/modal/"):
+        return False  # The raw disclosure can contain unrelated seller contact data.
     try:
         payload = json.loads(body)
         if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
@@ -506,7 +499,10 @@ async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str,
         safe_path = _canonical_composer_path(api_path)
     except ValueError as exc:
         return 0, str(exc), "invalid_path"
-    api_url = f"https://www.ozon.ru/api/composer-api.bx/page/json/v2?url={urllib.parse.quote(safe_path, safe='/')}"
+    is_disclosure = safe_path.startswith("/modal/")
+    api = "entrypoint-api.bx" if is_disclosure else "composer-api.bx"
+    encoded_path = urllib.parse.quote(safe_path, safe="" if is_disclosure else "/")
+    api_url = f"https://www.ozon.ru/api/{api}/page/json/v2?url={encoded_path}"
 
     cached = _cache.get(safe_path)
     if cached is not None:
@@ -528,6 +524,8 @@ async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str,
             status, body = await _run_sync_bounded(
                 _sync_curl_get, api_url, _proxy(), timeout_s=max(0.01, float(TIMEOUT))
             )
+            if is_disclosure and status == 404:
+                return status, "", "curl_cffi"
             if status == 429:
                 _pacer.record_refusal()
                 host_cooldowns().record("www.ozon.ru", 30.0, reason="http 429", status_code=429)
@@ -548,7 +546,10 @@ async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str,
             if status == 403:
                 log_event("Ozon Tier-1 403 (Cloudflare __cf_bm); trying CDP", level=logging.DEBUG, logger_name=__name__)
         except Exception as exc:
-            log_event(_redact(f"Ozon Tier-1 exception: {exc}; trying CDP"), level=logging.DEBUG, logger_name=__name__)
+            if isinstance(exc, getattr(sys.modules.get("live_budget"), "BudgetExhausted", ())):
+                raise
+            detail = type(exc).__name__ if is_disclosure else _redact(str(exc))
+            log_event(f"Ozon Tier-1 exception: {detail}; trying CDP", level=logging.DEBUG, logger_name=__name__)
 
         try:
             status, body = await _cdp_fetch_json(api_url, ctx)
@@ -567,6 +568,8 @@ async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str,
         except ToolError:
             raise
         except Exception as exc:
+            if isinstance(exc, getattr(sys.modules.get("live_budget"), "BudgetExhausted", ())):
+                raise
             return 0, str(exc), "cdp_failed"
 
 
@@ -585,7 +588,7 @@ def _raise_composer_status(status_code: int, tier: str, body: str, preview_len: 
     if status_code == 403:
         if err := _challenge.classify_http_challenge(403, body, provider="ozon", what=what, tier=tier):
             raise_tool_error(err)
-        raise_tool_error(_ozon_blocked_error(tier, body))
+        raise_tool_error(_ozon_blocked_error(tier, body if preview_len else ""))
     if status_code == 429:
         cd = host_cooldowns().active("www.ozon.ru")
         raise_tool_error(RateLimitedError("ozon", retry_after_s=round(cd.remaining_s, 1) if cd else 30.0))
@@ -607,16 +610,14 @@ def _ozon_blocked_error(tier: str, detail: str = "") -> TransportDownError:
 def _all_tiers_failed_error(tier: str, body: str, limit: int) -> TransportDownError:
     """R-OZON-CDP-FAILURE-HINT: tier "cdp" means Chrome answered and the request in the Ozon tab failed or timed
     out (audit cycle 2: a parallel comparison, Chrome running, was told to start Chrome); others: no browser."""
+    tail = f" Last error: {body[:limit]}" if limit and body else ""
     if tier == "cdp":
         return TransportDownError(
             "Tier-1 (curl_cffi) blocked, and the request inside the Chrome Ozon tab failed or timed out "
-            "(Chrome is running; do not restart it). Retry once, alone if this ran beside other "
-            f"marketplaces. Last error: {body[:limit]}"
+            f"(Chrome is running; do not restart it). Retry once, alone if this ran beside other marketplaces.{tail}"
         )
     return TransportDownError(
-        "Tier-1 (curl_cffi) blocked AND Tier-2 (CDP) unreachable. "
-        f"Start Chrome ({cdp_setup_hint()}) and ensure the CDP port is open. "
-        f"Last error: {body[:limit]}"
+        f"Tier-1 (curl_cffi) blocked AND Tier-2 (CDP) unreachable. Start Chrome ({cdp_setup_hint()}) and ensure the CDP port is open.{tail}"
     )
 
 
@@ -628,7 +629,8 @@ def _decode_composer_json(status_code: int, body: str, tier: str, what: str, *, 
     except json.JSONDecodeError:
         if err := classify_non_json_response(body, provider="ozon", what=what, tier=tier):
             raise_tool_error(err)
-        raise_tool_error(ParserDriftError(f"non-JSON response body via {tier}; preview: {body[:200]}"))
+        detail = f"; preview: {body[:200]}" if err_limit else ""
+        raise_tool_error(ParserDriftError(f"non-JSON response body via {tier}{detail}"))
     if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
         _raise_non_widget_challenge(payload, what=what, tier=tier)
         raise_tool_error(ParserDriftError("expected object payload with widgetStates object"))
@@ -711,13 +713,7 @@ async def ozon_card(
     ],
     ctx: Context | None = None,
 ) -> OzonCardResponse:
-    """Fetch Ozon product card data via composer-api.bx.
-
-    Tier-1 (curl_cffi) tried first. Falls back to Tier-2 (Chrome CDP at port
-    9222) when Tier-1 hits Cloudflare 403. Tier-2 requires the operator running Chrome
-    via scripts/start_chrome_cdp.ps1 (Windows) or scripts/start_chrome_cdp.sh (Linux/macOS) first.
-
-    fields the page does not carry are None, never 0; an empty payload is a healthy response, not an error.
+    """Read an Ozon product card. Missing fields stay null.
 
     Full field list and error codes: `guide://ozon/ozon_card`.
     """
@@ -731,11 +727,15 @@ async def ozon_card(
         assert target_path is not None
         log_event(f"ozon_card: {target_path}", logger_name=__name__)
         sku = target_path.strip("/").split("/")[1]
-        official, official_note = await official_api.try_card(_settings, sku, target_path, proxy=_proxy())
-        if official is not None:
-            return official
-        status_code, body, tier = await _fetch_composer(target_path, ctx)
-        payload = _decode_composer_json(status_code, body, tier, "card", err_limit=200)
+        official_note = None
+        if selected := open_card.selected_sku(_settings.api_mode):
+            payload, tier = await open_card.card_payload(selected, sku), open_card.TIER
+        else:
+            official, official_note = await official_api.try_card(_settings, sku, target_path, proxy=_proxy())
+            if official is not None:
+                return official
+            status_code, body, tier = await _fetch_composer(target_path, ctx)
+            payload = _decode_composer_json(status_code, body, tier, "card", err_limit=200)
 
         parsed = _parse_widgets(payload)
         duty_shown, parsed["customs_duty_rub"] = customs_duty(payload["widgetStates"])
@@ -1713,14 +1713,15 @@ async def _ozon_selfcheck_impl(ctx: Context | None) -> OzonSelfcheckResponse:
     return OzonSelfcheckResponse(**result)
 
 
-# Advertised output schemas are the dominant constant cost of an MCP mount:
-# replace the full Pydantic tree with top-level field names (~64 % fewer
-# wire tokens on the unified server).
-apply_compact_output_schemas(mcp)
+ozon_seller = register_seller(
+    mcp,
+    _settings.api_mode,
+    lambda path, ctx: _fetch_composer(path, ctx),
+    lambda status, body, tier: _decode_composer_json(status, body, tier, "seller", err_limit=0),
+)
 
-# The reference half of every tool description is served as an MCP resource
-# (guide://<source>/<tool>) and the error taxonomy as marketplace://errors, so
-# the agent pays for them when it reads them instead of on every request.
+# Keep the wire compact; full schemas and errors are served as MCP resources.
+apply_compact_output_schemas(mcp)
 register_reference_resources(mcp)
 
 

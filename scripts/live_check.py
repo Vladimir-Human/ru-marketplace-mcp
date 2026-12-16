@@ -13,7 +13,7 @@ Usage:
     python scripts/live_check.py preflight  # the setup checks alone; no request
     python scripts/live_check.py doctor [source ...]
     python scripts/live_check.py ledger
-    python scripts/live_check.py reset      # archive the ledger and start a new run
+    python scripts/live_check.py reset      # after all probes finish and the booking gap has elapsed
 
 `doctor` runs the marketplace CLI's own doctor round - every selfcheck, live -
 under the same budget as the other commands, so the release checklist's doctor
@@ -38,7 +38,7 @@ a blocked source. Doctor preserves budget refusal as unverified, never health.
 START_MODULE_CONTRACT
 PURPOSE: Run marketplace checks under the shared live budget without masking checker/doctor failure as a blocked source.
 SCOPE: Temp/driver/bare-CDP preflight before call/matrix/doctor budget install, shared tool call, dispatch, doctor verdicts (0/1/2/3/4), result and ledger output.
-DEPENDS: scripts/live_matrix.py; scripts/live_budget.py; mcp_core.transport.chrome_cdp endpoint; Playwright; stdlib contextlib,io,logging,tempfile,shutil,dataclasses; marketplace CLI and connector modules after preflight.
+DEPENDS: scripts/live_matrix.py; scripts/live_budget.py; mcp_core.transport.chrome_cdp endpoint; Playwright; stdlib contextlib,io,logging,tempfile,shutil,dataclasses,hashlib,math,stat; marketplace CLI and connector modules after preflight.
 LINKS: M-LIVE-CHECK, R-LIVE-PREFLIGHT, R-CDP-PORT-OWNER, R-LIVE-BUDGET, R-LIVE-PAUSE, R-LIVE-MATRIX, R-LIVE-AUDIT, R-DOCTOR-EXIT-CODES.
 START_MODULE_MAP
   _check_temp          verify writable temp space, repairing TEMP/TMP inside the repo
@@ -49,7 +49,8 @@ START_MODULE_MAP
   _quiet_diagnostics   suppress raw prints and prebound logs for matrix; restore logging afterward
   _call_tool           one shared connector invocation for call and matrix; records a marketplace's own pause
   matrix               dispatch guarded fixed-query probes with whitelisted local output
-  _reset               archive the ledger under a timestamped name to start a new run
+  _archive_snapshot    publish a verified independent copy before retiring the active ledger
+  _reset               archive a completed run under the booking lock, without overwriting another archive
   _doctor              run the CLI's doctor round under the budget and report the ledger
   _run                 dispatch one live command with the budget installed
   main                 CLI wrapper with exit codes
@@ -62,12 +63,15 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import datetime as dt
+import hashlib
 import io
 import json
 import logging
+import math
 import os
 import shlex
 import shutil
+import stat
 import sys
 import tempfile
 from collections.abc import Iterator
@@ -323,6 +327,14 @@ def _note_pauses(budget: live_budget.Budget | None, booked: int, payload: Any) -
 
 def _ledger_report(budget: live_budget.Budget) -> int:
     entries = budget.ledger.load()
+    pauses = {group: budget.pause(group) for group in budget.ledger.load_pauses()}
+    return _show_ledger(budget, entries, pauses)
+
+
+def _show_ledger(
+    budget: live_budget.Budget, entries: list[dict[str, Any]], pauses: dict[str, dict[str, Any] | None]
+) -> int:
+    """Print a snapshot; never retake the booking lock while archiving."""
     counts: dict[str, int] = {}
     for entry in entries:
         group = str(entry.get("group", "?"))
@@ -338,8 +350,7 @@ def _ledger_report(budget: live_budget.Budget) -> int:
             f"refused before sending (over a cap): {listed}; the checks that needed them read "
             "transport_down or inconclusive, which says nothing about the site"
         )
-    for group in sorted(budget.ledger.load_pauses()):
-        pause = budget.pause(group)
+    for group, pause in sorted(pauses.items()):
         if pause is not None:
             print(
                 f"paused by the marketplace: {group} answered {pause.get('code')}; no request before {pause.get('until_utc')} UTC"
@@ -347,16 +358,104 @@ def _ledger_report(budget: live_budget.Budget) -> int:
     return 0
 
 
+def _regular_file_exists(path: Path) -> bool:
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        return False
+    if not stat.S_ISREG(mode):
+        raise ValueError("expected a regular ledger file")
+    return True
+
+
+def _seconds(value: Any) -> float:
+    if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+        raise ValueError("invalid ledger time")
+    return float(value)
+
+
+def _archive_snapshot(path: Path, archived: Path, original: os.stat_result, snapshot: bytes) -> None:
+    """Publish a verified, independent copy. The active file survives any failure before its final unlink."""
+    digest = hashlib.sha256(snapshot).digest()
+
+    def matches(file: Path, identity: os.stat_result) -> bool:
+        return os.path.samestat(file.lstat(), identity) and hashlib.sha256(file.read_bytes()).digest() == digest
+
+    # Even a process kill leaves any unfinished private copy under a gitignored
+    # name, distinct from both a timestamped archive and the active budget.
+    staged: os.stat_result | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=path.parent, prefix=".live-budget.staging.", suffix=".json", delete=False
+        ) as stream:
+            stage = Path(stream.name)
+            staged = os.fstat(stream.fileno())
+            if os.path.samestat(staged, original):
+                raise OSError("archive staging file is not independent")
+            stream.write(snapshot)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if not matches(stage, staged) or not matches(path, original):
+            raise OSError("ledger or staging copy changed")
+        # Never replace an existing archive and never link it to the active file.
+        archived.hardlink_to(stage)
+    finally:
+        if staged is not None:
+            with contextlib.suppress(FileNotFoundError):
+                if os.path.samestat(stage.lstat(), staged):
+                    stage.unlink()
+    if not matches(archived, staged) or not matches(path, original):
+        raise OSError("ledger or published copy changed")
+    path.unlink()
+
+
 def _reset(budget: live_budget.Budget) -> int:
-    """Start a new live run: the old ledger is kept under a timestamped name, never deleted."""
+    """Close a finished run explicitly. Never race a booking or overwrite a previous run."""
     path = budget.ledger.path
-    if path is None or not path.exists():
-        print("no ledger yet; the next live request starts a new run")
-        return 0
-    _ledger_report(budget)
-    stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
-    archived = path.with_name(f"{path.stem}-{stamp}{path.suffix}")
-    path.replace(archived)
+    pause_path = budget.ledger.pause_path
+    if path is None or pause_path is None:
+        print("reset refused: a file-backed ledger is required", file=sys.stderr)
+        return USAGE_EXIT
+    try:
+        with live_budget._ledger_lock(path):
+            if not _regular_file_exists(path):
+                print("no ledger yet; the next live request starts a new run")
+                return 0
+            original = path.lstat()
+            snapshot = path.read_bytes()
+            payload = json.loads(snapshot.decode("utf-8"))
+            raw_entries = payload.get("entries") if isinstance(payload, dict) else None
+            if not isinstance(raw_entries, list):
+                raise ValueError("invalid ledger: no entries list")
+            entries: list[dict[str, Any]] = raw_entries
+            pauses = budget.ledger.load_pauses() if _regular_file_exists(pause_path) else {}
+            now = _seconds(budget._clock())
+            gap = max(live_budget.DEFAULT_GAP_S, _seconds(budget.gap_s))
+            active: dict[str, dict[str, Any] | None] = {}
+            for group, pause in pauses.items():
+                if not group.strip() or not isinstance(pause, dict):
+                    raise ValueError("invalid pause")
+                if _seconds(pause.get("until")) > now:
+                    active[group] = pause
+            for entry in entries:
+                if not isinstance(entry, dict) or not isinstance(entry.get("group"), str) or not entry["group"].strip():
+                    raise ValueError("invalid booking")
+            if entries:
+                # A queued reservation can be later than the final row for another group.
+                last = max(_seconds(entry.get("t")) for entry in entries)
+                if now - last < gap:
+                    print("reset refused: the last booking's request gap has not elapsed", file=sys.stderr)
+                    return 3
+            stamp = dt.datetime.fromtimestamp(now, dt.UTC).strftime("%Y%m%dT%H%M%SZ")
+            archived = path.with_name(f"{path.stem}-{stamp}{path.suffix}")
+            _archive_snapshot(path, archived, original, snapshot)
+    except FileExistsError:
+        print("reset refused: that archive already exists", file=sys.stderr)
+        return USAGE_EXIT
+    except (OSError, ValueError, OverflowError, NotImplementedError):
+        print("reset refused: check the ledger, pauses and archive location", file=sys.stderr)
+        return USAGE_EXIT
+    _show_ledger(budget, entries, active)
     print(f"archived the previous run to {archived.name}; the next live request starts a new run")
     return 0
 

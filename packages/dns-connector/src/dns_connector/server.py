@@ -23,7 +23,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # PURPOSE: Expose DNS-Shop product search and cards from rendered pages.
 # SCOPE: Read-only paced CDP reads; reject Qrator walls before mapping or caching.
 # DEPENDS: FastMCP; mcp_core DOM/CDP/cache/pacing/kit; models_output; settings; shape_reference.
-# LINKS: M-DNS; M-KIT; M-COMPARE; M-MARKETPLACE; R-SELFCHECK-GATES-PRICE; R-DNS-FIRST-VISIT-PRICES; packages/dns-connector/tests; M-SOURCES; R-NAV-HOSTS.invariant.
+# LINKS: M-DNS; M-KIT; M-COMPARE; M-MARKETPLACE; R-SELFCHECK-GATES-PRICE; R-DNS-FIRST-VISIT-PRICES; R-DNS-CARD-OFFER; packages/dns-connector/tests; M-SOURCES; R-NAV-HOSTS.invariant.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _polite_wait: Delegate this source's pacing gap to mcp_core.kit.polite_wait.
@@ -33,7 +33,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # _render_search: Render a search page; once more when no tile carries a price (R-DNS-FIRST-VISIT-PRICES).
 # _is_qrator_wall: Detect positive document-title or Qrator-markup evidence.
 # dns_search: Reject walls before mapping/cache; flag unrecognized empty grids; warn when a required key vanishes.
-# dns_card: Read product-only title/price/stock; reject walls before mapping/cache.
+# dns_card: Scope title, prices and stock to the main product; reject walls and never cache offers missing both signals.
 # dns_selfcheck: Classify walls as inconclusive/blocked; not an MCP tool.
 # END_MODULE_MAP
 
@@ -279,41 +279,40 @@ _SEARCH_EXTRACT_TEMPLATE = """
 _CARD_EXTRACT_TEMPLATE = """
 () => {
     //__SHARED_HELPERS__
-    // h1 is the product name on a card page; the generic [class*="title"] fallback
-    // could otherwise pick a section heading.
-    const titleEl = document.querySelector('h1')
-        || document.querySelector('[class*="product-card-top__title"]');
-    const title = cleanText(titleEl) || null;
-
-    // Scope price and primary stock reads to .product-card-top when present (and
-    // exclude accessory/recommendation rails otherwise) so out-of-stock or
-    // half-rendered cards never steal neighbour prices or stock.
-    const railSel = 'aside, [class*="recommend"], [class*="accessor"], [class*="analog"], [class*="similar"], [class*="carousel"], [class*="slider"]';
-    const top = document.querySelector('.product-card-top');
-    const scope = top || document;
-    const pickScoped = (sel) => {
-        for (const el of scope.querySelectorAll(sel)) {
-            if (!top) {
-                let inRail = false;
-                for (let n = el; n; n = n.parentElement) {
-                    if (n.matches && n.matches(railSel)) { inRail = true; break; }
-                }
-                if (inRail) continue;
-            }
-            return el;
+    // A recommendation can wrap a mini-card or sit inside the main card.
+    // Skip foreign ancestors when picking a node, and foreign descendants
+    // when reading a wrapper's text. Never modify the operator's live DOM.
+    const excluded = 'script, style, noscript, template, aside, .catalog-product, .product-card-top, '
+        + '[class*="recommend" i], [class~="related-products" i], [class~="relatedproducts" i], '
+        + '[class*="accessor"], [class*="analog"], [class*="similar"], '
+        + '[class*="carousel"], [class*="slider"]';
+    const belongsTo = (el, root) => {
+        for (let node = el; node && node !== root; node = node.parentElement) {
+            if (node.matches(excluded)) return false;
+        }
+        return true;
+    };
+    const firstIn = (root, sel) => {
+        for (const el of root.querySelectorAll(sel)) {
+            if (belongsTo(el, root)) return el;
         }
         return null;
     };
+    const body = document.body || document;
+    // A top may itself carry a layout modifier such as "with-slider".
+    // Test its parents for rails, then prefer the top holding the product title.
+    const tops = Array.from(body.querySelectorAll('.product-card-top:not(aside):not(.catalog-product)'))
+        .filter(top => belongsTo(top.parentElement, body));
+    // Give a product heading in the card priority over a heading in a rail.
+    // Some layouts put the heading next to the card or omit the wrapper.
+    const titleIn = root => firstIn(root, 'h1') || firstIn(root, '[class*="product-card-top__title"]');
+    const scope = tops.find(top => titleIn(top)) || tops[0] || body;
+    const titleEl = titleIn(scope) || (scope === body ? null : titleIn(body));
+    const title = cleanTextWithout(titleEl, [excluded]);
     const pickScopedPrice = (sel, dropSelectors) => {
         let fallback = null;
         for (const el of scope.querySelectorAll(sel)) {
-            if (!top) {
-                let inRail = false;
-                for (let n = el; n; n = n.parentElement) {
-                    if (n.matches && n.matches(railSel)) { inRail = true; break; }
-                }
-                if (inRail) continue;
-            }
+            if (!belongsTo(el, scope)) continue;
             if (isNonRegularPriceKind(el, scope)) continue;
             const text = cleanPriceText(el, dropSelectors);
             if (!text) continue;
@@ -325,37 +324,22 @@ _CARD_EXTRACT_TEMPLATE = """
         }
         return fallback;
     };
-    const priceDrop = ['.product-buy__prev', '.product-buy__sub', '.product-buy__hint'];
+    const priceDrop = [excluded, '.product-buy__prev', '.product-buy__sub', '.product-buy__hint'];
     const priceEl = pickScopedPrice('.product-buy__price', priceDrop)
         || pickScopedPrice('[class*="product-buy__price"]', priceDrop);
     const priceText = cleanPriceText(priceEl, priceDrop);
-    const oldPriceText = cleanPriceText(pickScopedPrice('.product-buy__prev'));
+    const oldPriceEl = pickScopedPrice('.product-buy__prev', [excluded]);
+    const oldPriceText = cleanPriceText(oldPriceEl, [excluded]);
 
-    const availEl = pickScoped('.order-avail-wrap .available')
-        || pickScoped('.available');
-    const availText = cleanText(availEl);
+    const availEl = firstIn(scope, ':scope .order-avail-wrap .available') || firstIn(scope, '.available');
+    const availText = cleanTextWithout(availEl, [excluded]);
+    // Without a stock widget, look for an explicit signal in the same offer.
+    // A missing signal is unknown, not an invitation to look elsewhere.
+    const stock = availText || cleanTextWithout(scope, [excluded, 'h1', '.product-card-top__title']) || '';
     const negAvail = /Нет в наличии|Под заказ|Закончился|распродан|недоступен|снят с продаж/i;
-    // Only decide availability from an explicit signal. A page whose stock block
-    // has not rendered must read "unknown" (null), not "in stock".
     let available = null;
-    if (availText) {
-        if (negAvail.test(availText)) available = false;
-        else if (/В наличии/i.test(availText)) available = true;
-    } else if (top) {
-        const topText = (top.textContent || '').replace(/\\s+/g, ' ');
-        if (negAvail.test(topText)) available = false;
-        else if (/В наличии/i.test(topText)) available = true;
-    } else if (document.body) {
-        // Fallback scan of non-rail body text. textContent, not innerText: innerText
-        // depends on layout visibility, is unavailable in jsdom, and this
-        // fallback exists so the DOM fixture can assert on it.
-        const body = cleanTextWithout(document.body, ['script', 'style', railSel]) || (document.body.textContent ? '' : '');
-        if (negAvail.test(body)) available = false;
-        else if (/В наличии/i.test(body)) available = true;
-    }
-
-
-
+    if (negAvail.test(stock)) available = false;
+    else if (/В наличии/i.test(stock)) available = true;
 
     // Keep challenge evidence separate from the product name.
     const qratorWall = !!document.querySelector('script[src*="qrator"], [id^="qrator"], [class^="qrator"]');
@@ -607,9 +591,10 @@ async def dns_card(
                 tier_used=tier,
             )
             card = result.model_dump(by_alias=True, exclude={"meta"})
-            attached = R.attach_meta(
-                card, R.validate_offer({**card, "in_stock": card.get("is_available")}), source="dns_card"
-            )
+            warnings = R.validate_offer({**card, "in_stock": result.is_available})
+            if price is None and result.is_available is None:
+                warnings.append("offer_unverified: the main DNS offer has neither a current price nor a stock signal")
+            attached = R.attach_meta(card, warnings, source="dns_card")
             result.meta = MetaOut(**attached["_meta"])
             return result
 

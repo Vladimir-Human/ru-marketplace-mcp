@@ -103,6 +103,31 @@ def test_cli_watchlist_opt_in_and_crud(monkeypatch, tmp_path: Path, capsys) -> N
     assert removed["removed"] is True
 
 
+@pytest.mark.req("R-PRICE-WATCHLIST.validation", "R-PRICE-WATCHLIST.crud-and-coexist")
+@pytest.mark.parametrize("state", ["missing", "empty", "populated"])
+def test_cli_watchlist_rejects_oversized_id_before_storage(tmp_path: Path, capsys, state) -> None:
+    db = tmp_path / "watch.sqlite"
+    flags = ["--db", str(db), "--json"]
+    if state != "missing":
+        assert cli.main(["watchlist", "add", "Тест NIX", "--target", "100", *flags]) == 0
+        assert json.loads(capsys.readouterr().out)["watch"]["watch_id"] == 1
+        if state == "empty":
+            assert cli.main(["watchlist", "remove", "1", *flags]) == 0
+            assert json.loads(capsys.readouterr().out)["removed"] is True
+
+    before = {path.name: path.read_bytes() for path in tmp_path.iterdir() if path.is_file()}
+    assert cli.main(["watchlist", "remove", str(2**63), *flags]) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert output.err.strip() == "watchlist error: watch_id must be at most 9223372036854775807"
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir() if path.is_file()} == before
+    assert cli.main(["watchlist", "remove", str(2**63 - 1), *flags]) == 0
+    assert json.loads(capsys.readouterr().out)["removed"] is False
+    assert cli.main(["watchlist", "remove", "1", *flags]) == 0
+    assert json.loads(capsys.readouterr().out)["removed"] is (state == "populated")
+    assert db.exists() is (state != "missing")
+
+
 @pytest.mark.req("R-MCP-PROMPTS.fastmcp-register")
 @pytest.mark.parametrize(
     "module_name",
@@ -195,7 +220,7 @@ def test_sweep2_cli_redos_and_non_mapping_hardening(monkeypatch: pytest.MonkeyPa
     # 2. cli PROFILE_DETAILS, USAGE line count/pipe split, dynamic _probe_cdp
     assert "9 comparison tools" in cli.PROFILE_DETAILS["compare"]
     assert "10 tools" in cli.PROFILE_DETAILS["decision"]
-    assert "122 tools" in cli.PROFILE_DETAILS["full"]
+    assert "123 tools" in cli.PROFILE_DETAILS["full"]
     assert len(cli.USAGE.splitlines()) <= 25
     assert " | " not in cli.USAGE
 

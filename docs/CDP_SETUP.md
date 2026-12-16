@@ -6,8 +6,8 @@ clears it. The reliable answer is not a better fingerprint — it is to run the 
 **inside a browser you already trust**, over the Chrome DevTools Protocol.
 
 Out of 51 shipped stores, **30 run purely over anonymous HTTP** without Chrome
-(Wildberries also auto-falls back to Chrome on HTTP 403 when `WB_DOM_FALLBACK=1`
-is left on). The remaining **21 stores** can use your local Chrome over CDP:
+(Wildberries also auto-falls back to Chrome on API refusal — HTTP 401, 403, 498
+or edge HTML wall — when `WB_DOM_FALLBACK=1` is left on). The remaining **21 stores** can use your local Chrome over CDP:
 
 - **18 CDP-only stores** (no anonymous tier exists):
   - **2 require a shopper login in Chrome:** `taobao` (signed mtop API), `megamarket` (ServicePipe + authenticated session).
@@ -215,6 +215,7 @@ payload shape and the connector needs updating.
 | `CHROME_STEALTH` | `1` | Windows: park the window off-screen; macOS: open tabs in the background and keep the app hidden (⌘H) so it never steals focus or switches your Space |
 | `CHROME_HEADLESS` | `0` | Headless mode — detectable, use only on a display-less host |
 | `OZON_CHROME_COMPAT` | `native` | `windows` opts owned Ozon CDP tabs into Windows OS identity; no change to other sources or manually opened tabs |
+| `OZON_OPEN_CARD_SKU` | unset | Opt-in numeric Ozon SKU (requires `OZON_API_MODE=web` and loopback Chrome): restricts `ozon_card` and `ozon_seller` to reading that single already-open product tab and its public About Store tooltip without navigating, clicking, refreshing, or falling back over HTTP; unset to restore normal routing |
 
 Auto-detection covers Chrome, Chromium and Edge in the standard locations for all
 three platforms. On Linux it also consults `PATH`.

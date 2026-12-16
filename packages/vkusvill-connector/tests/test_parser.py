@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -393,6 +394,149 @@ def test_out_of_stock_clears_all_prices_on_search_and_card() -> None:
 
 
 @pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
+@pytest.mark.parametrize(
+    ("fixture", "unavailable", "everyday"),
+    [
+        ("card_milk.html", "Нет в наличии", 115.0),
+        ("card_cheese_varwt.html", "Временно отсутствует", 340.9),
+        ("card_orange_bulk.html", "Раскупили", 82.0),
+    ],
+)
+def test_main_cart_unavailable_beats_stale_schema(fixture: str, unavailable: str, everyday: float) -> None:
+    """Mutate only the main cart label, not a second recommended product or the JSON-LD."""
+    html = load(fixture)
+    assert "https://schema.org/InStock" in html
+    assert parser.parse_card(html)["price_rub"] == everyday
+    conflict = html.replace("В корзину", unavailable, 1)
+    parsed = parser.parse_card(conflict)
+    assert parsed["in_stock"] is False
+    assert parsed["availability"] == "Нет в наличии"
+    assert all(
+        parsed[key] is None
+        for key in ("price_rub", "unit_price_rub", "wholesale_price_rub", "card_price_rub", "old_price_rub")
+    )
+    assert parsed["unit_price_unit"] == ""
+    if fixture == "card_cheese_varwt.html":
+        assert parsed["is_weighted"] is True and parsed["weight_g"] == 100.0
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
+@pytest.mark.req("R-NO-FABRICATION")
+@pytest.mark.parametrize("fixture", ["card_milk.html", "card_orange_bulk.html"])
+@pytest.mark.parametrize("stale", [True, False])
+def test_unavailable_label_replacing_the_cart_button(fixture: str, stale: bool) -> None:
+    """Replace the main purchase button entirely, not just its text."""
+    html = load(fixture)
+    if not stale:
+        html = html.replace("https://schema.org/InStock", "", 1)
+    label = '<div class="Product__availability">Нет&nbsp;<span>в наличии</span></div>'
+    mutated, count = re.subn(
+        r'<button\b[^>]*class="[^"]*CartButton__content--add[^"]*"[^>]*>.*?</button>',
+        label,
+        html,
+        count=1,
+        flags=re.S,
+    )
+    assert count == 1
+    card = parser.parse_card(mutated)
+    assert card["in_stock"] is False and card["stock_conflict"] is stale
+    assert all(
+        card[key] is None
+        for key in ("price_rub", "unit_price_rub", "wholesale_price_rub", "card_price_rub", "old_price_rub")
+    )
+    for decoy in ("hidden", 'aria-hidden="true"', 'data-product-id="999999"'):
+        masked = parser.parse_card(mutated.replace(label, label.replace("<div ", f"<div {decoy} "), 1))
+        assert masked["in_stock"] is (True if stale else None) and not masked["stock_conflict"]
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
+def test_only_current_cart_can_override_positive_schema() -> None:
+    html = load("card_milk.html")
+    # The capture includes the slider name in its initial provenance comment.
+    main, separator, recommended = html.rpartition("VV26_ProductRecomSlider")
+    assert main.count("В корзину") == recommended.count("В корзину") == 1
+    conflict = main.replace("В корзину", "Товар закончился", 1)
+    controls = [
+        main + separator + recommended.replace("В корзину", "Товар закончился"),
+        html.replace("</h1>", "</h1><p>Нет в наличии</p>", 1),
+        html.replace("Выбрать адрес", "Нет в наличии"),
+        html.replace("Выбрать магазин", "Нет в наличии"),
+        conflict.replace("Товар закончился", "<section hidden>Товар закончился</section>") + separator + recommended,
+        conflict.replace('data-product-id="49759"', 'data-product-id="49753"') + separator + recommended,
+        conflict.replace("ProductLkBtns _detail", "ProductLkBtns _detail hidden") + separator + recommended,
+        conflict.replace('class="CartButton _green _basket', 'aria-hidden="true" class="CartButton _green _basket')
+        + separator
+        + recommended,
+    ]
+    for control in controls:
+        assert control != html
+        card = parser.parse_card(control)
+        assert card["in_stock"] is True and card["price_rub"] == 115.0
+    assert parser.parse_card(conflict + separator + recommended)["in_stock"] is False
+    weighted = load("card_cheese_varwt.html")
+    tooltip = weighted.replace("Весовой товар", "Товар закончился", 1)
+    assert tooltip != weighted
+    cheese = parser.parse_card(tooltip)
+    assert cheese["in_stock"] is True and cheese["price_rub"] == 340.9
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.isolation")
+@pytest.mark.parametrize("unproven_url", ["https://example.invalid/goods/foreign-999999/", "foreign-999999"])
+def test_card_identity_uses_product_id_not_slug_spelling_or_unproven_sku(unproven_url: str) -> None:
+    html = load("card_milk.html")
+    alias = parser.parse_card(html, slug="alternate-name-49759")
+    assert alias["status"] == parser.ParseStatus.OK
+    assert (alias["product_id"], alias["price_rub"]) == ("49759", 115.0)
+
+    # No main div ID or same-source Product URL: preserve the existing card fallback.
+    unknown = (
+        html.replace('data-xmlid="49759"', "data-other-xmlid='987654'")
+        .replace('data-id="49759"', "data-other-id='987654'")
+        .replace('"sku": 49759', '"sku": 999999')
+        .replace(
+            '"url": "https://vkusvill.ru/goods/moloko-3-49759/"',
+            f'"url": "{unproven_url}"',
+        )
+    )
+    parsed = parser.parse_card(unknown, slug="moloko-3-49759")
+    assert parsed["status"] == parser.ParseStatus.OK
+    assert (parsed["product_id"], parsed["price_rub"]) == ("999999", 115.0)
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.isolation")
+def test_card_identity_can_use_scoped_markup_or_same_source_product_url() -> None:
+    html = load("card_orange_bulk.html")
+    inert_url = html.replace(
+        '"url": "https://vkusvill.ru/goods/syr-khrustyashchaya-motsarella-92177/"',
+        '"url": "https://example.invalid/goods/syr-khrustyashchaya-motsarella-92177/"',
+    )
+    assert inert_url != html
+    markup_only = parser.parse_card(inert_url, slug="moloko-3-49759")
+    assert markup_only == {"status": "mismatched_card"}
+
+    url_only = (
+        html.replace('data-xmlid="92177"', "").replace('data-id="92177"', "").replace('"sku": 92177', '"sku": 49759')
+    )
+    assert url_only != html
+    assert parser.parse_card(url_only, slug="moloko-3-49759") == {"status": "mismatched_card"}
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.prices")
+def test_missing_schema_uses_the_product_control_not_adjacent_text() -> None:
+    html = load("card_milk.html").replace("https://schema.org/InStock", "", 1)
+    available = html.replace("</h1>", "</h1><p>Нет в наличии</p>", 1)
+    assert available != html
+    card = parser.parse_card(available)
+    assert card["in_stock"] is True and card["price_rub"] == 115.0
+
+    unavailable = html.replace("В корзину", "Нет&nbsp;в наличии", 1)
+    oos = parser.parse_card(unavailable)
+    assert oos["in_stock"] is False and oos["price_rub"] is None
+    assert not oos["stock_conflict"]
+
+
+@pytest.mark.req("R-NO-FABRICATION")
 def test_parse_card_flattens_drifted_jsonld_containers_without_repr_leak() -> None:
     """Drifted JSON-LD lists/dicts flatten cleanly via R.flatten_text and never leak Python repr()."""
     drifted = (
@@ -432,3 +576,55 @@ def test_parser_resists_malformed_jsonld_nested_html_and_unclosed_scripts() -> N
     assert parser.parse_search(deep)["status"] == parser.ParseStatus.NO_PRODUCTS_FOUND
     assert parser.parse_weight_volume("9" * 5000 + " г") == (None, None)
     assert parser._coerce_macro("9" * 5000) is None
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR.prices", "R-NO-FABRICATION")
+def test_unavailable_label_survives_unclosed_inline_tag_and_direct_detail_placement() -> None:
+    """Unclosed inner tag in cart button or Product__availability replacing CartButton still clears prices."""
+    html = load("card_milk.html")
+    # 1) Unclosed <span> inside CartButton__content--add must not block </button> detection.
+    unclosed = html.replace("В корзину", "<span>Нет в наличии", 1)
+    assert unclosed != html
+    parsed_unclosed = parser.parse_card(unclosed)
+    assert parsed_unclosed["in_stock"] is False and parsed_unclosed["stock_conflict"] is True
+    assert parsed_unclosed["price_rub"] is None
+
+    # 2) Product__availability directly under ProductLkBtns _detail (without CartButton wrapper).
+    detail_m = re.search(r'<div\b[^>]*class="[^"]*ProductLkBtns[^"]*_detail[^"]*"[^>]*>', html, re.I)
+    assert detail_m is not None
+    detail_blk = parser._extract_balanced_div(html, detail_m.start())
+    assert detail_blk is not None
+    replaced = html.replace(
+        detail_blk,
+        '<div class="ProductLkBtns _detail"><div class="Product__availability">Нет в наличии</div></div>',
+        1,
+    )
+    parsed_direct = parser.parse_card(replaced)
+    assert parsed_direct["in_stock"] is False and parsed_direct["stock_conflict"] is True
+    assert parsed_direct["price_rub"] is None
+
+    hidden_direct = replaced.replace(
+        '<div class="Product__availability">',
+        '<div class="Product__availability" hidden>',
+        1,
+    )
+    parsed_hidden = parser.parse_card(hidden_direct)
+    assert parsed_hidden["in_stock"] is True and parsed_hidden["price_rub"] == 115.0
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR.isolation")
+@pytest.mark.parametrize("conflict", ["data-id", "jsonld-url"])
+def test_card_identity_rejects_conflicting_body_ids(conflict: str) -> None:
+    """Conflicting data-xmlid / data-id / same-source JSON-LD URL must yield MISMATCHED_CARD."""
+    html = load("card_milk.html")
+    if conflict == "data-id":
+        mutated = html.replace('data-id="49759"', 'data-id="92177"', 1)
+    else:
+        mutated = html.replace(
+            '"url": "https://vkusvill.ru/goods/moloko-3-49759/"',
+            '"url": "https://vkusvill.ru/goods/other-92177/"',
+            1,
+        )
+    assert mutated != html
+    assert parser.parse_card(mutated, slug="moloko-3-49759") == {"status": parser.ParseStatus.MISMATCHED_CARD}
+    assert parser.parse_card(mutated) == {"status": parser.ParseStatus.MISMATCHED_CARD}

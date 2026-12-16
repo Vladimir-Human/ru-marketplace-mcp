@@ -318,6 +318,28 @@ async def test_card_out_of_stock_is_healthy_with_null_price_and_info_warning(mon
 
 
 @pytest.mark.req("R-CACHE-VALIDATED")
+@pytest.mark.req("R-VKUSVILL-CONNECTOR", "R-VKUSVILL-CONNECTOR.isolation")
+async def test_cart_stock_conflict_is_not_cached_and_recovers_on_mcp(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the HTTP response is changed; the real MCP handler and TTL cache must recover."""
+    path = "/goods/moloko-3-49759/"
+    html = load("card_milk.html")
+    replies = {path: (200, html.replace("В корзину", "Нет в наличии", 1))}
+    calls = stub_get(monkeypatch, replies)
+    args = {"slug_or_url": "moloko-3-49759"}
+    async with Client(server.mcp) as client:
+        first = (await client.call_tool("vkusvill_card", args)).structured_content
+        assert first["in_stock"] is False and first["price_rub"] is None
+        assert first["meta"]["healthy"] is False
+        assert any(w.startswith("stock_conflict:") for w in first["meta"]["warnings"])
+        replies[path] = (200, html)
+        second = (await client.call_tool("vkusvill_card", args)).structured_content
+        assert second["in_stock"] is True and second["price_rub"] == 115.0
+        assert second["meta"]["healthy"] is True
+        await client.call_tool("vkusvill_card", args)
+    assert len(calls) == 2  # conflict rejected, repaired response cached
+
+
+@pytest.mark.req("R-CACHE-VALIDATED")
 async def test_warnings_are_bounded_by_resilience_bound_warnings(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_get(monkeypatch, {"/search/?q=": (200, load("search_milk.html"))})
     monkeypatch.setattr(server, "_search_warnings", lambda *a, **k: [f"warn_{i}: detail" for i in range(15)])
@@ -413,3 +435,22 @@ async def test_selfcheck_reports_inconclusive_on_transport_block(monkeypatch: py
     assert res.status == "inconclusive"
     assert res.checks["search"].state == "inconclusive"
     assert res.checks["card"].state == "inconclusive"
+
+
+@pytest.mark.req("R-ERRORS", "R-VKUSVILL-CONNECTOR.isolation")
+async def test_http_503_qrator_challenge_fails_fast_without_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Qrator challenge served with HTTP 503 maps to challenge_required on the first try (no retries)."""
+    hits = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal hits
+        hits += 1
+        return httpx.Response(503, text='<html><script src="/__qrator/qauth_utm_v2d.js"></script></html>')
+
+    monkeypatch.setattr(server, "build_client", lambda **_: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(server._settings, "net_retries", 2)
+    monkeypatch.setattr(server._settings, "net_backoff_s", 0.0)
+    with pytest.raises(ToolError) as exc_info:
+        await server.vkusvill_card(slug_or_url="moloko-3-49759")
+    assert error_payload(exc_info.value)["error"] == "challenge_required"
+    assert hits == 1

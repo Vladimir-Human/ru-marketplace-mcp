@@ -11,13 +11,13 @@ The `*_selfcheck` canaries are deliberately excluded from MCP `tools/list` (they
 | `compare_prices`<br><sub>`query, per_source_limit, sources, in_stock_only, sort_by, eur_rub_rate`</sub> | `compare` / `decision` / `full` | Concurrent price comparison across all 49 searchable stores (or `@category` presets); ranks everyday RUB prices or canonical `unit_price`, separates `cheapest_comparable`, estimates RF cross-border customs duty (`landed_price_rub`) |
 | `compare_basket`<br><sub>`items, sources, per_source_limit, in_stock_only, sort_by, eur_rub_rate`</sub> | `compare` / `decision` / `full` | Compare a 2–15 item shopping list: full-coverage `single_store_totals` vs optimal `split_basket_total_rub` and `split_savings_rub` |
 | `compare_from_url`<br><sub>`url, sources, per_source_limit, in_stock_only, eur_rub_rate`</sub> | `compare` / `decision` / `full` | Validate a direct product URL against registered `page_hosts`, read its card, strip seller promo noise, and find cheaper comparable offers across other stores |
-| `compare_verify_offer`<br><sub>`source, product_id_or_url, expected_price_rub, expected_identity, expected_variant_id`</sub> | `compare` / `decision` / `full` | Re-read the winning offer's live product card without mounting the full 122-tool server; checks live price delta and conservative GTIN/MPN/variant identity |
+| `compare_verify_offer`<br><sub>`source, product_id_or_url, expected_price_rub, expected_identity, expected_variant_id`</sub> | `compare` / `decision` / `full` | Re-read the winning offer's live product card without mounting the full 123-tool server; checks live price delta and conservative GTIN/MPN/variant identity |
 | `compare_price_history`<br><sub>`source, product_id, variant_id, current_price_rub, claimed_old_price_rub`</sub> | `compare` / `decision` / `full` | Read opt-in local SQLite price history (`MCP_PRICE_HISTORY=1` or `MCP_PRICE_HISTORY_DB`; zero writes when unset) and flag factual fake-discount anomalies |
 | `compare_review_signals`<br><sub>`reviews`</sub> | `compare` / `decision` / `full` | Deterministic statistical diagnostics on up to 1,000 review records (date bursts, near-duplicate clusters, short 5-star share, skew, negation-guarded defect counts; zero PII) |
 | `compare_watchlist`<br><sub>`action, query, target_price_rub, sources, sort_by, ...`</sub> | `compare` / `decision` / `full` | Opt-in local SQLite price-drop watches (`list`, `add`, `remove`, `evaluate`; zero disk writes when unset, 100% read-only toward marketplaces) |
 | `compare_sources()` | `compare` / `decision` / `full` | List active searchable stores, their `categories`, and active `@category` `presets` |
 | `compare_browser_snapshot`<br><sub>`handoff_id, include_image`</sub> | `compare` / `decision` / `full` | Return a retained challenge tab's viewport as a bounded MCP JPEG image for clients with native vision |
-| `decision_inspect`<br><sub>`source, product_id_or_url, include_reviews`</sub> | `decision` | Inspect one shortlisted native card (optionally with reviews) without mounting all 122 tools |
+| `decision_inspect`<br><sub>`source, product_id_or_url, include_reviews`</sub> | `decision` | Inspect one shortlisted native card (optionally with reviews) without mounting all 123 tools |
 
 Built-in MCP Prompts (6, available on every profile): `best_price_hunt`, `weekly_grocery_basket`, `fake_discount_audit`, `pc_build_compare`, `pharmacy_price_check`, `diy_materials_estimate`.
 
@@ -36,7 +36,7 @@ Key comparison guarantees:
 
 ## Universal Marketplaces (`@general`)
 
-### Wildberries — `wb_*` (8 tools, HTTP / auto CDP on 403 / opt-in API)
+### Wildberries — `wb_*` (8 tools, HTTP / auto CDP on API refusal / opt-in API)
 
 | Tool | What it does |
 | --- | --- |
@@ -49,17 +49,18 @@ Key comparison guarantees:
 | `wb_categories(root, max_depth)` | Catalog tree with WB's own shard/query selectors |
 | `wb_category_products(shard, query, page, sort, dest)` | Products in a category using those selectors (`blackhole` sections are reported honestly) |
 
-If WB's API returns HTTP 403 from your network, `wb_search` and `wb_card` automatically re-read through WB's rendered page in your local Chrome (`WB_DOM_FALLBACK=1` by default; `WB_DOM_FALLBACK=0` disables fallback; `WB_TRANSPORT=dom` forces rendered pages). On DOM search tiles `price_rub` is the WB Wallet price (`price_kind: wallet`); the card reports regular, Wallet, and struck-through prices separately. See [ANTI_BOT.md](ANTI_BOT.md#when-the-api-refuses-rendered-pages-wb_transportdom) and [OFFICIAL_APIS.md](OFFICIAL_APIS.md) for opt-in `WB_API_KEY`.
+If WB's API refuses your network (HTTP 401, 403, 498, or an edge HTML wall), `wb_search` and `wb_card` automatically re-read through WB's rendered page in your local Chrome (`WB_DOM_FALLBACK=1` by default; with `WB_DOM_FALLBACK=0`, a v9 search refusal stops immediately with `transport_down` without secondary HTTP attempts, legacy fallback, or Chrome; `WB_TRANSPORT=dom` forces rendered pages). On DOM search tiles `price_rub` is the WB Wallet price (`price_kind: wallet`); the card reports regular, Wallet, and struck-through prices separately. See [ANTI_BOT.md](ANTI_BOT.md#when-the-api-refuses-rendered-pages-wb_transportdom) and [OFFICIAL_APIS.md](OFFICIAL_APIS.md) for opt-in `WB_API_KEY`.
 
-### Ozon — `ozon_*` (3 tools, HTTP → Chrome / opt-in API)
+### Ozon — `ozon_*` (4 tools, HTTP → Chrome / opt-in API)
 
 | Tool | What it does |
 | --- | --- |
 | `ozon_search(query)` | Text search with everyday vs Ozon Card price separation |
 | `ozon_card(sku_or_path)` | Product detail, stock, seller, cross-border customs estimate |
 | `ozon_reviews(sku_or_path, limit, sort)` | Review pool with per-review `item_id`, `own_reviews`, and `pool_variants` |
+| `ozon_seller(seller_id)` | Public legal name and labelled tax IDs. Use the explicit `ozon_card.seller.seller_id`; skip if missing or ambiguous. Names mixed with contact details are withheld. Format checks only; no registry verification. |
 
-Ozon rejects datacenter traffic, so the connector is two-tier: TLS impersonation first, then an in-page fetch inside your own local Chrome over CDP when challenged ([CDP_SETUP.md](CDP_SETUP.md)). Because Ozon pools reviews across sibling products and brands on one card family, every review carries `item_id` and the response reports `requested_item_id`, `own_reviews`, and `pool_variants` — filter by `item_id` before summarizing. Opt-in Seller API (`OZON_CLIENT_ID` + `OZON_API_KEY`) is documented in [OFFICIAL_APIS.md](OFFICIAL_APIS.md).
+Ozon rejects datacenter traffic, so the connector is two-tier: TLS impersonation first, then an in-page fetch inside your own local Chrome over CDP when challenged ([CDP_SETUP.md](CDP_SETUP.md)). Because Ozon pools reviews across sibling products and brands on one card family, every review carries `item_id` and the response reports `requested_item_id`, `own_reviews`, and `pool_variants` — filter by `item_id` before summarizing. To read one product already open in local Chrome without navigation, clicks, or HTTP fallback, set `OZON_API_MODE=web` and numeric `OZON_OPEN_CARD_SKU`: `ozon_card` and `ozon_seller` then read only that matching tab and its public «О магазине» (About Store) tooltip (`tier_used: cdp_open_card`), leaving the tab unchanged. Opt-in Seller API (`OZON_CLIENT_ID` + `OZON_API_KEY`) is documented in [OFFICIAL_APIS.md](OFFICIAL_APIS.md).
 
 ### Yandex Market — `yandex_*` (2 tools, HTTP / opt-in API)
 

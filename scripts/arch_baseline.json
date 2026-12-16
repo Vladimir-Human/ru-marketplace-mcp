@@ -80,6 +80,7 @@
     "packages/onlinetrade-connector/src/onlinetrade_connector/extract.py",
     "packages/ozon-connector/src/ozon_connector/customs.py",
     "packages/ozon-connector/src/ozon_connector/parse.py",
+    "packages/ozon-connector/src/ozon_connector/seller.py",
     "packages/perekrestok-connector/src/perekrestok_connector/parser.py",
     "packages/petrovich-connector/src/petrovich_connector/parser.py",
     "packages/plati-connector/src/plati_connector/parser.py",

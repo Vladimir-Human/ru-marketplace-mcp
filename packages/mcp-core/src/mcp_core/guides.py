@@ -477,6 +477,10 @@ OzonCardResponse; serialized fields and aliases are generated below on success.
 price is the regular ruble amount; card_price requires an Ozon card and is
 not a substitute for a missing regular price. price_original is a reference.
 Fields are null when the page does not carry them, never invented zero.
+With OZON_API_MODE=web and OZON_OPEN_CARD_SKU set to the requested SKU, the
+source is one already open product in local Chrome (tier cdp_open_card).
+This snapshot can be stale. No navigation, refresh or network fallback occurs.
+Reviews, ratings, seller links and characteristics are not read in this mode.
 
 ## Error Format
 
@@ -488,6 +492,23 @@ an empty widgetStates payload returns a healthy response with null fields.
 Args:
     sku_or_path: SKU integer-as-string, full Ozon URL, or /product/<digits>/ path.
                  Other paths are rejected (SSRF prevention).""",
+    "ozon_seller": """## Return Format
+
+Pass the numeric `seller.seller_id` from `ozon_card` when present. A missing or
+conflicting ID is null; never infer it from the store URL. The public disclosure
+may contain a legal name, INN, KPP, OGRN/OGRNIP or labelled foreign codes.
+Missing or ambiguous fields and names mixed with contact details are withheld.
+Identifiers are checked for format only; no government register is queried.
+Only the public storefront is supported (`OZON_API_MODE=auto` or `web`).
+With OZON_API_MODE=web and OZON_OPEN_CARD_SKU set, only the current seller's
+About Store tooltip on that open product is read. A changed ID is rejected.
+
+## Error Format
+
+`bad_request` for invalid seller IDs or unsupported API mode, `not_found` for
+HTTP 404, `parser_drift` for unrecognized disclosure data. The shared Ozon
+transport reports challenges, rate limits, and connectivity errors.
+""",
     "ozon_reviews": """## Return Format
 
 OzonReviewsResponse; serialized fields and aliases are generated below.

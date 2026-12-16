@@ -75,7 +75,7 @@ DEFAULT_PROFILE = "compare"
 PROFILE_DETAILS: dict[str, str] = {
     "compare": "9 comparison tools, the cheapest per request",
     "decision": "comparison plus shortlist card inspection, 10 tools",
-    "full": "every per-source tool, 122 tools across 51 stores, several times the cost per request",
+    "full": "every per-source tool, 123 tools across 51 stores, several times the cost per request",
 }
 
 # Clients `setup` can wire. dsh has its own bundle format and is not one of them.

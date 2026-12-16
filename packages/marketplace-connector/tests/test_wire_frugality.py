@@ -29,8 +29,8 @@ def test_no_operator_selfcheck_is_registered_as_a_tool():
 
     leaked = sorted(name for name in names if name.endswith("_selfcheck"))
     assert not leaked, f"operator-only selfchecks leaked into the MCP surface: {leaked}"
-    # The current surface is 122 tools (120 mounted across 52 servers + 2 own).
-    assert len(tools) == 122
+    # The current surface is 123 tools (121 mounted across 52 servers + 2 own).
+    assert len(tools) == 123
 
 
 def test_every_output_schema_is_wire_frugal():

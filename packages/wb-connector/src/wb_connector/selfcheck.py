@@ -3,7 +3,7 @@
 # PURPOSE: Probe configured Wildberries transport/parser health for operators.
 # SCOPE: CLI-only card, reviews, search_goods, search_v9 and root_basket probes; no MCP registration.
 # DEPENDS: server (helpers, constants, models and transport); typing.
-# LINKS: R-NO-MCP-LOGGING; M-WB; R-WB-SELFCHECK-DOM; R-SELFCHECK-GATES-PRICE; packages/wb-connector/tests.
+# LINKS: R-NO-MCP-LOGGING; M-WB; R-WB-SELFCHECK-DOM; R-WB-DOM-FALLBACK; R-SELFCHECK-GATES-PRICE; packages/wb-connector/tests.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _probe_card: Probe the API or rendered baseline card and return its nm id.
@@ -36,12 +36,17 @@ async def _probe_card(checks: dict[str, dict], use_dom: bool) -> int:
             async with S.asyncio.timeout(45):  # whole-subcheck wall-clock (audit CRASH_HANG)
                 async with S._wb_client() as client:
                     status_code, text, err = await S._fresh_get_text(client, card_url)
-                if err or status_code != 200:
+                if err or status_code != 200 or S._is_edge_wall(text):
+                    note = (
+                        f"http {status_code} err={err}"
+                        if err or status_code != 200
+                        else f"http {status_code} HTML wall"
+                    )
                     checks["card"] = S.R.selfcheck_entry(
                         "inconclusive",
                         baseline=str(nm),
                         reason="transport_down",
-                        notes=[f"http {status_code} err={err}"],
+                        notes=[note],
                     )
                 else:
                     try:
@@ -165,12 +170,12 @@ async def _probe_reviews(checks: dict[str, dict]) -> None:
                     status_code, text, err = await S._fresh_get_text(
                         client, f"https://{host}/feedbacks/v2/{S._SELFCHECK_IMT}"
                     )
-                    if err or status_code != 200:
+                    if err or status_code != 200 or S._is_edge_wall(text):
                         attempts.append(
                             {
                                 "host": host,
                                 "status": status_code,
-                                "error": err or f"HTTP {status_code}",
+                                "error": err or ("HTML wall" if S._is_edge_wall(text) else f"HTTP {status_code}"),
                             }
                         )
                         continue
@@ -292,9 +297,10 @@ async def _probe_search_goods(checks: dict[str, dict], use_dom: bool) -> str:
                     reason="rate_limited" if status_code == 429 else "transport_down",
                     notes=[f"http {status_code} err={err}"],
                 )
-            elif status_code != 200:
+            elif status_code != 200 or S._is_edge_wall(text):
+                note = f"http {status_code} HTML wall" if status_code == 200 else f"http {status_code}"
                 checks["search_goods"] = S.R.selfcheck_entry(
-                    "inconclusive", baseline=sq, reason="transport_down", notes=[f"http {status_code}"]
+                    "inconclusive", baseline=sq, reason="transport_down", notes=[note]
                 )
             else:
                 try:
@@ -400,12 +406,13 @@ async def _probe_search_v9(checks: dict[str, dict], use_dom: bool, sq: str) -> N
                         reason="rate_limited" if status_code == 429 else "transport_down",
                         notes=[f"http {status_code} err={err} — primary search path (v9) unavailable"],
                     )
-                elif status_code != 200:
+                elif status_code != 200 or S._is_edge_wall(text):
+                    label = f"http {status_code} HTML wall" if status_code == 200 else f"http {status_code}"
                     checks["search_v9"] = S.R.selfcheck_entry(
                         "inconclusive",
                         baseline=sq,
                         reason="transport_down",
-                        notes=[f"http {status_code} — primary search path refused"],
+                        notes=[f"{label} — primary search path refused"],
                     )
                 else:
                     try:
@@ -519,12 +526,17 @@ async def _probe_root_basket(checks: dict[str, dict], nm: int) -> None:
             basket_url = f"https://{host}/vol{vol}/part{part}/{nm}/info/ru/card.json"
             async with S._wb_client() as client:
                 status_code, text, err = await S._fresh_get_text(client, basket_url)
-            if err or status_code == 404 or status_code != 200:
+            if err or status_code != 200 or S._is_edge_wall(text):
+                note = (
+                    f"basket http {status_code} err={err} host={host}"
+                    if err or status_code != 200
+                    else f"basket http {status_code} HTML wall host={host}"
+                )
                 checks["root_basket"] = S.R.selfcheck_entry(
                     "inconclusive",
                     baseline=str(nm),
                     reason="transport_down",
-                    notes=[f"basket http {status_code} err={err} host={host}"],
+                    notes=[note],
                 )
             else:
                 try:

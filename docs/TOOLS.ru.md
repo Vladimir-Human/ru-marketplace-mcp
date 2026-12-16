@@ -15,13 +15,13 @@ MCP-ресурсы (`guide://...`, `marketplace://errors`) и цена конт�
 | `compare_prices`<br><sub>`query, per_source_limit, sources, in_stock_only, sort_by, eur_rub_rate`</sub> | `compare` / `decision` / `full` | Параллельное сравнение цен по 49 поисковым площадкам (или `@category`-пресетам); обычные цены в ₽ или `₽/кг`/`₽/л`/`₽/шт` (`sort_by="unit_price"`), выделение `cheapest_comparable`, расчёт таможенной пошлины РФ (`landed_price_rub`) |
 | `compare_basket`<br><sub>`items, sources, per_source_limit, in_stock_only, sort_by, eur_rub_rate`</sub> | `compare` / `decision` / `full` | Сравнение списка из 2–15 покупок: итог в одном магазине (`single_store_totals`) против оптимальной разбивки (`split_basket_total_rub` и `split_savings_rub`) |
 | `compare_from_url`<br><sub>`url, sources, per_source_limit, in_stock_only, eur_rub_rate`</sub> | `compare` / `decision` / `full` | Проверка URL по allowlist `page_hosts`, чтение карточки, очистка промо-шума и поиск более дешёвых сопоставимых аналогов в других магазинах |
-| `compare_verify_offer`<br><sub>`source, product_id_or_url, expected_price_rub, expected_identity, expected_variant_id`</sub> | `compare` / `decision` / `full` | Перепроверка карточки лидера без монтирования полного сервера на 122 инструмента; сверка живой цены и GTIN/MPN/варианта |
+| `compare_verify_offer`<br><sub>`source, product_id_or_url, expected_price_rub, expected_identity, expected_variant_id`</sub> | `compare` / `decision` / `full` | Перепроверка карточки лидера без монтирования полного сервера на 123 инструмента; сверка живой цены и GTIN/MPN/варианта |
 | `compare_price_history`<br><sub>`source, product_id, variant_id, current_price_rub, claimed_old_price_rub`</sub> | `compare` / `decision` / `full` | Чтение опциональной локальной SQLite-истории цен (`MCP_PRICE_HISTORY=1` или `MCP_PRICE_HISTORY_DB`; ноль записей на диск по умолчанию) и проверка «липовых» зачёркнутых скидок |
 | `compare_review_signals`<br><sub>`reviews`</sub> | `compare` / `decision` / `full` | Детерминированная статистика по до 1 000 отзывов: всплески по датам, почти-дубликаты, доля коротких 5-звёздочных, перекос оценок и частые дефекты (без ПДн) |
 | `compare_watchlist`<br><sub>`action, query, target_price_rub, sources, sort_by, ...`</sub> | `compare` / `decision` / `full` | Локальный SQLite-список отслеживания падения цен (`list`, `add`, `remove`, `evaluate`; 100% opt-in, запросы к площадкам — только на чтение) |
 | `compare_sources()` | `compare` / `decision` / `full` | Какие площадки и `@category`-пресеты доступны в вашей установке |
 | `compare_browser_snapshot`<br><sub>`handoff_id, include_image`</sub> | `compare` / `decision` / `full` | Снимок удержанной вкладки с проверкой в формате MCP-изображения для клиентов с нативным зрением |
-| `decision_inspect`<br><sub>`source, product_id_or_url, include_reviews`</sub> | `decision` | Осмотр карточки из шортлиста (опционально с отзывами) без полного набора на 122 инструмента |
+| `decision_inspect`<br><sub>`source, product_id_or_url, include_reviews`</sub> | `decision` | Осмотр карточки из шортлиста (опционально с отзывами) без полного набора на 123 инструмента |
 
 Встроенные MCP-промпты (6, доступны во всех профилях): `best_price_hunt`,
 `weekly_grocery_basket`, `fake_discount_audit`, `pc_build_compare`,
@@ -46,7 +46,7 @@ Ozon Карта, Яндекс Пэй, карты лояльности супер
 
 ## Универсальные маркетплейсы (`@general`)
 
-### Wildberries — `wb_*` (8 инструментов, HTTP / CDP при 403 / opt-in API)
+### Wildberries — `wb_*` (8 инструментов, HTTP / CDP при отказе API / opt-in API)
 
 | Инструмент | Что делает |
 | --- | --- |
@@ -59,27 +59,34 @@ Ozon Карта, Яндекс Пэй, карты лояльности супер
 | `wb_categories(root, max_depth)` | Дерево каталога с шардами и запросами WB |
 | `wb_category_products(shard, query, page, sort, dest)` | Товары категории по `shard` и `query` (разделы `blackhole` честно отмечаются как не имеющие выдачи) |
 
-Если с вашего адреса API WB отвечает 403, `wb_search` и `wb_card` сами
-перечитывают запрос через отрисованную страницу в вашем Chrome (`WB_DOM_FALLBACK=1`
-по умолчанию; `WB_DOM_FALLBACK=0` отключает переход; `WB_TRANSPORT=dom` читает
+Если с вашего адреса API WB отказывает (HTTP 401, 403, 498 или HTML-заглушка),
+`wb_search` и `wb_card` сами перечитывают запрос через отрисованную страницу в
+вашем Chrome (`WB_DOM_FALLBACK=1` по умолчанию; при `WB_DOM_FALLBACK=0` отказ на
+`search.wb.ru` v9 сразу возвращает `transport_down` без повторного HTTP-запроса,
+устаревшего запасного пути и запуска Chrome; `WB_TRANSPORT=dom` читает
 только DOM). В DOM-поиске `price_rub` — цена по WB Кошельку (`price_kind: wallet`),
 а карточка отдаёт обычную, Кошелёк и зачёркнутую цены раздельно. Подробности:
 [ANTI_BOT.md](ANTI_BOT.md#when-the-api-refuses-rendered-pages-wb_transportdom) и
 [OFFICIAL_APIS.md](OFFICIAL_APIS.md) (opt-in `WB_API_KEY`).
 
-### Ozon — `ozon_*` (3 инструмента, HTTP → Chrome / opt-in API)
+### Ozon — `ozon_*` (4 инструмента, HTTP → Chrome / opt-in API)
 
 | Инструмент | Что делает |
 | --- | --- |
 | `ozon_search(query)` | Поиск по тексту с разделением обычной цены и Ozon Карты |
 | `ozon_card(sku_or_path)` | Карточка товара, остатки, продавец, оценка таможенной пошлины Ozon Global |
 | `ozon_reviews(sku_or_path, limit, sort)` | Отзывы с привязкой `item_id`, счётчиком `own_reviews` и картой `pool_variants` |
+| `ozon_seller(seller_id)` | Юридическое наименование и регистрационные номера с явными подписями. Передайте `ozon_card.seller.seller_id`. Если ID нет или он неоднозначен, пропустите запрос. Названия с контактными данными скрыты. Проверяется только формат, без сверки с госреестрами. |
 
 Двухуровневый доступ: TLS-имперсонация, затем fetch внутри вашего Chrome по CDP
 при челлендже ([CDP_SETUP.md](CDP_SETUP.md)). Поскольку Ozon объединяет отзывы
 соседних SKU и даже других брендов в общий пул, каждый отзыв несёт `item_id`, а
-ответ возвращает `requested_item_id`, `own_reviews` и `pool_variants`. Opt-in
-Seller API (`OZON_CLIENT_ID` + `OZON_API_KEY`) описан в
+ответ возвращает `requested_item_id`, `own_reviews` и `pool_variants`. Чтобы
+прочитать один уже открытый в локальном Chrome товар без навигации, кликов и
+перехода на HTTP, задайте `OZON_API_MODE=web` и числовой `OZON_OPEN_CARD_SKU`:
+в этом режиме `ozon_card` и `ozon_seller` читают только выбранную вкладку и её
+публичную подсказку «О магазине» (`tier_used: cdp_open_card`), не меняя вкладку.
+Opt-in Seller API (`OZON_CLIENT_ID` + `OZON_API_KEY`) описан в
 [OFFICIAL_APIS.md](OFFICIAL_APIS.md).
 
 ### Яндекс Маркет — `yandex_*` (2 инструмента, HTTP / opt-in API)

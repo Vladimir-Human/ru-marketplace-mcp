@@ -11,7 +11,7 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 # REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-UNIT-PRICE; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT; R-CACHE-AND-FAULT-ISOLATION.
 # DEPENDS: FastMCP; mcp_core runtime/source_selection/sources/fx_cbr/price_history; basket (multi-item aggregation + bounded concurrency); customs (RF duty math); decide (the ranking decision); isolation (pre-flight cooldown fast-fail and isolated task gather); review_signals; source_error; url_compare; identity; models_output; unit_price; vision_policy; source servers.
 # SCHEMA: R-COMPARE-SOURCE-SELECTION.descriptions names only registry sources supporting comparison text search.
-# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; M-COMPARE; M-COMPARE-BASKET; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-COMPARE-ISOLATION; M-FX-CBR; M-PRICE-HISTORY; M-URL-COMPARE; M-REVIEW-SIGNALS; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
+# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-VERIFY-PRICE-TYPE; R-COMPARE-LOCAL-NUMBERS; R-COMPARE-UNIT-PRICE; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; M-COMPARE; M-COMPARE-BASKET; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-COMPARE-ISOLATION; M-FX-CBR; M-PRICE-HISTORY; M-URL-COMPARE; M-REVIEW-SIGNALS; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _available_sources: Apply selection before defensive imports; report unavailable connectors.
@@ -26,7 +26,7 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 # compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
 # compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
 # compare_review_signals: Compute pure statistical review authenticity and recurring defect signals.
-# compare_verify_offer: Re-read a card and compare price, identity and stock evidence.
+# compare_verify_offer: Reject boolean expected prices before MCP coercion, then re-read a card and compare evidence.
 # compare_sources: Report searchable/installed/deselected source capabilities, categories and @category presets.
 # compare_browser_snapshot: Deliver a controlled browser snapshot using vision policy.
 # END_MODULE_MAP
@@ -87,7 +87,7 @@ from mcp_core.sources import (
     COMPARE_SOURCES,
     FOREIGN_CURRENCY_SOURCES,
 )
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 
 from compare_connector.adapt import (  # noqa: F401
     OfferBatch,
@@ -463,6 +463,19 @@ async def _compare_prices_core(
     return response
 
 
+_MAX_SQLITE_WATCH_ID = 2**63 - 1
+
+
+def _reject_boolean_number(message: str) -> BeforeValidator:
+    # Check before the MCP binder can turn a boolean into price 0/1 or watch id 1.
+    def check(value: Any) -> Any:
+        if isinstance(value, bool):
+            raise_tool_error(BadRequestError(message))
+        return value
+
+    return BeforeValidator(check)
+
+
 @mcp.tool(
     name="compare_prices",
     annotations=ToolAnnotations(
@@ -514,6 +527,7 @@ async def compare_prices(
             allow_inf_nan=False,
             description="EUR/RUB rate for pre-2027 cross-border duty; falls back to COMPARE_EUR_RUB_RATE.",
         ),
+        _reject_boolean_number("eur_rub_rate must be a finite positive number"),
     ] = None,
     ctx: Context | None = None,
 ) -> CompareResponse:
@@ -597,6 +611,7 @@ async def compare_basket(
             allow_inf_nan=False,
             description="EUR/RUB rate for pre-2027 cross-border duty; falls back to COMPARE_EUR_RUB_RATE.",
         ),
+        _reject_boolean_number("eur_rub_rate must be a finite positive number"),
     ] = None,
     ctx: Context | None = None,
 ) -> BasketResponse:
@@ -677,6 +692,7 @@ async def compare_from_url(
     eur_rub_rate: Annotated[
         float | None,
         Field(default=None, gt=0, allow_inf_nan=False, description="Optional EUR/RUB rate for pre-2027 customs duty."),
+        _reject_boolean_number("eur_rub_rate must be a finite positive number"),
     ] = None,
 ) -> UrlCompareResponse:
     """Inspect a marketplace product URL and find cheaper comparable offers across other stores.
@@ -714,10 +730,12 @@ def compare_price_history(
     current_price_rub: Annotated[
         float | None,
         Field(default=None, gt=0, allow_inf_nan=False, description="Current RUB price to evaluate against history."),
+        _reject_boolean_number("current_price_rub must be a positive price"),
     ] = None,
     claimed_old_price_rub: Annotated[
         float | None,
         Field(default=None, gt=0, allow_inf_nan=False, description="Seller claimed old RUB price for discount checks."),
+        _reject_boolean_number("claimed_old_price_rub must be a positive price"),
     ] = None,
 ) -> PriceHistoryResponse:
     """Read opt-in local SQLite price history and flag factual fake-discount anomalies.
@@ -776,7 +794,9 @@ def compare_watchlist(
     ] = "list",
     query: Annotated[str | None, Field(default=None, max_length=200, description="Product query.")] = None,
     target_price_rub: Annotated[
-        float | None, Field(default=None, gt=0, allow_inf_nan=False, description="Target RUB price.")
+        float | None,
+        Field(default=None, gt=0, allow_inf_nan=False, description="Target RUB price."),
+        _reject_boolean_number("target_price_rub must be a positive price"),
     ] = None,
     sources: Annotated[list[str] | None, Field(default=None, description="Optional source list.")] = None,
     sort_by: Annotated[Literal["price", "unit_price"], Field(default="price", description="Sort basis.")] = "price",
@@ -784,21 +804,33 @@ def compare_watchlist(
         str | None, Field(default=None, max_length=1000, description="Public HTTPS ref link.")
     ] = None,
     note: Annotated[str, Field(default="", max_length=300, description="Optional note.")] = "",
-    watch_id: Annotated[int | None, Field(default=None, ge=1, description="Watch id.")] = None,
+    watch_id: Annotated[
+        int | None,
+        Field(default=None, ge=1, description="Watch id."),
+        _reject_boolean_number("watch_id must be a positive integer"),
+    ] = None,
     current_best_rub: Annotated[
-        float | None, Field(default=None, gt=0, allow_inf_nan=False, description="Current best RUB.")
+        float | None,
+        Field(default=None, gt=0, allow_inf_nan=False, description="Current best RUB."),
+        _reject_boolean_number("current_best_rub must be a positive price"),
     ] = None,
     current_source: Annotated[str, Field(default="", max_length=60, description="Current source.")] = "",
     current_title: Annotated[str, Field(default="", max_length=300, description="Current title.")] = "",
     current_link: Annotated[str, Field(default="", max_length=1000, description="Current HTTPS link.")] = "",
     historical_min_rub: Annotated[
-        float | None, Field(default=None, gt=0, allow_inf_nan=False, description="Historical min RUB.")
+        float | None,
+        Field(default=None, gt=0, allow_inf_nan=False, description="Historical min RUB."),
+        _reject_boolean_number("historical_min_rub must be a positive price"),
     ] = None,
 ) -> WatchlistResponse:
     """Manage opt-in local SQLite price-drop watches (list/add/remove/evaluate; zero writes when unset).
 
     Full field list and error codes: `guide://compare/compare_watchlist`.
     """
+    # The binder has normalized numeric strings. Check SQLite's signed rowid
+    # limit before any lookup, even if the database does not exist yet.
+    if isinstance(watch_id, int) and watch_id > _MAX_SQLITE_WATCH_ID:
+        raise_tool_error(BadRequestError(f"watch_id must be at most {_MAX_SQLITE_WATCH_ID}"))
     try:
         return run_watchlist_action(
             action,
@@ -881,6 +913,7 @@ async def compare_verify_offer(
             allow_inf_nan=False,
             description="Price returned by compare_prices; used to report a live card delta.",
         ),
+        _reject_boolean_number("expected_price_rub must be a finite non-negative price"),
     ] = None,
     expected_identity: Annotated[
         ProductIdentity | None,

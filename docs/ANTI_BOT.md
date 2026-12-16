@@ -25,8 +25,8 @@ does the page's wording prove that a VPN is present. The opt-in
 [CDP_SETUP.md](CDP_SETUP.md#optional-ozon-compatibility-on-linux); native identity
 remains the default. No account login or CAPTCHA solving was needed in this check.
 
-WB's API can also return 403 while rendered search/cards remain readable. For that
-case use `WB_TRANSPORT=dom` or the existing API-to-DOM fallback. During WB's
+WB's API can also return HTTP 401/403/498 or an edge HTML wall while rendered
+search/cards remain readable. For that case use `WB_TRANSPORT=dom` or the existing API-to-DOM fallback. During WB's
 automatic browser check a reload can destroy Playwright's execution context;
 the DOM renderer reopens the page once for that specific navigation race and
 repeats readiness, status and host checks with the normal polite gap. An actual
@@ -58,9 +58,9 @@ network, OS or session.
 | Price.ru | ✅ works | DDoS-Guard (dormant at polite pace) | ✅ |
 | Youla | ✅ works | none observed (GraphQL + v1 JSON) | ✅ |
 | KNS | ✅ works | none observed (anonymous HTML) | ✅ |
-| NIX | ✅ works | none observed (FastSearch JSON + cp1251 HTML) | ✅ |
+| NIX | ✅ works | none observed (FastSearch JSON + cp1251 HTML + live `goods.php?view=offers` hydration) | ✅ |
 | OnlineTrade | ❌ ServicePipe wall | ServicePipe (`/xpvnsulc/` / `js-challenge-loader`) | ✅ via your Chrome |
-| VkusVill (`vkusvill.ru`) | ✅ works | Qrator (dormant at 1.5s polite pace; anonymous SSR HTML) | ✅ |
+| VkusVill (`vkusvill.ru`) | ✅ works | Qrator (dormant on search at 1.5s polite pace; card pages may still hit a Qrator access check → `challenge_required`; HTTP 429 honours `Retry-After` cooldowns) | ✅ |
 | Globus (`www.globus.ru`) | ✅ works | none observed (anonymous Next.js SSR `__NEXT_DATA__`; `online.globus.ru` 301 → `www.globus.ru`) | ✅ |
 | Magnit (`magnit.ru`) | ✅ works (anonymous HTTPS `webgate/v2` JSON) | ServicePipe (`x-sp-crid`, dormant at 1.5s polite pace) | ✅ |
 | Lenta (`lenta.com`) | ❌ 401 Qrator (`/__qrator/qauth.js`) | Qrator JS proof-of-work (auto-clears in ~4s in Chrome, no login; in-page `api-gateway/v1/catalog/items` JSON) | ✅ via your Chrome |
@@ -239,9 +239,14 @@ Chrome` in `meta.warnings`. Only a refusal falls back: 429 (wait it out), networ
 errors and timeouts, parser drift and bad requests keep their existing errors. The
 tool makes one API attempt and at most one DOM attempt; if the DOM path fails too,
 its error type is kept and its message names the API refusal. `WB_DOM_FALLBACK=0`
-restores the API-only behaviour. With the fallback on, `marketplace-mcp doctor`
-says the tools switch by themselves and that `WB_TRANSPORT=dom` makes doctor check
-the rendered path too.
+keeps calls API-only: on `search.wb.ru` v9, HTTP 401, 403 or 498 or an HTTP 200
+HTML wall ends the read immediately as `transport_down` before any secondary HTTP
+attempt, legacy `search-goods` ID/card lookup, or browser launch (a 429 keeps its
+cooldown, and ordinary 5xx/network recovery remains). The CLI `search_v9` selfcheck
+probe uses this same strict read and reports a refusal as `inconclusive` /
+`transport_down` instead of JSON `drift` / `parse_error`. With the fallback on,
+`marketplace-mcp doctor` says the tools switch by themselves and that
+`WB_TRANSPORT=dom` makes doctor check the rendered path too.
 
 With `WB_TRANSPORT=dom`, `marketplace-mcp doctor` also checks the rendered paths:
 its `card` and `search_v9` checks open two pages in the operator's Chrome (the
@@ -333,8 +338,14 @@ The working answer is not a better fingerprint but a different vantage point: ru
 the fetch **inside a browser the operator already logged into**, over the DevTools
 Protocol. That is tier 2. Setup and threat model: [CDP_SETUP.md](CDP_SETUP.md).
 
-Ozon's seller pages were spiked for v1.1.0 and deliberately left out — see
-[the seller-details refusal](#the-ozon-seller-details-refusal-v110).
+Ozon's seller pages were spiked for v1.1.0 and originally left out — see
+[the seller-details refusal](#the-ozon-seller-details-refusal-v110). As of v3.1.0,
+`ozon_seller(seller_id)` reads public seller legal disclosures via
+`/modal/shop-in-shop-info?seller_id=<id>` (over the same two-tier transport), and
+setting `OZON_API_MODE=web` together with `OZON_OPEN_CARD_SKU=<sku>` opts
+`ozon_card` and `ozon_seller` into reading one already-open product tab and its
+public «О магазине» tooltip on loopback Chrome without navigation, clicks, or HTTP
+fallback (`tier_used: cdp_open_card`).
 
 ### Avito — hard IP firewall, workable API behind it
 
@@ -654,10 +665,14 @@ because the entire point of a seller lookup is telling an official brand store f
 a lookalike reseller. Confidence without verification is the failure mode this
 project refuses.
 
-**What exists instead:** the verified URL template and the live-verification steps
-are in `RELEASE_CHECKLIST.md`, for an operator on a Russian residential IP or with the
-CDP tier available. If the payload confirms, the tool is a small addition on top of
-the existing two-tier fetch. Until then there is no `ozon_seller`.
+**Later update (v3.1.0):** `ozon_seller(seller_id)` now ships on top of the shared
+two-tier transport (`/modal/shop-in-shop-info?seller_id=<id>`, parsing only
+explicitly labelled legal names and format-checked INN/KPP/OGRN/OGRNIP/foreign
+codes, never caching raw disclosures), alongside the opt-in open-tab snapshot
+(`OZON_API_MODE=web` + `OZON_OPEN_CARD_SKU`) that reads the public «О магазине»
+tooltip directly from an already-open product tab without navigation. Offline
+modal examples remain synthetic until a scrubbed live modal capture is pinned
+with provenance (`G-OZON-SELLER-LIVE`).
 
 For the same reason, `wb_questions` **did** ship in v1.1.0: its endpoint was
 verified across six products from this same datacenter IP before a line of it was
@@ -675,8 +690,7 @@ distinct via `source_outcomes` and `complete`.
 
 **Residential IP changes the picture.** From a Russian residential address, Ozon
 tier 1 often works, Lamoda's HTML likely opens, and Citilink's rate block may
-clear — and Ozon's seller pages become verifiable, which is the one thing blocking
-an `ozon_seller` tool. Set `*_PROXY` to route through one. As of v1.1.0 every
+clear. Set `*_PROXY` to route through one. As of v1.1.0 every
 connector honours its own proxy variable (`WB_PROXY`, `OZON_PROXY`,
 `YANDEX_PROXY`, `DETMIR_PROXY`), not just two of them.
 

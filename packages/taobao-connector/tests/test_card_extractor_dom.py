@@ -31,9 +31,9 @@ from taobao_connector import server
 FIXTURE = Path(__file__).parent / "fixtures" / "item_card.html"
 
 
-def _extract(js_source: str) -> dict:
+def _extract(js_source: str, path: Path = FIXTURE) -> dict:
     try:
-        return run_extractor(js_source, FIXTURE, page_url="https://item.taobao.com/item.htm?id=123456789012")
+        return run_extractor(js_source, path, page_url="https://item.taobao.com/item.htm?id=123456789012")
     except JsdomUnavailable as exc:
         pytest.skip(str(exc))
 
@@ -76,3 +76,14 @@ def test_the_card_extractor_uses_shared_helpers_not_legacy_heuristics() -> None:
     assert "parseFloat" not in code, "price parsing went back to parseFloat"
     assert "Math.min" not in code, "price picking went back to Math.min"
     assert "priceTextsIn" in code, "shared priceTextsIn vanished from the extractor"
+
+
+@pytest.mark.req("R-TAOBAO-CARD-PRICE", "R-NO-FABRICATION")
+def test_legacy_strikethrough_is_not_the_price_when_current_is_empty(tmp_path: Path) -> None:
+    """The older layout labels current and original amounts separately too."""
+    raw = FIXTURE.read_text(encoding="utf-8")
+    changed = raw.replace(">7999<", "><")
+    assert changed != raw and "¥8999" in changed and "券后价¥7899" in changed
+    path = tmp_path / "card.html"
+    path.write_text(changed, encoding="utf-8")
+    assert prices_from_tile(_extract(server._CARD_EXTRACT_JS, path))[0] is None

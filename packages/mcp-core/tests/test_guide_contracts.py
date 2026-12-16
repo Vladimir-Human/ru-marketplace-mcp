@@ -130,6 +130,7 @@ CALLS = {
     "onlinetrade_search": {"query": "Intel Core i5-14600K"},
     "ozon_card": {"sku_or_path": "1234"},
     "ozon_reviews": {"sku_or_path": "1234", "limit": 2},
+    "ozon_seller": {"seller_id": 42},
     "ozon_search": {"query": "laptop"},
     "perekrestok_card": {"product_id_or_url": "2059346"},
     "perekrestok_search": {"query": "кофе"},
@@ -309,6 +310,9 @@ def _prepare(monkeypatch, tool_name, mode="normal"):
                 ]
             },
         }
+        if tool_name == "ozon_seller":
+            monkeypatch.setenv("OZON_API_MODE", "web")
+            widgets = {"textBlock-1": {"body": [{"textAtom": {"text": "ООО Ромашка\nИНН: 0123456789"}}]}}
         if tool_name == "ozon_search":
             # R-OZON-SEARCH-NUMERIC: exercise non-null wire types on real captured atoms.
             captured = json.loads(_fixture("ozon", "search_composer_live.json"))["widgetStates"]

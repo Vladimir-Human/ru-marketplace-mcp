@@ -595,7 +595,7 @@ def test_wb_search_rate_limit_is_surfaced_not_masked_by_fallback(monkeypatch, er
     asyncio.run(scenario())
 
 
-@pytest.mark.parametrize("status_code", [401, 403])
+@pytest.mark.parametrize("status_code", [401, 403, 498])
 def test_wb_search_v9_refusal_never_calls_legacy_path(monkeypatch, status_code):
     """#101: a refused primary search is an error, not stale legacy data."""
     calls = []

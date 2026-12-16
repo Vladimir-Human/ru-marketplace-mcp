@@ -7,11 +7,12 @@ Moved verbatim out of server.py (move-only); server.py re-imports every name, so
 # PURPOSE: Pure parsing and routing helpers for the Wildberries tools (no network).
 # SCOPE: Basket host for an nm id, product flattening and prices, response shape checks, review dates, search ids, menu nodes.
 # DEPENDS: fastmcp ToolError; mcp_core.resilience, mcp_core.errors, mcp_core.logging; models_output; settings; stdlib datetime,json,math,string,typing.
-# LINKS: M-WB; R-WB-BASKET-ROUTE; R-OUTPUT-PAGE-URLS.wb; packages/wb-connector/tests.
+# LINKS: M-WB; R-WB-BASKET-ROUTE; R-WB-ORIGINAL-PRICE-ROLE; R-WB-CARD-INTEGRITY; R-OUTPUT-PAGE-URLS.wb; packages/wb-connector/tests.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _basket_for_sku: Basket CDN host for an nm id.
 # _card_item_dict: Flatten one WB product into the shared card-item shape.
+# _checked_card_items: Keep requested identities and diagnose positive stock without a sellable price.
 # _extract_price_rub: Separate current and basic prices, converting kopecks to rubles.
 # _recover_search_ids: Numeric product ids from a search-goods response.
 # _menu_node/_find_menu_subtree: Bounded category nodes and breadth-first lookup.
@@ -226,9 +227,8 @@ def _extract_price_rub(p: dict) -> tuple[float | None, float | None]:
                 return (product, _kopeck_to_rub(price.get("basic")))
     sale = _kopeck_to_rub(p.get("salePriceU"))
     base = _kopeck_to_rub(p.get("priceU"))
-    if sale or base:
-        return ((sale or base), (base or sale))
-    return (None, None)
+    # Legacy priceU can stand alone, but salePriceU never proves an original price.
+    return (sale or base, base)
 
 
 def _kopeck_to_rub(v: object) -> float | None:
@@ -334,6 +334,41 @@ def _aggregate_offer_warnings(items: list[dict]) -> list[str]:
     return [
         f"{code}: {hits}/{n} items affected (likely schema drift)" for code, hits in tally.items() if hits >= threshold
     ]
+
+
+def _checked_card_items(products: list[Any], wanted: set[int]) -> tuple[list[dict[str, Any]], list[str]]:
+    """Bind public API cards to requested SKUs before trusting or caching the batch."""
+    items: list[dict[str, Any]] = []
+    rejected = 0
+    unpriced_stock = 0
+    for product in products:
+        if not isinstance(product, dict):
+            rejected += 1
+            continue
+        nm_id = product.get("id")
+        if isinstance(nm_id, str):
+            digits = nm_id.strip()
+            nm_id = R.coerce_int(digits) if digits.isascii() and digits.isdecimal() else None
+        if isinstance(nm_id, bool) or not isinstance(nm_id, int) or nm_id not in wanted:
+            rejected += 1
+            continue
+        item = _card_item_dict(product)
+        quantity = item["total_quantity"]
+        if quantity is not None and quantity > 0 and item["price_rub"] is None:
+            unpriced_stock += 1
+        items.append({**item, "nm_id": nm_id})
+
+    warnings = _aggregate_offer_warnings(items)
+    if rejected:
+        message = f"card_id_mismatch: {rejected}/{len(products)} returned rows lack a requested WB product ID"
+        if not items:
+            raise ParserDriftError(message, provider="wb")
+        warnings.insert(0, message)
+    if unpriced_stock:
+        # Even one bad amount can hide the best offer. Do not apply the systemic
+        # warning threshold used by search and category listings to this check.
+        warnings.append(f"price_missing: {unpriced_stock}/{len(items)} cards have positive stock but no sellable price")
+    return items, warnings
 
 
 def _wb_review_date_ts(created: object) -> float:
