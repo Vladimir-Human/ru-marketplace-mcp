@@ -1,6 +1,6 @@
 ---
 name: ozon-connector
-description: Use this skill when the operator needs Ozon marketplace data — product details, search, prices, ratings, or reviews. Trigger on Russian queries like "найди на озоне", "цена ozon", "отзывы на озоне", or English mentions of Ozon. Tier 1 (TLS impersonation) handles most queries with no browser; Chrome CDP is only the tier-2 fallback when Cloudflare challenges. Skip for non-Ozon tasks.
+description: Use this skill when the operator needs Ozon marketplace data — product details, search, prices, ratings, reviews, or seller legal disclosures. Trigger on Russian queries like "найди на озоне", "цена ozon", "отзывы на озоне", "кто продавец на озоне", or English mentions of Ozon. Tier 1 (TLS impersonation) handles most queries with no browser; Chrome CDP is only the tier-2 fallback when Cloudflare challenges. Skip for non-Ozon tasks.
 ---
 
 # Ozon Connector
@@ -48,8 +48,16 @@ every connector's canary at once.
    Confirm the port with `Test-NetConnection 127.0.0.1 -Port 9222`.
 
 ## Gotchas
-- Ozon sometimes shows captcha challenge. Library waits 5s but cannot solve captcha.
-  If `status=error type=parse`, open ozon.ru manually, solve captcha, retry.
+- Ozon sometimes shows a bot/CAPTCHA challenge. The library never solves CAPTCHAs
+  and returns `challenge_required` with `marketplace-mcp unblock ozon`; open
+  ozon.ru in the scraping Chrome, pass the check, and retry.
+- Opt-in open-tab snapshot: set `OZON_API_MODE=web` and numeric `OZON_OPEN_CARD_SKU`
+  in the server process to make `ozon_card` and `ozon_seller` read only that single
+  already-open product tab and its public «О магазине» tooltip on loopback Chrome
+  (`tier_used: cdp_open_card`). The tools leave the tab unchanged (no navigation,
+  clicks, refresh, or HTTP fallback), reject hidden or struck-through prices and
+  disabled buy buttons, and fail on a closed, duplicate, or mismatched tab. Unset
+  `OZON_OPEN_CARD_SKU` to restore normal routing.
 - ETOZ TLS fingerprint check is why we use CDP. Do NOT try curl/httpx directly.
 - Composer-api widget keys vary (webPrice-XXXX). Library scans all webPrice-* keys.
 - A missing price is `null`, never `0`: `price: null` (and `card_price: null`)

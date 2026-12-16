@@ -27,7 +27,7 @@ Key upstream behaviours encoded here (verified live 2026-12-03):
 # PURPOSE: Decode cp1251 HTML, validate NIX card inputs, sign FastSearch params, and parse search/card payloads.
 # SCOPE: Pure functions only; strict host/shape validation, separate price tiers, bounded specs extraction.
 # DEPENDS: stdlib enum,hashlib,html,re,typing,urllib.parse; mcp_core.kit, mcp_core.resilience.
-# LINKS: M-NIX; M-NIX-PARSER; M-RESILIENCE; M-KIT; R-NIX-CONNECTOR.prices; R-NIX-CONNECTOR.isolation; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS.
+# LINKS: M-NIX; M-NIX-PARSER; M-RESILIENCE; M-KIT; R-NIX-CONNECTOR.prices; R-NIX-CONNECTOR.isolation; R-NAV-HOSTS; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ParseStatus: Enumerate search/card parse outcomes including CARD_MISMATCH for conflicting product IDs.
@@ -35,9 +35,12 @@ Key upstream behaviours encoded here (verified live 2026-12-03):
 # urlencode_1251: Replicate NIX general.min.js cp1251 percent-encoding for FastSearch request signing.
 # fast_search_sign: Compute MD5 signature over PHPSESSID and sorted non-empty FastSearch parameters.
 # parse_card_target: Host- and shape-validate a numeric good_id or nix.ru /autocatalog/ URL.
+# extract_offers_url: Extract and strictly validate a #goods_offers live offers data-url from card HTML.
 # _CardIdentity: Read primary product IDs only from canonical and main offer markup.
 # looks_like_captcha: Detect bot-challenge walls without false-positiving on normal NIX HTML.
 # parse_search_payload: Parse FastSearch/goods JSON + HTML rows into typed dicts and pagination metadata.
+# parse_offers_fragment: Parse a live goods.php?view=offers HTML fragment into validated prices and stock.
+# merge_live_offers: Overlay validated live offers fields onto a parsed static product card.
 # parse_card: Parse cp1251 product card HTML into prices, stock, brand/sku, and bounded #PriceTable specs.
 # END_MODULE_MAP
 
@@ -206,6 +209,75 @@ def is_valid_card_redirect(location: str) -> tuple[str | None, str | None]:
     if not url_on_hosts(target, ALLOWED_HOSTS):
         return None, None
     return parse_card_target(target)
+
+
+class _OffersUrlFinder(HTMLParser):
+    """Locate the primary ``<div id="goods_offers" data-url="...">`` outside ignored containers."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.raw_url: str | None = None
+        self.ignored_depth = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in ("template", "noscript"):
+            self.ignored_depth += 1
+        if self.ignored_depth or self.raw_url is not None:
+            return
+        if tag != "div":
+            return
+        data = dict(attrs)
+        if data.get("id") == "goods_offers":
+            val = (data.get("data-url") or "").strip()
+            if val:
+                self.raw_url = val
+
+    def handle_endtag(self, tag: str) -> None:
+        if self.ignored_depth and tag in ("template", "noscript"):
+            self.ignored_depth -= 1
+
+
+def extract_offers_url(html: str, *, expected_good_id: str = "") -> str | None:
+    """Extract and strictly validate a NIX ``goods.php?view=offers`` URL from card HTML.
+
+    Accepts only ``https`` on ``ALLOWED_HOSTS`` (no userinfo, no explicit port,
+    no fragment), exact path ``/goods.php``, ``view=offers``, and a valid numeric
+    ``good_id`` matching ``expected_good_id`` when provided.
+    """
+    if not html or "goods_offers" not in html:
+        return None
+    finder = _OffersUrlFinder()
+    finder.feed(html)
+    finder.close()
+    raw = finder.raw_url or ""
+    if not raw or "\\" in raw or ".." in raw or any(ord(ch) <= 32 or ord(ch) == 127 for ch in raw):
+        return None
+    try:
+        parts = urllib.parse.urlsplit(raw)
+        port = parts.port
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower()
+    if (
+        parts.scheme.lower() != "https"
+        or parts.username is not None
+        or parts.password is not None
+        or port is not None
+        or host not in ALLOWED_HOSTS
+        or not url_on_hosts(raw, ALLOWED_HOSTS)
+        or parts.path != "/goods.php"
+        or parts.fragment
+    ):
+        return None
+    qs = urllib.parse.parse_qs(parts.query, keep_blank_values=True)
+    if qs.get("view") != ["offers"]:
+        return None
+    gids = qs.get("good_id") or []
+    if len(gids) != 1 or not _GOOD_ID_RE.fullmatch(gids[0]):
+        return None
+    if expected_good_id and gids[0] != expected_good_id:
+        return None
+    return f"https://{host}{parts.path}?{parts.query}"
 
 
 class _CardIdentity(HTMLParser):
@@ -582,40 +654,227 @@ def _card_superprice_text(html: str) -> str:
         parts.append(html[pos:])
         html = "".join(parts)
 
-    opening = re.search(rf"<span\b[^>]*{_SUPERPRICE_CLASS}[^>]*>", html, re.IGNORECASE) or re.search(
-        # Older non-span wrappers put the labelled amount in a child span.
-        rf"{_SUPERPRICE_CLASS}[^>]*>СУПЕРЦЕНА[^0-9<]*<span\b[^>]*>",
-        html,
-        re.IGNORECASE,
-    )
-    if not opening:
-        return ""
-    # The amount may be nested in .nowrap. Siblings can contain delivery
-    # dates and times, but two amounts *inside* the offer remain ambiguous.
-    depth = 1
-    start = opening.end()
-    raw: str | None = None
-    for tag in _OFFER_TAG_RE.finditer(html, opening.end()):
-        if tag.group(2).lower() == "div":
-            break
-        if not depth:
-            if not tag.group(1) and re.search(_SUPERPRICE_CLASS, tag.group(), re.IGNORECASE):
-                depth = 1
-                start = tag.end()
-            continue
-        depth += -1 if tag.group(1) else 1
-        if depth == 0:
-            value = _strip_price_prefix(_clean_text(html[start : tag.start()]), ("СУПЕРЦЕНА",))
-            if not value:
+    cursor = 0
+    while cursor < len(html):
+        opening = re.search(rf"<span\b[^>]*{_SUPERPRICE_CLASS}[^>]*>", html[cursor:], re.IGNORECASE) or re.search(
+            # Older non-span wrappers put the labelled amount in a child span.
+            rf"{_SUPERPRICE_CLASS}[^>]*>СУПЕРЦЕНА[^0-9<]*<span\b[^>]*>",
+            html[cursor:],
+            re.IGNORECASE,
+        )
+        if not opening:
+            return ""
+        # The amount may be nested in .nowrap. Siblings can contain delivery
+        # dates and times, but two amounts *inside* the offer remain ambiguous.
+        depth = 1
+        start = cursor + opening.end()
+        raw: str | None = None
+        next_cursor = len(html)
+        for tag in _OFFER_TAG_RE.finditer(html, start):
+            if tag.group(2).lower() == "div":
+                next_cursor = tag.end()
+                break
+            if not depth:
+                if not tag.group(1) and re.search(_SUPERPRICE_CLASS, tag.group(), re.IGNORECASE):
+                    depth = 1
+                    start = tag.end()
                 continue
-            # An adjacent unit can still qualify the amount as a monthly payment.
-            unit = _adjacent_price_unit(html[tag.end() : tag.end() + 256])
-            if _MONTHLY_UNIT_RE.match(unit):
-                return "monthly installment, not a superprice"
-            if raw is not None and R.coerce_price(raw) != R.coerce_price(value):
-                return "conflicting superprice spans"
-            raw = value
-    return "unclosed superprice span" if depth else (raw or "")
+            depth += -1 if tag.group(1) else 1
+            if depth == 0:
+                value = _strip_price_prefix(_clean_text(html[start : tag.start()]), ("СУПЕРЦЕНА",))
+                if not value:
+                    continue
+                # An adjacent unit can still qualify the amount as a monthly payment.
+                unit = _adjacent_price_unit(html[tag.end() : tag.end() + 256])
+                if _MONTHLY_UNIT_RE.match(unit):
+                    return "monthly installment, not a superprice"
+                if raw is not None and R.coerce_price(raw) != R.coerce_price(value):
+                    return "conflicting superprice spans"
+                raw = value
+        if depth:
+            return "unclosed superprice span"
+        if raw:
+            return raw
+        if next_cursor <= cursor:
+            return ""
+        cursor = next_cursor
+    return ""
+
+
+_SUPPLY_CLASS_RE = re.compile(r"\bgoods-supply-type-(cheap|fast)\b", re.IGNORECASE)
+_DIV_OPEN_RE = re.compile(r"<div\b([^>]*)>", re.IGNORECASE)
+_CLASS_ATTR_RE = re.compile(r"""\bclass\s*=\s*["']([^"']*)["']""", re.IGNORECASE)
+_INPUT_TAG_RE = re.compile(r"<input\b([^>]*)>", re.IGNORECASE)
+_VALUE_ATTR_RE = re.compile(r"""\bvalue\s*=\s*["']([^"']*)["']""", re.IGNORECASE)
+_CHECKED_ATTR_RE = re.compile(r"""\bchecked(?:\s*=\s*(?:["'][^"']*["']|\S+))?(?=\s|/|$)""", re.IGNORECASE)
+_OFFER_MERGE_KEYS: tuple[str, ...] = (
+    "price_rub",
+    "superprice_rub",
+    "corporate_price_rub",
+    "in_stock",
+    "availability",
+    "price_text",
+    "superprice_text",
+    "corporate_price_text",
+)
+
+
+def _active_supply_type(html: str) -> str:
+    """Detect the active NIX supply mode (``cheap`` or ``fast``) from checked radios or #goods_offers."""
+    for inp in _INPUT_TAG_RE.finditer(html):
+        attrs = inp.group(1)
+        cls_m = _CLASS_ATTR_RE.search(attrs)
+        if not cls_m or "type-of-supply-input" not in cls_m.group(1).lower().split():
+            continue
+        if not _CHECKED_ATTR_RE.search(attrs):
+            continue
+        val_m = _VALUE_ATTR_RE.search(attrs)
+        if val_m:
+            val = val_m.group(1).strip().lower()
+            if val in {"cheap", "fast"}:
+                return val
+    wrap_m = re.search(r'<div\b[^>]*\bid=["\']goods_offers["\'][^>]*>', html, re.IGNORECASE)
+    if wrap_m:
+        cls_m = _CLASS_ATTR_RE.search(wrap_m.group(0))
+        if cls_m:
+            sup_m = _SUPPLY_CLASS_RE.search(cls_m.group(1))
+            if sup_m:
+                return sup_m.group(1).lower()
+    return ""
+
+
+def _find_price_div(
+    prices_block: str,
+    target_class: str,
+    active_supply: str,
+    *,
+    exclude_class: str = "",
+) -> str | None:
+    """Select the active supply-mode price div inside ``#goods_prices``, falling back to the first match."""
+    first_match: str | None = None
+    supply_class = f"goods-supply-type-{active_supply}" if active_supply else ""
+    for match in _DIV_OPEN_RE.finditer(prices_block):
+        cls_m = _CLASS_ATTR_RE.search(match.group(1))
+        if not cls_m:
+            continue
+        tokens = set(cls_m.group(1).lower().split())
+        if target_class not in tokens or (exclude_class and exclude_class in tokens):
+            continue
+        block = _extract_balanced_div(prices_block, match.start())
+        if block is None:
+            continue
+        body = block[len(match.group(0)) : -6] if block.lower().endswith("</div>") else block[len(match.group(0)) :]
+        if supply_class and supply_class in tokens:
+            return body
+        if first_match is None:
+            first_match = body
+    return first_match
+
+
+def _parse_offers_fields(html: str) -> dict[str, Any]:
+    """Extract everyday, superprice, corporate prices and stock from a card or live offers fragment."""
+    # Scope primary retail & corporate prices strictly inside #goods_prices (excludes #online_credit decoy).
+    prices_attr = re.search(r'<div\b[^>]*\bid=["\']goods_prices["\'][^>]*>', html, re.IGNORECASE)
+    prices_block = (_extract_balanced_div(html, prices_attr.start()) or "") if prices_attr else ""
+
+    # Strip #online_credit subtree before reading prices as defense-in-depth against credit decoys.
+    if prices_block:
+        cred_m = re.search(r'<div\b[^>]*\bid=["\']online_credit["\'][^>]*>', prices_block, re.IGNORECASE)
+        if cred_m:
+            cred_blk = _extract_balanced_div(prices_block, cred_m.start())
+            if cred_blk:
+                prices_block = prices_block.replace(cred_blk, "")
+
+    active_supply = _active_supply_type(prices_block) or _active_supply_type(html)
+    cart_price_body = _find_price_div(prices_block, "price", active_supply, exclude_class="pc-component-used")
+    meta_price = _meta_content(prices_block or html, "itemprop", "price")
+    price_raw = (
+        _strip_price_prefix(_clean_text(cart_price_body), ("ЦЕНА",)) if cart_price_body is not None else meta_price
+    )
+    price_rub = R.coerce_price(price_raw) if price_raw else None
+    price_refused = price_raw if (price_raw and price_rub is None) else ""
+
+    bn_body = _find_price_div(prices_block, "price_bn", active_supply)
+    bn_raw = _strip_price_prefix(_clean_text(bn_body), ("за б/н юрлицам", "б/н")) if bn_body is not None else ""
+    corporate_price_rub = R.coerce_price(bn_raw) if bn_raw else None
+    bn_refused = bn_raw if (bn_raw and corporate_price_rub is None) else ""
+
+    # Conditional branch/prepayment superprice (СУПЕРЦЕНА — 27 655 руб.)
+    sp_raw = _card_superprice_text(html)
+    sp_val = R.coerce_price(sp_raw) if sp_raw else None
+    superprice_rub = sp_val if (sp_val is not None and (price_rub is None or sp_val < price_rub)) else None
+    sp_refused = sp_raw if (sp_raw and sp_val is None) else ""
+
+    avail_m = re.search(
+        r'<link\b[^>]*\bitemprop=["\']availability["\'][^>]*\bhref=["\']([^"\']+)["\']', html, re.IGNORECASE
+    )
+    avail_uri = avail_m.group(1).strip() if avail_m else ""
+    avail_tail = avail_uri.rsplit("/", 1)[-1] if avail_uri else ""
+    in_stock: bool | None
+    if avail_tail.lower() in {"instock", "limitedavailability", "onlineonly"}:
+        in_stock = True
+    elif avail_tail.lower() in {"outofstock", "soldout", "discontinued", "preorder"}:
+        in_stock = False
+    elif "CanBeSold" in prices_block:
+        in_stock = True
+    else:
+        in_stock = None
+
+    if in_stock is False:
+        price_rub = None
+        superprice_rub = None
+        corporate_price_rub = None
+
+    return {
+        "price_rub": price_rub,
+        "superprice_rub": superprice_rub,
+        "corporate_price_rub": corporate_price_rub,
+        "in_stock": in_stock,
+        "availability": avail_tail or ("InStock" if in_stock is True else ("OutOfStock" if in_stock is False else "")),
+        "price_text": price_refused,
+        "superprice_text": sp_refused,
+        "corporate_price_text": bn_refused,
+    }
+
+
+def parse_offers_fragment(html: str, *, expected_good_id: str = "") -> dict[str, Any]:
+    """Parse a live ``goods.php?view=offers`` HTML fragment with identity checks."""
+    if looks_like_captcha(html):
+        return {"status": ParseStatus.CAPTCHA}
+    low = html.lower()
+    if (
+        'id="goods_prices"' not in low
+        and "id='goods_prices'" not in low
+        and 'itemprop="price"' not in low
+        and 'itemprop="availability"' not in low
+    ):
+        return {"status": ParseStatus.EMPTY_CARD}
+
+    identity = _CardIdentity()
+    identity.feed(html)
+    identity.close()
+    if expected_good_id:
+        identity.ids.add(expected_good_id)
+    if len(identity.ids) > 1:
+        return {"status": ParseStatus.CARD_MISMATCH}
+
+    fields = _parse_offers_fields(html)
+    return {
+        "status": ParseStatus.OK,
+        "good_id": next(iter(identity.ids), expected_good_id),
+        **fields,
+    }
+
+
+def merge_live_offers(card: dict[str, Any], offers: dict[str, Any]) -> dict[str, Any]:
+    """Overlay validated live offers prices/stock onto a static card while preserving static metadata."""
+    merged = dict(card)
+    for key in _OFFER_MERGE_KEYS:
+        if key in offers:
+            merged[key] = offers[key]
+    if not merged.get("availability") and merged.get("in_stock") is None and card.get("availability"):
+        merged["availability"] = card["availability"]
+    return merged
 
 
 # START_CONTRACT: parse_card
@@ -652,60 +911,7 @@ def parse_card(html: str, *, good_id: str = "", url: str = "") -> dict[str, Any]
         parts = [p.strip(" ,;") for p in raw_desc.split("✔") if p.strip(" ,;")]
         spec_summary = _WS_RE.sub(" ", "; ".join(parts) if parts else raw_desc).strip()
 
-    # Scope primary retail & corporate prices strictly inside #goods_prices (excludes #online_credit decoy).
-    prices_attr = re.search(r'<div\b[^>]*\bid=["\']goods_prices["\'][^>]*>', html, re.IGNORECASE)
-    prices_block = (_extract_balanced_div(html, prices_attr.start()) or "") if prices_attr else ""
-
-    # Strip #online_credit subtree before reading prices as defense-in-depth against credit decoys.
-    if prices_block:
-        cred_m = re.search(r'<div\b[^>]*\bid=["\']online_credit["\'][^>]*>', prices_block, re.IGNORECASE)
-        if cred_m:
-            cred_blk = _extract_balanced_div(prices_block, cred_m.start())
-            if cred_blk:
-                prices_block = prices_block.replace(cred_blk, "")
-
-    cart_price_m = re.search(
-        r'<div\b[^>]*class=["\'](?![^"\']*\bpc-component-used\b)[^"\']*\bprice\b[^"\']*["\'][^>]*>(.*?)</div>',
-        prices_block,
-        re.S | re.IGNORECASE,
-    )
-    meta_price = _meta_content(prices_block or html, "itemprop", "price")
-    price_raw = _strip_price_prefix(_clean_text(cart_price_m.group(1)), ("ЦЕНА",)) if cart_price_m else meta_price
-    price_rub = R.coerce_price(price_raw) if price_raw else None
-    if not cart_price_m and price_rub is None and meta_price:
-        price_rub = R.coerce_price(meta_price)
-    price_refused = price_raw if (price_raw and price_rub is None) else ""
-
-    bn_m = re.search(r'<div\b[^>]*class=["\'][^"\']*\bprice_bn\b[^"\']*["\'][^>]*>(.*?)</div>', prices_block, re.S)
-    bn_raw = _strip_price_prefix(_clean_text(bn_m.group(1)), ("за б/н юрлицам", "б/н")) if bn_m else ""
-    corporate_price_rub = R.coerce_price(bn_raw) if bn_raw else None
-    bn_refused = bn_raw if (bn_raw and corporate_price_rub is None) else ""
-
-    # Conditional branch/prepayment superprice (СУПЕРЦЕНА — 27 655 руб.)
-    sp_raw = _card_superprice_text(html)
-    sp_val = R.coerce_price(sp_raw) if sp_raw else None
-    superprice_rub = sp_val if (sp_val is not None and (price_rub is None or sp_val < price_rub)) else None
-    sp_refused = sp_raw if (sp_raw and sp_val is None) else ""
-
-    avail_m = re.search(
-        r'<link\b[^>]*\bitemprop=["\']availability["\'][^>]*\bhref=["\']([^"\']+)["\']', html, re.IGNORECASE
-    )
-    avail_uri = avail_m.group(1).strip() if avail_m else ""
-    avail_tail = avail_uri.rsplit("/", 1)[-1] if avail_uri else ""
-    in_stock: bool | None
-    if avail_tail.lower() in {"instock", "limitedavailability", "onlineonly"}:
-        in_stock = True
-    elif avail_tail.lower() in {"outofstock", "soldout", "discontinued", "preorder"}:
-        in_stock = False
-    elif "CanBeSold" in prices_block:
-        in_stock = True
-    else:
-        in_stock = None
-
-    if in_stock is False:
-        price_rub = None
-        superprice_rub = None
-        corporate_price_rub = None
+    offer_fields = _parse_offers_fields(html)
 
     identity = _CardIdentity()
     identity.feed(html)
@@ -729,17 +935,10 @@ def parse_card(html: str, *, good_id: str = "", url: str = "") -> dict[str, Any]
         "brand": brand,
         "sku": sku,
         "spec_summary": spec_summary,
-        "price_rub": price_rub,
-        "superprice_rub": superprice_rub,
-        "corporate_price_rub": corporate_price_rub,
-        "in_stock": in_stock,
-        "availability": avail_tail or ("InStock" if in_stock is True else ("OutOfStock" if in_stock is False else "")),
         "specs": specs,
         "url": resolved_url,
         "image": image,
-        "price_text": price_refused,
-        "superprice_text": sp_refused,
-        "corporate_price_text": bn_refused,
+        **offer_fields,
     }
 
 

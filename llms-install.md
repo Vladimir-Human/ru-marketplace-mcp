@@ -19,7 +19,7 @@ This file gives AI coding agents and autonomous installers the shortest determin
 
 Key facts:
 - **Keyless by default, zero CAPTCHA solving:** no API keys or seller accounts are required. Opt-in read-only official APIs (`WB`, `Ozon`, `Yandex Market`, `Avito`) read strictly from runtime `os.environ` ([docs/OFFICIAL_APIS.md](docs/OFFICIAL_APIS.md)).
-- **30 pure anonymous HTTP stores out of the box** (zero Chrome needed; `wildberries` also auto-falls back to Chrome on HTTP 403 via `WB_DOM_FALLBACK=1`).
+- **30 pure anonymous HTTP stores out of the box** (zero Chrome needed; `wildberries` also auto-falls back to Chrome on API refusal — HTTP 401/403/498 or HTML wall — via `WB_DOM_FALLBACK=1`).
 - **3 hybrid HTTP → Chrome CDP stores:** `ozon`, `yandex_eda` (retail search HTTP, cards CDP), `lamoda` (cards HTTP GraphQL first, search CDP).
 - **18 local Chrome CDP stores** (automatic loopback free-port fallback via `.cdp-port.json` when `9222` is busy): 16 need no login (`avito`, `dns`, `citilink`, `aliexpress`, `cian`, `onlinetrade`, `lenta`, `pyaterochka`, `perekrestok`, `av`, `dixy`, `apteka`, `petrovich`, `vseinstrumenti`, `goldapple`, `lemanapro`), and only **2 require a shopper login** (`taobao`, `megamarket`).
 - **MPStats is not included:** `mpstats_*` tools moved to the official MPStats MCP server (`https://mcp.mpstats.io/mcp?token=<token>`).
@@ -32,7 +32,7 @@ Every mounted tool schema is sent on **every** model turn (measured from `tools/
 | --- | --- | ---: | ---: | --- |
 | **`compare`** *(default)* | `compare-mcp` | 9 | ≈3.9k tokens | Cross-store comparison (`compare_prices`), basket optimization (`compare_basket`), URL-to-compare (`compare_from_url`), opt-in SQLite price history & watches (`compare_price_history`, `compare_watchlist`), review signals (`compare_review_signals`), card verification (`compare_verify_offer`), `compare_sources`, `compare_browser_snapshot`. |
 | **`decision`** | `decision-mcp` | 10 | ≈4.2k tokens | `compare-mcp` plus `decision_inspect` to inspect a shortlisted native card (optionally with reviews). |
-| **`full`** | `marketplace-mcp` | 123 | ≈44.9k tokens | Direct per-store search, cards, reviews, Q&A, seller tax IDs, catalogs, or Cian real estate across all 51 stores. Trim aggressively with `MARKETPLACE_SOURCES` using canonical names, aliases (`wb`, `ym`, `5ka`, `vv`, `obi`, `lemana`, `vi`, …), or any of the 15 `@category` presets (e.g. `MARKETPLACE_SOURCES="@hardware,wildberries,ozon,compare"`). |
+| **`full`** | `marketplace-mcp` | 123 | ≈44.8k tokens | Direct per-store search, cards, reviews, Q&A, seller tax IDs, catalogs, or Cian real estate across all 51 stores. Trim aggressively with `MARKETPLACE_SOURCES` using canonical names, aliases (`wb`, `ym`, `5ka`, `vv`, `obi`, `lemana`, `vi`, …), or any of the 15 `@category` presets (e.g. `MARKETPLACE_SOURCES="@hardware,wildberries,ozon,compare"`). |
 | Single store (`--per-source`) | `wb-mcp`, `ozon-mcp`, `vkusvill-mcp`, `cian-mcp`, … | 2–8 | minimal | Only one specific connector out of 54 console scripts (`--per-source` is mutually exclusive with `--profile`). |
 
 > **Entrypoint note:** `uvx ru-marketplace-mcp <subcommand>` runs the operator CLI (`setup`, `install`, `config`, `doctor`, `compare`, `watchlist`, `browser`, `unblock`, `serve`, `help`). Bare `uvx ru-marketplace-mcp` with **no** arguments starts the 123-tool `marketplace-mcp` stdio server. To run the compact 9-tool server over `uvx`, invoke `uvx --from ru-marketplace-mcp compare-mcp`.

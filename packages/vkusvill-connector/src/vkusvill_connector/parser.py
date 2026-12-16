@@ -846,9 +846,8 @@ class _MainCartStock(HTMLParser):
             scope = "detail"
         elif tag == "div" and scope == "detail" and "_basket" in classes and "CartButton" in classes:
             scope = "basket"
-        elif scope == "basket" and (
-            (tag == "button" and "CartButton__content--add" in classes)
-            or (tag in {"div", "span"} and "Product__availability" in classes)
+        elif (scope == "basket" and tag == "button" and "CartButton__content--add" in classes) or (
+            scope in {"detail", "basket"} and tag in {"div", "span"} and "Product__availability" in classes
         ):
             scope = "label"
             self._label.clear()
@@ -859,15 +858,18 @@ class _MainCartStock(HTMLParser):
             self._label.append(data)
 
     def handle_endtag(self, tag: str) -> None:
-        if not self._stack or self._stack[-1][0] != tag:
+        idx = next((i for i in range(len(self._stack) - 1, -1, -1) if self._stack[i][0] == tag), -1)
+        if idx == -1:
             return
-        _, scope = self._stack.pop()
-        # Nested spans can split the label. Decide only when its outer element closes.
-        if scope == "label" and self._stack and self._stack[-1][1] == "basket":
+        _, scope = self._stack[idx]
+        del self._stack[idx:]
+        parent_scope = self._stack[-1][1] if self._stack else ""
+        # Nested or unclosed inline spans can split the label. Decide when its outer control closes.
+        if scope == "label" and parent_scope in {"detail", "basket"}:
             label = _WS_RE.sub(" ", " ".join(self._label)).strip().casefold()
             if label in _OUT_OF_STOCK:
                 self.unavailable = True
-            elif tag == "button" and label == "в корзину":
+            elif tag == "button" and parent_scope == "basket" and label == "в корзину":
                 self.available = True
 
 
@@ -932,16 +934,19 @@ class _CardOpenAttributes(HTMLParser):
             self.values = dict(attrs)
 
 
-def _card_id_from_markup(col_open: str, ld_url: str, ld_slug: str) -> str:
+def _card_ids_from_markup(col_open: str, ld_url: str, ld_slug: str) -> set[str]:
     attrs = _CardOpenAttributes(col_open).values
-    for key in ("data-xmlid", "data-id"):
-        value = attrs.get(key) or ""
-        if _PRODUCT_ID_RE.fullmatch(value):
-            return value
+    ids = {
+        value
+        for key in ("data-xmlid", "data-id")
+        if (value := (attrs.get(key) or "").strip()) and _PRODUCT_ID_RE.fullmatch(value)
+    }
     # A validated same-source Product URL is evidence; an arbitrary JSON-LD SKU is not.
-    if ld_url.startswith("/") or url_on_hosts(ld_url, ALLOWED_HOSTS, allow_schemeless=True):
-        return product_id_from_slug(ld_slug)
-    return ""
+    if (ld_url.startswith("/") or url_on_hosts(ld_url, ALLOWED_HOSTS, allow_schemeless=True)) and (
+        url_id := product_id_from_slug(ld_slug)
+    ):
+        ids.add(url_id)
+    return ids
 
 
 # START_CONTRACT: parse_card
@@ -970,9 +975,10 @@ def parse_card(html: str, *, slug: str = "") -> dict[str, Any]:
     ld_url = R.flatten_text(product_ld.get("url"), "url", "@id") or ""
     ld_slug = extract_slug(ld_url) or ""
     requested_id = product_id_from_slug(slug)
-    body_id = _card_id_from_markup(col_open, ld_url, ld_slug)
-    if requested_id and body_id and requested_id != body_id:
+    body_ids = _card_ids_from_markup(col_open, ld_url, ld_slug)
+    if len(body_ids) > 1 or (requested_id and body_ids and requested_id not in body_ids):
         return {"status": ParseStatus.MISMATCHED_CARD}
+    body_id = next(iter(body_ids), "")
 
     sku_text = R.flatten_text(product_ld.get("sku")) or ""
     resolved_slug = slug or ld_slug

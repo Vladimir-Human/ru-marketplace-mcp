@@ -18,17 +18,13 @@
 - офлайн-гейт зелёный, покрытие выше порога 80;
 - `e2e_stdio_check.py` даёт 108/108 (54 консольных сервера в обоих протоколах), у всех
   серверов версия релиза;
-- `python scripts/live_check.py doctor` вернул `0`, либо `2` с понятным
-  объяснением по каждому непроверенному источнику. Строка `refused before
-  sending` в конце значит, что бюджет не пустил запросы этих площадок: их
-  `transport_down` ничего не говорит о сайте. Ozon, когда его API отказывает
-  curl, тратит до 12 запросов на полную самопроверку при лимите 8 — отзывы
-  проверьте в следующем прогоне одним вызовом: `live_check.py reset`, затем
-  `live_check.py call ozon_connector.server ozon_reviews '{"sku_or_path": "<sku>"}'`;
+- `python scripts/live_check.py doctor` вернул `0` либо `2` с объяснением по
+  каждому непроверенному источнику. Отказ по бюджету ничего не говорит
+  о доступности сайта. Код `2` не заменяет [условия выпуска](../AGENTS.md#releases);
 - по каждому источнику, который ответил, сверка глазами сошлась по цене и
   наличию;
 - юани Taobao не выиграли рублёвое ранжирование;
-- CI зелёный.
+- на точном коммите для тега выполнены [проверки раздела 7](#7-ветка-pr-тег).
 
 Отказ по бюджету doctor показывает как `inconclusive` с причиной
 `budget_refused`, а не как здоровую проверку; за предел лимита запрос не уходит.
@@ -36,13 +32,21 @@
 блок или непроверенный источник, `3` — не записан status-файл, `4` — авария
 самопроверки, запуска или аргументов doctor (включая неизвестный источник).
 `live_check.py doctor` сохраняет эти коды; вне doctor отказ бюджета даёт `3`.
-Тревогу поднимают коды `1` и `4`, но не `2`.
+Коды `1`, `3` и `4` блокируют выпуск.
 
-**Conditional go** — то же самое, но часть источников осталась непроверенной или
-дрейфует. Тогда релиз возможен, если такие источники **явно помечены** в README
-и заметках релиза и убраны из списка тех, про кого написано «работает».
-Непроверенный источник под ярлыком рабочего — это и есть враньё, которого
-проект избегает.
+**Conditional go** — только по [правилам выпуска](../AGENTS.md#releases).
+На коммите для тега сверьте матрицу с предыдущим релизом. Переход
+`healthy → drift` блокирует выпуск. Пропуск по бюджету или из-за паузы
+не подтверждает ни успех, ни отказ площадки.
+
+При `refused`, `needs_human` или `inconclusive` повторите проверку один раз
+после указанной площадкой паузы. При проверке доступа сначала дождитесь,
+пока её пройдёт владелец: окончания паузы недостаточно.
+Если изменённый источник всё ещё не отвечает штатно, выполните тот же вызов
+на предыдущем теге. Если он там успешен, выпуск заблокирован. Если на обеих
+версиях вызов неуспешен, при выполнении остальных условий релиз допустим.
+Не упоминайте такой источник в заметках релиза. Сообщите владельцу в чате,
+что не удалось проверить.
 
 **No-go** — достаточно одного пункта:
 
@@ -84,7 +88,7 @@ uv run python scripts/grace_index.py --check-evidence
 Порог покрытия — 80: ровно это значение требует гейт (`--cov-fail-under=80`),
 и `scripts/check_coverage_floor.py` читает его оттуда, а не из текста.
 
-Перелокить `uv.lock` нужно uv не старше 0.13.6 (`uvx --from uv==0.13.6 uv lock`):
+Перелокить `uv.lock` нужно uv не ниже 0.13.6 (`uvx --from uv==0.13.6 uv lock`):
 старый uv пишет в лок-файл `revision = 3`, и образы собираются из другого
 лок-файла. Проверка `scripts/check_lock_revision.py` стоит в CI.
 
@@ -125,36 +129,49 @@ JSON-RPC — это единственное место, где число пр�
 от домашнего адреса и/или Chrome CDP, поэтому CI их не проверяет.
 Это единственное место, где они проверяются вообще.
 
-Живые запросы идут только через `scripts/live_check.py` или `pytest -m live`:
-оба ставят бюджет владельца — не больше 40 запросов за прогон, не больше 8 на
-площадку и пауза не меньше 3 секунд между запросами к одной площадке. Журнал
-общий, `.live-budget.json` в корне репозитория; `python scripts/live_check.py
-ledger` показывает, сколько уже израсходовано. Запрос сверх лимита
-останавливает прогон до отправки, а не после. Новый прогон начинается после
-`python scripts/live_check.py reset`: журнал прошлого прогона не удаляется, а
-переименовывается в `.live-budget-<время>.json`. Если площадка ответила ошибкой
+Живые проверки проводите только на машине владельца с его Chrome через
+`scripts/live_check.py`. Задайте `CHROME_CHALLENGE_HANDOFF_S=0`. Перед каждым
+вызовом проверьте общий журнал `.live-budget.json` командой
+`python scripts/live_check.py ledger`. Если ожидаемый расход превысит
+36 запросов за прогон или 7 на одну площадку, перенесите вызов на следующий
+прогон. Жёсткие пределы — 40 и 8 соответственно, пауза между запросами
+к одной площадке — не меньше 3 секунд.
+
+Не сбрасывайте бюджет ради повторной попытки. Перед отдельным прогоном
+убедитесь, что все проверки завершились: отсутствие блокировки этого не
+гарантирует. После последней операции выждите не меньше 3 секунд или дольше,
+если этого требует `LIVE_BUDGET_GAP_S`. Команда `python scripts/live_check.py reset`
+отсчитывает интервал от самого позднего времени запроса в журнале и сохраняет
+его копию в `.live-budget-<время>.json`, не перезаписывая существующий архив.
+Если площадка ответила ошибкой
 с `retry_after_s`, запросы к ней не уходят до конца этой паузы, и `reset` её не
 снимает: пауза хранится в `.live-budget-pauses.json`, а `matrix` записывает
 такой источник как `retry_after_skipped`.
 
-`python scripts/live_check.py matrix` проверяет каждый источник один раз: список
-по фиксированному запросу и первую карточку из него. После живой проверки
-перед релизом обновите в [LIVE_STATUS.md](LIVE_STATUS.md) раздел «Последняя
-проверка перед релизом», а после полного прогона `matrix` и таблицу.
+`python scripts/live_check.py matrix` проверяет список по фиксированному
+запросу и первую карточку из него. Сверьте фактический охват по всем
+прогонам: успешный код выхода не гарантирует, что все карточки проверены.
+Сводку передайте владельцу в чате, не публикуйте таблицу проверок.
 
 Для релизной сверки используйте отдельную офлайн-команду после всех волн
 `matrix`. Запускайте её из рабочей копии точного коммита-кандидата с локальной
-историей обеих версий и проверенным тегом предыдущего выпуска, например:
+историей обеих версий и проверенным тегом предыдущего выпуска. Если ещё не
+подготовили окружение на первом шаге, выполните `uv sync --frozen --all-packages`.
+Само сравнение не устанавливает зависимости и не выходит в сеть:
 
 ```powershell
-python scripts/release_matrix_diff.py --previous-tag v3.0.2
+uv run --offline --frozen --no-sync python scripts/release_matrix_diff.py --previous-tag v3.0.2
 ```
 
 Для патча укажите изменённые источники через `--only`. Сравнение привязано к
 полным SHA тега и `HEAD`; более новые записи другого коммита не подменяют
 эталон. Код `0` означает измеренный результат матрицы, не разрешение на
-публикацию, `1` означает подтверждённый переход `healthy → drift`, `2` —
-недостаточные либо неоднозначные данные, `4` — ошибка ввода или привязки.
+публикацию и не равенство цен: если у здорового рублёвого кандидата записано
+расхождение цены выдачи и карточки (`listing_card_delta`), скрипт печатает
+`note; recorded RUB prices differ for the same item; reconcile displayed prices
+before release` и всё равно возвращает `0` — сверьте цены глазами до выпуска.
+Код `1` означает подтверждённый переход `healthy → drift`, `2` —
+недостаточные либо неоднозначные данные, `4` — ошибка ввода, привязки или окружения.
 При `needs_human`, `refused` или `inconclusive` следуйте порядку повторной
 проверки из [AGENTS.md](../AGENTS.md#releases); скрипт не повторяет запросы и
 не решает за оператора, допустимы ли две неудачи.
@@ -199,17 +216,20 @@ DNS был ровно такой случай: после правки регу�
 - **валюту Taobao** — юани в `price_native`, а `price_rub` обязан остаться
   `null`.
 
-Расхождение по цене или наличию — блокер для этого источника. Остальные
-выпускаются, а этот честно помечается непроверенным.
+Расхождение по цене или наличию блокирует выпуск. Пометка
+«не проверено» не заменяет исправление и повторную сверку.
 
-Отдельно — запрос, по которому найдётся и российский товар, и Taobao:
+Для сверки валют выберите запрос с рублёвыми предложениями и товарами
+Taobao. Проверьте доступ и бюджет обеих площадок. Флаг `--offline` относится
+только к uv: сама команда обращается к площадкам. Пример:
 
 ```powershell
-uv run python examples/compare_with_china.py "iphone 15"
+uv run --offline --frozen --no-sync python scripts/live_check.py call compare_connector.server compare_prices '{"query":"iphone 15","sources":["wildberries","taobao"],"per_source_limit":5}'
 ```
 
-Юаневая строка не должна выиграть ранжирование и попасть в `cheapest`, а в
-`warnings` обязана появиться строка `foreign_currency`. Если юани выиграли —
+Если одна из площадок не ответила или в выдаче нет обеих валют, сверка
+не состоялась. Юаневая строка не должна попасть в `cheapest`, а в
+`warnings` должна быть строка `foreign_currency`. Если юани выиграли —
 это P0, релиз останавливается.
 
 ## 5. Что не должно попасть в коммит
@@ -240,11 +260,18 @@ Chrome. `doctor-status.json` — снимок одного прогона с о�
 
 ## 7. Ветка, PR, тег
 
-Прямой пуш в `main` не используется.
+Прямой пуш в `main` не используется. До записи GRACE добавьте в индекс
+только выпускные изменения, включая новые заметки. Сверьте состав индекса
+и остановитесь при ошибке любого шага.
 
 ```powershell
 git checkout -b release/vX.Y.Z
-git add -A
+git add -u
+git add docs/releases/RELEASE_NOTES_vX.Y.Z.md
+git diff --cached --stat
+uv run python scripts/grace_index.py --evidence
+git add .grace/evidence/latest.json
+uv run python scripts/grace_index.py --check-evidence
 git commit
 git push -u origin release/vX.Y.Z
 gh pr create --base main --head release/vX.Y.Z --body-file docs/releases/RELEASE_NOTES_vX.Y.Z.md
@@ -255,17 +282,29 @@ gh pr edit --add-label no-changelog
 фрагменты, которые только что собрал в `CHANGELOG.md`, поэтому проверка
 фрагмента без метки падает.
 
-Мерж только с зелёным CI. Затем — на коммите релиза, до тега — прогнать
-workflow `Image check`: он собирает оба образа и проводит stdio-образ через
-настоящую MCP-сессию. Без него сломанный Dockerfile или потерянный пакет
-всплывут только после пуша тега, когда образ уже опубликован.
+Мерж только после ревью и полностью зелёного CI релизного PR. После
+squash сверьте SHA `main` с коммитом слияния релизного PR. Запустите
+`Image check`: он собирает оба образа и проверяет stdio-образ в MCP-сессии.
 
 ```powershell
 gh pr merge --squash --delete-branch
-git checkout main ; git pull --ff-only origin main
+git checkout main
+git pull --ff-only origin main
+$releaseSha = git rev-parse HEAD
 gh workflow run image-check.yml --ref main
-gh run watch
-git tag -a vX.Y.Z -m "vX.Y.Z"
+uv run python scripts/grace_index.py --check-evidence
+```
+
+До тега убедитесь, что дерево совпало с проверенным деревом PR, а CI
+на `main` и `Image check` успешно завершились именно на `$releaseSha`.
+На том же SHA проведите полную матрицу (для патча — только по изменённым
+источникам) и сверку по разделам 3–4. Проверьте версию после
+`scripts/bump_version.py`, отсутствие этой версии на PyPI и остальные
+[условия выпуска](../AGENTS.md#releases). Если коммит изменился,
+проверки прежнего SHA не засчитываются. Только затем поставьте тег:
+
+```powershell
+git tag -a vX.Y.Z $releaseSha -m "vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
@@ -303,8 +342,9 @@ uv sync --all-packages
 uv run python scripts/e2e_stdio_check.py
 ```
 
-Проверить страницу релиза глазами: текст на месте, таблица проверенных
-источников отрисовалась, приложено 108 пакетных файлов (54 wheel и 54 sdist) плюс `.mcpb`.
+Проверить страницу релиза глазами: на месте заметки о пользовательских
+изменениях без отчёта о живых проверках, приложены 108 пакетных файлов
+(54 wheel и 54 sdist) плюс `.mcpb`.
 
 Проверить PyPI: на https://pypi.org/project/ru-marketplace-mcp/ видна версия X.Y.Z
 с одним wheel и одним sdist, а пакет запускается без checkout:
@@ -329,28 +369,32 @@ for.
 **Go** — all at once: the offline gate is green and above the 80% coverage
 floor; `e2e_stdio_check.py` reports 108/108 (54 stdio scripts in both protocols) at
 the release version; `python scripts/live_check.py doctor` returns `0`, or `2`
-with a clear account of every unverified source (a closing `refused before
-sending` line means the budget stopped those marketplaces' requests, so their
-`transport_down` says nothing about the site; Ozon needs up to 12 requests for
-a full selfcheck when its API refuses curl, against a cap of 8, so check its
-reviews in the next run with one call: `live_check.py reset`, then
-`live_check.py call ozon_connector.server ozon_reviews '{"sku_or_path": "<sku>"}'`);
-every source that answered was compared by eye on
-price and availability; Taobao's yuan did not win a rouble ranking; CI is
-green.
+with a clear account of every unverified source; every source that answered
+was compared by eye on price and availability; Taobao's yuan did not win a
+rouble ranking; all checks in step 7 passed on the commit to be tagged.
 
-A request refused by the budget is reported by doctor as that source's error,
-and nothing is sent past the cap.
+A budget refusal is `inconclusive` with reason `budget_refused`, not evidence
+about the site. Doctor exit `2` does not replace the [release rules](../AGENTS.md#releases).
 
-**Conditional go** — the same, but some sources stayed unverified or drifted.
-The release may ship if those are **explicitly labelled** in the README and the
-release notes and removed from anything claiming they work. An unverified source
-presented as a working one is the failure mode this project exists to avoid.
+**Conditional go** — follow the [release rules](../AGENTS.md#releases).
+Compare the matrix on the commit to be tagged with the previous release.
+A `healthy → drift` transition blocks the release. A budget or cooldown skip
+is neither a pass nor a marketplace refusal.
+
+For `refused`, `needs_human` or `inconclusive`, rerun once after the site's
+cooldown expires. A challenge also requires the owner to clear it before
+any retry. If a changed source is still not healthy, make the same call on
+the previous tag. If it succeeds there, block the release. If it fails on
+both versions and all other gates pass, the release may proceed. Omit that
+source from the release notes and tell the owner in chat what could not
+be verified.
 
 **No-go** — any one of: price, currency, availability or seller disagreed with
-the site; `python scripts/live_check.py doctor` returned `1`; a comparison
-called a result complete while a source had silently dropped out; a yuan price
-entered a rouble ranking; a clean install, image build or CI is red.
+the site; `python scripts/live_check.py doctor` returned `1` (drift), `3`
+(status file not written) or `4` (selfcheck, startup or argument failure);
+a comparison called a result complete while a source had silently dropped
+out; a yuan price entered a rouble ranking; a clean install, image build
+or CI is red.
 
 ## The steps
 
@@ -372,36 +416,48 @@ entered a rouble ranking; a clean install, image build or CI is red.
    `e2e_stdio_check.py` then reports what the running servers
    actually say.
 3. **Live checks from the operator's machine** — 21 sources (18 CDP-only plus 3 hybrid HTTP → CDP, and WB DOM fallback) refuse datacenter
-   addresses or need local Chrome, so this is the only place they are exercised at all. Live requests
-   go only through `scripts/live_check.py` or `pytest -m live`: both install the
-   owner's budget of at most 40 requests per run, at most 8 per marketplace and
-   at least 3 s between requests to one marketplace. The ledger is shared in
-   `.live-budget.json` at the repository root; `python scripts/live_check.py
-   ledger` reports what one run has spent. A request over a cap stops the run
-   before it is sent. `python scripts/live_check.py reset` starts a new run; the
-   old ledger is kept as `.live-budget-<time>.json`, not deleted. A marketplace
+   addresses or need local Chrome. Run live checks only on the owner's machine,
+   with the owner's Chrome, through `scripts/live_check.py`. Set
+   `CHROME_CHALLENGE_HANDOFF_S=0`. Before each call check the shared
+   `.live-budget.json` with `python scripts/live_check.py ledger`. If the expected
+   request count would exceed 36 per run or 7 per marketplace, carry the call
+   to the next run. Hard limits are 40 and 8 respectively, with at least 3 s
+   between requests to one marketplace. Never reset to get a retry.
+   Before a separate run, confirm that all probes have finished. An unlocked
+   ledger does not prove this. Wait at least 3 s after the last operation,
+   or longer if `LIVE_BUDGET_GAP_S` requires it. `python scripts/live_check.py reset`
+   checks the gap from the latest reservation and saves a copy of the ledger
+   as `.live-budget-<time>.json` without overwriting an existing archive. A marketplace
    that answered with `retry_after_s` gets no request until that pause ends,
    across `reset` (`.live-budget-pauses.json`); `matrix` records it as
-   `retry_after_skipped`. `python scripts/live_check.py matrix`
-   checks every source once (a fixed-query listing and its first card). After the pre-release
-   live check, update "Последняя проверка перед релизом" in `docs/LIVE_STATUS.md`, and after a
-   full `matrix` run its table too. Run each `*_selfcheck`: `success` means the transport
+   `retry_after_skipped`. `python scripts/live_check.py matrix` checks a
+   fixed-query listing and its first card. Check coverage across all runs:
+   a successful exit does not prove that every card was checked. Report
+   a summary to the owner in chat, not in a public status table.
+   Run each `*_selfcheck`: `success` means the transport
    answered, `drift_detected` means the page arrived and the parser did not
    understand it (the only case that calls for a selector fix), `inconclusive`
    means IP, captcha or session got in the way and the source stays unverified.
-   For release comparison, after recording all `matrix` waves, run
-   `python scripts/release_matrix_diff.py --previous-tag v3.0.2` offline on the exact candidate
-   checkout with both sets of local history and the verified previous release tag. For a patch,
+   For release comparison, after recording all `matrix` waves, prepare the workspace with
+   `uv sync --frozen --all-packages` if not already done at the offline gate. On the exact candidate
+   checkout with both sets of local history and the verified previous release tag, run
+   `uv run --offline --frozen --no-sync python scripts/release_matrix_diff.py --previous-tag v3.0.2`.
+   The comparison neither installs dependencies nor uses the network. For a patch,
    use `--only` with its changed sources. This pins complete tag and candidate `HEAD` SHAs;
    newer runs on other commits cannot replace evidence. Exit `0` means a measured matrix result,
-   not clearance to publish, `1` is confirmed `healthy → drift`, `2` is pending evidence, and
-   `4` is invalid input or provenance. For `needs_human`, `refused` or `inconclusive`,
+   not clearance to publish or proof of price equality: if a healthy RUB candidate carries a
+   recorded `listing_card_delta`, the script prints `note; recorded RUB prices differ for the same item; reconcile displayed prices before release`
+   while still exiting `0` — reconcile displayed prices by eye before release. Exit `1` is confirmed
+   `healthy → drift`, `2` is pending evidence, and `4` is invalid input, provenance or environment setup. For `needs_human`, `refused` or `inconclusive`,
    follow [AGENTS.md](../AGENTS.md#releases). The script never retries or approves a both-failed exception.
 4. **Compare by eye** — a passing selfcheck is not proof the number is right.
    DNS once went green while every title and price came back empty. Take two or
    three products per source and read the site next to the tool: the price an
    anonymous buyer sees, availability, seller, and Taobao's currency
-   (`price_native` in yuan, `price_rub` null).
+   (`price_native` in yuan, `price_rub` null). For the comparison in the
+   Russian example above, both marketplaces must answer and both currencies
+   must be present. Otherwise the currency check is incomplete. The
+   `--offline` flag applies to uv, not the live marketplace calls.
 5. **Keep the commit clean** — no `.venv`, caches, `.coverage`,
    `doctor-status.json`, `.python-version`, `*.zip` or Chrome profile.
 6. Run `python scripts/build_changelog.py --version <new>` to fold `changes/<PR>.md`
@@ -414,11 +470,17 @@ entered a rouble ranking; a clean install, image build or CI is red.
 7. **Branch, PR, green CI, squash merge, tag.** Label the release PR
    `no-changelog`: it changes `packages/` and deletes the fragments it has just
    folded into `CHANGELOG.md`, so the fragment check fails without the label.
-   On the release commit, before
-   tagging, run the `Image check` workflow: it builds both images and drives the
-   stdio image through a real MCP session. Without it a broken Dockerfile or a
-   missing package surfaces only after the tag push, once the image is already
-   published. The tag push builds and attaches 108 package artifacts (54 wheels and 54
+   Stage the new release notes with the other release changes before running
+   `uv run python scripts/grace_index.py --evidence`. Include the resulting
+   evidence in the PR. After the reviewed PR passes the full CI and is
+   squash-merged, verify that the tree matches and rerun
+   `uv run python scripts/grace_index.py --check-evidence`. Require successful
+   `main` CI and `Image check` runs on the exact commit to be tagged.
+   Run the full matrix on that commit (changed sources only for a patch)
+   and complete steps 3–4. Verify the version after `scripts/bump_version.py`,
+   confirm it is not on PyPI yet and check the other
+   [release rules](../AGENTS.md#releases). Tag only the verified SHA.
+   The tag push builds and attaches 108 package artifacts (54 wheels and 54
    sdists) plus the `.mcpb` bundle.
 8. **Verify after publishing** — clone the tag fresh, sync, and run
    `e2e_stdio_check.py`, then read the release page. Check that

@@ -321,6 +321,19 @@ def _counts(budget: live_budget.Budget, group: str) -> tuple[int, int]:
     return len(entries), sum(entry.get("group") == group for entry in entries)
 
 
+def _caused_by_budget_exhausted(exc: BaseException) -> bool:
+    """Walk the active exception chain for a direct BudgetExhausted (never PauseActive)."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        nxt = current.__cause__ if current.__suppress_context__ else current.__context__
+        if type(nxt) is live_budget.BudgetExhausted:
+            return True
+        current = nxt
+    return False
+
+
 async def _probe(
     source: str,
     case: dict[str, Any],
@@ -351,6 +364,8 @@ async def _probe(
     started = time.monotonic()
     result: Any = None
     code: str | None = None
+    refused_before = len(budget.refused)
+    budget_stop = False
     # Connector/budget diagnostics can contain addresses, titles, paths and messages.
     # They must never bypass the matrix whitelist, including on a caught exception.
     with _quiet_diagnostics():
@@ -361,6 +376,7 @@ async def _probe(
             code = "retry_after_skipped"
         except live_budget.BudgetExhausted:
             code = "budget_skipped"
+            budget_stop = True
         except TimeoutError:
             code = "timeout"
         except Exception as exc:
@@ -372,7 +388,13 @@ async def _probe(
                     code = _error_code(json.loads(str(exc)))
                 except (ValueError, TypeError):
                     code = "unknown_error"
+            # Connectors can wrap the cap as transport_down. Walk the active chain
+            # without mining messages, following suppressed causes, or confusing pauses.
+            budget_stop = code == "transport_down" and _caused_by_budget_exhausted(exc)
     _, after = _counts(budget, group)
+    if budget_stop and after > before and group in budget.refused[refused_before:]:
+        # This is a measured attempt, not a skip or evidence of the site's first response.
+        code = "budget_interrupted"
     items = _items(result, case, kind)
     field = case.get(f"{kind}_price_field", "price_rub")
     priced = sum(_price(item, field) is not None for item in items)
@@ -497,7 +519,10 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
         rows.append(row)
         with (REPO_ROOT / ".live-history.jsonl").open("a", encoding="utf-8", newline="\n") as stream:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
-        print(f"{source}: {state}; error_code {error_code}; items {listing['items']}; priced {listing['priced']}")
+        delta_note = "; price_delta=yes" if row["listing_card_delta"] is not None else ""
+        print(
+            f"{source}: {state}; error_code {error_code}; items {listing['items']}; priced {listing['priced']}{delta_note}"
+        )
     _save_ids(ids, run_id)
     _print_diff(history, rows, version, run_id)
     return 3 if total_refused and not attempted else 0

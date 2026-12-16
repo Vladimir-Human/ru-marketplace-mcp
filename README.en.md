@@ -49,7 +49,7 @@ Every mounted MCP tool schema is paid on each model turn, so `setup` and `instal
 | --- | --- | --- |
 | `compare` *(default)*<br>`compare-mcp` | 9 tools · ≈3.9k | Price comparison, basket optimization, URL lookup, price history, review signals, watchlist, card check |
 | `decision`<br>`decision-mcp` | 10 tools · ≈4.2k | Everything in `compare` plus `decision_inspect` for shortlist cards and reviews |
-| `full`<br>`marketplace-mcp` | 123 tools · ≈44.9k | Direct per-store search, reviews, seller tax IDs, catalogs, Cian across 51 stores (trim via `MARKETPLACE_SOURCES` and `@category`) |
+| `full`<br>`marketplace-mcp` | 123 tools · ≈44.8k | Direct per-store search, reviews, seller tax IDs, catalogs, Cian across 51 stores (trim via `MARKETPLACE_SOURCES` and `@category`) |
 | Single store<br>`--per-source` | 2–8 tools · min. | Only one connector (`wb-mcp`, `ozon-mcp`, `vkusvill-mcp`, `cian-mcp`, …) |
 
 > Do not run these servers in one agent session with tools that read private data and can send it out without your approval, and keep a separate scraping Chrome profile without email or banking ([SECURITY.md](SECURITY.md#security)).
@@ -135,7 +135,7 @@ Access tiers in the table: `HTTP` — anonymous HTTP without a browser (30 store
 
 | Vertical (`@preset`) | Stores and tool counts | Access |
 | --- | --- | --- |
-| General (`@general`, 4) | Wildberries (`wb`, 8), Ozon (4), Yandex Market (`ym`, 2), Megamarket (2) | WB (`HTTP`, CDP on 403), Ozon (`HTTP → Chrome`), YM (`HTTP`), MM (`Chrome + login`); `opt-in API` (WB, Ozon, YM) |
+| General (`@general`, 4) | Wildberries (`wb`, 8), Ozon (4), Yandex Market (`ym`, 2), Megamarket (2) | WB (`HTTP`, CDP on API refusal), Ozon (`HTTP → Chrome`), YM (`HTTP`), MM (`Chrome + login`); `opt-in API` (WB, Ozon, YM) |
 | PC Hardware, Electronics, Aggregator (`@hardware` 9, `@electronics` 8, `@aggregator` 1) | DNS, Citilink, OnlineTrade, Regard, CompDay, 28bit, KNS, NIX, M.Video, Eldorado, Price.ru (11 × 2) | `HTTP`: Regard, CompDay, 28bit, KNS, NIX, M.Video, Eldorado, Price.ru; `Chrome`: DNS, Citilink, OnlineTrade |
 | Groceries & Express (`@grocery`, 12) | VkusVill, Globus, Magnit, Auchan, Metro, Yandex Lavka, Yandex Eda, Lenta, Pyaterochka, Perekrestok, Azbuka Vkusa, Dixy (12 × 2) | `HTTP`: VkusVill, Globus, Magnit, Auchan, Metro, Lavka; `HTTP → Chrome`: Yandex Eda; `Chrome`: Lenta, Pyaterochka, Perekrestok, Azbuka Vkusa, Dixy |
 | DIY & Building (`@diy`, 6) | DOM Lenta (ex-OBI), Baucenter, Maxidom, Petrovich, VseInstrumenti *(also `@hardware`)*, Lemana PRO (6 × 2) | `HTTP`: DOM Lenta, Baucenter, Maxidom; `Chrome`: Petrovich, VseInstrumenti, Lemana PRO |
@@ -377,7 +377,7 @@ For browser challenges, `CHROME_CHALLENGE_HANDOFF_S=120` retains the challenged 
 | --- | --- |
 | Transport & CORS (`MCP_`) | `MCP_TRANSPORT` (`stdio` default, or `http`/`streamable-http`/`sse`), `MCP_HTTP_HOST` (`127.0.0.1`), `MCP_HTTP_PORT` (`8000`), `MCP_HTTP_PATH` (`/mcp`), `MCP_HTTP_AUTH_TOKEN`, `MCP_HTTP_TENANT_ID`, `MCP_HTTP_CORS` (`0`), `MCP_HTTP_CORS_ORIGINS` (loopback default), `MCP_HTTP_CORS_PNA` (`1` when CORS is on) |
 | Chrome CDP (`CHROME_`) | `CHROME_CDP_HOST` (`127.0.0.1`; `chrome` or `host.docker.internal` in Docker), `CHROME_CDP_PORT` (`9222` or `auto`), `CHROME_CDP_PORT_FALLBACK` (`1` — auto-picks free loopback port in `9223..9232`, persisted in `.cdp-port.json`), `CHROME_CDP_PORT_RANGE`, `CHROME_SCRAPING_PROFILE`, `CHROME_BINARY`, `CHROME_HEADLESS`, `CHROME_STEALTH`, `CHROME_NAV_TIMEOUT_MS`, `CHROME_CHALLENGE_HANDOFF_S` |
-| Per-Connector (`<SOURCE>_`) | `TIMEOUT`, `MIN_GAP`, `CACHE_TTL` (`0` disables cache), `PROXY` (overrides `HTTPS_PROXY`/`ALL_PROXY` on HTTP connectors), plus source knobs: `WB_DEFAULT_DEST`, `WB_TRANSPORT` (`api`/`dom`), `WB_DOM_FALLBACK` (`1`), `DETMIR_REGION`, `OZON_CHROME_COMPAT` (`native`/`windows`), `AVITO_LOCATION_ID`, `AVITO_MAX_PHOTOS`, `MEGAMARKET_USE_PROFILE_ADDRESS` (`0`), `CIAN_REGION`, `ALI_TIMEOUT` (`45`) |
+| Per-Connector (`<SOURCE>_`) | `TIMEOUT`, `MIN_GAP`, `CACHE_TTL` (`0` disables cache), `PROXY` (overrides `HTTPS_PROXY`/`ALL_PROXY` on HTTP connectors), plus source knobs: `WB_DEFAULT_DEST`, `WB_TRANSPORT` (`api`/`dom`), `WB_DOM_FALLBACK` (`1`), `DETMIR_REGION`, `OZON_CHROME_COMPAT` (`native`/`windows`), `OZON_OPEN_CARD_SKU` (with `OZON_API_MODE=web`), `AVITO_LOCATION_ID`, `AVITO_MAX_PHOTOS`, `MEGAMARKET_USE_PROFILE_ADDRESS` (`0`), `CIAN_REGION`, `ALI_TIMEOUT` (`45`) |
 
 </details>
 

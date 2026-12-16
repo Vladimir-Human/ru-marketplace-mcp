@@ -238,3 +238,86 @@ def test_open_card_requires_rendered_price_and_buy_control(tmp_path):
         "restored": {k: v for k, v in full.items() if k != "originalPrice"},
     }
     assert results == {name: expected.get(name) for name in cases}
+
+
+@pytest.mark.req("R-OZON-SELLER.open-card", "R-OZON-SELLER.disclosure")
+def test_open_card_keeps_all_seller_labels_and_guards_malformed_canonical(tmp_path):
+    """Open-card About filter matches seller.py labels; malformed canonical yields null (parser_drift)."""
+    from html import escape
+
+    from mcp_core.domtest import JsdomUnavailable, run_extractor
+    from ozon_connector.open_card import EXTRACT
+    from ozon_connector.seller import parse_about
+
+    title = {"text": "О магазине"}
+    badge = {"common": {"action": {"params": {"sellerId": "42"}}}}
+    items = [
+        {"type": "text", "content": "Store"},
+        {"type": "newLine"},
+        {"type": "text", "content": "Наименование юридического лица: ООО Ромашка"},
+        {"type": "newLine"},
+        {"type": "text", "content": "Единый код социального кредита: 91310000MA1FL3B78X"},
+    ]
+    widgets = {
+        "webStickyProducts": {"sku": 123, "name": "Product", "seller": {"name": "Store"}},
+        "webCurrentSeller": {
+            "sellerCell": {"centerBlock": {"title": {"text": "Store"}}},
+            "header": {"badge": {"subscribed": badge}},
+            "trustFactors": [{"title": title, "tooltip": {"title": title, "subtitle": items}}],
+        },
+        "webProductHeading": {"title": "Product"},
+        "webPrice": {"price": "150 ₽", "isAvailable": True},
+    }
+    path = tmp_path / "about_labels.html"
+    body = (
+        '<h1>Product</h1>Store О магазине<div data-widget="webPrice">150 ₽</div>'
+        '<div data-widget="webAddToCart">В корзину</div>'
+        + "".join(f'<div id="state-{k}-1" data-state="{escape(json.dumps(v))}"></div>' for k, v in widgets.items())
+    )
+    path.write_text(f'<link rel="canonical" href="{URL}">' + body, encoding="utf-8")
+    try:
+        result = run_extractor("() => (" + EXTRACT + ')({sku:"123",disclosure:true})', path, page_url=URL)
+    except JsdomUnavailable as exc:
+        pytest.skip(str(exc))
+    assert parse_about(result["about"]) == (
+        {"full_name": "ООО Ромашка", "uscc": "91310000MA1FL3B78X"},
+        [],
+    )
+
+    bad_path = tmp_path / "bad_canonical.html"
+    bad_path.write_text('<link rel="canonical" href="http://[::invalid]">' + body, encoding="utf-8")
+    bad_result = run_extractor("() => (" + EXTRACT + ')({sku:"123",disclosure:false})', bad_path, page_url=URL)
+    assert bad_result is None
+
+
+@pytest.mark.req("R-LIVE-BUDGET", "R-OZON-SELLER.disclosure", "R-OZON-CDP-FAILURE-HINT")
+async def test_composer_reraises_budget_exhausted_and_omits_empty_last_error(monkeypatch):
+    """_fetch_composer never swallows live_budget.BudgetExhausted; err_limit=0 omits trailing Last error."""
+    import sys
+
+    class _FakeBudgetExhausted(RuntimeError):
+        pass
+
+    monkeypatch.setitem(sys.modules, "live_budget", SimpleNamespace(BudgetExhausted=_FakeBudgetExhausted))
+    server._cache.clear()
+    monkeypatch.setattr(server, "_polite_wait", AsyncMock())
+
+    # 1) Tier-1 raises BudgetExhausted -> must propagate, never fall through to CDP.
+    cdp_mock = AsyncMock(side_effect=AssertionError("must not fall through to CDP after BudgetExhausted"))
+    monkeypatch.setattr(server, "_run_sync_bounded", AsyncMock(side_effect=_FakeBudgetExhausted("tier1 cap")))
+    monkeypatch.setattr(server, "_cdp_fetch_json", cdp_mock)
+    with pytest.raises(_FakeBudgetExhausted):
+        await server._fetch_composer("/product/123/", None)
+    cdp_mock.assert_not_awaited()
+
+    # 2) Tier-1 403, Tier-2 CDP raises BudgetExhausted -> must propagate, not return (0, ..., 'cdp_failed').
+    monkeypatch.setattr(server, "_run_sync_bounded", AsyncMock(return_value=(403, "blocked")))
+    monkeypatch.setattr(server, "_cdp_fetch_json", AsyncMock(side_effect=_FakeBudgetExhausted("tier2 cap")))
+    with pytest.raises(_FakeBudgetExhausted):
+        await server._fetch_composer("/product/123/", None)
+
+    # 3) err_limit=0 (ozon_seller) must not leave a trailing 'Last error: '.
+    for tier in ("cdp", "cdp_failed"):
+        msg = server._all_tiers_failed_error(tier, "secret disclosure body", 0).to_dict()["message"]
+        assert "secret" not in msg
+        assert "Last error:" not in msg

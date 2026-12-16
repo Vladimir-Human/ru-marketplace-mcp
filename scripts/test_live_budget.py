@@ -13,12 +13,14 @@ until it ends, across reset and runs.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import json
 import os
 import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -370,6 +372,7 @@ def test_reset_archives_the_ledger_and_the_next_request_starts_a_new_run(
         httpx.Client().send(httpx.Request("GET", "https://www.ozon.ru/b"))
     before = ledger_path.read_bytes()
 
+    clock.now += budget.gap_s
     assert live_check._reset(budget) == 0
 
     assert not ledger_path.exists()
@@ -379,6 +382,155 @@ def test_reset_archives_the_ledger_and_the_next_request_starts_a_new_run(
     httpx.Client().send(httpx.Request("GET", "https://www.ozon.ru/c"))
     assert [entry["url"] for entry in budget.ledger.load()] == ["https://www.ozon.ru/c"]
     assert "archived the previous run" in capsys.readouterr().out
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+@pytest.mark.parametrize(("gap", "required"), [(1.0, 3.0), (3.0, 3.0), (5.0, 5.0)])
+def test_reset_waits_for_the_latest_booking_not_the_last_row(
+    tmp_path: Path, clock: FakeClock, gap: float, required: float
+) -> None:
+    import live_check
+
+    path = tmp_path / ".live-budget.json"
+    budget = _budget(tmp_path, clock, gap_s=gap, ledger_path=path)
+    budget.reserve("mock", "https://www.nix.ru/first")
+    budget.reserve("mock", "https://www.nix.ru/queued")
+    budget.reserve("mock", "https://www.ozon.ru/other")
+    before = path.read_bytes()
+    boundary = clock.now + gap + required
+    clock.now = boundary - 0.001
+    assert live_check._reset(budget) == 3
+    assert path.read_bytes() == before
+    assert not list(tmp_path.glob(".live-budget-*.json"))
+    clock.now = boundary
+    assert live_check._reset(budget) == 0
+    assert not path.exists()
+    assert [item.read_bytes() for item in tmp_path.glob(".live-budget-*.json")] == [before]
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+def test_reset_never_replaces_an_existing_archive(
+    tmp_path: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import live_check
+
+    class FrozenDateTime(dt.datetime):
+        @classmethod
+        def now(cls, tz: dt.tzinfo | None = None) -> dt.datetime:
+            return cls.fromtimestamp(clock.now, tz)
+
+    monkeypatch.setattr(live_check, "dt", SimpleNamespace(datetime=FrozenDateTime, UTC=dt.UTC))
+    path = tmp_path / ".live-budget.json"
+    budget = _budget(tmp_path, clock, ledger_path=path)
+    budget.reserve("mock", "https://www.nix.ru/first")
+    clock.now += budget.gap_s
+    before = path.read_bytes()
+    stamp = FrozenDateTime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
+    earlier = tmp_path / f".live-budget-{stamp}.json"
+    earlier.write_bytes(b"older archive")
+    result = live_check._reset(budget)
+    assert earlier.read_bytes() == b"older archive"
+    assert path.read_bytes() == before
+    assert result == 4
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+def test_reset_archive_is_independent_when_removing_active_name_fails(
+    tmp_path: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import live_check
+
+    path = tmp_path / ".live-budget.json"
+    budget = _budget(tmp_path, clock, ledger_path=path)
+    budget.reserve("mock", "https://www.nix.ru/first")
+    clock.now += budget.gap_s
+    before = path.read_bytes()
+    unlink = Path.unlink
+
+    def deny_active(target: Path, missing_ok: bool = False) -> None:
+        if target == path:
+            raise PermissionError("active ledger busy")
+        unlink(target, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", deny_active)
+    assert live_check._reset(budget) == 4
+    (archive,) = tmp_path.glob(".live-budget-*.json")
+    assert set(tmp_path.iterdir()) == {path, archive}
+    assert path.read_bytes() == archive.read_bytes() == before
+    path.write_bytes(b"later in-place update")
+    assert archive.read_bytes() == before
+    assert not archive.samefile(path)
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+@pytest.mark.parametrize("failure", ["fsync", "truncated", "unsupported"])
+def test_reset_keeps_active_after_failed_archive_copy(
+    tmp_path: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    import live_check
+
+    path = tmp_path / ".live-budget.json"
+    budget = _budget(tmp_path, clock, ledger_path=path)
+    budget.reserve("mock", "https://www.nix.ru/first")
+    clock.now += budget.gap_s
+    before = path.read_bytes()
+
+    def fail(*args: Any) -> None:
+        raise OSError("archive storage unavailable")
+
+    if failure == "unsupported":
+        monkeypatch.setattr(Path, "hardlink_to", fail)
+    elif failure == "truncated":
+        monkeypatch.setattr(os, "fsync", lambda fd: os.ftruncate(fd, 0))
+    else:
+        monkeypatch.setattr(os, "fsync", fail)
+    assert live_check._reset(budget) == 4
+    assert list(tmp_path.iterdir()) == [path]
+    assert path.read_bytes() == before
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+def test_reset_cli_honours_the_booking_lock(tmp_path: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    import live_check
+
+    path = tmp_path / ".live-budget.json"
+    _budget(tmp_path, clock, ledger_path=path).reserve("mock", "https://www.nix.ru/first")
+    before = path.read_bytes()
+    lock = path.with_name(path.name + ".lock")
+    lock.write_bytes(b"another operator")
+    monkeypatch.setattr(live_budget, "LOCK_TIMEOUT_S", 0.0)
+    monkeypatch.setenv("LIVE_BUDGET_LEDGER", str(path))
+    assert live_check.main(["reset"]) == 3
+    assert lock.read_bytes() == b"another operator"
+    assert path.read_bytes() == before
+    assert not list(tmp_path.glob(".live-budget-*.json"))
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+@pytest.mark.req("R-LIVE-PAUSE")
+@pytest.mark.parametrize(
+    ("entry", "pauses"),
+    [
+        ({"group": "nix"}, {}),
+        ({"group": "nix", "t": True}, {}),
+        ({"group": "nix", "t": float("nan")}, {}),
+        ({"group": "nix", "t": "10"}, {}),
+        ({"t": 100}, {}),
+        ({"group": "nix", "t": 100}, {"nix": {"until": float("nan")}}),
+        ({"group": "nix", "t": 100}, {"nix": {}}),
+    ],
+)
+def test_reset_keeps_uncertain_ledger_or_pauses(
+    tmp_path: Path, clock: FakeClock, entry: dict[str, Any], pauses: dict[str, Any]
+) -> None:
+    import live_check
+
+    budget = _budget(tmp_path, clock)
+    budget.ledger.save([entry])
+    budget.ledger.save_pauses(pauses)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    assert live_check._reset(budget) == 4
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
 # A second process that books into the same ledger file: it announces itself,
@@ -662,6 +814,7 @@ def test_a_noted_pause_outlives_reset_and_binds_the_next_run(
     first.note_pause("lamoda", 30.0, "rate_limited")  # a shorter pause never cuts a longer one
     first.note_pause("ozon", float("inf"), "rate_limited")  # no end is no pause the budget can keep
 
+    clock.now += first.gap_s
     assert live_check._reset(first) == 0
     out = capsys.readouterr().out
     assert "paused by the marketplace: lamoda answered transport_down; no request before" in out
@@ -670,7 +823,7 @@ def test_a_noted_pause_outlives_reset_and_binds_the_next_run(
 
     second = _budget(tmp_path, clock, ledger_path=ledger_path)
     live_budget.install(second)
-    clock.now += 1199
+    clock.now += 1199 - first.gap_s
     with pytest.raises(live_budget.PauseActive, match=r"lamoda answered transport_down with retry_after_s 1200\.0"):
         httpx.Client().send(httpx.Request("GET", "https://www.lamoda.ru/c/1"))
     clock.now += 1
@@ -698,6 +851,71 @@ def test_a_noted_pause_outlives_reset_and_binds_the_next_run(
 )
 def test_retry_after_reads_only_a_positive_finite_pause(payload: Any, expected: Any) -> None:
     assert live_budget.retry_after(payload) == expected
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+def test_reset_archives_empty_entries_ledger(tmp_path: Path, clock: FakeClock) -> None:
+    """An existing ledger file with an empty entries list resets cleanly instead of failing on max()."""
+    import live_check
+
+    path = tmp_path / ".live-budget.json"
+    budget = _budget(tmp_path, clock, ledger_path=path)
+    budget.ledger.save([])
+    before = path.read_bytes()
+
+    assert live_check._reset(budget) == 0
+    assert not path.exists()
+    archived = list(tmp_path.glob(".live-budget-*.json"))
+    assert len(archived) == 1 and archived[0].read_bytes() == before
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+def test_reset_parses_single_snapshot_without_double_read_toctou(
+    tmp_path: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """_reset validates entries parsed directly from the single snapshot bytes, never re-reading via ledger.load."""
+    import live_check
+
+    path = tmp_path / ".live-budget.json"
+    budget = _budget(tmp_path, clock, ledger_path=path)
+    budget.reserve("mock", "https://www.nix.ru/first")
+    clock.now += budget.gap_s
+    before = path.read_bytes()
+
+    def forbid_second_read() -> list[dict[str, Any]]:
+        raise AssertionError("double-read TOCTOU: _reset must parse the already-read snapshot bytes")
+
+    monkeypatch.setattr(budget.ledger, "load", forbid_second_read)
+
+    assert live_check._reset(budget) == 0
+    assert not path.exists()
+    archived = list(tmp_path.glob(".live-budget-*.json"))
+    assert len(archived) == 1 and archived[0].read_bytes() == before
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+def test_archive_snapshot_tolerates_missing_stage_in_finally(
+    tmp_path: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Missing staging file during finally cleanup must not mask an OSError with FileNotFoundError."""
+    import live_check
+
+    path = tmp_path / ".live-budget.json"
+    budget = _budget(tmp_path, clock, ledger_path=path)
+    budget.reserve("mock", "https://www.nix.ru/first")
+    clock.now += budget.gap_s
+    original = path.lstat()
+    snapshot = path.read_bytes()
+    archived = tmp_path / ".live-budget-20261216T000000Z.json"
+
+    def vanish_then_fail(self: Path, target: Path) -> None:
+        target.unlink()
+        raise PermissionError("simulated hardlink failure after stage vanished")
+
+    monkeypatch.setattr(Path, "hardlink_to", vanish_then_fail)
+
+    with pytest.raises(PermissionError, match="simulated hardlink failure"):
+        live_check._archive_snapshot(path, archived, original, snapshot)
 
 
 # END_BLOCK_PAUSE_TESTS

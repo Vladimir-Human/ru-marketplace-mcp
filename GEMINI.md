@@ -8,7 +8,7 @@ Read-only MCP servers and price comparison across **51 Russian and Chinese store
 
 - `compare-mcp` (9 tools, 6 prompts, ~3.9k tokens): cross-store price comparison, basket optimization, URL-to-compare, opt-in SQLite price history & watchlist, review signals, offer verification, and browser snapshot (`compare_prices`, `compare_basket`, `compare_from_url`, `compare_price_history`, `compare_review_signals`, `compare_watchlist`, `compare_verify_offer`, `compare_sources`, `compare_browser_snapshot`).
 - `decision-mcp` (10 tools, 6 prompts, ~4.2k tokens): `compare-mcp` + `decision_inspect` for shortlist card and review inspection.
-- `marketplace-mcp` (123 tools, 6 prompts, ~44.9k tokens): mounts all 51 stores plus `compare`, `marketplace_sources`, and `marketplace_health` (`gemini-extension.json` and `.mcp.json` use this profile so all 53 bundled skills in `skills/` have their tools mounted; trim with `MARKETPLACE_SOURCES` and `@category` presets such as `@hardware,ozon,compare` or `@grocery,compare`).
+- `marketplace-mcp` (123 tools, 6 prompts, ~44.8k tokens): mounts all 51 stores plus `compare`, `marketplace_sources`, and `marketplace_health` (`gemini-extension.json` and `.mcp.json` use this profile so all 53 bundled skills in `skills/` have their tools mounted; trim with `MARKETPLACE_SOURCES` and `@category` presets such as `@hardware,ozon,compare` or `@grocery,compare`).
 
 ## Invariants
 

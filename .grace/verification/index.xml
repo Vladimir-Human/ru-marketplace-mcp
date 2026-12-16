@@ -224,8 +224,13 @@
     <test file="packages/metro-connector/tests/test_server.py" name="test_card_oos_http_errors_and_selfcheck_empty" requirements="R-CACHE-VALIDATED" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_rejected_and_priceless_responses_never_poison_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_accepts_matching_redirect_aliases_and_caches_the_card" requirements="R-CACHE-VALIDATED" title="Only the numeric suffix must match, not the hostname alias, slug or query string." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_hydrates_live_offers_updating_prices_and_preserving_metadata" requirements="R-CACHE-VALIDATED" title="When #goods_offers carries a valid data-url, nix_card hydrates live prices while preserving card metadata." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_propagates_429_cooldown_from_live_offers_without_serving_stale" requirements="R-CACHE-VALIDATED" title="HTTP 429 on view=offers propagates RateLimitedError with Retry-After and never serves stale prices." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_raises_rate_limited_on_non_200_captcha_wall_from_live_offers" requirements="R-CACHE-VALIDATED" title="CAPTCHA walls returned with HTTP 401/403/503 on view=offers must raise rate_limited, never serve stale HTML." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_refuses_mismatched_good_id_in_live_offers_and_skips_cache" requirements="R-CACHE-VALIDATED" title="A live offers fragment identifying another good_id raises parser_drift and never enters _cache." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_a_different_product_before_following_redirect" requirements="R-CACHE-VALIDATED" title="Never fetch or cache another SKU under the requested numeric ID." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_conflicting_product_evidence_before_cache_and_recovers" requirements="R-CACHE-VALIDATED" title="A conflicting HTTP 200 cannot become a healthy cache entry for the requested ID." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_transient_live_offers_failure_warns_and_skips_cache" requirements="R-CACHE-VALIDATED" title="Transient view=offers failure keeps static prices with an explicit warning and skips cache." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_priceless_search_and_instock_card_never_poison_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_rejected_card_is_not_cached_and_recovered_card_is_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_priceless_card_is_never_cached" requirements="R-CACHE-VALIDATED" />
@@ -931,6 +936,7 @@
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_invalid_env_eur_rub_rate_is_ignored_loudly_and_explicit_param_overrides_env" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.validation" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_ozon_global_unreadable_duty_uses_rate_or_2027_vat_else_stays_unranked" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.ozon" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_ozon_global_widget_duty_ranks_by_landed_price_against_domestic" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.ozon" />
+    <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_mcp_eur_rub_rate_rejects_bool_before_dispatch" requirements="R-COMPARE-LANDED-DUTY.validation" title="JSON booleans must never coerce to 1.0/0.0 EUR/RUB rate over MCP." />
     <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_a_duty_of_unknown_amount_also_leaves_the_offer_unranked" requirements="R-COMPARE-LANDED-DUTY" />
     <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_an_offer_with_a_customs_duty_ranks_by_landed_price_and_says_the_total" requirements="R-COMPARE-LANDED-DUTY" />
   </requirement>
@@ -938,6 +944,7 @@
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_bool_fails_before_local_read_or_write" requirements="R-COMPARE-LOCAL-NUMBERS" />
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_boolean_remove_cannot_delete_watch_one" requirements="R-COMPARE-LOCAL-NUMBERS" />
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_local_number_schema_and_coercible_prices_stay_compatible" requirements="R-COMPARE-LOCAL-NUMBERS" />
+    <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_mcp_eur_rub_rate_rejects_bool_before_dispatch" requirements="R-COMPARE-LOCAL-NUMBERS" title="JSON booleans must never coerce to 1.0/0.0 EUR/RUB rate over MCP." />
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_oversized_watch_id_is_rejected_before_sqlite" requirements="R-COMPARE-LOCAL-NUMBERS" />
   </requirement>
   <requirement id="R-COMPARE-MODEL-LIST" kind="requirement" state="tested">
@@ -1190,6 +1197,8 @@
     <test file="packages/ozon-connector/tests/test_server.py" name="test_ozon_tools_require_widget_states_object" requirements="R-DRIFT" />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_looks_like_captcha_flags_qrator_wall_but_never_healthy_pages" requirements="R-DRIFT" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_selfcheck_reports_inconclusive_on_transport_block" requirements="R-DRIFT" />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_default_dom_fallback_selfcheck_classifies_html_wall_as_inconclusive" requirements="R-DRIFT" title="Under default WB_DOM_FALLBACK=1, an HTTP 200 Angie HTML wall must stay inconclusive, not drift." />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_wb_card_wall_status_questions_cooldown_and_v9_drift_precedence" requirements="R-DRIFT" title="wb_card keeps status_code on walls, wb_questions honours Retry-After, v9 drift beats fallback refusal." />
   </requirement>
   <requirement id="R-EAPTEKA-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/eapteka-connector/tests/test_eapteka.py" name="test_card_parses_nested_personal_price_image_and_checks_expected_id" requirements="R-EAPTEKA-CONNECTOR.prices" />
@@ -1328,8 +1337,12 @@
     <test file="packages/metro-connector/tests/test_server.py" name="test_card_oos_http_errors_and_selfcheck_empty" requirements="R-ERRORS" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_timeout_transport_429_not_found_and_drift_errors" requirements="R-ERRORS" />
     <test file="packages/uteka-connector/tests/test_uteka.py" name="test_timeout_mapped_to_timeout_not_transport_down" requirements="R-ERRORS" />
+    <test file="packages/vkusvill-connector/tests/test_server.py" name="test_http_503_qrator_challenge_fails_fast_without_retries" requirements="R-ERRORS" title="A Qrator challenge served with HTTP 503 maps to challenge_required on the first try (no retries)." />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_http_and_parse_errors_map_to_distinct_codes" requirements="R-ERRORS" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_timeout_caught_before_transport_error" requirements="R-ERRORS" />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_498_reaches_pacer_and_legacy_fallback_stops" requirements="R-ERRORS" title="HTTP 498 counts as a pacer refusal everywhere and stops legacy fallback paths." />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_default_dom_fallback_selfcheck_classifies_html_wall_as_inconclusive" requirements="R-ERRORS" title="Under default WB_DOM_FALLBACK=1, an HTTP 200 Angie HTML wall must stay inconclusive, not drift." />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_wb_card_wall_status_questions_cooldown_and_v9_drift_precedence" requirements="R-ERRORS" title="wb_card keeps status_code on walls, wb_questions honours Retry-After, v9 drift beats fallback refusal." />
     <test file="packages/zdravcity-connector/tests/test_zdravcity.py" name="test_timeout_mapped_to_timeout_not_transport_down" requirements="R-ERRORS" />
   </requirement>
   <requirement id="R-FIRST-RUN-PROBE" kind="requirement" state="tested">
@@ -1684,6 +1697,8 @@
     <test file="scripts/test_live_audit.py" name="test_wb_uses_longest_cost_guarded_prefix" requirements="R-LIVE-AUDIT.plans" />
   </requirement>
   <requirement id="R-LIVE-BUDGET" kind="requirement" state="tested">
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_composer_reraises_budget_exhausted_and_omits_empty_last_error" requirements="R-LIVE-BUDGET" title="_fetch_composer never swallows live_budget.BudgetExhausted; err_limit=0 omits trailing Last error." />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_impersonated_get_closes_stream_and_reraises_budget_exhausted" requirements="R-LIVE-BUDGET" title="Streamed curl_cffi responses close on all paths; BudgetExhausted never triggers a second HTTP call." />
     <test file="scripts/test_live_budget.py" name="test_a_lock_file_another_process_is_deleting_is_waited_out" requirements="R-LIVE-BUDGET" title="CI, windows-latest py3.13, 2026-11-17: while another process deletes the lock file," />
     <test file="scripts/test_live_budget.py" name="test_a_lock_file_that_cannot_be_created_stops_the_run_after_the_wait" requirements="R-LIVE-BUDGET" title="A PermissionError that never clears is bounded by the same wait and named in the refusal." />
     <test file="scripts/test_live_budget.py" name="test_a_missing_hook_point_raises" requirements="R-LIVE-BUDGET" />
@@ -1692,9 +1707,18 @@
     <test file="scripts/test_live_budget.py" name="test_a_refused_run_opens_no_raw_popup" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_a_request_too_soon_waits_out_the_gap" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_an_in_page_fetch_is_counted" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_budget.py" name="test_archive_snapshot_tolerates_missing_stage_in_finally" requirements="R-LIVE-BUDGET" title="Missing staging file during finally cleanup must not mask an OSError with FileNotFoundError." />
     <test file="scripts/test_live_budget.py" name="test_counting_per_group_and_loopback_is_free" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_limits_and_ledger_path_come_from_the_environment" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_budget.py" name="test_reset_archive_is_independent_when_removing_active_name_fails" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_budget.py" name="test_reset_archives_empty_entries_ledger" requirements="R-LIVE-BUDGET" title="An existing ledger file with an empty entries list resets cleanly instead of failing on max()." />
     <test file="scripts/test_live_budget.py" name="test_reset_archives_the_ledger_and_the_next_request_starts_a_new_run" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_budget.py" name="test_reset_cli_honours_the_booking_lock" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_budget.py" name="test_reset_keeps_active_after_failed_archive_copy" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_budget.py" name="test_reset_keeps_uncertain_ledger_or_pauses" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_budget.py" name="test_reset_never_replaces_an_existing_archive" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_budget.py" name="test_reset_parses_single_snapshot_without_double_read_toctou" requirements="R-LIVE-BUDGET" title="_reset validates entries parsed directly from the single snapshot bytes, never re-reading via ledger.load." />
+    <test file="scripts/test_live_budget.py" name="test_reset_waits_for_the_latest_booking_not_the_last_row" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_the_ozon_subprocess_hook_is_counted" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_the_per_source_cap_raises_before_sending" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_the_total_cap_raises_before_sending" requirements="R-LIVE-BUDGET" />
@@ -1730,9 +1754,12 @@
     <test file="scripts/test_live_matrix.py" name="test_needs_human_stops_that_source_but_continues_the_matrix" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_only_and_skip_select_canonical_sources" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_ozon_listing_expected_cost_is_newest_known_or_seed_three" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
+    <test file="scripts/test_live_matrix.py" name="test_partial_probe_reports_only_its_own_budget_stop" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard,R-LIVE-MATRIX.whitelist" />
+    <test file="scripts/test_live_matrix.py" name="test_partial_probe_walks_multi_hop_budget_exhausted_chain" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" title="Multi-hop wrapped BudgetExhausted still classifies as budget_interrupted without confusing pauses/suppressed causes." />
     <test file="scripts/test_live_matrix.py" name="test_prebound_logger_is_suppressed_and_logging_configuration_is_restored" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.whitelist" />
     <test file="scripts/test_live_matrix.py" name="test_preflight_failure_exits_four_before_install_or_calls" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_raw_caller_exception_and_logs_do_not_leak" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.whitelist" />
+    <test file="scripts/test_live_matrix.py" name="test_stdout_summary_surfaces_price_delta_flag_without_amounts" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.delta,R-LIVE-MATRIX.whitelist" title="Matrix stdout marks non-null listing_card_delta with '; price_delta=yes' and never prints raw prices on that line." />
     <test file="scripts/test_live_matrix.py" name="test_stop_rule_drops_cards_by_highest_total_source_cost_until_plan_fits" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_success_requires_items_and_at_least_one_price" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_taobao_cny_prices_never_masquerade_as_rub_delta" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.delta" />
@@ -1740,12 +1767,17 @@
     <test file="scripts/test_live_matrix.py" name="test_unmeasured_calls_cost_one_and_exact_36_boundary_is_allowed" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_whole_run_refused_by_ledger_exits_three_without_calls" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_yandex_delta_requires_same_product_and_known_same_offer_sku" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.delta" />
+    <test file="scripts/test_release_matrix_diff.py" name="test_actual_runtime_errors_are_not_reported_as_workspace_setup" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
+    <test file="scripts/test_release_matrix_diff.py" name="test_clean_python_reports_missing_workspace_instead_of_regression" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
+    <test file="scripts/test_release_matrix_diff.py" name="test_healthy_candidate_surfaces_recorded_rub_disagreement_without_changing_verdict" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_healthy_comparison_uses_separate_waves_and_exact_candidate" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_invalid_measurement_cannot_clear_release" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_invalid_tag_and_history_fail_without_leaking_fields" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_later_skip_cannot_hide_candidate_outcome_or_partial_pair" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_matrix_generated_card_counts_are_valid_release_evidence" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
+    <test file="scripts/test_release_matrix_diff.py" name="test_missing_installed_registry_is_workspace_setup_error" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_missing_or_unverified_comparison_never_clears" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
+    <test file="scripts/test_release_matrix_diff.py" name="test_price_review_ignores_malformed_equal_foreign_and_previous_only_deltas" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_regression_uses_the_tag_not_another_build_or_later_challenge" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_zero_request_skip_keeps_only_existing_candidate_evidence" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
   </requirement>
@@ -1753,6 +1785,7 @@
     <test file="scripts/test_live_audit.py" name="test_a_site_pause_seen_in_the_audit_is_kept_for_later_runs" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_budget.py" name="test_a_marketplace_pause_refuses_requests_there_until_it_ends" requirements="R-LIVE-PAUSE" title="A rerun 17 minutes after a 1200 s retry_after went out anyway (2026-11-17); the budget now says no." />
     <test file="scripts/test_live_budget.py" name="test_a_noted_pause_outlives_reset_and_binds_the_next_run" requirements="R-LIVE-PAUSE" />
+    <test file="scripts/test_live_budget.py" name="test_reset_keeps_uncertain_ledger_or_pauses" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_budget.py" name="test_retry_after_reads_only_a_positive_finite_pause" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_check.py" name="test_a_tool_error_with_retry_after_pauses_the_marketplaces_the_call_used" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_matrix.py" name="test_a_marketplace_still_paused_is_skipped_without_a_call" requirements="R-LIVE-PAUSE" title="The 2026-11-17 rerun went to Megamarket 17 minutes into its 1200 s pause; the matrix now skips it." />
@@ -1932,6 +1965,8 @@
     <test file="packages/metro-connector/tests/test_parser.py" name="test_extract_item_accepts_valid_metro_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/metro-connector/tests/test_parser.py" name="test_extract_item_rejects_fetch_only_off_host_and_malformed_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_card_rejects_fetch_only_and_foreign_urls_before_transport" requirements="R-NAV-HOSTS.invariant" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_extract_offers_url_validates_host_scheme_path_and_good_id" requirements="R-NAV-HOSTS" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_hostile_or_mismatched_offers_data_url_with_zero_extra_requests" requirements="R-NAV-HOSTS" title="Invalid, off-host, wrong-path, or wrong-good_id #goods_offers URLs never trigger an HTTP call." />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_extract_product_id_accepts_valid_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_extract_product_id_rejects_foreign_and_malformed_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_card_rejects_foreign_and_fetch_only_hosts_before_transport" requirements="R-NAV-HOSTS.invariant" />
@@ -1940,15 +1975,26 @@
     <test file="packages/wb-connector/tests/test_page_hosts.py" name="test_wb_dom_refuses_fetch_only_redirects" requirements="R-NAV-HOSTS.invariant" />
   </requirement>
   <requirement id="R-NIX-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_active_supply_type_reads_goods_offers_wrapper_and_outer_radios" requirements="R-NIX-CONNECTOR.prices" title="Supply selection must inspect #goods_offers wrapper class and radios outside #goods_prices." />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_card_active_supply_type_checked_radio_wins_over_dom_order" requirements="R-NIX-CONNECTOR.prices" title="The checked supply-type radio selects the active retail and b/n prices regardless of DOM order." />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_card_empty_superprice_span_in_earlier_branch_div_does_not_hide_later_superprice" requirements="R-NIX-CONNECTOR.prices" title="An empty .superprice span inside an earlier branch div must not stop lookup before a later div." />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_ignores_decoys_and_rejects_conflicting_siblings" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.prices" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_only_uses_its_own_span" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.prices" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_decode_nix_html_decodes_real_windows_1251_bytes" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.encoding" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_extract_offers_url_validates_host_scheme_path_and_good_id" requirements="R-NIX-CONNECTOR.isolation" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_offers_fragment_and_merge_live_offers_preserve_static_metadata" requirements="R-NIX-CONNECTOR.isolation,R-NIX-CONNECTOR.prices" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_payload_separates_two_price_and_single_price_rows" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.prices" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_accepts_matching_redirect_aliases_and_caches_the_card" requirements="R-NIX-CONNECTOR.isolation" title="Only the numeric suffix must match, not the hostname alias, slug or query string." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_and_selfcheck_keep_superprice_separate_from_supply_dates" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.isolation,R-NIX-CONNECTOR.prices" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_hydrates_live_offers_updating_prices_and_preserving_metadata" requirements="R-NIX-CONNECTOR.prices" title="When #goods_offers carries a valid data-url, nix_card hydrates live prices while preserving card metadata." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_ignores_replacement_ids_and_allows_missing_identity_markers" requirements="R-NIX-CONNECTOR.isolation" title="A replacement widget's data-good_id or a commented link is not the main product." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_propagates_429_cooldown_from_live_offers_without_serving_stale" requirements="R-NIX-CONNECTOR.retry-hint" title="HTTP 429 on view=offers propagates RateLimitedError with Retry-After and never serves stale prices." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_raises_rate_limited_on_non_200_captcha_wall_from_live_offers" requirements="R-NIX-CONNECTOR.retry-hint" title="CAPTCHA walls returned with HTTP 401/403/503 on view=offers must raise rate_limited, never serve stale HTML." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_refuses_mismatched_good_id_in_live_offers_and_skips_cache" requirements="R-NIX-CONNECTOR.isolation" title="A live offers fragment identifying another good_id raises parser_drift and never enters _cache." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_a_different_product_before_following_redirect" requirements="R-NIX-CONNECTOR.isolation" title="Never fetch or cache another SKU under the requested numeric ID." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_conflicting_product_evidence_before_cache_and_recovers" requirements="R-NIX-CONNECTOR.isolation" title="A conflicting HTTP 200 cannot become a healthy cache entry for the requested ID." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_hostile_or_mismatched_offers_data_url_with_zero_extra_requests" requirements="R-NIX-CONNECTOR.isolation" title="Invalid, off-host, wrong-path, or wrong-good_id #goods_offers URLs never trigger an HTTP call." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_transient_live_offers_failure_warns_and_skips_cache" requirements="R-NIX-CONNECTOR.prices" title="Transient view=offers failure keeps static prices with an explicit warning and skips cache." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_first_429_reports_active_cooldown" requirements="R-NIX-CONNECTOR.retry-hint" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_search_returns_parsed_items_from_real_fixture" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.isolation" />
   </requirement>
@@ -2108,6 +2154,8 @@
     <test file="packages/metro-connector/tests/test_parser.py" name="test_parse_search_weighed_cheese_separates_pack_price_from_per_kg_unit_and_tiers" requirements="R-NO-FABRICATION" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_card_by_slug_and_article_from_real_fixtures" requirements="R-NO-FABRICATION" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_search_returns_parsed_items_with_wholesale_tiers" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_active_supply_type_reads_goods_offers_wrapper_and_outer_radios" requirements="R-NO-FABRICATION" title="Supply selection must inspect #goods_offers wrapper class and radios outside #goods_prices." />
+    <test file="packages/nix-connector/tests/test_parser.py" name="test_card_active_supply_type_checked_radio_wins_over_dom_order" requirements="R-NO-FABRICATION" title="The checked supply-type radio selects the active retail and b/n prices regardless of DOM order." />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_card_monthly_unit_inline_ownership" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_ignores_decoys_and_rejects_conflicting_siblings" requirements="R-NO-FABRICATION" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_card_superprice_only_uses_its_own_span" requirements="R-NO-FABRICATION" />
@@ -2118,6 +2166,7 @@
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_corrupted_right_column_never_falls_back_to_superprice" requirements="R-NO-FABRICATION" title="When the everyday column holds a zero/decoy/ambiguous token, never substitute the superprice." />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_missing_zero_or_decoy_price_is_none_never_zero" requirements="R-NO-FABRICATION" title="When both price cells are empty/zero/decoy, price_rub and superprice_rub stay None." />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_parse_search_payload_separates_two_price_and_single_price_rows" requirements="R-NO-FABRICATION" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_card_refuses_mismatched_good_id_in_live_offers_and_skips_cache" requirements="R-NO-FABRICATION" title="A live offers fragment identifying another good_id raises parser_drift and never enters _cache." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_a_different_product_before_following_redirect" requirements="R-NO-FABRICATION" title="Never fetch or cache another SKU under the requested numeric ID." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_conflicting_product_evidence_before_cache_and_recovers" requirements="R-NO-FABRICATION" title="A conflicting HTTP 200 cannot become a healthy cache entry for the requested ID." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_resolves_numeric_id_and_decodes_cp1251_bytes" requirements="R-NO-FABRICATION" />
@@ -2163,6 +2212,7 @@
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_parse_search_weighted_and_variable_weight_cheese_never_mixes_per_kg_into_piece_price" requirements="R-NO-FABRICATION" title="Real cheese capture has loose /кг items, variable-weight ~100g/~370g pieces, and a lazy skeleton." />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_parser_resists_malformed_jsonld_nested_html_and_unclosed_scripts" requirements="R-NO-FABRICATION" />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_unavailable_label_replacing_the_cart_button" requirements="R-NO-FABRICATION" title="Replace the main purchase button entirely, not just its text." />
+    <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_unavailable_label_survives_unclosed_inline_tag_and_direct_detail_placement" requirements="R-NO-FABRICATION" title="Unclosed inner tag in cart button or Product__availability replacing CartButton still clears prices." />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_card_out_of_stock_is_healthy_with_null_price_and_info_warning" requirements="R-NO-FABRICATION" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_search_all_out_of_stock_is_healthy_and_clears_prices" requirements="R-NO-FABRICATION" />
     <test file="packages/wb-connector/tests/test_dom_decoy_and_selector.py" name="test_dom_prices_in_rejects_non_finite_overflow" requirements="R-NO-FABRICATION" />
@@ -2341,6 +2391,7 @@
     <test file="packages/ozon-connector/tests/test_card_oos_and_blank_query.py" name="test_ozon_search_blank_query_raises_bad_request_without_transport" requirements="R-OZON-CDP-FAILURE-HINT" />
     <test file="packages/ozon-connector/tests/test_cdp_failure_hint.py" name="test_a_timeout_inside_a_reachable_chrome_does_not_say_start_chrome" requirements="R-OZON-CDP-FAILURE-HINT" />
     <test file="packages/ozon-connector/tests/test_cdp_failure_hint.py" name="test_an_unreachable_browser_still_says_start_chrome" requirements="R-OZON-CDP-FAILURE-HINT" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_composer_reraises_budget_exhausted_and_omits_empty_last_error" requirements="R-OZON-CDP-FAILURE-HINT" title="_fetch_composer never swallows live_budget.BudgetExhausted; err_limit=0 omits trailing Last error." />
     <test file="packages/ozon-connector/tests/test_ozon_403_challenge.py" name="test_ozon_tier1_challenge_with_unreachable_cdp_reports_start_chrome" requirements="R-OZON-CDP-FAILURE-HINT" />
   </requirement>
   <requirement id="R-OZON-CHROME-COMPAT" kind="requirement" state="tested">
@@ -2388,7 +2439,9 @@
   <requirement id="R-OZON-SELLER" kind="requirement" state="tested" gaps="G-OZON-SELLER-LIVE">
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_bad_opt_in_does_not_enable_a_different_transport" requirements="R-OZON-SELLER.open-card" />
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_challenge_and_customs_are_not_silent_success" requirements="R-OZON-SELLER.open-card" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_composer_reraises_budget_exhausted_and_omits_empty_last_error" requirements="R-OZON-SELLER.disclosure" title="_fetch_composer never swallows live_budget.BudgetExhausted; err_limit=0 omits trailing Last error." />
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_fails_closed" requirements="R-OZON-SELLER.open-card" />
+    <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_keeps_all_seller_labels_and_guards_malformed_canonical" requirements="R-OZON-SELLER.disclosure,R-OZON-SELLER.open-card" title="Open-card About filter matches seller.py labels; malformed canonical yields null (parser_drift)." />
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_never_echoes_contact_or_driver_detail" requirements="R-OZON-SELLER.open-card" />
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_projection_from_synthetic_html" requirements="R-OZON-SELLER.open-card" />
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_open_card_requires_rendered_price_and_buy_control" requirements="R-OZON-SELLER.open-card" title="Synthetic widget states stay fixed while only the rendered offer changes." />
@@ -2923,6 +2976,7 @@
     <test file="packages/mcp-core/tests/test_http.py" name="test_parse_retry_after_parses_http_dates_in_utc" requirements="R-TRANSPORT" title="HTTP-date values (future GMT, past GMT, and naive dates without timezone) use UTC and clamp past dates to 0.0." />
     <test file="packages/mcp-core/tests/test_http.py" name="test_parse_retry_after_reads_seconds" requirements="R-TRANSPORT" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_request_raw_never_retries_429_and_retries_503" requirements="R-TRANSPORT" />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_impersonated_get_closes_stream_and_reraises_budget_exhausted" requirements="R-TRANSPORT" title="Streamed curl_cffi responses close on all paths; BudgetExhausted never triggers a second HTTP call." />
   </requirement>
   <requirement id="R-TRANSPORT-HEALTH" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_health.py" name="test_health_is_advertised_as_read_only" requirements="R-TRANSPORT-HEALTH" />
@@ -2964,6 +3018,7 @@
     <test file="packages/vkusvill-connector/tests/test_card_stdio.py" name="test_429_reports_initial_wait_and_refuses_io_until_expiry" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.isolation" />
     <test file="packages/vkusvill-connector/tests/test_card_stdio.py" name="test_foreign_card_is_refused_before_cache_then_correct_card_caches" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.isolation" />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_card_identity_can_use_scoped_markup_or_same_source_product_url" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.isolation" />
+    <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_card_identity_rejects_conflicting_body_ids" requirements="R-VKUSVILL-CONNECTOR.isolation" title="Conflicting data-xmlid / data-id / same-source JSON-LD URL must yield MISMATCHED_CARD." />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_card_identity_uses_product_id_not_slug_spelling_or_unproven_sku" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.isolation" />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_conditional_card_or_green_tag_never_promotes_to_price_rub" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" title="Green-tag / loyalty card / Favorite product prices stay in card_price_rub, never price_rub." />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_deli_per_100g_pricing_is_never_disguised_as_whole_package" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.weighted" title="Per-100g deli pricing keeps price_unit='100 г', marks is_weighted=True, and computes per-kg unit_price_rub." />
@@ -2980,10 +3035,12 @@
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_parse_search_milk_extracts_real_capture_prices_weights_and_pagination" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_parse_search_weighted_and_variable_weight_cheese_never_mixes_per_kg_into_piece_price" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.weighted" title="Real cheese capture has loose /кг items, variable-weight ~100g/~370g pieces, and a lazy skeleton." />
     <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_unavailable_label_replacing_the_cart_button" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" title="Replace the main purchase button entirely, not just its text." />
+    <test file="packages/vkusvill-connector/tests/test_parser.py" name="test_unavailable_label_survives_unclosed_inline_tag_and_direct_detail_placement" requirements="R-VKUSVILL-CONNECTOR.prices" title="Unclosed inner tag in cart button or Product__availability replacing CartButton still clears prices." />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_card_orange_bulk_returns_single_unit_price_not_bulk" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_card_out_of_stock_is_healthy_with_null_price_and_info_warning" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_card_returns_real_milk_fixture_and_accepts_full_url" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.isolation" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_cart_stock_conflict_is_not_cached_and_recovers_on_mcp" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.isolation" title="Only the HTTP response is changed; the real MCP handler and TTL cache must recover." />
+    <test file="packages/vkusvill-connector/tests/test_server.py" name="test_http_503_qrator_challenge_fails_fast_without_retries" requirements="R-VKUSVILL-CONNECTOR.isolation" title="A Qrator challenge served with HTTP 503 maps to challenge_required on the first try (no retries)." />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_search_all_out_of_stock_is_healthy_and_clears_prices" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_search_discounts_keeps_single_unit_and_wholesale_separate" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.prices" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_search_empty_result_is_healthy_with_info_warning" requirements="R-VKUSVILL-CONNECTOR,R-VKUSVILL-CONNECTOR.empty" />
@@ -3035,6 +3092,7 @@
   </requirement>
   <requirement id="R-WB-CARD-COOLDOWN" kind="requirement" state="tested">
     <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_honors_retry_after_without_fetch_or_dom_fallback" requirements="R-WB-CARD-COOLDOWN" />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_wb_card_wall_status_questions_cooldown_and_v9_drift_precedence" requirements="R-WB-CARD-COOLDOWN" title="wb_card keeps status_code on walls, wb_questions honours Retry-After, v9 drift beats fallback refusal." />
   </requirement>
   <requirement id="R-WB-CARD-INTEGRITY" kind="requirement" state="tested">
     <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_all_wrong_identities_rejected_then_refetched" requirements="R-WB-CARD-INTEGRITY.identity" />
@@ -3065,6 +3123,12 @@
     <test file="packages/wb-connector/tests/test_dom_transport.py" name="test_dom_search_keeps_a_tile_with_unproven_price_roles" requirements="R-WB-DOM-FALLBACK" title="One ambiguous tile used to fail model validation and lose the whole page (audit A1)." />
     <test file="packages/wb-connector/tests/test_dom_transport.py" name="test_search_api_403_falls_back_to_dom_once_and_warns" requirements="R-WB-DOM-FALLBACK" />
     <test file="packages/wb-connector/tests/test_dom_transport.py" name="test_search_rate_limit_is_not_a_fallback" requirements="R-WB-DOM-FALLBACK" />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_498_reaches_pacer_and_legacy_fallback_stops" requirements="R-WB-DOM-FALLBACK" title="HTTP 498 counts as a pacer refusal everywhere and stops legacy fallback paths." />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_api_only_v9_429_even_with_html_preserves_cooldown" requirements="R-WB-DOM-FALLBACK" />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_api_only_v9_ordinary_response_or_transient_recovers" requirements="R-WB-DOM-FALLBACK" />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_api_only_v9_refusal_stops_before_any_further_dispatch" requirements="R-WB-DOM-FALLBACK" title="An explicit refusal outranks an earlier transient error and ends the search." />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_api_only_v9_selfcheck_distinguishes_refusal_from_drift" requirements="R-WB-DOM-FALLBACK" title="The CLI v9 probe reads the same endpoint once; a wall is not a changed JSON schema." />
+    <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_default_dom_fallback_selfcheck_classifies_html_wall_as_inconclusive" requirements="R-WB-DOM-FALLBACK" title="Under default WB_DOM_FALLBACK=1, an HTTP 200 Angie HTML wall must stay inconclusive, not drift." />
   </requirement>
   <requirement id="R-WB-DOM-NAVIGATION-RETRY" kind="requirement" state="tested">
     <test file="packages/wb-connector/tests/test_dom_decoy_and_selector.py" name="test_dom_render_rechecks_cache_inside_lock" requirements="R-WB-DOM-NAVIGATION-RETRY" />

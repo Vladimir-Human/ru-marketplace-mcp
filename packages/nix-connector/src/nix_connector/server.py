@@ -31,13 +31,14 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # PURPOSE: Expose read-only NIX product search, cp1251 product cards, and CLI selfcheck over anonymous HTTPS.
 # SCOPE: Paced bounded HTTP reads, anonymous PHPSESSID bootstrap, strict host/shape validation, validated cache.
 # DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/kit/resilience/resources; parser; models_output; settings.
-# LINKS: M-NIX; M-NIX-PARSER; M-HTTP-TIER; R-NIX-CONNECTOR.isolation; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-MCP-LOGGING; R-STDOUT.
+# LINKS: M-NIX; M-NIX-PARSER; M-HTTP-TIER; R-NIX-CONNECTOR.prices; R-NIX-CONNECTOR.retry-hint; R-NIX-CONNECTOR.isolation; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-MCP-LOGGING; R-STDOUT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _ensure_anon_cookie: Fetch and memoize an anonymous NIX storefront cookie from /include/footer2.php.
 # _post_fast_search: Send a bounded, paced, signed POST to /scripts/action.php/FastSearch/goods.
 # _fetch_search_json: Fetch and validate-cache FastSearch JSON, refreshing session once on null reply.
-# _fetch_card_html: Follow only same-host, same-ID redirects; validate cp1251 cards against the target before caching.
+# _fetch_live_offers: Fetch and validate live goods.php?view=offers pricing without swallowing 429 or mismatches.
+# _fetch_card_html: Follow only same-host, same-ID redirects; validate cp1251 cards and hydrate live offers before caching.
 # nix_search: Search NIX catalog with Moscow store scope, pagination, and separate everyday/superprice.
 # nix_card: Fetch one NIX product card by numeric good_id or nix.ru /autocatalog/ URL.
 # nix_selfcheck: CLI-only tri-state drift canary chaining search into card.
@@ -276,16 +277,19 @@ def _cacheable_search(payload: Any, page: int) -> bool:
         return False
 
 
-def _cacheable_card(entry: tuple[str, str]) -> bool:
+def _cacheable_card(entry: tuple[str, dict[str, Any], list[str]]) -> bool:
     """Admit only parser-validated, healthy card pages into the TTL cache (R-CACHE-VALIDATED)."""
-    url, html = entry
+    _url, parsed, extra_warnings = entry
     try:
-        parsed = parser.parse_card(html, url=url)
+        if extra_warnings and R.health_warnings(extra_warnings):
+            return False
         if parsed["status"] != parser.ParseStatus.OK or not parsed.get("title"):
             return False
         if parsed.get("in_stock") is not False and parsed.get("price_rub") is None:
             return False
-        warnings = _refused_price_warnings([parsed]) + R.validate_offer(parsed, require_title=True)
+        warnings = (
+            list(extra_warnings) + _refused_price_warnings([parsed]) + R.validate_offer(parsed, require_title=True)
+        )
         return not R.health_warnings(warnings)
     except Exception:
         return False
@@ -337,12 +341,58 @@ async def _fetch_search_json(query: str, page: int, store: str) -> Any:
     return await _cache.get_or_fetch(cache_key, fetch, cache_if=lambda payload: _cacheable_search(payload, page))
 
 
-async def _fetch_card_html(good_id: str, canonical_url: str | None) -> tuple[str, str]:
-    """Fetch a NIX product card page (resolving numeric good_id via /goods.php 301 when needed)."""
+async def _fetch_live_offers(
+    client: httpx.AsyncClient,
+    offers_url: str,
+    *,
+    referer: str,
+    expected_good_id: str,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Hydrate live NIX prices/stock from ``goods.php?view=offers`` without swallowing 429 or mismatches."""
+    offers_headers = {**HEADERS, "Referer": referer, "X-Requested-With": "XMLHttpRequest"}
+    log_event("nix_card.offers_fetch", level=logging.DEBUG, logger_name=__name__, good_id=expected_good_id)
+    try:
+        status, raw, enc, _loc = await _get_bytes_with_retries(client, offers_url, headers=offers_headers)
+    except (RateLimitedError, ToolError):
+        raise
+    except (httpx.TimeoutException, httpx.TransportError, BodyTooLargeError) as exc:
+        return (
+            None,
+            f"live_offers_unavailable: live offers hydration failed ({type(exc).__name__}); "
+            "prices come from cached static HTML",
+        )
+    if status in (401, 403, 503) and parser.looks_like_captcha(parser.decode_nix_html(raw, enc)):
+        _guard_parse_status(parser.ParseStatus.CAPTCHA, "nix_card")
+    if status != 200:
+        return (
+            None,
+            f"live_offers_unavailable: live offers hydration returned HTTP {status}; "
+            "prices come from cached static HTML",
+        )
+    offers_html = parser.decode_nix_html(raw, enc)
+    if not offers_html.strip():
+        return (
+            None,
+            "live_offers_unavailable: live offers hydration returned an empty body; "
+            "prices come from cached static HTML",
+        )
+    offers = parser.parse_offers_fragment(offers_html, expected_good_id=expected_good_id)
+    if offers["status"] in (parser.ParseStatus.CAPTCHA, parser.ParseStatus.CARD_MISMATCH):
+        _guard_parse_status(offers["status"], "nix_card")
+    if offers["status"] != parser.ParseStatus.OK:
+        return (
+            None,
+            "live_offers_unavailable: live offers markup was absent; prices come from cached static HTML",
+        )
+    return offers, None
+
+
+async def _fetch_card_html(good_id: str, canonical_url: str | None) -> tuple[str, dict[str, Any], list[str]]:
+    """Fetch a NIX product card page (resolving numeric good_id via /goods.php 301 and hydrating live offers)."""
     cache_key = f"card:{canonical_url or good_id}"
 
-    async def fetch() -> tuple[str, str]:
-        client = build_client(timeout_s=_settings.timeout, headers=HEADERS, proxy=_proxy())
+    async def fetch() -> tuple[str, dict[str, Any], list[str]]:
+        client = build_client(timeout_s=_settings.timeout, headers=HEADERS, proxy=_proxy(), follow_redirects=False)
         async with client:
             try:
                 target_url = canonical_url
@@ -393,6 +443,23 @@ async def _fetch_card_html(good_id: str, canonical_url: str | None) -> tuple[str
                 log_event("nix_card.fetch", level=logging.DEBUG, logger_name=__name__, url=target_url)
                 status, raw, enc, _loc = await _get_bytes_with_retries(client, target_url)
                 html = parser.decode_nix_html(raw, enc)
+                _classify_http_status(status, html, "nix_card")
+                parsed = parser.parse_card(html, good_id=good_id, url=target_url)
+                extra_warnings: list[str] = []
+                if parsed["status"] == parser.ParseStatus.OK and parsed.get("title"):
+                    resolved_gid = str(parsed.get("good_id") or good_id)
+                    offers_url = parser.extract_offers_url(html, expected_good_id=resolved_gid)
+                    if offers_url:
+                        offers, warn = await _fetch_live_offers(
+                            client,
+                            offers_url,
+                            referer=target_url,
+                            expected_good_id=resolved_gid,
+                        )
+                        if offers is not None:
+                            parsed = parser.merge_live_offers(parsed, offers)
+                        elif warn:
+                            extra_warnings.append(warn)
             except ToolError:
                 raise
             except ConnectorError as exc:
@@ -407,8 +474,7 @@ async def _fetch_card_html(good_id: str, canonical_url: str | None) -> tuple[str
                 raise_tool_error(TransportDownError(f"nix_card: {type(exc).__name__}: {detail}", provider="nix"))
                 raise AssertionError("unreachable") from exc  # pragma: no cover
 
-        _classify_http_status(status, html, "nix_card")
-        return target_url, html
+        return target_url, parsed, extra_warnings
 
     if _BYPASS_CACHE.get():
         return await fetch()
@@ -626,13 +692,12 @@ async def nix_card(
 
     log_event("nix_card.start", good_id=good_id)
     try:
-        resolved_url, html = await _fetch_card_html(good_id, canonical_url)
-        parsed = parser.parse_card(html, good_id=good_id, url=resolved_url)
+        resolved_url, parsed, extra_warnings = await _fetch_card_html(good_id, canonical_url)
         _guard_parse_status(parsed["status"], "nix_card")
         if not parsed.get("title"):
             raise_tool_error(ParserDriftError(f"nix_card: no title found for good_id={good_id}", provider="nix"))
 
-        warnings: list[str] = []
+        warnings: list[str] = list(extra_warnings)
         if parsed.get("price_rub") is None and not parsed.get("price_text"):
             if parsed.get("in_stock") is False:
                 warnings.append("info:out_of_stock_no_price: item is out of stock with no listed everyday price")

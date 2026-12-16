@@ -509,3 +509,194 @@ def test_card_monthly_unit_inline_ownership(offers: str, price: float | None, he
     card = parser.parse_card(html.replace(original, offers))
     assert (card["price_rub"], card["superprice_rub"], card["corporate_price_rub"]) == (28509.0, price, 29363.0)
     assert bool(card["superprice_text"]) is not healthy
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("checked", "first_kind", "expected_price", "expected_corp"),
+    [
+        ("cheap", "fast", 24556.0, 25292.0),
+        ("cheap", "cheap", 24556.0, 25292.0),
+        ("fast", "cheap", 24591.0, 25329.0),
+        ("fast", "fast", 24591.0, 25329.0),
+    ],
+)
+def test_card_active_supply_type_checked_radio_wins_over_dom_order(
+    checked: str, first_kind: str, expected_price: float, expected_corp: float
+) -> None:
+    """The checked supply-type radio selects the active retail and b/n prices regardless of DOM order."""
+    html = load_text("card_i5_14600k.html")
+    cheap_price = (
+        '<div class="price pc-component-non-used pc-component-inactive goods-supply-type-cheap">'
+        'ЦЕНА: <span class="nowrap">24 556 руб.</span></div>'
+    )
+    fast_price = (
+        '<div class="price pc-component-non-used pc-component-inactive goods-supply-type-fast">'
+        'ЦЕНА: <span class="nowrap">24 591 руб.</span></div>'
+    )
+    cheap_bn = (
+        '<div class="price_bn pc-component-inactive goods-supply-type-cheap">'
+        'за б/н юрлицам: <span class="nowrap">25 292 руб.</span></div>'
+    )
+    fast_bn = (
+        '<div class="price_bn pc-component-inactive goods-supply-type-fast">'
+        'за б/н юрлицам: <span class="nowrap">25 329 руб.</span></div>'
+    )
+    prices_pair = (cheap_price + fast_price) if first_kind == "cheap" else (fast_price + cheap_price)
+    bn_pair = (cheap_bn + fast_bn) if first_kind == "cheap" else (fast_bn + cheap_bn)
+    radios = (
+        f'<input class="type-of-supply-input" type="radio" name="contact" value="cheap"'
+        f'{' checked=""' if checked == "cheap" else ""} data-offer-type="null">'
+        f'<input class="type-of-supply-input" type="radio" name="contact" value="fast"'
+        f"{' checked=""' if checked == 'fast' else ''} data-offer-type='{{&quot;OfferID&quot;:1}}'>"
+    )
+    old_price = '<div class="price pc-component-non-used pc-component-inactive">ЦЕНА: <span class="nowrap">28 509 руб.</span></div>'
+    old_bn = '<div class="price_bn pc-component-inactive">за б/н юрлицам: <span class="nowrap">29 363 руб.</span></div>'
+    assert old_price in html and old_bn in html
+    mutated = html.replace(old_price, prices_pair, 1).replace(old_bn, bn_pair + radios, 1)
+    mutated = mutated.replace('content="28509"', f'content="{int(expected_price)}"', 1)
+
+    parsed = parser.parse_card(mutated, good_id="756942")
+    assert parsed["price_rub"] == expected_price
+    assert parsed["corporate_price_rub"] == expected_corp
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.prices")
+def test_card_empty_superprice_span_in_earlier_branch_div_does_not_hide_later_superprice() -> None:
+    """An empty .superprice span inside an earlier branch div must not stop lookup before a later div."""
+    html = load_text("card_i5_14600k.html")
+    original = '<span class="superprice ">СУПЕРЦЕНА &mdash; <span class="nowrap">27 655 руб.</span></span>'
+    assert original in html
+    earlier_branch = '<div class="goods-offer-msk"><span class="superprice"></span></div>'
+    mutated = html.replace(original, f"{earlier_branch}<div class='goods-offer-msk'>{original}</div>", 1)
+
+    parsed = parser.parse_card(mutated, good_id="756942")
+    assert parsed["price_rub"] == 28509.0
+    assert parsed["superprice_rub"] == 27655.0
+    assert parsed["superprice_text"] == ""
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.isolation", "R-NAV-HOSTS")
+@pytest.mark.parametrize(
+    ("html_snippet", "expected_gid", "expected_url"),
+    [
+        (
+            '<div id="goods_offers" data-url="https://www.nix.ru/goods.php?view=offers&amp;good_id=756942&amp;hash=abc" class="goods-supply-type-cheap"></div>',
+            "756942",
+            "https://www.nix.ru/goods.php?view=offers&good_id=756942&hash=abc",
+        ),
+        (
+            '<div class="x" data-url="https://nix.ru/goods.php?view=offers&amp;good_id=756942" id="goods_offers"></div>',
+            "756942",
+            "https://nix.ru/goods.php?view=offers&good_id=756942",
+        ),
+        (
+            '<template><div id="goods_offers" data-url="https://www.nix.ru/goods.php?view=offers&amp;good_id=756942"></div></template>',
+            "756942",
+            None,
+        ),
+        (
+            '<div id="goods_offers" data-url="http://www.nix.ru/goods.php?view=offers&amp;good_id=756942"></div>',
+            "756942",
+            None,
+        ),
+        (
+            '<div id="goods_offers" data-url="https://www.nix.ru/goods.php?view=offers&amp;good_id=756942#frag"></div>',
+            "756942",
+            None,
+        ),
+        (
+            '<div id="goods_offers" data-url="https://www.nix.ru/goods.php?view=offers&amp;good_id=123456"></div>',
+            "756942",
+            None,
+        ),
+        (
+            '<div id="goods_offers" data-url="https://evil.example/goods.php?view=offers&amp;good_id=756942"></div>',
+            "756942",
+            None,
+        ),
+        (
+            '<div id="goods_offers" data-url="https://www.nix.ru/goods.php?view=offers&amp;good_id=756942&amp;good_id=&amp;view="></div>',
+            "756942",
+            None,
+        ),
+        (
+            '<div id="goods_offers" data-url="https://www.nix.ru/goods.php?view=offers&amp;good_id=756942&amp;good_id="></div>',
+            "756942",
+            None,
+        ),
+    ],
+)
+def test_extract_offers_url_validates_host_scheme_path_and_good_id(
+    html_snippet: str, expected_gid: str, expected_url: str | None
+) -> None:
+    assert parser.extract_offers_url(html_snippet, expected_good_id=expected_gid) == expected_url
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.prices", "R-NIX-CONNECTOR.isolation")
+def test_parse_offers_fragment_and_merge_live_offers_preserve_static_metadata() -> None:
+    static_card = parser.parse_card(load_text("card_i5_14600k.html"), good_id="756942")
+    fragment = (
+        '<div id="goods_prices" itemprop="offers" itemscope itemtype="http://schema.org/Offer">'
+        '<meta id="meta_price" itemprop="price" content="24556" />'
+        '<link itemprop="availability" href="http://schema.org/InStock" />'
+        '<div id="add_to_cart" class="btn CanBeSold" data-good_id="756942">'
+        '<div class="price goods-supply-type-fast">ЦЕНА: <span>24 591 руб.</span></div>'
+        '<div class="price goods-supply-type-cheap">ЦЕНА: <span>24 556 руб.</span></div>'
+        '<div class="price_bn goods-supply-type-cheap">за б/н юрлицам: <span>25 292 руб.</span></div>'
+        '<input class="type-of-supply-input" type="radio" value="cheap" checked="">'
+        '<input class="type-of-supply-input" type="radio" value="fast">'
+        "</div></div>"
+        '<div class="goods-offer-msk"><span class="superprice">СУПЕРЦЕНА — <span>23 820 руб.</span></span></div>'
+    )
+    offers = parser.parse_offers_fragment(fragment, expected_good_id="756942")
+    assert offers["status"] == parser.ParseStatus.OK
+    merged = parser.merge_live_offers(static_card, offers)
+    assert (merged["price_rub"], merged["superprice_rub"], merged["corporate_price_rub"]) == (
+        24556.0,
+        23820.0,
+        25292.0,
+    )
+    assert merged["title"] == static_card["title"]
+    assert merged["brand"] == static_card["brand"]
+    assert merged["sku"] == static_card["sku"]
+    assert merged["specs"] == static_card["specs"]
+    assert merged["url"] == static_card["url"]
+    assert merged["image"] == static_card["image"]
+
+    wrong = parser.parse_offers_fragment(fragment.replace("756942", "999999"), expected_good_id="756942")
+    assert wrong["status"] == parser.ParseStatus.CARD_MISMATCH
+    assert parser.parse_offers_fragment("<div>nothing here</div>", expected_good_id="756942")["status"] == (
+        parser.ParseStatus.EMPTY_CARD
+    )
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize("mode", ["wrapper_class_only", "outer_radio"])
+def test_active_supply_type_reads_goods_offers_wrapper_and_outer_radios(mode: str) -> None:
+    """Supply selection must inspect #goods_offers wrapper class and radios outside #goods_prices."""
+    inner_prices = (
+        '<div id="goods_prices" itemprop="offers" itemscope itemtype="http://schema.org/Offer">'
+        '<meta id="meta_price" itemprop="price" content="24556" />'
+        '<link itemprop="availability" href="http://schema.org/InStock" />'
+        '<div id="add_to_cart" class="btn CanBeSold" data-good_id="756942">'
+        '<div class="price goods-supply-type-fast">ЦЕНА: <span>24 591 руб.</span></div>'
+        '<div class="price goods-supply-type-cheap">ЦЕНА: <span>24 556 руб.</span></div>'
+        '<div class="price_bn goods-supply-type-fast">за б/н юрлицам: <span>25 329 руб.</span></div>'
+        '<div class="price_bn goods-supply-type-cheap">за б/н юрлицам: <span>25 292 руб.</span></div>'
+        "</div></div>"
+    )
+    if mode == "wrapper_class_only":
+        fragment = f'<div id="goods_offers" class="goods-supply-type-cheap">{inner_prices}</div>'
+    else:
+        fragment = (
+            f"{inner_prices}"
+            '<div class="supply-controls">'
+            '<input class="type-of-supply-input" type="radio" name="contact" value="cheap" checked="">'
+            '<input class="type-of-supply-input" type="radio" name="contact" value="fast">'
+            "</div>"
+        )
+    offers = parser.parse_offers_fragment(fragment, expected_good_id="756942")
+    assert offers["status"] == parser.ParseStatus.OK
+    assert offers["price_rub"] == 24556.0
+    assert offers["corporate_price_rub"] == 25292.0

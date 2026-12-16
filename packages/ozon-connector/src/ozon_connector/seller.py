@@ -4,7 +4,7 @@
 # PURPOSE: Parse the public Ozon seller disclosure and strictly typed seller IDs.
 # SCOPE: Labelled legal names and registration codes only; no inferred jurisdiction or raw text.
 # DEPENDS: Python standard library.
-# LINKS: M-OZON-SELLER; R-OZON-SELLER.disclosure; R-NO-FABRICATION; R-NO-PERSONAL-DATA.
+# LINKS: M-OZON-SELLER; R-OZON-SELLER.open-card; R-OZON-SELLER.disclosure; R-NO-FABRICATION; R-NO-PERSONAL-DATA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # seller_id/card_seller_id: Only explicit, unambiguous positive IDs are accepted.

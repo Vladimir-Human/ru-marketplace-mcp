@@ -576,3 +576,55 @@ def test_parser_resists_malformed_jsonld_nested_html_and_unclosed_scripts() -> N
     assert parser.parse_search(deep)["status"] == parser.ParseStatus.NO_PRODUCTS_FOUND
     assert parser.parse_weight_volume("9" * 5000 + " г") == (None, None)
     assert parser._coerce_macro("9" * 5000) is None
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR.prices", "R-NO-FABRICATION")
+def test_unavailable_label_survives_unclosed_inline_tag_and_direct_detail_placement() -> None:
+    """Unclosed inner tag in cart button or Product__availability replacing CartButton still clears prices."""
+    html = load("card_milk.html")
+    # 1) Unclosed <span> inside CartButton__content--add must not block </button> detection.
+    unclosed = html.replace("В корзину", "<span>Нет в наличии", 1)
+    assert unclosed != html
+    parsed_unclosed = parser.parse_card(unclosed)
+    assert parsed_unclosed["in_stock"] is False and parsed_unclosed["stock_conflict"] is True
+    assert parsed_unclosed["price_rub"] is None
+
+    # 2) Product__availability directly under ProductLkBtns _detail (without CartButton wrapper).
+    detail_m = re.search(r'<div\b[^>]*class="[^"]*ProductLkBtns[^"]*_detail[^"]*"[^>]*>', html, re.I)
+    assert detail_m is not None
+    detail_blk = parser._extract_balanced_div(html, detail_m.start())
+    assert detail_blk is not None
+    replaced = html.replace(
+        detail_blk,
+        '<div class="ProductLkBtns _detail"><div class="Product__availability">Нет в наличии</div></div>',
+        1,
+    )
+    parsed_direct = parser.parse_card(replaced)
+    assert parsed_direct["in_stock"] is False and parsed_direct["stock_conflict"] is True
+    assert parsed_direct["price_rub"] is None
+
+    hidden_direct = replaced.replace(
+        '<div class="Product__availability">',
+        '<div class="Product__availability" hidden>',
+        1,
+    )
+    parsed_hidden = parser.parse_card(hidden_direct)
+    assert parsed_hidden["in_stock"] is True and parsed_hidden["price_rub"] == 115.0
+
+
+@pytest.mark.req("R-VKUSVILL-CONNECTOR.isolation")
+@pytest.mark.parametrize("conflict", ["data-id", "jsonld-url"])
+def test_card_identity_rejects_conflicting_body_ids(conflict: str) -> None:
+    """Conflicting data-xmlid / data-id / same-source JSON-LD URL must yield MISMATCHED_CARD."""
+    html = load("card_milk.html")
+    if conflict == "data-id":
+        mutated = html.replace('data-id="49759"', 'data-id="92177"', 1)
+    else:
+        mutated = html.replace(
+            '"url": "https://vkusvill.ru/goods/moloko-3-49759/"',
+            '"url": "https://vkusvill.ru/goods/other-92177/"',
+            1,
+        )
+    assert mutated != html
+    assert parser.parse_card(mutated, slug="moloko-3-49759") == {"status": parser.ParseStatus.MISMATCHED_CARD}
+    assert parser.parse_card(mutated) == {"status": parser.ParseStatus.MISMATCHED_CARD}

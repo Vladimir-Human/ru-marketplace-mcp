@@ -546,6 +546,8 @@ async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str,
             if status == 403:
                 log_event("Ozon Tier-1 403 (Cloudflare __cf_bm); trying CDP", level=logging.DEBUG, logger_name=__name__)
         except Exception as exc:
+            if isinstance(exc, getattr(sys.modules.get("live_budget"), "BudgetExhausted", ())):
+                raise
             detail = type(exc).__name__ if is_disclosure else _redact(str(exc))
             log_event(f"Ozon Tier-1 exception: {detail}; trying CDP", level=logging.DEBUG, logger_name=__name__)
 
@@ -566,6 +568,8 @@ async def _fetch_composer(api_path: str, ctx: Context | None) -> tuple[int, str,
         except ToolError:
             raise
         except Exception as exc:
+            if isinstance(exc, getattr(sys.modules.get("live_budget"), "BudgetExhausted", ())):
+                raise
             return 0, str(exc), "cdp_failed"
 
 
@@ -606,16 +610,14 @@ def _ozon_blocked_error(tier: str, detail: str = "") -> TransportDownError:
 def _all_tiers_failed_error(tier: str, body: str, limit: int) -> TransportDownError:
     """R-OZON-CDP-FAILURE-HINT: tier "cdp" means Chrome answered and the request in the Ozon tab failed or timed
     out (audit cycle 2: a parallel comparison, Chrome running, was told to start Chrome); others: no browser."""
+    tail = f" Last error: {body[:limit]}" if limit and body else ""
     if tier == "cdp":
         return TransportDownError(
             "Tier-1 (curl_cffi) blocked, and the request inside the Chrome Ozon tab failed or timed out "
-            "(Chrome is running; do not restart it). Retry once, alone if this ran beside other "
-            f"marketplaces. Last error: {body[:limit]}"
+            f"(Chrome is running; do not restart it). Retry once, alone if this ran beside other marketplaces.{tail}"
         )
     return TransportDownError(
-        "Tier-1 (curl_cffi) blocked AND Tier-2 (CDP) unreachable. "
-        f"Start Chrome ({cdp_setup_hint()}) and ensure the CDP port is open. "
-        f"Last error: {body[:limit]}"
+        f"Tier-1 (curl_cffi) blocked AND Tier-2 (CDP) unreachable. Start Chrome ({cdp_setup_hint()}) and ensure the CDP port is open.{tail}"
     )
 
 

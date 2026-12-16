@@ -51,7 +51,9 @@ EXTRACT = r"""({sku, disclosure}) => {
     if (/Доступ ограничен|Подтвердите, что вы не робот|Проверка безопасности/i.test(displayed.slice(0, 800)))
         return {challenge: true};
     const canonical = document.querySelector('link[rel=canonical]')?.href;
-    if (!canonical || !matches(new URL(canonical))) return null;
+    let canonicalUrl = null;
+    try { if (canonical) canonicalUrl = new URL(canonical); } catch { return null; }
+    if (!canonicalUrl || !matches(canonicalUrl)) return null;
     const states = key => Array.from(document.querySelectorAll('[id^="state-' + key + '-"][data-state]'), el => {
         const raw = el.getAttribute('data-state');
         if (raw.length > 262144) return null;
@@ -150,7 +152,7 @@ EXTRACT = r"""({sku, disclosure}) => {
             else return null;
         }
         result.about = lines.map(s => s.trim()).filter(Boolean).filter((s,i) =>
-            !i || /^(?:ИНН|КПП|ОГРН(?:ИП)?|УНП|БИН|USCC|ООО|ИП|АО|ПАО|ОАО|ЗАО|Полное наименование|Full legal name)(?:[\s:：№]|$)/i.test(s)
+            !i || /^(?:ИНН|КПП|ОГРН(?:ИП)?|УСС\s+код|USCC|Unified Social Credit Code|Единый код социального кредита|统一社会信用代码|УНП|БИН|ООО|ИП|АО|ПАО|ОАО|ЗАО|Общество с ограниченной ответственностью|Индивидуальный предприниматель|Наименование юридического лица|Полное наименование|Full legal name|Название магазина)(?:[\s:：№]|$)/i.test(s)
             || / FZCO$/i.test(s));
     }
     return JSON.stringify(result).length <= 8192 ? result : null;

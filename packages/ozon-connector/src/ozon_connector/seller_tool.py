@@ -4,7 +4,7 @@
 # PURPOSE: Register ozon_seller, validate its inputs and expose only parsed public legal fields.
 # SCOPE: One paced public request or an explicitly selected open tab, no disclosure cache or body logging.
 # DEPENDS: M-OZON-OPEN-CARD; M-OZON-SELLER; M-ERRORS; M-RESILIENCE; M-LOGGING; M-OFFICIAL-API; local models_output.
-# LINKS: M-OZON-SELLER-TOOL; R-OZON-SELLER.disclosure; R-ERROR-PASSTHROUGH; R-CACHE-VALIDATED.
+# LINKS: M-OZON-SELLER-TOOL; R-OZON-SELLER.open-card; R-OZON-SELLER.disclosure; R-ERROR-PASSTHROUGH; R-CACHE-VALIDATED.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _require_public_id: Reject malformed IDs without quoting client input on the wire.

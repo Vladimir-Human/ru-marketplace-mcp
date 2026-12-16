@@ -51,7 +51,7 @@ uvx ru-marketplace-mcp setup
 | --- | --- | --- |
 | `compare` *(по умолч.)*<br>`compare-mcp` | 9 инстр. · ≈3.9k | Сравнение цен, корзина, поиск по URL, история цен, сигналы отзывов, watchlist и сверка карточки |
 | `decision`<br>`decision-mcp` | 10 инстр. · ≈4.2k | Всё из `compare` плюс `decision_inspect` для осмотра карточки и отзывов из шортлиста |
-| `full`<br>`marketplace-mcp` | 123 инстр. · ≈44.9k | Прямой поиск, отзывы, продавцы, категории и Циан по 51 площадке (сужается через `MARKETPLACE_SOURCES` и `@category`-пресеты) |
+| `full`<br>`marketplace-mcp` | 123 инстр. · ≈44.8k | Прямой поиск, отзывы, продавцы, категории и Циан по 51 площадке (сужается через `MARKETPLACE_SOURCES` и `@category`-пресеты) |
 | Одна площадка<br>`--per-source` | 2–8 инстр. · мин. | Нужен один магазин (`wb-mcp`, `ozon-mcp`, `vkusvill-mcp`, `cian-mcp`, …) |
 
 > Не включайте эти серверы в одну сессию агента с инструментами, которые читают личные данные и могут отправить их наружу без вашего подтверждения, и держите отдельный профиль Chrome без почты и банка ([SECURITY.md](SECURITY.md)).
@@ -137,7 +137,7 @@ uvx ru-marketplace-mcp serve --port 8765 --cors                 # HTTP + CORS
 
 | Категория (`@preset`) | Площадки и число инструментов | Доступ |
 | --- | --- | --- |
-| Универсальные (`@general`, 4) | Wildberries (`wb`, 8), Ozon (4), Яндекс Маркет (`ym`, 2), Мегамаркет (2) | WB (`HTTP`, CDP при 403), Ozon (`HTTP → Chrome`), ЯМ (`HTTP`), ММ (`Chrome + вход`); `opt-in API` (WB, Ozon, ЯМ) |
+| Универсальные (`@general`, 4) | Wildberries (`wb`, 8), Ozon (4), Яндекс Маркет (`ym`, 2), Мегамаркет (2) | WB (`HTTP`, CDP при отказе API), Ozon (`HTTP → Chrome`), ЯМ (`HTTP`), ММ (`Chrome + вход`); `opt-in API` (WB, Ozon, ЯМ) |
 | Железо, электроника, агрегатор (`@hardware` 9, `@electronics` 8, `@aggregator` 1) | DNS, Ситилинк, ОнлайнТрейд, Регард, CompDay, 28bit, KNS, НИКС, М.Видео, Эльдорадо, Price.ru (11 × 2) | `HTTP`: Регард, CompDay, 28bit, KNS, НИКС, М.Видео, Эльдорадо, Price.ru; `Chrome`: DNS, Ситилинк, ОнлайнТрейд |
 | Продукты и экспресс-доставка (`@grocery`, 12) | ВкусВилл, Глобус, Магнит, Ашан, METRO, Яндекс Лавка, Яндекс Еда, Лента, Пятёрочка, Перекрёсток, Азбука Вкуса, Дикси (12 × 2) | `HTTP`: ВкусВилл, Глобус, Магнит, Ашан, METRO, Лавка; `HTTP → Chrome`: Яндекс Еда; `Chrome`: Лента, Пятёрочка, Перекрёсток, Азбука Вкуса, Дикси |
 | Ремонт и DIY (`@diy`, 6) | DOM Лента (ex-OBI), Бауцентр, Максидом, Петрович, ВсеИнструменты *(также `@hardware`)*, Лемана ПРО (6 × 2) | `HTTP`: DOM Лента, Бауцентр, Максидом; `Chrome`: Петрович, ВсеИнструменты, Лемана ПРО |
@@ -303,7 +303,7 @@ uvx ru-marketplace-mcp config --client cursor --profile compare --sources "@hard
 
 ### Сужение полного сервера: `MARKETPLACE_SOURCES` и `@category`-пресеты
 
-Объединённый `marketplace-mcp` монтирует 123 инструмента (≈44.9k токенов). Чтобы
+Объединённый `marketplace-mcp` монтирует 123 инструмента (≈44.8k токенов). Чтобы
 сэкономить контекст, передайте в `MARKETPLACE_SOURCES` нужные магазины, короткие
 псевдонимы (`wb`, `ym`, `detmir`, `ali`, `5ka`, `vv`, `obi`, `lemana`, `vi`, `ot`, …)
 или любой из 15 `@category`-пресетов (`@general`, `@hardware`, `@electronics`,
@@ -399,7 +399,7 @@ dsh plugin --profile web add github:Vladimir-Human/ru-marketplace-mcp#path:/dsh
 | --- | --- |
 | Транспорт и CORS (`MCP_`) | `MCP_TRANSPORT` (`stdio` по умолчанию, либо `http`/`streamable-http`/`sse`), `MCP_HTTP_HOST` (`127.0.0.1`), `MCP_HTTP_PORT` (`8000`), `MCP_HTTP_PATH` (`/mcp`), `MCP_HTTP_AUTH_TOKEN`, `MCP_HTTP_TENANT_ID`, `MCP_HTTP_CORS` (`0`), `MCP_HTTP_CORS_ORIGINS` (loopback по умолч.), `MCP_HTTP_CORS_PNA` (`1` при включённом CORS) |
 | Браузер Chrome CDP (`CHROME_`) | `CHROME_CDP_HOST` (`127.0.0.1`; в Docker `chrome` или `host.docker.internal`), `CHROME_CDP_PORT` (`9222` или `auto`), `CHROME_CDP_PORT_FALLBACK` (`1` — автоподбор свободного порта в `9223..9232` с сохранением в `.cdp-port.json`), `CHROME_CDP_PORT_RANGE`, `CHROME_SCRAPING_PROFILE`, `CHROME_BINARY`, `CHROME_HEADLESS`, `CHROME_STEALTH`, `CHROME_NAV_TIMEOUT_MS`, `CHROME_CHALLENGE_HANDOFF_S` |
-| По коннекторам (`<SOURCE>_`) | `TIMEOUT`, `MIN_GAP`, `CACHE_TTL` (`0` выключает кэш), `PROXY` (для HTTP-коннекторов перекрывает `HTTPS_PROXY`/`ALL_PROXY`), плюс специфичные: `WB_DEFAULT_DEST`, `WB_TRANSPORT` (`api`/`dom`), `WB_DOM_FALLBACK` (`1`), `DETMIR_REGION`, `OZON_CHROME_COMPAT` (`native`/`windows`), `AVITO_LOCATION_ID`, `AVITO_MAX_PHOTOS`, `MEGAMARKET_USE_PROFILE_ADDRESS` (`0`), `CIAN_REGION`, `ALI_TIMEOUT` (`45`) |
+| По коннекторам (`<SOURCE>_`) | `TIMEOUT`, `MIN_GAP`, `CACHE_TTL` (`0` выключает кэш), `PROXY` (для HTTP-коннекторов перекрывает `HTTPS_PROXY`/`ALL_PROXY`), плюс специфичные: `WB_DEFAULT_DEST`, `WB_TRANSPORT` (`api`/`dom`), `WB_DOM_FALLBACK` (`1`), `DETMIR_REGION`, `OZON_CHROME_COMPAT` (`native`/`windows`), `OZON_OPEN_CARD_SKU` (с `OZON_API_MODE=web`), `AVITO_LOCATION_ID`, `AVITO_MAX_PHOTOS`, `MEGAMARKET_USE_PROFILE_ADDRESS` (`0`), `CIAN_REGION`, `ALI_TIMEOUT` (`45`) |
 
 </details>
 

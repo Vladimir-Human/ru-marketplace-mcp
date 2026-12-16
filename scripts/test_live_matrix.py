@@ -605,6 +605,70 @@ def test_cian_delta_requires_known_equal_price_units(
 
 @pytest.mark.req("R-LIVE-MATRIX")
 @pytest.mark.req("R-LIVE-MATRIX.guard")
+@pytest.mark.req("R-LIVE-MATRIX.whitelist")
+@pytest.mark.parametrize(
+    "outcome,expected",
+    [
+        ("direct", "budget_interrupted"),
+        ("wrapped", "budget_interrupted"),
+        ("caused", "budget_interrupted"),
+        ("paused", "transport_down"),
+        ("foreign", "transport_down"),
+        ("unrelated", "transport_down"),
+        ("transport", "transport_down"),
+        ("challenge_required", "challenge_required"),
+        ("permission_denied", "permission_denied"),
+        ("rate_limited", "rate_limited"),
+    ],
+)
+def test_partial_probe_reports_only_its_own_budget_stop(
+    matrix_edges: MatrixEdges,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    outcome: str,
+    expected: str,
+) -> None:
+    from fastmcp.exceptions import ToolError
+    from mcp_core.errors import raise_tool_error_from
+
+    async def limited_call(*args: Any) -> None:
+        budget = live_budget.installed_budget()
+        assert budget is not None
+        url = "https://www.wildberries.ru/" + LEAK
+        budget.reserve("fixture", url)  # No transport. Only this booking fits.
+        if outcome == "transport":
+            raise_tool_error_from(OSError(PRIVATE_PATH))
+        try:
+            budget.reserve("fixture", "https://www.ozon.ru/" if outcome == "foreign" else url)
+        except live_budget.BudgetExhausted as exc:
+            if outcome == "direct":
+                raise
+            if outcome in {"wrapped", "foreign"}:
+                raise_tool_error_from(exc)
+            transport = ToolError(json.dumps({"error": "transport_down"}))
+            if outcome == "caused":
+                raise transport from exc
+            if outcome == "paused":
+                raise transport from live_budget.PauseActive(PRIVATE_PATH)
+            if outcome == "unrelated":
+                raise transport from OSError(PRIVATE_PATH)
+            raise ToolError(json.dumps({"error": outcome, "message": PRIVATE_PATH})) from exc
+
+    monkeypatch.setenv("LIVE_BUDGET_TOTAL", "1")
+    monkeypatch.setattr(live_check, "_call_tool", limited_call)
+    assert matrix_edges.run("--only", "wildberries") == 0
+    row = matrix_edges.rows()[0]
+    listing = row["listing"]
+    assert row["state"] == listing["state"] == EXPECTED_STATES.get(expected, "inconclusive")
+    assert row["error_code"] == listing["error_code"] == expected
+    assert listing["requests"] == 1 and row["card"] is None
+    assert matrix_edges.matrix._measured(row)
+    output = capsys.readouterr()
+    assert LEAK not in json.dumps(row, ensure_ascii=False) + output.out + output.err
+
+
+@pytest.mark.req("R-LIVE-MATRIX")
+@pytest.mark.req("R-LIVE-MATRIX.guard")
 @pytest.mark.parametrize("source,group", [("ozon", "ozon"), ("yandex_market", "yandex"), ("detsky_mir", "detmir")])
 def test_ledger_at_seven_skips_next_call_without_calling_any_tool(
     matrix_edges: MatrixEdges,
@@ -1129,6 +1193,81 @@ def test_fixed_queries_match_registry_and_accept_real_tool_signatures() -> None:
             assert kwargs["offer_type"] == "flat"
             assert str(kwargs["region"]) == "1"
             assert kwargs["rooms"] == [1]
+
+
+@pytest.mark.req("R-LIVE-MATRIX", "R-LIVE-MATRIX.guard")
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [
+        ("two_hop_cause", "budget_interrupted"),
+        ("two_hop_context", "budget_interrupted"),
+        ("two_hop_paused", "transport_down"),
+        ("two_hop_suppressed", "transport_down"),
+    ],
+)
+def test_partial_probe_walks_multi_hop_budget_exhausted_chain(
+    matrix_edges: MatrixEdges,
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
+    expected: str,
+) -> None:
+    """Multi-hop wrapped BudgetExhausted still classifies as budget_interrupted without confusing pauses/suppressed causes."""
+    from fastmcp.exceptions import ToolError
+
+    async def limited_call(*args: Any) -> None:
+        budget = live_budget.installed_budget()
+        assert budget is not None
+        url = "https://www.wildberries.ru/item"
+        budget.reserve("fixture", url)
+        try:
+            budget.reserve("fixture", url)
+        except live_budget.BudgetExhausted as exc:
+            transport = ToolError(json.dumps({"error": "transport_down"}))
+            if mode == "two_hop_cause":
+                try:
+                    raise RuntimeError("inner transport wrapper") from exc
+                except RuntimeError as inner:
+                    raise transport from inner
+            if mode == "two_hop_context":
+                try:
+                    raise RuntimeError("implicit context wrapper")
+                except RuntimeError as inner:
+                    raise transport from inner
+            if mode == "two_hop_paused":
+                try:
+                    raise RuntimeError("pause wrapper") from live_budget.PauseActive("paused")
+                except RuntimeError as inner:
+                    raise transport from inner
+            try:
+                raise RuntimeError("suppressed") from OSError("unrelated")
+            except RuntimeError as inner:
+                raise transport from inner
+
+    monkeypatch.setenv("LIVE_BUDGET_TOTAL", "1")
+    monkeypatch.setattr(live_check, "_call_tool", limited_call)
+    assert matrix_edges.run("--only", "wildberries") == 0
+    row = matrix_edges.rows()[0]
+    assert row["error_code"] == row["listing"]["error_code"] == expected
+    assert row["state"] == "inconclusive"
+
+
+@pytest.mark.req("R-LIVE-MATRIX", "R-LIVE-MATRIX.delta", "R-LIVE-MATRIX.whitelist")
+@pytest.mark.parametrize(("card_price", "expect_flag"), [(1050, True), (1000, False)])
+def test_stdout_summary_surfaces_price_delta_flag_without_amounts(
+    matrix_edges: MatrixEdges,
+    capsys: pytest.CaptureFixture[str],
+    card_price: int,
+    expect_flag: bool,
+) -> None:
+    """Matrix stdout marks non-null listing_card_delta with '; price_delta=yes' and never prints raw prices on that line."""
+    edge = matrix_edges
+    edge.results[("ozon", "listing")] = _native_listing("ozon", (1000,))
+    edge.results[("ozon", "card")] = _native_card("ozon", card_price, "101")
+    assert edge.run("--only", "ozon") == 0
+    out = capsys.readouterr().out
+    summary_line = next(line for line in out.splitlines() if line.startswith("ozon: "))
+    assert ("; price_delta=yes" in summary_line) is expect_flag
+    assert "1000" not in summary_line and "1050" not in summary_line
 
 
 # END_BLOCK_HISTORY_SELECTION_AND_PROBES

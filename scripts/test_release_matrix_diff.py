@@ -19,6 +19,8 @@ import release_matrix_diff
 from test_live_matrix import LEAK, PRIVATE_PATH, MatrixEdges, _history_row, _native_card
 from test_live_matrix import matrix_edges as matrix_edges
 
+PRICE_REVIEW = "note; recorded RUB prices differ for the same item; reconcile displayed prices before release"
+
 
 def _git(root: Path, *args: str) -> str:
     result = subprocess.run(
@@ -127,6 +129,56 @@ def test_healthy_comparison_uses_separate_waves_and_exact_candidate(
     out = capsys.readouterr().out
     assert "nix: observed drift on previous tag, healthy on candidate" in out
     assert "dns: observed healthy on previous tag, healthy on candidate" in out
+
+
+@pytest.mark.req("R-LIVE-MATRIX", "R-LIVE-MATRIX.release_diff")
+@pytest.mark.parametrize("listing, card", [(91728364, 86745321), (86745321, 91728364)])
+def test_healthy_candidate_surfaces_recorded_rub_disagreement_without_changing_verdict(
+    release_repo: ReleaseRepo, capsys: pytest.CaptureFixture[str], listing: int, card: int
+) -> None:
+    prior = _observation(release_repo.old, 12)
+    candidate = _observation(release_repo.new, 15)
+    candidate["listing_card_delta"] = {"listing_rub": listing, "card_rub": card}
+    candidate["source_url"] = PRIVATE_PATH
+    release_repo.rows(prior, candidate)
+
+    assert release_repo.run("nix") == 0
+    captured = capsys.readouterr()
+    assert "nix: observed healthy on previous tag, healthy on candidate" in captured.out
+    assert captured.out.splitlines().count(f"nix: {PRICE_REVIEW}") == 1
+    assert all(secret not in captured.out + captured.err for secret in (PRIVATE_PATH, str(listing), str(card)))
+
+
+@pytest.mark.req("R-LIVE-MATRIX", "R-LIVE-MATRIX.release_diff")
+@pytest.mark.parametrize(
+    ("source", "delta"),
+    [
+        ("nix", None),
+        ("nix", {}),
+        ("nix", {"listing_rub": 10, "card_rub": 10}),
+        ("nix", {"listing_rub": True, "card_rub": 10}),
+        ("nix", {"listing_rub": 10, "card_rub": 12.5}),
+        ("nix", {"listing_rub": 0, "card_rub": 10}),
+        ("nix", {"listing_rub": 10, "card_rub": -5}),
+        ("nix", {"listing_rub": LEAK, "card_rub": 10}),
+        ("nix", {"listing_rub": 10, "card_rub": 11, "url": PRIVATE_PATH}),
+        ("nix", {"listing_native": 10, "card_native": 11}),
+        ("taobao", {"listing_rub": 10, "card_rub": 11}),
+    ],
+)
+def test_price_review_ignores_malformed_equal_foreign_and_previous_only_deltas(
+    release_repo: ReleaseRepo, capsys: pytest.CaptureFixture[str], source: str, delta: Any
+) -> None:
+    prior = _observation(release_repo.old, 12, source=source)
+    prior["listing_card_delta"] = {"listing_rub": 1001, "card_rub": 1000}
+    candidate = _observation(release_repo.new, 15, source=source)
+    candidate["listing_card_delta"] = delta
+    release_repo.rows(prior, candidate)
+
+    assert release_repo.run(source) == 0
+    captured = capsys.readouterr()
+    assert PRICE_REVIEW not in captured.out + captured.err
+    assert all(secret not in captured.out + captured.err for secret in (LEAK, PRIVATE_PATH))
 
 
 @pytest.mark.parametrize(
@@ -343,3 +395,46 @@ def test_later_skip_cannot_hide_candidate_outcome_or_partial_pair(
     capsys.readouterr()
     assert repo.run("nix") == expected
     assert f"nix: {line}" in capsys.readouterr().out
+
+
+@pytest.mark.req("R-LIVE-MATRIX", "R-LIVE-MATRIX.release_diff")
+def test_clean_python_reports_missing_workspace_instead_of_regression() -> None:
+    script = Path(release_matrix_diff.__file__).resolve()
+    result = subprocess.run(
+        [sys.executable, "-E", "-S", "-B", str(script), "--previous-tag", "v3.0.2", "--only", "nix"],
+        cwd=script.parent.parent,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 4, result.stderr
+    assert result.stdout == "" and "Traceback" not in result.stderr
+    assert "workspace packages" in result.stderr
+    assert "uv sync --frozen --all-packages" in result.stderr
+    assert "uv run --offline --frozen --no-sync" in result.stderr
+
+
+@pytest.mark.req("R-LIVE-MATRIX", "R-LIVE-MATRIX.release_diff")
+def test_missing_installed_registry_is_workspace_setup_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def missing_registry(*args: Any) -> None:
+        raise ModuleNotFoundError(name="mcp_core.sources")
+
+    monkeypatch.setattr(release_matrix_diff.live_matrix, "select_cases", missing_registry)
+    assert release_matrix_diff.main(["--previous-tag", "v3.0.2"]) == 4
+    assert "workspace packages" in capsys.readouterr().err
+
+
+@pytest.mark.req("R-LIVE-MATRIX", "R-LIVE-MATRIX.release_diff")
+@pytest.mark.parametrize("error", [ModuleNotFoundError(name="unrelated_dependency"), RuntimeError("unexpected fault")])
+def test_actual_runtime_errors_are_not_reported_as_workspace_setup(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    def fail(*args: Any) -> None:
+        raise error
+
+    monkeypatch.setattr(release_matrix_diff.live_matrix, "select_cases", fail)
+    with pytest.raises(type(error)) as caught:
+        release_matrix_diff.main(["--previous-tag", "v3.0.2"])
+    assert caught.value is error

@@ -128,3 +128,34 @@ async def test_local_number_schema_and_coercible_prices_stay_compatible(local_db
                 evaluated = await client.call_tool(_WATCH, {**_EVALUATE, "query": "Тест", "target_price_rub": value})
                 assert evaluated.structured_content["alert"]["delta_to_target_rub"] == 80 - float(value)
         assert not local_db.exists()
+
+
+@pytest.mark.req("R-COMPARE-LANDED-DUTY.validation", "R-COMPARE-LOCAL-NUMBERS")
+@pytest.mark.parametrize("value", [True, False])
+@pytest.mark.parametrize(
+    ("tool_name", "base_args"),
+    [
+        ("compare_prices", {"query": "iphone 16", "sources": ["nix"]}),
+        ("compare_basket", {"items": ["молоко", "хлеб"], "sources": ["nix"]}),
+        ("compare_from_url", {"url": "https://www.nix.ru/autocatalog/intel/CPU_756942.html", "sources": ["nix"]}),
+    ],
+)
+async def test_mcp_eur_rub_rate_rejects_bool_before_dispatch(monkeypatch, tool_name, base_args, value):
+    """JSON booleans must never coerce to 1.0/0.0 EUR/RUB rate over MCP."""
+    dispatched = []
+
+    async def forbidden(*args, **kwargs):
+        dispatched.append((args, kwargs))
+        raise AssertionError("boolean eur_rub_rate reached comparison dispatch")
+
+    monkeypatch.setattr(server, "_compare_prices_core", forbidden)
+    monkeypatch.setattr(server, "_compare_from_url_impl", forbidden)
+    async with Client(server.mcp) as client:
+        schemas = {t.name: t.input_schema for t in await client.list_tools()}
+        assert schemas[tool_name]["properties"]["eur_rub_rate"]["anyOf"] == [
+            {"exclusiveMinimum": 0, "type": "number"},
+            {"type": "null"},
+        ]
+        result = await client.call_tool(tool_name, {**base_args, "eur_rub_rate": value}, raise_on_error=False)
+    assert not dispatched
+    assert result.is_error and "bad_request" in result.content[0].text

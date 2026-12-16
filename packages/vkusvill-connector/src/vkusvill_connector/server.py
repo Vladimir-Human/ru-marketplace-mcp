@@ -140,7 +140,7 @@ def _classify_http_status(status: int, html: str, label: str, *, url: str) -> No
         raise_tool_error(RateLimitedError("vkusvill", retry_after_s=active.remaining_s if active else None))
     if status == 404:
         raise_tool_error(NotFoundError(f"{label}: page not found on VkusVill", provider="vkusvill"))
-    if status in (401, 403) and parser.looks_like_captcha(html):
+    if status in (401, 403, 503) and parser.looks_like_captcha(html):
         raise_tool_error(
             ChallengeRequiredError(
                 f"{label}: VkusVill returned an anti-bot challenge (HTTP {status})",
@@ -224,6 +224,7 @@ async def _fetch_html(url: str, *, cache_key: str, kind: str, label: str, page: 
                     backoff_s=_settings.net_backoff_s,
                     limiter=_limiter,
                     error_body_max_bytes=64_000,
+                    retry_statuses=frozenset({502, 504}),
                 )
             except RateLimitedError as exc:
                 raise_tool_error(RateLimitedError("vkusvill", retry_after_s=exc.retry_after_s))

@@ -31,6 +31,8 @@ NEVER use print() in stdio MCP — corrupts JSON-RPC. Use log_event (stderr).
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _safe_get_text: Apply bounded HTTP reads, refusal handling and transport fallback.
+# _api_refusal_reason: Classify 401/403/498 or HTML edge-wall responses uniformly across API routes.
+# _api_only_v9_refusal: Stop a strict v9 read at the first refusal, even on the secondary HTTP path.
 # _dom_fallback_reason: Classify an API refusal worth one rendered-page read.
 # _wb_card_dom: Adapt operator-browser cards into the public response model.
 # _wb_search_dom: Adapt operator-browser search with price semantics and region warnings.
@@ -58,6 +60,7 @@ import json
 import logging
 import os as os
 import re
+import sys
 from typing import Annotated, Any, NoReturn
 from urllib.parse import urlsplit
 
@@ -354,7 +357,7 @@ _IMPERSONATED_HEADERS = {k: v for k, v in WB_HEADERS.items() if k != "User-Agent
 # can say "this is a standing block, not a blip" — and nothing in this connector
 # told it about a refusal, so a 403 from a gated host was invisible to the very
 # mechanism built to notice it. 429 counts: v9 search answers it by design.
-_REFUSAL_STATUSES = frozenset({401, 403, 429})
+_REFUSAL_STATUSES = frozenset({401, 403, 429, 498})
 
 
 def _refusal_hint() -> str:
@@ -406,22 +409,29 @@ def _is_edge_wall(text: str | None) -> bool:
 # anti-bot code; 429 is deliberately absent because waiting, not a browser,
 # is the fix for a rate limit.
 _WB_API_REFUSAL_STATUSES = frozenset({401, 403, 498})
+_V9_SEARCH_URL = "https://search.wb.ru/exactmatch/ru/common/v9/search"
+
+
+def _api_only_v9_refusal(url: str, result: tuple[int, str | None, str | None]) -> bool:
+    """Stop only an API-only search. An ordinary HTML 5xx is still a server error."""
+    status, text, _ = result
+    return (
+        _settings.transport == "api"
+        and not _settings.dom_fallback
+        and url.partition("?")[0] == _V9_SEARCH_URL
+        and (status in _WB_API_REFUSAL_STATUSES or (status == 200 and _is_edge_wall(text)))
+    )
+
+
+def _api_refusal_reason(status_code: int, text: str | None) -> str | None:
+    if status_code in _WB_API_REFUSAL_STATUSES:
+        return f"HTTP {status_code}"
+    return f"HTML wall, HTTP {status_code}" if status_code != 429 and _is_edge_wall(text) else None
 
 
 def _dom_fallback_reason(status_code: int, text: str | None) -> str | None:
-    """The refusal worth one DOM read, or None when this is not a fallback case.
-
-    Only an outright refusal counts: a 401/403/498 or the edge's HTML wall page.
-    A 429, a network error, parser drift and a bad request keep their existing
-    error paths. ``WB_DOM_FALLBACK=0`` disables the fallback entirely.
-    """
-    if not _settings.dom_fallback:
-        return None
-    if status_code in _WB_API_REFUSAL_STATUSES:
-        return f"HTTP {status_code}"
-    if status_code != 429 and _is_edge_wall(text):
-        return f"HTML wall, HTTP {status_code}"
-    return None
+    """Outright API refusal (401/403/498 or HTML wall) worth one DOM read when WB_DOM_FALLBACK is on."""
+    return _api_refusal_reason(status_code, text) if _settings.dom_fallback else None
 
 
 def _dom_fallback_warning(reason: str) -> str:
@@ -489,30 +499,31 @@ async def _impersonated_get_text(url: str) -> tuple[int, str | None, str | None]
             proxy=_proxy(),
             stream=True,
         )
-        if resp.status_code == 429:
-            retry_after = parse_retry_after(resp.headers.get("retry-after"))
-            # No offer can be read from a refusal body. Close this stream
-            # without waiting to decode it as a card or browser wall.
-            close = getattr(resp, "close", None)
-            if close is not None:
+        try:
+            if resp.status_code == 429:
+                retry_after = parse_retry_after(resp.headers.get("retry-after"))
+                return 429, None, None, retry_after
+            chunks: list[bytes] = []
+            total = 0
+            for chunk in resp.iter_content():
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > MAX_BODY_BYTES:
+                    return resp.status_code, None, f"network: body exceeded {MAX_BODY_BYTES} bytes", None
+                chunks.append(chunk)
+            return resp.status_code, _decode_body(b"".join(chunks), resp.headers.get("content-type", "")), None, None
+        finally:
+            if (close := getattr(resp, "close", None)) is not None:
                 close()
-            return 429, None, None, retry_after
-        chunks: list[bytes] = []
-        total = 0
-        for chunk in resp.iter_content():
-            if not chunk:
-                continue
-            total += len(chunk)
-            if total > MAX_BODY_BYTES:
-                return resp.status_code, None, f"network: body exceeded {MAX_BODY_BYTES} bytes", None
-            chunks.append(chunk)
-        return resp.status_code, _decode_body(b"".join(chunks), resp.headers.get("content-type", "")), None, None
 
     try:
         status, text, err, retry_after = await asyncio.wait_for(asyncio.to_thread(_fetch), timeout=WB_WALL_TIMEOUT)
     except TimeoutError:  # asyncio.TimeoutError is an alias of this since 3.11
         return 0, None, f"timeout: no response within {WB_WALL_TIMEOUT}s"
     except Exception as exc:  # curl_cffi raises its own RequestsError hierarchy
+        if isinstance(exc, getattr(sys.modules.get("live_budget"), "BudgetExhausted", ())):
+            raise
         return 0, None, f"network: {exc}"
 
     if status == 429 and retry_after:
@@ -520,9 +531,11 @@ async def _impersonated_get_text(url: str) -> tuple[int, str | None, str | None]
     return status, text, err
 
 
-def _wb_rate_limited(url: str) -> RateLimitedError:
+def _wb_rate_limited(url: str, default_s: float | None = None) -> RateLimitedError:
     host = urlsplit(url).hostname or ""
-    return RateLimitedError("wb", retry_after_s=host_cooldowns().remaining(host) or _HTTP_429_DEFAULTS.get(host))
+    return RateLimitedError(
+        "wb", retry_after_s=host_cooldowns().remaining(host) or _HTTP_429_DEFAULTS.get(host) or default_s
+    )
 
 
 class _PoliteGate:
@@ -599,9 +612,10 @@ async def _safe_get_text(client: httpx.AsyncClient, url: str) -> tuple[int, str 
             raise RateLimitedError("wb", retry_after_s=remaining)
         if _needs_impersonation(url):
             result = await _impersonated_get_text(url)
-            if not _is_usable(result) and result[0] != 429:
+            if not _is_usable(result) and result[0] != 429 and not _api_only_v9_refusal(url, result):
                 fallback = await _budgeted_get_text(client, url)
-                if fallback[0] == 429 or _is_usable(fallback) or result[0] == 0:
+                # A later explicit refusal must not disappear behind an earlier transient 5xx.
+                if fallback[0] == 429 or _is_usable(fallback) or result[0] == 0 or _api_only_v9_refusal(url, fallback):
                     result = fallback
         else:
             result = await _budgeted_get_text(client, url)
@@ -613,6 +627,11 @@ async def _safe_get_text(client: httpx.AsyncClient, url: str) -> tuple[int, str 
             if host in _HTTP_429_DEFAULTS and not cooldowns.remaining(host):
                 cooldowns.record(host, _HTTP_429_DEFAULTS[host])
             _pacer.record_refusal()
+        elif _api_only_v9_refusal(url, result):
+            _pacer.record_refusal()
+            if status == 200:
+                # The CLI probe must not parse a wall as JSON and signal schema drift.
+                return status, text, "WB v9 returned an HTML wall instead of JSON"
         elif err is None and status == 200 and text is not None and not _is_edge_wall(text):
             _pacer.record_success()
         elif err is None and (status in _REFUSAL_STATUSES or _is_edge_wall(text)):
@@ -869,6 +888,7 @@ async def wb_card(
                         f"WB served an HTML wall page instead of JSON{_refusal_hint()} "
                         "(the edge decided this client is a bot; a missing dest is one way to earn it)",
                         provider="wb",
+                        status_code=status_code,
                     )
                 )
             if status_code != 200:
@@ -1276,7 +1296,7 @@ async def wb_questions(
                 raise_tool_error(TransportDownError(f"wb_questions: {err}", provider="wb"))
             if status_code == 429:
                 log_event("wb_questions.rate_limited")
-                raise_tool_error(RateLimitedError("wb", retry_after_s=30.0))
+                raise_tool_error(_wb_rate_limited(url, 30.0))
             if status_code != 200:
                 log_event("wb_questions.http_error", status=status_code, skip=offset)
                 raise_tool_error(
@@ -1445,7 +1465,7 @@ async def wb_search(
                 "spp": "30",
             }
         )
-        v9_url = f"https://search.wb.ru/exactmatch/ru/common/v9/search?{v9_params}"
+        v9_url = f"{_V9_SEARCH_URL}?{v9_params}"
         log_event(f"wb_search: {v9_url}", level=logging.DEBUG, logger_name=__name__)
         await _polite_wait()
 
@@ -1463,10 +1483,9 @@ async def wb_search(
                     return await _wb_search_dom(query, dest, page, ctx, fallback_reason=fallback_reason)
                 except Exception as exc:
                     _raise_dom_failure_after_refusal(exc, fallback_reason)
-            if status_code in (401, 403) or (status_code != 429 and _is_edge_wall(text)):
+            if (reason := _api_refusal_reason(status_code, text)) is not None:
                 # A refusal must not become a stale legacy answer (#101).
                 log_event("wb_search.refused", endpoint="v9", status=status_code)
-                reason = f"HTTP {status_code}" if status_code in (401, 403) else f"HTML wall, HTTP {status_code}"
                 raise_tool_error(
                     TransportDownError(
                         f"wb_search: search.wb.ru v9 refused ({reason}); not falling back to the stale legacy id path",
@@ -1520,12 +1539,12 @@ async def wb_search(
                 fallback_error = exc
                 log_event("wb_search.fallback_failed", error=_redact(str(exc)))
                 if v9_error is not None:
-                    if isinstance(exc, ToolError):
-                        raise
                     if isinstance(exc, RateLimitedError):
                         raise_tool_error(exc)
                     if isinstance(v9_error, ParserDriftError):
                         raise_tool_error(v9_error)
+                    if isinstance(exc, ToolError):
+                        raise
                     raise_tool_error(exc)
 
         if not products:
@@ -1654,7 +1673,7 @@ async def _fetch_first_json(urls: list[str], label: str, ctx: Context | None) ->
                 last_error = f"HTTP 404 [url={url}]"
                 continue
             if status_code == 429:
-                raise_tool_error(RateLimitedError("wb"))
+                raise_tool_error(_wb_rate_limited(url))
             if status_code != 200:
                 last_error = f"HTTP {status_code} [url={url}]"
                 continue
@@ -1691,10 +1710,9 @@ async def _search_via_search_goods(
     try:
         async with _wb_client() as client:
             status_code, text, err = await _safe_get_text(client, sg_url)
-        if status_code in (401, 403) or (status_code != 429 and _is_edge_wall(text)):
+        if (reason := _api_refusal_reason(status_code, text)) is not None:
             # A refused id list is not an empty search result (#101).
             log_event("wb_search.refused", endpoint="search_goods", status=status_code)
-            reason = f"HTTP {status_code}" if status_code in (401, 403) else f"HTML wall, HTTP {status_code}"
             raise_tool_error(
                 TransportDownError(
                     f"wb_search: legacy search-goods ids request refused ({reason})",
@@ -1703,7 +1721,7 @@ async def _search_via_search_goods(
                 )
             )
         if status_code == 429:
-            raise RateLimitedError("wb")
+            raise _wb_rate_limited(sg_url)
         if err or status_code != 200:
             raise TransportDownError(
                 _redact(err or f"wb_search search-goods: HTTP {status_code}"), provider="wb", status_code=status_code
@@ -1747,10 +1765,9 @@ async def _search_via_search_goods(
     try:
         async with _wb_client() as client:
             status_code, text, err = await _safe_get_text(client, card_url)
-        if status_code in (401, 403) or (status_code != 429 and _is_edge_wall(text)):
+        if (reason := _api_refusal_reason(status_code, text)) is not None:
             # Refused enrichment must not hide behind no_results (#101).
             log_event("wb_search.refused", endpoint="fallback_enrich", status=status_code)
-            reason = f"HTTP {status_code}" if status_code in (401, 403) else f"HTML wall, HTTP {status_code}"
             raise_tool_error(
                 TransportDownError(
                     f"wb_search: legacy card.wb.ru enrichment request refused ({reason})",

@@ -435,3 +435,22 @@ async def test_selfcheck_reports_inconclusive_on_transport_block(monkeypatch: py
     assert res.status == "inconclusive"
     assert res.checks["search"].state == "inconclusive"
     assert res.checks["card"].state == "inconclusive"
+
+
+@pytest.mark.req("R-ERRORS", "R-VKUSVILL-CONNECTOR.isolation")
+async def test_http_503_qrator_challenge_fails_fast_without_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Qrator challenge served with HTTP 503 maps to challenge_required on the first try (no retries)."""
+    hits = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal hits
+        hits += 1
+        return httpx.Response(503, text='<html><script src="/__qrator/qauth_utm_v2d.js"></script></html>')
+
+    monkeypatch.setattr(server, "build_client", lambda **_: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(server._settings, "net_retries", 2)
+    monkeypatch.setattr(server._settings, "net_backoff_s", 0.0)
+    with pytest.raises(ToolError) as exc_info:
+        await server.vkusvill_card(slug_or_url="moloko-3-49759")
+    assert error_payload(exc_info.value)["error"] == "challenge_required"
+    assert hits == 1

@@ -10,6 +10,7 @@ START_MODULE_MAP
   _git          local read-only Git metadata
   _history_at   filtered probes from one exact revision and its own package version
   _skipped_without_observation  distinguish intact zero-request listing skips from evidence
+  _recorded_rub_delta          recognize a typed, same-item RUB price disagreement
   main          report blockers, incomplete evidence, or the observed healthy comparison
 END_MODULE_MAP
 END_MODULE_CONTRACT
@@ -28,7 +29,10 @@ from typing import Any
 
 import live_matrix
 
-USAGE = "usage: python scripts/release_matrix_diff.py --previous-tag vVERSION [--only source,...]"
+USAGE = (
+    "usage: uv run --offline --frozen --no-sync python scripts/release_matrix_diff.py "
+    "--previous-tag vVERSION [--only source,...]"
+)
 REGRESSION, INCOMPLETE, INVALID = 1, 2, 4
 FULL_SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 
@@ -106,6 +110,20 @@ def _skipped_without_observation(row: dict[str, Any]) -> bool:
     )
 
 
+def _recorded_rub_delta(source: str, row: dict[str, Any]) -> bool:
+    """Read only the producer's exact same-item RUB delta schema; never print the amounts."""
+    from mcp_core.sources import BY_NAME
+
+    spec = BY_NAME.get(source)
+    if spec is None or spec.currency != "rub":
+        return False
+    delta = row.get("listing_card_delta")
+    if not isinstance(delta, dict) or set(delta) != {"listing_rub", "card_rub"}:
+        return False
+    listing, card = delta["listing_rub"], delta["card_rub"]
+    return type(listing) is int and type(card) is int and min(listing, card) > 0 and listing != card
+
+
 def _classify(source: str, before: list[dict[str, Any]], after: list[dict[str, Any]]) -> int:
     latest = next((row for row in reversed(after) if not _skipped_without_observation(row)), None)
     if latest is None or not live_matrix._measured(latest):
@@ -114,6 +132,10 @@ def _classify(source: str, before: list[dict[str, Any]], after: list[dict[str, A
     if latest is not after[-1]:
         print(f"{source}: later zero-request skip did not replace candidate evidence")
     current = latest["state"]
+    if current == "healthy" and _recorded_rub_delta(source, latest):
+        print(
+            f"{source}: note; recorded RUB prices differ for the same item; reconcile displayed prices before release"
+        )
     measured_before = [row["state"] for row in before if live_matrix._measured(row)]
     if current == "drift" and "healthy" in measured_before:
         print(f"{source}: BLOCK; previous tag was healthy, candidate drift")
@@ -134,7 +156,8 @@ def _classify(source: str, before: list[dict[str, Any]], after: list[dict[str, A
 def main(argv: list[str], root: Path = live_matrix.REPO_ROOT) -> int:
     if argv in (["--help"], ["-h"]):
         print(USAGE)
-        print("Exit codes: 0 observed healthy comparison, 1 regression, 2 pending evidence, 4 invalid input.")
+        print("Exit codes: 0 observed healthy comparison, 1 regression, 2 pending evidence, 4 invalid input or setup.")
+        print("A healthy comparison does not replace checking displayed prices before release.")
         return 0
     if (
         len(argv) not in (2, 4)
@@ -150,6 +173,15 @@ def main(argv: list[str], root: Path = live_matrix.REPO_ROOT) -> int:
         candidate = _revision(root, "HEAD")
         if previous[1] != argv[1][1:] or previous[0] == candidate[0]:
             raise ValueError("invalid previous tag")
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"mcp_core", "mcp_core.sources"}:
+            raise
+        print(
+            "release matrix diff: workspace packages are missing. Run `uv sync --frozen --all-packages`, "
+            "then use `uv run --offline --frozen --no-sync`.",
+            file=sys.stderr,
+        )
+        return INVALID
     except (ValueError, OSError, subprocess.SubprocessError):
         print("release matrix diff: invalid selection, previous tag or candidate metadata", file=sys.stderr)
         return INVALID

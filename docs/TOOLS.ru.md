@@ -46,7 +46,7 @@ Ozon Карта, Яндекс Пэй, карты лояльности супер
 
 ## Универсальные маркетплейсы (`@general`)
 
-### Wildberries — `wb_*` (8 инструментов, HTTP / CDP при 403 / opt-in API)
+### Wildberries — `wb_*` (8 инструментов, HTTP / CDP при отказе API / opt-in API)
 
 | Инструмент | Что делает |
 | --- | --- |
@@ -59,9 +59,11 @@ Ozon Карта, Яндекс Пэй, карты лояльности супер
 | `wb_categories(root, max_depth)` | Дерево каталога с шардами и запросами WB |
 | `wb_category_products(shard, query, page, sort, dest)` | Товары категории по `shard` и `query` (разделы `blackhole` честно отмечаются как не имеющие выдачи) |
 
-Если с вашего адреса API WB отвечает 403, `wb_search` и `wb_card` сами
-перечитывают запрос через отрисованную страницу в вашем Chrome (`WB_DOM_FALLBACK=1`
-по умолчанию; `WB_DOM_FALLBACK=0` отключает переход; `WB_TRANSPORT=dom` читает
+Если с вашего адреса API WB отказывает (HTTP 401, 403, 498 или HTML-заглушка),
+`wb_search` и `wb_card` сами перечитывают запрос через отрисованную страницу в
+вашем Chrome (`WB_DOM_FALLBACK=1` по умолчанию; при `WB_DOM_FALLBACK=0` отказ на
+`search.wb.ru` v9 сразу возвращает `transport_down` без повторного HTTP-запроса,
+устаревшего запасного пути и запуска Chrome; `WB_TRANSPORT=dom` читает
 только DOM). В DOM-поиске `price_rub` — цена по WB Кошельку (`price_kind: wallet`),
 а карточка отдаёт обычную, Кошелёк и зачёркнутую цены раздельно. Подробности:
 [ANTI_BOT.md](ANTI_BOT.md#when-the-api-refuses-rendered-pages-wb_transportdom) и
@@ -79,8 +81,12 @@ Ozon Карта, Яндекс Пэй, карты лояльности супер
 Двухуровневый доступ: TLS-имперсонация, затем fetch внутри вашего Chrome по CDP
 при челлендже ([CDP_SETUP.md](CDP_SETUP.md)). Поскольку Ozon объединяет отзывы
 соседних SKU и даже других брендов в общий пул, каждый отзыв несёт `item_id`, а
-ответ возвращает `requested_item_id`, `own_reviews` и `pool_variants`. Opt-in
-Seller API (`OZON_CLIENT_ID` + `OZON_API_KEY`) описан в
+ответ возвращает `requested_item_id`, `own_reviews` и `pool_variants`. Чтобы
+прочитать один уже открытый в локальном Chrome товар без навигации, кликов и
+перехода на HTTP, задайте `OZON_API_MODE=web` и числовой `OZON_OPEN_CARD_SKU`:
+в этом режиме `ozon_card` и `ozon_seller` читают только выбранную вкладку и её
+публичную подсказку «О магазине» (`tier_used: cdp_open_card`), не меняя вкладку.
+Opt-in Seller API (`OZON_CLIENT_ID` + `OZON_API_KEY`) описан в
 [OFFICIAL_APIS.md](OFFICIAL_APIS.md).
 
 ### Яндекс Маркет — `yandex_*` (2 инструмента, HTTP / opt-in API)

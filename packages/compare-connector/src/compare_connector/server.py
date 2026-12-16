@@ -11,7 +11,7 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 # REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-UNIT-PRICE; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT; R-CACHE-AND-FAULT-ISOLATION.
 # DEPENDS: FastMCP; mcp_core runtime/source_selection/sources/fx_cbr/price_history; basket (multi-item aggregation + bounded concurrency); customs (RF duty math); decide (the ranking decision); isolation (pre-flight cooldown fast-fail and isolated task gather); review_signals; source_error; url_compare; identity; models_output; unit_price; vision_policy; source servers.
 # SCHEMA: R-COMPARE-SOURCE-SELECTION.descriptions names only registry sources supporting comparison text search.
-# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; M-COMPARE; M-COMPARE-BASKET; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-COMPARE-ISOLATION; M-FX-CBR; M-PRICE-HISTORY; M-URL-COMPARE; M-REVIEW-SIGNALS; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
+# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-VERIFY-PRICE-TYPE; R-COMPARE-LOCAL-NUMBERS; R-COMPARE-UNIT-PRICE; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; M-COMPARE; M-COMPARE-BASKET; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-COMPARE-ISOLATION; M-FX-CBR; M-PRICE-HISTORY; M-URL-COMPARE; M-REVIEW-SIGNALS; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _available_sources: Apply selection before defensive imports; report unavailable connectors.
@@ -463,6 +463,19 @@ async def _compare_prices_core(
     return response
 
 
+_MAX_SQLITE_WATCH_ID = 2**63 - 1
+
+
+def _reject_boolean_number(message: str) -> BeforeValidator:
+    # Check before the MCP binder can turn a boolean into price 0/1 or watch id 1.
+    def check(value: Any) -> Any:
+        if isinstance(value, bool):
+            raise_tool_error(BadRequestError(message))
+        return value
+
+    return BeforeValidator(check)
+
+
 @mcp.tool(
     name="compare_prices",
     annotations=ToolAnnotations(
@@ -514,6 +527,7 @@ async def compare_prices(
             allow_inf_nan=False,
             description="EUR/RUB rate for pre-2027 cross-border duty; falls back to COMPARE_EUR_RUB_RATE.",
         ),
+        _reject_boolean_number("eur_rub_rate must be a finite positive number"),
     ] = None,
     ctx: Context | None = None,
 ) -> CompareResponse:
@@ -597,6 +611,7 @@ async def compare_basket(
             allow_inf_nan=False,
             description="EUR/RUB rate for pre-2027 cross-border duty; falls back to COMPARE_EUR_RUB_RATE.",
         ),
+        _reject_boolean_number("eur_rub_rate must be a finite positive number"),
     ] = None,
     ctx: Context | None = None,
 ) -> BasketResponse:
@@ -677,6 +692,7 @@ async def compare_from_url(
     eur_rub_rate: Annotated[
         float | None,
         Field(default=None, gt=0, allow_inf_nan=False, description="Optional EUR/RUB rate for pre-2027 customs duty."),
+        _reject_boolean_number("eur_rub_rate must be a finite positive number"),
     ] = None,
 ) -> UrlCompareResponse:
     """Inspect a marketplace product URL and find cheaper comparable offers across other stores.
@@ -693,19 +709,6 @@ async def compare_from_url(
         )
     except ConnectorError as exc:
         raise_tool_error(exc)
-
-
-_MAX_SQLITE_WATCH_ID = 2**63 - 1
-
-
-def _reject_boolean_number(message: str) -> BeforeValidator:
-    # Check before the MCP binder can turn a boolean into price 0/1 or watch id 1.
-    def check(value: Any) -> Any:
-        if isinstance(value, bool):
-            raise_tool_error(BadRequestError(message))
-        return value
-
-    return BeforeValidator(check)
 
 
 @mcp.tool(

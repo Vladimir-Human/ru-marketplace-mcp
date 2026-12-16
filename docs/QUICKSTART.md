@@ -38,7 +38,7 @@ servers without running the test suite or installing Node.
 | --- | --- | --- |
 | **`compare`** *(default)*<br>`compare-mcp` | 9 tools · 6 prompts · ≈3.9k | Compare prices, baskets, URLs, price history, review signals, watchlists & verify offers |
 | **`decision`**<br>`decision-mcp` | 10 tools · 6 prompts · ≈4.2k | Compare + `decision_inspect` shortlist card/reviews |
-| **`full`**<br>`marketplace-mcp` | 123 tools · 6 prompts · ≈44.9k | Direct per-store search, reviews, seller IDs, groceries, DIY, pharmacy, digital & Cian (`MARKETPLACE_SOURCES` + `@category` presets narrow it) |
+| **`full`**<br>`marketplace-mcp` | 123 tools · 6 prompts · ≈44.8k | Direct per-store search, reviews, seller IDs, groceries, DIY, pharmacy, digital & Cian (`MARKETPLACE_SOURCES` + `@category` presets narrow it) |
 | Single store<br>`--per-source` | 2–8 tools · min. | Only one connector out of 54 console scripts (`wb-mcp`, `ozon-mcp`, `vkusvill-mcp`, `cian-mcp`, …) |
 
 Start with the guided setup:
