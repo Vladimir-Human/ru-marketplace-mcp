@@ -1,3 +1,3 @@
 """Youla.ru MCP connector."""
 
-__version__ = "3.0.2"
+__version__ = "3.1.0"
