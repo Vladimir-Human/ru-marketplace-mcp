@@ -9,6 +9,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Glama score](https://glama.ai/mcp/servers/Vladimir-Human/ru-marketplace-mcp/badges/score.svg)](https://glama.ai/mcp/servers/Vladimir-Human/ru-marketplace-mcp)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-vladimir-human-ru-marketplace-mcp-ac2a7995/badge.svg)](https://www.tensorblock.co/mcp/servers/github-vladimir-human-ru-marketplace-mcp-ac2a7995)
+
 Live prices, stock, ratings, reviews, and seller legal details across 51 Russian and Chinese stores: general marketplaces, PC hardware and electronics, 12 grocery and express chains, 6 DIY chains, 4 pharmacy chains, 5 digital goods and gaming stores, books, beauty, fashion, kids, classifieds, and Cian real estate. The distribution ships 53 MCP servers (54 stdio console scripts), 123 unified tools, 6 built-in MCP prompts, and 53 Agent Skills in `skills/`.
 
 `compare_prices` and `compare_basket` compute the actual checkout cost: they separate accessories, refurbished units, and lookalike SKUs (`cheapest_comparable`), keep conditional WB Wallet, Ozon Card, Yandex Pay, and loyalty-card offers out of everyday rankings, normalize pack sizes to `RUB/kg` and `RUB/L` (`sort_by="unit_price"`), estimate RF cross-border customs duty (2026 EAEU / 2027+ FZ No. 363-FZ 22% VAT), and flag inflated struck-through discounts. Connectors are strictly read-only, keyless by default, and never solve CAPTCHAs: 30 stores use anonymous HTTP, 3 use hybrid HTTP + Chrome CDP, 18 run inside your local Chrome (only Taobao and Megamarket need a shopper login), and 4 support opt-in read-only Official/Partner APIs ([docs/OFFICIAL_APIS.md](docs/OFFICIAL_APIS.md)).
