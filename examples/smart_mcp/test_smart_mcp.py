@@ -1,5 +1,6 @@
 """Offline contracts with synthetic Smart catalog rows and no browser or network."""
 
+import asyncio
 import json
 import unittest
 from unittest.mock import patch
@@ -120,6 +121,7 @@ class SmartTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads(self.requests[-1].content)["Артикул"], "001")
         self.assertEqual({key: item[key] for key in row}, row)
         self.assertEqual(item["ingredients"], "Овёс")
+        self.assertFalse(item["ingredients_truncated"])
         self.assertEqual(item["nutrition_per_100g"][0]["amount"], "500 кДж / 120 ккал")
         self.assertEqual(item["price_rub"], 60)
         self.assertEqual(item["card_price_rub"], 48)
@@ -128,6 +130,15 @@ class SmartTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("promo_quantity", item)
         self.assertNotIn("promo_price_rub", item)
         self.assertFalse(item["promo_confirmed"])
+
+    async def test_long_ingredient_list_is_marked_incomplete(self):
+        self.sale = response(
+            table("Товары", PRODUCT),
+            table("МногострочныеСвойства", {"name": "Состав", "value": "а" * 3000 + " орехи"}),
+        )
+        item = (await smart.smart_product(CITY, "001"))["item"]
+        self.assertEqual(len(item["ingredients"]), 3000)
+        self.assertTrue(item["ingredients_truncated"])
 
     async def test_multi_buy_does_not_imply_pack_size(self):
         sale = dict(PRODUCT, Тег="При покупке 2-х", Наименование="Набор 3 х 200г", ДатаОкончания="2030-02-01T12:00:00")
@@ -195,6 +206,22 @@ class SmartTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ToolError, "rate_limited"):
                 await smart.smart_search(CITY, "чай")
         self.assertEqual(len(self.requests), 4)
+
+    async def test_concurrent_call_respects_first_calls_cooldown(self):
+        async def throttled(request):
+            self.requests.append(request)
+            # Let the other task start before the response installs the host cooldown.
+            await asyncio.sleep(0)
+            return httpx.Response(429, headers={"Retry-After": "30"})
+
+        with patch.object(smart, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(throttled))):
+            results = await asyncio.gather(
+                smart.smart_search(CITY, "чай"), smart.smart_promotions(CITY), return_exceptions=True
+            )
+        self.assertEqual(len(self.requests), 1)
+        for result in results:
+            self.assertIsInstance(result, ToolError)
+            self.assertIn("rate_limited", str(result))
 
     async def test_html_and_oversized_results_do_not_become_empty_lists(self):
         for self.sale in (

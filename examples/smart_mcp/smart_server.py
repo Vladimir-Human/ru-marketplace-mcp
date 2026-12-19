@@ -2,12 +2,18 @@
 
 import asyncio
 import json
+import os
 import re
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 
 import httpx
+
+os.environ["FASTMCP_ENV_FILE"] = os.devnull
+os.environ["FASTMCP_TELEMETRY_MODE"] = "off"
+os.environ["FASTMCP_CHECK_FOR_UPDATES"] = "off"
+
 from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from mcp_core.challenge import classify_http_challenge
@@ -27,6 +33,9 @@ from pydantic import Field
 BASE = "https://smart.swnn.ru"
 API = BASE + "/WS/hs/exchange"
 PACING = RateLimiter(min_gap_s=3)
+# The shared transport checks host cooldowns before it waits on the rate limiter.
+# Serialize lookups so queued calls see a 429 from the previous response.
+CATALOG_LOCK = asyncio.Lock()
 CITY_LIST = API + "/getTerritoriesIndividuals/?fromSite"
 City = Annotated[str, Field(min_length=2, max_length=100, description="Exact city name in Russian, without an address")]
 Limit = Annotated[int, Field(ge=1, le=20)]
@@ -118,7 +127,7 @@ async def _catalog(
     if len(city) < 2:
         raise_tool_error(BadRequestError("A city is required"))
     try:
-        async with asyncio.timeout(45), _client() as client:
+        async with asyncio.timeout(45), CATALOG_LOCK, _client() as client:
             code, name = _resolve_city(await _read(client, CITY_LIST), city)
             request = {**body, "КодТерритории": code, "Дискаунтер": True, "ТипДоставки": "БезДоставки"}
             return name, await _read(client, f"{API}/{operation}/1/1/1?noauth", request)
@@ -294,8 +303,9 @@ async def smart_product(city: City, sku: Annotated[str, Field(pattern=r"^[0-9]{1
     if type(days) is int and 0 < days < 9999:
         item["shelf_life_days"] = days
     for prop in _table(payload, "МногострочныеСвойства", optional=True):
-        if prop.get("name") == "Состав" and (value := _text(prop.get("value"), 3000)):
-            item["ingredients"] = value
+        if prop.get("name") == "Состав" and (value := _text(prop.get("value"), 3001)):
+            item["ingredients"] = value[:3000]
+            item["ingredients_truncated"] = len(value) > 3000
     item["categories"] = [
         label for row in _table(payload, "ХлебныеКрошки", optional=True) if (label := _text(row.get("name")))
     ][:8]
