@@ -1,6 +1,6 @@
 # ru-marketplace-mcp — MCP Servers for 51 Russian & Chinese Stores
 
-[Русский](README.md) · **English** · [AI Agent Install Guide](llms-install.md) · [llms.txt](llms.txt) · [Per-Store Tool Guide](docs/TOOLS.en.md)
+[Русский](README.md) · **English** · [AI Agent Install Guide](llms-install.md) · [llms.txt](llms.txt) · [Per-Store Tool Guide](docs/TOOLS.en.md) · [Notes on X](https://x.com/Vladimir_Human)
 
 [![Tests & CI](https://github.com/Vladimir-Human/ru-marketplace-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Vladimir-Human/ru-marketplace-mcp/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/ru-marketplace-mcp.svg)](https://pypi.org/project/ru-marketplace-mcp/)
