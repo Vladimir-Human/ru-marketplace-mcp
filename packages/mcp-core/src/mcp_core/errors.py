@@ -359,6 +359,8 @@ def error_next_step(
         refused = re.sub(r"[.!?]+(?:\s+|$)", "; ", str(payload.get("message", "access"))).strip(" ;")
         return f"Access for `{tool}` is refused ({refused}); do not retry because a retry will not help."
     if code == ErrorCode.AUTH_MISSING:
+        if payload.get("provider") == "lavka":
+            return "Anonymous catalog access is unavailable; do not log in or supply credentials. Use another source."
         setting = source.auth_setting if source is not None else None
         action = (
             f"set `{setting}` in the server environment" if setting else "restore the source's authenticated session"

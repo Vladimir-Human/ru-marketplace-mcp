@@ -45,6 +45,8 @@ from mcp_core.cache import TTLCache
 from mcp_core.errors import (
     BadRequestError,
     ChallengeRequiredError,
+    ConnectorError,
+    ErrorCode,
     NotFoundError,
     ParserDriftError,
     RateLimitedError,
@@ -206,7 +208,17 @@ async def _bootstrap_session(*, force: bool = False) -> tuple[str, str, dict[str
                 TransportDownError(f"lavka_bootstrap: upstream HTTP {status}", provider="lavka", status_code=status)
             )
 
-        ap, bff = parser.extract_csrf_tokens(html)
+        try:
+            ap, bff = parser.extract_csrf_tokens(html)
+        except parser.GuestBootstrapUnavailable:
+            # The storefront returned 200, not 401. Stop before any catalog request.
+            raise_tool_error(
+                ConnectorError(
+                    ErrorCode.AUTH_MISSING,
+                    "lavka_bootstrap: storefront returned an empty anonymous guest credential; catalog not requested",
+                    provider="lavka",
+                )
+            )
         if not ap or not bff:
             raise_tool_error(
                 ParserDriftError(
