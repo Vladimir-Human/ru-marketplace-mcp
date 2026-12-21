@@ -387,3 +387,25 @@ async def test_bad_seller_id_on_mcp_wire_is_typed_and_never_echoes_input(monkeyp
             assert marker not in text and marker not in caplog.text
             assert json.loads(text)["error"] == "bad_request"
     fetch.assert_not_awaited()
+
+
+@pytest.mark.req("R-OZON-SELLER.disclosure", "R-GUIDE-CONTRACTS")
+async def test_link_only_card_and_guide_on_mcp_wire(monkeypatch):
+    """#382: a numeric storefront suffix does not identify the current offer."""
+    from fastmcp import Client
+    from mcp_core.resources import guide_uri
+
+    monkeypatch.setenv("OZON_API_MODE", "web")
+    monkeypatch.delenv("OZON_OPEN_CARD_SKU", raising=False)
+    link = "https://www.ozon.ru/seller/example-567/"
+    card = {"widgetStates": {"webProductHeading-1": {"title": "Example", "seller": {"name": "Example", "link": link}}}}
+    fetch = AsyncMock(return_value=(200, json.dumps(card), "curl_cffi"))
+    monkeypatch.setattr(server, "_fetch_composer", fetch)
+    async with Client(server.mcp) as client:
+        product = (await client.call_tool("ozon_card", {"sku_or_path": "123"})).structured_content
+        assert product["seller"] == {"name": "Example", "link": link, "seller_id": None}
+        for tool in ("ozon_card", "ozon_seller"):
+            guide = (await client.read_resource(guide_uri(tool)))[0].text.split("## Error Format")[0]
+            assert "seller.link" in guide and "seller.seller_id" in guide, tool
+            assert "independently verified" in " ".join(guide.split()), tool
+    fetch.assert_awaited_once()
