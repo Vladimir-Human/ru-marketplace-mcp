@@ -52,6 +52,9 @@ def test_install_per_source_keeps_the_old_block(capsys):
     assert '"taobao"' in out
     assert '"aliexpress"' in out
     assert "marketplace-mcp" in out
+    vkusvill_note = next(line for line in out.splitlines() if "fresh grocery & supermarket catalog" in line)
+    assert "challenge_required" in vkusvill_note
+    assert "dormant" not in vkusvill_note
 
 
 def test_config_block_covers_all_servers():

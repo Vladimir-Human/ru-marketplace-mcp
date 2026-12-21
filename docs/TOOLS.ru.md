@@ -139,7 +139,7 @@ Partner API (`YANDEX_MARKET_API_KEY`) описан в [OFFICIAL_APIS.md](OFFICIA
 
 | Площадка | Инструменты | Доступ | Особенности |
 | --- | --- | --- | --- |
-| ВкусВилл (`vkusvill`) | `vkusvill_search`, `vkusvill_card` | HTTP | Анонимный SSR HTML, вес и цена за кг |
+| ВкусВилл (`vkusvill`) | `vkusvill_search`, `vkusvill_card` | HTTP | Анонимный SSR HTML; Qrator может вернуть `challenge_required` при поиске или открытии карточки. Такой ответ не содержит цен. При успешном запросе доступны вес и цена за кг. |
 | Глобус (`globus`) | `globus_search`, `globus_card` | HTTP | Next.js SSR; разделение обычной, карточной, оптовой и удельной цены |
 | Магнит (`magnit`) | `magnit_search`, `magnit_card` | HTTP | `webgate/v2` JSON; обычная цена и «По карте» разделены |
 | Ашан (`auchan`) | `auchan_search`, `auchan_card` | HTTP | `/v1/` JSON API; «Карта АШАН» и кулинария «за 100 г» помечены явно |

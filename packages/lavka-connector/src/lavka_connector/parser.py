@@ -199,8 +199,12 @@ def sanitize_image_url(raw: Any) -> str | None:
 
 
 # START_BLOCK_CAPTCHA_AND_CSRF
+class GuestBootstrapUnavailable(ValueError):
+    """Recognized page schema explicitly provided no anonymous guest credential."""
+
+
 def extract_csrf_tokens(html: str) -> tuple[str, str]:
-    """Extract (authProxyCsrfToken, csrfToken) from Lavka root page HTML in linear time."""
+    """Read storefront tokens; raise GuestBootstrapUnavailable on a recognized empty guest field."""
     if not isinstance(html, str) or not html:
         return "", ""
     open_match = _PAGE_PROPS_OPEN_RE.search(html)
@@ -215,8 +219,14 @@ def extract_csrf_tokens(html: str) -> tuple[str, str]:
         return "", ""
     if not isinstance(data, dict):
         return "", ""
-    ap = _scalar_str(data.get("authProxyCsrfToken"))
-    bff = _scalar_str(data.get("csrfToken"))
+    ap = data.get("authProxyCsrfToken")
+    bff = data.get("csrfToken")
+    if not isinstance(ap, str) or not isinstance(bff, str):
+        return "", ""
+    ap, bff = ap.strip(), bff.strip()
+    # Distinguish a known explicit empty field from schema drift or broken HTML.
+    if not ap and bff:
+        raise GuestBootstrapUnavailable
     return ap, bff
 
 

@@ -1520,6 +1520,7 @@
     <test file="packages/mcp-core/tests/test_guide_contracts.py" name="test_aliexpress_challenge_guide_matches_wire_error" requirements="R-GUIDE-CONTRACTS" title="R-GUIDE-CONTRACTS: x5sec is challenge_required, not transport_down." />
     <test file="packages/mcp-core/tests/test_guide_contracts.py" name="test_each_guide_matches_public_tool_answer" requirements="R-GUIDE-CONTRACTS" title="R-GUIDE-CONTRACTS: no undocumented or phantom serialized fields." />
     <test file="packages/mcp-core/tests/test_guide_contracts.py" name="test_price_and_partial_notes_match_wire" requirements="R-GUIDE-CONTRACTS" title="R-GUIDE-CONTRACTS: conditional, absent, partial and empty are different." />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_link_only_card_and_guide_on_mcp_wire" requirements="R-GUIDE-CONTRACTS" title="#382: a numeric storefront suffix does not identify the current offer." />
   </requirement>
   <requirement id="R-HEALTH-CONTRACT" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
     <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_offer_completeness_and_recovery" requirements="R-HEALTH-CONTRACT" />
@@ -1633,6 +1634,8 @@
     <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_selfcheck_bypasses_cache_and_gates_on_price" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
     <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_selfcheck_picks_priced_canary_and_gates_on_health_warnings" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
     <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_version_tools_and_docstrings" requirements="R-LAVKA-CONNECTOR.hosts-and-identity" />
+    <test file="packages/lavka-connector/tests/test_server.py" name="test_public_mcp_guest_bootstrap" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" title="A real public MCP call over a synthetic transport; never contacts the shop." />
+    <test file="packages/lavka-connector/tests/test_server.py" name="test_public_mcp_guides_document_guest_bootstrap" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
   </requirement>
   <requirement id="R-LEMANAPRO-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/lemanapro-connector/tests/test_lemanapro.py" name="test_all_oos_search_healthy_and_drift_uncached" requirements="R-LEMANAPRO-CONNECTOR.cache" />
@@ -2452,6 +2455,7 @@
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_card_id_round_trips_to_public_seller" requirements="R-OZON-SELLER,R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_current_seller_cell_requires_an_explicit_seller_id" requirements="R-OZON-SELLER.disclosure" title="Synthetic: sellerId is meaningful if present, a UI cell's id is not." />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_invalid_ids_and_official_mode_do_not_fetch" requirements="R-OZON-SELLER" />
+    <test file="packages/ozon-connector/tests/test_seller.py" name="test_link_only_card_and_guide_on_mcp_wire" requirements="R-OZON-SELLER.disclosure" title="#382: a numeric storefront suffix does not identify the current offer." />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_malformed_second_name_does_not_make_codes_attributable" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_mixed_names_do_not_export_contact_or_address" requirements="R-OZON-SELLER.disclosure" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_no_seller_text_in_transport_failures" requirements="R-OZON-SELLER.disclosure" />

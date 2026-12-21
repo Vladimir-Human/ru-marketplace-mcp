@@ -159,7 +159,11 @@ async def test_every_code_and_listed_tool_names_a_next_call(error_server, code: 
             if code == ErrorCode.PERMISSION_DENIED:
                 assert "query must be valid" in step and "retry will not help" in step
             if code == ErrorCode.AUTH_MISSING:
-                assert "Ask the user" in step and "agent must not set keys" in step
+                if source and source.name == "lavka":
+                    assert calls == {"marketplace_sources"}
+                    assert "do not log in or supply credentials" in step and "retry" not in step
+                else:
+                    assert "Ask the user" in step and "agent must not set keys" in step
             if code == ErrorCode.BAD_REQUEST:
                 assert "query" in step
             if code == ErrorCode.CHALLENGE_REQUIRED:

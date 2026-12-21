@@ -277,3 +277,84 @@ async def test_lavka_selfcheck_picks_priced_canary_and_gates_on_health_warnings(
     dres = await server.lavka_selfcheck()
     assert dres.status == "drift_detected"
     assert dres.checks["search"].state == "drift"
+
+
+@pytest.mark.req("R-LAVKA-CONNECTOR.transport-cache-selfcheck")
+@pytest.mark.parametrize(
+    "mode",
+    ["unavailable", "malformed", "numeric-guest", "numeric-companion", "numeric-companion-empty-guest", "usable"],
+)
+async def test_public_mcp_guest_bootstrap(
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
+) -> None:
+    """A real public MCP call over a synthetic transport; never contacts the shop."""
+    from fastmcp import Client
+    from mcp_core.runtime import install_tool_error_middleware
+
+    monkeypatch.setattr(server.mcp, "middleware", list(server.mcp.middleware))
+    install_tool_error_middleware(server.mcp)
+
+    props: dict[str, str | int] = {"csrfToken": "synthetic-bff"}
+    if mode != "malformed":
+        props["authProxyCsrfToken"] = "synthetic-guest"
+    if mode in ("unavailable", "numeric-companion-empty-guest"):
+        props["authProxyCsrfToken"] = ""
+    if mode == "numeric-guest":
+        props["authProxyCsrfToken"] = 12345
+    if mode in ("numeric-companion", "numeric-companion-empty-guest"):
+        props["csrfToken"] = 23456
+    methods: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        methods.append(request.method)
+        if request.method == "GET":
+            html = '<script id="__page_props__-data">' + json.dumps(props) + "</script>"
+            return httpx.Response(200, text=html)
+        assert request.method == "POST"
+        return httpx.Response(200, json=_load("search_milk.json"))
+
+    def build_mock(**kwargs: Any) -> httpx.AsyncClient:
+        return httpx.AsyncClient(transport=httpx.MockTransport(handler), headers=kwargs.get("headers"))
+
+    monkeypatch.setattr(server, "build_client", build_mock)
+    async with Client(server.mcp) as client:
+        result = await client.call_tool("lavka_search", {"query": "milk", "limit": 1}, raise_on_error=False)
+    if mode == "usable":
+        assert not result.is_error
+        assert result.structured_content["_meta"]["healthy"] is True
+        assert result.structured_content["items"][0]["price_rub"] > 0
+        assert methods == ["GET", "POST"]
+        return
+
+    assert result.is_error
+    payload = json.loads(result.content[0].text)
+    assert payload["error"] == ("auth_missing" if mode == "unavailable" else "parser_drift")
+    assert "status_code" not in payload
+    assert "synthetic-bff" not in result.content[0].text
+    assert methods == ["GET"]
+    if mode == "unavailable":
+        assert payload["retryable"] is False
+        assert payload["next_step"] == (
+            "Anonymous catalog access is unavailable; do not log in or supply credentials; use another source."
+        )
+        check = await server.lavka_selfcheck()
+        assert check.status == "inconclusive" and check.healthy is None
+        assert check.checks["search"].reason == "not_authenticated"
+        assert check.checks["card"].reason == "upstream_prerequisite_unavailable"
+        assert methods == ["GET", "GET"]
+        async with Client(server.mcp) as client:
+            card = await client.call_tool("lavka_card", {"product_id_or_url": "test-milk"}, raise_on_error=False)
+        assert card.is_error and json.loads(card.content[0].text)["error"] == "auth_missing"
+        assert methods == ["GET", "GET", "GET"]
+
+
+@pytest.mark.req("R-LAVKA-CONNECTOR.transport-cache-selfcheck")
+async def test_public_mcp_guides_document_guest_bootstrap() -> None:
+    from fastmcp import Client
+
+    async with Client(server.mcp) as client:
+        for tool in ("lavka_search", "lavka_card"):
+            guide = (await client.read_resource(f"guide://lavka/{tool}"))[0].text
+            assert "auth_missing" in guide and "before requesting the catalog" in guide
+            assert "mistyped bootstrap fields" in guide

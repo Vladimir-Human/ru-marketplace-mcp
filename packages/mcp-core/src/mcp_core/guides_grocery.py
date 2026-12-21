@@ -334,8 +334,10 @@ strictly from everyday price_rub and pack weight.
 ## Error Format
 
 ToolError: BadRequestError on empty query or invalid coordinates; ChallengeRequiredError on
-Yandex SmartCaptcha; RateLimitedError on HTTP 429; TransportDownError on HTTP/CSRF/network
-failure; ParserDriftError on unreadable Lavka search JSON.""",
+Yandex SmartCaptcha; RateLimitedError on HTTP 429; TransportDownError on other HTTP/network
+failures; ParserDriftError on missing or mistyped bootstrap fields or unreadable search JSON.
+An explicitly empty guest credential with a nonempty string companion returns `auth_missing`
+before requesting the catalog. No login or credentials are expected; use another source.""",
     "lavka_card": """## Return Format
 
 LavkaCardResponse; the serialized fields and aliases are generated below.
@@ -347,7 +349,10 @@ first-order and Plus/Pay prices stay separate.
 
 ToolError: BadRequestError on off-host, non-standard port, control chars or malformed ID/URL;
 NotFoundError on HTTP 404 / PRODUCT_NOT_FOUND; ChallengeRequiredError on SmartCaptcha;
-RateLimitedError on HTTP 429; ParserDriftError on card ID/slug mismatch or schema drift.""",
+RateLimitedError on HTTP 429; TransportDownError on other HTTP/network failures;
+ParserDriftError on missing or mistyped bootstrap fields, card ID/slug mismatch or schema drift.
+An explicitly empty guest credential with a nonempty string companion returns `auth_missing`
+before requesting the catalog. No login or credentials are expected; use another source.""",
     "yandex_eda_search": """## Return Format
 
 YandexEdaSearchResponse; the serialized fields and aliases are generated below.

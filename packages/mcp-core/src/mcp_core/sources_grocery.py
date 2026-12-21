@@ -38,7 +38,10 @@ GROCERY_SOURCES: tuple[SourceSpec, ...] = (
         access="anonymous_http",
         currency="rub",
         text_search=True,
-        note="anonymous HTTP — Russian fresh grocery & supermarket catalog (Qrator dormant at polite pace)",
+        note=(
+            "VkusVill: anonymous HTTPS — fresh grocery & supermarket catalog; "
+            "search or card can return challenge_required (Qrator)"
+        ),
     ),
     SourceSpec(
         name="globus",

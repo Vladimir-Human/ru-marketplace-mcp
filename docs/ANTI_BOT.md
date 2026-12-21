@@ -60,7 +60,7 @@ network, OS or session.
 | KNS | ✅ works | none observed (anonymous HTML) | ✅ |
 | NIX | ✅ works | none observed (FastSearch JSON + cp1251 HTML + live `goods.php?view=offers` hydration) | ✅ |
 | OnlineTrade | ❌ ServicePipe wall | ServicePipe (`/xpvnsulc/` / `js-challenge-loader`) | ✅ via your Chrome |
-| VkusVill (`vkusvill.ru`) | ✅ works | Qrator (dormant on search at 1.5s polite pace; card pages may still hit a Qrator access check → `challenge_required`; HTTP 429 honours `Retry-After` cooldowns) | ✅ |
+| VkusVill (`vkusvill.ru`) | Conditional: anonymous HTTPS | Search or card can return `challenge_required`. [#383](https://github.com/Vladimir-Human/ru-marketplace-mcp/issues/383) reports Qrator HTTP 401 on the first search request; the 1.5s request gap does not guarantee access. Stop on a challenge; no prices are available from that response. HTTP 429 separately honours `Retry-After`. | ✅ |
 | Globus (`www.globus.ru`) | ✅ works | none observed (anonymous Next.js SSR `__NEXT_DATA__`; `online.globus.ru` 301 → `www.globus.ru`) | ✅ |
 | Magnit (`magnit.ru`) | ✅ works (anonymous HTTPS `webgate/v2` JSON) | ServicePipe (`x-sp-crid`, dormant at 1.5s polite pace) | ✅ |
 | Lenta (`lenta.com`) | ❌ 401 Qrator (`/__qrator/qauth.js`) | Qrator JS proof-of-work (auto-clears in ~4s in Chrome, no login; in-page `api-gateway/v1/catalog/items` JSON) | ✅ via your Chrome |
@@ -70,7 +70,7 @@ network, OS or session.
 | Perekrestok (`www.perekrestok.ru`) | ❌ ServicePipe JS wall (~1.8 KB) | ServicePipe JS loader (`servicepipe.tech`, `x-sp-crid`) blocks anonymous HTTP; warm Chrome CDP serves same-origin `/api/customer/1.4.1.0/catalog/product/*` JSON | ✅ via your Chrome |
 | Azbuka Vkusa (`av.ru`) | ❌ ServicePipe / HTTP 450 | ServicePipe JS loader (`/exhkqyad`, `/xpvnsulc/`) + HTTP 450 on `/robots.txt` for anonymous HTTP; warm Chrome CDP serves SSR `#__NUXT_DATA__` at `/search?freeText=` and OCC JSON at `/occ/api/products/<code>` | ✅ via your Chrome |
 | Dixy (`dixy.ru`) | ❌ 403 QRATOR on listing API | QRATOR returns HTTP 403 on anonymous `/ajax/listing-json.php`; warm Chrome CDP serves paginated JSON listing & SSR `module.initElementData` on `/product/<slug>/` | ✅ via your Chrome |
-| Yandex Lavka (`lavka.yandex.ru`) | ✅ works (anonymous HTTP + CSRF bootstrap) | SmartCaptcha (dormant at polite `min_gap=3.5s` pace); anonymous guest `GET /` yields CSRF tokens for `/api/v1/providers/*` | ✅ |
+| Yandex Lavka (`lavka.yandex.ru`) | Conditional: the storefront must issue usable anonymous guest credentials | An explicitly empty guest credential ([#384](https://github.com/Vladimir-Human/ru-marketplace-mcp/issues/384)) stops before catalog access (`auth_missing`); SmartCaptcha is reported separately. | Conditional |
 | Yandex Eda Retail (`eda.yandex.ru`) | ⚠️ search ✅ anonymous HTTP / card ❌ 403 `x-yandex-captcha` | Retail multi-store/single-store search works over anonymous HTTP (`business="shop"`); `/api/v2/menu/product` requires warm Chrome CDP same-origin `fetch()` | ✅ search HTTP / card via your Chrome |
 | O'KEY (`okeydostavka.ru`) | ❌ defunct (`301` → `lenta.com`) | Domain retired after 2026 Lenta acquisition (`okmarket.ru` → `lenta.com/?web_platform=okey_web`; `api.okeydostavka.ru` TCP reset) | ❌ merged into Lenta |
 | Eurospar / SPAR (`myspar.ru`) | ❌ Variti CAPTCHA | `Variti/0.9.3a` 307/403 + interactive CAPTCHA («Пожалуйста, заполните КАПЧУ») in clean Chrome CDP | ❌ not shipped |
