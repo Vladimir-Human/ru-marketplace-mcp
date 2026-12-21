@@ -14,7 +14,7 @@
 # install. Dependabot (.github/dependabot.yml) moves the tags and digests.
 
 # ---- Stage 1: build the environment -----------------------------------------
-FROM ghcr.io/astral-sh/uv:0.13.13-python3.12-trixie-slim@sha256:0a3b18a4117230da642cf79ce47ce594e8e1f3e281b8f1fdd2222b8bc827c649 AS builder
+FROM ghcr.io/astral-sh/uv:0.14.0-python3.12-trixie-slim@sha256:fd279291e8bc9a27f105c097ecb4827625ef874b142a214bad13304dbeaaab91 AS builder
 
 # - bytecode compile for faster cold starts (production images start often).
 # - copy mode, not hardlink: the cache mount and the image are different
