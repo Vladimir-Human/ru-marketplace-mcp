@@ -102,7 +102,7 @@ All 12 grocery connectors preserve package weight/volume/unit metadata so `compa
 
 | Store | Tools | Access | Notes & price traps handled |
 | --- | --- | --- | --- |
-| VkusVill (`vkusvill`) | `vkusvill_search`, `vkusvill_card` | HTTP | Anonymous SSR HTML (Qrator dormant at polite pace); unit weight/per-kg metadata preserved |
+| VkusVill (`vkusvill`) | `vkusvill_search`, `vkusvill_card` | HTTP | Anonymous SSR HTML; search or card may return `challenge_required` (Qrator), with no prices from that response. On success, unit weight/per-kg metadata is preserved. |
 | Globus (`globus`) | `globus_search`, `globus_card` | HTTP | Anonymous Next.js SSR; separates regular vs card, bulk tiers, and unit prices |
 | Magnit (`magnit`) | `magnit_search`, `magnit_card` | HTTP | Anonymous `webgate/v2` JSON; separates regular price vs «По карте» loyalty price |
 | Auchan (`auchan`) | `auchan_search`, `auchan_card` | HTTP | Anonymous `/v1/` JSON API (Moscow default `merchantId=3`); tags «Карта АШАН» and per-100g deli quotes (`(за 100 г)`) |
