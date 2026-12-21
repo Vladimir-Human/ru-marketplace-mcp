@@ -114,7 +114,7 @@ from ozon_connector.seller_tool import register_seller
 from ozon_connector.settings import get_settings
 from ozon_connector.shape_reference import SEARCH_REQUIRED_FAMILIES
 
-SERVER_VERSION = "3.1.0"
+SERVER_VERSION = "3.1.1"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 mcp = FastMCP(
