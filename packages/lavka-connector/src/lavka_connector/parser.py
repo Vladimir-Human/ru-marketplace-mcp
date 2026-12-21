@@ -219,10 +219,13 @@ def extract_csrf_tokens(html: str) -> tuple[str, str]:
         return "", ""
     if not isinstance(data, dict):
         return "", ""
-    ap = _scalar_str(data.get("authProxyCsrfToken"))
-    bff = _scalar_str(data.get("csrfToken"))
+    ap = data.get("authProxyCsrfToken")
+    bff = data.get("csrfToken")
+    if not isinstance(ap, str) or not isinstance(bff, str):
+        return "", ""
+    ap, bff = ap.strip(), bff.strip()
     # Distinguish a known explicit empty field from schema drift or broken HTML.
-    if isinstance(data.get("authProxyCsrfToken"), str) and not ap and isinstance(data.get("csrfToken"), str) and bff:
+    if not ap and bff:
         raise GuestBootstrapUnavailable
     return ap, bff
 

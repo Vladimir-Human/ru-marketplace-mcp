@@ -1635,6 +1635,7 @@
     <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_selfcheck_picks_priced_canary_and_gates_on_health_warnings" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
     <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_version_tools_and_docstrings" requirements="R-LAVKA-CONNECTOR.hosts-and-identity" />
     <test file="packages/lavka-connector/tests/test_server.py" name="test_public_mcp_guest_bootstrap" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" title="A real public MCP call over a synthetic transport; never contacts the shop." />
+    <test file="packages/lavka-connector/tests/test_server.py" name="test_public_mcp_guides_document_guest_bootstrap" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
   </requirement>
   <requirement id="R-LEMANAPRO-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/lemanapro-connector/tests/test_lemanapro.py" name="test_all_oos_search_healthy_and_drift_uncached" requirements="R-LEMANAPRO-CONNECTOR.cache" />

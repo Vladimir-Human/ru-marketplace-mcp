@@ -222,7 +222,7 @@ async def _bootstrap_session(*, force: bool = False) -> tuple[str, str, dict[str
         if not ap or not bff:
             raise_tool_error(
                 ParserDriftError(
-                    "lavka_bootstrap: could not locate anonymous CSRF tokens in #__page_props__-data",
+                    "lavka_bootstrap: missing, empty or mistyped anonymous bootstrap fields in #__page_props__-data",
                     provider="lavka",
                 )
             )

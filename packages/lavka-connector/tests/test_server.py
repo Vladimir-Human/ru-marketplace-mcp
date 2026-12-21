@@ -280,7 +280,10 @@ async def test_lavka_selfcheck_picks_priced_canary_and_gates_on_health_warnings(
 
 
 @pytest.mark.req("R-LAVKA-CONNECTOR.transport-cache-selfcheck")
-@pytest.mark.parametrize("mode", ["unavailable", "malformed", "usable"])
+@pytest.mark.parametrize(
+    "mode",
+    ["unavailable", "malformed", "numeric-guest", "numeric-companion", "numeric-companion-empty-guest", "usable"],
+)
 async def test_public_mcp_guest_bootstrap(
     monkeypatch: pytest.MonkeyPatch,
     mode: str,
@@ -292,9 +295,15 @@ async def test_public_mcp_guest_bootstrap(
     monkeypatch.setattr(server.mcp, "middleware", list(server.mcp.middleware))
     install_tool_error_middleware(server.mcp)
 
-    props = {"csrfToken": "synthetic-bff"}
+    props: dict[str, str | int] = {"csrfToken": "synthetic-bff"}
     if mode != "malformed":
-        props["authProxyCsrfToken"] = "" if mode == "unavailable" else "synthetic-guest"
+        props["authProxyCsrfToken"] = "synthetic-guest"
+    if mode in ("unavailable", "numeric-companion-empty-guest"):
+        props["authProxyCsrfToken"] = ""
+    if mode == "numeric-guest":
+        props["authProxyCsrfToken"] = 12345
+    if mode in ("numeric-companion", "numeric-companion-empty-guest"):
+        props["csrfToken"] = 23456
     methods: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -302,7 +311,7 @@ async def test_public_mcp_guest_bootstrap(
         if request.method == "GET":
             html = '<script id="__page_props__-data">' + json.dumps(props) + "</script>"
             return httpx.Response(200, text=html)
-        assert mode == "usable" and request.method == "POST"
+        assert request.method == "POST"
         return httpx.Response(200, json=_load("search_milk.json"))
 
     def build_mock(**kwargs: Any) -> httpx.AsyncClient:
@@ -336,3 +345,14 @@ async def test_public_mcp_guest_bootstrap(
             card = await client.call_tool("lavka_card", {"product_id_or_url": "test-milk"}, raise_on_error=False)
         assert card.is_error and json.loads(card.content[0].text)["error"] == "auth_missing"
         assert methods == ["GET", "GET", "GET"]
+
+
+@pytest.mark.req("R-LAVKA-CONNECTOR.transport-cache-selfcheck")
+async def test_public_mcp_guides_document_guest_bootstrap() -> None:
+    from fastmcp import Client
+
+    async with Client(server.mcp) as client:
+        for tool in ("lavka_search", "lavka_card"):
+            guide = (await client.read_resource(f"guide://lavka/{tool}"))[0].text
+            assert "auth_missing" in guide and "before requesting the catalog" in guide
+            assert "mistyped bootstrap fields" in guide
