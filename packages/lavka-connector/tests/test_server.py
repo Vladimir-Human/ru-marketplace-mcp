@@ -335,7 +335,9 @@ async def test_public_mcp_guest_bootstrap(
     assert methods == ["GET"]
     if mode == "unavailable":
         assert payload["retryable"] is False
-        assert "do not log in" in payload["next_step"]
+        assert payload["next_step"] == (
+            "Anonymous catalog access is unavailable; do not log in or supply credentials; use another source."
+        )
         check = await server.lavka_selfcheck()
         assert check.status == "inconclusive" and check.healthy is None
         assert check.checks["search"].reason == "not_authenticated"

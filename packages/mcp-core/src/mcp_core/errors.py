@@ -360,7 +360,12 @@ def error_next_step(
         return f"Access for `{tool}` is refused ({refused}); do not retry because a retry will not help."
     if code == ErrorCode.AUTH_MISSING:
         if payload.get("provider") == "lavka":
-            return "Anonymous catalog access is unavailable; do not log in or supply credentials. Use another source."
+            action = (
+                "call `marketplace_sources` to choose another source"
+                if listed("marketplace_sources")
+                else "use another source"
+            )
+            return f"Anonymous catalog access is unavailable; do not log in or supply credentials; {action}."
         setting = source.auth_setting if source is not None else None
         action = (
             f"set `{setting}` in the server environment" if setting else "restore the source's authenticated session"

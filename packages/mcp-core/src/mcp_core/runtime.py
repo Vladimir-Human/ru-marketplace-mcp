@@ -260,6 +260,8 @@ class ToolErrorRedactionMiddleware(Middleware):
                 # Only a tool this server lists may be named: a standalone server
                 # has neither compare_prices nor marketplace_health.
                 wanted = {"compare_prices", "marketplace_health"}
+                if payload["error"] == ErrorCode.AUTH_MISSING.value and payload.get("provider") == "lavka":
+                    wanted.add("marketplace_sources")
                 if source is not None and source.listing_tool is not None:
                     wanted.add(source.listing_tool)
                 available = {item for item in wanted if server and await server.get_tool(item) is not None}
