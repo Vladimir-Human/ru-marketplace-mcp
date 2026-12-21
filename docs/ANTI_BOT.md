@@ -60,7 +60,7 @@ network, OS or session.
 | KNS | ✅ works | none observed (anonymous HTML) | ✅ |
 | NIX | ✅ works | none observed (FastSearch JSON + cp1251 HTML + live `goods.php?view=offers` hydration) | ✅ |
 | OnlineTrade | ❌ ServicePipe wall | ServicePipe (`/xpvnsulc/` / `js-challenge-loader`) | ✅ via your Chrome |
-| VkusVill (`vkusvill.ru`) | ✅ works | Qrator (dormant on search at 1.5s polite pace; card pages may still hit a Qrator access check → `challenge_required`; HTTP 429 honours `Retry-After` cooldowns) | ✅ |
+| VkusVill (`vkusvill.ru`) | Conditional: anonymous HTTPS | Search or card can return `challenge_required`. [#383](https://github.com/Vladimir-Human/ru-marketplace-mcp/issues/383) reports Qrator HTTP 401 on the first search request; the 1.5s request gap does not guarantee access. Stop on a challenge; no prices are available from that response. HTTP 429 separately honours `Retry-After`. | ✅ |
 | Globus (`www.globus.ru`) | ✅ works | none observed (anonymous Next.js SSR `__NEXT_DATA__`; `online.globus.ru` 301 → `www.globus.ru`) | ✅ |
 | Magnit (`magnit.ru`) | ✅ works (anonymous HTTPS `webgate/v2` JSON) | ServicePipe (`x-sp-crid`, dormant at 1.5s polite pace) | ✅ |
 | Lenta (`lenta.com`) | ❌ 401 Qrator (`/__qrator/qauth.js`) | Qrator JS proof-of-work (auto-clears in ~4s in Chrome, no login; in-page `api-gateway/v1/catalog/items` JSON) | ✅ via your Chrome |
