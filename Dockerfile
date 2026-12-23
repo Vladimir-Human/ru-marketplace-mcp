@@ -108,6 +108,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ---- Stage 2: runtime -------------------------------------------------------
 FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 
+# Playwright's bundled Node driver needs libatomic even with a remote browser.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
+
 # Run as an unprivileged user: a scraper reachable over HTTP should not be root
 # inside its container. Create the user first so the copied tree is owned by it.
 RUN groupadd --system app && useradd --system --gid app --create-home --home-dir /home/app app
@@ -146,6 +151,8 @@ ENV MCP_TRANSPORT=http \
     MCP_HTTP_PATH=/mcp
 
 USER app
+
+RUN python -c 'from playwright.sync_api import sync_playwright; sync_playwright().start().stop()'
 
 EXPOSE 8000
 
