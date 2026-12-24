@@ -403,10 +403,15 @@ def resolve_transport(env: Mapping[str, str] | None = None) -> TransportConfig:
     )
 
 
-def _fastmcp_host_origin_protection_enabled() -> bool:
+def _fastmcp_needs_cors_origins() -> bool:
     import fastmcp
 
-    return bool(getattr(fastmcp.settings, "http_host_origin_protection", False))
+    # None selects FastMCP's bind-dependent default; only False disables the guard.
+    # Leave an explicit FastMCP allowlist in force alongside our own CORS policy.
+    return (
+        getattr(fastmcp.settings, "http_host_origin_protection", False) is not False
+        and getattr(fastmcp.settings, "http_allowed_origins", None) is None
+    )
 
 
 def run_server(mcp: FastMCP, *, server_name: str, config: TransportConfig | None = None) -> int:
@@ -463,7 +468,7 @@ def run_server(mcp: FastMCP, *, server_name: str, config: TransportConfig | None
             }
             if resolved.cors.enabled:
                 run_kwargs["middleware"] = [build_cors_middleware(resolved.cors)]
-                if _fastmcp_host_origin_protection_enabled():
+                if _fastmcp_needs_cors_origins():
                     run_kwargs["allowed_origins"] = list(resolved.cors.origins)
             mcp.run(**run_kwargs)
         else:
