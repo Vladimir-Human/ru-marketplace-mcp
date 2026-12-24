@@ -556,7 +556,13 @@ def test_preflight_allow_headers_sanitizes_injection_and_merges_vary():
 
 
 @pytest.mark.req("R-HTTP-CORS-PNA.http-auth-and-mcp", "R-HTTP-CORS-PNA.opt-in-default")
-def test_run_server_cors_wiring_keeps_non_loopback_auth_and_warns_on_wildcard(monkeypatch, caplog):
+@pytest.mark.parametrize(
+    ("guard", "configured", "forward"),
+    [(None, None, True), ("auto", None, True), (False, None, False), (True, ["https://trusted.example"], False)],
+)
+def test_run_server_cors_wiring_keeps_non_loopback_auth_and_warns_on_wildcard(
+    monkeypatch, caplog, guard, configured, forward
+):
     import logging
 
     from mcp_core import http_cors, runtime
@@ -585,6 +591,11 @@ def test_run_server_cors_wiring_keeps_non_loopback_auth_and_warns_on_wildcard(mo
     with pytest.raises(ValueError, match="MCP_HTTP_TENANT_ID"):
         runtime.run_server(_RecordingMCP(), server_name="probe")
 
+    import fastmcp
+
+    monkeypatch.setattr(fastmcp.settings, "http_host_origin_protection", guard, raising=False)
+    monkeypatch.setattr(fastmcp.settings, "http_allowed_origins", configured, raising=False)
+
     # 2. Loopback with wildcard '*' passes Starlette Middleware and logs a warning.
     monkeypatch.setenv(runtime.ENV_HTTP_HOST, "127.0.0.1")
     monkeypatch.setenv(http_cors.ENV_HTTP_CORS_ORIGINS, "*")
@@ -602,6 +613,10 @@ def test_run_server_cors_wiring_keeps_non_loopback_auth_and_warns_on_wildcard(mo
     assert len(fake.run_calls) == 1
     call = fake.run_calls[0]
     assert "middleware" in call and len(call["middleware"]) == 1
+    if forward:
+        assert call["allowed_origins"] == ["*"]
+    else:
+        assert "allowed_origins" not in call
     assert call["middleware"][0].cls is http_cors.CorsPnaMiddleware
     assert any("http_cors_wildcard" in rec.getMessage() for rec in caplog.records)
 
