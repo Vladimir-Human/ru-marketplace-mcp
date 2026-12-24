@@ -142,8 +142,8 @@ jobs:
 
   test:
     name: Tests (${{ matrix.os }}, py${{ matrix.python }})
-    # Keep the required check name stable. Use Intel for 3.13 to spread macOS runner demand.
-    runs-on: ${{ matrix.runner || matrix.os }}
+    # Keep required check names stable while ARM64 runner capacity is limited.
+    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-26-intel' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -158,7 +158,6 @@ jobs:
         # never blocks a merge; a failure in our code still gets a red test
         # before its fix. 3.15 skips macOS to keep the matrix small.
         include:
-          - { os: macos-latest, python: "3.13", runner: macos-26-intel }
           - { os: ubuntu-latest, python: "3.14" }
           - { os: windows-latest, python: "3.14" }
           - { os: macos-latest, python: "3.14" }
@@ -422,7 +421,7 @@ jobs:
     # Additional, non-required evidence; existing job names and the ruleset stay unchanged.
     # Promotion to the OS test jobs needs the owner's 20 consecutive green runs.
     name: CDP simulator (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-26-intel' || matrix.os }}
     continue-on-error: true
     timeout-minutes: 20
     strategy:
