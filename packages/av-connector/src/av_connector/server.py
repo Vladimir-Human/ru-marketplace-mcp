@@ -75,7 +75,7 @@ from av_connector.shape_reference import CARD_REQUIRED_KEYS, SEARCH_REQUIRED_KEY
 # START_BLOCK_RUNTIME_STATE
 _settings = get_settings()
 
-SERVER_VERSION = "3.1.1"
+SERVER_VERSION = "3.1.2"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
 
 PAGE_HOSTS = parser.PAGE_HOSTS
