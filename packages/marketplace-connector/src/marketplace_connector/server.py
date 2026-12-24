@@ -124,7 +124,7 @@ class MarketplaceHealthResponse(BaseModel):
     server_version: str = Field(default="", description="Unified server version.")
 
 
-SERVER_VERSION = "3.1.1"
+SERVER_VERSION = "3.1.2"
 
 mcp = FastMCP(
     "marketplace",

@@ -1,3 +1,3 @@
 """28BIT.ru MCP connector."""
 
-__version__ = "3.1.1"
+__version__ = "3.1.2"
