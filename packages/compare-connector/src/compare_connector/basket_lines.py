@@ -26,7 +26,7 @@ from typing import Annotated, Literal, Self
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from compare_connector.models_output import MarketOffer
-from compare_connector.unit_price import extract_quantity, strip_quantity_tokens
+from compare_connector.unit_price import extract_quantity, uncertain_pack_size
 
 Unit = Literal["package", "pcs", "kg", "g", "l", "ml"]
 Attribute = Literal["brand", "fat", "category", "type"]
@@ -190,9 +190,6 @@ def _size(offer: MarketOffer) -> tuple[str, Decimal] | None:
     size = None
     if offer.package_quantity and offer.unit_price_unit:
         size = (offer.unit_price_unit, _measure(offer.package_quantity))
-    elif strip_quantity_tokens(offer.title) != offer.title:
-        # A connector may have copied only the last number from an ambiguous multi-size title.
-        return None
     for unit, value in (("kg", terms.weight_g), ("l", terms.volume_ml)):
         if value is not None and math.isfinite(value) and value > 0:
             native = (unit, _measure(value) / 1000)
@@ -234,8 +231,9 @@ def quote_line(line: BasketLine, offer: MarketOffer, *, use_online_tiers: bool) 
     size = _size(offer)
     if terms.basis != "pack" and size is None:
         return None
-    if terms.basis == "pack" and re.search(
-        r"(?:за\s+|/)\s*(?:1\s*)?(?:кг|kg|л|100\s*г)\b|[~≈]\s*\d", _fold(offer.title)
+    if terms.basis == "pack" and (
+        uncertain_pack_size(offer.title)
+        or re.search(r"(?:за\s+|/)\s*(?:1\s*)?(?:кг|kg|л|100\s*г)\b", _fold(offer.title))
     ):
         return None
     missed = _preferences(line, offer, size)

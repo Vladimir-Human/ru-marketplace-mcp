@@ -773,6 +773,7 @@
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_one_stock_is_not_spent_by_two_queries" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_only_known_eligible_online_tier_for_available_packs" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_outlier_threshold_applies_to_the_requested_amount" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_range_endpoint_is_not_a_fixed_pack" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_reject_mislocated_or_ambiguous_metro_quantity" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_split_and_single_store_allocate_independently" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_stock_counts_packs_and_grams_in_their_own_units" requirements="R-COMPARE-BASKET.lines" />
@@ -1916,6 +1917,7 @@
   <requirement id="R-METRO-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_one_stock_is_not_spent_by_two_queries" requirements="R-METRO-CONNECTOR.prices" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_only_known_eligible_online_tier_for_available_packs" requirements="R-METRO-CONNECTOR.prices" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_range_endpoint_is_not_a_fixed_pack" requirements="R-METRO-CONNECTOR.prices" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_reject_mislocated_or_ambiguous_metro_quantity" requirements="R-METRO-CONNECTOR.prices" />
     <test file="packages/metro-connector/tests/test_parser.py" name="test_extract_item_accepts_valid_metro_inputs" requirements="R-METRO-CONNECTOR.isolation" />
     <test file="packages/metro-connector/tests/test_parser.py" name="test_extract_item_rejects_fetch_only_off_host_and_malformed_inputs" requirements="R-METRO-CONNECTOR.isolation" />
@@ -2176,6 +2178,7 @@
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_no_phantom_unit_or_conditional_or_forbidden_substitute" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_only_known_eligible_online_tier_for_available_packs" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_outlier_threshold_applies_to_the_requested_amount" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_range_endpoint_is_not_a_fixed_pack" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_two_litres_and_ten_eggs_compare_checkout_cost_not_stickers_or_unit_prices" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weight_step_is_an_estimate_not_a_one_kg_pack" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_sweep2_cli_redos_and_non_mapping_hardening" requirements="R-NO-FABRICATION" />

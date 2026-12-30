@@ -498,3 +498,36 @@ def test_empty_explicit_selection_must_not_expand_to_every_grocer(tmp_path, monk
     path.write_text(json.dumps(plan), encoding="utf-8")
     out, _, status = cli_dx.run_compare_cli(["--basket-lines", str(path), "--sources", ""])
     assert not calls and not out and status == 2
+
+
+@pytest.mark.req("R-COMPARE-BASKET.lines", "R-METRO-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    "size", ["150-250 г", "150 г – 250 г", "150/250 г", "от 150 до 250 г", "до 250 г", "примерно 250 г"]
+)
+def test_range_endpoint_is_not_a_fixed_pack(tmp_path, monkeypatch, size):
+    from metro_connector.models_output import MetroSearchResponse
+    from metro_connector.parser import parse_search_payload
+
+    async def search(query, **kwargs):
+        dry = query == "молоко Распак"
+        name = "search_online_levels_live.json" if dry else "search_milk_live.json"
+        raw = json.loads((PACKAGES / "metro-connector" / "tests" / "fixtures" / name).read_text(encoding="utf-8"))
+        if dry:
+            # Keep the priced SKU and stock; only mutate its title, from one fixed measure to a range.
+            raw["data"]["search"]["products"]["products"][0]["name"] = "Молоко Распак " + size
+        return MetroSearchResponse(store_id=10, items=parse_search_payload(raw)["items"])
+
+    monkeypatch.delenv("MARKETPLACE_SOURCES", raising=False)
+    monkeypatch.setattr(server, "SOURCES", {"metro": SimpleNamespace(metro_search=search)})
+    data = _run(
+        tmp_path,
+        [
+            {"query": "молоко Распак", "quantity": 500, "unit": "g"},
+            {"query": "молоко", "quantity": 2, "unit": "l"},
+        ],
+        sources="metro",
+    )
+    assert data["items"][0]["best_offer"] is None
+    assert data["split_missing_items"] == ["молоко Распак"]
+    assert not data["split_complete"] and data["split_basket_total_rub"] == 238
+    assert data["best_single_store_total_rub"] is None

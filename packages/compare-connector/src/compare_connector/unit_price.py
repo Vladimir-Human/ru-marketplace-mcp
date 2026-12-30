@@ -22,6 +22,7 @@ architecture gate's pure list.
 # START_MODULE_MAP
 # QuantitySpec: Canonical positive package quantity and unit ('kg', 'l', or 'pcs').
 # extract_quantities: Parse unambiguous weight, volume and pack-count quantities keyed by unit family.
+# uncertain_pack_size: Do not infer a fixed pack from a range or approximate measure in a basket plan.
 # extract_quantity: Pick the primary QuantitySpec (respecting optional preferred_unit), or None.
 # strip_quantity_tokens: Blank valid quantity expressions before model-token extraction so '1 кг' matches '1000 г'.
 # quantities_conflict: Positive-evidence-on-both-sides quantity contradiction check across shared unit families.
@@ -63,6 +64,7 @@ __all__ = [
     "quantities_conflict",
     "rank_offers_by_unit_price",
     "strip_quantity_tokens",
+    "uncertain_pack_size",
 ]
 
 
@@ -332,6 +334,27 @@ def extract_quantity(value: Any, *, preferred_unit: UnitName | None = None) -> Q
         if unit in quantities:
             return QuantitySpec(quantity=quantities[unit], unit=unit)
     return None
+
+
+# A native adapter may have taken just the final number in a range. A caller pricing an exact amount
+# must not turn that number back into a fixed pack after the common extraction declined it.
+_APPROX_BEFORE = re.compile(
+    rf"(?:[≈~<>≤≥]|\b(?:около|примерно|приблизительно|ориентировочно|менее|более|или|либо|about|approx\.?|up to)"
+    rf"|\d\s*(?:(?:{_UNIT_ALT})\.?)?\s*[/–—-])\s*$",
+    re.IGNORECASE,
+)
+
+
+def uncertain_pack_size(title: str) -> bool:
+    """Reject estimates, bounds, alternatives and ambiguous measures for fixed-amount plans only."""
+    text = _clean_text(title)
+    has_measure = False
+    for match in _SINGLE_QTY.finditer(text):
+        has_measure = True
+        before = text[max(0, match.start() - 64) : match.start()]
+        if _CAPACITY_BEFORE.search(before) or _APPROX_BEFORE.search(before) or _RANGE_AFTER.match(text[match.end() :]):
+            return True
+    return has_measure and not extract_quantities(text)
 
 
 def strip_quantity_tokens(text: str) -> str:
