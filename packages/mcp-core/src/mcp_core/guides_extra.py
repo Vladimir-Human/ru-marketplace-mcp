@@ -217,9 +217,16 @@ without an empty-search notice or challenge evidence.""",
 
 BasketResponse; serialized fields and aliases are generated below.
 Each entry in `items` reports `best_offer` (from `cheapest_comparable`) and
-per-store comparable checkout prices in `store_prices_rub`; non-comparable
-accessories, wrong conditions/variants/quantities and unpriced rows are excluded.
-`single_store_totals` lists every queried store with `matched_items`,
+per-source prices in `store_prices_rub`; non-comparable accessories, wrong
+conditions/variants/quantities and unpriced rows are excluded. Never add those
+per-item minima to quote a single order. On Yandex Eda one source can list
+many storefronts, including different branches of the same chain. Use
+`(source, store_key)` on the chosen offer and each single-store row, not the
+seller name. An offer without a known Yandex Eda storefront can only count
+towards the split basket. `best_single_store` is still the source name; its
+first full-coverage row identifies the winning storefront. Other sources may
+have source-level totals only. Totals exclude delivery.
+`single_store_totals` lists stores with `matched_items`,
 `missing_items`, `complete_coverage` and `total_rub` (sum of matched items only;
 `null` when zero items matched — never `0`). Full-coverage stores rank first by
 lowest `total_rub`, followed by partial stores (most matched items, then lowest

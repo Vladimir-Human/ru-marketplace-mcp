@@ -31,7 +31,7 @@ import pathlib
 import sys
 from typing import Any
 
-from mcp_core.sources import BY_NAME
+from mcp_core.sources import BY_NAME, CATEGORY_PRESETS
 
 
 # START_BLOCK_ARGPARSE_HELPER
@@ -148,11 +148,26 @@ def _load_compare_module() -> Any:
     return importlib.import_module(BY_NAME["compare"].module)
 
 
+def _read_basket_plan(path: str, compare_mod: Any) -> Any:
+    with pathlib.Path(path).open("rb") as stream:
+        raw = stream.read(65537)
+    if len(raw) > 65536:
+        raise ValueError("basket exceeds 64 KiB")
+    plan = compare_mod.BasketPlan.model_validate_json(raw)
+    compare_mod.validate_basket_items([line.query for line in plan.items])
+    return plan
+
+
 def run_compare_cli(argv: list[str]) -> tuple[str, str, int]:
     """Run ``compare_prices``/``compare_basket`` (or read JSON) and format as table/markdown/csv/json."""
     parser = _QuietParser(prog="marketplace-mcp compare", description="Compare prices or export comparison JSON.")
     parser.add_argument("queries", nargs="*", help="Product query (or 2..15 queries with --basket).")
     parser.add_argument("--basket", action="store_true", help="Compare a multi-item shopping basket (2..15 queries).")
+    parser.add_argument(
+        "--basket-lines",
+        metavar="PATH",
+        help="Price a JSON grocery plan in whole sale units (default sources: @grocery).",
+    )
     parser.add_argument("--format", dest="fmt", default="table", choices=("table", "markdown", "csv", "json"))
     parser.add_argument("--sources", default=None, help="Comma-separated sources or @category presets.")
     parser.add_argument("--limit", type=int, default=5, help="Offers per marketplace (1..20).")
@@ -168,8 +183,36 @@ def run_compare_cli(argv: list[str]) -> tuple[str, str, int]:
 
     compare_mod = _load_compare_module()
     payload: Any
-    is_basket = bool(opts.basket)
-    if opts.from_json:
+    is_basket = opts.basket or opts.basket_lines is not None
+    if opts.basket_lines is not None:
+        if (
+            opts.queries
+            or opts.basket
+            or opts.from_json is not None
+            or opts.sort_by != "price"
+            or not 1 <= opts.limit <= 20
+        ):
+            return "", "invalid basket: use --basket-lines alone with --sort-by price and --limit 1..20\n", 2
+        try:
+            plan = _read_basket_plan(opts.basket_lines, compare_mod)
+        except (OSError, ValueError):
+            return (
+                "",
+                "invalid basket: expected a JSON plan with 2..15 distinct queries, positive quantities and valid units\n",
+                2,
+            )
+        sources = [s.strip() for s in (opts.sources or "@grocery").split(",") if s.strip()]
+        if not sources or any(s not in (*CATEGORY_PRESETS["grocery"], "@grocery") for s in sources):
+            return "", "invalid basket: choose grocery sources or @grocery\n", 2
+        try:
+            payload = asyncio.run(
+                compare_mod.basket_request(plan, sources, opts.limit, opts.in_stock_only, "price", opts.eur_rub_rate)
+            )
+        except Exception as exc:
+            from mcp_core.redact import redact_error_text
+
+            return "", f"compare failed: {redact_error_text(str(exc))}\n", 1
+    elif opts.from_json:
         try:
             raw = pathlib.Path(opts.from_json).read_text(encoding="utf-8")
             payload = json.loads(raw)

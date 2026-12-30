@@ -92,6 +92,20 @@ Call compare_basket(
 Compare single_store_totals against split_basket_total_rub and split_savings_rub.
 ```
 
+### How much do I pay for the amount I need?
+
+For two litres, three 900 ml cartons at 81 RUB cost 243 RUB; two 1 l cartons at 95 RUB cost 190 RUB. The lower unit price does not win.
+
+Use `marketplace-mcp compare --basket-lines plan.json --sources metro,auchan --format json` for [quantity plans](docs/QUICKSTART.md#quantity-plans) in the CLI. Weighed totals are estimates. Delivery is not included.
+
+MCP `compare_basket` still takes string queries. For one order, read `single_store_totals`, not the sum of item minima: one source may list multiple storefronts (`store_key`).
+
+Replay from a source checkout without an AI model or store traffic:
+
+```console
+uv run --frozen pytest -q packages/compare-connector/tests/benchmark/test_grocery_basket.py packages/marketplace-connector/tests/test_basket_lines.py
+```
+
 ### Groceries ranked per liter or kilogram
 
 ```text
@@ -344,8 +358,8 @@ dsh plugin --profile web add github:Vladimir-Human/ru-marketplace-mcp#path:/dsh
 That installs all 53 skills immediately and no MCP tools: all three MCP rows stay disabled until `RU_MARKETPLACE_MCP_DIR` points at a clone.
 <!-- tools-cost:start -->
 A mounted server is paid on every request — ≈3.9k tokens for the
-recommended price-comparison profile, ≈4.2k for the decision profile and
-≈44.8k for the full set (estimated from `tools/list`; details in
+recommended price-comparison profile, ≈4.1k for the decision profile and
+≈44.7k for the full set (estimated from `tools/list`; details in
 [docs/TOOLS.md](docs/TOOLS.md)) — so opting in is left to you.
 <!-- tools-cost:end -->
 [dsh/README.md](dsh/README.md) covers enabling it and switching profiles.

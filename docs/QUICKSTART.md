@@ -189,6 +189,49 @@ Cian searches real estate through its own filters. It does not participate in
 product price comparison. Taobao prices remain in yuan and do not compete with
 ruble prices.
 
+### Quantity plans
+
+Use the CLI for explicit quantities. Save this UTF-8 JSON as `plan.json`:
+
+```json
+{"items": [
+  {"query": "молоко", "quantity": 2, "unit": "l", "required_attributes": {"fat": "2.5%"}},
+  {"query": "яйца", "quantity": 10, "unit": "pcs", "required_attributes": {"category": "С1"}}
+]}
+```
+
+```console
+marketplace-mcp compare --basket-lines plan.json --sources metro,auchan --format json
+```
+
+This searches the selected shops (default `@grocery`). Use 2–15 distinct queries,
+a positive quantity and `g`, `kg`, `ml`, `l`, `pcs` or `package`. Counts must be
+whole. Ten `pcs` require evidence of the pack count; two `package` means two
+sale packs. Put the target amount in `quantity`, not in the search text.
+The parser does not convert grams to litres. An unreported sale step is not
+one kilogram. Weighed results marked `estimated` depend on the final weight.
+
+Required label attributes (`fat` percentage, egg `category`, `brand`, literal
+`type`) need positive evidence. This is not ingredient or allergy verification.
+Use `excluded_brands` to rule out a brand (unknown brands then fail closed).
+`preferred_brands`, `preferred_package_size` (e.g. `"250 g"`) and
+`preferred_attributes` break cost ties. Set `allow_substitutes` to `false` to
+make them mandatory; otherwise check `purchase.substitutions` for deviations.
+
+The default is the everyday price. Opt in with top-level `"use_online_tiers": true`
+only for explicit METRO online pack tiers with sufficient stated stock. No
+in-store, loyalty, coupon or combined discounts are inferred. Each line selects
+one SKU; the comparison does not mix sizes within a line or add delivery fees.
+Use `purchase.line_total_rub` for the amount bought, not the single `price_rub`.
+Check `split_complete` for missing items and `complete` for failed sources.
+
+For one order, group by `(source, store_key)`, not the shop name. Where no
+storefront id is exposed, source-level sums do not confirm a physical branch.
+In the offline Yandex Eda milk/apple replay with four offers per query, two
+different branches have a 100 RUB item each. Only the common branch supplies
+both: 125 + 130 = 255 RUB. With one result per query there is no common store,
+so savings must be `null`. These are captured examples, not current prices.
+
 ## 5. Add browser-backed sources when needed
 
 Follow [Chrome setup](CDP_SETUP.md) to start the dedicated CDP browser. Your

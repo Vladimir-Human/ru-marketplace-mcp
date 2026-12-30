@@ -362,6 +362,60 @@ def format_compare_table(response: Any, *, max_title_len: int = 48) -> str:
 # START_BLOCK_BASKET_EXPORTERS
 
 
+def _store_label(row: Mapping[str, Any]) -> str:
+    source = _clean_plain_text(row.get("source")) or EM_DASH
+    key = _clean_plain_text(row.get("store_key"))
+    return f"{source}:{key}" if key else source
+
+
+def _single_store_label(data: Mapping[str, Any]) -> str:
+    source = data.get("best_single_store")
+    totals = data.get("single_store_totals")
+    if source and totals:
+        first = _as_dict(totals[0])
+        if first.get("source") == source and first.get("complete_coverage"):
+            return _store_label(first)
+    return _clean_plain_text(source) or EM_DASH
+
+
+def _basket_price(best: Mapping[str, Any]) -> str:
+    quote = _as_dict(best.get("purchase"))
+    if not quote:
+        return _fmt_rub(best.get("price_rub"))
+    amount = _fmt_rub(quote.get("line_total_rub"))
+    unit = quote.get("unit")
+    sale = "steps" if quote.get("basis") == "weight_step" else "packs"
+    details = [f"{quote.get('sale_units')} {sale}", f"{quote.get('purchased_quantity')} {unit}"]
+    if quote.get("surplus"):
+        details.append(f"+{quote['surplus']} {unit}")
+    if quote.get("applied_min_qty"):
+        details.append(f"online {quote['applied_min_qty']}+")
+    if quote.get("substitutions"):
+        details.append("substitution")
+    if best.get("in_stock") is None:
+        details.append("stock unknown")
+    prefix = "≈" if quote.get("estimated") else ""
+    return _clean_plain_text(f"{prefix}{amount} ({'; '.join(details)})")
+
+
+def _basket_caveats(data: Mapping[str, Any]) -> list[str]:
+    return [
+        _clean_plain_text(warning)
+        for warning in data.get("warnings") or ()
+        if isinstance(warning, str)
+        and warning.startswith(
+            (
+                "estimated_weight:",
+                "store_unknown:",
+                "substitution:",
+                "stock_unknown:",
+                "unmatched_items:",
+                "info:basket_trimmed:",
+            )
+        )
+    ]
+
+
 def format_basket_markdown(response: Any) -> str:
     """Format a ``compare_basket`` Pydantic model or dict as Markdown."""
     data = _as_dict(response)
@@ -369,7 +423,7 @@ def format_basket_markdown(response: Any) -> str:
         "## Basket Comparison",
         (
             f"- Mode: `{escape_markdown_cell(data.get('sort_by') or 'price')}`"
-            f" | Best single store: {escape_markdown_cell(data.get('best_single_store'))}"
+            f" | Best single store: {escape_markdown_cell(_single_store_label(data))}"
             f" ({_fmt_rub(data.get('best_single_store_total_rub'))})"
             f" | Split total: {_fmt_rub(data.get('split_basket_total_rub'))}"
             f" | Savings: {_fmt_rub(data.get('split_savings_rub'), allow_zero=True)}"
@@ -384,9 +438,9 @@ def format_basket_markdown(response: Any) -> str:
         best = _as_dict(item.get("best_offer")) if item.get("best_offer") else {}
         row = (
             escape_markdown_cell(item.get("query")),
-            escape_markdown_cell(best.get("source")),
+            escape_markdown_cell(_store_label(best)),
             escape_markdown_cell(best.get("title")),
-            _fmt_rub(best.get("price_rub")),
+            escape_markdown_cell(_basket_price(best)),
             escape_markdown_cell(_fmt_unit_price(best, spaced=True)),
             "yes" if item.get("complete") else "no",
             _markdown_link(best.get("url")),
@@ -402,19 +456,20 @@ def format_basket_markdown(response: Any) -> str:
             missing = store.get("missing_items") or ()
             missing_text = ", ".join(escape_markdown_cell(m) for m in missing) if missing else EM_DASH
             store_row = (
-                escape_markdown_cell(store.get("source")),
+                escape_markdown_cell(_store_label(store)),
                 "complete" if store.get("complete_coverage") else "partial",
                 _fmt_rub(store.get("total_rub")),
                 missing_text,
             )
             lines.append("| " + " | ".join(store_row) + " |")
+    lines.extend(f"- {escape_markdown_cell(note)}" for note in _basket_caveats(data))
     return "\n".join(lines)
 
 
 def format_basket_csv(response: Any) -> str:
     """Format ``compare_basket`` item picks as formula-safe RFC-4180 CSV."""
     data = _as_dict(response)
-    headers = (
+    headers: tuple[str, ...] = (
         "item",
         "best_source",
         "best_title",
@@ -425,6 +480,25 @@ def format_basket_csv(response: Any) -> str:
         "url",
     )
     rows: list[list[object]] = []
+    choices = [_as_dict(_as_dict(item).get("best_offer")) for item in data.get("items") or ()]
+    show_store_key = any(best.get("store_key") for best in choices)
+    show_quote = any(best.get("purchase") for best in choices)
+    purchase_fields = (
+        "sale_units",
+        "basis",
+        "requested_quantity",
+        "purchased_quantity",
+        "unit",
+        "surplus",
+        "line_total_rub",
+        "regular_total_rub",
+        "applied_min_qty",
+        "estimated",
+    )
+    if show_store_key:
+        headers += ("best_store_key",)
+    if show_quote:
+        headers += purchase_fields
     for raw_item in data.get("items") or ():
         item = _as_dict(raw_item)
         best = _as_dict(item.get("best_offer")) if item.get("best_offer") else {}
@@ -448,6 +522,11 @@ def format_basket_csv(response: Any) -> str:
                 _safe_http_url(best.get("url")) or EM_DASH,
             ]
         )
+        if show_store_key:
+            rows[-1].append(best.get("store_key") or EM_DASH)
+        if show_quote:
+            quote = _as_dict(best.get("purchase"))
+            rows[-1].extend(quote.get(name) for name in purchase_fields)
     return _write_csv(headers, rows)
 
 
@@ -461,16 +540,16 @@ def format_basket_table(response: Any, *, max_title_len: int = 44) -> str:
         item_rows.append(
             [
                 _truncate(_clean_plain_text(item.get("query")) or EM_DASH, 28),
-                _clean_plain_text(best.get("source")) or EM_DASH,
+                _store_label(best),
                 _truncate(_clean_plain_text(best.get("title")) or EM_DASH, max_title_len),
-                _fmt_rub(best.get("price_rub")),
+                _basket_price(best),
                 _fmt_unit_price(best, spaced=True),
                 "yes" if item.get("complete") else "no",
             ]
         )
     head = (
         f"Basket ({_clean_plain_text(data.get('sort_by')) or 'price'}): "
-        f"single={_clean_plain_text(data.get('best_single_store')) or EM_DASH} "
+        f"single={_single_store_label(data)} "
         f"({_fmt_rub(data.get('best_single_store_total_rub'))}) | "
         f"split={_fmt_rub(data.get('split_basket_total_rub'))} | "
         f"savings={_fmt_rub(data.get('split_savings_rub'), allow_zero=True)}"
@@ -480,7 +559,7 @@ def format_basket_table(response: Any, *, max_title_len: int = 44) -> str:
     if totals:
         store_rows = [
             [
-                _clean_plain_text(s.get("source")) or EM_DASH,
+                _store_label(s),
                 "complete" if s.get("complete_coverage") else "partial",
                 _fmt_rub(s.get("total_rub")),
                 str(len(s.get("missing_items") or ())),
@@ -488,6 +567,7 @@ def format_basket_table(response: Any, *, max_title_len: int = 44) -> str:
             for s in totals
         ]
         parts.extend(["", _render_aligned_table(("Store", "Coverage", "Total", "Missing"), store_rows)])
+    parts.extend(_basket_caveats(data))
     return "\n".join(parts)
 
 

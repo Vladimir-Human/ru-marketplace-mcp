@@ -123,6 +123,7 @@ from compare_connector.adapters import (  # noqa: F401
 )
 from compare_connector.adapters import _SEARCH_IMPLS as _DEFAULT_SEARCH_IMPLS
 from compare_connector.basket import BasketResponse, run_compare_basket, validate_basket_items
+from compare_connector.basket_lines import BasketPlan
 from compare_connector.code_lookup import detect_product_code
 from compare_connector.customs import resolve_eur_rub_rate
 from compare_connector.decide import (  # noqa: F401
@@ -578,55 +579,50 @@ async def compare_prices(
 )
 async def compare_basket(
     items: Annotated[
-        list[str],
-        Field(
-            min_length=2,
-            max_length=15,
-            description="2..15 distinct product queries (2..200 chars each).",
-        ),
+        list[str], Field(min_length=2, max_length=15, description="2..15 distinct product queries (2..200 chars each).")
     ],
     sources: Annotated[
-        list[str] | None,
-        Field(
-            default=None,
-            description="Marketplaces or @category presets (e.g. '@hardware', '@electronics'). Omit for all.",
-        ),
+        list[str] | None, Field(default=None, description="Sources or @category presets; omit for all.")
     ] = None,
     per_source_limit: Annotated[
         int, Field(default=10, ge=1, le=20, description="Offers fetched per marketplace for each item.")
     ] = 10,
-    in_stock_only: Annotated[
-        bool,
-        Field(default=False, description="Count only offers explicitly reported in stock."),
-    ] = False,
+    in_stock_only: Annotated[bool, Field(default=False, description="Require confirmed stock.")] = False,
     sort_by: Annotated[
         Literal["price", "unit_price"],
         Field(default="price", description="Per-item ranking: 'price' (default) or 'unit_price'."),
     ] = "price",
     eur_rub_rate: Annotated[
         float | None,
-        Field(
-            default=None,
-            gt=0,
-            allow_inf_nan=False,
-            description="EUR/RUB rate for pre-2027 cross-border duty; falls back to COMPARE_EUR_RUB_RATE.",
-        ),
+        Field(default=None, gt=0, allow_inf_nan=False, description="Pre-2027 rate; fallback COMPARE_EUR_RUB_RATE."),
         _reject_boolean_number("eur_rub_rate must be a finite positive number"),
     ] = None,
     ctx: Context | None = None,
 ) -> BasketResponse:
     """Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket.
 
-    Runs each item through `compare_prices` with bounded concurrency, computes
-    comparable per-store totals (full-coverage stores ranked first; missing items
-    stay absent and never become 0), and reports `split_basket_total_rub` plus
-    `split_savings_rub` vs the cheapest full-coverage store (or `null` when none
-    covers all items).
+    Rank complete stores first. Check `store_key` on each row: one source can
+    span multiple stores. Missing prices never count as zero. `split_savings_rub`
+    is null without a complete store or for incompatible unit-price packs.
 
     Full field list and error codes: `guide://compare/compare_basket`.
     """
+    return await basket_request(items, sources, per_source_limit, in_stock_only, sort_by, eur_rub_rate)
+
+
+async def basket_request(
+    items: list[str] | BasketPlan,
+    sources: list[str] | None,
+    per_source_limit: int,
+    in_stock_only: bool,
+    sort_by: Literal["price", "unit_price"],
+    eur_rub_rate: float | None,
+) -> BasketResponse:
+    """One bounded execution path; only the CLI supplies a quantity plan."""
     try:
-        normalized_items = validate_basket_items(items)
+        normalized_items = validate_basket_items(
+            [line.query for line in items.items] if isinstance(items, BasketPlan) else items
+        )
     except ValueError as exc:
         raise_tool_error(BadRequestError(str(exc)))
     if sort_by not in ("price", "unit_price"):
@@ -634,8 +630,7 @@ async def compare_basket(
     _rate, rate_error, _rate_warning = resolve_eur_rub_rate(eur_rub_rate, os.environ.get("COMPARE_EUR_RUB_RATE"))
     if rate_error:
         raise_tool_error(BadRequestError(rate_error))
-    chosen = selected()
-    active, missing = _resolve_compare_sources(sources, chosen)
+    active, missing = _resolve_compare_sources(sources, selected())
     queried = [*active, *missing]
     log_event(
         "compare_basket.start",
@@ -647,8 +642,7 @@ async def compare_basket(
     )
 
     async def _price_item(item_query: str) -> CompareResponse:
-        # fit_answer=False keeps every valid store's offers intact before basket aggregation;
-        # compare_basket enforces ANSWER_CHAR_LIMIT on its own response via fit_basket_response.
+        # Compute before trimming: a lower-ranked branch may be the only shared checkout.
         return await _compare_prices_core(
             item_query,
             per_source_limit=per_source_limit,
@@ -666,6 +660,7 @@ async def compare_basket(
         in_stock_only=in_stock_only,
         sort_by=sort_by,
         server_version=SERVER_VERSION,
+        plan=items if isinstance(items, BasketPlan) else None,
     )
 
 
