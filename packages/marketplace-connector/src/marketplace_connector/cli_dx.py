@@ -15,7 +15,7 @@ every handler can be unit-tested cleanly without capturing globals.
 # _parse_args: Parse argv with _QuietParser and return (Namespace | None, stdout_text, stderr_text, exit_code).
 # run_config_cli: One-command client config generator (`marketplace-mcp config --client ...`).
 # run_local_doctor_cli: Fast read-only local fleet diagnostics (`marketplace-mcp doctor --local [--json] [--no-cdp]`).
-# run_compare_cli: Run compare_prices / compare_basket (or format JSON) as markdown/csv/table/json.
+# run_compare_cli: Run string baskets or a bounded CLI-only quantity plan and format as markdown/csv/table/json.
 # run_watchlist_cli: Opt-in local SQLite watchlist list/add/remove CLI (`marketplace-mcp watchlist ...`).
 # END_MODULE_MAP
 
@@ -201,7 +201,8 @@ def run_compare_cli(argv: list[str]) -> tuple[str, str, int]:
                 "invalid basket: expected a JSON plan with 2..15 distinct queries, positive quantities and valid units\n",
                 2,
             )
-        sources = [s.strip() for s in (opts.sources or "@grocery").split(",") if s.strip()]
+        selection = "@grocery" if opts.sources is None else opts.sources
+        sources = [s.strip() for s in selection.split(",") if s.strip()]
         if not sources or any(s not in (*CATEGORY_PRESETS["grocery"], "@grocery") for s in sources):
             return "", "invalid basket: choose grocery sources or @grocery\n", 2
         try:

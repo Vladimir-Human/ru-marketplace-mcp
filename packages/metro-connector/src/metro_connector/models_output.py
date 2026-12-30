@@ -28,7 +28,7 @@ Metro-specific grocery price-truth invariants:
 # MetroPriceTierOut: One conditional bulk/wholesale tier («от N шт» or «от N кг»).
 # MetroSpecOut: One product attribute label/value pair.
 # MetroReviewOut: One anonymized buyer review (no author/phone/personal identity).
-# MetroProductOut: One Metro search row with single-unit, wholesale, offline, and unit prices.
+# MetroProductOut: Store evidence is internal; separate single-unit, wholesale, offline and unit prices.
 # MetroSearchResponse: Paginated GraphQL search response with totals and validation metadata.
 # MetroCardResponse: Full product detail with specs, barcodes, wholesale tiers, and anonymous reviews.
 # MetroSelfcheckEntry/MetroSelfcheckResponse: Tri-state drift canary outputs.
@@ -92,6 +92,8 @@ class MetroReviewOut(BaseModel):
 class MetroProductOut(BaseModel):
     """One Metro catalog or search listing row."""
 
+    # The requested store on MetroSearchResponse is not proof of the shop behind this price.
+    quoted_store_id: int | None = Field(default=None, exclude=True, description="Store on the priced stock row.")
     product_id: str = Field(default="", description="Internal Metro catalog product id.")
     article: str = Field(default="", description="Metro article number (pass to metro_card for full detail).")
     slug: str = Field(default="", description="URL slug under /products/<slug> — pass to metro_card for full detail.")

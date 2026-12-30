@@ -28,42 +28,56 @@ SearchAdapter = Callable[[str, int], Awaitable[list[MarketOffer]]]
 
 
 def _sale_terms(item: Any, source: str) -> SaleTerms:
-    """Never infer a pack from a unit rate such as «за 1 кг». Missing weight increments stay unknown."""
+    """Separate sale, price and stock units. An unreported sale step stays unknown."""
     unit = getattr(item, "price_unit", "")
+    category = getattr(item, "category", None) or ""
+    available = getattr(item, "stock_qty", None)
+    if source in ("magnit", "lenta"):
+        available = getattr(item, "quantity", None)
+    elif source == "yandex_eda":
+        available = getattr(item, "in_stock", None)
+    elif source == "globus":
+        available = getattr(item, "stock_max", None)
+    elif source == "lavka":
+        available = getattr(item, "max_order_qty", None)
+
     if source == "auchan" and unit == "per_kg":
-        return SaleTerms(basis="weight_step", step_kg=item.basket_step, available=item.stock_qty)
+        step = getattr(item, "basket_step", None)
+        return SaleTerms(basis="weight_step", step_kg=step, available=available, stock_step=step, category=category)
     if source == "metro" and unit == "per_pack":
-        return SaleTerms(basis="weighed_pack", step_kg=item.pack_size, available=item.stock_qty)
+        step = getattr(item, "pack_size", None)
+        return SaleTerms(basis="weighed_pack", step_kg=step, available=available, stock_step=step)
     if (
         getattr(item, "is_weighted", False)
         or getattr(item, "package_type", None) == "weight"
-        or unit
-        in (
-            "per_kg",
-            "per_100g",
-            "кг",
-            "100 г",
-            "л",
-        )
+        or unit in ("per_kg", "per_100g", "кг", "100 г", "л")
     ):
-        if source in ("magnit", "lenta") and item.weight_g:
-            return SaleTerms(basis="weighed_pack", step_kg=item.weight_g / 1000)
-        if source == "yandex_eda" and item.pack_amount and item.pack_unit in ("g", "kg"):
+        if source in ("magnit", "lenta") and getattr(item, "weight_g", None):
+            # Magnit reports grams on hand; Lenta and Eda report counts of sale units.
+            return SaleTerms(
+                basis="weighed_pack",
+                step_kg=item.weight_g / 1000,
+                available=available,
+                stock_step=item.weight_g if source == "magnit" else 1,
+            )
+        if source == "yandex_eda" and getattr(item, "pack_amount", None) and item.pack_unit in ("g", "kg"):
             step = item.pack_amount / 1000 if item.pack_unit == "g" else item.pack_amount
-            return SaleTerms(basis="weighed_pack", step_kg=step)
+            return SaleTerms(basis="weighed_pack", step_kg=step, available=available)
         return SaleTerms(basis="weight_step")
+
     tiers: tuple[tuple[float, float], ...] = ()
-    if source == "metro" and unit == "per_item" and not item.is_promo:
+    if source == "metro" and unit == "per_item" and getattr(item, "is_promo", None) is False:
         # The summary can be an offline store price. Only explicit online per-item levels are comparable.
         tiers = tuple(
             (t.min_qty, t.price_rub)
-            for t in item.wholesale_tiers
+            for t in getattr(item, "wholesale_tiers", ())
             if t.channel == "online" and t.price_unit == "per_item"
         )
     return SaleTerms(
         weight_g=getattr(item, "weight_g", None),
         volume_ml=getattr(item, "volume_ml", None),
-        available=item.in_stock if source == "yandex_eda" else getattr(item, "stock_qty", None),
+        available=available,
+        category=category,
         online_tiers=tiers,
     )
 
@@ -265,6 +279,10 @@ async def _search_metro(query: str, limit: int) -> list[MarketOffer]:
     response = await server.metro_search(query=query, page=1, limit=limit)
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
+        quoted_store = getattr(item, "quoted_store_id", None)
+        if quoted_store is not None and quoted_store != getattr(response, "store_id", None):
+            batch.warnings.append("store_mismatch: excluded a METRO price quoted for another store")
+            continue
         pid = item.slug or item.article or item.product_id
         title = item.title or ""
         title_low = title.lower()
@@ -276,7 +294,7 @@ async def _search_metro(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="metro",
-                store_key=str(getattr(response, "store_id", None) or ""),
+                store_key=str(quoted_store or ""),
                 sale_terms=_sale_terms(item, "metro"),
                 product_id=pid,
                 title=title,
@@ -511,7 +529,7 @@ async def _search_yandex_eda(query: str, limit: int) -> list[MarketOffer]:
             MarketOffer(
                 source="yandex_eda",
                 sale_terms=_sale_terms(item, "yandex_eda"),
-                store_key=item.place_slug or "",
+                store_key=getattr(item, "place_slug", None) or "",
                 product_id=pid,
                 title=title,
                 brand="",

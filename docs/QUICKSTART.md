@@ -222,6 +222,11 @@ The default is the everyday price. Opt in with top-level `"use_online_tiers": tr
 only for explicit METRO online pack tiers with sufficient stated stock. No
 in-store, loyalty, coupon or combined discounts are inferred. Each line selects
 one SKU; the comparison does not mix sizes within a line or add delivery fees.
+If two queries select the same SKU at the same store, the planner spends the
+known stock in input order, separately for each single-store option and the
+split. It tries the next eligible offer if stock runs out. This is not a
+global solver for overlapping requests: review `stock_conflict` and combine
+duplicate needs. A quantity threshold is never pooled across lines.
 Use `purchase.line_total_rub` for the amount bought, not the single `price_rub`.
 Check `split_complete` for missing items and `complete` for failed sources.
 

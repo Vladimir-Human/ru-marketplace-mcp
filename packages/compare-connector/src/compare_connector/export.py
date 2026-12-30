@@ -23,7 +23,7 @@ data-truth invariants:
 # format_compare_markdown: Render compare_prices response as a safe Markdown report with offers table.
 # format_compare_csv: Render compare_prices offers as formula-safe RFC-4180 CSV.
 # format_compare_table: Render compare_prices response as an aligned monospace CLI table.
-# format_basket_markdown: Render compare_basket response as Markdown with items and single-store totals.
+# format_basket_markdown: Show checkout ids, actual purchase costs, partial coverage and estimates.
 # format_basket_csv: Render compare_basket items as formula-safe RFC-4180 CSV.
 # format_basket_table: Render compare_basket response as an aligned monospace CLI table.
 # END_MODULE_MAP
@@ -398,6 +398,17 @@ def _basket_price(best: Mapping[str, Any]) -> str:
     return _clean_plain_text(f"{prefix}{amount} ({'; '.join(details)})")
 
 
+def _split_label(data: Mapping[str, Any]) -> str:
+    amount = _fmt_rub(data.get("split_basket_total_rub"))
+    if data.get("split_complete") is not False:
+        return amount
+    rows = data.get("items") or []
+    if any(str(w).startswith("info:basket_trimmed:") for w in data.get("warnings") or ()):
+        return f"partial: {amount}"
+    matched = sum(1 for row in rows if _as_dict(row).get("best_offer"))
+    return f"partial {matched}/{len(rows)}: {amount}"
+
+
 def _basket_caveats(data: Mapping[str, Any]) -> list[str]:
     return [
         _clean_plain_text(warning)
@@ -408,6 +419,7 @@ def _basket_caveats(data: Mapping[str, Any]) -> list[str]:
                 "estimated_weight:",
                 "store_unknown:",
                 "substitution:",
+                "stock_conflict:",
                 "stock_unknown:",
                 "unmatched_items:",
                 "info:basket_trimmed:",
@@ -425,12 +437,12 @@ def format_basket_markdown(response: Any) -> str:
             f"- Mode: `{escape_markdown_cell(data.get('sort_by') or 'price')}`"
             f" | Best single store: {escape_markdown_cell(_single_store_label(data))}"
             f" ({_fmt_rub(data.get('best_single_store_total_rub'))})"
-            f" | Split total: {_fmt_rub(data.get('split_basket_total_rub'))}"
+            f" | Split total: {_split_label(data)}"
             f" | Savings: {_fmt_rub(data.get('split_savings_rub'), allow_zero=True)}"
         ),
         "",
         "### Items",
-        "| Item | Best Store | Best Offer | Price | Unit Price | Complete | Link |",
+        "| Item | Best Store | Best Offer | Price | Unit Price | Sources OK | Link |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for raw_item in data.get("items") or ():
@@ -551,10 +563,10 @@ def format_basket_table(response: Any, *, max_title_len: int = 44) -> str:
         f"Basket ({_clean_plain_text(data.get('sort_by')) or 'price'}): "
         f"single={_single_store_label(data)} "
         f"({_fmt_rub(data.get('best_single_store_total_rub'))}) | "
-        f"split={_fmt_rub(data.get('split_basket_total_rub'))} | "
+        f"split={_split_label(data)} | "
         f"savings={_fmt_rub(data.get('split_savings_rub'), allow_zero=True)}"
     )
-    parts = [head, _render_aligned_table(("Item", "Store", "Offer", "Price", "Unit Price", "Complete"), item_rows)]
+    parts = [head, _render_aligned_table(("Item", "Store", "Offer", "Price", "Unit Price", "Sources OK"), item_rows)]
     totals = [_as_dict(t) for t in (data.get("single_store_totals") or ())]
     if totals:
         store_rows = [

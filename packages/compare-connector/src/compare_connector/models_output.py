@@ -44,7 +44,9 @@ class SaleTerms:
     step_kg: float | None = None  # for weight_step the price is per kg; for weighed_pack it is per step
     weight_g: float | None = None
     volume_ml: float | None = None
-    available: float | None = None  # packs for pack pricing, kg for weighed goods
+    category: str = ""
+    available: float | None = None  # native stock / order limit, in the same units as stock_step
+    stock_step: float | None = 1  # how many native stock units one sale unit consumes
     online_tiers: tuple[tuple[float, float], ...] = ()  # (minimum packs, per-pack RUB)
 
 

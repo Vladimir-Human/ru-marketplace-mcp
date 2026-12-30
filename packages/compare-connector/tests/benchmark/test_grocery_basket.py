@@ -8,6 +8,8 @@ LINKS: M-COMPARE-BASKET; R-COMPARE-BASKET.store; R-OFFLINE; R-FIXTURES.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   test_one_checkout_needs_one_store: Distinguish shop coverage from source and split coverage.
+  test_storefront_* / test_unknown_*: Keep storefront identity and unknown-store caveats in exports.
+  test_last_oversized_line_*: Keep warnings and totals even when one whole offer exceeds the limit.
 END_MODULE_MAP
 """
 
@@ -122,3 +124,22 @@ def test_unknown_point_is_not_a_shared_store_or_a_reason_to_drop_other_sources()
     assert basket.split_savings_rub == 50
     assert not any(row.complete_coverage for row in basket.single_store_totals if row.source == "yandex_eda")
     assert any(note.startswith("store_unknown:") for note in basket.warnings)
+
+
+@pytest.mark.req("R-COMPARE-BASKET.store", "R-INTERFACE-GUARDS.output-size")
+def test_last_oversized_line_does_not_erase_checkout_limitations():
+    from compare_connector.basket import BasketItemSummary, BasketOfferRef, BasketResponse, fit_basket_response
+    from compare_connector.decide import ANSWER_CHAR_LIMIT
+
+    offer = BasketOfferRef(source="yandex_eda", store_key="branch", title="x" * ANSWER_CHAR_LIMIT, price_rub=125)
+    data = BasketResponse(
+        items=[BasketItemSummary(query="молоко", best_offer=offer), BasketItemSummary(query="яблоки")],
+        warnings=["estimated_weight: estimates only", "stock_conflict: limited supply"],
+        split_basket_total_rub=125,
+        split_missing_items=["яблоки"],
+    )
+    answer = fit_basket_response(data)
+    assert len(json.dumps(answer.model_dump(mode="json"), ensure_ascii=False)) <= ANSWER_CHAR_LIMIT
+    assert answer.split_basket_total_rub == 125 and not answer.split_complete
+    assert set(data.warnings) <= set(answer.warnings)
+    assert any(w.startswith("info:basket_trimmed:") for w in answer.warnings)

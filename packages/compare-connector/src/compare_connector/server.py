@@ -22,7 +22,7 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 # _run_source: Bound each source query; report native price counts and structured partial failures.
 # _call_card_tool: Dispatch validated source-native card arguments.
 # compare_prices: Validate the query, gather the sources and hand the results to the decision module.
-# compare_basket: Compare 2..15 items with bounded concurrency into single-store totals and optimal split basket.
+# compare_basket / basket_request: Shared bounded execution, with quantity plans only on the CLI.
 # compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
 # compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
 # compare_review_signals: Compute pure statistical review authenticity and recurring defect signals.

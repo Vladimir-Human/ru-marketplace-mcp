@@ -224,8 +224,10 @@ many storefronts, including different branches of the same chain. Use
 `(source, store_key)` on the chosen offer and each single-store row, not the
 seller name. An offer without a known Yandex Eda storefront can only count
 towards the split basket. `best_single_store` is still the source name; its
-first full-coverage row identifies the winning storefront. Other sources may
-have source-level totals only. Totals exclude delivery.
+first full-coverage row identifies the winning storefront. An empty `store_key`
+means source-level totals only, not verification of a specific branch. Totals
+exclude delivery. `purchase` and `item_offers` carry explicit CLI quantities;
+for MCP string lists they are null and empty respectively.
 `single_store_totals` lists stores with `matched_items`,
 `missing_items`, `complete_coverage` and `total_rub` (sum of matched items only;
 `null` when zero items matched — never `0`). Full-coverage stores rank first by

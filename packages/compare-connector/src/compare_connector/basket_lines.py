@@ -10,6 +10,7 @@ END_MODULE_CONTRACT
 START_MODULE_MAP
   BasketPlan / BasketLine: Strict CLI-only input; not an alternative spelling of MCP string queries.
   Purchase: A traceable amount, sale increment count, surplus and line cost.
+  StockUse: Book the same SKU cumulatively within a single proposed checkout, never across alternatives.
   _preferences: Require positive label evidence; return the names of unmet soft preferences.
   quote_line: Round quantities up, check known stock, then round money once per line.
 END_MODULE_MAP
@@ -25,7 +26,7 @@ from typing import Annotated, Literal, Self
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from compare_connector.models_output import MarketOffer
-from compare_connector.unit_price import extract_quantity
+from compare_connector.unit_price import extract_quantity, strip_quantity_tokens
 
 Unit = Literal["package", "pcs", "kg", "g", "l", "ml"]
 Attribute = Literal["brand", "fat", "category", "type"]
@@ -95,9 +96,32 @@ class Purchase(BaseModel):
     surplus: float
     regular_total_rub: float
     line_total_rub: float
+    available_sale_units: int | None
     applied_min_qty: int | None
     estimated: bool
     substitutions: list[str]
+
+
+class StockUse:
+    """An allocation local to one scenario. Never debit a single-store trial from the split plan."""
+
+    def __init__(self) -> None:
+        self._used: dict[tuple[str, str, str, str], tuple[int, int | None]] = {}
+        self.conflict = False
+
+    def reserve(self, offer: MarketOffer, cost: Purchase) -> bool:
+        if not offer.product_id:
+            return True
+        key = (offer.source, offer.store_key, offer.product_id, offer.variant_id)
+        used, old_limit = self._used.get(key, (0, None))
+        limit = cost.available_sale_units
+        if old_limit is not None and (limit is None or old_limit < limit):
+            limit = old_limit
+        if limit is not None and used + cost.sale_units > limit:
+            self.conflict = True
+            return False
+        self._used[key] = (used + cost.sale_units, limit)
+        return True
 
 
 # END_BLOCK_PLAN
@@ -130,6 +154,11 @@ def _preferences(line: BasketLine, offer: MarketOffer, size: tuple[str, Decimal]
     words = re.findall(r"\w+", _fold(line.query))
     if not words or not set(words).issubset(re.findall(r"\w+", f"{title} {brand}")):
         return None
+    # A product category in the title is stronger evidence than a flavour or an ingredient named later.
+    category = set(re.findall(r"\w+", _fold(offer.sale_terms.category)))
+    named_categories = category.intersection(re.findall(r"\w+", title))
+    if named_categories and named_categories.isdisjoint(words):
+        return None
     if line.excluded_brands and (not brand or brand in map(_fold, line.excluded_brands)):
         return None
     if any(not _matches(k, v, title, brand) for k, v in line.required_attributes.items()):
@@ -139,7 +168,7 @@ def _preferences(line: BasketLine, offer: MarketOffer, size: tuple[str, Decimal]
         missed.append("brand")
     if line.preferred_package_size:
         want = extract_quantity(line.preferred_package_size)
-        if want is None or size != (want.unit, _measure(want.quantity)):
+        if offer.sale_terms.basis != "pack" or want is None or size != (want.unit, _measure(want.quantity)):
             missed.append("package_size")
     return missed if line.allow_substitutes or not missed else None
 
@@ -161,6 +190,9 @@ def _size(offer: MarketOffer) -> tuple[str, Decimal] | None:
     size = None
     if offer.package_quantity and offer.unit_price_unit:
         size = (offer.unit_price_unit, _measure(offer.package_quantity))
+    elif strip_quantity_tokens(offer.title) != offer.title:
+        # A connector may have copied only the last number from an ambiguous multi-size title.
+        return None
     for unit, value in (("kg", terms.weight_g), ("l", terms.volume_ml)):
         if value is not None and math.isfinite(value) and value > 0:
             native = (unit, _measure(value) / 1000)
@@ -226,13 +258,18 @@ def quote_line(line: BasketLine, offer: MarketOffer, *, use_online_tiers: bool) 
         return None
     count = int((requested / step).to_integral_value(rounding=ROUND_CEILING))
     bought = count * step
-    stock_units = Decimal(count) if terms.basis == "pack" else count * _measure(terms.step_kg or 0)
-    if terms.available is not None and (not math.isfinite(terms.available) or stock_units > _measure(terms.available)):
-        return None
+    available = None
+    if terms.available is not None:
+        stock_step = terms.stock_step
+        if not (math.isfinite(terms.available) and stock_step and math.isfinite(stock_step) and stock_step > 0):
+            return None
+        available = int(_measure(terms.available) / _measure(stock_step))
+        if count > available:
+            return None
 
     regular = Decimal(str(offer.price_rub))
     rate, threshold = _online_rate(offer, count, regular) if use_online_tiers else (regular, None)
-    multiplier = stock_units if terms.basis == "weight_step" else Decimal(count)
+    multiplier = count * _measure(terms.step_kg or 0) if terms.basis == "weight_step" else Decimal(count)
     total = (rate * multiplier).quantize(_CENT, rounding=ROUND_HALF_UP)
     if total <= 0:
         return None
@@ -245,6 +282,7 @@ def quote_line(line: BasketLine, offer: MarketOffer, *, use_online_tiers: bool) 
         surplus=float(bought - requested),
         regular_total_rub=float((regular * multiplier).quantize(_CENT, rounding=ROUND_HALF_UP)),
         line_total_rub=float(total),
+        available_sale_units=available,
         applied_min_qty=threshold,
         estimated=terms.basis != "pack",
         substitutions=missed,
