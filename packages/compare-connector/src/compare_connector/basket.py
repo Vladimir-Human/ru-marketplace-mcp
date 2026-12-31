@@ -375,14 +375,14 @@ def _offer_ref(offer: MarketOffer, purchase: Purchase | None = None) -> BasketOf
 _Store = tuple[str, str]  # (source, source-local storefront id)
 
 
-def _split_only(offer: BasketOfferRef, reply: CompareResponse, *, legacy: bool) -> bool:
+def _split_only(offer: BasketOfferRef, reply: CompareResponse, *, allow_source_estimate: bool) -> bool:
     """Require a physical point for all native grocery quotes, never assume one from a chain name."""
     if offer.store_key or offer.source not in CATEGORY_PRESETS["grocery"]:
         return False
-    # A legacy source-only adapter with a fixed single-store selector can still return the historical
-    # sticker-price total. It is not evidence for any delivery calculation or physical checkout.
+    # Legacy fixed-selector adapters can estimate goods for both single listings and quantity plans.
+    # The key stays empty: neither the estimate nor the selector establishes a physical checkout.
     return not (
-        legacy
+        allow_source_estimate
         and any(
             row.source == offer.source
             and row.location is not None
@@ -610,7 +610,7 @@ def aggregate_basket(
         for store, offer in per_store_offers.items():
             if offer.checkout_rub is not None:
                 per_store_prices.setdefault(offer.source, offer.checkout_rub)
-            if _split_only(offer, response, legacy=plan is None and freshness is None):
+            if _split_only(offer, response, allow_source_estimate=freshness is None):
                 unknown_store = True
                 continue
             store_item_offers.setdefault(store, {})[query] = offer
