@@ -402,7 +402,9 @@ def _get_field(obj: Any, name: str) -> Any:
     return getattr(obj, name, None)
 
 
-def _extract_from_value(value: Any, *, field: str, strict_mpn: bool = False) -> list[DetectedCode]:
+def _extract_from_value(
+    value: Any, *, field: str, strict_mpn: bool = False, scanned: set[str] | None = None
+) -> list[DetectedCode]:
     text = _clean_code_text(value)
     if not text:
         return []
@@ -412,6 +414,12 @@ def _extract_from_value(value: Any, *, field: str, strict_mpn: bool = False) -> 
     if strict_mpn and _is_valid_mpn(text):
         norm = "".join(ch for ch in text.upper() if ch.isalnum())
         return [DetectedCode(kind="mpn", raw=text, normalized=norm, canonical_ean13=None, field=field)]
+    # Only share free-text work within an offer. A direct barcode suppressed as a
+    # store SKU must still be considered in the title, and strict MPN rules differ.
+    if scanned is not None:
+        if text in scanned:
+            return []
+        scanned.add(text)
     return _scan_text_codes(text, field=field)
 
 
@@ -461,11 +469,12 @@ def extract_offer_codes(
                     )
                 )
 
+    scanned: set[str] = set()
     for attr in ("variant_id", "product_id", "title"):
         val = _get_field(offer, attr)
         if not val:
             continue
-        extracted = _extract_from_value(val, field=attr, strict_mpn=(attr in {"variant_id", "product_id"}))
+        extracted = _extract_from_value(val, field=attr, strict_mpn=attr != "title", scanned=scanned)
         if attr in {"product_id", "variant_id"}:
             raw_id = _clean_code_text(val)
             # Bare 8/10/12-digit numeric store SKUs (WB nm_id, Ozon SKU, Yandex variant) collide with

@@ -383,6 +383,28 @@ def test_rejects_spec_ratios_camelcase_and_space_glued_specs():
     assert isbn10_to_isbn13(huge) is None
 
 
+@pytest.mark.req("R-COMPARE-CODE-LOOKUP.extract")
+def test_repeated_offer_text_scanned_once_without_losing_field_rules(monkeypatch):
+    from compare_connector import code_lookup
+
+    scans = []
+    original = code_lookup._scan_text_codes
+
+    def record(text, *, field=""):
+        scans.append(field)
+        return original(text, field=field)
+
+    monkeypatch.setattr(code_lookup, "_scan_text_codes", record)
+    fields = ("variant_id", "product_id", "title")
+    offer = dict.fromkeys(fields, "Процессор Intel BX8071514700K в коробке")
+    result = extract_offer_codes(offer)
+    assert [(code.normalized, code.field) for code in result] == [("BX8071514700K", "variant_id")]
+    assert scans == ["variant_id"]
+    # A bare store ID is suppressed, but the same value in the title is evidence.
+    codes = extract_offer_codes(dict.fromkeys(fields, "036000291452"))
+    assert [(code.kind, code.field) for code in codes] == [("upca", "title")]
+
+
 # END_BLOCK_EXTRACT_AND_CLASSIFY_TESTS
 
 
