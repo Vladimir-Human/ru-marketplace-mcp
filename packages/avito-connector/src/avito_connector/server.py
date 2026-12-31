@@ -1161,6 +1161,7 @@ async def _avito_selfcheck_impl(ctx: Context | None) -> AvitoSelfcheckResponse:
         try:
             async with asyncio.timeout(60):
                 profile = await avito_seller(seller_url, ctx=ctx)
+            R.observe("seller", profile)
             healthy = profile.seller is not None and (
                 bool(profile.seller.name) or profile.seller.rating_score is not None
             )

@@ -20,9 +20,9 @@ errors remain MCP ``isError`` replies without successful structured output.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Reduce advertised MCP output schemas while preserving SDK result envelopes.
-# SCOPE: Schema compaction and local Tool mutation; preserve wrapping, not domain validation or error parsing.
-# DEPENDS: FastMCP and fastmcp.tools.Tool; stdlib typing.
-# LINKS: M-OUTPUT-SCHEMA; M-MODELS; R-OUTPUT-SCHEMA-WRAPPING; R-TOOL-SCHEMA.
+# SCOPE: Shared registration hook and local Tool mutation; preserve wrapping, not domain validation or error parsing.
+# DEPENDS: FastMCP and fastmcp.tools.Tool; mcp_core.runtime; stdlib typing.
+# LINKS: M-OUTPUT-SCHEMA; M-MODELS; M-RUNTIME; R-TRACING.context; R-OUTPUT-SCHEMA-WRAPPING; R-TOOL-SCHEMA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # compact_output_schema: Keep permissive property names plus the SDK's required result wrapper.
@@ -36,6 +36,8 @@ from typing import Any
 
 from fastmcp import FastMCP
 from fastmcp.tools import Tool
+
+from mcp_core.runtime import install_trace_middleware
 
 # START_BLOCK_SCHEMA_COMPACTION
 # One shared empty-object schema for missing or unknown object schemas.
@@ -91,6 +93,9 @@ def apply_compact_output_schemas(mcp: FastMCP) -> int:
 
     Returns the number of tools re-written so the caller can choose to log it.
     """
+    # Every shipped profile finishes registration here, including in-memory
+    # clients that call the server without ever going through run_server.
+    install_trace_middleware(mcp)
     rewritten = 0
     for component in registered_tools(mcp):
         component.output_schema = compact_output_schema(component.output_schema)

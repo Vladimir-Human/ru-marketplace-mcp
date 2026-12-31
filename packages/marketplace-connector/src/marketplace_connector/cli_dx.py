@@ -121,6 +121,24 @@ def run_config_cli(argv: list[str]) -> tuple[str, str, int]:
 # END_BLOCK_CONFIG_CLI
 
 
+def run_read_cli(command: str, args: list[str]) -> tuple[str, str, int]:
+    """Lazy CLI dispatch without importing any store or making a network call at startup."""
+    if command == "baseline":
+        from marketplace_connector.cli_baseline import run_baseline_cli
+
+        return run_baseline_cli(args)
+    if command == "trace":
+        from mcp_core.trace_export import get_trace
+
+        if len(args) != 1:
+            return "", "usage: marketplace-mcp trace <trace_id>\n", 2
+        document = get_trace(args[0])
+        if document is None:
+            return "", "No such local trace; check the id and MCP_TRACE_DIR.\n", 1
+        return json.dumps(document, ensure_ascii=False, indent=2) + "\n", "", 0
+    return {"config": run_config_cli, "compare": run_compare_cli, "watchlist": run_watchlist_cli}[command](args)
+
+
 # START_BLOCK_LOCAL_DOCTOR_CLI
 def run_local_doctor_cli(argv: list[str]) -> tuple[str, str, int]:
     """Run local zero-network fleet diagnostics via ``mcp_core.doctor``."""

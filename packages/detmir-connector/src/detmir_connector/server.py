@@ -789,6 +789,8 @@ async def detmir_selfcheck(ctx: Context | None = None) -> DetmirSelfcheckRespons
                 notes=notes,
             )
             return
+        if name == "categories":
+            R.observe("categories", result)
         ok, detail, reason = verify(result)
         checks[name] = DetmirSelfcheckEntry.model_validate(
             {"state": "healthy" if ok else "drift", "detail": detail, "reason": reason}

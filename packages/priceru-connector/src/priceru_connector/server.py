@@ -494,6 +494,9 @@ async def _check_priceru_card(first_model_id: str, region_id: int) -> dict[str, 
                 notes=["offers endpoint payload missing JSON object with 'list' array"],
             )
         card, card_warnings = parser.parse_model_card(model_payload, offers_payload, region_id=region_id)
+        R.observe("raw_card", model_payload)
+        R.observe("offers", offers_payload)
+        R.observe("card", card)
         if not card.title:
             return R.selfcheck_entry(
                 "drift", baseline=f"model:{first_model_id}", reason="missing_title", notes=["card has no title"]

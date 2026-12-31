@@ -1098,8 +1098,7 @@ async def _aliexpress_selfcheck_impl(ctx: Context | None) -> AliSelfcheckRespons
                         "healthy", baseline=baseline, notes=notes, shape_added=drift["added"], priced=len(priced)
                     )
 
-    # Chain the card probe off the search result so the canary never depends on
-    # a hardcoded SKU that may have been delisted.
+    # Chain the card to a live SKU instead of a possibly delisted constant.
     card_checked = False
     search_state = checks.get("search") or {}
     first_id = next((t.get("item_id") for t in items_raw if t.get("item_id")), None)
@@ -1114,6 +1113,7 @@ async def _aliexpress_selfcheck_impl(ctx: Context | None) -> AliSelfcheckRespons
             checks["card"] = R.selfcheck_error_entry(exc, baseline="cdp-card-shape-v1")
         else:
             price, _old = _card_prices(card)
+            R.observe("card", {"item_id": str(first_id), "title": card.get("title"), "price_rub": price})
             if _is_punish(card):
                 checks["card"] = R.selfcheck_entry(
                     "inconclusive",

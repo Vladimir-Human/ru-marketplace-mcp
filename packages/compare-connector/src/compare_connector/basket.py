@@ -38,6 +38,7 @@ from contextlib import nullcontext
 from contextvars import ContextVar
 
 from mcp_core.sources import CATEGORY_PRESETS
+from mcp_core.tracing import span
 from pydantic import BaseModel, Field, field_validator
 
 from compare_connector.basket_lines import BasketItems, BasketLine, BasketPlan, Purchase, StockUse, quote_line
@@ -804,19 +805,21 @@ async def run_compare_basket(
                 task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         raise
-    aggregated = aggregate_basket(
-        items,
-        responses,
-        sources_queried=sources_queried,
-        in_stock_only=in_stock_only,
-        sort_by=sort_by,
-        server_version=server_version,
-        plan=plan,
-    )
+    with span("basket.optimize"):
+        aggregated = aggregate_basket(
+            items,
+            responses,
+            sources_queried=sources_queried,
+            in_stock_only=in_stock_only,
+            sort_by=sort_by,
+            server_version=server_version,
+            plan=plan,
+        )
     if state.paused:
         names = ", ".join(sorted(state.paused))
         aggregated.warnings.append(f"source_paused: {names} requires verification; other results retained")
-    return fit_basket_response(aggregated)
+    with span("response.build"):
+        return fit_basket_response(aggregated)
 
 
 # END_BLOCK_ASYNC_RUNNER

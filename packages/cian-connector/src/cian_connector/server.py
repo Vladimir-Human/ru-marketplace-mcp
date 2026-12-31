@@ -1139,6 +1139,8 @@ async def _cian_selfcheck_impl(ctx: Context | None) -> CianSelfcheckResponse:
         if kind != "ok":
             raise ValueError(f"offer page no longer embeds the card state ({kind}); keys={envelope.get('keys')}")
         row = _parse_card(envelope.get("offerData"))
+        R.observe("raw_card", envelope)
+        R.observe("card", row)
         if row["price_rub"] is None:
             raise ValueError("card parsed without a price — bargainTerms family lost")
         return "card state intact", None

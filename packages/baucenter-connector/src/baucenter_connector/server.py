@@ -407,6 +407,7 @@ async def _fetch_merged_card(article: str, supplied_path: str | None) -> dict[st
         raise AssertionError("unreachable") from exc  # pragma: no cover
 
     live_row = next((row for row in search_parsed["items"] if row.get("product_id") == article), None)
+    R.observe("article", search_parsed)
     card_path = supplied_path
     if card_path is None and live_row and live_row.get("url"):
         card_path = parser.strict_page_url_path(live_row["url"], parser.PAGE_HOSTS)

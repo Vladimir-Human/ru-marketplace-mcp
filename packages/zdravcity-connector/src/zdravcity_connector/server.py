@@ -348,6 +348,7 @@ async def zdravcity_selfcheck(ctx: Context | None = None) -> ZdravcitySelfcheckR
             f"{SITE_BASE}/search/", params={"what": query}, label="zdravcity_selfcheck.search"
         )
         items, total, _pages, _region, _warnings = parser.parse_search_html(search_html)
+        R.observe("search", {"items": items})
         identified = len(items)
         priced = sum(1 for item in items if item.price_rub is not None or item.booking_price_rub is not None)
         gate = R.price_gate(identified, priced)
@@ -387,6 +388,7 @@ async def zdravcity_selfcheck(ctx: Context | None = None) -> ZdravcitySelfcheckR
         try:
             card_html = await _fetch_html(f"{SITE_BASE}/p_{first_alias}.html", label="zdravcity_selfcheck.card")
             card, card_warnings = parser.parse_card_html(card_html)
+            R.observe("card", card)
             if not card.title:
                 checks["card"] = R.selfcheck_entry(
                     "drift", baseline=first_alias, reason="missing_title", notes=["card has no title"]

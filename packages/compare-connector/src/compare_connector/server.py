@@ -87,6 +87,7 @@ from mcp_core.sources import (
     COMPARE_SOURCES,
     FOREIGN_CURRENCY_SOURCES,
 )
+from mcp_core.tracing import span
 from pydantic import BeforeValidator, Field
 
 from compare_connector.adapt import (  # noqa: F401
@@ -368,11 +369,7 @@ _SEARCH_IMPLS = dict(_DEFAULT_SEARCH_IMPLS)
 
 # START_BLOCK_SOURCE_OUTCOME
 async def _run_source(name: str, query: str, limit: int) -> tuple[SourceOutcome, list[MarketOffer]]:
-    """Query one marketplace via ``isolation.run_isolated_source``, never raising.
-
-    The active host module is bound for the adapters (``adapters._host``) so
-    tests that monkeypatch this module or load it in isolation keep working.
-    """
+    """Isolate one source and bind its adapters to this server for the lifetime of this task."""
     host_token = _ACTIVE_HOST.set(sys.modules[__name__])
     try:
         return await run_isolated_source(
@@ -398,12 +395,14 @@ async def _compare_prices_core(
     fit_answer: bool = True,
 ) -> CompareResponse:
     """Shared comparison execution for ``compare_prices`` and ``compare_basket``."""
-    text = (query or "").strip()
-    if len(text) < 2:
-        raise_tool_error(BadRequestError("query must be at least 2 characters"))
-    query_analysis = analyze_query(text)
-    search_text = query_analysis.normalized or text
-    detected_code = detect_product_code(search_text)
+    with span("request.validate"):
+        text = (query or "").strip()
+        if len(text) < 2:
+            raise_tool_error(BadRequestError("query must be at least 2 characters"))
+    with span("request.normalize"):
+        query_analysis = analyze_query(text)
+        search_text = query_analysis.normalized or text
+        detected_code = detect_product_code(search_text)
     if sort_by not in ("price", "unit_price"):
         raise_tool_error(BadRequestError("sort_by must be 'price' or 'unit_price'"))
     fx = await resolve_eur_rub_rate_with_cbr(eur_rub_rate, env_raw=os.environ.get("COMPARE_EUR_RUB_RATE"))
@@ -411,8 +410,9 @@ async def _compare_prices_core(
         raise_tool_error(BadRequestError(fx.error))
     rate, rate_warning = fx.rate, fx.warning
     as_of = _CUSTOMS_AS_OF.get() or _today_utc()
-    chosen = selected()
-    active, missing = _resolve_compare_sources(sources, chosen)
+    with span("source.select"):
+        chosen = selected()
+        active, missing = _resolve_compare_sources(sources, chosen)
     log_event(
         "compare_prices.start", query=search_text, sources=active, limit=per_source_limit, in_stock_only=in_stock_only
     )
@@ -437,10 +437,12 @@ async def _compare_prices_core(
         sort_by=sort_by,
         fit_answer=fit_answer,
     )
-    response = build_response(search_text, results, options)
-    response = enrich_compare_response(
-        response, query_analysis, detected_code, in_stock_only=in_stock_only, fit_answer=fit_answer
-    )
+    with span("match"):
+        response = build_response(search_text, results, options)
+    with span("response.build"):
+        response = enrich_compare_response(
+            response, query_analysis, detected_code, in_stock_only=in_stock_only, fit_answer=fit_answer
+        )
     observed_by_source = {so.source: so.observed_at for so in response.source_outcomes}
     try_record_observations(
         [
@@ -943,73 +945,78 @@ async def compare_verify_offer(
         raise_tool_error(
             BadRequestError(f"{name} quotes prices in {currency} (price_native), not RUB; omit expected_price_rub")
         )
-    payload, requested_numeric_id = await _call_card_tool(name, product_id_or_url)
-    if name == "yandex_market" and expected_variant_id:
-        observed_variant = str(payload.get("sku_id") or "") if isinstance(payload, dict) else ""
-        if observed_variant != expected_variant_id:
-            raise_tool_error(
-                BadRequestError(
-                    f"yandex variant mismatch: expected sku_id {expected_variant_id!r}, card returned {observed_variant or '<missing>'}"
+    with span("card.verify", source=name) as check:
+        payload, requested_numeric_id = await _call_card_tool(name, product_id_or_url)
+        if name == "yandex_market" and expected_variant_id:
+            observed_variant = str(payload.get("sku_id") or "") if isinstance(payload, dict) else ""
+            if observed_variant != expected_variant_id:
+                raise_tool_error(
+                    BadRequestError(
+                        f"yandex variant mismatch: expected sku_id {expected_variant_id!r}, card returned {observed_variant or '<missing>'}"
+                    )
                 )
+        record = payload if isinstance(payload, dict) else {}
+        if name == "wildberries":
+            # Price and identity must describe the same requested row, never an
+            # arbitrary first item from a batch envelope.
+            items = record.get("items")
+            candidates = (
+                [item for item in items if isinstance(item, dict) and str(item.get("nm_id")) == requested_numeric_id]
+                if isinstance(items, list)
+                else []
             )
-    record = payload if isinstance(payload, dict) else {}
-    if name == "wildberries":
-        # Price and identity must describe the same requested row, never an
-        # arbitrary first item from a batch envelope.
-        items = record.get("items")
-        candidates = (
-            [item for item in items if isinstance(item, dict) and str(item.get("nm_id")) == requested_numeric_id]
-            if isinstance(items, list)
-            else []
-        )
-        record = candidates[0] if len(candidates) == 1 else {}
-    elif name == "detsky_mir":
-        product = record.get("product")
-        record = product if isinstance(product, dict) and str(product.get("product_id")) == requested_numeric_id else {}
-    verification: dict[str, object] | None = None
-    if expected_price_rub is not None:
-        price_field = "price" if name == "ozon" else "price_rub"
-        price_kind = record.get("price_kind")
-        if not isinstance(price_kind, str):
-            price_kind = ""
-        # A Yandex card without an everyday price carries only the subscriber
-        # (Plus) amount: certifying it would confirm a price most buyers cannot
-        # get, so the kind is reported instead of the comparison being made.
-        if (
-            not price_kind
-            and name == "yandex_market"
-            and record.get("price_rub") is None
-            and record.get("price_with_plus") is not None
-        ):
-            price_kind = "subscription"
-        if isinstance(price_kind, str) and price_kind and price_kind != "regular":
-            # A conditional amount (WB Wallet, subscription) is not the everyday
-            # price, so certifying it against expected_price_rub would confirm a
-            # price most buyers cannot get. Report the kind and refuse to compare.
-            verification = {
-                "expected_price_rub": expected_price_rub,
-                "observed_price_rub": None,
-                "delta_rub": None,
-                "matches": None,
-                "price_kind": price_kind,
-            }
-        else:
-            observed = R.coerce_price(record.get(price_field))
-            if observed is not None:
-                delta = round(observed - expected_price_rub, 2)
-                verification = {
-                    "expected_price_rub": expected_price_rub,
-                    "observed_price_rub": observed,
-                    "delta_rub": delta,
-                    "matches": abs(delta) < 1.0,
-                }
-            else:
+            record = candidates[0] if len(candidates) == 1 else {}
+        elif name == "detsky_mir":
+            product = record.get("product")
+            record = (
+                product if isinstance(product, dict) and str(product.get("product_id")) == requested_numeric_id else {}
+            )
+        verification: dict[str, object] | None = None
+        if expected_price_rub is not None:
+            price_field = "price" if name == "ozon" else "price_rub"
+            price_kind = record.get("price_kind")
+            if not isinstance(price_kind, str):
+                price_kind = ""
+            # A Yandex card without an everyday price carries only the subscriber
+            # (Plus) amount: certifying it would confirm a price most buyers cannot
+            # get, so the kind is reported instead of the comparison being made.
+            if (
+                not price_kind
+                and name == "yandex_market"
+                and record.get("price_rub") is None
+                and record.get("price_with_plus") is not None
+            ):
+                price_kind = "subscription"
+            if isinstance(price_kind, str) and price_kind and price_kind != "regular":
+                # A conditional amount (WB Wallet, subscription) is not the everyday
+                # price, so certifying it against expected_price_rub would confirm a
+                # price most buyers cannot get. Report the kind and refuse to compare.
                 verification = {
                     "expected_price_rub": expected_price_rub,
                     "observed_price_rub": None,
                     "delta_rub": None,
                     "matches": None,
+                    "price_kind": price_kind,
                 }
+            else:
+                observed = R.coerce_price(record.get(price_field))
+                if observed is not None:
+                    delta = round(observed - expected_price_rub, 2)
+                    verification = {
+                        "expected_price_rub": expected_price_rub,
+                        "observed_price_rub": observed,
+                        "delta_rub": delta,
+                        "matches": abs(delta) < 1.0,
+                    }
+                else:
+                    verification = {
+                        "expected_price_rub": expected_price_rub,
+                        "observed_price_rub": None,
+                        "delta_rub": None,
+                        "matches": None,
+                    }
+        if verification is not None and verification["matches"] is not True:
+            check.set_status("error", error_code="verification")
     response = {
         "source": name,
         "product_id_or_url": product_id_or_url,

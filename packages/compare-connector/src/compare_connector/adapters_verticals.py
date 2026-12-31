@@ -3,8 +3,8 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Adapt the 12 pharmacy, books, DIY, and beauty connectors' native search tools into MarketOffer batches.
 # SCOPE: Per-source _search_* adapters preserving dosage/pack/DIY unit labels and separating conditional club/loyalty/booking/aggregator prices.
-# DEPENDS: compare_connector.adapt, compare_connector.decide, compare_connector.models_output, host module via compare_connector.adapters._host.
-# LINKS: M-COMPARE-ADAPTERS-VERTICALS; M-COMPARE; R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION.
+# DEPENDS: compare_connector.adapt, compare_connector.decide, compare_connector.models_output, host module via compare_connector.adapters._host; compare_connector.isolation.
+# LINKS: M-COMPARE-ADAPTERS-VERTICALS; M-COMPARE; R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; M-COMPARE-ISOLATION; R-TRACING.stages.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _pharmacy_title: Keep explicit dosage & pack count visible in title so compare never conflates packs.
@@ -22,6 +22,7 @@ from collections.abc import Awaitable, Callable
 from compare_connector.adapt import OfferBatch, _as_price
 from compare_connector.adapters import _host
 from compare_connector.decide import decide_conditional_price
+from compare_connector.isolation import begin_normalization
 from compare_connector.models_output import MarketOffer
 
 SearchAdapter = Callable[[str, int], Awaitable[list[MarketOffer]]]
@@ -51,6 +52,7 @@ async def _search_uteka(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``uteka_search`` results without ranking unverified multi-pharmacy 'от X ₽' minimums."""
     server = _host().SOURCES["uteka"]
     response = await server.uteka_search(query=query, page=1, limit=min(max(limit, 1), 24))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         batch.append(
@@ -77,6 +79,7 @@ async def _search_zdravcity(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``zdravcity_search`` results (warehouse order ranks; booking-only stays conditional)."""
     server = _host().SOURCES["zdravcity"]
     response = await server.zdravcity_search(query=query, page=1, limit=min(max(limit, 1), 24))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         decision = decide_conditional_price(
@@ -110,6 +113,7 @@ async def _search_eapteka(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``eapteka_search`` results (direct everyday pharmacy catalog price)."""
     server = _host().SOURCES["eapteka"]
     response = await server.eapteka_search(query=query, page=1, limit=min(max(limit, 1), 25))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         batch.append(
@@ -135,6 +139,7 @@ async def _search_apteka(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``apteka_search`` results (single-pack prices rank; multi-variant 'от X ₽' stays non-ranking)."""
     server = _host().SOURCES["apteka"]
     response = await server.apteka_search(query=query, limit=min(max(limit, 1), 25))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         is_concrete = item.price_rub is not None and not item.is_from_price
@@ -162,6 +167,7 @@ async def _search_chitaigorod(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``chitaigorod_search`` results (regular price only; OOS/bonuses excluded)."""
     server = _host().SOURCES["chitaigorod"]
     response = await server.chitaigorod_search(query=query, page=1, limit=min(max(limit, 1), 48))
+    begin_normalization()
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
         author_prefix = f"{item.authors[0]} — " if item.authors else ""
@@ -189,6 +195,7 @@ async def _search_petrovich(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``petrovich_search`` results (retail price ranks; 'Карта Петрович' club price stays conditional)."""
     server = _host().SOURCES["petrovich"]
     response = await server.petrovich_search(query=query, page=1, limit=min(max(limit, 1), 40))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         decision = decide_conditional_price("petrovich", item.product_id, item.price_rub, item.card_price_rub, "club")
@@ -223,6 +230,7 @@ async def _search_vseinstrumenti(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``vseinstrumenti_search`` results (CDP tier; DIY/tools/hardware)."""
     server = _host().SOURCES["vseinstrumenti"]
     response = await server.vseinstrumenti_search(query=query)
+    begin_normalization()
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
         everyday = _as_price(item.price_rub)
@@ -248,6 +256,7 @@ async def _search_goldapple(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``goldapple_search`` results (CDP tier; beauty/cosmetics, loyalty separated)."""
     server = _host().SOURCES["goldapple"]
     response = await server.goldapple_search(query=query, limit=min(limit, 10))
+    begin_normalization()
     offers: list[MarketOffer] = []
     notes: list[str] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
@@ -287,6 +296,7 @@ async def _search_domlenta(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``domlenta_search`` results (DIY; club/pro prices separated, non-piece units labeled)."""
     server = _host().SOURCES["domlenta"]
     response = await server.domlenta_search(query=query, page=1, limit=min(max(limit, 1), 48))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         pid = str(item.product_id or "")
@@ -319,6 +329,7 @@ async def _search_baucenter(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``baucenter_search`` results (DIY; club prices separated, non-piece units labeled)."""
     server = _host().SOURCES["baucenter"]
     response = await server.baucenter_search(query=query, page=1, limit=min(max(limit, 1), 36))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         pid = str(item.product_id or "")
@@ -351,6 +362,7 @@ async def _search_maxidom(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``maxidom_search`` results (DIY; Maxidom card discounts separated, non-piece units labeled)."""
     server = _host().SOURCES["maxidom"]
     response = await server.maxidom_search(query=query, page=1, limit=min(max(limit, 1), 30))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         pid = str(item.product_id or "")
@@ -383,6 +395,7 @@ async def _search_lemanapro(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``lemanapro_search`` results (CDP DIY; Pro/club prices separated, non-piece units labeled)."""
     server = _host().SOURCES["lemanapro"]
     response = await server.lemanapro_search(query=query, page=1, limit=min(max(limit, 1), 48))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         pid = str(item.product_id or "")

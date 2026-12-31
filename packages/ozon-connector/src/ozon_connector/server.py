@@ -1641,7 +1641,7 @@ async def _ozon_selfcheck_impl(ctx: Context | None) -> OzonSelfcheckResponse:
             "shape_drift": drift,
         }
 
-    def _smoke_reviews(payload: dict) -> dict:
+    def _smoke_reviews(payload: dict, signal: str) -> dict:
         widgets = payload.get("widgetStates") or {}
         wlr: dict[str, Any] = next(
             (json.loads(v) if isinstance(v, str) else v for k, v in widgets.items() if k.startswith("webListReviews")),
@@ -1649,6 +1649,7 @@ async def _ozon_selfcheck_impl(ctx: Context | None) -> OzonSelfcheckResponse:
         )
         revs = [r for r in (wlr.get("reviews") or []) if isinstance(r, dict)]
         parsed = [_parse_review_item(r) for r in revs]
+        R.observe(signal, {"reviews": parsed})
         texts = sum(1 for r in parsed if r.get("text") or r.get("positive") or r.get("negative"))
         with_item_id = sum(1 for r in parsed if r.get("item_id") is not None)
         shape_drift = (
@@ -1676,7 +1677,7 @@ async def _ozon_selfcheck_impl(ctx: Context | None) -> OzonSelfcheckResponse:
         "reviews",
         f"/product/{_SELFCHECK_SKU}/reviews/",
         {"webListReviews", "webReviewProductScore"},
-        _smoke_reviews,
+        lambda payload: _smoke_reviews(payload, "reviews"),
         baseline=_SELFCHECK_SKU,
     )
     # reviews_sort: the non-default sort-param path ozon_reviews pagination uses.
@@ -1686,7 +1687,7 @@ async def _ozon_selfcheck_impl(ctx: Context | None) -> OzonSelfcheckResponse:
         "reviews_sort",
         f"/product/{_SELFCHECK_SKU}/reviews/?sort=score_asc",
         {"webListReviews", "webReviewProductScore"},
-        _smoke_reviews,
+        lambda payload: _smoke_reviews(payload, "reviews_sort"),
         baseline=f"{_SELFCHECK_SKU}?sort=score_asc",
     )
 

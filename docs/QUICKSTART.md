@@ -160,6 +160,10 @@ For machine-readable results:
 uv run marketplace-mcp doctor wildberries yandex_market --status-file status.json
 ```
 
+See [local diagnostics](OBSERVABILITY.md) for request timing, catalogue structure,
+browser ownership and cleanup previews.
+
+
 ## 4. Ask for a comparison, then verify
 
 Example request to your MCP-enabled assistant:

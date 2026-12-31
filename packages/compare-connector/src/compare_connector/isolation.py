@@ -19,13 +19,14 @@ healthy marketplaces answering beside it. This module owns:
 # START_MODULE_CONTRACT
 # PURPOSE: Isolate marketplace faults in compare_prices via pre-flight fast-fail, cooldown propagation, per-source ceilings, and clean task cancellation.
 # SCOPE: Async task orchestration and source outcome shaping; no ranking/decision logic, no direct HTTP/CDP calls, no stdout.
-# DEPENDS: mcp_core.errors,logging,pacing,sources,transport.cdp_budget; compare_connector.adapt,models_output,source_error; stdlib asyncio,datetime,math,time,collections.abc.
-# LINKS: M-COMPARE-ISOLATION; M-COMPARE; M-COMPARE-SOURCE-ERROR; M-PACING; M-CDP-BUDGET; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation; R-COMPARE-PRICE-CONTEXT; R-COMPARE-FOREIGN-DETAIL.
+# DEPENDS: mcp_core.errors,logging,pacing,sources,tracing,transport.cdp_budget; compare_connector.adapt,models_output,source_error; stdlib asyncio,contextlib,contextvars,datetime,math,time,collections.abc.
+# LINKS: M-COMPARE-ISOLATION; M-COMPARE; M-COMPARE-SOURCE-ERROR; M-TRACING; M-PACING; M-CDP-BUDGET; R-TRACING.stages; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation; R-COMPARE-PRICE-CONTEXT; R-COMPARE-FOREIGN-DETAIL.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # parse_optional_timeout: Parse an optional positive finite timeout env var.
 # preflight_outcome: Fast-fail a source already in host cooldown or open CDP breaker before spawning it.
 # record_outcome_cooldown: Propagate rate_limited retry_after_s into shared HostCooldowns and clear on ok.
+# _run_adapter, begin_normalization: Split a successful native read from the real conversion until the adapter returns.
 # run_isolated_source: Run one source under its per-source timeout with pre-flight fast-fail and structured outcome shaping.
 # gather_sources: Fan out active sources concurrently with pre-flight fast-fail, optional overall budget, and clean task cancellation.
 # END_MODULE_MAP
@@ -37,11 +38,14 @@ import datetime
 import math
 import time
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import ExitStack
+from contextvars import ContextVar
 
 from mcp_core.errors import ErrorCode
 from mcp_core.logging import log_event
 from mcp_core.pacing import HostCooldowns, host_cooldowns
 from mcp_core.sources import BY_NAME, FOREIGN_CURRENCY_SOURCES
+from mcp_core.tracing import current_trace, span
 from mcp_core.transport.cdp_budget import NavigationBudget, navigation_budget
 
 from compare_connector.adapt import OfferBatch
@@ -49,6 +53,7 @@ from compare_connector.models_output import MarketOffer, SourceOutcome
 from compare_connector.source_error import _source_error
 
 __all__ = [
+    "begin_normalization",
     "gather_sources",
     "parse_optional_timeout",
     "preflight_outcome",
@@ -151,6 +156,29 @@ def record_outcome_cooldown(
 
 
 # START_BLOCK_ISOLATED_SOURCE
+_ADAPTER_SCOPE: ContextVar[ExitStack | None] = ContextVar("compare_adapter_scope", default=None)
+
+
+async def _run_adapter(search_factory: Callable[[], Awaitable[list[MarketOffer]]]) -> list[MarketOffer]:
+    """Keep both ends of the normalization span in the same task, inside wait_for."""
+    if current_trace() is None:
+        return await search_factory()
+    with ExitStack() as scope:
+        token = _ADAPTER_SCOPE.set(scope)
+        try:
+            return await search_factory()
+        finally:
+            _ADAPTER_SCOPE.reset(token)
+
+
+def begin_normalization() -> None:
+    """Start once after the native read. End on return, error or cancellation, before result validation."""
+    scope = _ADAPTER_SCOPE.get()
+    if scope is not None:
+        _ADAPTER_SCOPE.set(None)
+        scope.enter_context(span("result.normalize"))
+
+
 def _format_success_outcome(
     name: str,
     offers: list[MarketOffer],
@@ -222,7 +250,7 @@ async def run_isolated_source(
 
     started = time.monotonic()
     try:
-        offers = await asyncio.wait_for(search_factory(), timeout=timeout_s)
+        offers = await asyncio.wait_for(_run_adapter(search_factory), timeout=timeout_s)
         # R-COMPARE-PRICE-CONTEXT: when compare received the answer; the payload's own clock is not used.
         observed_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
     except TimeoutError:
@@ -246,9 +274,12 @@ async def run_isolated_source(
         record_outcome_cooldown(name, outcome, cooldowns=cooldowns)
         return outcome, []
 
-    outcome, result_offers = _format_success_outcome(
-        name, offers, observed_at, round((time.monotonic() - started) * 1000)
-    )
+    with span("result.validate") as validation:
+        outcome, result_offers = _format_success_outcome(
+            name, offers, observed_at, round((time.monotonic() - started) * 1000)
+        )
+        if outcome.status == "unhealthy":
+            validation.set_status("unhealthy", error_code="validation")
     record_outcome_cooldown(name, outcome, cooldowns=cooldowns)
     return outcome, result_offers
 
@@ -287,13 +318,24 @@ async def gather_sources(
     results: dict[str, tuple[SourceOutcome, list[MarketOffer]]] = {}
     tasks: dict[str, asyncio.Task[tuple[SourceOutcome, list[MarketOffer]]]] = {}
     started = time.monotonic()
+    overall_expired = False
 
     async def _invoke(source_name: str) -> tuple[SourceOutcome, list[MarketOffer]]:
-        return await runner(source_name)
+        with span("source.request", source=source_name) as request:
+            try:
+                outcome, offers = await runner(source_name)
+            except asyncio.CancelledError:
+                if overall_expired:
+                    request.set_status("timeout", error_code="timeout")
+                raise
+            request.set_status(outcome.status, error_code=outcome.error_code, challenge_type=outcome.challenge_type)
+            return outcome, offers
 
     for name in dict.fromkeys(names):
         skipped = preflight_outcome(name, cooldowns=cooldowns, budget=budget)
         if skipped is not None:
+            with span("source.request", source=name) as request:
+                request.set_status("skipped", error_code=skipped[0].error_code)
             results[name] = skipped
             continue
         tasks[name] = asyncio.create_task(_invoke(name), name=f"compare:{name}")
@@ -311,6 +353,7 @@ async def gather_sources(
         raise
 
     if pending:
+        overall_expired = True
         await _drain_cancelled(list(pending))
 
     elapsed_ms = round((time.monotonic() - started) * 1000)

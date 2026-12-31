@@ -3,8 +3,8 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Adapt the 5 digital-goods and C2C gaming connectors' native search tools into MarketOffer batches.
 # SCOPE: Per-source _search_* adapters preserving delivery-type trap tags (offline_activation, shared_account, rental) and strict RUB currency discipline.
-# DEPENDS: compare_connector.adapt, compare_connector.models_output, host module via compare_connector.adapters._host.
-# LINKS: M-COMPARE-ADAPTERS-DIGITAL; M-COMPARE; R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-NO-PERSONAL-DATA.
+# DEPENDS: compare_connector.adapt, compare_connector.models_output, host module via compare_connector.adapters._host; compare_connector.isolation.
+# LINKS: M-COMPARE-ADAPTERS-DIGITAL; M-COMPARE; R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-NO-PERSONAL-DATA; M-COMPARE-ISOLATION; R-TRACING.stages.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _tag_digital_title: Append delivery-trap tags (offline_activation, shared_account, rental) when not already present.
@@ -19,6 +19,7 @@ from collections.abc import Awaitable, Callable
 
 from compare_connector.adapt import OfferBatch, _as_price
 from compare_connector.adapters import _host
+from compare_connector.isolation import begin_normalization
 from compare_connector.models_output import MarketOffer
 
 SearchAdapter = Callable[[str, int], Awaitable[list[MarketOffer]]]
@@ -44,6 +45,7 @@ async def _search_plati(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``plati_search`` results (Digiseller JSON API; RUB only, delivery traps tagged)."""
     server = _host().SOURCES["plati"]
     response = await server.plati_search(query=query, page=1, limit=limit, currency="RUB")
+    begin_normalization()
     offers = [
         MarketOffer(
             source="plati",
@@ -67,6 +69,7 @@ async def _search_ggsel(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``ggsel_search`` results (GGSel JSON API; RUB only, delivery traps tagged)."""
     server = _host().SOURCES["ggsel"]
     response = await server.ggsel_search(query=query, limit=limit, currency="RUB")
+    begin_normalization()
     offers = [
         MarketOffer(
             source="ggsel",
@@ -90,6 +93,7 @@ async def _search_wmcentre(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``wmcentre_search`` results (WMCentre SSR HTML; RUB only, delivery traps tagged)."""
     server = _host().SOURCES["wmcentre"]
     response = await server.wmcentre_search(query=query, page=1, limit=limit)
+    begin_normalization()
     offers = [
         MarketOffer(
             source="wmcentre",
@@ -113,6 +117,7 @@ async def _search_funpay(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``funpay_search`` results (C2C gaming exchange; RUB only, zero seller PII)."""
     server = _host().SOURCES["funpay"]
     response = await server.funpay_search(query=query, limit=min(max(limit, 1), 50))
+    begin_normalization()
     offers: list[MarketOffer] = []
     for it in (getattr(response, "items", None) or [])[:limit]:
         title = _tag_digital_title(it.title, it.delivery_type)
@@ -143,6 +148,7 @@ async def _search_playerok(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``playerok_search`` results (C2C gaming marketplace; RUB only, zero seller PII)."""
     server = _host().SOURCES["playerok"]
     response = await server.playerok_search(query=query, limit=min(max(limit, 1), 50))
+    begin_normalization()
     offers = [
         MarketOffer(
             source="playerok",
