@@ -2,7 +2,7 @@
 
 START_MODULE_CONTRACT
 PURPOSE: Make the scan callable with a local database and validate scheduler errors without echoing inputs.
-SCOPE: Handler only; no global CLI registration, schedule, notification or marketplace traffic.
+SCOPE: Public CLI help and local handler; no schedule, notification or marketplace traffic.
 DEPENDS: marketplace_connector.cli_watch_scan; compare_connector.server and watch_scan; pytest.
 LINKS: M-CLI-WATCH-SCAN; R-GROCERY-WATCH.cli.
 END_MODULE_CONTRACT
@@ -31,6 +31,30 @@ def handler(monkeypatch):
     # The unified registry exposes the same handler after integration. Exercise that exact function here.
     monkeypatch.setattr(server, "run_watchlist_scan", run_watchlist_scan, raising=False)
     return run_watch_scan_cli
+
+
+@pytest.mark.req("R-GROCERY-WATCH.cli")
+@pytest.mark.parametrize("args", [["--help"], ["watchlist", "--help"]])
+def test_help_points_to_the_one_shot_watch_check(args, capsys):
+    from marketplace_connector import cli
+
+    assert cli.main(args) == 0
+    output = capsys.readouterr()
+    assert "marketplace-mcp watchlist check" in " ".join(output.out.split())
+    assert not output.err
+
+
+@pytest.mark.req("R-GROCERY-WATCH.cli")
+def test_watchlist_check_help_explains_partial_batches_via_the_public_cli(capsys):
+    from marketplace_connector import cli
+
+    assert cli.main(["watchlist", "check", "--help"]) == 0
+    output = capsys.readouterr()
+    text = " ".join(output.out.split())
+    assert "--watch-id" in text and "--options" in text
+    assert "one batch" in text and "exit 1" in text
+    assert "next_after_watch_id" in text and "after_watch_id" in text.split("next_after_watch_id", 1)[1]
+    assert not output.err
 
 
 @pytest.mark.req("R-GROCERY-WATCH.cli", "R-STDOUT")

@@ -2404,7 +2404,9 @@
     <test file="packages/compare-connector/tests/test_watch_transition.py" name="test_unproven_regular_price_preserves_campaign_and_verified_price" requirements="R-GROCERY-WATCH.coverage,R-GROCERY-WATCH.promotions" />
     <test file="packages/marketplace-connector/tests/test_cli_watch_scan.py" name="test_cli_check_runs_once_and_second_invocation_has_no_repeat" requirements="R-GROCERY-WATCH.cli,R-GROCERY-WATCH.storage" />
     <test file="packages/marketplace-connector/tests/test_cli_watch_scan.py" name="test_help_and_disabled_storage_are_safe_for_an_external_scheduler" requirements="R-GROCERY-WATCH.cli" />
+    <test file="packages/marketplace-connector/tests/test_cli_watch_scan.py" name="test_help_points_to_the_one_shot_watch_check" requirements="R-GROCERY-WATCH.cli" />
     <test file="packages/marketplace-connector/tests/test_cli_watch_scan.py" name="test_invalid_scheduler_inputs_never_echo_raw_input_and_do_not_create_storage" requirements="R-GROCERY-WATCH.cli" />
+    <test file="packages/marketplace-connector/tests/test_cli_watch_scan.py" name="test_watchlist_check_help_explains_partial_batches_via_the_public_cli" requirements="R-GROCERY-WATCH.cli" />
     <test file="packages/marketplace-connector/tests/test_dsh_history.py" name="test_native_history_enables_an_empty_scan" requirements="R-GROCERY-WATCH.storage" />
     <test file="packages/mcp-core/tests/test_grocery_watch.py" name="test_both_drop_thresholds_and_cooldown_allow_a_further_significant_drop" requirements="R-GROCERY-WATCH.transitions" />
     <test file="packages/mcp-core/tests/test_grocery_watch.py" name="test_crossings_rearm_and_a_new_low_must_have_an_earlier_observation" requirements="R-GROCERY-WATCH.transitions" />

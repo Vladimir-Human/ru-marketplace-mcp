@@ -30,7 +30,7 @@ def run_watch_scan_cli(argv: list[str]) -> tuple[str, str, int]:
     parser = _QuietParser(
         prog="marketplace-mcp watchlist check",
         allow_abbrev=False,
-        description="Scan saved grocery watches once. Parse events even on partial results (exit 1).",
+        description="Scan one batch of saved grocery watches. Parse events even on partial results (exit 1).",
         epilog=(
             "Examples: marketplace-mcp watchlist check --json; "
             'marketplace-mcp watchlist check --watch-id 7 --options \'{"unit":"kg"}\'. '

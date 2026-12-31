@@ -122,6 +122,7 @@ Usage:
   marketplace-mcp doctor [source]  connector selfchecks (--local: offline diagnostics; --cleanup: preview)
   marketplace-mcp compare <query>  compare prices or export JSON (--format table|markdown|csv|json)
   marketplace-mcp watchlist <verb> opt-in local SQLite price watches (list|add|remove)
+  marketplace-mcp watchlist check  scan one batch and report new events as JSON
   marketplace-mcp browser status   check the scraping Chrome and where its window is
   marketplace-mcp browser show     bring the scraping Chrome window on-screen
   marketplace-mcp browser start    launch the scraping Chrome on-screen (--hidden: off-screen)

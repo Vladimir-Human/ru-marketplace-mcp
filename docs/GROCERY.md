@@ -153,6 +153,13 @@
   расписаний и не отправляет уведомлений. Неполный результат не доказывает,
   что ничего не изменилось.
 
+Из командной строки: `marketplace-mcp watchlist check --json` проверяет одну
+порцию записей. Прочитайте `events` из каждого ответа, даже при коде 1. Если
+`next_after_watch_id` равен, например, `10`, повторите команду с
+`--options '{"after_watch_id":10}'`, сохранив остальные фильтры. Без следующего
+номера остановитесь. Проверьте пропуски на каждой странице: код 0 на последней
+не отменяет ошибок на предыдущих. При коде 2 исправьте параметры.
+
 Наблюдения цен по умолчанию не пишутся. `MCP_PRICE_HISTORY=1` включает их запись,
 но сам по себе не разрешает запись списка наблюдения. Для списка используется
 путь из `MARKETPLACE_PRICE_HISTORY_DB`, затем `MCP_PRICE_HISTORY_DB`. Если ни один
@@ -304,6 +311,12 @@ it to add three tools:
 - `compare_watchlist_scan` checks `compare_watchlist` entries on demand, for
   example `{"watch_id":7}`. It can write local scan marks but does not create
   schedules or send notifications. A partial result does not prove no change.
+
+From the CLI, `marketplace-mcp watchlist check --json` scans one batch. Read
+`events` from every response, even on exit 1. If `next_after_watch_id` is, for
+example, `10`, run again with `--options '{"after_watch_id":10}'`, keeping any
+other filters. Stop when there is no next ID. Check each page for gaps: exit 0
+on the last page does not clear earlier errors. On exit 2, correct the arguments.
 
 Price observations are not written by default. `MCP_PRICE_HISTORY=1` enables
 observation writes but does not by itself authorize watchlist writes. The

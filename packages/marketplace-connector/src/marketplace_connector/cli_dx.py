@@ -293,7 +293,12 @@ def run_watchlist_cli(argv: list[str]) -> tuple[str, str, int]:
     """Manage opt-in local SQLite price watches (``list`` / ``add`` / ``remove``)."""
     from mcp_core.watchlist import add_watch, list_watches, remove_watch
 
-    parser = _QuietParser(prog="marketplace-mcp watchlist", description="Opt-in local SQLite price-drop watchlist.")
+    # The one-shot scan has its own parser in run_read_cli, separate from local list management.
+    parser = _QuietParser(
+        prog="marketplace-mcp watchlist",
+        description="Opt-in local SQLite price-drop watchlist.",
+        epilog="Scan one batch with marketplace-mcp watchlist check. For filters and paging, see watchlist check --help.",
+    )
     sub = parser.add_subparsers(dest="verb", required=True)
 
     p_list = sub.add_parser("list", help="List saved price watches (zero disk writes when unset).")
