@@ -2623,7 +2623,9 @@
     <test file="scripts/test_live_audit.py" name="test_all_run_plans_fit_and_never_repeat" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_arguments_from_one_answer_come_from_one_node" requirements="R-LIVE-AUDIT.plans" title="Shard and query of wb_category_products come from the same wb_categories node (audit cycle 1)." />
     <test file="scripts/test_live_audit.py" name="test_capture_dimensions_scale_and_finally_close" requirements="R-LIVE-AUDIT.capture" />
+    <test file="scripts/test_live_audit.py" name="test_capture_uses_url_and_price_from_the_matching_item_only" requirements="R-LIVE-AUDIT.capture" />
     <test file="scripts/test_live_audit.py" name="test_card_args_use_native_types_and_paths" requirements="R-LIVE-AUDIT.plans" />
+    <test file="scripts/test_live_audit.py" name="test_card_reference_is_bound_to_the_listing_id" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_compare_drops_paused_sources_before_budget" requirements="R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_audit.py" name="test_compare_queries_precede_winner_spending" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_compare_records_wall_latency_sources_and_visibility" requirements="R-LIVE-AUDIT.timing" />
@@ -2637,11 +2639,13 @@
     <test file="scripts/test_live_audit.py" name="test_json_ld_product_offer_not_aggregate_low_price" requirements="R-LIVE-AUDIT.capture" />
     <test file="scripts/test_live_audit.py" name="test_missing_or_false_hook_refuses_before_calls" requirements="R-LIVE-AUDIT.child" />
     <test file="scripts/test_live_audit.py" name="test_new_measured_card_cost_is_used_before_next_call" requirements="R-LIVE-AUDIT.runner" />
+    <test file="scripts/test_live_audit.py" name="test_no_capture_of_different_product" requirements="R-LIVE-AUDIT.capture" />
     <test file="scripts/test_live_audit.py" name="test_ozon_seller_only_uses_current_card_identity" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_phase_a_refuses_a_split_that_moved_between_runs" requirements="R-LIVE-AUDIT.runner" title="A matrix run between the two phase A runs changes the history; run 2 refuses instead of guessing." />
     <test file="scripts/test_live_audit.py" name="test_phase_a_registry_coverage_and_wb_split" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_phase_a_runs_keep_their_split_when_run_one_measures_other_costs" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" title="History says WB search and card cost 3; the fake books 1. Run 2 must still take exactly the rest." />
     <test file="scripts/test_live_audit.py" name="test_phase_a_schema_catalogue_guide_pii_and_hosts" requirements="R-LIVE-AUDIT.checks" />
+    <test file="scripts/test_live_audit.py" name="test_phase_b_covers_registry_once_including_final_partial_group" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_real_stdio_client_with_wrapped_fake_server" requirements="R-LIVE-AUDIT.child" />
     <test file="scripts/test_live_audit.py" name="test_real_wrapped_child_request_reaches_shared_ledger" requirements="R-LIVE-AUDIT.child" />
     <test file="scripts/test_live_audit.py" name="test_runner_ledger_delta_refresh_ids_and_whitelist" requirements="R-LIVE-AUDIT.runner" />
@@ -2720,6 +2724,7 @@
     <test file="scripts/test_live_matrix.py" name="test_ledger_at_seven_skips_next_call_without_calling_any_tool" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_mapping_covers_the_repository_error_catalogue" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_matrix_accepts_ozon_product_slug_with_query" requirements="R-LIVE-MATRIX.delta" />
+    <test file="scripts/test_live_matrix.py" name="test_matrix_keeps_bound_native_card_input" requirements="R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_matrix_rejects_unrelated_url_digits" requirements="R-LIVE-MATRIX.delta" title="Only a canonical Ozon product path can stand in for a scalar SKU." />
     <test file="scripts/test_live_matrix.py" name="test_measured_zero_request_listing_is_not_replaced_by_ozon_seed" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_needs_human_stops_that_source_but_continues_the_matrix" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />

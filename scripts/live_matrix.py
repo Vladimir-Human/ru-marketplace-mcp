@@ -224,6 +224,18 @@ def _card_plan(cases: dict[str, Any], history: list[dict[str, Any]]) -> set[str]
     return cards
 
 
+def _audit_ids(source: str, case: dict[str, Any], items: list[dict[str, Any]]) -> dict[str, list[Any]]:
+    """Keep identifiers separate from native card arguments. Never persist listing URLs."""
+    selected = [(key, item) for item in items[:3] if (key := _id(item, case["item_id_field"])) is not None]
+    if not selected:
+        return {}
+    saved: dict[str, list[Any]] = {source: [key for key, _ in selected]}
+    field = case.get("card_input_field")
+    if field in ("article", "card_handle"):
+        saved[source + ":card"] = [[key, ref] for key, item in selected if (ref := _id(item, field)) is not None]
+    return saved
+
+
 def _save_ids(ids: dict[str, list[Any]], run_id: str) -> None:
     if not ids:
         return
@@ -488,10 +500,7 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
         attempted |= listing["error_code"] not in SKIPPED
         total_refused |= blocked
         items = _items(result, case, "listing")
-        saved = [_id(item, case["item_id_field"]) for item in items[:3]]
-        saved = [value for value in saved if value is not None]
-        if saved:
-            ids[source] = saved
+        ids.update(_audit_ids(source, case, items))
         card = None
         card_result = None
         item_id = _id(items[0], case["item_id_field"]) if items else None

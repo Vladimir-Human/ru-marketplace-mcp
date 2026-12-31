@@ -52,6 +52,7 @@ import live_matrix
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GUARD = (live_matrix.PLAN_LIMIT, live_matrix.SOURCE_LIMIT)
 PHASE_A_RUNS = 5
+PHASE_B_WIDTH = 4
 
 # START_BLOCK_PURE_PLANS
 
@@ -79,6 +80,15 @@ def load_cases() -> dict[str, Any]:
         if not cases.get("domains", {}).get(source):
             raise ValueError("audit domains missing")
     return cases
+
+
+def _card_input(cases: dict[str, Any], ids: dict[str, Any], source: str, item_id: Any) -> Any:
+    """Never substitute a store product id for an article or a store-scoped handle."""
+    field = cases["fixed_queries"][source].get("card_input_field")
+    if field not in ("article", "card_handle"):
+        return item_id
+    matches = {ref for key, ref in ids.get(source + ":card", []) if live_matrix._same_id(item_id, key)}
+    return next(iter(matches)) if len(matches) == 1 else None
 
 
 def _card_args(cases: dict[str, Any], source: str, item_id: Any) -> dict[str, Any]:
@@ -121,7 +131,8 @@ def _phase_a(
             if kind == "listing":
                 args = dict(cases["fixed_queries"][source]["listing"]["kwargs"])
             elif kind == "card":
-                args = _card_args(cases, source, (ids.get(source) or [None])[0])
+                item_id = (ids.get(source) or [None])[0]
+                args = _card_args(cases, source, _card_input(cases, ids, source, item_id))
             cost = costs.get((source, kind), live_matrix.SEED_COSTS.get((source, kind), 1))
             bundle.append(_call("A:" + spec["tool"], spec["tool"], source, kind, args, {_group(cases, source): cost}))
         chunks = [bundle]
@@ -178,20 +189,21 @@ def _unique(values: list[Any]) -> list[Any]:
 def _phase_b(
     cases: dict[str, Any], ids: dict[str, Any], costs: dict[tuple[str, str], int], run: int, guard: tuple[int, int]
 ) -> list[dict[str, Any]]:
-    sources = list(cases["fixed_queries"])[(run - 1) * 4 : run * 4]
+    sources = list(cases["fixed_queries"])[(run - 1) * PHASE_B_WIDTH : run * PHASE_B_WIDTH]
     plan = []
     for source in sources:
         cost = costs.get((source, "card"), 1)
         offers = min(3 if cost < 2 else 2, guard[1] // (cost + 1))
         for index, item_id in enumerate(_unique(ids.get(source) or [])[:offers]):
             key = f"B:{source}:{index}"
+            native = _card_input(cases, ids, source, item_id)
             plan.append(
                 _call(
                     key + ":card",
                     cases["fixed_queries"][source]["card"]["tool"],
                     source,
                     "card",
-                    _card_args(cases, source, item_id),
+                    _card_args(cases, source, native),
                     {_group(cases, source): cost},
                 )
             )
@@ -204,6 +216,7 @@ def _phase_b(
                     {},
                     {_group(cases, source): 1},
                     depends=key + ":card",
+                    expected_id=item_id,
                 )
             )
     if sum(sum(c["costs"].values()) for c in plan) > guard[0]:
@@ -281,7 +294,8 @@ def plan_run(
     guard: tuple[int, int] = GUARD,
 ) -> list[dict[str, Any]]:
     """Pure plan; winner slots are resolved and source-guarded only after the answer."""
-    if phase not in {"A", "B", "C"} or not 1 <= run <= {"A": PHASE_A_RUNS, "B": 3, "C": 8}[phase] or cycle < 1:
+    groups = (len(cases["fixed_queries"]) + PHASE_B_WIDTH - 1) // PHASE_B_WIDTH
+    if phase not in {"A", "B", "C"} or not 1 <= run <= {"A": PHASE_A_RUNS, "B": groups, "C": 8}[phase] or cycle < 1:
         raise ValueError("invalid audit phase/run/cycle")
     if phase == "A":
         if cycle != 1:
@@ -735,8 +749,10 @@ def _resolved(
         if type(seller_id) is not int or not 0 < seller_id < 2**63:
             return None
         resolved["args"] = {"seller_id": seller_id}
-    elif call["kind"] == "card" and call["key"].startswith("A:"):
-        resolved["args"] = _card_args(cases, source, (ids.get(source) or [None])[0])
+    elif call["kind"] == "card":
+        if call["key"].startswith("A:"):
+            item_id = (ids.get(source) or [None])[0]
+            resolved["args"] = _card_args(cases, source, _card_input(cases, ids, source, item_id))
         if resolved["args"] == {cases["fixed_queries"][source]["card"]["id_argument"]: "$id"}:
             return None
     else:
@@ -824,19 +840,29 @@ async def _capture_call(
 ) -> dict[str, Any]:
     source = call["source"]
     previous = completed.get(call["depends"], {})
+    case = cases["fixed_queries"][source]
     if call.get("offer"):
         value = call["offer"]
+        items = live_matrix._items(value, case, "card")
+        urls = [node.get("url") for node in _nodes(value) if isinstance(node.get("url"), str) and node["url"]]
     else:
         if previous.get("state") != "healthy":
             return {"error_code": "missing_dependency", "state": "skipped"}
-        value = previous.get("result")
-    urls = [node.get("url") for node in _nodes(value) if isinstance(node.get("url"), str) and node["url"]]
+        items = [
+            item
+            for item in live_matrix._items(previous.get("result"), case, "card")
+            if live_matrix._same_id(
+                call.get("expected_id"), live_matrix._id(item, case["card_id_field"]), ozon_url=source == "ozon"
+            )
+        ]
+        if len(items) != 1:
+            return {"error_code": "missing_dependency", "state": "skipped"}
+        urls = [items[0]["url"]] if isinstance(items[0].get("url"), str) and items[0]["url"] else []
     if not urls:
         return {"error_code": "missing_card_url", "state": "skipped"}
     evidence = await capture_card(
         urls[0], _domains(cases, source), directory, re.sub(r"[^A-Za-z0-9_-]", "-", call["key"])
     )
-    items = live_matrix._items(value, cases["fixed_queries"][source], "card")
     price = (
         live_matrix._price(items[0], cases["fixed_queries"][source].get("card_price_field", "price_rub"))
         if items
@@ -1116,16 +1142,14 @@ async def execute_plan(
                 context[call["tool"]] = row["result"]
             if call["kind"] == "listing":
                 case = cases["fixed_queries"][call["source"]]
-                saved = [
-                    live_matrix._id(item, case["item_id_field"])
-                    for item in live_matrix._items(row.get("result"), case, "listing")[:3]
-                ]
-                saved = [item_id for item_id in saved if item_id is not None]
+                saved = live_matrix._audit_ids(
+                    call["source"], case, live_matrix._items(row.get("result"), case, "listing")
+                )
                 if saved:
-                    ids[call["source"]] = saved
+                    ids.update(saved)
                     # Reuse the matrix writer; redirect only its root, not duplicate its format.
                     with _matrix_root():
-                        live_matrix._save_ids({call["source"]: saved}, live_matrix._utc())
+                        live_matrix._save_ids(saved, live_matrix._utc())
         rows.append(row)
         completed[call["key"]] = row
         _write_audit(directory, phase, rows)

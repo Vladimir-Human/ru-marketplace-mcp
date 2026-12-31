@@ -1119,6 +1119,22 @@ def test_first_three_ids_are_saved_without_erasing_unselected_sources(matrix_edg
     }
 
 
+@pytest.mark.req("R-LIVE-MATRIX.probes")
+@pytest.mark.parametrize(
+    ("source", "field", "native"), [("metro", "article", "116033"), ("yandex_eda", "card_handle", "shop/101")]
+)
+def test_matrix_keeps_bound_native_card_input(matrix_edges: MatrixEdges, source: str, field: str, native: str) -> None:
+    edge = matrix_edges
+    listing = _native_listing(source, (100, 101))
+    listing["items"][0][field] = native
+    edge.results[(source, "listing")] = listing
+    assert edge.run("--only", source) == 0
+    saved = json.loads((edge.root / ".live-ids.json").read_text(encoding="utf-8"))
+    assert saved[source] == ["101", "102"]
+    assert saved[source + ":card"] == [["101", native]]
+    assert native not in json.dumps(edge.rows())
+
+
 @pytest.mark.req("R-LIVE-MATRIX")
 @pytest.mark.req("R-LIVE-MATRIX.probes")
 def test_all_fixed_probes_run_native_listing_and_first_card_offline(matrix_edges: MatrixEdges) -> None:

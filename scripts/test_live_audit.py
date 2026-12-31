@@ -281,6 +281,72 @@ def test_duplicate_saved_ids_do_not_repeat_card_calls(audit: Any) -> None:
     assert len({json.dumps(c["args"], sort_keys=True) for c in plan}) == 2
 
 
+@pytest.mark.req("R-LIVE-AUDIT.plans")
+@pytest.mark.parametrize("cost", [1, 2])
+def test_phase_b_covers_registry_once_including_final_partial_group(audit: Any, cost: int) -> None:
+    cases, ids = inputs(audit)
+    names = list(cases["fixed_queries"])
+    for source in ("metro", "yandex_eda"):
+        ids[source + ":card"] = [[key, "store/" + key] for key in ids[source]]
+    costs = {(name, "card"): cost for name in names}
+    groups = [names[i : i + 4] for i in range(0, len(names), 4)]
+    for run, group in enumerate(groups, 1):
+        plan = audit.plan_run(cases, ids, costs, "B", run)
+        cards = [c for c in plan if c["kind"] == "card"]
+        assert [c["source"] for c in cards] == [name for name in group for _ in range(3 if cost == 1 else 2)]
+        assert [c["depends"] for c in plan if c["kind"] == "capture"] == [c["key"] for c in cards]
+        total: Counter[str] = Counter()
+        for call in plan:
+            total.update(call["costs"])
+        assert total.total() <= 36 and max(total.values()) <= 7
+    with pytest.raises(ValueError, match="invalid audit phase"):
+        audit.plan_run(cases, ids, costs, "B", len(groups) + 1)
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans")
+@pytest.mark.parametrize(("source", "native"), [("metro", "116033"), ("yandex_eda", "shop/1234567890")])
+def test_card_reference_is_bound_to_the_listing_id(audit: Any, source: str, native: str) -> None:
+    cases, ids = inputs(audit)
+    call = next(
+        c for p in audit._phase_a(cases, ids, {}, (36, 7)) for c in p if c["source"] == source and c["kind"] == "card"
+    )
+    assert audit._resolved(call, cases, ids, {}, {}, {}) is None
+    ids[source + ":card"] = [["unrelated", "wrong"], [ids[source][0], native]]
+    resolved = audit._resolved(call, cases, ids, {}, {}, {})
+    assert resolved["args"] == {cases["fixed_queries"][source]["card"]["id_argument"]: native}
+
+
+@pytest.mark.req("R-LIVE-AUDIT.capture")
+async def test_no_capture_of_different_product(audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cases, ids = inputs(audit)
+    card, capture = audit.plan_run(cases, ids, {}, "B", 1)[:2]
+    item = {"nm_id": 1234567891, "url": "https://www.wildberries.ru/catalog/1234567891/detail.aspx"}
+    completed = {card["key"]: {"state": "healthy", "result": {"items": [item]}}}
+    monkeypatch.setattr(audit, "capture_card", lambda *args: pytest.fail("wrong product opened"))
+    row = await audit._capture_call(capture, completed, cases, tmp_path)
+    assert row == {"state": "skipped", "error_code": "missing_dependency"}
+
+
+@pytest.mark.req("R-LIVE-AUDIT.capture")
+async def test_capture_uses_url_and_price_from_the_matching_item_only(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cases, ids = inputs(audit)
+    card, capture = audit.plan_run(cases, ids, {}, "B", 1)[:2]
+    url = "https://www.wildberries.ru/catalog/1234567890/detail.aspx"
+    wrong = {"nm_id": 1234567891, "url": url.replace("7890", "7891"), "price_rub": 90}
+    target = {"nm_id": 1234567890, "url": url, "price_rub": 125}
+    completed = {card["key"]: {"state": "healthy", "result": {"items": [wrong, target]}}}
+
+    async def fake_capture(selected, *args):
+        assert selected == url
+        return {"final_url": selected}
+
+    monkeypatch.setattr(audit, "capture_card", fake_capture)
+    row = await audit._capture_call(capture, completed, cases, tmp_path)
+    assert row["parsed_price"] == 125 and row["final_url"] == url
+
+
 # END_BLOCK_PLANS
 # START_BLOCK_CHILD
 
