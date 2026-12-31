@@ -291,15 +291,22 @@ def _ledger_lock(path: Path | None) -> Iterator[None]:
         return
     lock_path = path.with_name(path.name + ".lock")
     deadline = time.monotonic() + LOCK_TIMEOUT_S
+    tried_recovery = False
     while True:
         try:
             handle = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except (FileExistsError, PermissionError) as busy:
             # Windows answers PermissionError, not FileExistsError, while another
             # process is deleting the lock file (CI, 2026-11-17): busy, try again.
-            if _lock_is_stale(lock_path):
-                with contextlib.suppress(OSError):
+            if not tried_recovery and _lock_is_stale(lock_path):
+                # A persistent stale name must not skip the deadline or cause repeated removals.
+                tried_recovery = True
+                try:
                     os.unlink(lock_path)
+                except FileNotFoundError:
+                    pass  # A competing process removed it; still require an exclusive open.
+                except OSError as exc:
+                    raise BudgetExhausted(f"cannot release stale live budget lock: {type(exc).__name__}") from exc
                 continue
             if time.monotonic() >= deadline:
                 raise BudgetExhausted(

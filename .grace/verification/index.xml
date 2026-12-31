@@ -2675,6 +2675,7 @@
     <test file="scripts/test_live_budget.py" name="test_reset_never_replaces_an_existing_archive" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_reset_parses_single_snapshot_without_double_read_toctou" requirements="R-LIVE-BUDGET" title="_reset validates entries parsed directly from the single snapshot bytes, never re-reading via ledger.load." />
     <test file="scripts/test_live_budget.py" name="test_reset_waits_for_the_latest_booking_not_the_last_row" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_budget.py" name="test_stale_lock_cleanup_cannot_spin" requirements="R-LIVE-BUDGET" title="A denied cleanup or stale lock still present after cleanup cannot restart the deadline." />
     <test file="scripts/test_live_budget.py" name="test_the_ozon_subprocess_hook_is_counted" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_the_per_source_cap_raises_before_sending" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_the_total_cap_raises_before_sending" requirements="R-LIVE-BUDGET" />
