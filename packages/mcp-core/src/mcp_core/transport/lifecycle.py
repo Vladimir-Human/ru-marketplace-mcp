@@ -11,6 +11,7 @@
 # browser_call / browser_context: Hold a cross-process lease for the duration of each managed operation.
 # handoff_wait: Publish only the idle deadline and let the lease owner perform its own tab cleanup.
 # inspect_browser: Reconcile disk claims, process table, browser role, profile exclusivity and loopback listener.
+# _stop_gate: Publish a complete PID under exclusive creation or roll back only the file we created.
 # stop_browser: Gate, drain, confirm the connected browser, close and bound any handle-based fallback.
 # END_MODULE_MAP
 
@@ -45,6 +46,7 @@ from mcp_core.transport import cdp_port, cdp_probe
 STATE_DIR = ".cdp-lifecycle"
 LAUNCH = "launch.json"
 GATE = "stopping.lock"
+MAX_STOP_SECONDS = 120
 LEASE_NAME = re.compile(r"lease-[0-9a-f]{32}\.json")
 _MARKER = "--ru-marketplace-instance="
 _HOST = "127.0.0.1"
@@ -314,7 +316,10 @@ def _check_gate(root: Path) -> None:
         return
     except OSError:
         pass
-    raise TransportDownError("The managed browser is stopping; retry after shutdown")
+    raise TransportDownError(
+        "The managed browser is stopping; retry after shutdown. If still blocked, preview "
+        "`marketplace-mcp cleanup --artifacts --dry-run` to check the stop lock."
+    )
 
 
 @contextmanager
@@ -658,17 +663,58 @@ async def _request_close(launch: Launch) -> None:
             await ws.send(json.dumps({"id": 1, "method": "Browser.close"}))
 
 
+class _GateWriteFailed(OSError):
+    """A stop cannot proceed without a completely written, still-owned gate."""
+
+
+def _rollback_gate(path: Path, created: os.stat_result, payload: bytes) -> None:
+    # A failed buffered write can leave the empty file, a short prefix or even all the bytes.
+    # Never infer ownership from the pathname or PID text alone, or unlink an intervening replacement.
+    if not safe_directory(path.parent) or not created.st_ino:
+        return
+    current = file_identity(path)
+    if current[:2] != (created.st_dev, created.st_ino):
+        return
+    if not current[2] or payload.startswith(read_service_file(path, len(payload))):
+        _unlink_same(path, current)
+
+
 @contextmanager
-def _stop_gate(root: Path) -> Iterator[None]:
+def _stop_gate(root: Path) -> Iterator[tuple[int, ...]]:
     if not safe_directory(root):
         raise ValueError("unsafe lifecycle directory")
     path = root / GATE
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "wb") as stream:
-        stream.write(f"{os.getpid()}\n".encode("ascii"))
-    identity = file_identity(path)
+    payload = f"{os.getpid()}\n".encode("ascii")
+    created = None
     try:
-        yield
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+        try:
+            created = os.fstat(fd)
+            with os.fdopen(fd, "wb", closefd=False) as stream:
+                if stream.write(payload) != len(payload):
+                    raise _GateWriteFailed("short stop-lock write")
+                stream.flush()
+                os.fsync(fd)
+        finally:
+            os.close(fd)
+        identity = file_identity(path)
+        if (
+            not created.st_ino
+            or identity[:2] != (created.st_dev, created.st_ino)
+            or read_service_file(path, len(payload)) != payload
+        ):
+            raise _GateWriteFailed("stop lock changed during acquisition")
+    except BaseException as exc:
+        if created is not None:
+            with contextlib.suppress(OSError, ValueError):
+                _rollback_gate(path, created, payload)
+        if isinstance(exc, FileExistsError) and created is None:
+            raise
+        if isinstance(exc, (OSError, ValueError)):
+            raise _GateWriteFailed("could not persist stop lock") from exc
+        raise
+    try:
+        yield identity
     finally:
         _unlink_same(path, identity)
 
@@ -703,7 +749,7 @@ async def stop_browser(
     *, timeout_s: float = 20.0, expected: Launch | None = None, orphaned_only: bool = False
 ) -> dict[str, Any]:
     """Explicit stop only. Unknown ownership, an active operator or a failed recheck leaves Chrome alone."""
-    if not 0 < timeout_s <= 120 or not math.isfinite(timeout_s):
+    if not 0 < timeout_s <= MAX_STOP_SECONDS or not math.isfinite(timeout_s):
         raise ValueError("invalid shutdown timeout")
     profile = _profile(os.environ)
     root = profile / STATE_DIR
@@ -718,7 +764,7 @@ async def stop_browser(
             if orphaned_only and (not initial.orphaned or initial.leases.active):
                 return {"ok": False, "state": "in-use"}
             identity = file_identity(root / LAUNCH)
-            with _stop_gate(root):
+            with _stop_gate(root) as gate_identity:
                 while _leases(root).active:
                     await asyncio.sleep(0.05)
                 for step in ("close", "terminate", "kill"):
@@ -728,6 +774,7 @@ async def stop_browser(
                         or check.launch != launch
                         or check.leases.active
                         or not check.leases.stopping
+                        or file_identity(root / GATE) != gate_identity
                         or (orphaned_only and not check.orphaned)
                         or file_identity(root / LAUNCH) != identity
                     ):
@@ -746,6 +793,13 @@ async def stop_browser(
                 return {"ok": False, "state": "still-running"}
     except FileExistsError:
         return {"ok": False, "state": "already-stopping"}
+    except _GateWriteFailed:
+        return {
+            "ok": False,
+            "state": "stop-lock-write-failed",
+            "advice": "Check free space and write permissions, then retry. If blocked, run "
+            "`marketplace-mcp cleanup --artifacts --dry-run`.",
+        }
     except TimeoutError:
         return {"ok": False, "state": "timeout"}
     except Exception:

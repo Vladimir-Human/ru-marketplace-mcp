@@ -8,6 +8,7 @@
 # START_MODULE_MAP
 # Retention: Explicit day thresholds for unused temporary recording, audit and eval directories.
 # _inventory / _describe: Discover only fixed producer names and check age, identity, ownership and liveness.
+# _empty_stop_lock: Require an older managed launch and no active leases before legacy partial-lock recovery.
 # Plan.public: A path-free projection, never a reusable write instruction.
 # plan_cleanup: Non-mutating inventory for CLI and doctor, including space and lease budgets.
 # apply_cleanup: Require a preview and re-derive each eligible object before deletion or shutdown.
@@ -33,6 +34,10 @@ from mcp_core.transport import lifecycle as browser
 
 _DAY = 86400
 _MAX_ITEMS = 512
+_LOCK_ADVICE = (
+    "Stop-lock ownership is unverified. Wait for shutdown to finish, then retry "
+    "`marketplace-mcp cleanup --artifacts --dry-run`. If still blocked, review the managed launch and lock."
+)
 _PORT_TEMP = re.compile(r"\.cdp-port\.(?:[a-z0-9_]{8}|[1-9][0-9]{0,9}(?:\.[0-9a-f]{32})?)\.tmp")
 _PREFLIGHT = re.compile(r"live-preflight-[a-z0-9_]{8}")
 _TEMPORARY = re.compile(r"(?:temp|tmp)-[a-z0-9_]{8}")
@@ -64,12 +69,17 @@ class Artifact:
     def removable(self) -> bool:
         return self.state == "stale" and bool(self.identity)
 
+    @property
+    def blocked_gate(self) -> bool:
+        return self.kind == "stop-lock" and self.state not in {"stale", "recent", "in-use"}
+
     def public(self) -> dict[str, Any]:
         return {
             "kind": self.kind,
             "state": self.state,
             "bytes": self.size,
             "action": "remove" if self.removable else "keep",
+            **({"advice": _LOCK_ADVICE} if self.blocked_gate else {}),
         }
 
 
@@ -132,8 +142,9 @@ def _inventory(profile: Path | None, checkout: Path | None, temp: Path | None) -
             if _PORT_TEMP.fullmatch(entry.name):
                 yield entry, "cdp-port-temp"
         if browser.safe_directory(root):
-            yield root / browser.LAUNCH, "browser-metadata"
+            # A legacy partial gate needs its launch record as evidence until after its removal.
             yield root / browser.GATE, "stop-lock"
+            yield root / browser.LAUNCH, "browser-metadata"
             for entry in root.iterdir():
                 if browser.LEASE_NAME.fullmatch(entry.name):
                     yield entry, "browser-lease"
@@ -192,6 +203,35 @@ def _port_state(path: Path, temporary: bool, age: float) -> str:
     if not temporary and not cdp_port.is_loopback_port_free(data["host"], data["port"]):
         return "in-use"
     return "stale"
+
+
+def _empty_stop_lock(path: Path, identity: tuple[int, ...], age: float, env: Mapping[str, str]) -> Artifact:
+    """A legacy interrupted PID write left no writer to probe. Age alone cannot authorize removal."""
+    refused = Artifact("stop-lock", path, "unverified")
+    if age <= 2 * browser.MAX_STOP_SECONDS or browser.read_service_file(path, 32) != b"":
+        return refused
+    record = path.parent / browser.LAUNCH
+    if _protected(record, env):
+        return refused
+    try:
+        launch_identity = browser.file_identity(record)
+        if launch_identity[3] > identity[3]:
+            return refused
+        check = browser.inspect_browser(env=env, profile_dir=path.parent.parent)
+        if (
+            not check.launch
+            or not (check.owned or check.state == "stale")
+            or check.launch.created_us * 1000 > identity[3]
+            or check.leases.active
+            or not check.leases.stopping
+            or browser.file_identity(record) != launch_identity
+            or browser.file_identity(path) != identity
+        ):
+            return refused
+    except FileNotFoundError:
+        return refused
+    # Pin both objects to the preview. Replacing either invalidates this exact recovery.
+    return Artifact("stop-lock", path, "stale", identity=identity, marker=launch_identity)
 
 
 def _file_state(path: Path, kind: str, age: float) -> str:
@@ -260,6 +300,8 @@ def _describe(path: Path, kind: str, retention: Retention, env: Mapping[str, str
             return _directory(path, kind, retention)
         identity = browser.file_identity(path)
         age = time.time() - identity[3] / 1e9
+        if kind == "stop-lock" and not identity[2]:
+            return _empty_stop_lock(path, identity, age, env)
         if kind == "audit-temp":
             # A crashed writer may have left evidence. Only an empty staging file can expire.
             expired = not identity[2] and retention.audit_days is not None and age >= retention.audit_days * _DAY
@@ -306,6 +348,8 @@ def plan_cleanup(
             candidate = _describe(path, kind, retention, settings)
             if candidate is not None:
                 objects.append(candidate)
+                if candidate.blocked_gate:
+                    complete = False
     except (OSError, ValueError):
         complete = False
     return Plan(inspection, tuple(objects), retention, free, complete)
@@ -322,6 +366,8 @@ def _remove(artifact: Artifact, retention: Retention) -> bool:
             return False
         path.rmdir()  # never recursive: a concurrent arrival is a refusal, not collateral damage
     else:
+        if artifact.kind == "browser-metadata" and (path.parent / browser.GATE).exists():
+            return False  # Never retire the launch proof beneath a remaining or newly created gate.
         browser._unlink_same(path, artifact.identity)
     return True
 
@@ -329,7 +375,15 @@ def _remove(artifact: Artifact, retention: Retention) -> bool:
 async def apply_cleanup(plan: Plan, *, timeout_s: float = 20.0) -> dict[str, Any]:
     """Intersect the preview with a fresh allowlist. No new object enters this apply."""
     if not plan.complete:
-        return {"ok": False, "dry_run": False, "removed": 0, "skipped": plan.public()["candidates"], "browser": None}
+        blocked = any(item.blocked_gate for item in plan.artifacts)
+        return {
+            "ok": False,
+            "dry_run": False,
+            "removed": 0,
+            "skipped": plan.public()["candidates"] + int(blocked),
+            "browser": None,
+            **({"advice": _LOCK_ADVICE} if blocked else {}),
+        }
     removed = skipped = 0
     process = None
     if plan.stop and plan.inspection and plan.inspection.launch:
@@ -338,7 +392,8 @@ async def apply_cleanup(plan: Plan, *, timeout_s: float = 20.0) -> dict[str, Any
             skipped += 1
     chosen = [item for item in plan.artifacts if item.removable]
     if chosen:
-        current = set(plan_cleanup(processes=False, retention=plan.retention).artifacts)
+        fresh = plan_cleanup(processes=False, retention=plan.retention)
+        current = set(fresh.artifacts) if fresh.complete else set()
         for item in chosen:
             try:
                 if item in current and _remove(item, plan.retention):
@@ -374,6 +429,8 @@ def format_plan(report: Mapping[str, Any]) -> str:
         )
     for i, item in enumerate(report["artifacts"], 1):
         lines.append(f"  {i}. {item['kind']} ({item['state']}, {item['bytes']} bytes) -> {item['action']}")
+        if item.get("advice"):
+            lines.append(f"     {item['advice']}")
     if not report["complete"]:
         lines.append("  Inventory incomplete; refusing to apply.")
     return "\n".join(lines)
