@@ -9,7 +9,7 @@ LINKS: M-COMPARE-DEALS; M-COMPARE-DEAL-FRESHNESS; R-COMPARE-GROCERY-DEALS; R-COM
        R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-NO-FABRICATION.
 END_MODULE_CONTRACT
 START_MODULE_MAP
-  _product / _matches / matches_deal_query: Verify title, label, SKU and compatible unit evidence.
+  _product / _matches / matches_deal_query: Verify title, label, SKU, unit and requested multipack evidence.
   _current_products: Resolve explicit same-listing denials before filtering the quotes.
   _eligibility: Check geography, availability, validity and known buyer conditions independently.
   _history / _peer: Distinct, conservative historical and cross-store baselines.
@@ -53,7 +53,7 @@ from compare_connector.deal_models import (
     Promotion,
 )
 from compare_connector.decide import ANSWER_CHAR_LIMIT, _ranks_in_rubles
-from compare_connector.freshness import FreshnessPolicy, VerifyOffer, assess_freshness
+from compare_connector.freshness import FreshnessPolicy, VerifyOffer, _matches_requested_multipack, assess_freshness
 from compare_connector.identity import match_product_identity, normalize_gtin
 from compare_connector.isolation import gather_sources
 from compare_connector.models_output import MarketOffer, SourceOutcome
@@ -117,10 +117,10 @@ def _brand(offer: MarketOffer) -> str:
 
 
 def matches_deal_query(query: str, offer: MarketOffer) -> bool:
-    """Shared literal text check; each caller still checks the requested pack and other constraints."""
+    """Match terms and explicit multipacks; callers still check the sale basis and native measures."""
     wanted = _query_terms(strip_quantity_tokens(query))
     stated = _query_terms(strip_quantity_tokens(offer.title)) | _query_terms(_brand(offer))
-    return wanted.issubset(stated)
+    return wanted.issubset(stated) and _matches_requested_multipack(query, offer.title)
 
 
 def _utc(value: str | None) -> datetime | None:

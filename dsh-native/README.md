@@ -147,6 +147,8 @@ checkout. Recalculation does not order or pay.
 When checking an offer, the UI shows Pyaterochka availability and labels a
 conditional price separately. It does not use that price to confirm the regular
 price. A Wildberries link must identify a single matching article in the card.
+If the stock flag conflicts with the quantity, or the quantity is missing,
+the UI shows availability as unknown rather than out of stock.
 
 A compatible server can export the selected checkout as Markdown or plain
 text. CSV lists selected items, not a receipt. If an explicitly requested
@@ -250,6 +252,8 @@ Python-сервер и не навыки. Декларативный пакет 
   При сверке карточки «Пятёрочки» видны наличие и отдельная цена с условием.
   Эта цена не подтверждает обычную. Для ссылки Wildberries нужен один
   совпадающий артикул в ответе магазина.
+  Если количество не указано или противоречит признаку наличия, в карточке
+  будет «Наличие неизвестно», а не «Нет в наличии».
 - `/marketplace-card <PLU>` — ручное чтение одной публичной карточки
   «Пятёрочки» на совместимом checkout и хосте с этой командой. Нужны
   включённый setup, собственное подключение `rumarket`, готовая рабочая

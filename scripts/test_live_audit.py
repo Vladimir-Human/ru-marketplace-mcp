@@ -366,6 +366,64 @@ def test_broken_pair_is_not_a_card_argument(audit: Any, invalid: Any) -> None:
 
 
 @pytest.mark.req("R-LIVE-AUDIT.plans")
+@pytest.mark.req("R-LIVE-AUDIT.runner")
+@pytest.mark.parametrize(("total", "per_source"), [(36, 1), (1, 7)])
+async def test_phase_b_unaffordable_pairs_have_ids_but_no_budget(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, total: int, per_source: int
+) -> None:
+    cases, ids = inputs(audit)
+    ids["yandex_eda:card"] = [[key, "shop/" + key] for key in ids["yandex_eda"]]
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    (tmp_path / ".live-ids.json").write_text(json.dumps(ids), encoding="utf-8")
+    budget = live_budget.Budget(total, per_source, 3, live_budget.Ledger(tmp_path / "ledger.json"))
+    session = FakeSession(budget)
+
+    @asynccontextmanager
+    async def opener(*args: Any, **kwargs: Any) -> Any:
+        yield session
+
+    monkeypatch.setattr(audit, "open_session", opener)
+    code = await audit.run(["--phase", "B", "--run", "9"], budget)
+    rows = audit._cycle_records(1)
+    assert [r["source"] for r in rows] == list(cases["fixed_queries"])[32:36]
+    assert all(r["state"] == "skipped" and r["error_code"] == "budget_skipped" for r in rows)
+    assert code == 3
+    assert not session.calls and not budget.ledger.load()
+
+
+@pytest.mark.req("R-LIVE-AUDIT.runner")
+async def test_empty_listing_retires_prior_card_binding(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cases, _ = inputs(audit)
+    ids = {"metro": ["123456"], "metro:card": [["123456", "116033"]], "ozon": ["100001"]}
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    saved = tmp_path / ".live-ids.json"
+    saved.write_text(json.dumps(ids), encoding="utf-8")
+    budget = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "ledger.json"))
+    session = FakeSession(budget)
+    calls: list[str] = []
+
+    async def reply(call: dict[str, Any], *args: Any) -> dict[str, Any]:
+        calls.append(call["tool"])
+        return {"result": {"items": []}, "state": "healthy", "error_code": None}
+
+    monkeypatch.setattr(audit, "_tool_call", reply)
+    plan = [
+        c
+        for part in audit._phase_a(cases, ids, {}, (36, 7))
+        for c in part
+        if c["source"] == "metro" and c["kind"] in {"listing", "card"}
+    ]
+    rows = await audit.execute_plan(plan, session, budget, cases, tmp_path, "A")
+    assert calls == [cases["fixed_queries"]["metro"]["listing"]["tool"]]
+    assert rows[-1]["error_code"] == "missing_dependency"
+    active = json.loads(saved.read_text(encoding="utf-8"))
+    assert active["metro"] == active["metro:card"] == []
+    assert active["ozon"] == ids["ozon"]
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans")
 async def test_empty_group_records_each_missing_source(
     audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -430,12 +430,12 @@ function clientBoot(plugin, execute = () => { throw Error("unsolicited command")
     remote: { commands: { execute } },
   });
   assert.deepEqual([...entries.keys()].sort(), [prices, basket, verify, command].sort());
-  return (key, props) => {
+  return (key, props, locale = "en") => {
     const { opts, render } = entries.get(key);
     const dict = dictionaries[opts.locale];
     assert.deepEqual(Object.keys(dict.en).sort(), Object.keys(dict.ru).sort());
     return [render, { ...props, sessionId: "isolated", useAccess: endpoint => endpoint === "commands/execute",
-      t: id => dict.en[id], ...opts.inject?.("isolated") }];
+      t: id => dict[locale][id], ...opts.inject?.("isolated") }];
   };
 }
 
@@ -577,8 +577,8 @@ async function installed() {
       submission = JSON.parse(line.slice(command.length + 2));
       return Promise.resolve({ ok: false });
     });
-    function render(key, props, extra = {}) {
-      const [row, args] = mount(key, props);
+    function render(key, props, { locale, ...extra } = {}) {
+      const [row, args] = mount(key, props, locale);
       flushSync(() => root.render(createElement(row, { ...args, ...extra })));
     }
     const click = label => {
@@ -798,7 +798,22 @@ function wbCard(product_id_or_url, items) {
   return { ...cardCase({}, { items }), source: "wildberries", product_id_or_url };
 }
 
+// Native WB false is ambiguous: require a matching count, including an explicit zero.
+const wbStockCases = [
+  [null, false, null], [undefined, false, null], [null, true, null],
+  [0, false, false], [3, true, true], [3, false, null], [0, true, null],
+  [-1, false, null], [0.5, true, null], ["0", false, null], [true, true, null],
+  [Number.MAX_SAFE_INTEGER + 1, true, null], [3, "true", null],
+].map(([total_quantity, in_stock, expected]) => ({
+  raw: wbCard(wbUrl, [{ ...wbItem, total_quantity, in_stock }]), expected,
+}));
+
 function wbCardCases() {
+  for (const { raw, expected } of wbStockCases) {
+    const shown = view(verify, raw);
+    assert.equal(shown.data.card.in_stock, expected, JSON.stringify(raw.card.items[0]));
+    assert.deepEqual(readCommand(JSON.stringify(shown)), shown);
+  }
   const unrelated = { nm_id: 45, title: "Other", price_rub: 1 };
   for (const raw of [wbCard(wbUrl, [wbItem]),
     wbCard("https://wildberries.ru/catalog/00123/detail.aspx/?size=45", [unrelated, wbItem])]) {
@@ -836,6 +851,16 @@ function verificationDom(render, main) {
   render(verify, toolProps(verify, wbCard(wbUrl, [wbItem])));
   assert.match(main.textContent, /Термос/);
   assert.match(main.textContent, /Price matches/);
+  const stock = () => main.querySelector("article").textContent.match(/Наличие неизвестно|Нет в наличии|В наличии/gu);
+  for (const { raw, expected } of wbStockCases) {
+    const label = expected == null ? "Наличие неизвестно" : expected ? "В наличии" : "Нет в наличии";
+    const props = toolProps(verify, raw);
+    render(verify, props, { locale: "ru" });
+    const initial = stock();
+    const outcome = { kind: "success", text: JSON.stringify(readTool(props)) };
+    render(command, { node: { commandId: "wb", name: command, outcome } }, { locale: "ru" });
+    assert.deepEqual([initial, stock()], [[label], [label]], JSON.stringify(raw.card.items[0]));
+  }
 }
 
 function exactPriceCases() {

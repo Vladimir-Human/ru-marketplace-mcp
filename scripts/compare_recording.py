@@ -421,7 +421,7 @@ def assemble_recording(
     # (a compare_verify_offer call) is not part of a comparison and is dropped.
     for capture in captures:
         name, card = capture.get("source"), capture.get("card")
-        if not isinstance(card, str) or "response" not in sources.get(name if isinstance(name, str) else "", {}):
+        if not isinstance(name, str) or not isinstance(card, str) or "response" not in sources.get(name, {}):
             continue
         answer = {"error": capture["error"]} if "error" in capture else {"response": capture["response"]}
         sources[name].setdefault("cards", {})[card] = answer

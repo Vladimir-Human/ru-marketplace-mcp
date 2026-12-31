@@ -3,10 +3,11 @@
 START_MODULE_CONTRACT
 PURPOSE: Bind receipts to the correct search row and require scoped, opt-in price history.
 SCOPE: Simulated typed native adapter, actual receipt/cache flow, local temporary SQLite only.
-DEPENDS: compare_connector.deals, offer_flow, deal_adapters; mcp_core.price_history, cache, watchlist.
+DEPENDS: compare_connector.deals, offer_flow, deal_adapters, watch_scan; mcp_core.price_history, cache, watchlist.
 LINKS: M-COMPARE-DEALS; M-COMPARE-DEAL-HISTORY; R-COMPARE-GROCERY-DEALS.history; R-OFFER-FRESHNESS.observation.
 END_MODULE_CONTRACT
 START_MODULE_MAP
+  test_metro_*: Separate contradictory single-pack evidence from confirmed quantity tiers and stock.
   test_transfer_*: Keep terms on their exact annotated copy; never load again or borrow another row.
   test_receipt_*: The original load, not the answer clock, controls freshness.
   test_history_*: Compare only prior eligible observations from this branch, pack and channel.
@@ -15,6 +16,7 @@ END_MODULE_MAP
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass, replace
@@ -36,6 +38,8 @@ from mcp_core.price_history import PriceObservation, query_observations, record_
 from mcp_core.watchlist import add_watch, list_watches
 from metro_connector.models_output import MetroProductOut
 
+from .test_image_url import _fixture
+
 START = datetime(2026, 12, 1, 9, tzinfo=UTC)
 
 
@@ -51,6 +55,64 @@ def isolated(monkeypatch):
     ):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("MARKETPLACE_SOURCES", "@grocery")
+
+
+@pytest.mark.req("R-COMPARE-GROCERY-DEALS.roles", "R-GROCERY-WATCH.promotions", "R-NO-FABRICATION", "R-FIXTURES")
+@pytest.mark.parametrize("with_tier", [False, True])
+async def test_metro_conflicting_sale_is_neither_a_discount_nor_a_denial(monkeypatch, with_tier):
+    from compare_connector import server
+    from compare_connector.watch_models import NoPromotion, WatchPromotion, WatchScanOptions
+    from compare_connector.watch_scan import _native_lookup
+    from metro_connector import server as metro
+
+    payload = json.loads(_fixture("metro", "search_milk_live.json").read_text(encoding="utf-8"))
+    products = payload["data"]["search"]["products"]
+    milk = next(p for p in products["products"] if p["slug"] == "ekoniva-ultrapasterizovannoe-32-1l-bzmzh")
+    products["products"] = [milk]
+
+    async def replay(method, url, *, json_body):
+        return 200, json.dumps(payload)
+
+    monkeypatch.setattr(server, "SOURCES", {"metro": metro})
+    monkeypatch.setattr(metro._settings, "store_id", 10)
+    monkeypatch.setattr(metro, "_request_raw", replay)
+
+    async def compare(prices):
+        monkeypatch.setattr(metro, "_cache", TTLCache(ttl_s=600))
+        milk["stocks"][0]["prices"] = prices
+        with collect_native() as evidence:
+            outcome, (offer,) = await server._run_source("metro", "молоко", 1)
+            candidate = evidence[id(offer)]
+        assert candidate.fresh is True and offer.in_stock is True and offer.price_rub == 80
+        request = DealRequest(sources=["metro"], include_conditional=True)
+        result = rank_deals(request, [candidate], now=datetime.now(UTC))
+        proof = _native_lookup((candidate,))(offer, outcome, WatchScanOptions())
+        return candidate, result, proof
+
+    # Missing is_promo also has a public False default, but is not an explicit denial.
+    for flags in ({}, {"is_promo": True}):
+        sale, ranked, proof = await compare({"price": 80, "old_price": 100, **flags})
+        assert sale.promo_denial is None and isinstance(proof, WatchPromotion)
+        assert [p.promotion_price_rub for p in ranked.promotions] == [80]
+    regular, ranked, proof = await compare({"price": 80, "is_promo": False})
+    assert regular.promo_denial == "confirmed" and isinstance(proof, NoPromotion)
+    assert not ranked.promotions
+
+    prices = {"price": 80, "old_price": 100, "is_promo": False}
+    if with_tier:
+        prices.update(discount=20, online_levels=[{"count": 3, "price": 65}])
+    conflict, ranked, proof = await compare(prices)
+    assert conflict.promo_denial == "conflicting" and proof is None
+    assert not ranked.promotions
+    assert conflict.old_price_rub is None
+    (alternative,) = ranked.alternatives
+    assert alternative.regular_price_rub == 80 and alternative.in_stock is True
+    assert alternative.promotion_price_rub is None
+    if with_tier:
+        assert alternative.promotion_type == "multi_buy"
+        assert (alternative.min_quantity, alternative.conditional_price_rub) == (3, 65)
+    else:
+        assert alternative.advertised_discount_pct is None and alternative.advertised_savings_rub is None
 
 
 @pytest.mark.req("R-COMPARE-GROCERY-DEALS.ranking", "R-NO-FABRICATION", "R-OFFLINE")

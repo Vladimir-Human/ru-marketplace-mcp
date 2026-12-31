@@ -1112,6 +1112,20 @@ def test_preflight_failure_exits_four_before_install_or_calls(matrix_edges: Matr
     assert not (matrix_edges.root / "ledger.json").exists()
 
 
+@pytest.mark.req("R-LIVE-MATRIX.probes")
+@pytest.mark.parametrize("failed", [False, True])
+def test_only_a_returned_listing_replaces_cached_ids(matrix_edges: MatrixEdges, failed: bool) -> None:
+    edge = matrix_edges
+    path = edge.root / ".live-ids.json"
+    saved = {"metro": ["21"], "metro:card": [["21", "116033"]], "ozon": ["100001"]}
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    edge.results[("metro", "listing")] = {"error": "timeout"} if failed else {"items": []}
+    assert edge.run("--only", "metro") == 0
+    active = json.loads(path.read_text(encoding="utf-8"))
+    for key, old in saved.items():
+        assert active[key] == (old if failed or key == "ozon" else [])
+
+
 @pytest.mark.req("R-LIVE-MATRIX")
 @pytest.mark.req("R-LIVE-MATRIX.probes")
 def test_first_three_ids_are_saved_without_erasing_unselected_sources(matrix_edges: MatrixEdges) -> None:

@@ -205,11 +205,17 @@ def _phase_b(
 ) -> list[dict[str, Any]]:
     sources = list(cases["fixed_queries"])[(run - 1) * PHASE_B_WIDTH : run * PHASE_B_WIDTH]
     plan = []
+    remaining = guard[0]
+    allocated: Counter[str] = Counter()
     for source in sources:
         cost = costs.get((source, "card"), live_matrix.SEED_COSTS.get((source, "card"), 1))
-        offers = min(3 if cost < 2 else 2, guard[1] // (cost + 1))
+        group = _group(cases, source)
+        available = min(remaining, guard[1] - allocated[group])
+        offers = min(3 if cost < 2 else 2, available // (cost + 1))
         case = cases["fixed_queries"][source]
-        keys = _unique(ids.get(source) or [])[:offers]
+        # Preserve a valid id even when no card + capture pair fits. This is a
+        # budget refusal, not a missing dependency, and must book no requests.
+        keys = _unique(ids.get(source) or [])[: max(1, offers)]
         for index, item_id in enumerate(keys or [None]):
             key = f"B:{source}:{index}"
             native = _card_input(cases, ids, source, item_id)
@@ -220,11 +226,14 @@ def _phase_b(
                     source,
                     "card",
                     _card_args(cases, source, native),
-                    {_group(cases, source): cost if item_id is not None else 0},
+                    {group: cost if item_id is not None and offers else 0},
+                    pair_unaffordable=not offers,
                 )
             )
-            if item_id is None:
-                continue  # The unresolved card records this missing source without making a request.
+            if item_id is None or not offers:
+                continue
+            remaining -= cost + 1
+            allocated[group] += cost + 1
             identity = {
                 name: native
                 if name == case.get("card_input_field")
@@ -656,7 +665,7 @@ def compare_trigger(records: list[dict[str, Any]]) -> dict[str, Any]:
         "complete": len(times) == 8,
         "median_s": median,
         "max_s": peak,
-        "fired": len(times) == 8 and (median > 60 or peak > 120),
+        "fired": len(times) == 8 and median is not None and peak is not None and (median > 60 or peak > 120),
     }
 
 
@@ -766,7 +775,9 @@ def _resolved(
         # recursive search could pick an arbitrary attribute or a previous run.
         card = completed.get("A:ozon_card", {})
         result = card.get("result") if card.get("state") == "healthy" else None
-        meta = result.get("_meta") if isinstance(result, dict) else None
+        if not isinstance(result, dict):
+            return None
+        meta = result.get("_meta")
         if not isinstance(meta, dict) or meta.get("healthy") is not True:
             return None
         seller = result.get("seller")
@@ -869,7 +880,7 @@ async def _capture_call(
     if call.get("offer"):
         value = call["offer"]
         items = live_matrix._items(value, case, "card")
-        urls = [node.get("url") for node in _nodes(value) if isinstance(node.get("url"), str) and node["url"]]
+        urls = [url for node in _nodes(value) if isinstance(url := node.get("url"), str) and url]
     else:
         if previous.get("state") != "healthy":
             return {"error_code": "missing_dependency", "state": "skipped"}
@@ -1116,7 +1127,7 @@ async def execute_plan(
                 reason = "source_paused"
         elif paused.get(call["source"], 0) > time.time():
             reason = "source_paused"
-        if reason is None and not _allowed(budget, call["costs"]):
+        if reason is None and (call.get("pair_unaffordable") or not _allowed(budget, call["costs"])):
             reason = "budget_skipped"
         row = _record(call, reason)
         captures_before = (
@@ -1169,11 +1180,9 @@ async def execute_plan(
                 _record_comparison(call, capture_dir, captures_before, row, record_dir, record_prefix)
             if row.get("result") is not None:
                 context[call["tool"]] = row["result"]
-            if call["kind"] == "listing":
+            if call["kind"] == "listing" and row.get("error_code") is None:
                 case = cases["fixed_queries"][call["source"]]
-                saved = live_matrix._audit_ids(
-                    call["source"], case, live_matrix._items(row.get("result"), case, "listing")
-                )
+                saved = live_matrix._listing_ids(call["source"], case, row.get("result"))
                 if saved:
                     ids.update(saved)
                     # Reuse the matrix writer; redirect only its root, not duplicate its format.
@@ -1268,7 +1277,7 @@ def _cost_table(cases: dict[str, Any], previous: list[dict[str, Any]]) -> dict[t
         if type(row.get("requests")) is not int or row.get("state") == "skipped":
             continue
         source = row.get("source")
-        if source not in cases["fixed_queries"]:
+        if not isinstance(source, str) or source not in cases["fixed_queries"]:
             continue
         case = cases["fixed_queries"][source]
         kind = next((k for k in ("listing", "card") if row.get("tool") == case[k]["tool"]), None)

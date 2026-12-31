@@ -172,7 +172,15 @@ def native_terms(source: str, item: object) -> tuple[DealTerms, ...]:
     pct = _percent(getattr(item, "discount_percent", None))
     card_badge = card is not None and source in {"lenta", "magnit"}
     terms: list[DealTerms] = []
-    if current and not card_badge and ((old and old > current) or pct or getattr(item, "is_promo", False) is True):
+    # METRO defaults an absent is_promo to False. Only the parser can distinguish an
+    # explicit contradiction; it invalidates the single-unit badge, not independent tiers.
+    conflict = source == "metro" and getattr(item, "promo_denial", None) == "conflicting"
+    if (
+        current
+        and not card_badge
+        and not conflict
+        and ((old and old > current) or pct or getattr(item, "is_promo", False) is True)
+    ):
         clearance = source == "vkusvill" and _label(item, "promo_notice") == "Исчезающий вид"
         terms.append(
             DealTerms(

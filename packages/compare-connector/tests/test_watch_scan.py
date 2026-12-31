@@ -105,6 +105,31 @@ async def test_text_watch_rejects_wrong_negation_without_consuming_the_target_ev
     assert [event.event_type for event in correct.events] == ["target_price_reached"]
 
 
+@pytest.mark.req("R-GROCERY-WATCH.identity", "R-COMPARE-GROCERY-DEALS.request", "R-NO-FABRICATION")
+@pytest.mark.parametrize("wrong_title", ["Кофе 250 г", "Кофе 5×50 г", "Кофе 2×125 г / 5×50 г"])
+async def test_text_watch_requires_the_requested_multipack_before_triggering(tmp_path, wrong_title):
+    path = tmp_path / "watch.db"
+    query = "кофе 2×125 г"
+    _save(path, query=query, target_price_rub=90)
+    larger = await _run(path, _response(80, query=query, title="Кофе 300 г", sale_terms=SaleTerms(weight_g=300)))
+    assert not larger.events and larger.checks[0].status == "inconclusive"
+
+    pack = SaleTerms(weight_g=250)
+    wrong = await _run(path, _response(80, query=query, title=wrong_title, sale_terms=pack))
+    assert [event.event_type for event in wrong.events] == []
+    assert wrong.checks[0].status == "inconclusive"
+    assert wrong.checks[0].warnings == ["no_verified_listing"]
+
+    later = BASE + timedelta(minutes=1)
+    correct = await _run(
+        path,
+        _response(80, query=query, title="Кофе 125 г × 2", sale_terms=pack, now=later),
+        now=later,
+    )
+    assert correct.complete
+    assert [event.event_type for event in correct.events] == ["target_price_reached"]
+
+
 @pytest.mark.req("R-GROCERY-WATCH.storage", "R-PRICE-WATCHLIST.opt-in")
 async def test_disabled_and_empty_databases_do_not_write_or_dispatch(tmp_path):
     from compare_connector.watch_scan import run_watchlist_scan

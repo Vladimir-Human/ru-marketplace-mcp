@@ -236,11 +236,16 @@ def _identity_fields(source: str, case: dict[str, Any]) -> tuple[str, ...]:
     return fields.get(source, tuple(case.get("identity_fields", [])))
 
 
+def _listing_ids(source: str, case: dict[str, Any], result: Any) -> dict[str, list[Any]]:
+    """A returned list replaces the old selection, including its native bindings, even if empty."""
+    if not isinstance(result, dict) or not isinstance(result.get(case.get("items_field", "items")), list):
+        return {}
+    return _audit_ids(source, case, _items(result, case, "listing"))
+
+
 def _audit_ids(source: str, case: dict[str, Any], items: list[dict[str, Any]]) -> dict[str, list[Any]]:
     """Keep identifiers separate from native card arguments. Never persist listing URLs."""
     selected = [(key, item) for item in items[:3] if (key := _id(item, case["item_id_field"])) is not None]
-    if not selected:
-        return {}
     saved: dict[str, list[Any]] = {source: [key for key, _ in selected]}
     field = case.get("card_input_field")
     if field in BOUND_INPUTS:
@@ -290,16 +295,17 @@ def _diff_waves(earlier: list[dict[str, Any]], version: str, commit: str | None)
 def _measured(row: dict[str, Any]) -> bool:
     """A listing failure stands on its own; a healthy listing needs a measured first card."""
     listing = row.get("listing")
-    if not _attempted_probe(listing):
+    if not isinstance(listing, dict) or not _attempted_probe(listing):
         return False
     items, priced = listing.get("items"), listing.get("priced")
     if type(items) is not int or type(priced) is not int or not 0 <= priced <= items:
         return False
     probe = listing
     if listing.get("state") == "healthy":
-        probe = row.get("card")
-        if priced == 0 or not _attempted_probe(probe):
+        card = row.get("card")
+        if priced == 0 or not isinstance(card, dict) or not _attempted_probe(card):
             return False
+        probe = card
         priced = probe.get("priced")
         if type(priced) is not int or priced < 0:
             return False
@@ -518,7 +524,8 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
         attempted |= listing["error_code"] not in SKIPPED
         total_refused |= blocked
         items = _items(result, case, "listing")
-        ids.update(_audit_ids(source, case, items))
+        if listing["error_code"] is None:
+            ids.update(_listing_ids(source, case, result))
         card = None
         card_result = None
         item_id = _id(items[0], case["item_id_field"]) if items else None

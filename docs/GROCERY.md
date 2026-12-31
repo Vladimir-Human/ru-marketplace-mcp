@@ -143,15 +143,23 @@
 - `compare_grocery_advisor` сравнивает данные этикеток. Пример:
   `{"query":"молоко","options":{"exclude_ingredients":["арахис"]}}`.
   `unknown` не подтверждает безопасность. Проверьте упаковку.
+  Если рядом с «не содержит следов» есть предупреждение о возможном
+  присутствии исключённого ингредиента, товар не попадёт в рекомендации.
+  `complete` показывает, удалось ли прочитать данные, а не безопасен ли состав.
 - `compare_grocery_deals` показывает выборку, не весь каталог. Запрос
   `{"query":"кофе","options":{"min_discount_pct":10}}` отбирает заявленные магазином
   скидки от 10 %, но не доказывает снижение цены. Для `history_status: "verified"`
   нужна история обычных цен того же товара и фасовки на той же витрине как минимум
   за три разных дня (UTC) до дня сравнения.
+  Если METRO одновременно указывает старую цену выше текущей и отрицает
+  акцию, это не доказательство скидки или её окончания.
 - `compare_watchlist_scan` один раз проверяет записи `compare_watchlist`, например
   `{"watch_id":7}`. Проверка может записать отметки локально, но не создаёт
   расписаний и не отправляет уведомлений. Неполный результат не доказывает,
   что ничего не изменилось.
+
+В поиске акций и наблюдениях «кофе 2×125 г» и «кофе 125 г × 2» задают
+одинаковую фасовку. Одной пачки 250 г для совпадения недостаточно.
 
 Из командной строки: `marketplace-mcp watchlist check --json` проверяет одну
 порцию записей. Прочитайте `events` из каждого ответа, даже при коде 1. Если
@@ -303,14 +311,21 @@ it to add three tools:
 - `compare_grocery_advisor` compares label data. Example:
   `{"query":"молоко","options":{"exclude_ingredients":["арахис"]}}`.
   `unknown` does not mean safe; check the package.
+  A warning about a possible excluded ingredient overrides a trace-free claim.
+  `complete` indicates whether the data was read, not whether the product is safe.
 - `compare_grocery_deals` samples offers; it does not cover the full catalogue.
   `{"query":"кофе","options":{"min_discount_pct":10}}` filters advertised
   discounts of at least 10%, not proven price drops. `history_status: "verified"`
   requires comparable regular prices for the same item, pack and storefront on
   at least three distinct UTC days before the comparison day.
+  If METRO both denies a sale and lists a higher previous price, that conflict
+  proves neither a discount nor the end of a promotion.
 - `compare_watchlist_scan` checks `compare_watchlist` entries on demand, for
   example `{"watch_id":7}`. It can write local scan marks but does not create
   schedules or send notifications. A partial result does not prove no change.
+
+Deal searches and watches for “кофе 2×125 г” accept “кофе 125 г × 2” but not
+a single 250 g pack. Equal weight alone does not establish the requested pack.
 
 From the CLI, `marketplace-mcp watchlist check --json` scans one batch. Read
 `events` from every response, even on exit 1. If `next_after_watch_id` is, for

@@ -10,6 +10,7 @@
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _same_store / card_evidence: Bind a native card to its handle, keeping stock nodes separate from selectors.
+# _facts: Unresolved label fields invalidate negative trace evidence, not unrelated rubric facts.
 # screen_ingredients: Independent veto, even when a warning is not itself usable as a composition.
 # _assess / evaluate_products: Apply one rubric, explain its coverage and derive eligible picks and alternatives.
 # _fit: Bound the answer without cutting evidence strings or returning dangling references.
@@ -69,16 +70,10 @@ _SPEC: dict[str, Fact] = {
     "ингредиенты": "ingredients",
     "ingredients": "ingredients",
     "allergens": "allergens",
-    "может содержать": "possible_traces",
     "может содержать в незначительных количествах": "possible_traces",
-    "может содержать следы аллергенов": "possible_traces",
     "возможны следы": "possible_traces",
-    "возможно наличие следов": "possible_traces",
-    "may contain": "possible_traces",
-    "may contain traces of": "possible_traces",
     "possible traces": "possible_traces",
     "аллергены": "allergens",
-    "может содержать следы": "possible_traces",
     "возможные следы": "possible_traces",
     "следы аллергенов": "possible_traces",
     "не содержит следов": "trace_free",
@@ -110,10 +105,22 @@ _SPEC: dict[str, Fact] = {
     "способ обработки": "processing",
     "способ термической обработки": "processing",
 }
-_TRACE_HINT = re.compile(
-    r"\b(?:след(?:ы|ов|ах|ами)?|аллерген\w*|traces?|allergens?|(?:может|могут) содержать|могут содержаться|"
-    r"(?:may|might|can) (?:also )?contain)\b"
+# Only a whole, unambiguous heading turns its value into positive evidence. Nothing
+# depends on recognizing every possible wording: unknown fields withhold clearance.
+_PRESENCE = re.compile(
+    r"(?:содержит|(?:может|могут) (?:также )?содержать)(?: следы(?: аллергенов)?)?|"
+    r"возможно (?:наличие|присутствие)(?: следов)?|"
+    r"(?:contains|(?:may|might|can) (?:also )?contain)(?: traces of)?"
 )
+_NON_INGREDIENT_FIELDS = {
+    "артикул",
+    "бренд",
+    "вид продукта",
+    "вес, кг",
+    "срок годности, дней",
+    "мин. температура хранения, °c",
+    "макс. температура хранения, °c",
+}
 _GRADE_BONUS = {"extra virgin": 2, "virgin": 1, "refined": 0, "рафинированное": 0}
 _UNKNOWN = {
     "нет",
@@ -176,13 +183,14 @@ def _facts(card: Mapping[str, Any]) -> dict[Fact, str]:
     def attribute(label: object, value: object, *, ceiling: int) -> None:
         name = fold(label).removesuffix(":").rstrip() if isinstance(label, str) else ""
         key = _SPEC.get(name)
-        if not key:
-            # A qualified warning need not use the word “traces”; ambiguity cannot grant clearance.
-            if _TRACE_HINT.search(name):
+        if _PRESENCE.fullmatch(name):
+            key = "possible_traces"
+        if key is None:
+            if name not in _NON_INGREDIENT_FIELDS:
                 disputed.add("trace_free")
             return
         # An empty warning or a value at the native clipping boundary may hide a component.
-        if (key == "possible_traces" and value in (None, "")) or (isinstance(value, str) and len(value) >= ceiling):
+        if value in (None, "") or (isinstance(value, str) and len(value) >= ceiling):
             disputed.add(key)
             return
         if name == "кислотность, %" and isinstance(value, str) and "%" not in value:

@@ -379,6 +379,11 @@
     if (source === "wildberries" && Array.isArray(card.items)) {
       const matches = card.items.filter(row => record(row) && requested(row.nm_id, article));
       card = matches.length === 1 ? matches[0] : {};
+      // WB defaults to false even without a count. Validate here, before v1 replay drops the count.
+      const qty = card.total_quantity;
+      if (!Number.isSafeInteger(qty) || qty < 0 || card.in_stock !== (qty > 0)) {
+        card = { ...card, in_stock: null };
+      }
     } else if (source === "detsky_mir" && record(card.product)) {
       card = requested(card.product.product_id, product) ? card.product : {};
     }

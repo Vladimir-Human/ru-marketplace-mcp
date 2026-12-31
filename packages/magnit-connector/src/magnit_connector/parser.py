@@ -389,10 +389,14 @@ def parse_search(payload: Any, *, store_code: str) -> dict[str, Any]:
 
 _COMPOSITION_LIMIT = 1000
 _CHARACTERISTICS_LIMIT = 25
-_LABEL = re.compile(
-    r"\b(?:состав|ингредиенты|ingredients|аллерген\w*|след(?:ы|ов|ах|ами)?|может содержать|allergens?|traces?|may contain)\b"
-)
 _TRACE_FREE = "не содержит следов"
+# Only known group titles are structural. An unfamiliar group can itself be an
+# empty warning, even if the block uses a table rather than a string value.
+_DETAIL_GROUPS = {
+    "tableType": {"", "характеристики", "условия хранения"},
+    "nutritionFactsType": {"", "пищевая ценность в 100 граммах"},
+    "fsaCertificateType": {"", "документы"},
+}
 
 
 def _label_name(name: str) -> str:
@@ -423,9 +427,12 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
         nonlocal incomplete
         # flatten_text selects a single element from a list/object. A partial declaration
         # cannot support a negative claim, even beside a separate, complete composition.
-        if not isinstance(value, str) or not (text := value.strip()):
+        if not name or not isinstance(value, str) or not (text := value.strip()):
             incomplete = True
             return
+        if len(text) > _COMPOSITION_LIMIT:
+            incomplete = True
+            text = text[:_COMPOSITION_LIMIT]
         previous = characteristics.get(name)
         if previous is None:
             if len(characteristics) >= _CHARACTERISTICS_LIMIT:
@@ -447,8 +454,9 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
         bval = (R.flatten_text(block.get("value")) or "").strip()
         label = _label_name(bname)
 
-        if bname == "Описание" and bval and not description:
-            description = bval[:1500]
+        if label == "описание":
+            if bval and not description:
+                description = bval[:1500]
         elif label == "состав":
             if not isinstance(block.get("value"), str) or not bval:
                 incomplete = True
@@ -456,8 +464,9 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
                 if composition or len(bval) > _COMPOSITION_LIMIT:
                     incomplete = True
                 composition = _join_declarations(composition, bval)
-        elif _LABEL.search(label):
-            # A standalone warning matters too. Do not promote a new source of clearance.
+        elif "value" in block or label not in _DETAIL_GROUPS.get(btype, set()):
+            # The advisor, not the parser, interprets unfamiliar standalone declarations.
+            # Do not promote a standalone negative into a new source of clearance.
             if label == _TRACE_FREE:
                 incomplete = True
             else:
@@ -476,7 +485,10 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
                 if not isinstance(p, dict):
                     continue
                 pn = R.flatten_text(p.get("name")) or ""
-                if _LABEL.search(_label_name(pn)):
+                # Never use last-wins or flatten a potential declaration, even if its
+                # heading does not use the usual words for traces or allergens.
+                low_pn = pn.lower()
+                if low_pn not in {"бренд", "производитель", "вес, кг"}:
                     record_label(pn, p.get("value"))
                     continue
                 pv = R.flatten_text(p.get("value")) or ""
@@ -484,7 +496,6 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
                     continue
                 if len(characteristics) < _CHARACTERISTICS_LIMIT:
                     characteristics[pn] = pv
-                low_pn = pn.lower()
                 if low_pn == "бренд" and not brand:
                     brand = pv
                 elif low_pn == "производитель" and not manufacturer:

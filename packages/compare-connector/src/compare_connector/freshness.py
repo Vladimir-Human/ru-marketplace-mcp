@@ -14,6 +14,7 @@
 # assess_freshness: Compute price/stock status without converting response time into a source clock.
 # annotate_offers: Attach one observed dispatch to copies, leaving the cached objects untouched.
 # recommendable: Additional freshness gate for a preselected candidate, never a replacement ranker.
+# _matches_requested_multipack: Require explicit count and total evidence for deal and watch queries.
 # _same_pack: Require a fixed grocery pack’s original known quantities and multipack structure on the card.
 # _card_evidence: Inspect a compare_verify_offer result for exact amount, identity, variant, store and stock.
 # observe_card_terms / _checked_offer: Bind and recheck hidden qualifications, stock limits and tier schedules.
@@ -388,6 +389,19 @@ def _multipack_counts(title: str) -> dict[UnitName, set[int]]:
                 counts.setdefault(unit, set()).add(int(match["count"]))
                 break
     return counts
+
+
+def _matches_requested_multipack(query: str, title: str) -> bool:
+    """Only an explicit multipack query constrains how the total is split."""
+    requested = _multipack_counts(query)
+    if not requested:
+        return True
+    if len(requested) != 1 or requested != _multipack_counts(title):
+        return False
+    unit, counts = next(iter(requested.items()))
+    # Equal totals can hide conflicting counts, and conflicting totals are omitted by extract_quantities.
+    total = extract_quantities(query).get(unit)
+    return len(counts) == 1 and total is not None and total == extract_quantities(title).get(unit)
 
 
 def _same_pack(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:

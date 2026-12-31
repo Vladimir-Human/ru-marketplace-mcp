@@ -432,6 +432,47 @@ async def test_search_topic_constraints_before_dispatch_and_honest_empty(monkeyp
     assert any("bounded_search" in warning for warning in data.warnings)
 
 
+@pytest.mark.req("R-COMPARE-GROCERY-DEALS.request", "R-COMPARE-GROCERY-DEALS.ranking", "R-NO-FABRICATION")
+async def test_search_requires_the_requested_multipack_not_just_its_total(monkeypatch):
+    from compare_connector.deal_models import DealRequest
+    from compare_connector.deals import search_deals
+
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "globus")
+    offers = [
+        _offer("single", title="Кофе 250 г"),
+        _offer("other", title="Кофе 5×50 г"),
+        _offer("ambiguous", title="Кофе 2×125 г / 5×50 г"),
+        _offer("larger", title="Кофе 2×150 г"),
+        _offer("reverse", title="Кофе 125 г х 2"),
+        _offer("each", title="Кофе 2 пачки по 0,125 кг"),
+    ]
+
+    async def search(name, query, limit):
+        outcome = SourceOutcome(
+            source=name, status="ok", observed_at=OBSERVED, region="R1", offers_returned=len(offers)
+        )
+        return outcome, offers
+
+    result = await search_deals(
+        DealRequest(query="кофе 2×125 г", sources=["globus"]),
+        run_source=search,
+        history=lambda c: _history(c.offer, 100, 100, 100, old=None),
+        freshness=lambda _: True,
+        now=NOW,
+    )
+    assert {p.product_id for p in result.promotions} == {"reverse", "each"}
+    assert not result.alternatives and result.total_matches == 2
+
+
+@pytest.mark.req("R-COMPARE-GROCERY-DEALS.request", "R-NO-FABRICATION")
+@pytest.mark.parametrize("query", ["кофе 2×125 г / 5×50 г", "кофе 2×125 г / 2×150 г"])
+def test_filters_distinguish_an_ambiguous_multipack_query_from_a_generic_one(query):
+    row = _discount(_offer(title="Кофе 2×125 г"))
+    assert _rank(row, query="кофе").total_matches == 1
+    assert _rank(row, query="кофе 125 г x 2").total_matches == 1
+    assert _rank(row, query=query).total_matches == 0
+
+
 @pytest.mark.req("R-COMPARE-GROCERY-DEALS.coverage", "R-COMPARE-GROCERY-DEALS.history", "R-OFFLINE")
 async def test_search_callbacks_consume_only_scoped_facts_and_reject_wrong_source(monkeypatch):
     from compare_connector import server

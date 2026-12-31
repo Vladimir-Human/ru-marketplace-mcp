@@ -3,7 +3,7 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Pin the grocery advisor to explicit card evidence and hard ingredient/trace decisions.
 # SCOPE: Pure domain examples, committed native captures, and offline callback boundaries only.
-# DEPENDS: pytest, pydantic, mcp_core registry/errors, compare_connector and registered native parsers.
+# DEPENDS: pytest, fastmcp, pydantic, mcp_core registry/errors, compare_connector and registered native parsers.
 # LINKS: M-GROCERY-ADVISOR; M-ADVISOR-MODELS; R-GROCERY-ADVISOR; R-OFFLINE; R-INPUT-TRUST.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -414,6 +414,84 @@ def test_mismatched_card_is_not_evidence(change: dict) -> None:
 
 
 # START_BLOCK_SOURCES
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions", "R-GROCERY-ADVISOR.ranking", "R-OFFLINE")
+@pytest.mark.parametrize(
+    ("heading", "value", "status"),
+    [
+        ("Может также содержать", "арахис", "excluded"),
+        ("Содержит", "арахис", "excluded"),
+        ("Возможно присутствие", "арахиса", "excluded"),
+        ("Другие ингредиенты", "арахис", "unknown"),
+        ("Особая маркировка", "контакт с арахисом", "unknown"),
+        ("Может также содержать (см. этикетку)", "не указано", "unknown"),
+    ],
+    ids=["may-also-contain", "contains", "possible-presence", "ingredients", "unfamiliar", "incomplete"],
+)
+@pytest.mark.parametrize("standalone", [False, True], ids=["table", "block"])
+async def test_magnit_public_warning_overrides_trace_free_claim(
+    monkeypatch: pytest.MonkeyPatch, heading: str, value: str, status: str, standalone: bool
+) -> None:
+    from compare_connector import server
+    from compare_connector.grocery_tools import register_grocery_tools
+    from fastmcp import Client, FastMCP
+    from mcp_core.output_schema import apply_compact_output_schemas
+
+    native = import_module(BY_NAME["magnit"].module)
+    raw = json.loads(_fixture("magnit", "card_coffee_regular.json"))
+    composition, _, table, *_ = raw["details"]
+    composition["value"] = "кофе"
+    rows = table["parameters"]
+    rows.append({"name": "Не содержит следов", "value": "арахис"})
+    reads = []
+
+    async def search(query: str, **kwargs) -> dict:
+        reads.append(query)
+        # Reuse the captured search envelope with the coffee card as the only listing.
+        listing = json.loads(_fixture("magnit", "search_milk.json"))
+        listing["items"] = [raw]
+        return listing
+
+    async def card(product_id: str, **kwargs) -> dict:
+        reads.append(product_id)
+        return raw
+
+    monkeypatch.setenv("MARKETPLACE_GROCERY_TOOLS", "1")
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "magnit")
+    monkeypatch.setattr(server, "SOURCES", {"magnit": native})
+    monkeypatch.setattr(native, "_fetch_search_json", search)
+    monkeypatch.setattr(native, "_fetch_card_json", card)
+    app = FastMCP("advisor-labels")
+    register_grocery_tools(app, server)
+    apply_compact_output_schemas(app)
+    options = {"sources": ["magnit"], "per_source_limit": 1, "exclude_ingredients": ["арахис"]}
+    async with Client(app) as client:
+
+        async def advise() -> AdvisorResponse:
+            reply = await client.call_tool("compare_grocery_advisor", {"query": "кофе", "options": options})
+            return AdvisorResponse.model_validate(reply.structured_content)
+
+        control = await advise()
+        if standalone:
+            raw["details"].append({**composition, "name": heading, "value": value})
+        else:
+            rows.insert(0, {"name": heading, "value": value})
+        warned = await advise()
+
+    assert reads == ["кофе", "8000008410"] * 2
+    assert control.complete and warned.complete
+    [eligible] = control.products
+    assert (eligible.decision, eligible.restriction.status) == ("recommended", "no_match")
+    assert control.best_quality == control.best_budget == eligible.ref
+    [row] = warned.products
+    assert row.facts["ingredients"] == "кофе" and row.facts["coffee_variety"] == "Арабика"
+    assert row.quality_score == eligible.quality_score
+    assert (row.decision, row.restriction.status) == ("avoid" if status == "excluded" else "unknown", status)
+    assert row.restriction.matched == (["арахис"] if status == "excluded" else [])
+    assert row.restriction.unknown == (["арахис"] if status == "unknown" else [])
+    assert warned.best_quality is warned.best_budget is warned.best_value is row.compare_query is None
+    assert not row.alternatives
+
+
 @pytest.mark.req("R-GROCERY-ADVISOR.sources", "R-GROCERY-ADVISOR.evidence", "R-OFFLINE")
 async def test_native_public_callbacks_read_only_search_and_one_card(monkeypatch: pytest.MonkeyPatch) -> None:
     from compare_connector import server
