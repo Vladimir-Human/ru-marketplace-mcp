@@ -8,19 +8,21 @@ it every time (3 of 3 local runs). So the close is confirmed against
 ``Target.getTargets`` and repeated a few times, all inside one deadline.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Close one raw-CDP page target and confirm it is gone, with a bounded retry.
-# SCOPE: Target.closeTarget plus a Target.getTargets check over an injected browser-session send.
-# DEPENDS: stdlib asyncio,collections.abc,math,typing.
+# PURPOSE: Close one raw-CDP page target and confirm it is gone; open a blank one when Chrome has none.
+# SCOPE: Target.closeTarget plus a Target.getTargets check over an injected browser-session send; PUT /json/new.
+# DEPENDS: stdlib asyncio,collections.abc,math,typing,urllib.request.
 # LINKS: M-RAW-TARGETS, M-CHROME-CDP, R-CDP-SIM-S4.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # close_target: Close a target, re-check the target list, ask again until it is gone or attempts run out.
+# ensure_page_target: Open a blank tab when Chrome has none, so Playwright can attach.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
 import asyncio
 import math
+import urllib.request
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -56,3 +58,17 @@ async def close_target(send: Send, target_id: str, *, timeout_s: float, recheck_
         if all(not isinstance(info, dict) or info.get("targetId") != target_id for info in infos):
             return True
     return False
+
+
+# START_CONTRACT: ensure_page_target
+# PURPOSE: Keep a running Chrome attachable after its last window was closed.
+# INPUTS: CDP base URL; page target count, None when the list is unavailable.
+# OUTPUTS: None.
+# SIDE_EFFECTS: One PUT /json/new when the count is exactly zero; a failed request propagates.
+# END_CONTRACT: ensure_page_target
+def ensure_page_target(cdp_url: str, page_count: int | None) -> None:
+    """Open a blank tab when Chrome has none: Playwright cannot attach to a windowless Chrome."""
+    if page_count == 0:
+        request = urllib.request.Request(f"{cdp_url}/json/new?about:blank", method="PUT")
+        with urllib.request.urlopen(request, timeout=5):
+            pass

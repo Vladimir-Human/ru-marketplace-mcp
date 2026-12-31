@@ -89,7 +89,7 @@ from mcp_core.tracing import span
 from mcp_core.transport import cdp_port, lifecycle, nav_guard
 from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_budget
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
-from mcp_core.transport.raw_targets import close_target
+from mcp_core.transport.raw_targets import close_target, ensure_page_target
 
 # websockets ships with the cdp extra; stay importable without it (the raw-CDP
 # fallback raises a clear error instead).
@@ -660,6 +660,7 @@ async def get_browser() -> AsyncIterator[Browser]:
 @asynccontextmanager
 async def _attach_browser() -> AsyncIterator[Browser]:
     """Attach after readiness has been checked, without starting Chrome."""
+    await asyncio.to_thread(lambda: ensure_page_target(CDP_URL, _page_target_count(path="/json/list", timeout_s=2.0)))
     async with async_playwright() as p:
         try:
             with span("cdp.attach"):

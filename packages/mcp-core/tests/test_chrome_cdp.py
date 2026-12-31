@@ -444,6 +444,7 @@ async def test_attach_timeout_reports_open_tabs_and_preserves_raw_fallback(monke
         return Response()
 
     monkeypatch.setattr(chrome_cdp, "_probe_cdp_port", lambda: chrome_cdp.CdpProbe(chrome_cdp.CdpPortState.READY))
+    monkeypatch.setattr(chrome_cdp, "ensure_page_target", lambda *_args: None)
     monkeypatch.setattr(chrome_cdp, "async_playwright", playwright)
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
 
@@ -459,7 +460,7 @@ async def test_attach_timeout_reports_open_tabs_and_preserves_raw_fallback(monke
     assert isinstance(caught.value, TransportDownError)
     assert isinstance(caught.value, RuntimeError)
     assert caught.value.to_dict()["error"] == "transport_down"
-    assert calls == [(f"{chrome_cdp.CDP_URL}/json/list", 2.0)]
+    assert calls == [(f"{chrome_cdp.CDP_URL}/json/list", 2.0)] * 2  # before the attach, then for the message
 
 
 async def test_open_page_keeps_the_tab_count_when_raw_fallback_fails_too(monkeypatch):
@@ -1082,3 +1083,19 @@ def test_raw_page_close_confirms_and_retries_when_chrome_keeps_the_tab():
     browser_channel = chrome_cdp._RawCdpPage(_FakeWs([]), "")
     asyncio.run(browser_channel.close())
     assert browser_channel._ws.sent == []
+
+
+@pytest.mark.parametrize(("page_count", "opened"), [(0, 1), (1, 0), (None, 0)])
+def test_a_blank_tab_is_opened_only_when_chrome_has_none(monkeypatch, page_count, opened):
+    """Playwright cannot attach to a running Chrome whose last window was closed."""
+    import io
+    import urllib.request
+
+    requests = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, **_kwargs: requests.append(req) or io.BytesIO())
+
+    chrome_cdp.ensure_page_target(chrome_cdp.CDP_URL, page_count)
+
+    assert [(r.get_method(), r.full_url) for r in requests] == [
+        ("PUT", f"{chrome_cdp.CDP_URL}/json/new?about:blank")
+    ] * opened
