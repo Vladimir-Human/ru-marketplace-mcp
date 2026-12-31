@@ -383,6 +383,7 @@
       <note>R-LIVE-PAUSE: a marketplace's own retry_after_s pause lives in .live-budget-pauses.json next to the ledger, outlives reset, and a request before its end raises PauseActive before booking.</note>
     </module>
     <module id="M-LIVE-MATRIX" file="scripts/live_matrix.py" purpose="On-demand sequential fixed-query listing/first-card matrix with whitelisted history, audit ids and previous-release diff" depends="M-LIVE-CHECK,M-LIVE-BUDGET,M-SOURCES,M-ERRORS; stdlib asyncio,datetime,json,re,subprocess,time,pathlib,urllib.parse" exports="load_cases,select_cases,run">
+      <note>_same_id matches scalar fields directly; the Ozon URL exception is limited to the canonical product path for the exact SKU.</note>
       <file path="scripts/audit_cases.json" note="Data-driven fixed queries, tool arguments and native response/identity fields for every marketplace in the current source registry; Cian price units and Taobao first-item host are retained." />
       <file path="scripts/test_live_matrix.py" note="R-LIVE-MATRIX fake-only public-entry tests for whitelist, ledger guard/costs, state catalogue, delta, selection, ids, diff and stop rule." />
       <file path=".live-history.jsonl" note="Gitignored LF append-only whitelisted rows; newest measured request costs and latest measured per-source diff across waves of one previous release commit, with explicit incomplete evidence and same-commit fallback." />

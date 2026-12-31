@@ -2718,6 +2718,8 @@
     <test file="scripts/test_live_matrix.py" name="test_invalid_usage_exits_four_without_tool_calls" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_ledger_at_seven_skips_next_call_without_calling_any_tool" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_mapping_covers_the_repository_error_catalogue" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
+    <test file="scripts/test_live_matrix.py" name="test_matrix_accepts_ozon_product_slug_with_query" requirements="R-LIVE-MATRIX.delta" />
+    <test file="scripts/test_live_matrix.py" name="test_matrix_rejects_unrelated_url_digits" requirements="R-LIVE-MATRIX.delta" title="Only a canonical Ozon product path can stand in for a scalar SKU." />
     <test file="scripts/test_live_matrix.py" name="test_measured_zero_request_listing_is_not_replaced_by_ozon_seed" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_needs_human_stops_that_source_but_continues_the_matrix" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_only_and_skip_select_canonical_sources" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />

@@ -493,6 +493,38 @@ def test_needs_human_stops_that_source_but_continues_the_matrix(matrix_edges: Ma
 # START_BLOCK_PRICE_DELTA
 
 
+@pytest.mark.req("R-LIVE-MATRIX.delta")
+@pytest.mark.parametrize(
+    "source,observed",
+    [
+        ("ozon", "https://www.ozon.ru/product/101/reviews/999"),
+        ("ozon", "https://www.ozon.ru/seller/101/"),
+        ("ozon", "https://www.ozon.ru/category/101/product/999/"),
+        ("ozon", "https://other.invalid/product/101/"),
+        ("ozon", "https://www.ozon.ru/product/999/?sku=101"),
+        ("ozon", "https://[broken/product/101"),
+        ("ozon", "101"),
+        ("metro", "https://www.ozon.ru/product/101/"),
+    ],
+)
+def test_matrix_rejects_unrelated_url_digits(source: str, observed: str) -> None:
+    """Only a canonical Ozon product path can stand in for a scalar SKU."""
+    matrix = importlib.import_module("live_matrix")
+    case = matrix.load_cases()[source]
+    card = _native_card(source, 1050)
+    card[case["card_id_field"]] = observed
+    assert matrix._delta(case, _native_listing(source), card) is None
+
+
+@pytest.mark.req("R-LIVE-MATRIX.delta")
+def test_matrix_accepts_ozon_product_slug_with_query() -> None:
+    matrix = importlib.import_module("live_matrix")
+    case = matrix.load_cases()["ozon"]
+    card = _native_card("ozon", 1050)
+    card["url"] = "https://www.ozon.ru/product/tea-101/?other=999"
+    assert matrix._delta(case, _native_listing("ozon"), card) == {"listing_rub": 1000, "card_rub": 1050}
+
+
 @pytest.mark.req("R-LIVE-MATRIX")
 @pytest.mark.req("R-LIVE-MATRIX.delta")
 @pytest.mark.parametrize(

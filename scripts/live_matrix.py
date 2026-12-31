@@ -415,17 +415,24 @@ def _id(item: dict[str, Any], field: str) -> str | int | None:
     return value if (type(value) is int and value > 0) or (isinstance(value, str) and value.strip()) else None
 
 
-def _same_id(expected: Any, observed: Any) -> bool:
+def _same_id(expected: Any, observed: Any, *, ozon_url: bool = False) -> bool:
     if expected is None or observed is None:
         return False
-    if str(expected) == str(observed):
-        return True
-    if not isinstance(observed, str) or not observed.startswith(("https://", "http://")):
+    if not ozon_url:
+        return str(expected) == str(observed)
+    # Only Ozon reports its SKU as a canonical product URL. Seller, category and
+    # review paths can contain the same digits without identifying the same item.
+    if not isinstance(observed, str) or not re.fullmatch(r"[1-9][0-9]{0,18}", str(expected)):
         return False
-    # Ozon cards expose only their canonical URL, with a SKU path token or suffix.
-    # Never treat a number elsewhere in a title/URL/query as product identity.
-    path = urlsplit(observed).path.rstrip("/")
-    return str(expected) in path.split("/") or path.endswith("-" + str(expected))
+    try:
+        parts = urlsplit(observed)
+    except ValueError:
+        return False
+    return bool(
+        parts.scheme == "https"
+        and parts.netloc == "www.ozon.ru"
+        and re.fullmatch(rf"/product/(?:[^/]*-)?{expected}/?", parts.path)
+    )
 
 
 def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | None:
@@ -442,7 +449,7 @@ def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | No
     first = listed[0]
     item_id = _id(first, case["item_id_field"])
     for item in _items(card, case, "card"):
-        if not _same_id(item_id, _id(item, case["card_id_field"])):
+        if not _same_id(item_id, _id(item, case["card_id_field"]), ozon_url=source == "ozon"):
             continue
         if any(not _same_id(_id(first, field), _id(item, field)) for field in case.get("identity_fields", [])):
             continue
