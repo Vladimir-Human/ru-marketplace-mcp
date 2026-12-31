@@ -164,6 +164,8 @@ ordinary, previous or conditional prices when present. A conditional price
 does not prove eligibility. There is no login, fallback, challenge bypass,
 search, cart action or model tool.
 
+The reader does not follow redirects. If the canonical PLU URL redirects or
+the site requires a human check, no card is returned.
 ## Compatibility and removal
 
 The native manifest declares `engines.dsh: ^0.4.0-rc.2`. That is a package
@@ -249,6 +251,8 @@ Python-сервер и не навыки. Декларативный пакет 
   прежнюю или условную цену. Условная цена не гарантирует её применение.
   Команда не входит в аккаунт, не переключает маршрут, не обходит проверки,
   не ищет товары, не меняет корзину и не доступна модели как инструмент.
+  Если исходная ссылка по PLU перенаправляет на другую страницу, карточка
+  не возвращается: изолированный читатель не следует перенаправлениям.
 - Для нативного пакета заявлен диапазон DSH `^0.4.0-rc.2`; это не проверка
   рабочего профиля. `/marketplace setup off` отключает сервер и сохраняет
   настройки, `setup reset` сбрасывает строку setup. Удаление пакета не

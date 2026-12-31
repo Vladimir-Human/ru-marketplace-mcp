@@ -95,6 +95,11 @@
 товары стоят 1 500 ₽, после скидки остаётся 1 450 ₽. До бесплатной доставки
 уже не хватает. Итого 1 450 + 149 = 1 599 ₽, на 99 ₽ дороже, чем без скидки.
 
+`additional_spend_rub` показывает доплату только за товары при докупке.
+Проверьте вариант с новым количеством в `compare_basket`: даже если товары
+подорожают с 150 до 210 ₽, бесплатная доставка от 200 ₽ может уменьшить
+итог с 250 до 210 ₽. Исходная рекомендация не меняет количество сама.
+
 1. `complete: false` означает неполный поиск. Проверьте `items[].sources_failed`,
    `locations` и `warnings`: сбой магазина не означает отсутствие товара.
 2. Для одного заказа ищите `complete_coverage: true` в `single_store_totals`,
@@ -245,6 +250,11 @@ unknown mandatory fees too.
 In the example, 1,500 RUB in goods minus 50 RUB is 1,450 RUB, below the free
 delivery threshold. Adding the 149 RUB fee makes 1,599 RUB, 99 RUB more than
 the 1,500 RUB without the discount.
+
+`additional_spend_rub` compares goods only. Re-run `compare_basket` with the
+new quantity before choosing: raising the goods cost from 150 to 210 RUB can
+reduce the delivered total from 250 to 210 RUB when delivery is free from
+200 RUB. The original recommendation never adds packs on its own.
 
 1. `complete: false` means incomplete search. Check `items[].sources_failed`,
    `locations` and `warnings`; a failed source does not mean an item is out of stock.

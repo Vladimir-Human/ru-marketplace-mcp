@@ -319,11 +319,16 @@ For Yandex, pass the search row's `variant_id` as `expected_variant_id`:
 a different or missing card SKU is rejected before computing a price delta.
 Without it, only the current default card price is checked.
 
+For a grocery check, copy the original options.location into location, if set.
+A requested store or region must still match the card evidence; a matching
+catalog is not proof of delivery or stock. Omit location for the old routing
+behavior. Never use the offer store_key as a store selector.
+
 ## Error Format
 
-Raises `BadRequestError` when the source is unknown, not installed, disabled by
-MARKETPLACE_SOURCES, or the identifier cannot be validated; native card errors
-are returned as tool errors with their source-specific taxonomy.""",
+Raises `BadRequestError` when the source or identifier cannot be validated,
+or a requested grocery location is unsupported or cannot be confirmed. Native
+card errors retain their source-specific taxonomy.""",
     "decision_inspect": """## Return Format
 
 JSON object: `{source, product_id_or_url, card}`. `card` is the native source
