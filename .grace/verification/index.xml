@@ -251,6 +251,7 @@
     <test file="packages/ozon-connector/tests/test_open_card_provider.py" name="test_explicit_native_fallback_is_selected_before_one_attach" requirements="R-BROWSER-PROVIDER" />
     <test file="packages/ozon-connector/tests/test_open_card_provider.py" name="test_isolated_provider_never_attaches_to_selected_card" requirements="R-BROWSER-PROVIDER" />
     <test file="packages/wb-connector/tests/test_dom_provider.py" name="test_dom_transport_does_not_import_browser_sdk" requirements="R-BROWSER-PROVIDER" />
+    <test file="packages/wb-connector/tests/test_dom_provider_without_sdk.py" name="test_granted_wb_dom_reader_without_playwright" requirements="R-BROWSER-PROVIDER" />
     <test file="scripts/test_provider_budget.py" name="test_isolated_load_and_explicit_cdp_fallback_share_one_total" requirements="R-BROWSER-PROVIDER" />
     <test file="scripts/test_provider_budget.py" name="test_same_origin_fetch_costs_one_more_request_not_two" requirements="R-BROWSER-PROVIDER" />
     <test file="scripts/test_provider_budget.py" name="test_uninstrumented_adapter_is_not_live_capable" requirements="R-BROWSER-PROVIDER" />
@@ -3564,6 +3565,7 @@
     <test file="packages/marketplace-connector/tests/test_dsh_history.py" name="test_native_history_enables_an_empty_scan" requirements="R-OFFLINE" />
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_quantity_edit_round_trips_through_mcp" requirements="R-OFFLINE" />
     <test file="packages/mcp-core/tests/test_browser_provider.py" name="test_playwright_isolated_real_page_and_blocked_hop" requirements="R-OFFLINE" title="Use a real local browser, not the operator profile. All names map to the fixture listener." />
+    <test file="packages/wb-connector/tests/test_dom_provider_without_sdk.py" name="test_granted_wb_dom_reader_without_playwright" requirements="R-OFFLINE" />
     <test file="scripts/test_grocery_benchmark.py" name="test_gate_names_the_broken_capture_and_stage_when_an_adapter_disappears" requirements="R-OFFLINE" />
     <test file="scripts/test_grocery_benchmark.py" name="test_gate_reports_a_specific_bad_checkout_and_an_undefined_metric_is_not_perfect" requirements="R-OFFLINE" />
     <test file="scripts/test_replay_fields.py" name="test_pinned_replay_flags" requirements="R-OFFLINE" />
@@ -4509,6 +4511,7 @@
   <requirement id="R-WB-DOM-NAVIGATION-RETRY" kind="requirement" state="tested">
     <test file="packages/wb-connector/tests/test_dom_decoy_and_selector.py" name="test_dom_render_rechecks_cache_inside_lock" requirements="R-WB-DOM-NAVIGATION-RETRY" />
     <test file="packages/wb-connector/tests/test_dom_provider.py" name="test_dom_transport_does_not_import_browser_sdk" requirements="R-WB-DOM-NAVIGATION-RETRY" />
+    <test file="packages/wb-connector/tests/test_dom_provider_without_sdk.py" name="test_granted_wb_dom_reader_without_playwright" requirements="R-WB-DOM-NAVIGATION-RETRY" />
     <test file="packages/wb-connector/tests/test_dom_transport.py" name="test_render_reopens_once_after_navigation_destroys_evaluation" requirements="R-WB-DOM-NAVIGATION-RETRY" />
   </requirement>
   <requirement id="R-WB-DOM-SEARCH-PRICED" kind="requirement" state="tested">
