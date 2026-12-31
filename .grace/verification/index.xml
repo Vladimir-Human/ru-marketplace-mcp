@@ -2852,6 +2852,7 @@
     <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_windows_inventory_uses_kernel_birth_not_a_rounded_cim_timestamp" requirements="R-MANAGED-LIFECYCLE.platform" />
     <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_windows_one_snapshot_and_only_verified_tree_needs_owner_proof" requirements="R-MANAGED-LIFECYCLE.ownership,R-MANAGED-LIFECYCLE.platform" title="A busy desktop must not turn one snapshot into a CIM method invocation per browser." />
     <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_windows_tcp_ownership_requires_exact_loopback_and_connected_peer" requirements="R-MANAGED-LIFECYCLE.platform" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_worker_owns_registration_and_settles_dequeued_read" requirements="R-MANAGED-LIFECYCLE.shutdown" />
     <test file="packages/mcp-core/tests/test_stop_recovery.py" name="test_cleanup_rechecks_the_exact_gate_and_authorizing_generation" requirements="R-MANAGED-LIFECYCLE.cleanup" />
     <test file="packages/mcp-core/tests/test_stop_recovery.py" name="test_only_apply_recovers_old_empty_gate_of_proven_launch" requirements="R-MANAGED-LIFECYCLE.cleanup,R-MANAGED-LIFECYCLE.shutdown" />
     <test file="packages/mcp-core/tests/test_stop_recovery.py" name="test_replacement_between_write_and_gate_handoff_never_authorizes_or_gets_unlinked" requirements="R-MANAGED-LIFECYCLE.ownership,R-MANAGED-LIFECYCLE.shutdown" />

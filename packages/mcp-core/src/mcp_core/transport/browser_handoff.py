@@ -237,18 +237,27 @@ def _now() -> float:
 
 
 async def _wait_for_request(lease: _Lease, deadline: float) -> _Request:
-    async with asyncio.timeout_at(deadline):
-        with lifecycle.handoff_wait(deadline - _now()) as check_stop:
-            if check_stop is None:
-                return await lease.requests.get()
-            # The owning worker, not the CLI, releases the retained tab. Never extend either deadline.
-            while True:
-                check_stop()
-                try:
-                    async with asyncio.timeout(0.2):
-                        return await lease.requests.get()
-                except TimeoutError:
-                    continue
+    received = None
+    try:
+        async with asyncio.timeout_at(deadline):
+            with lifecycle.handoff_wait(deadline - _now()) as check_stop:
+                if check_stop is None:
+                    return await lease.requests.get()
+                # A cooperative stop must not extend the idle or lifetime deadline.
+                while True:
+                    check_stop()
+                    try:
+                        async with asyncio.timeout(0.2):
+                            received = await lease.requests.get()
+                            return received
+                    except TimeoutError:
+                        continue
+    except BaseException:
+        # Leaving handoff_wait republishes the active lease. If that fails after
+        # dequeue, return the request to _run’s terminal drain before propagating.
+        if received is not None:
+            lease.requests.put_nowait(received)
+        raise
 
 
 def get_handoff_id(*, scope: str | None, operation: str, url: str) -> str | None:
@@ -283,7 +292,10 @@ async def _run(key: Key, lease: _Lease, url: str, wait_ms: int) -> None:
     try:
         current = await lease.requests.get()
         async with asyncio.timeout_at(lease.deadline):
-            async with chrome_cdp.open_page(url, wait_ms, allowed_hosts=current.hosts) as page:
+            # The worker outlives its caller. Do not publish idle state through the
+            # caller’s inherited operation, which ends as soon as the first read returns.
+            open_owned = lifecycle.browser_context(chrome_cdp.open_page)
+            async with open_owned(url, wait_ms, allowed_hosts=current.hosts) as page:
                 try:
                     while True:
                         hosts = lease.hosts if current.snapshot else current.hosts

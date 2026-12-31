@@ -16,7 +16,9 @@ from mcp_core.transport import chrome_cdp
 
 
 @pytest.fixture
-async def browser(monkeypatch):
+async def browser(monkeypatch, tmp_path):
+    # The page is fake; it must not register a lease in a running local browser.
+    monkeypatch.setattr(chrome_cdp, "SCRAPING_PROFILE", str(tmp_path / "test-browser"))
     monkeypatch.setenv("CHROME_CHALLENGE_HANDOFF_S", "30")
     monkeypatch.setattr(chrome_cdp, "HEADLESS", False)
     pages = []
