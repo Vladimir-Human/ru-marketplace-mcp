@@ -27,7 +27,7 @@ from compare_connector.checkout_context import CheckoutRequest, parse_checkout
 from compare_connector.deal_adapters import observe_native
 from compare_connector.decide import _fit_answer
 from compare_connector.freshness import FreshnessPolicy, VerifyOffer, observe_card_terms
-from compare_connector.grocery_location import grocery_location, located_card
+from compare_connector.grocery_location import card_check_location, grocery_location, located_card
 from compare_connector.grocery_pricing import native_promotions, native_scope
 from compare_connector.models_output import CompareResponse, MarketOffer
 from compare_connector.offer_flow import observed_source, qualify
@@ -35,6 +35,7 @@ from compare_connector.unit_price import SortBy
 
 __all__ = [
     "Options",
+    "card_check_location",
     "current",
     "located_card",
     "observe_card_terms",

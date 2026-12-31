@@ -40,6 +40,7 @@
 - `cheapest_comparable` учитывает обычные цены. `options.checkout.profile` даёт
   отдельный расчёт `personalized`. Перепроверьте выбор через `compare_verify_offer`.
   Если указали `options.location`, скопируйте его целиком в `location` при проверке.
+  Без него действует настройка `COMPARE_GROCERY_LOCATION`, если она задана.
   Не подставляйте `store_key`: склад может отличаться от кода магазина.
   `compare_from_url` принимает те же `options`.
 
@@ -226,8 +227,8 @@ recommendations. Pass `in_stock_only: true` alongside `query` to require confirm
 stock. `cheapest_comparable` uses regular prices; `options.checkout.profile`
 adds a separate `personalized` calculation. Recheck an offer with
 `compare_verify_offer`: copy the original `options.location` unchanged into `location`
-if set. Do not substitute `store_key`: a stock node may differ from the catalog
-selector. `compare_from_url` takes the same `options` as search.
+if set; otherwise the configured `COMPARE_GROCERY_LOCATION` applies. Do not
+substitute `store_key`: a stock node may differ from the catalog selector. `compare_from_url` takes the same `options` as search.
 
 Use the shared [basket example](#корзина-compare_basket) with `compare_basket`:
 pass 2–15 distinct queries as strings or as quantity objects. Units are `g`,

@@ -924,11 +924,10 @@ async def compare_verify_offer(
             description="Yandex variant_id from the search row; rejects a different card SKU.",
         ),
     ] = None,
-    location: str | dict[str, Any] | None = None,
+    location: Annotated[str | dict[str, Any] | None, Field(description="Same location as the grocery search.")] = None,
 ) -> dict[str, Any]:
     """Verify one compared offer through its marketplace card tool.
 
-    Check raw price, stock and seller on the native card. Copy options.location into location for groceries.
     Full field list and error codes: `guide://compare/compare_verify_offer`.
     """
     if expected_price_rub is not None and (
@@ -944,6 +943,7 @@ async def compare_verify_offer(
             BadRequestError(f"{name} quotes prices in {currency} (price_native), not RUB; omit expected_price_rub")
         )
     with span("card.verify", source=name) as check:
+        location = shopping.card_check_location(location)
         route: dict[str, Any] = {} if location is None else {"location": location}
         payload, requested_numeric_id = await _call_card_tool(name, product_id_or_url, **route)
         if name == "yandex_market" and expected_variant_id:

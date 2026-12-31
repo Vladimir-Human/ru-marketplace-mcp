@@ -80,3 +80,17 @@ async def test_catalog_selector_is_not_a_stock_node(monkeypatch):
     answer = await server.compare_verify_offer("auchan", "milk", 119, location={"stores": {"auchan": 8}})
     assert calls[0]["merchant_id"] == 8
     assert answer["price_verification"]["matches"] is True
+
+
+@pytest.mark.req("R-GROCERY-LOCATION.routing", "R-GROCERY-LOCATION.evidence")
+@pytest.mark.parametrize("quoted_store_id", [77, 10])
+async def test_standalone_check_uses_configured_search_store(monkeypatch, quoted_store_id):
+    monkeypatch.setenv("COMPARE_GROCERY_LOCATION", '{"stores":{"metro":"77"}}')
+    calls = _reader(monkeypatch, "metro", quoted_store_id=quoted_store_id)
+    if quoted_store_id == 77:
+        answer = await server.compare_verify_offer("metro", "116033", 119)
+        assert answer["price_verification"]["matches"] is True
+    else:
+        with pytest.raises(ToolError, match="location unconfirmed"):
+            await server.compare_verify_offer("metro", "116033", 119)
+    assert [call.get("store_id") for call in calls] == [77]

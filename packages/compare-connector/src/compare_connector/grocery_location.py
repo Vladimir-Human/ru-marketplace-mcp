@@ -9,7 +9,7 @@
 # START_MODULE_MAP
 # grocery_location: Resolve optional local zone rules once before binding a price or basket target.
 # _selection / _arguments / card_arguments: Reject unsupported targets before I/O; never write to browser or connector settings.
-# located_card: Verify an independent card against its requested catalog before private evidence is discarded.
+# card_check_location / located_card: Keep independent card checks scoped to the same catalog.
 # _store_key / _located_rows: Keep observed stock nodes separate from requested selectors and filter conflicts.
 # located_search / location_evidence: Carry evidence through isolation; missing replies do not acquire a store.
 # basket_locations: Summarize independent observations, not a claim of single-store checkout.
@@ -125,6 +125,15 @@ def _store_key(source: str, item: Any, response: Any) -> str:
     if source in ("globus", "lenta"):
         return store_token(source, getattr(response if source == "globus" else item, "store_id", None))
     return ""
+
+
+def card_check_location(location: str | dict[str, Any] | None) -> str | dict[str, Any] | None:
+    """Reuse the configured compare default only for an independent card check."""
+    return (
+        os.environ.get("COMPARE_GROCERY_LOCATION")
+        if location is None and current_location().origin == "connector"
+        else location
+    )
 
 
 async def located_card(
