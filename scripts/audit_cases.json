@@ -444,7 +444,8 @@
         "id_argument": "item_id_or_url"
       },
       "item_id_field": "product_id",
-      "card_id_field": "product_id"
+      "card_id_field": "product_id",
+      "card_input_field": "article"
     },
     "pyaterochka": {
       "module": "pyaterochka_connector.server",
@@ -534,7 +535,8 @@
         "id_argument": "product_id_or_url"
       },
       "item_id_field": "product_id",
-      "card_id_field": "product_id"
+      "card_id_field": "product_id",
+      "card_input_field": "card_handle"
     },
     "uteka": {
       "module": "uteka_connector.server",

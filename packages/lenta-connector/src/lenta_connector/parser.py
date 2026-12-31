@@ -288,6 +288,14 @@ def _parse_pricing_and_units(raw_item: dict[str, Any], *, in_stock: bool | None)
         discount_percent = _parse_discount_badge(raw_item.get("badges"))
 
     wholesale_price_rub, wholesale_min_qty = _parse_wholesale(raw_item, in_stock=in_stock)
+    # The public conditional field historically coalesces card and subscription amounts.
+    # Only affirmative, unambiguous native flags can prove a card alone unlocks this rate.
+    scope = "unknown"
+    if prices.get("isSubscriptionPrice") is False and features.get("isPersonalPrice") is False:
+        if is_loyalty and prices.get("isQuantPrice") is False and card_price_rub is not None:
+            scope = "card"
+        elif prices.get("isLoyaltyCardPrice") is False and wholesale_price_rub is not None:
+            scope = "quantity"
 
     sale_unit = (R.flatten_text(units.get("saleUnit")) or "шт").strip()
     sale_qty_raw = units.get("saleUnitQuantity")
@@ -331,6 +339,7 @@ def _parse_pricing_and_units(raw_item: dict[str, Any], *, in_stock: bool | None)
     return {
         "price_rub": price_rub,
         "card_price_rub": card_price_rub,
+        "promotion_scope": scope,
         "wholesale_price_rub": wholesale_price_rub,
         "wholesale_min_qty": wholesale_min_qty,
         "old_price_rub": old_price_rub,

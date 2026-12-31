@@ -23,7 +23,7 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
 # START_MODULE_CONTRACT
 # PURPOSE: Parse Magnit webgate v2 search and card JSON into normalized dicts with grocery price/weight truth.
 # SCOPE: Host/ID/store-code validation, challenge detection, kopeck-to-RUB coercion, loyalty/weight/unit parsing.
-# DEPENDS: stdlib math,re,typing; mcp_core.kit, mcp_core.resilience.
+# DEPENDS: stdlib math,re,typing; mcp_core.kit, mcp_core.resilience, mcp_core.text_norm.
 # LINKS: M-MAGNIT; M-MAGNIT-PARSER; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -32,7 +32,8 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
 # canonical_product_url: Build and host-check https://magnit.ru/product/<id>(-<seo_code>).
 # normalize_image_url: Accept only allowlisted HTTPS Magnit media URLs.
 # looks_like_challenge: Detect ServicePipe or WAF HTML challenge shells on non-JSON replies.
-# parse_search: Parse POST /webgate/v2/goods/search JSON into normalized items and pagination.
+# parse_search: Keep the observed storeCode separate from the request fallback (R-GROCERY-LOCATION.evidence).
+# _parse_details_blocks: Preserve label conflicts without certifying incomplete exclusions (R-GROCERY-ADVISOR.exclusions).
 # parse_card: Parse GET /webgate/v2/goods/{id}/stores/{storeCode} JSON into card detail and warnings.
 # END_MODULE_MAP
 
@@ -44,6 +45,7 @@ from typing import Any
 
 from mcp_core import resilience as R
 from mcp_core.kit import host_checked_id, page_link, url_on_hosts
+from mcp_core.text_norm import normalize_text
 
 SITE_BASE = "https://magnit.ru"
 ALLOWED_HOSTS: tuple[str, ...] = ("magnit.ru", "www.magnit.ru")
@@ -351,7 +353,7 @@ def parse_search(payload: Any, *, store_code: str) -> dict[str, Any]:
             is_loyalty_card=is_loyalty,
         )
         rating, rating_count, review_count = _parse_rating(raw.get("ratings"))
-        item_store = validate_store_code(_scalar_id_str(raw.get("storeCode"))) or store_code
+        item_store = validate_store_code(_scalar_id_str(raw.get("storeCode")))
         items.append(
             {
                 "product_id": pid,
@@ -364,7 +366,8 @@ def parse_search(payload: Any, *, store_code: str) -> dict[str, Any]:
                 "rating_count": rating_count,
                 "review_count": review_count,
                 "badges": badges,
-                "store_code": item_store,
+                "store_code": item_store or store_code,
+                "quoted_store_code": item_store,
                 "url": canonical_product_url(pid, seo_code) if pid else "",
                 "image": _first_image(raw.get("gallery")),
             }
@@ -384,6 +387,27 @@ def parse_search(payload: Any, *, store_code: str) -> dict[str, Any]:
     }
 
 
+_COMPOSITION_LIMIT = 1000
+_CHARACTERISTICS_LIMIT = 25
+_LABEL = re.compile(
+    r"\b(?:состав|ингредиенты|ingredients|аллерген\w*|след(?:ы|ов|ах|ами)?|может содержать|allergens?|traces?|may contain)\b"
+)
+_TRACE_FREE = "не содержит следов"
+
+
+def _label_name(name: str) -> str:
+    # Match the spelling seen by the advisor, including whitespace and a trailing colon.
+    return " ".join(normalize_text(name).casefold().replace("ё", "е").split()).removesuffix(":").rstrip()
+
+
+def _join_declarations(previous: str, value: str) -> str:
+    """Keep distinct risk statements in separate clauses, within the composition display budget."""
+    if len(previous) >= _COMPOSITION_LIMIT:
+        return previous[:_COMPOSITION_LIMIT]
+    prefix = previous + "; " if previous else ""
+    return (prefix + value[:_COMPOSITION_LIMIT])[:_COMPOSITION_LIMIT]
+
+
 def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
     """Extract description, composition, nutrition_per_100g, brand, manufacturer, characteristics, and kg weight."""
     description = ""
@@ -393,6 +417,26 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
     weight_from_table_g: int | None = None
     nutrition: dict[str, str] = {}
     characteristics: dict[str, str] = {}
+    incomplete = False
+
+    def record_label(name: str, value: object) -> None:
+        nonlocal incomplete
+        # flatten_text selects a single element from a list/object. A partial declaration
+        # cannot support a negative claim, even beside a separate, complete composition.
+        if not isinstance(value, str) or not (text := value.strip()):
+            incomplete = True
+            return
+        previous = characteristics.get(name)
+        if previous is None:
+            if len(characteristics) >= _CHARACTERISTICS_LIMIT:
+                incomplete = True
+                return
+            characteristics[name] = text
+        elif previous != text:
+            incomplete = True
+            # Keep named risks visible to the veto. Never union different trace-free lists.
+            if _label_name(name) != _TRACE_FREE:
+                characteristics[name] = _join_declarations(previous, text)
 
     for block in _as_list(raw_details):
         if not isinstance(block, dict):
@@ -401,12 +445,25 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
         raw_btype = block.get("type")
         btype = raw_btype.strip() if isinstance(raw_btype, str) else ""
         bval = (R.flatten_text(block.get("value")) or "").strip()
+        label = _label_name(bname)
 
         if bname == "Описание" and bval and not description:
             description = bval[:1500]
-        elif bname == "Состав" and bval and not composition:
-            composition = bval[:1000]
-        elif btype == "nutritionFactsType":
+        elif label == "состав":
+            if not isinstance(block.get("value"), str) or not bval:
+                incomplete = True
+            elif composition != bval:
+                if composition or len(bval) > _COMPOSITION_LIMIT:
+                    incomplete = True
+                composition = _join_declarations(composition, bval)
+        elif _LABEL.search(label):
+            # A standalone warning matters too. Do not promote a new source of clearance.
+            if label == _TRACE_FREE:
+                incomplete = True
+            else:
+                record_label(bname, block.get("value"))
+
+        if btype == "nutritionFactsType":
             for p in _as_list(block.get("parameters")):
                 if not isinstance(p, dict):
                     continue
@@ -419,10 +476,13 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
                 if not isinstance(p, dict):
                     continue
                 pn = R.flatten_text(p.get("name")) or ""
+                if _LABEL.search(_label_name(pn)):
+                    record_label(pn, p.get("value"))
+                    continue
                 pv = R.flatten_text(p.get("value")) or ""
                 if not pn or not pv:
                     continue
-                if len(characteristics) < 25:
+                if len(characteristics) < _CHARACTERISTICS_LIMIT:
                     characteristics[pn] = pv
                 low_pn = pn.lower()
                 if low_pn == "бренд" and not brand:
@@ -437,9 +497,15 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
                     except ValueError:
                         pass
 
+    # The public card is a bounded mapping, not a multimap. Once evidence is lost or
+    # disputed, no spelling of the negative field may survive as independent clearance.
+    if incomplete:
+        characteristics = {k: v for k, v in characteristics.items() if _label_name(k) != _TRACE_FREE}
+
     return {
         "description": description,
         "composition": composition,
+        "incomplete_labels": incomplete,
         "brand": brand,
         "manufacturer": manufacturer,
         "weight_from_table_g": weight_from_table_g,
@@ -477,9 +543,11 @@ def parse_card(payload: Any, *, product_id: str, store_code: str) -> tuple[dict[
 
     rating, rating_count, review_count = _parse_rating(payload.get("ratings"))
     pickup_only = payload.get("pickupOnly") if isinstance(payload.get("pickupOnly"), bool) else None
-    item_store = validate_store_code(_scalar_id_str(payload.get("storeCode"))) or store_code
+    item_store = validate_store_code(_scalar_id_str(payload.get("storeCode")))
 
     warnings: list[str] = []
+    if details["incomplete_labels"]:
+        warnings.append("info:incomplete_labels: Magnit ingredient or allergen labels are incomplete or conflicting")
     if in_stock is False:
         warnings.append("info:out_of_stock: item is currently unavailable at this Magnit store (prices set to None)")
     elif pricing["price_kind"] == "loyalty_card":
@@ -508,7 +576,8 @@ def parse_card(payload: Any, *, product_id: str, store_code: str) -> tuple[dict[
         "badges": badges,
         "nutrition_per_100g": details["nutrition_per_100g"],
         "characteristics": details["characteristics"],
-        "store_code": item_store,
+        "store_code": item_store or store_code,
+        "quoted_store_code": item_store,
         "url": canonical_product_url(pid, seo_code),
         "image": _first_image(payload.get("gallery")),
     }

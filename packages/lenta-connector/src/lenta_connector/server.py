@@ -30,8 +30,8 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # START_MODULE_CONTRACT
 # PURPOSE: Expose read-only Lenta grocery search, product cards, and CLI selfcheck over Chrome CDP in-page JSON API.
 # SCOPE: Paced CDP open_page + streaming capped in-page fetch, strict host/ID checks, loyalty/weight truth, validated caching.
-# DEPENDS: FastMCP; mcp_core CDP/cache/errors/kit/logging/output_schema/pacing/redact/resilience/resources; parser; models_output; settings; shape_reference.
-# LINKS: M-LENTA; M-LENTA-PARSER; M-CHROME-CDP; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-PERSONAL-DATA; R-STDOUT.
+# DEPENDS: FastMCP; mcp_core grocery_location/CDP/cache/errors/kit/logging/output_schema/pacing/redact/resilience/resources; parser; models_output; settings; shape_reference.
+# LINKS: M-LENTA; M-LENTA-PARSER; M-CHROME-CDP; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-PERSONAL-DATA; R-STDOUT; R-GROCERY-LOCATION.routing; R-GROCERY-LOCATION.privacy.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _polite_wait: Space Lenta CDP operations via mcp_core.kit.polite_wait.
@@ -39,7 +39,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # _classify_response: Map HTTP errors, 404, 429, Qrator challenges, and malformed JSON to typed ToolErrors.
 # _fetch_search_json: Fetch and validate catalog/items search JSON with R-CACHE-VALIDATED admission.
 # _fetch_card_json: Fetch and validate catalog/items/{id} card JSON with R-CACHE-VALIDATED admission.
-# lenta_search: Search Lenta grocery catalog separating everyday, Карта №1, wholesale, and weighted prices.
+# lenta_search: Expose a validated observed city or unknown, never an implicit header default.
 # lenta_card: Fetch one Lenta product card by validated numeric ID or lenta.com URL.
 # lenta_selfcheck: CLI-only uncached tri-state drift canary chaining search into card.
 # END_MODULE_MAP
@@ -69,8 +69,10 @@ from mcp_core.errors import (
     raise_tool_error,
     raise_tool_error_from,
 )
+from mcp_core.grocery_location import current_location, region_slug
 from mcp_core.kit import bounded_attempt, on_bot_check_page, polite_wait
 from mcp_core.logging import log_event
+from mcp_core.offer_context import LoadReceipt
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.pacing import Pacer
 from mcp_core.redact import redact_error_text as _redact
@@ -142,7 +144,7 @@ _JS_LENTA_API_CALL = """async (args) => {
     const devId = getCk('Utk_DvcGuid');
     const sess = getCk('Utk_SessionToken');
     const userSess = getCk('UserSessionId');
-    const domain = getCk('App_Cache_CitySlug') || 'moscow';
+    const domain = getCk('App_Cache_CitySlug');
     if (!devId || !sess) {
         return JSON.stringify({
             status: 401,
@@ -162,7 +164,7 @@ _JS_LENTA_API_CALL = """async (args) => {
         'x-device-id': devId,
         'x-device-os': 'Web',
         'x-device-web-platform': 'desktop_web',
-        'x-domain': domain,
+        'x-domain': domain || 'moscow',
         'x-platform': 'omniweb',
         'x-query-host': 'lenta.com',
         'x-retail-brand': 'lo',
@@ -400,8 +402,11 @@ async def _fetch_search_json(query: str, *, offset: int, limit: int) -> tuple[di
         status, text, region = await _cdp_api_call("POST", "/api-gateway/v1/catalog/items", body=body)
         return _classify_response(status, text, "lenta_search"), region
 
-    if _BYPASS_CACHE.get():
-        return await fetch()
+    # The browser can change regions independently of this process. A target requires fresh evidence.
+    if _BYPASS_CACHE.get() or current_location().origin != "connector":
+        value = await fetch()
+        LoadReceipt().report(0)  # A real load, without a reusable TTL or a shop-reported observation time.
+        return value
     return await _cache.get_or_fetch(cache_key, fetch, cache_if=_cacheable_search)
 
 
@@ -412,8 +417,10 @@ async def _fetch_card_json(product_id: str) -> tuple[dict[str, Any], str]:
         status, text, region = await _cdp_api_call("GET", f"/api-gateway/v1/catalog/items/{product_id}")
         return _classify_response(status, text, "lenta_card"), region
 
-    if _BYPASS_CACHE.get():
-        return await fetch()
+    if _BYPASS_CACHE.get() or current_location().origin != "connector":
+        value = await fetch()
+        LoadReceipt().report(0)  # A real load, without a reusable TTL or a shop-reported observation time.
+        return value
     return await _cache.get_or_fetch(
         cache_key,
         fetch,
@@ -469,6 +476,7 @@ async def lenta_search(
     log_event("lenta_search.start", query=text, offset=offset, limit=limit)
     try:
         data, region = await _fetch_search_json(text, offset=offset, limit=limit)
+        region = region_slug(region)
         if any(key not in data for key in SEARCH_REQUIRED_KEYS):
             raise_tool_error(
                 ParserDriftError(
@@ -583,7 +591,7 @@ async def lenta_card(
         return LentaCardResponse.model_validate(
             {
                 **card,
-                "region": region,
+                "region": region_slug(region),
                 "meta": MetaOut(
                     source="lenta_card",
                     healthy=healthy,

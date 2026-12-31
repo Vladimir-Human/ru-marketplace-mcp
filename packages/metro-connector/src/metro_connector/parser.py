@@ -34,6 +34,7 @@ Key Metro grocery data-truth rules encoded here (verified live 2026-12-03):
 # parse_pack_measure: Extract unambiguous packaged weight_g or volume_ml from Metro titles.
 # parse_search_payload: Keep the store on the priced stock row with search offers for basket verification.
 # parse_card_payload: Parse GraphQL filtered single-product response into MetroCardResponse fields.
+# without_stock_quote: Keep product facts and private store evidence, not a different store’s quote.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -340,7 +341,7 @@ def _parse_stock_and_prices(
     raw: Mapping[str, Any],
     *,
     title: str,
-    include_store: bool = False,
+    search_listing: bool,
 ) -> dict[str, Any]:
     """Parse stock, single-unit online price, offline TC price, wholesale tiers, and unit price."""
     packing = _as_mapping(raw.get("packing"))
@@ -391,8 +392,9 @@ def _parse_stock_and_prices(
     if vat_pct is not None and not (0 <= vat_pct <= 100):
         vat_pct = None
 
+    quoted_store_id = R.coerce_int(stock.get("store_id"))
     if in_stock is False:
-        return _empty_stock_prices(
+        unavailable = _empty_stock_prices(
             unit=unit,
             pack_size=pack_size,
             price_unit=price_unit,
@@ -404,6 +406,10 @@ def _parse_stock_and_prices(
             cashback_percent=None,
             vat_percent=vat_pct,
         )
+        # A card must not attribute another store’s out-of-stock status to the requested one.
+        if not search_listing:
+            unavailable["quoted_store_id"] = quoted_store_id
+        return unavailable
 
     prices = _as_mapping(stock.get("prices"))
     per_unit_obj = _as_mapping(stock.get("prices_per_unit"))
@@ -413,6 +419,16 @@ def _parse_stock_and_prices(
     raw_disc = R.coerce_price(prices.get("discount"))
     discount_percent = raw_disc if (old_price_rub is not None and raw_disc is not None and raw_disc < 100.0) else None
     is_promo = bool(prices.get("is_promo") is True)
+    # Keep an explicit search denial on this same priced stock row. A missing flag,
+    # including after public serialization, must never end a watched promotion.
+    evidence = {}
+    if search_listing and prices.get("is_promo") is False and price_rub is not None and in_stock is True:
+        old, discount = prices.get("old_price"), prices.get("discount")
+        # JSON booleans are not numeric zeroes in either price field.
+        regular = (old is None or (type(old) in (int, float) and old in (0, price_rub))) and (
+            discount is None or (type(discount) in (int, float) and discount == 0)
+        )
+        evidence["promo_denial"] = "confirmed" if regular else "conflicting"
 
     offline = _as_mapping(prices.get("offline"))
     offline_price_rub = R.coerce_price(offline.get("price"))
@@ -439,7 +455,8 @@ def _parse_stock_and_prices(
             unit_price_basis = "per_kg"
 
     return {
-        **({"quoted_store_id": R.coerce_int(stock.get("store_id"))} if include_store else {}),
+        "quoted_store_id": quoted_store_id,
+        **evidence,
         "price_rub": price_rub,
         "old_price_rub": old_price_rub,
         "discount_percent": discount_percent,
@@ -537,7 +554,7 @@ def _parse_search_item(raw: Mapping[str, Any]) -> MetroProductOut | None:
     pid_int = R.coerce_int(raw.get("id"))
     mfg = raw.get("manufacturer")
     brand = _clean_str(mfg.get("name"), max_len=120) if isinstance(mfg, Mapping) else ""
-    sp = _parse_stock_and_prices(raw, title=title, include_store=True)
+    sp = _parse_stock_and_prices(raw, title=title, search_listing=True)
 
     return MetroProductOut(
         product_id=str(pid_int) if pid_int is not None and pid_int > 0 else "",
@@ -655,7 +672,7 @@ def parse_card_payload(
     brand = _clean_str(mfg.get("name"), max_len=120) if isinstance(mfg, Mapping) else ""
     cat = raw.get("category")
     category = _clean_str(cat.get("name"), max_len=120) if isinstance(cat, Mapping) else ""
-    sp = _parse_stock_and_prices(raw, title=title)
+    sp = _parse_stock_and_prices(raw, title=title, search_listing=False)
 
     specs: list[MetroSpecOut] = []
     raw_attrs = raw.get("attributes")
@@ -705,6 +722,21 @@ def parse_card_payload(
             "image": _safe_image_url(raw.get("images")),
             **sp,
         },
+    }
+
+
+def without_stock_quote(card: dict[str, Any]) -> dict[str, Any]:
+    """Discard store-specific amounts and availability, retaining the product and quoted node."""
+    return {
+        **card,
+        **_empty_stock_prices(
+            unit=card["unit"],
+            pack_size=card["pack_size"],
+            price_unit=card["price_unit"],
+            weight_g=card["weight_g"],
+            volume_ml=card["volume_ml"],
+            in_stock=None,
+        ),
     }
 
 

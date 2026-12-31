@@ -38,6 +38,10 @@ class MetaOut(MetaOutBase):
 
 
 class GlobusSearchItemOut(BaseModel):
+    # Keep the relation between the main price and the tier through local comparison only.
+    promotion_scope: Literal["card", "quantity", "card_and_quantity", "unknown"] | None = Field(
+        default=None, exclude=True, repr=False
+    )
     product_id: str = Field(
         default="",
         description="Compact Globus product id accepted by globus_card (e.g. '713696_ST' or '549855_KG').",
@@ -153,6 +157,9 @@ class GlobusNutritionOut(BaseModel):
 class GlobusCardResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
 
+    promotion_scope: Literal["card", "quantity", "card_and_quantity", "unknown"] | None = Field(
+        default=None, exclude=True, repr=False
+    )
     status: str = Field(default="success", description="Response status: success or error.")
     product_id: str = Field(default="", description="Resolved compact Globus product id (e.g. '713696_ST').")
     store_id: int | None = Field(default=None, description="Globus store id from SSR context (default 5011).")

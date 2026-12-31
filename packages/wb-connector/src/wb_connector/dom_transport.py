@@ -888,8 +888,7 @@ async def render(url: str, extract_js: str, want: str) -> dict[str, Any]:
     if cached is not None:
         return cached
     try:
-        from mcp_core.transport.chrome_cdp import NavBlocked, open_page
-        from playwright.async_api import Error as PlaywrightError
+        from mcp_core.transport.chrome_cdp import NavBlocked, is_navigation_context_loss, open_page
     except ImportError as exc:  # pragma: no cover - playwright ships with the monorepo venv
         raise_tool_error(
             TransportDownError(f"WB_TRANSPORT=dom needs the CDP transport (playwright): {exc}", provider="wb")
@@ -917,15 +916,6 @@ async def render(url: str, extract_js: str, want: str) -> dict[str, Any]:
                         )
                     probe = await _wait_ready(page, want, url)
                     raw = await asyncio.wait_for(page.evaluate(extract_js), timeout=30.0)
-            except PlaywrightError as exc:
-                # WB can reload after navigation while its automatic browser check
-                # finishes. Reopen once so readiness, HTTP status and host policy
-                # are checked again, rather than evaluating an unchecked document.
-                if attempt or "Execution context was destroyed, most likely because of a navigation" not in str(exc):
-                    raise
-                log_event("wb_dom.navigation_retry", attempt=attempt + 1)
-                attempt += 1
-                continue
             except NavBlocked as exc:
                 log_event("wb_dom.nav_blocked", status=exc.status)
                 if err := classify_nav_blocked(exc, provider="wb", user_action=_WB_CHALLENGE_USER_ACTION):
@@ -939,6 +929,13 @@ async def render(url: str, extract_js: str, want: str) -> dict[str, Any]:
                 )
             except TimeoutError:
                 raise_tool_error(TransportDownError("WB page did not answer the extractor in time", provider="wb"))
+            except Exception as exc:
+                # Reopen once so readiness, HTTP status and host policy are checked again.
+                if attempt or not is_navigation_context_loss(exc):
+                    raise
+                log_event("wb_dom.navigation_retry", attempt=attempt + 1)
+                attempt += 1
+                continue
             finally:
                 _last_nav = time.monotonic()
             if isinstance(raw, str):

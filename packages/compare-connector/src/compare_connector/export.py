@@ -14,8 +14,8 @@ data-truth invariants:
 # START_MODULE_CONTRACT
 # PURPOSE: Format compare_prices and compare_basket models/dicts into safe Markdown, CSV and CLI table strings.
 # SCOPE: Pure formatting, CSV formula-injection neutralization, Markdown escaping, safe price/unit/customs display.
-# DEPENDS: stdlib collections.abc, csv, io, math, re, typing, urllib.parse.
-# LINKS: M-COMPARE-EXPORT; M-COMPARE; R-COMPARE-EXPORT.compare-formats; R-COMPARE-EXPORT.basket-formats; R-COMPARE-EXPORT.security-escaping; R-NO-FABRICATION.
+# DEPENDS: compare_connector.checkout_export; stdlib collections.abc, csv, io, math, re, typing, urllib.parse.
+# LINKS: M-COMPARE-EXPORT; M-COMPARE; M-CHECKOUT-EXPORT; R-COMPARE-EXPORT.compare-formats; R-COMPARE-EXPORT.basket-formats; R-COMPARE-EXPORT.security-escaping; R-NO-FABRICATION.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # sanitize_csv_cell: Neutralize CSV formula injection (=, +, -, @, tab, CR after optional whitespace) and flatten newlines.
@@ -37,6 +37,8 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 from urllib.parse import urlsplit
+
+from compare_connector.checkout_export import checkout_text, shelf_text
 
 EM_DASH = "—"
 
@@ -275,6 +277,7 @@ def format_compare_markdown(response: Any) -> str:
         lines.append(
             f"- Cheapest comparable: {escape_markdown_cell(best.get('source'))} — {_fmt_rub(best.get('price_rub'))}"
         )
+    lines.extend(f"- {line}" for line in shelf_text(data))
     lines.extend(
         [
             "",
@@ -354,6 +357,7 @@ def format_compare_table(response: Any, *, max_title_len: int = 48) -> str:
     query = _clean_plain_text(data.get("query")) or EM_DASH
     status = "complete" if data.get("complete") else "partial"
     head = f"Compare: {query} [{status}, {len(offers)} offers, spread {_fmt_rub(data.get('price_spread_rub'), allow_zero=True)}]"
+    head = "\n".join([head, *shelf_text(data)])
     return head + "\n" + _render_aligned_table(("#", "Source", "Title", "Price", "Unit Price", "Landed", "Stock"), rows)
 
 
@@ -431,6 +435,8 @@ def _basket_caveats(data: Mapping[str, Any]) -> list[str]:
 def format_basket_markdown(response: Any) -> str:
     """Format a ``compare_basket`` Pydantic model or dict as Markdown."""
     data = _as_dict(response)
+    if data.get("checkout") is not None:
+        return checkout_text(data, markdown=True)
     lines = [
         "## Basket Comparison",
         (
@@ -545,6 +551,8 @@ def format_basket_csv(response: Any) -> str:
 def format_basket_table(response: Any, *, max_title_len: int = 44) -> str:
     """Format a ``compare_basket`` Pydantic model or dict as aligned CLI tables."""
     data = _as_dict(response)
+    if data.get("checkout") is not None:
+        return checkout_text(data, markdown=False)
     item_rows: list[list[str]] = []
     for raw_item in data.get("items") or ():
         item = _as_dict(raw_item)

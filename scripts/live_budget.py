@@ -28,8 +28,8 @@ not archive, and a request before its end raises ``PauseActive``.
 START_MODULE_CONTRACT
 PURPOSE: Enforce the owner's live-run request budget across every transport a connector uses.
 SCOPE: Env limits, grouped ledger (memory/file, atomic, cross-process lock), reservation/gap, transport hooks, install/uninstall.
-DEPENDS: stdlib asyncio,contextlib,datetime,ipaddress,json,math,os,re,sys,tempfile,threading,time,urllib.parse; httpx, curl_cffi, Playwright, mcp_core.transport.chrome_cdp, ozon_connector.server at install time.
-LINKS: M-LIVE-BUDGET, R-LIVE-BUDGET, R-LIVE-PAUSE, R-TRANSPORT.
+DEPENDS: stdlib asyncio,contextlib,datetime,ipaddress,json,math,os,re,sys,tempfile,threading,time,urllib.parse; httpx, curl_cffi, Playwright, mcp_core.transport.chrome_cdp and providers, ozon_connector.server at install time.
+LINKS: M-LIVE-BUDGET, M-PROVIDERS, R-LIVE-BUDGET, R-LIVE-PAUSE, R-TRANSPORT, R-BROWSER-PROVIDER, R-BROWSER-BRIDGE.
 START_MODULE_MAP
   BudgetExhausted      raised before a request over the total or per-source cap
   PauseActive          raised before a request to a marketplace whose own pause has not passed
@@ -41,6 +41,7 @@ START_MODULE_MAP
   is_loopback          local CDP hosts that are not counted
   _window_open_url     the URL a window.open() evaluation would load
   _ledger_lock         the cross-process lock around the ledger file
+  _install_browser_providers  charge isolated navigation and catalog reader calls; refuse unmetered providers
   install              wrap every hook point, loudly on a missing one
   uninstall            restore the wrapped methods
 END_MODULE_MAP
@@ -570,10 +571,111 @@ def _install_curl_cffi(budget: Budget, restores: list[tuple[Any, str, Any, Any]]
     )
 
 
+# START_BLOCK_BROWSER_PROVIDERS
+def _unsupported_provider(budget: Budget, source: str) -> None:
+    """Never hand a live request to an adapter whose outbound operations are not hooked."""
+    group = source if source in GROUPS else "unknown"
+    reason = "unsupported browser provider or operation in a budgeted run"
+    budget.refused.append(group)
+    print(f"{REFUSED_PREFIX}{group} browser-provider: {reason}", file=sys.stderr, flush=True)
+    raise BudgetExhausted(reason)
+
+
+def _provider_origin(url: str) -> str:
+    # Only the host is needed for grouping. A catalog search term or a product
+    # identifier must not move from the new reader into the ledger or stderr.
+    host = urlsplit(url).hostname
+    if not host:
+        raise BudgetExhausted("a browser request needs a host")
+    return f"https://{host}/"
+
+
+async def _book_isolated_evaluation(budget: Budget, origin: str, expression: str, arg: Any) -> None:
+    """Count the isolated reader’s one same-origin GET, including the relative URL forms."""
+    fetches = re.findall(r"\bfetch\s*\(", expression)
+    group = source_group(urlsplit(origin).hostname or "")
+    if len(fetches) > 1 or re.search(r"\bwindow\.open\s*\(", expression):
+        _unsupported_provider(budget, group)
+    if not fetches:
+        return
+    # AV/Dixy pass a mapping, Gold Apple an argument list. Refuse an unknown
+    # shape instead of treating a relative path as a free loopback request.
+    target = arg.get("url") if isinstance(arg, dict) else arg[0] if isinstance(arg, (list, tuple)) and arg else None
+    if not isinstance(target, str) or not target.startswith((origin, "/")) or target.startswith("//") or "\\" in target:
+        _unsupported_provider(budget, group)
+    await budget.reserve_async("in-page fetch", origin)
+
+
+def _install_browser_providers(
+    budget: Budget, restores: list[tuple[Any, str, Any, Any]], isolated: dict[int, str]
+) -> None:
+    from mcp_core.errors import PermissionDeniedError, RateLimitedError, TransportDownError
+    from mcp_core.transport import providers
+    from mcp_core.transport.browser_bridge import AgentBrowserBridge, public_request
+    from mcp_core.transport.dsh_provider import DshBrowserProvider
+    from mcp_core.transport.playwright_provider import PlaywrightProvider
+
+    require = _hook(providers._Plan, "require", "providers._Plan.require")
+    opened = _hook(PlaywrightProvider, "open_page", "PlaywrightProvider.open_page")
+    read = _hook(AgentBrowserBridge, "read_public_page", "AgentBrowserBridge.read_public_page")
+    supported = (providers.ChromeCDPProvider, PlaywrightProvider, AgentBrowserBridge, DshBrowserProvider)
+
+    def checked(self: Any, source: str) -> Any:
+        adapter = require(self, source)
+        # A subclass can override a hooked method, so approval is deliberately exact.
+        if type(adapter) not in supported:
+            _unsupported_provider(budget, source)
+        return adapter
+
+    @contextlib.asynccontextmanager
+    async def counted_isolated(self: Any, request: Any) -> Any:
+        await budget.reserve_async("playwright-load", _provider_origin(request.url))
+        async with opened(self, request) as page:
+            # Share the original Page.evaluate hook; never charge both it and the
+            # facade for one fetch. The page remains strongly held until removal.
+            key = id(_hook(page, "_page", "playwright_provider._ReadPage._page"))
+            isolated[key] = _provider_origin(page.url)
+            try:
+                yield page
+            finally:
+                isolated.pop(key, None)
+
+    async def counted_bridge(self: Any, source: str, url: str, **options: Any) -> str:
+        if type(self) not in (AgentBrowserBridge, DshBrowserProvider):
+            _unsupported_provider(budget, source)
+        state = self.status(source)
+        if state.status == "disabled":
+            raise PermissionDeniedError("Public browser access was not granted")
+        if not state.available:
+            raise TransportDownError("Public browser reader is not available", provider=source)
+        public_request(source, url, **options)
+        scoped = providers._bound(self)
+        origin = _provider_origin(url)
+        await budget.reserve_async("browser-bridge", origin)
+        # A scoped task may outlive the grant while the ledger enforces its gap.
+        if scoped and not providers._bound(self):
+            raise PermissionDeniedError("Browser grant ended during the budget wait")
+        try:
+            return await read(self, source, url, **options)
+        except RateLimitedError as exc:
+            if exc.retry_after_s:
+                budget.note_pause(source_group(urlsplit(origin).hostname or ""), exc.retry_after_s, exc.code.value)
+            raise
+
+    _replace(providers._Plan, "require", checked, restores, "providers._Plan.require")
+    _replace(PlaywrightProvider, "open_page", counted_isolated, restores, "PlaywrightProvider.open_page")
+    _replace(AgentBrowserBridge, "read_public_page", counted_bridge, restores, "AgentBrowserBridge.read_public_page")
+
+
+# END_BLOCK_BROWSER_PROVIDERS
+
+
 def _install_chrome_cdp(budget: Budget, restores: list[tuple[Any, str, Any, Any]]) -> None:
     from mcp_core.transport import chrome_cdp
     from playwright.async_api import Page
 
+    isolated: dict[int, str] = {}
+    _install_browser_providers(budget, restores, isolated)
     playwright_page = _hook(chrome_cdp, "_playwright_page", "mcp_core.transport.chrome_cdp._playwright_page")
     raw_cdp_page = _hook(chrome_cdp, "_raw_cdp_page", "mcp_core.transport.chrome_cdp._raw_cdp_page")
     raw_evaluate = _hook(
@@ -620,7 +722,10 @@ def _install_chrome_cdp(budget: Budget, restores: list[tuple[Any, str, Any, Any]
         return await raw_evaluate(self, expression, arg, *args, **kwargs)
 
     async def counted_page_evaluate(self: Any, expression: Any, arg: Any = None, *args: Any, **kwargs: Any) -> Any:
-        await book_evaluation(expression, arg)
+        if (origin := isolated.get(id(self))) is not None:
+            await _book_isolated_evaluation(budget, origin, expression, arg)
+        else:
+            await book_evaluation(expression, arg)
         return await page_evaluate(self, expression, arg, *args, **kwargs)
 
     async def counted_open_tabs(urls: list[str]) -> Any:

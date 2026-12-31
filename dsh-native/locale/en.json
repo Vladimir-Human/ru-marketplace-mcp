@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Marketplace setup and shopping",
+    "description": "Use /marketplace setup for a trusted checkout or a cached Docker image. Check local status and diagnose the connection without visiting stores. The MCP server and shopping panel are off by default."
+  }
+}

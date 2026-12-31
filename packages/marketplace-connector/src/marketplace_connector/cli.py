@@ -1962,7 +1962,7 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_setup(rest)
     if command == "install":
         return cmd_install(rest)
-    if command in {"config", "compare", "watchlist", "baseline", "trace"}:
+    if command in {"config", "compare", "watchlist", "baseline", "trace", "feedback"}:
         from marketplace_connector.cli_dx import run_read_cli
 
         return _emit_cli(run_read_cli(command, rest))
@@ -1980,7 +1980,7 @@ def main(argv: list[str] | None = None) -> int:
 
         return serve_cli(rest, prog="marketplace-mcp serve", default_http=True)
     print(
-        f"unknown command {command!r}; expected setup, install, config, doctor, compare, watchlist, baseline, trace, browser, cleanup, unblock or serve",
+        f"unknown command {command!r}; expected setup, install, config, doctor, compare, watchlist, feedback, baseline, trace, browser, cleanup, unblock or serve",
         file=sys.stderr,
     )
     print(usage, file=sys.stderr)

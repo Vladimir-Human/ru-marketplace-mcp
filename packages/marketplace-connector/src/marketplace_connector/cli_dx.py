@@ -123,6 +123,14 @@ def run_config_cli(argv: list[str]) -> tuple[str, str, int]:
 
 def run_read_cli(command: str, args: list[str]) -> tuple[str, str, int]:
     """Lazy CLI dispatch without importing any store or making a network call at startup."""
+    if command == "feedback":
+        from marketplace_connector.cli_feedback import run_feedback_cli
+
+        return run_feedback_cli(args)
+    if command == "watchlist" and args[:1] == ["check"]:
+        from marketplace_connector.cli_watch_scan import run_watch_scan_cli
+
+        return run_watch_scan_cli(args[1:])
     if command == "baseline":
         from marketplace_connector.cli_baseline import run_baseline_cli
 

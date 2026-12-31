@@ -1,0 +1,252 @@
+"""Final basket eligibility over complete, dated line evidence; no real transport or time delays."""
+
+# START_MODULE_CONTRACT
+# PURPOSE: Keep earlier prices and card checks from outliving the requested age or defeating comparability.
+# SCOPE: In-process MCP basket calls; simulated listing, card and UTC clock; history disabled.
+# DEPENDS: compare_connector.basket, freshness, models_output, server; FastMCP, pytest, datetime.
+# LINKS: M-COMPARE-BASKET; R-COMPARE-BASKET.freshness; R-OFFER-FRESHNESS.policy; R-COMPARE-COMPARABLE-OUTLIER.
+# END_MODULE_CONTRACT
+# START_MODULE_MAP
+# test_*: Check age boundaries, eligible replacements, full-pool price floors and unit-family selection.
+# _verified_stock: Exercise strict card stock with multiple packs and aliases at independent branches.
+# END_MODULE_MAP
+
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+from compare_connector import basket, freshness, server
+from compare_connector.models_output import MarketOffer, OfferFreshness, SaleTerms
+from fastmcp import Client
+
+_START = datetime(2026, 10, 1, 12, tzinfo=UTC)
+_QUERIES = ["молоко", "чай"]
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    class Clock:
+        instant = _START
+
+        @classmethod
+        def now(cls, tz):
+            assert tz == UTC
+            return cls.instant
+
+    monkeypatch.setattr(freshness, "datetime", Clock)
+    monkeypatch.setattr(basket, "datetime", Clock, raising=False)
+    monkeypatch.setenv("COMPARE_BASKET_CONCURRENCY", "1")
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "globus,compare")
+    monkeypatch.setattr(server, "try_record_observations", lambda _: None)
+    return Clock
+
+
+def _row(title, price, *, age=0, store="5011", volume_ml=None):
+    return MarketOffer(
+        source="globus",
+        store_key=store,
+        product_id=str(price),
+        title=title,
+        price_rub=price,
+        in_stock=True,
+        sale_terms=SaleTerms(available=10, volume_ml=volume_ml),
+        freshness=OfferFreshness(fetched_at=_START - timedelta(seconds=age)),
+    )
+
+
+async def _compare(monkeypatch, search, *, lines=False, card=None, options=None, sort_by="price", unit="package"):
+    monkeypatch.setattr(server, "SOURCES", {"globus": SimpleNamespace(globus_card=card)})
+    monkeypatch.setattr(server, "_SEARCH_IMPLS", {"globus": search})
+    items = [{"query": q, "quantity": 1, "unit": unit if q == "молоко" else "package"} for q in _QUERIES]
+    args = {
+        "items": items if lines else _QUERIES,
+        "sources": ["globus"],
+        "in_stock_only": True,
+        "eur_rub_rate": 100,
+        "sort_by": sort_by,
+        "options": options,
+    }
+    async with Client(server.mcp) as client:
+        return (await client.call_tool("compare_basket", args)).structured_content
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.verification", "R-COMPARE-BASKET.freshness", "R-COMPARE-CHECKOUT.delivery")
+@pytest.mark.parametrize("lines", [False, True])
+@pytest.mark.parametrize("elapsed", [10, 11])
+async def test_card_age_at_basket_decision_includes_later_items(monkeypatch, clock, lines, elapsed):
+    calls = []
+
+    async def search(query, limit):
+        calls.append(query)
+        if query == "чай":
+            clock.instant += timedelta(seconds=elapsed)
+        return [_row(query, 100 if query == "молоко" else 50)]
+
+    async def card(product_id_or_url):
+        calls.append(product_id_or_url)
+        return {
+            "product_id": product_id_or_url,
+            "store_id": 5011,
+            "price_rub": int(product_id_or_url),
+            "in_stock": True,
+            "stock_max": 10,
+        }
+
+    options = {
+        "freshness": {"max_age_s": 10, "require_fresh": True, "verify_before_recommendation": True},
+        "checkout": {"delivery": {"rates": [{"source": "globus", "store_key": "5011", "fee_rub": 30}]}},
+    }
+    data = await _compare(monkeypatch, search, lines=lines, card=card, options=options)
+    assert calls == ["молоко", "100", "чай", "50"]
+    first, second = data["items"]
+    assert second["best_offer"]["freshness"]["stock_verified"]
+    checkout = data["checkout"]
+    if elapsed == 10:
+        assert first["best_offer"]["freshness"]["price_verified"]
+        assert data["best_single_store_total_rub"] == data["split_basket_total_rub"] == 150
+        assert checkout["total_rub"] == 180 and checkout["delivery"]["recommendation"] == "single"
+    else:
+        assert first["best_offer"] is None and not first["store_prices_rub"]
+        assert data["best_single_store"] is data["best_single_store_total_rub"] is None
+        assert data["single_store_totals"][0]["matched_items"] == ["чай"]
+        assert not data["split_complete"] and data["split_basket_total_rub"] == 50
+        assert data["split_missing_items"] == ["молоко"] and data["split_savings_rub"] is None
+        assert not checkout["selected"] and checkout["total_rub"] is None
+        assert "freshness_excluded" in checkout["gaps"] and checkout["delivery"]["recommendation"] is None
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.policy", "R-COMPARE-BASKET.store", "R-COMPARE-BASKET.lines")
+@pytest.mark.parametrize("lines", [False, True])
+async def test_aged_winner_yields_to_another_branch_without_borrowing_stock(monkeypatch, clock, lines):
+    async def search(query, limit):
+        if query == "молоко":
+            return [_row(query, 100, age=9), _row(query, 120, store="5012")]
+        clock.instant += timedelta(seconds=2)
+        return [_row(query, 30), _row(query, 50, store="5012")]
+
+    data = await _compare(monkeypatch, search, lines=lines, options={"freshness": {"max_age_s": 10}})
+    assert [item["best_offer"]["store_key"] for item in data["items"]] == ["5012", "5011"]
+    assert data["best_single_store_total_rub"] == 170 and data["split_basket_total_rub"] == 150
+    assert data["split_savings_rub"] == 20
+    full, partial = data["single_store_totals"]
+    assert full["store_key"] == "5012" and full["complete_coverage"]
+    assert partial["store_key"] == "5011" and partial["missing_items"] == ["молоко"]
+
+
+@pytest.mark.req("R-COMPARE-BASKET.freshness", "R-COMPARE-COMPARABLE-OUTLIER", "R-COMPARE-BASKET.lines")
+@pytest.mark.parametrize("lines", [False, True])
+async def test_age_filter_keeps_full_pool_outlier_cut_for_both_totals(monkeypatch, clock, lines):
+    async def search(query, limit):
+        quotes = [(1, 0), (95, 900), (100, 0), (110, 900)] if query == "молоко" else [(50, 0)]
+        return [_row(query, price, age=age) for price, age in quotes]
+
+    legacy = await _compare(monkeypatch, search, lines=lines)
+    assert legacy["best_single_store_total_rub"] == legacy["split_basket_total_rub"] == 145
+    opts = {"freshness": {"require_fresh": True}, "checkout": {"profile": {}}}
+    data = await _compare(monkeypatch, search, lines=lines, options=opts)
+    assert data["items"][0]["best_offer"]["price_rub"] == 100
+    assert data["single_store_totals"][0]["item_prices_rub"]["молоко"] == 100
+    assert data["best_single_store_total_rub"] == data["split_basket_total_rub"] == 150
+    assert data["checkout"]["standard_goods_rub"] == data["checkout"]["personalized_goods_rub"] == 150
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.policy", "R-COMPARE-COMPARABLE-OUTLIER", "R-COMPARE-BASKET.lines")
+async def test_line_floor_compares_the_requested_amount_not_a_sticker(monkeypatch, clock):
+    async def search(query, limit):
+        if query == "чай":
+            return [_row(query, 50)]
+        return [_row(query, 9, volume_ml=100), *[_row(query, p, volume_ml=1000) for p in (95, 100, 110)]]
+
+    data = await _compare(monkeypatch, search, lines=True, unit="l", options={"freshness": {"require_fresh": True}})
+    assert data["items"][0]["best_offer"]["purchase"]["sale_units"] == 10
+    assert data["best_single_store_total_rub"] == data["split_basket_total_rub"] == 140
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.policy", "R-COMPARE-UNIT-PRICE.sort-by", "R-COMPARE-BASKET.store")
+async def test_stale_litres_do_not_promote_the_unranked_kilograms(monkeypatch, clock):
+    async def search(query, limit):
+        if query == "чай":
+            return [_row("чай 100 г", 50)]
+        return [_row("молоко 1 л", 90, age=900), _row("молоко 1 л", 100, age=900), _row("молоко 1 кг", 80)]
+
+    data = await _compare(monkeypatch, search, sort_by="unit_price", options={"freshness": {"require_fresh": True}})
+    assert data["items"][0]["best_offer"] is None and not data["items"][0]["store_prices_rub"]
+    assert data["best_single_store_total_rub"] is None and not data["split_complete"]
+    assert data["single_store_totals"][0]["matched_items"] == ["чай"]
+
+
+# START_BLOCK_VERIFIED_COUNTS
+async def _verified_stock(monkeypatch, *, mode, available, verify=True, stock_only=True, fallback=False):
+    queries = ["молоко", "чай" if mode == "multiple" else "молоко цельное"]
+    items = [
+        {"query": q, "quantity": 2 if mode == "multiple" and q == "молоко" else 1, "unit": "package"} for q in queries
+    ]
+
+    async def search(query, limit):
+        if query == "чай":
+            return [_row(query, 50)]
+        milk = _row("молоко цельное", 100)
+        milk.sale_terms = SaleTerms(available=available)
+        return [milk, _row(milk.title, 120, store="5012")] if fallback else [milk]
+
+    async def card(product_id_or_url):
+        price = int(product_id_or_url)
+        return {
+            "product_id": product_id_or_url,
+            "store_id": 5012 if price == 120 else 5011,
+            "price_rub": price,
+            "in_stock": True,
+            "stock_max": available if price == 100 else 10,
+        }
+
+    monkeypatch.setattr(server, "SOURCES", {"globus": SimpleNamespace(globus_card=card)})
+    monkeypatch.setattr(server, "_SEARCH_IMPLS", {"globus": search})
+    args = {
+        "items": queries if mode == "strings" else items,
+        "sources": ["globus"],
+        "in_stock_only": stock_only,
+        "eur_rub_rate": 100,
+        "options": {"freshness": {"verify_before_recommendation": verify, "verify_top_n": 2}},
+    }
+    async with Client(server.mcp) as client:
+        return (await client.call_tool("compare_basket", args)).structured_content
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.verification", "R-COMPARE-BASKET.freshness", "R-COMPARE-BASKET.lines")
+@pytest.mark.parametrize("mode", ["multiple", "aliases", "strings"])
+@pytest.mark.parametrize("available", [None, 1, 2])
+async def test_verified_stock_requires_evidence_for_every_additional_sale_unit(monkeypatch, clock, mode, available):
+    data = await _verified_stock(monkeypatch, mode=mode, available=available)
+    store = data["single_store_totals"][0]
+    if available == 2:
+        expected = 250 if mode == "multiple" else 200
+        assert data["split_complete"] and store["complete_coverage"]
+        assert data["best_single_store_total_rub"] == data["split_basket_total_rub"] == expected
+    else:
+        missing = "молоко" if mode == "multiple" else "молоко цельное"
+        assert not data["split_complete"] and not store["complete_coverage"]
+        assert data["best_single_store_total_rub"] is data["split_savings_rub"] is None
+        assert data["split_missing_items"] == store["missing_items"] == [missing]
+        assert store["total_rub"] == data["split_basket_total_rub"] == (50 if mode == "multiple" else 100)
+        if mode == "aliases" and available is None:
+            assert data["items"][0]["best_offer"]["purchase"]["available_sale_units"] is None
+
+
+@pytest.mark.req("R-COMPARE-BASKET.freshness", "R-COMPARE-BASKET.store", "R-COMPARE-BASKET.lines")
+@pytest.mark.parametrize("mode", ["aliases", "strings"])
+async def test_verified_alias_can_use_independent_stock_at_another_branch(monkeypatch, clock, mode):
+    data = await _verified_stock(monkeypatch, mode=mode, available=None, fallback=True)
+    assert [i["best_offer"]["store_key"] for i in data["items"]] == ["5011", "5012"]
+    assert data["best_single_store_total_rub"] == 240 and data["split_basket_total_rub"] == 220
+    assert data["single_store_totals"][0]["store_key"] == "5012" and data["split_savings_rub"] == 20
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.compatibility", "R-COMPARE-BASKET.lines")
+@pytest.mark.parametrize(("verify", "stock_only"), [(True, False), (False, True)])
+async def test_no_confirmed_count_gate_without_both_stock_and_card_checks(monkeypatch, clock, verify, stock_only):
+    data = await _verified_stock(monkeypatch, mode="multiple", available=None, verify=verify, stock_only=stock_only)
+    assert data["best_single_store_total_rub"] == data["split_basket_total_rub"] == 250
+    assert any(note.startswith("stock_unknown:") for note in data["warnings"])
+
+
+# END_BLOCK_VERIFIED_COUNTS

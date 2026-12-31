@@ -117,13 +117,13 @@ def _dedupe(offers: Iterable[MarketOffer]) -> list[MarketOffer]:
     survives. Offers with no product_id cannot be compared this way and are all
     kept: dropping them on a blank key would silently merge distinct listings.
     """
-    seen: set[tuple[str, str, str]] = set()
+    seen: set[tuple[str, str, str, str]] = set()
     out: list[MarketOffer] = []
     for offer in offers:
         if not offer.product_id:
             out.append(offer)
             continue
-        key = (offer.source, offer.product_id, offer.variant_id)
+        key = (offer.source, offer.store_key, offer.product_id, offer.variant_id)
         if key in seen:
             continue
         seen.add(key)
@@ -921,10 +921,16 @@ def _fit_answer(response: CompareResponse, limit: int = ANSWER_CHAR_LIMIT) -> Co
     size = _json_size(response)
     if size <= limit:
         return response
+    # Do not evict a previously affordable offer just to repeat missing clocks on every row.
+    response = response.compact_receipts()
+    wire = response.model_dump(mode="json")
+    size = len(json.dumps(wire, ensure_ascii=False))
+    if size <= limit:
+        return response
     offers = list(response.offers)
     # json.dumps joins list items with ", ": each offer costs its JSON plus 2, and so
     # does the note (sized at its longest count) in the warnings list.
-    costs = [_json_size(offer) + 2 for offer in offers]
+    costs = [len(json.dumps(row, ensure_ascii=False)) + 2 for row in wire["offers"]]
     size += len(json.dumps(_omitted_note(response.total_offers, response.total_offers, limit), ensure_ascii=False)) + 2
     while offers and size > limit:
         offers.pop()

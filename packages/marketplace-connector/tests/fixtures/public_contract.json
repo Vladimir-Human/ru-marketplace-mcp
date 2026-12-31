@@ -1022,8 +1022,10 @@
       "properties": {
         "best_single_store": {},
         "best_single_store_total_rub": {},
+        "checkout": {},
         "complete": {},
         "items": {},
+        "locations": {},
         "server_version": {},
         "single_store_totals": {},
         "sort_by": {},
@@ -1171,6 +1173,18 @@
             }
           ]
         },
+        "options": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "per_source_limit": {
           "default": 10,
           "maximum": 20,
@@ -1285,6 +1299,18 @@
           "default": false,
           "type": "boolean"
         },
+        "options": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "per_source_limit": {
           "default": 10,
           "maximum": 20,
@@ -1389,6 +1415,7 @@
         "cheapest_comparable": {},
         "complete": {},
         "offers": {},
+        "personalized": {},
         "price_spread_rub": {},
         "query": {},
         "server_version": {},
@@ -1418,6 +1445,18 @@
         "in_stock_only": {
           "default": false,
           "type": "boolean"
+        },
+        "options": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "per_source_limit": {
           "default": 5,

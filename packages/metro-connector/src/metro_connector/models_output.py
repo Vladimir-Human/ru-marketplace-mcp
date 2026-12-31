@@ -36,7 +36,7 @@ Metro-specific grocery price-truth invariants:
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from mcp_core.models import MetaOutBase, SelfCheckEntryBase, SelfCheckResponseBase
 from mcp_core.sources import MARKETPLACE_PRICE_WORDING
@@ -94,6 +94,8 @@ class MetroProductOut(BaseModel):
 
     # The requested store on MetroSearchResponse is not proof of the shop behind this price.
     quoted_store_id: int | None = Field(default=None, exclude=True, description="Store on the priced stock row.")
+    # Public is_promo defaults to False even for absent flags. Only a native denial is evidence.
+    promo_denial: Literal["confirmed", "conflicting"] | None = Field(default=None, exclude=True)
     product_id: str = Field(default="", description="Internal Metro catalog product id.")
     article: str = Field(default="", description="Metro article number (pass to metro_card for full detail).")
     slug: str = Field(default="", description="URL slug under /products/<slug> — pass to metro_card for full detail.")
@@ -210,6 +212,7 @@ class MetroCardResponse(BaseModel):
     article: str = Field(default="", description="Metro article number.")
     slug: str = Field(default="", description="Product URL slug under /products/<slug>.")
     store_id: int = Field(default=10, description="Metro TC storeId queried.")
+    quoted_store_id: int | None = Field(default=None, exclude=True, description="Node on the priced stock row.")
     title: str = Field(default="", description="Product title.")
     brand: str = Field(default="", description="Manufacturer/brand label.")
     category: str = Field(default="", description="Primary category label.")

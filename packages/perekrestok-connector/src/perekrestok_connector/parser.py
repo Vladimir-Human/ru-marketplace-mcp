@@ -333,17 +333,32 @@ def resolve_price_tag(
     price = _kopecks_to_rub(price_tag.get("price"))
     gross = _kopecks_to_rub(price_tag.get("grossPrice"))
     cond_unit = _kopecks_to_rub(price_tag.get("unitPriceWithConditionalDiscount"))
-    min_amt = _safe_count(price_tag.get("discountMinimumAmount")) or 0
-    cond_txt = _clean_text(price_tag.get("discountCondition"), max_len=100)
+    raw_min = price_tag.get("discountMinimumAmount")
+    min_amt = _safe_count(raw_min)
+    raw_condition = price_tag.get("discountCondition")
+    cond_txt = _clean_text(raw_condition, max_len=100)
+
+    # A badge and a minimum qualify the same price. Never certify a rounded count or
+    # the first fragment of a structured condition as the complete terms.
+    minimum = None
+    if raw_min is not None and (
+        min_amt is None
+        or (isinstance(raw_min, float) and not raw_min.is_integer())
+        or (isinstance(raw_min, str) and not raw_min.strip().isdecimal())
+    ):
+        minimum = "минимальное количество не уточнено"
+    elif min_amt is not None and min_amt >= 2:
+        minimum = f"от {min_amt} шт"
+    label = cond_txt if raw_condition is None or isinstance(raw_condition, str) else "условия не уточнены"
+    if minimum and label != minimum:
+        label = f"{label}; {minimum}" if label else minimum
 
     if cond_unit is not None:
         old = gross if (gross is not None and price is not None and gross > price) else None
-        label = cond_txt or (f"от {min_amt} шт" if min_amt >= 2 else "Х5 Клуб / акция")
-        return price, old, cond_unit, label
+        return price, old, cond_unit, label or "Х5 Клуб / акция"
 
-    price_is_conditional = min_amt >= 2 or bool(cond_txt and _CONDITIONAL_RE.search(cond_txt))
+    price_is_conditional = (min_amt is not None and min_amt >= 2) or bool(cond_txt and _CONDITIONAL_RE.search(cond_txt))
     if price_is_conditional:
-        label = cond_txt or f"от {min_amt} шт"
         if gross is not None and (price is None or gross > price):
             return gross, None, price, label
         return None, None, price, label

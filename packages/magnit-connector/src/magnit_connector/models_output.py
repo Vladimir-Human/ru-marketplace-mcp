@@ -15,7 +15,7 @@ Prices preserve grocery data truth strictly:
 # PURPOSE: Define typed search, card, metadata, and tri-state selfcheck responses for Magnit.
 # SCOPE: Public Pydantic output schemas with loyalty-card price separation, weight/unit fields, and zero PII.
 # DEPENDS: mcp_core.models, mcp_core.sources; pydantic BaseModel/Field; stdlib typing.
-# LINKS: M-MAGNIT; M-MODELS; M-SOURCES; R-NO-FABRICATION; R-MARKETPLACE-PRICE-WORDING; R-NO-PERSONAL-DATA.
+# LINKS: M-MAGNIT; M-MODELS; M-SOURCES; R-NO-FABRICATION; R-MARKETPLACE-PRICE-WORDING; R-NO-PERSONAL-DATA; R-GROCERY-LOCATION.evidence.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # MetaOut: Provenance and health metadata with extraction mode.
@@ -137,6 +137,7 @@ class MagnitProduct(BaseModel):
         description="Promotional or loyalty badge texts shown on the item (e.g. 'По карте', '+5% с Премиум').",
     )
     store_code: str = Field(default="", description="Magnit store code that quoted this price and stock.")
+    quoted_store_code: str | None = Field(default=None, exclude=True, description="Store code reported on this row.")
     url: str = Field(default="", description="Canonical product page URL on https://magnit.ru.")
     image: str = Field(default="", description="Primary product image URL.")
 
@@ -231,6 +232,7 @@ class MagnitCardResponse(BaseModel):
         description="Structured product characteristics (brand, weight, shelf life, etc.).",
     )
     store_code: str = Field(default="", description="Magnit store code that quoted this card.")
+    quoted_store_code: str | None = Field(default=None, exclude=True, description="Store code from the card itself.")
     url: str = Field(default="", description="Canonical product page URL on https://magnit.ru.")
     image: str = Field(default="", description="Primary product image URL.")
     meta: MetaOut = Field(default_factory=MetaOut, description="Validation and extraction metadata.")

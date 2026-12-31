@@ -11,12 +11,13 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Drive owned tabs in the operator's authenticated Chrome over CDP.
-# SCOPE: Dedicated-profile autostart, loopback fallback port reuse/selection, Playwright/raw fallback, host policy, snapshots and opt-in Ozon OS identity.
-# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,lifecycle,raw_targets; stdlib.
-# LINKS: M-CHROME-CDP; M-CDP-PORT; M-BROWSER-LIFECYCLE; R-MANAGED-LIFECYCLE; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4.
+# SCOPE: Guarded provider dispatch; dedicated-profile autostart, fallback port reuse, Playwright/raw CDP, host policy, snapshots and opt-in Ozon OS identity.
+# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,lifecycle,providers,raw_targets; stdlib.
+# LINKS: M-CHROME-CDP; M-CDP-PORT; M-BROWSER-LIFECYCLE; R-MANAGED-LIFECYCLE; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4; M-PROVIDERS; R-BROWSER-PROVIDER; R-TRACING.stages.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # PageLike: Specify the evaluate/url surface shared by both page implementations.
+# is_navigation_context_loss: Recognize only the SDK error for an evaluation interrupted by navigation.
 # _start_chrome_with_cdp: Spawn a dedicated-profile Chrome on loopback, off-screen only when asked.
 # _wait_for_cdp_port: Bounded wait for a spawned Chrome to answer DevTools discovery.
 # _unbound_reason: Name why the port stayed silent from the spawned process: hand-off (exit 0), failed start, or still running.
@@ -81,6 +82,7 @@ from typing import Any, Literal, Protocol
 from urllib.parse import urlsplit, urlunsplit
 
 from playwright.async_api import Browser, BrowserContext, Page, async_playwright
+from playwright.async_api import Error as _PlaywrightError
 from playwright.async_api import TimeoutError as _PlaywrightTimeoutError
 
 from mcp_core.errors import ConnectorError, ErrorCode, TransportDownError, raise_tool_error
@@ -113,6 +115,12 @@ class PageLike(Protocol):
     def url(self) -> str: ...
 
     async def evaluate(self, expression: str, arg: object = None) -> Any: ...
+
+
+def is_navigation_context_loss(exc: Exception) -> bool:
+    return isinstance(exc, _PlaywrightError) and (
+        "Execution context was destroyed, most likely because of a navigation" in str(exc)
+    )
 
 
 _LOOPBACK_HOSTS = cdp_port.LOOPBACK_HOSTS
@@ -2160,10 +2168,9 @@ class NavigationPolicyError(RuntimeError):
         super().__init__("CDP navigation left the allowed host policy")
 
 
-@lifecycle.browser_context
 @asynccontextmanager
 # START_CONTRACT: open_page
-# PURPOSE: Yield one owned authenticated page with bounded navigation and cleanup.
+# PURPOSE: Yield one compatible provider’s page with the existing guarded CDP default and bounded cleanup.
 # INPUTS: HTTP(S) URL, settle delay, host policy, positive finite navigation timeout and opt-in wait_for_dom_parsed.
 # TIMEOUT: Source override wins over CHROME_NAV_TIMEOUT_MS; absent global default is 20000ms.
 # RECHECK: Main-document 401/403 get one bounded main-frame reload wait (R-CDP-NAV-TIMEOUT.antibot-recheck).
@@ -2179,13 +2186,12 @@ async def open_page(
     ozon_windows_compat: bool = False,
     wait_for_dom_parsed: bool = False,
 ) -> AsyncIterator[PageLike]:
-    """Open a tab on ``url`` in the operator's Chrome, yield it, then close it.
+    """Open one owned tab via the selected provider (by default, the operator’s CDP Chrome).
 
     Enforces http(s) scheme + explicit ``allowed_hosts`` (before open and after
     redirects), acquires a host/global ``navigation_budget`` permit for the
-    navigation phase (releasing before yield), rechecks 401/403 once, raises
-    ``NavBlocked`` on failed main-document statuses, and falls back to raw CDP
-    when Playwright attach times out.
+    navigation phase (releasing before yield). CDP retains its 401/403 recheck
+    and raw fallback on attach timeout. A refusal never switches providers.
     """
     low = (url or "").strip().lower()
     if not (low.startswith("http://") or low.startswith("https://")):
@@ -2199,59 +2205,54 @@ async def open_page(
     initial_host = urlsplit(url).hostname
 
     timeout_ms = _navigation_timeout_ms(navigation_timeout_ms)
-    # An open host breaker is rate_limited with retry_after_s (R-CDP-HOST-PAUSE).
-    permit = await _acquire_navigation_permit(initial_host or "")
-    stack = AsyncExitStack()
-    page: PageLike
-    page_options: dict[str, Any] = {"navigation_timeout_ms": timeout_ms, "allowed_hosts": host_policy}
-    if ozon_windows_compat:
-        page_options["ozon_windows_compat"] = True
-    if wait_for_dom_parsed:
-        page_options["wait_for_dom_parsed"] = True
-    try:
+    from mcp_core.transport.providers import prepare_provider_page
+
+    prepared = prepare_provider_page(
+        url,
+        wait_ms,
+        allowed_hosts=host_policy,
+        navigation_timeout_ms=timeout_ms,
+        ozon_windows_compat=ozon_windows_compat,
+        wait_for_dom_parsed=wait_for_dom_parsed,
+    )
+    # The managed provider retains the same lease from before queuing until tab cleanup.
+    # An independent browser must neither reserve nor inspect that dedicated profile.
+    with prepared.lease():
+        # An open host breaker is rate_limited with retry_after_s (R-CDP-HOST-PAUSE).
+        permit = await _acquire_navigation_permit(initial_host or "")
+        stack = AsyncExitStack()
         try:
-            page = await stack.enter_async_context(_playwright_page(url, wait_ms, **page_options))
-        except _CdpConnectTimeout as attach_exc:
-            try:
-                page = await stack.enter_async_context(_raw_cdp_page(url, wait_ms, **page_options))
-            except (NavBlocked, NavigationPolicyError):
-                raise
-            except Exception as raw_exc:
-                # Keep the attach diagnosis (open tab count) in what the
-                # operator sees; the raw error alone hides the likely cause.
-                raise TransportDownError(
-                    f"{attach_exc} The raw-CDP fallback failed too: {type(raw_exc).__name__}: {str(raw_exc)[:160]}"
-                ) from raw_exc
-        _check_final_host(page.url, host_policy)
-        if ozon_windows_compat:
-            try:
-                _validate_ozon_compat_url(page.url)
-            except ValueError as exc:
-                raise NavigationPolicyError(page.url, _OZON_COMPAT_HOSTS) from exc
-        permit.ok()
-    except NavBlocked as exc:
-        # The host actively refused the main document: that is the signal the
-        # breaker counts.
-        permit.refused(exc.status)
-        await stack.aclose()
-        raise
-    except NavigationPolicyError:
-        # We refused the navigation, not the host: neither blame it (refused) nor
-        # credit it (ok — which would wipe its refusal record and close an open
-        # breaker on an event we caused).
-        permit.neutral()
-        await stack.aclose()
-        raise
-    except BaseException:
-        await stack.aclose()
-        raise
-    finally:
-        permit.release()
-    try:
-        with span("browser.session"):
-            yield page
-    finally:
-        await stack.aclose()
+            page = await prepared.enter(stack)
+            _check_final_host(page.url, host_policy)
+            if ozon_windows_compat:
+                try:
+                    _validate_ozon_compat_url(page.url)
+                except ValueError as exc:
+                    raise NavigationPolicyError(page.url, _OZON_COMPAT_HOSTS) from exc
+            permit.ok()
+        except NavBlocked as exc:
+            # The host actively refused the main document: that is the signal the
+            # breaker counts.
+            permit.refused(exc.status)
+            await stack.aclose()
+            raise
+        except NavigationPolicyError:
+            # We refused the navigation, not the host: neither blame it (refused) nor
+            # credit it (ok — which would wipe its refusal record and close an open
+            # breaker on an event we caused).
+            permit.neutral()
+            await stack.aclose()
+            raise
+        except BaseException:
+            await stack.aclose()
+            raise
+        finally:
+            permit.release()
+        try:
+            with span("browser.session"):
+                yield page
+        finally:
+            await stack.aclose()
 
 
 # END_BLOCK_OWNED_NAVIGATION

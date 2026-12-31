@@ -92,6 +92,10 @@ Call compare_basket(
 Compare single_store_totals against split_basket_total_rub and split_savings_rub.
 ```
 
+### Grocery advice and delivery
+
+The [shopping guide](docs/GROCERY.md#english) shows how to select a storefront, check price freshness, compare baskets with discounts and read a receipt with unknown fees. Labels, promotions and watches are opt-in; the [DSH companion](dsh-native/README.md) is not needed for basic comparison.
+
 ### How much do I pay for the amount I need?
 
 For two litres, three 900 ml cartons at 81 RUB cost 243 RUB; two 1 l cartons at 95 RUB cost 190 RUB. The lower unit price does not win.
@@ -357,9 +361,9 @@ dsh plugin --profile web add github:Vladimir-Human/ru-marketplace-mcp#path:/dsh
 
 That installs all 53 skills immediately and no MCP tools: all three MCP rows stay disabled until `RU_MARKETPLACE_MCP_DIR` points at a clone.
 <!-- tools-cost:start -->
-A mounted server is paid on every request — ≈4.1k tokens for the
-recommended price-comparison profile, ≈4.4k for the decision profile and
-≈45.0k for the full set (estimated from `tools/list`; details in
+A mounted server is paid on every request — ≈4.0k tokens for the
+recommended price-comparison profile, ≈4.3k for the decision profile and
+≈44.9k for the full set (estimated from `tools/list`; details in
 [docs/TOOLS.md](docs/TOOLS.md)) — so opting in is left to you.
 <!-- tools-cost:end -->
 [dsh/README.md](dsh/README.md) covers enabling it and switching profiles.
@@ -413,7 +417,7 @@ uv run python scripts/check_arch.py
 uv run python scripts/grace_index.py --check
 ```
 
-The offline test suite covers all 54 packages (80% CI coverage floor), `check_no_print.py` keeps stdout clean for JSON-RPC, and `check_versions.py` verifies a single version across all 286 sites. Publishing to PyPI (maintainer): [DEPLOYMENT.md — PyPI](docs/DEPLOYMENT.md#pypi-maintainer). Adding a store: [docs/ADDING_A_SOURCE.md](docs/ADDING_A_SOURCE.md). Optional DOM extractor tests use Node + `npm ci --no-audit --no-fund` (developer-only, never a runtime dependency).
+The offline test suite covers all 54 packages (80% CI coverage floor), `check_no_print.py` keeps stdout clean for JSON-RPC, and `check_versions.py` verifies a single version across the packages and manifests. Publishing to PyPI (maintainer): [DEPLOYMENT.md — PyPI](docs/DEPLOYMENT.md#pypi-maintainer). Adding a store: [docs/ADDING_A_SOURCE.md](docs/ADDING_A_SOURCE.md). Optional DOM extractor tests use Node + `npm ci --no-audit --no-fund` (developer-only, never a runtime dependency).
 
 ## Reliability & trust boundary
 

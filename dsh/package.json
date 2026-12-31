@@ -42,7 +42,8 @@
   ],
   "files": [
     "cordis.patch.yml",
-    "skills"
+    "skills",
+    "grocery-skills"
   ],
   "dsh": {
     "bundle": {

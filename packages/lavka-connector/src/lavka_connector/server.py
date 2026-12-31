@@ -15,15 +15,15 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # START_MODULE_CONTRACT
 # PURPOSE: Expose read-only Yandex Lavka grocery search, product cards and CLI-only tri-state selfcheck over Tier-1 HTTPS.
 # SCOPE: Paced bounded HTTPS JSON reads, host cooldowns, SmartCaptcha classification, validated TTL caching, FastMCP wiring.
-# DEPENDS: FastMCP; httpx; mcp_core cache/errors/http/kit/logging/output_schema/pacing/redact/resilience/resources/transport; parser; models_output; settings; shape_reference.
-# LINKS: M-LAVKA; M-LAVKA-PARSER; M-HTTP-TIER; M-PACING; M-RESILIENCE; R-LAVKA-CONNECTOR; R-NO-FABRICATION; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-PERSONAL-DATA.
+# DEPENDS: FastMCP; httpx; mcp_core grocery_location/cache/errors/http/kit/logging/output_schema/pacing/redact/resilience/resources/transport; parser; models_output; settings; shape_reference.
+# LINKS: M-LAVKA; M-LAVKA-PARSER; M-HTTP-TIER; M-PACING; M-RESILIENCE; R-LAVKA-CONNECTOR; R-NO-FABRICATION; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-PERSONAL-DATA; R-GROCERY-LOCATION.routing; R-GROCERY-LOCATION.privacy.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _polite_wait: Enforce Lavka live pacing floor via mcp_core.kit.polite_wait.
 # _check_cooldown: Fast-fail when lavka.yandex.ru has an active host cooldown.
 # _bootstrap_session: Acquire anonymous CSRF tokens and guest cookies from GET https://lavka.yandex.ru/.
 # _post_json: Execute one paced, capped, retry-bounded HTTPS POST with SmartCaptcha/429/cooldown handling.
-# lavka_search: Public MCP tool for Yandex Lavka grocery search with strict everyday vs first-order/Plus price separation.
+# lavka_search: Read the request-local search point and scope the in-memory cache to its exact value.
 # lavka_card: Public MCP tool for single Yandex Lavka product card with strict ID/slug verification and nutrition facts.
 # lavka_selfcheck: Uncached tri-state CLI canary chaining search into card and gated on R.price_gate.
 # END_MODULE_MAP
@@ -56,6 +56,7 @@ from mcp_core.errors import (
     raise_tool_error,
     raise_tool_error_from,
 )
+from mcp_core.grocery_location import current_location
 from mcp_core.http import parse_retry_after
 from mcp_core.kit import polite_wait
 from mcp_core.logging import log_event
@@ -80,7 +81,7 @@ from lavka_connector.models_output import (
     LavkaSelfcheckResponse,
     MetaOut,
 )
-from lavka_connector.settings import get_settings
+from lavka_connector.settings import DEFAULT_MOSCOW_LAT, DEFAULT_MOSCOW_LON, get_settings
 from lavka_connector.shape_reference import (
     CARD_REQUIRED_KEYS,
     CARD_SHAPE_REFERENCE,
@@ -298,13 +299,12 @@ async def _send_post_once(
                 if attempt < retries:
                     await asyncio.sleep(backoff_s * (2**attempt))
                     continue
-                raise_tool_error(UpstreamTimeoutError(f"{label}: {_redact(str(exc))}", provider="lavka"))
+                raise_tool_error(UpstreamTimeoutError(f"{label}: {type(exc).__name__}", provider="lavka"))
             except httpx.TransportError as exc:
                 if attempt < retries:
                     await asyncio.sleep(backoff_s * (2**attempt))
                     continue
-                detail = _redact(str(exc)).strip() or "(no message)"
-                raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}: {detail}", provider="lavka"))
+                raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}", provider="lavka"))
 
             if status in RETRYABLE_STATUSES and attempt < retries:
                 await asyncio.sleep(backoff_s * (2**attempt))
@@ -341,21 +341,17 @@ async def _post_json(url: str, label: str, body: dict[str, Any]) -> Any:
     if _is_not_found_body(status, text):
         raise_tool_error(NotFoundError(f"{label}: product not found in Lavka catalog", provider="lavka"))
     if status == 404 and "depot_not_found" in text.lower():
+        point = "configured LAVKA_LAT/LAVKA_LON" if current_location().origin == "connector" else "the queried point"
         raise_tool_error(
             TransportDownError(
-                f"{label}: Lavka has no delivery depot at configured LAVKA_LAT/LAVKA_LON",
+                f"{label}: Lavka has no delivery depot at {point}",
                 provider="lavka",
                 status_code=404,
             )
         )
-    if status >= 500:
-        raise_tool_error(TransportDownError(f"{label}: upstream HTTP {status}", provider="lavka", status_code=status))
     if status != 200:
-        snippet = _redact(text.strip())[:160]
-        detail = f" ({snippet})" if snippet else ""
-        raise_tool_error(
-            TransportDownError(f"{label}: upstream HTTP {status}{detail}", provider="lavka", status_code=status)
-        )
+        # A rejection may echo the entire request, including the destination. Keep the status, not the body.
+        raise_tool_error(TransportDownError(f"{label}: upstream HTTP {status}", provider="lavka", status_code=status))
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
@@ -405,7 +401,10 @@ async def lavka_search(
         cleaned = query.strip()
         if not cleaned:
             raise_tool_error(BadRequestError("query must contain non-whitespace characters"))
-        cache_key = f"search:{cleaned.lower()}:{limit}:{_settings.lat:.4f}:{_settings.lon:.4f}"
+        lat, lon = current_location().search_point(
+            configured=(_settings.lat, _settings.lon), moscow=(DEFAULT_MOSCOW_LAT, DEFAULT_MOSCOW_LON)
+        )
+        cache_key = f"search:{cleaned.lower()}:{limit}:{lat}:{lon}"
         cached = _cache.get(cache_key)
         if cached is not None:
             payload, tier = cached, "cache"
@@ -417,7 +416,7 @@ async def lavka_search(
                     "text": cleaned,
                     "productsLimit": limit,
                     "subcategoriesLimit": 0,
-                    "position": {"location": [_settings.lon, _settings.lat]},
+                    "position": {"location": [lon, lat]},
                     "isSupermarket": False,
                 },
             )
@@ -458,8 +457,9 @@ async def lavka_search(
     except ToolError:
         raise
     except Exception as exc:
-        log_event("lavka_search.error", error=_redact(str(exc)), exc_type=type(exc).__name__)
-        raise_tool_error_from(exc, _redact(f"lavka_search failed: {exc}"))
+        # A transport exception may include the location-bearing request body. Keep the exception class only.
+        log_event("lavka_search.error", exc_type=type(exc).__name__)
+        raise_tool_error_from(exc, f"lavka_search failed: {type(exc).__name__}", provider="lavka")
 
 
 @mcp.tool(
@@ -505,7 +505,10 @@ async def lavka_card(
                     "pass a lavka.yandex.ru /good/<slug> URL, canonical slug, or hex product ID"
                 )
             )
-        cache_key = f"card:{identifier}:{_settings.lat:.4f}:{_settings.lon:.4f}"
+        lat, lon = current_location().search_point(
+            configured=(_settings.lat, _settings.lon), moscow=(DEFAULT_MOSCOW_LAT, DEFAULT_MOSCOW_LON)
+        )
+        cache_key = f"card:{identifier}:{lat}:{lon}"
         cached = _cache.get(cache_key)
         if cached is not None:
             payload, tier = cached, "cache"
@@ -515,7 +518,7 @@ async def lavka_card(
                 "lavka_card",
                 {
                     "productId": identifier,
-                    "position": {"location": [_settings.lon, _settings.lat]},
+                    "position": {"location": [lon, lat]},
                 },
             )
             tier = "http_json"
@@ -542,8 +545,8 @@ async def lavka_card(
     except ToolError:
         raise
     except Exception as exc:
-        log_event("lavka_card.error", error=_redact(str(exc)), exc_type=type(exc).__name__)
-        raise_tool_error_from(exc, _redact(f"lavka_card failed: {exc}"))
+        log_event("lavka_card.error", exc_type=type(exc).__name__)
+        raise_tool_error_from(exc, f"lavka_card failed: {type(exc).__name__}", provider="lavka")
 
 
 # END_BLOCK_MCP_TOOLS

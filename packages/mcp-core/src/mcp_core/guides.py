@@ -250,6 +250,30 @@ a used item. Neither proves exact manufacturer identity. price_spread_rub needs
 two ranked prices.
 complete=false and source_outcomes/warnings mean a partial comparison, not
 proof of the cheapest price across sources that failed or returned degraded data.
+
+Optional grocery comparison (illustrative store code):
+```json
+{"query":"молоко 1 л","sources":["magnit"],"options":{
+  "location":{"stores":{"magnit":"123456"}},
+  "freshness":{"max_age_s":300,"require_fresh":true,"verify_before_recommendation":true,"verify_top_n":2},
+  "checkout":{"profile":{"loyalty_programs":["magnit_plus"]}}
+}}
+```
+- `options.location` replaces `COMPARE_GROCERY_LOCATION` for this call. Use a region slug
+  or an object with `region`, paired numeric `lat`/`lon` or `stores`. Select by `magnit`
+  store code, `metro` store ID, `auchan` merchant ID or `yandex_eda` place slug. `lenta`
+  and `globus` only check catalog evidence. Unsupported locations can leave gaps.
+  `source_outcomes[].location.selected_id` is a selector, not proof of stock. Use the
+  offer’s `(source, store_key)` for branch prices. Neither confirms delivery to an address.
+- `options.freshness` concerns observations, not shelf life. `observed_at` is receipt time,
+  possibly from cache. Inspect each offer’s `freshness.price_status` and `stock_status`.
+  `require_fresh` excludes unknown ages. Only `verify_before_recommendation` requests
+  card checks (up to `verify_top_n`, 1–5, default 1). A winner may be null.
+- `options.checkout` accepts only `profile` here, with `sort_by="price"`. Program names,
+  `subscriptions`, `payment_methods` and per-source booleans `first_order_eligible` and
+  `existing_customer` are for this call only. Never send credentials. `personalized`
+  compares eligible terms separately; it does not replace the ordinary winners.
+
 Before quoting the winner's price or calling it the cheapest, call
 compare_verify_offer on that row: it re-reads the card and reports whether the
 price, identity and stock still hold. A search title alone does not prove the

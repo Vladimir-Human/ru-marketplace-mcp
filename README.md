@@ -94,6 +94,10 @@ uvx ru-marketplace-mcp setup
 Покажи single_store_totals против split_basket_total_rub и split_savings_rub.
 ```
 
+### Выбор продуктов, скидки и доставка
+
+[Руководство по покупкам](docs/GROCERY.md) показывает, как выбрать витрину, проверить свежесть цены, сравнить корзины со скидками и прочитать чек с неизвестными сборами. Этикетки, акции и список наблюдения включаются отдельно; [компаньон DSH](dsh-native/README.md) не нужен для обычного сравнения.
+
 ### Сколько заплачу за нужное количество?
 
 Для двух литров молока нужны три пачки по 900 мл или две по литру. При ценах 81 и 95 ₽ это 243 и 190 ₽: меньшая цена за литр не гарантирует меньший чек.
@@ -377,8 +381,8 @@ dsh plugin --profile web add github:Vladimir-Human/ru-marketplace-mcp#path:/dsh
 с путём к клону.
 <!-- tools-cost:start -->
 Так сделано потому, что смонтированный сервер платится в каждом запросе:
-рекомендуемый режим сравнения цен стоит ≈4.1k токенов, режим с инспекцией
-карточки — ≈4.4k, полный набор — ≈45.0k (оценка по `tools/list`;
+рекомендуемый режим сравнения цен стоит ≈4.0k токенов, режим с инспекцией
+карточки — ≈4.3k, полный набор — ≈44.9k (оценка по `tools/list`;
 подробности в [docs/TOOLS.md](docs/TOOLS.md)).
 <!-- tools-cost:end -->
 Включение и полный режим описаны в [dsh/README.md](dsh/README.md).
@@ -437,7 +441,7 @@ uv run python scripts/check_arch.py
 uv run python scripts/grace_index.py --check
 ```
 
-Офлайн-тесты покрывают все 54 пакета (в CI порог покрытия 80%), `check_no_print.py` следит за чистотой stdout для JSON-RPC, а `check_versions.py` проверяет единую версию во всех 286 точках. Публикация на PyPI (для владельца): [DEPLOYMENT.md — PyPI](docs/DEPLOYMENT.md#pypi-maintainer). Добавление нового источника описано в [docs/ADDING_A_SOURCE.md](docs/ADDING_A_SOURCE.md). Для DOM-тестов JS-экстракторов нужен Node + `npm ci --no-audit --no-fund` (в зависимости пакетов не входит).
+Офлайн-тесты покрывают все 54 пакета (в CI порог покрытия 80%), `check_no_print.py` следит за чистотой stdout для JSON-RPC, а `check_versions.py` проверяет единую версию во всех пакетах и манифестах. Публикация на PyPI (для владельца): [DEPLOYMENT.md — PyPI](docs/DEPLOYMENT.md#pypi-maintainer). Добавление нового источника описано в [docs/ADDING_A_SOURCE.md](docs/ADDING_A_SOURCE.md). Для DOM-тестов JS-экстракторов нужен Node + `npm ci --no-audit --no-fund` (в зависимости пакетов не входит).
 
 ## Надёжность и границы доверия
 

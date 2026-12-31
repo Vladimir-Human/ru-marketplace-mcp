@@ -29,7 +29,7 @@ Key grocery data-truth rules encoded here (verified live 2026-12-03):
 # card_url: Build canonical https://www.auchan.ru/product/<slug>/ URL.
 # looks_like_waf: Detect Qrator/WAF HTML block walls distinct from JSON API payloads.
 # parse_pack_measure: Extract unambiguous net weight_g or volume_ml from package_display or title.
-# parse_search_payload: Parse POST /v1/search JSON into typed AuchanProductOut items and totals.
+# parse_search_payload: Preserve stock.storeId independently of the merchant selection (R-GROCERY-LOCATION.evidence).
 # parse_card_payload: Parse GET /v1/catalog/product-detail JSON into AuchanCardResponse fields.
 # END_MODULE_MAP
 
@@ -502,8 +502,11 @@ def _parse_search_item(raw: Mapping[str, Any]) -> AuchanProductOut | None:
     rating, review_count = _parse_rating(raw)
     offer_id_int = R.coerce_int(raw.get("id"))
     prod_id_int = R.coerce_int(raw.get("productId"))
+    # merchantId=3 in the captured request, stock.storeId=18 in its listings: not the same namespace.
+    stock_store = _as_mapping(raw.get("stock")).get("storeId")
 
     return AuchanProductOut(
+        quoted_store_id=stock_store if type(stock_store) is int and stock_store > 0 else None,
         offer_id=str(offer_id_int) if offer_id_int is not None and offer_id_int > 0 else "",
         product_id=str(prod_id_int) if prod_id_int is not None and prod_id_int > 0 else "",
         code=code,
@@ -677,8 +680,10 @@ def parse_card_payload(
     offer_id_int = R.coerce_int(payload.get("id"))
     prod_id_int = R.coerce_int(payload.get("productId"))
     image_raw = payload.get("catalogImageUrl") or payload.get("imageUrl")
+    node = _as_mapping(payload.get("stock")).get("storeId")
 
     return {
+        "quoted_store_id": node if type(node) is int and 0 < node < 10**12 else None,
         "offer_id": str(offer_id_int) if offer_id_int is not None and offer_id_int > 0 else "",
         "product_id": str(prod_id_int) if prod_id_int is not None and prod_id_int > 0 else "",
         "code": code,

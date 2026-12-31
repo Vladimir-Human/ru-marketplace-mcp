@@ -1,0 +1,10 @@
+# The setup command is independent of the optional Web client. No MCP registration until enabled.
+- insert:
+    - id: ru-marketplace-setup
+      name: 'ru-marketplace-mcp-dsh-native/setup'
+      config:
+        enabled: false
+
+    - id: ru-marketplace-shopping
+      name: 'ru-marketplace-mcp-dsh-native'
+      disabled: !!js "process.env.RU_MARKETPLACE_MCP_SHOPPING_UI !== '1'"

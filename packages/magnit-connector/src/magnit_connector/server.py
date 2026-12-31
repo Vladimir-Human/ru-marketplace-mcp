@@ -30,10 +30,11 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # START_MODULE_CONTRACT
 # PURPOSE: Expose read-only Magnit grocery search, product cards, and CLI selfcheck over anonymous HTTPS webgate v2.
 # SCOPE: Paced bounded GET/POST JSON reads, strict ID/store-code validation, loyalty/weight truth, validated caching.
-# DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/logging/output_schema/redact/resilience/resources; parser; models_output; settings; shape_reference.
-# LINKS: M-MAGNIT; M-MAGNIT-PARSER; M-HTTP-TIER; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-STDOUT.
+# DEPENDS: FastMCP; httpx; mcp_core grocery_location/transport/cache/errors/logging/output_schema/redact/resilience/resources; parser; models_output; settings; shape_reference.
+# LINKS: M-MAGNIT; M-MAGNIT-PARSER; M-HTTP-TIER; R-NO-FABRICATION; R-INPUT-TRUST; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-STDOUT; R-GROCERY-LOCATION.evidence.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# _search_warnings: Validate the quoted points against the requested store before returning or caching results.
 # _send_request: Paced, bounded, retry-aware HTTPS GET/POST returning (status, body) without retrying 429.
 # _classify_response: Map HTTP errors, 422 goods_not_found, and ServicePipe challenge walls to typed ToolErrors.
 # _validate_search_items: Run structural offer validation and count loyalty-only vs unpriced items honestly.
@@ -71,6 +72,7 @@ from mcp_core.errors import (
     raise_tool_error,
     raise_tool_error_from,
 )
+from mcp_core.grocery_location import store_quote_warnings
 from mcp_core.http import parse_retry_after
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
@@ -306,6 +308,11 @@ def _validate_search_items(rows: list[dict[str, Any]]) -> list[str]:
     return warnings
 
 
+def _search_warnings(rows: list[dict[str, Any]], store_code: str) -> list[str]:
+    warnings = store_quote_warnings("magnit", store_code, (row.get("quoted_store_code") for row in rows))
+    return [*warnings, *_validate_search_items(rows)]
+
+
 def _cacheable_search(data: dict[str, Any], *, store_code: str) -> bool:
     """R-CACHE-VALIDATED: admit only structurally valid, healthy search payloads."""
     try:
@@ -315,7 +322,7 @@ def _cacheable_search(data: dict[str, Any], *, store_code: str) -> bool:
         rows = parsed["items"]
         if not rows:
             return parsed["total"] == 0
-        warnings = _validate_search_items(rows)
+        warnings = _search_warnings(rows, store_code)
         return not R.health_warnings(warnings)
     except Exception:
         return False
@@ -468,7 +475,7 @@ async def magnit_search(
                         provider="magnit",
                     )
                 )
-            warnings.extend(_validate_search_items(raw_rows))
+            warnings.extend(_search_warnings(raw_rows, resolved_store))
 
         items = [MagnitProduct.model_validate(row) for row in raw_rows]
         healthy = not R.health_warnings(warnings)

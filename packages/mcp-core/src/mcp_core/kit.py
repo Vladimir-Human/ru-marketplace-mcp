@@ -26,8 +26,8 @@ a connector test that patches its module's ``cffi.get`` on the seam it knows.
 # START_MODULE_CONTRACT
 # PURPOSE: Provide the shared connector assembly — pacing, refusal errors, capped reads and paced CDP extraction.
 # SCOPE: Mechanism only; per-source state stays in each connector, curl_cffi arrives as an argument and chrome_cdp imports lazily.
-# DEPENDS: mcp_core.challenge,pacing,errors,tracing; M-ATTEMPT-DEADLINE; stdlib asyncio,json,re,urllib.parse; the caller's curl_cffi get; M-CHROME-CDP inside render_json.
-# LINKS: M-KIT; M-CHALLENGE; M-PACING; M-ERRORS; M-TRACING; M-ATTEMPT-DEADLINE; M-CHROME-CDP; R-TRACING.stages; R-TRANSPORT; R-INPUT-TRUST; R-CDP-NAV-TIMEOUT.dom-parsed; R-CDP-QUEUE-CREDIT; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs; R-OUTPUT-PAGE-URLS.
+# DEPENDS: mcp_core.challenge,pacing,errors,tracing; M-ATTEMPT-DEADLINE; stdlib asyncio,json,re,urllib.parse; the caller's curl_cffi get; M-CHROME-CDP and M-PROVIDERS inside render_json.
+# LINKS: M-KIT; M-CHALLENGE; M-PACING; M-ERRORS; M-TRACING; M-ATTEMPT-DEADLINE; M-CHROME-CDP; R-TRACING.stages; R-TRANSPORT; R-INPUT-TRUST; R-CDP-NAV-TIMEOUT.dom-parsed; R-CDP-QUEUE-CREDIT; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs; R-OUTPUT-PAGE-URLS; M-PROVIDERS; R-BROWSER-PROVIDER; R-BROWSER-BRIDGE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # polite_wait: Enforce this source's pacing gap, reading the connector's live min_gap.
@@ -37,7 +37,7 @@ a connector test that patches its module's ``cffi.get`` on the seam it knows.
 # host_checked_id: Extract an id from a URL only when its host is ours; bare ids pass.
 # on_bot_check_page: Tell whether a page URL is the shared anti-bot check (/xpvnsulc/).
 # sync_curl_get: Tier-1 GET whose streamed body is capped and decoded.
-# render_json: Open a page over CDP under the connector's lock, run an extractor, parse its JSON.
+# render_json: Under the connector’s lock and pacing, read a checked projection or run the local extractor.
 # bounded_attempt: Re-export of the transport attempt deadline: a browser attempt whose navigation wait is not charged to its timeout.
 # END_MODULE_MAP
 
@@ -266,7 +266,7 @@ async def render_json(
     evaluate_timeout: float = 30.0,
     wait_for_dom_parsed: bool = False,
 ) -> dict[str, Any]:
-    """Open ``url`` in the operator's Chrome, let the page settle, extract.
+    """Read one controlled public projection or extract from an owned browser page.
 
     Serialized through ``lock`` so a burst of tool calls cannot spray tabs, and
     paced through ``wait`` before navigating. ``wait_ms`` is how long the page
@@ -278,14 +278,25 @@ async def render_json(
     ``allowed_hosts`` is required and is passed unchanged into owned navigation.
     """
     from mcp_core.transport.chrome_cdp import open_page
+    from mcp_core.transport.providers import read_public_snapshot
 
     async with lock:
         await wait()
-        page_options: dict[str, Any] = {"wait_for_dom_parsed": True} if wait_for_dom_parsed else {}
         with span("browser.render"):
-            async with open_page(url, wait_ms=wait_ms, allowed_hosts=allowed_hosts, **page_options) as page:
-                with span("extract"):
-                    raw = await asyncio.wait_for(page.evaluate(extract_js), timeout=evaluate_timeout)
+            raw = await read_public_snapshot(
+                url,
+                wait_ms,
+                allowed_hosts=allowed_hosts,
+                max_body_bytes=max_body_bytes,
+                evaluate_timeout=evaluate_timeout,
+                wait_for_dom_parsed=wait_for_dom_parsed,
+            )
+            # None is a preflight decision, never a failed or refused read.
+            if raw is None:
+                page_options: dict[str, Any] = {"wait_for_dom_parsed": True} if wait_for_dom_parsed else {}
+                async with open_page(url, wait_ms=wait_ms, allowed_hosts=allowed_hosts, **page_options) as page:
+                    with span("extract"):
+                        raw = await asyncio.wait_for(page.evaluate(extract_js), timeout=evaluate_timeout)
     with span("result.validate"):
         if not isinstance(raw, str) or len(raw.encode()) > max_body_bytes:
             raise_tool_error(TransportDownError("extracted page data missing or over the body cap"))

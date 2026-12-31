@@ -2,8 +2,8 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Project the selected card's public offer and About Store tooltip without navigation.
 # SCOPE: Explicit process opt-in, loopback only, no startup, clicks, requests or cache.
-# DEPENDS: M-CHROME-CDP, M-OZON-SELLER, M-ERRORS, M-OFFICIAL-API.
-# LINKS: M-OZON-OPEN-CARD; R-OZON-SELLER.open-card; R-NO-PERSONAL-DATA; R-NO-FABRICATION.
+# DEPENDS: M-CHROME-CDP, M-PROVIDERS, M-OZON-SELLER, M-ERRORS, M-OFFICIAL-API.
+# LINKS: M-OZON-OPEN-CARD; R-OZON-SELLER.open-card; R-BROWSER-PROVIDER; R-NO-PERSONAL-DATA; R-NO-FABRICATION.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # selected_sku: Validate the process opt-in independently of tool arguments.
@@ -28,11 +28,13 @@ from mcp_core.errors import (
     ChallengeRequiredError,
     NotFoundError,
     ParserDriftError,
+    PermissionDeniedError,
     TransportDownError,
     raise_tool_error,
 )
 from mcp_core.official_api import resolve_api_mode
 from mcp_core.transport import chrome_cdp
+from mcp_core.transport.providers import prepare_ozon_open_card
 
 from ozon_connector.seller import card_seller_id
 
@@ -184,8 +186,12 @@ def _matches(url: str, sku: str) -> bool:
 
 async def _snapshot(sku: str, disclosure: bool) -> Any:
     try:
-        async with asyncio.timeout(20), chrome_cdp._attach_browser() as browser:
-            pages = [p for p in browser.contexts[0].pages if _matches(p.url, sku)]
+        prepared = prepare_ozon_open_card()
+    except (PermissionDeniedError, TransportDownError) as exc:
+        raise_tool_error(exc)
+    try:
+        async with asyncio.timeout(20), prepared as existing:
+            pages = [p for p in existing if _matches(p.url, sku)]
             if not pages:
                 raise_tool_error(NotFoundError("Selected Ozon product tab is not open", provider="ozon"))
             if len(pages) != 1:

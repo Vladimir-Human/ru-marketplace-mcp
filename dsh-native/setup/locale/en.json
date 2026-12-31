@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Marketplace setup",
+    "description": "Configure the rumarket server through /marketplace setup. Use /marketplace doctor for a local dependency and connection check."
+  }
+}

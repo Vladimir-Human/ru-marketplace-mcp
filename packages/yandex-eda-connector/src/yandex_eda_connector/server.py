@@ -19,15 +19,15 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # START_MODULE_CONTRACT
 # PURPOSE: Expose read-only Yandex Eda Retail grocery search (Tier-1 HTTPS), product cards (Tier-2 CDP fetch) and CLI selfcheck.
 # SCOPE: Paced bounded HTTPS + CDP JSON reads, host cooldowns, SmartCaptcha classification, validated caching, FastMCP wiring.
-# DEPENDS: FastMCP; httpx; mcp_core cache/errors/http/kit/logging/output_schema/pacing/redact/resilience/resources/transport; parser; models_output; settings; shape_reference.
-# LINKS: M-YANDEX-EDA; M-YANDEX-EDA-PARSER; M-HTTP-TIER; M-KIT; M-PACING; M-RESILIENCE; R-YANDEX-EDA-CONNECTOR; R-NO-FABRICATION; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-PERSONAL-DATA.
+# DEPENDS: FastMCP; httpx; mcp_core grocery_location/cache/errors/http/kit/logging/output_schema/pacing/redact/resilience/resources/transport; parser; models_output; settings; shape_reference.
+# LINKS: M-YANDEX-EDA; M-YANDEX-EDA-PARSER; M-HTTP-TIER; M-KIT; M-PACING; M-RESILIENCE; R-YANDEX-EDA-CONNECTOR; R-NO-FABRICATION; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NO-PERSONAL-DATA; R-GROCERY-LOCATION.routing; R-GROCERY-LOCATION.privacy.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _polite_wait: Enforce Yandex Eda live pacing floor via mcp_core.kit.polite_wait.
 # _check_cooldown: Fast-fail when eda.yandex.ru has an active host cooldown.
 # _post_json: Execute one paced, capped, retry-bounded HTTPS POST with SmartCaptcha/429/cooldown handling.
 # _cdp_fetch_card: Run same-origin /api/v2/menu/product fetch via mcp_core.kit.render_json with SmartCaptcha/429/cap checks.
-# yandex_eda_search: Public MCP tool for retail grocery search across Moscow stores (or one store via place_slug).
+# yandex_eda_search: Read the request-local search point and scope the in-memory cache to its exact value.
 # yandex_eda_card: Public MCP tool for one retail store product card with strict ID/store verification and nutrition.
 # yandex_eda_selfcheck: Uncached tri-state CLI canary chaining Tier-1 search into card check and gated on R.price_gate.
 # END_MODULE_MAP
@@ -58,6 +58,7 @@ from mcp_core.errors import (
     raise_tool_error,
     raise_tool_error_from,
 )
+from mcp_core.grocery_location import current_location
 from mcp_core.http import parse_retry_after
 from mcp_core.kit import polite_wait, render_json
 from mcp_core.logging import log_event
@@ -83,7 +84,7 @@ from yandex_eda_connector.models_output import (
     YandexEdaSearchResponse,
     YandexEdaSelfcheckResponse,
 )
-from yandex_eda_connector.settings import get_settings
+from yandex_eda_connector.settings import DEFAULT_MOSCOW_LAT, DEFAULT_MOSCOW_LON, get_settings
 from yandex_eda_connector.shape_reference import (
     CARD_REQUIRED_KEYS,
     CARD_SHAPE_REFERENCE,
@@ -155,6 +156,10 @@ def _record_429(retry_after_raw: str | None) -> float:
 async def _post_json(url: str, label: str, body: dict[str, Any]) -> Any:
     """Execute one paced, capped, retry-bounded HTTPS POST to eda.yandex.ru."""
     log_event(f"{label}: POST {url}", level=logging.DEBUG, logger_name=__name__)
+    # The two search APIs spell the fields differently. Always use the exact point in this request.
+    position = body["location"]
+    lat = position["latitude"] if "latitude" in position else position["lat"]
+    lon = position["longitude"] if "longitude" in position else position["lon"]
     headers = {
         "User-Agent": DEFAULT_USER_AGENT,
         "Accept": "application/json, text/plain, */*",
@@ -165,7 +170,7 @@ async def _post_json(url: str, label: str, body: dict[str, Any]) -> Any:
         "X-App-Version": "17.0.0",
         "X-Platform": "eda_desktop_web",
         "X-Device-Id": _ANON_DEVICE_ID,
-        "X-Ya-Coordinates": f"latitude={_settings.lat},longitude={_settings.lon}",
+        "X-Ya-Coordinates": f"latitude={lat},longitude={lon}",
     }
     retries = _settings.net_retries
     backoff_s = _settings.net_backoff_s
@@ -194,13 +199,12 @@ async def _post_json(url: str, label: str, body: dict[str, Any]) -> Any:
                 if attempt < retries:
                     await asyncio.sleep(backoff_s * (2**attempt))
                     continue
-                raise_tool_error(UpstreamTimeoutError(f"{label}: {_redact(str(exc))}", provider="yandex_eda"))
+                raise_tool_error(UpstreamTimeoutError(f"{label}: {type(exc).__name__}", provider="yandex_eda"))
             except httpx.TransportError as exc:
                 if attempt < retries:
                     await asyncio.sleep(backoff_s * (2**attempt))
                     continue
-                detail = _redact(str(exc)).strip() or "(no message)"
-                raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}: {detail}", provider="yandex_eda"))
+                raise_tool_error(TransportDownError(f"{label}: {type(exc).__name__}", provider="yandex_eda"))
 
             if status in RETRYABLE_STATUSES and attempt < retries:
                 await asyncio.sleep(backoff_s * (2**attempt))
@@ -222,15 +226,10 @@ async def _post_json(url: str, label: str, body: dict[str, Any]) -> Any:
         )
     if status == 404:
         raise_tool_error(NotFoundError(f"{label}: resource not found upstream", provider="yandex_eda"))
-    if status >= 500:
+    if status != 200:
+        # A rejection may echo the entire request, including the destination. Keep the status, not the body.
         raise_tool_error(
             TransportDownError(f"{label}: upstream HTTP {status}", provider="yandex_eda", status_code=status)
-        )
-    if status != 200:
-        snippet = _redact(text.strip())[:160]
-        detail = f" ({snippet})" if snippet else ""
-        raise_tool_error(
-            TransportDownError(f"{label}: upstream HTTP {status}{detail}", provider="yandex_eda", status_code=status)
         )
     try:
         data = json.loads(text)
@@ -260,20 +259,23 @@ async def _cdp_render(url: str, extract_js: str, wait_ms: int, ctx: Context | No
 async def _cdp_fetch_card(place_slug: str, product_public_id: str, ctx: Context | None) -> dict[str, Any]:
     """Fetch /api/v2/menu/product inside a validated eda.yandex.ru tab via Chrome CDP."""
     _check_cooldown()
+    lat, lon = current_location().search_point(
+        configured=(_settings.lat, _settings.lon), moscow=(DEFAULT_MOSCOW_LAT, DEFAULT_MOSCOW_LON)
+    )
     extract_js = parser.build_card_fetch_js(
         place_slug,
         product_public_id,
-        lat=_settings.lat,
-        lon=_settings.lon,
+        lat=lat,
+        lon=lon,
         max_body_bytes=_settings.max_body_bytes,
         timeout_ms=int(min(_settings.timeout * 1000, 20_000)),
     )
     try:
         envelope = await _cdp_render(RETAIL_NAV_URL, extract_js, wait_ms=4000, ctx=ctx)
-    except TimeoutError as exc:
+    except TimeoutError:
         raise_tool_error(
             UpstreamTimeoutError(
-                f"yandex_eda_card: Chrome CDP render timed out ({_redact(str(exc))[:160]})",
+                "yandex_eda_card: Chrome CDP render timed out",
                 provider="yandex_eda",
             )
         )
@@ -327,12 +329,8 @@ async def _cdp_fetch_card(place_slug: str, product_public_id: str, ctx: Context 
         fetch_err = _redact(str(envelope["fetch_error"]))[:160]
         lowered_err = fetch_err.lower()
         if "aborterror" in lowered_err or "aborted" in lowered_err or "timeout" in lowered_err:
-            raise_tool_error(
-                UpstreamTimeoutError(f"yandex_eda_card: in-page fetch timed out ({fetch_err})", provider="yandex_eda")
-            )
-        raise_tool_error(
-            TransportDownError(f"yandex_eda_card: in-page fetch failed ({fetch_err})", provider="yandex_eda")
-        )
+            raise_tool_error(UpstreamTimeoutError("yandex_eda_card: in-page fetch timed out", provider="yandex_eda"))
+        raise_tool_error(TransportDownError("yandex_eda_card: in-page fetch failed", provider="yandex_eda"))
 
     raw_status = envelope.get("status")
     if isinstance(raw_status, bool) or not isinstance(raw_status, int):
@@ -437,7 +435,7 @@ async def yandex_eda_search(
     Full field list and error codes: `guide://yandex/yandex_eda_search`.
     """
     _ = ctx
-    log_event("yandex_eda_search.start", query=query[:60], limit=limit, place_slug=place_slug)
+    log_event("yandex_eda_search.start", query=query[:60], limit=limit, single_store=bool(place_slug))
     try:
         cleaned = query.strip()
         if not cleaned:
@@ -446,9 +444,12 @@ async def yandex_eda_search(
         if place_slug is not None and place_slug.strip():
             validated_place = parser.validate_place_slug(place_slug)
             if validated_place is None:
-                raise_tool_error(BadRequestError(f"invalid place_slug {place_slug!r}"))
+                raise_tool_error(BadRequestError("invalid place_slug: expected a retail store slug"))
 
-        cache_key = f"search:{cleaned.lower()}:{validated_place or '*'}:{limit}:{_settings.lat:.4f}:{_settings.lon:.4f}"
+        lat, lon = current_location().search_point(
+            configured=(_settings.lat, _settings.lon), moscow=(DEFAULT_MOSCOW_LAT, DEFAULT_MOSCOW_LON)
+        )
+        cache_key = f"search:{cleaned.lower()}:{validated_place or '*'}:{limit}:{lat}:{lon}"
         cached = _cache.get(cache_key)
         if cached is not None:
             payload, tier = cached, "cache"
@@ -460,7 +461,7 @@ async def yandex_eda_search(
                     {
                         "place_slug": validated_place,
                         "text": cleaned,
-                        "location": {"lat": _settings.lat, "lon": _settings.lon},
+                        "location": {"lat": lat, "lon": lon},
                     },
                 )
             else:
@@ -469,7 +470,7 @@ async def yandex_eda_search(
                     "yandex_eda_search",
                     {
                         "text": cleaned,
-                        "location": {"latitude": _settings.lat, "longitude": _settings.lon},
+                        "location": {"latitude": lat, "longitude": lon},
                         "selector": "shop",
                     },
                 )
@@ -531,8 +532,9 @@ async def yandex_eda_search(
     except ToolError:
         raise
     except Exception as exc:
-        log_event("yandex_eda_search.error", error=_redact(str(exc)), exc_type=type(exc).__name__)
-        raise_tool_error_from(exc, _redact(f"yandex_eda_search failed: {exc}"))
+        # A transport exception may include the location-bearing request body. Keep the exception class only.
+        log_event("yandex_eda_search.error", exc_type=type(exc).__name__)
+        raise_tool_error_from(exc, f"yandex_eda_search failed: {type(exc).__name__}", provider="yandex_eda")
 
 
 @mcp.tool(
@@ -589,7 +591,10 @@ async def yandex_eda_card(
                 )
             )
         resolved_place, resolved_pid = ref
-        cache_key = f"card:{resolved_place}:{resolved_pid}:{_settings.lat:.4f}:{_settings.lon:.4f}"
+        lat, lon = current_location().search_point(
+            configured=(_settings.lat, _settings.lon), moscow=(DEFAULT_MOSCOW_LAT, DEFAULT_MOSCOW_LON)
+        )
+        cache_key = f"card:{resolved_place}:{resolved_pid}:{lat}:{lon}"
         cached = _cache.get(cache_key)
         if cached is not None:
             payload, tier = cached, "cache"
@@ -624,8 +629,8 @@ async def yandex_eda_card(
     except ToolError:
         raise
     except Exception as exc:
-        log_event("yandex_eda_card.error", error=_redact(str(exc)), exc_type=type(exc).__name__)
-        raise_tool_error_from(exc, _redact(f"yandex_eda_card failed: {exc}"))
+        log_event("yandex_eda_card.error", exc_type=type(exc).__name__)
+        raise_tool_error_from(exc, f"yandex_eda_card failed: {type(exc).__name__}", provider="yandex_eda")
 
 
 # END_BLOCK_MCP_TOOLS

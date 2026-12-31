@@ -1,0 +1,12 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M11.5 16 16 8m8.5 8L20 8" stroke="#5093D7" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M7.5 15h21l-2 10a3 3 0 0 1-3 2.5h-11a3 3 0 0 1-3-2.5z" fill="url(#rumarket-basket)"/>
+  <path d="M7.5 15h21" stroke="#54AFD4" stroke-width="3" stroke-linecap="round"/>
+  <path d="m13.5 19 .65 4M18 19v4m4.5-4-.65 4" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="rumarket-basket" x1="9" y1="16" x2="25" y2="27" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#39AFBF"/>
+      <stop offset="1" stop-color="#425EDA"/>
+    </linearGradient>
+  </defs>
+</svg>

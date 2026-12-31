@@ -24,7 +24,7 @@ Prices strictly separate everyday, loyalty-card («Карта №1»), and bulk-
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from mcp_core.models import MetaOutBase, SelfCheckEntryBase, SelfCheckResponseBase
 from mcp_core.sources import MARKETPLACE_PRICE_WORDING
@@ -44,6 +44,7 @@ class MetaOut(MetaOutBase):
 class LentaProduct(BaseModel):
     """One Lenta catalog search item."""
 
+    promotion_scope: Literal["card", "quantity", "unknown"] = Field(default="unknown", exclude=True, repr=False)
     product_id: str = Field(default="", description="Numeric Lenta catalog item ID (pass to lenta_card).")
     slug: str = Field(default="", description="Product URL slug under /product/<slug>-<id>/.")
     title: str = Field(default="", description="Full product title as listed by Lenta.")
@@ -138,6 +139,7 @@ class LentaSearchResponse(BaseModel):
 class LentaCardResponse(BaseModel):
     """Full product card detail from Lenta api-gateway."""
 
+    promotion_scope: Literal["card", "quantity", "unknown"] = Field(default="unknown", exclude=True, repr=False)
     product_id: str = Field(default="", description="Numeric Lenta catalog item ID.")
     slug: str = Field(default="", description="Product URL slug.")
     title: str = Field(default="", description="Full product title.")

@@ -105,9 +105,9 @@ npm ci --no-audit --no-fund
 
 ## 2. Консистентность версий
 
-Одна версия живёт в 286 местах: 55 `pyproject.toml`,
+Одна версия живёт в 287 местах: 55 `pyproject.toml`,
 54 `__version__`, 53 `SERVER_VERSION`, 53 пина
-`mcp-core==` в `pyproject.toml` коннекторов, `server.json`, версия PyPI в `server.json`, OCI identifier, `dsh/package.json`,
+`mcp-core==` в `pyproject.toml` коннекторов, `server.json`, версия PyPI в `server.json`, OCI identifier, `dsh/package.json`, `dsh-native/package.json`,
 5 манифестов плагинов, 59 тегов образа в `docker-compose.yml`, `docs/DEPLOYMENT.md`, `dsh/README.md` и `llms-install.md` и 3 пина
 релиза в `docs/DEPLOYMENT.md`. Вручную такое не
 сверяется — при подготовке 1.2.1 тринадцать `__version__` остались на прошлой
@@ -310,6 +310,11 @@ git push origin vX.Y.Z
 
 Пуш тега запускает release workflow: он собирает 108 артефактов (54 wheel и 54
 sdist) плюс бандл MCPB и прикладывает их к релизу.
+Отдельное дополнение DSH соберите из той же чистой копии тега в пустой каталог:
+`uv run --frozen python scripts/pack_dsh_native.py --out dist/native`. Скрипт проверяет
+версию, состав и точки входа архива. Когда GitHub Release готов, добавьте в него только
+проверенный `ru-marketplace-mcp-dsh-native-X.Y.Z.tgz` без замены других файлов.
+Сверьте имя и контрольную сумму загруженного архива с локальным.
 
 ## PyPI (maintainer)
 
@@ -409,10 +414,10 @@ or CI is red.
    revision the images build from. Use `--durations=10` to investigate slow
    tests; total runtime alone does not prove network access.
 2. **Version consistency** — `scripts/check_versions.py` compares all
-   286 declarations (55 `pyproject.toml`, 54 `__version__`,
+   287 declarations (55 `pyproject.toml`, 54 `__version__`,
    53 `SERVER_VERSION`, 53 `mcp-core==` pins, 5 plugin manifests, 59 image tags,
    3 deployment-guide release pins, `server.json`, its PyPI package version, its OCI image identifier,
-   and `dsh/package.json`) against the root `pyproject.toml`;
+   `dsh/package.json` and `dsh-native/package.json`) against the root `pyproject.toml`;
    `e2e_stdio_check.py` then reports what the running servers
    actually say.
 3. **Live checks from the operator's machine** — 21 sources (18 CDP-only plus 3 hybrid HTTP → CDP, and WB DOM fallback) refuse datacenter
@@ -482,6 +487,10 @@ or CI is red.
    [release rules](../AGENTS.md#releases). Tag only the verified SHA.
    The tag push builds and attaches 108 package artifacts (54 wheels and 54
    sdists) plus the `.mcpb` bundle.
+   In a clean checkout of the same tag, run `uv run --frozen python scripts/pack_dsh_native.py --out dist/native`
+   with an empty output directory. This verifies the version, contents and exports. After the release workflow succeeds,
+   upload only that verified `ru-marketplace-mcp-dsh-native-X.Y.Z.tgz` to the same release without replacing any assets.
+   Compare the uploaded name and digest to the local file.
 8. **Verify after publishing** — clone the tag fresh, sync, and run
    `e2e_stdio_check.py`, then read the release page. Check that
    https://pypi.org/project/ru-marketplace-mcp/ lists X.Y.Z with one wheel and one

@@ -15,12 +15,13 @@ Set ``*_CACHE_TTL=0`` (per connector) to disable caching entirely.
 # START_MODULE_CONTRACT
 # PURPOSE: Cache idempotent reads with bounded LRU capacity, TTL expiry, normalized keys, and per-key single-flight coalescing.
 # SCOPE: Process-local values (including None), counters, and per-key locks; no disk persistence or network policy.
-# DEPENDS: stdlib asyncio,collections,contextlib,dataclasses,math,time,typing.
-# LINKS: M-CACHE; M-CORE; R-CACHE-VALIDATED; R-CACHE-AND-FAULT-ISOLATION.cache.
+# DEPENDS: mcp_core.offer_context; stdlib asyncio,collections,contextlib,dataclasses,math,time,typing.
+# LINKS: M-CACHE; M-CORE; M-OFFER-CONTEXT; R-CACHE-VALIDATED; R-CACHE-AND-FAULT-ISOLATION.cache; R-OFFER-FRESHNESS.cache.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # normalize_cache_key: Canonicalize strings, mappings, and sequences into a deterministic hashable key.
 # CacheStats: Count hits, misses, evictions and expirations; derive hit rate.
+# _Entry: Bind the original UTC receipt to the same value and monotonic lifetime.
 # TTLCache: Manage disabled caching, LRU access, None-safe lookups, invalidation and expiry.
 # TTLCache.single_flight: Serialize concurrent misses per key with leak-free exception/cancellation cleanup.
 # TTLCache.get_or_fetch_with_status: Coalesce misses per key, store what cache_if accepts, and report cache hit status.
@@ -38,7 +39,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any, TypeVar, cast
 
-from mcp_core.tracing import cache_lookup
+from mcp_core.offer_context import LoadReceipt, record_lookup
 
 T = TypeVar("T")
 
@@ -120,6 +121,17 @@ class _KeySlot:
     waiters: int = 0
 
 
+@dataclass(slots=True)
+class _Entry[T]:
+    value: T
+    stored_s: float
+    ttl_s: float
+    receipt: LoadReceipt
+
+    def expired(self, now: float) -> bool:
+        return self.stored_s + self.ttl_s <= now
+
+
 # START_BLOCK_TTL_CACHE
 class TTLCache[T]:
     """Bounded LRU cache whose entries expire after ``ttl_s`` seconds.
@@ -138,7 +150,7 @@ class TTLCache[T]:
         self._ttl = float(ttl_s)
         self._max = max(1, int(max_entries))
         self._clock = clock
-        self._data: OrderedDict[Hashable, tuple[float, T]] = OrderedDict()
+        self._data: OrderedDict[Hashable, _Entry[T]] = OrderedDict()
         self._key_locks: dict[Hashable, _KeySlot] = {}
         self.stats = CacheStats()
 
@@ -163,23 +175,27 @@ class TTLCache[T]:
         entry = self._data.get(key)
         if entry is None:
             return False, None
-        expires_at, value = entry
         now = self._now()
-        if expires_at <= now:
+        if entry.expired(now):
             del self._data[key]
             self.stats.expirations += 1
             return False, None
+        if not entry.receipt.reusable():
+            return False, None
         self._data.move_to_end(key)
         self.stats.hits += 1
-        cache_lookup(True, age_s=max(0.0, now - (expires_at - self._ttl)))
-        return True, value
+        elapsed = now - entry.stored_s
+        age = elapsed if math.isfinite(elapsed) and elapsed >= 0 else None
+        entry.receipt.report(entry.ttl_s, hit=True, age_s=age)
+        record_lookup(True, age)
+        return True, entry.value
 
     def get_entry(self, key: Hashable) -> tuple[bool, T | None]:
         """Return ``(hit, value)`` so callers can distinguish a cached ``None`` from a miss."""
         hit, value = self._peek_live(key)
         if not hit:
             self.stats.misses += 1
-            cache_lookup(False)
+            record_lookup(False)
             return False, None
         return True, value
 
@@ -189,9 +205,11 @@ class TTLCache[T]:
         return value if hit else None
 
     def set(self, key: Hashable, value: T) -> None:
+        receipt = LoadReceipt()
+        receipt.report(self._ttl)
         if not self.enabled:
             return
-        self._data[key] = (self._now() + self._ttl, value)
+        self._data[key] = _Entry(value, self._now(), self._ttl, receipt)
         self._data.move_to_end(key)
         while len(self._data) > self._max:
             self._data.popitem(last=False)
@@ -205,7 +223,7 @@ class TTLCache[T]:
 
     def purge_expired(self) -> int:
         now = self._now()
-        stale = [k for k, (expires_at, _) in self._data.items() if expires_at <= now]
+        stale = [k for k, entry in self._data.items() if entry.expired(now)]
         for key in stale:
             del self._data[key]
         self.stats.expirations += len(stale)
@@ -255,8 +273,10 @@ class TTLCache[T]:
         """
         if not self.enabled:
             self.stats.misses += 1
-            cache_lookup(False)
-            return await factory(), False
+            record_lookup(False)
+            value = await factory()
+            LoadReceipt().report(self._ttl)
+            return value, False
         hit, cached = self._peek_live(key)
         if hit:
             return cast(T, cached), True

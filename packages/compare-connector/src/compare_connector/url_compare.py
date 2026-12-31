@@ -10,7 +10,9 @@ comparable offers across other stores with transparent provenance.
 # PURPOSE: Resolve product URLs to registered sources safely, extract canonical search queries from card data, and find cheaper comparable offers across other stores.
 # SCOPE: Pure URL host validation against mcp_core.sources.SOURCES, pure card query extraction without MPN/GTIN fabrication, and async compare_from_url orchestration.
 # DEPENDS: pydantic; mcp_core.errors,kit,logging,resilience,source_selection,sources; compare_connector.decide,identity,models_output; lazy compare_connector.server dispatch.
+#          mcp_core.offer_context; compare_connector.freshness,offer_flow.
 # LINKS: M-URL-COMPARE; M-COMPARE; M-COMPARE-DECIDE; M-SOURCES; M-KIT; R-COMPARE-FROM-URL; R-NAV-HOSTS.invariant; R-NO-FABRICATION; R-COMPARE-CONDITIONAL-PRICE.
+#        M-OFFER-FLOW; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ResolvedProductUrl: Validated marketplace source, host and card tool resolved from a product URL.
@@ -19,6 +21,7 @@ comparable offers across other stores with transparent provenance.
 # resolve_product_url: Pure strict URL -> SourceSpec resolver using page_hosts + url_on_hosts (zero SSRF).
 # unwrap_card_record: Extract the single product record from WB/Detmir/flat card payloads.
 # extract_canonical_query: Pure canonical search-query and variant extractor stripping promo spam without inventing MPN/GTIN.
+# _source_confirmed/_alternatives: Require an honest savings baseline and reuse qualified rows without more I/O.
 # compare_from_url: Async URL-to-compare entry point resolving URL, fetching card, and comparing across other stores.
 # END_MODULE_MAP
 
@@ -35,11 +38,13 @@ from mcp_core import resilience as R
 from mcp_core.errors import BadRequestError
 from mcp_core.kit import url_on_hosts
 from mcp_core.logging import log_event
+from mcp_core.offer_context import OfferContext, observe_offers
 from mcp_core.source_selection import SourceSelectionError, canonical, resolve_tokens, selected
 from mcp_core.sources import BY_NAME, COMPARE_SOURCES, SOURCES
 from pydantic import BaseModel, Field
 
 from compare_connector.decide import _ranks_in_rubles, _select_comparable, _split_comparable_outliers
+from compare_connector.freshness import FreshnessPolicy, annotate_offers, assess_freshness
 from compare_connector.identity import (
     ProductIdentity,
     extract_color_tokens,
@@ -47,7 +52,8 @@ from compare_connector.identity import (
     extract_size_tokens,
     identity_from_mapping,
 )
-from compare_connector.models_output import CompareResponse, MarketOffer
+from compare_connector.models_output import CompareResponse, MarketOffer, OfferFreshness
+from compare_connector.offer_flow import eligible_offer
 
 __all__ = [
     "CanonicalQueryResult",
@@ -564,9 +570,118 @@ def _resolve_target_sources(
     return None
 
 
+def _comparison_options(
+    options: dict[str, Any] | None, policy: FreshnessPolicy | None
+) -> tuple[dict[str, Any] | None, FreshnessPolicy | None]:
+    """Validate the internal URL entry too; leave location and checkout to the caller’s shared binding."""
+    if options is not None and not isinstance(options, dict):
+        raise BadRequestError("options must be an object")
+    raw = options.get("freshness") if options is not None else None
+    if raw is not None:
+        try:
+            parsed = FreshnessPolicy.model_validate(raw)
+        except ValueError:
+            raise BadRequestError("options.freshness is not a valid freshness policy") from None
+        if policy is not None and policy != parsed:
+            raise BadRequestError("options.freshness conflicts with the comparison policy")
+        policy = parsed
+    elif policy is not None:
+        options = {**(options or {}), "freshness": policy.model_dump(mode="json")}
+    return options, policy
+
+
+def _source_confirmed(
+    source: str,
+    product_id: str,
+    card: Mapping[str, Any],
+    extracted: CanonicalQueryResult,
+    reads: OfferContext,
+    policy: FreshnessPolicy,
+    in_stock_only: bool,
+) -> bool:
+    """Reassess the single original card after comparison, not at the time the page was requested."""
+    meta = card.get("meta", card.get("_meta", {}))
+    if card.get("error") or card.get("status") == "error":
+        return False
+    if not isinstance(meta, Mapping) or meta.get("healthy", True) is not True:
+        return False
+    cached = meta.get("cached")
+    if cached is not None and not isinstance(cached, bool):
+        return False
+    record = unwrap_card_record(card, source=source, product_id=product_id)
+    if product_id and source in ("wildberries", "detsky_mir", "yandex_market"):
+        identifier = "nm_id" if source == "wildberries" else "product_id"
+        if str(record.get(identifier) or "") != product_id:
+            return False
+    # Only actual shop clocks are shop observations. Do not accept arbitrary fields
+    # (in particular response observed_at or seller-supplied verification flags).
+    clocks = ("source_observed_at", "price_observed_at", "stock_observed_at", "offer_expires_at")
+    try:
+        evidence = OfferFreshness.model_validate(
+            {
+                key: next((part[key] for part in (record, card, meta) if part.get(key) is not None), None)
+                for key in clocks
+            }
+        )
+    except ValueError:
+        return False
+    baseline = MarketOffer(
+        source=source,
+        product_id=product_id,
+        price_rub=extracted.source_price_rub,
+        in_stock=extracted.source_in_stock,
+        freshness=evidence,
+    )
+    [quote] = annotate_offers([baseline], reads, policy, native_cached=cached, origin="product_card")
+    data = quote.freshness
+    if data is None or data.price_status != "fresh" or (policy.require_fresh and data.status != "fresh"):
+        return False
+    if in_stock_only and (quote.in_stock is not True or data.stock_status != "fresh"):
+        return False
+    # This URL already required one card read. It must be live for a verification
+    # request, but we never spend a second verification budget on this source.
+    return not policy.verify_before_recommendation or data.cache_hit is False
+
+
+def _alternatives(
+    comparison: CompareResponse, query: str, source: str, policy: FreshnessPolicy | None, in_stock_only: bool
+) -> tuple[list[MarketOffer], list[str]]:
+    """Use existing card checks, never verify the same shortlist a second time."""
+    evidence = list(comparison.offers)
+    if policy is not None and comparison.total_offers > len(evidence):
+        # The answer-size guard retains its winners independently of the visible prefix.
+        winner = comparison.cheapest_comparable
+        if winner is not None and winner not in evidence:
+            evidence.append(winner)
+    priced = [
+        row
+        for row in evidence
+        if row.source != source and _ranks_in_rubles(row) and (not in_stock_only or row.in_stock is True)
+    ]
+    priced.sort(key=lambda row: row.price_rub or float("inf"))
+    comparable, warnings = _select_comparable(query, priced)
+    # Remember outliers in the unfiltered evidence. A stale competitor disappearing
+    # must not promote a suspected replica into the alternatives.
+    _, candidates = _split_comparable_outliers(comparable)
+    if policy is None:
+        return candidates, warnings
+    eligible = []
+    for row in candidates:
+        facts = assess_freshness(row, policy)
+        current = row.model_copy(update={"freshness": facts})
+        if facts.price_status == "fresh" and eligible_offer(current, policy, in_stock_only=in_stock_only):
+            eligible.append(current)
+    excluded = len(candidates) - len(eligible)
+    if excluded:
+        warnings.append(f"alternative_freshness: {excluded} offer(s) lack a confirmed price under the policy")
+    _, ranked = _split_comparable_outliers(eligible)
+    return ranked, warnings
+
+
 # START_CONTRACT: compare_from_url
 # PURPOSE: Resolve a product URL safely, inspect its source card, extract canonical query and compare across other stores.
 # INPUTS: url, optional sources/per_source_limit/in_stock_only/eur_rub_rate/exclude_source_store, optional card_fetcher/price_comparer.
+#         Optional shared comparison options and their validated freshness policy; no new public registration here.
 # OUTPUTS: UrlCompareResponse with source provenance, full CompareResponse, best alternative, cheaper offers and honest savings.
 # SIDE_EFFECTS: Delegates read-only source card read and cross-store comparison; validates URL host strictly before any I/O.
 async def compare_from_url(
@@ -579,9 +694,12 @@ async def compare_from_url(
     exclude_source_store: bool = False,
     card_fetcher: CardFetcher | None = None,
     price_comparer: PriceComparer | None = None,
+    options: dict[str, Any] | None = None,
+    policy: FreshnessPolicy | None = None,
 ) -> UrlCompareResponse:
     """Resolve a marketplace product URL, fetch its card and compare comparable offers across other stores."""
     resolved = resolve_product_url(url)
+    options, policy = _comparison_options(options, policy)
     if isinstance(per_source_limit, bool) or not (1 <= per_source_limit <= 20):
         raise BadRequestError("per_source_limit must be an integer between 1 and 20")
     if eur_rub_rate is not None:
@@ -598,7 +716,8 @@ async def compare_from_url(
     comparer = _default_price_comparer() if price_comparer is None else price_comparer
 
     log_event("compare_from_url.start", source=resolved.source, host=resolved.host)
-    raw_card, requested_id = await fetcher(resolved.source, resolved.url)
+    with observe_offers(refresh=policy is not None and policy.verify_before_recommendation) as reads:
+        raw_card, requested_id = await fetcher(resolved.source, resolved.url)
     card_dict: Mapping[str, Any] = (
         raw_card.model_dump(mode="json", by_alias=False)
         if hasattr(raw_card, "model_dump")
@@ -617,23 +736,14 @@ async def compare_from_url(
         sources=target_sources,
         in_stock_only=in_stock_only,
         eur_rub_rate=eur_rub_rate,
+        **({"options": options} if options is not None else {}),
     )
 
-    # Filter comparable everyday RUB offers from OTHER stores using compare_connector.decide rules.
-    other_priced = [
-        offer
-        for offer in comparison.offers
-        if offer.source != resolved.source and _ranks_in_rubles(offer) and (not in_stock_only or offer.in_stock is True)
-    ]
-    other_priced.sort(key=lambda offer: offer.price_rub or float("inf"))
-    comparable_other, mismatch_warnings = _select_comparable(extracted.query, other_priced)
-    _, non_outlier_other = _split_comparable_outliers(comparable_other)
-
+    non_outlier_other, warnings = _alternatives(comparison, extracted.query, resolved.source, policy, in_stock_only)
     best_alternative = non_outlier_other[0] if non_outlier_other else None
     cheaper_offers: list[MarketOffer] = []
     savings_rub: float | None = None
     savings_pct: float | None = None
-    warnings: list[str] = list(mismatch_warnings)
 
     if extracted.source_currency != "rub":
         warnings.append(
@@ -645,6 +755,10 @@ async def compare_from_url(
             "info:source_price_unavailable: source card has no everyday RUB price, "
             "so RUB savings against the source card are not calculated"
         )
+    elif policy is not None and not _source_confirmed(
+        resolved.source, requested_id, card_dict, extracted, reads, policy, in_stock_only
+    ):
+        warnings.append("source_freshness: source card price not confirmed under the policy; no savings calculated")
     else:
         src_price = extracted.source_price_rub
         cheaper_offers = [
