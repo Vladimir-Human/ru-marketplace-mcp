@@ -22,6 +22,7 @@ runner fans out 2..15 items under bounded concurrency through ``compare_prices``
 # validate_basket_items: Enforce 2..15 distinct non-blank item queries (2..200 chars each).
 # parse_basket_concurrency: Parse COMPARE_BASKET_CONCURRENCY bounded to 1..5 (default 3).
 # aggregate_basket: Source + storefront totals, coverage ranking, split selection and compatible savings.
+# prepare_basket / basket_source: Validate explicit plans and isolate per-basket source interruptions.
 # fit_basket_response: Bound BasketResponse JSON under ANSWER_CHAR_LIMIT without corrupting totals.
 # run_compare_basket: Execute per-item comparisons under an asyncio.Semaphore and aggregate results.
 # END_MODULE_MAP
@@ -33,12 +34,15 @@ import json
 import math
 import os
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import nullcontext
+from contextvars import ContextVar
 
+from mcp_core.sources import CATEGORY_PRESETS
 from pydantic import BaseModel, Field, field_validator
 
-from compare_connector.basket_lines import BasketLine, BasketPlan, Purchase, StockUse, quote_line
+from compare_connector.basket_lines import BasketItems, BasketLine, BasketPlan, Purchase, StockUse, quote_line
 from compare_connector.decide import ANSWER_CHAR_LIMIT, basket_candidates, comparable_offers, comparable_price_floor
-from compare_connector.models_output import CompareResponse, MarketOffer
+from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
 from compare_connector.unit_price import SortBy
 
 BASKET_MIN_ITEMS = 2
@@ -116,7 +120,7 @@ class BasketOfferRef(BaseModel):
     in_stock: bool | None = Field(default=None, description="Stock status when reported.")
     url: str = Field(default="", description="Direct product URL.")
     brand: str = Field(default="", description="Brand when reported by the source.")
-    purchase: Purchase | None = Field(default=None, description="Quantity-aware CLI quote, not the shelf price.")
+    purchase: Purchase | None = Field(default=None, description="Quantity-aware checkout quote, not the shelf price.")
 
     @property
     def checkout_rub(self) -> float | None:
@@ -134,7 +138,7 @@ class BasketItemSummary(BaseModel):
     query: str = Field(default="", description="Normalized item query.")
     best_offer: BasketOfferRef | None = Field(
         default=None,
-        description="Best comparable offer (cheapest_comparable) across all queried stores, or None.",
+        description="Best comparable offer for this line across the selected stores, or None.",
     )
     store_prices_rub: dict[str, float] = Field(
         default_factory=dict,
@@ -254,7 +258,7 @@ class BasketResponse(BaseModel):
 
 
 # START_BLOCK_PURE_VALIDATION_AND_AGGREGATION
-def validate_basket_items(items: Sequence[str]) -> list[str]:
+def validate_basket_items(items: Sequence[object]) -> list[str]:
     """Validate and normalize 2..15 distinct basket item queries, raising ValueError on bad input."""
     if not isinstance(items, Sequence) or isinstance(items, (str, bytes)):
         raise ValueError(f"items must be a list of {BASKET_MIN_ITEMS}..{BASKET_MAX_ITEMS} product queries")
@@ -279,6 +283,34 @@ def validate_basket_items(items: Sequence[str]) -> list[str]:
         seen.add(key)
         normalized.append(text)
     return normalized
+
+
+def prepare_basket(
+    items: BasketItems | BasketPlan,
+    sources: list[str] | None,
+    sort_by: SortBy,
+    use_online_tiers: bool,
+) -> tuple[list[str], BasketPlan | None, list[str] | None]:
+    """Preserve the legacy string domain. Quantity plans must be explicit on every line."""
+    if isinstance(items, list) and all(isinstance(item, str) for item in items):
+        if use_online_tiers:
+            raise ValueError("use_online_tiers requires quantity lines")
+        return validate_basket_items(items), None, sources
+    if sort_by != "price":
+        raise ValueError("quantity plans rank by checkout total; use sort_by=price")
+    if sources is None:
+        sources = ["@grocery"]
+    if not sources or any(s not in (*CATEGORY_PRESETS["grocery"], "@grocery") for s in sources):
+        raise ValueError("quantity plans require @grocery or grocery sources")
+    try:
+        plan = (
+            items
+            if isinstance(items, BasketPlan)
+            else BasketPlan.model_validate({"items": items, "use_online_tiers": use_online_tiers})
+        )
+    except ValueError as exc:
+        raise ValueError("expected all strings or all {query, quantity, unit} grocery lines") from exc
+    return validate_basket_items([line.query for line in plan.items]), plan, sources
 
 
 def parse_basket_concurrency(raw: str | None = None) -> int:
@@ -708,6 +740,34 @@ def fit_basket_response(response: BasketResponse, limit: int = ANSWER_CHAR_LIMIT
 
 
 # START_BLOCK_ASYNC_RUNNER
+_SourceReply = tuple[SourceOutcome, list[MarketOffer]]
+
+
+class _BasketSources:
+    def __init__(self) -> None:
+        self.paused: dict[str, SourceOutcome] = {}
+        self.shops: dict[str, asyncio.Lock] = {}
+
+
+_basket_sources: ContextVar[_BasketSources | None] = ContextVar("basket_sources", default=None)
+
+
+async def basket_source(name: str, run: Callable[[], Awaitable[_SourceReply]]) -> _SourceReply:
+    """One in-flight call per grocery shop. Other shops and other baskets do not share this lock."""
+    state = _basket_sources.get()
+    if state is None:
+        return await run()
+    gate = state.shops.setdefault(name, asyncio.Lock()) if name in CATEGORY_PRESETS["grocery"] else nullcontext()
+    async with gate:
+        if name in state.paused:
+            return state.paused[name].model_copy(update={"elapsed_ms": 0, "detail": "paused for this basket"}), []
+        result = await run()
+        outcome = result[0]
+        if outcome.requires_user_action or outcome.error_code == "challenge_required":
+            state.paused.setdefault(name, outcome)
+        return result
+
+
 async def run_compare_basket(
     items: Sequence[str],
     price_one: Callable[[str], Awaitable[CompareResponse]],
@@ -729,7 +789,13 @@ async def run_compare_basket(
         async with semaphore:
             return await price_one(item_query)
 
-    tasks = [asyncio.create_task(_run_item(item)) for item in items]
+    # Child tasks inherit one request-local pause map, not the state of other callers.
+    state = _BasketSources()
+    token = _basket_sources.set(state)
+    try:
+        tasks = [asyncio.create_task(_run_item(item)) for item in items]
+    finally:
+        _basket_sources.reset(token)
     try:
         responses = await asyncio.gather(*tasks)
     except BaseException:
@@ -747,6 +813,9 @@ async def run_compare_basket(
         server_version=server_version,
         plan=plan,
     )
+    if state.paused:
+        names = ", ".join(sorted(state.paused))
+        aggregated.warnings.append(f"source_paused: {names} requires verification; other results retained")
     return fit_basket_response(aggregated)
 
 

@@ -191,7 +191,8 @@ ruble prices.
 
 ### Quantity plans
 
-Use the CLI for explicit quantities. Save this UTF-8 JSON as `plan.json`:
+Pass the following arguments directly to `compare_basket` or save this UTF-8
+JSON as `plan.json` for the CLI. Keep the list all strings or all objects.
 
 ```json
 {"items": [
@@ -204,7 +205,8 @@ Use the CLI for explicit quantities. Save this UTF-8 JSON as `plan.json`:
 marketplace-mcp compare --basket-lines plan.json --sources metro,auchan --format json
 ```
 
-This searches the selected shops (default `@grocery`). Use 2–15 distinct queries,
+A plan searches grocery shops only (default `@grocery`) and ranks by the actual
+cost of fulfilling a line (`sort_by=price`). Use 2–15 distinct queries,
 a positive quantity and `g`, `kg`, `ml`, `l`, `pcs` or `package`. Counts must be
 whole. Ten `pcs` require evidence of the pack count; two `package` means two
 sale packs. Put the target amount in `quantity`, not in the search text.

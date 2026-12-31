@@ -100,12 +100,12 @@ uvx ru-marketplace-mcp setup
 
 Для расчёта по количеству в командной строке используйте `marketplace-mcp compare --basket-lines plan.json --sources metro,auchan --format json` ([формат списка и примеры](docs/QUICKSTART.md#quantity-plans)). Для весового товара сумма оценочная. Доставка не включена.
 
-В MCP `compare_basket` по-прежнему принимает строки. Для заказа в одном месте проверяйте `single_store_totals`, а не сумму минимумов по товарам: один источник может показывать несколько точек (`store_key`).
+`compare_basket` принимает и обычный список строк, и список объектов с `query`, `quantity`, `unit`. Не смешивайте форматы. Если магазин потребовал проверки, остальные продолжат работу. Для заказа в одном месте проверяйте `single_store_totals`, а не сумму минимумов по товарам: один источник может показывать несколько точек (`store_key`).
 
 Проверка из исходников без ИИ и без запросов в магазины:
 
 ```console
-uv run --frozen pytest -q packages/compare-connector/tests/benchmark/test_grocery_basket.py packages/marketplace-connector/tests/test_basket_lines.py
+uv run --frozen pytest -q packages/compare-connector/tests/benchmark/test_grocery_basket.py packages/marketplace-connector/tests/test_basket_lines.py packages/compare-connector/tests/test_basket_requests.py
 ```
 
 ### Продукты по цене за литр или килограмм
@@ -377,8 +377,8 @@ dsh plugin --profile web add github:Vladimir-Human/ru-marketplace-mcp#path:/dsh
 с путём к клону.
 <!-- tools-cost:start -->
 Так сделано потому, что смонтированный сервер платится в каждом запросе:
-рекомендуемый режим сравнения цен стоит ≈3.9k токенов, режим с инспекцией
-карточки — ≈4.1k, полный набор — ≈44.7k (оценка по `tools/list`;
+рекомендуемый режим сравнения цен стоит ≈4.1k токенов, режим с инспекцией
+карточки — ≈4.4k, полный набор — ≈45.0k (оценка по `tools/list`;
 подробности в [docs/TOOLS.md](docs/TOOLS.md)).
 <!-- tools-cost:end -->
 Включение и полный режим описаны в [dsh/README.md](dsh/README.md).

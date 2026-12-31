@@ -8,7 +8,7 @@ DEPENDS: compare_connector.models_output, unit_price; Pydantic; decimal, math, r
 LINKS: M-COMPARE-BASKET; R-COMPARE-BASKET.lines; R-NO-FABRICATION; R-COMPARE-CONDITIONAL-PRICE.
 END_MODULE_CONTRACT
 START_MODULE_MAP
-  BasketPlan / BasketLine: Strict CLI-only input; not an alternative spelling of MCP string queries.
+  BasketPlan / BasketLine: Strict quantity input beside unchanged single-offer string baskets.
   Purchase: A traceable amount, sale increment count, surplus and line cost.
   StockUse: Book the same SKU cumulatively within a single proposed checkout, never across alternatives.
   _preferences: Require positive label evidence; return the names of unmet soft preferences.
@@ -76,6 +76,12 @@ class BasketLine(BaseModel):
             if "category" in attributes and not _GRADE.fullmatch(attributes["category"]):
                 raise ValueError("expected an egg grade, e.g. С1")
         return self
+
+
+BasketItems = (
+    Annotated[list[str], Field(min_length=2, max_length=15)]
+    | Annotated[list[BasketLine], Field(min_length=2, max_length=15)]
+)
 
 
 class BasketPlan(BaseModel):

@@ -22,7 +22,7 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 # _run_source: Bound each source query; report native price counts and structured partial failures.
 # _call_card_tool: Dispatch validated source-native card arguments.
 # compare_prices: Validate the query, gather the sources and hand the results to the decision module.
-# compare_basket / basket_request: Shared bounded execution, with quantity plans only on the CLI.
+# compare_basket / basket_request: One bounded path for string and quantity plans.
 # compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
 # compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
 # compare_review_signals: Compute pure statistical review authenticity and recurring defect signals.
@@ -122,8 +122,9 @@ from compare_connector.adapters import (  # noqa: F401
     _search_youla,
 )
 from compare_connector.adapters import _SEARCH_IMPLS as _DEFAULT_SEARCH_IMPLS
-from compare_connector.basket import BasketResponse, run_compare_basket, validate_basket_items
-from compare_connector.basket_lines import BasketPlan
+from compare_connector.basket import BasketResponse, basket_source, prepare_basket, run_compare_basket
+from compare_connector.basket import validate_basket_items as validate_basket_items
+from compare_connector.basket_lines import BasketItems, BasketPlan
 from compare_connector.code_lookup import detect_product_code
 from compare_connector.customs import resolve_eur_rub_rate
 from compare_connector.decide import (  # noqa: F401
@@ -419,7 +420,7 @@ async def _compare_prices_core(
     try:
         results = await gather_sources(
             active,
-            lambda name: _run_source(name, search_text, per_source_limit),
+            lambda name: basket_source(name, lambda: _run_source(name, search_text, per_source_limit)),
             overall_timeout_s=OVERALL_TIMEOUT_S,
         )
     finally:
@@ -578,19 +579,15 @@ async def compare_prices(
     ),
 )
 async def compare_basket(
-    items: Annotated[
-        list[str], Field(min_length=2, max_length=15, description="2..15 distinct product queries (2..200 chars each).")
-    ],
+    items: Annotated[BasketItems, Field(description="Distinct queries or grocery lines.")],
     sources: Annotated[
-        list[str] | None, Field(default=None, description="Sources or @category presets; omit for all.")
+        list[str] | None, Field(default=None, description="Sources or @category; lines default to @grocery.")
     ] = None,
-    per_source_limit: Annotated[
-        int, Field(default=10, ge=1, le=20, description="Offers fetched per marketplace for each item.")
-    ] = 10,
+    per_source_limit: Annotated[int, Field(default=10, ge=1, le=20, description="Offers per source per item.")] = 10,
     in_stock_only: Annotated[bool, Field(default=False, description="Require confirmed stock.")] = False,
     sort_by: Annotated[
         Literal["price", "unit_price"],
-        Field(default="price", description="Per-item ranking: 'price' (default) or 'unit_price'."),
+        Field(default="price", description="Strings only: rank by shelf or unit price."),
     ] = "price",
     eur_rub_rate: Annotated[
         float | None,
@@ -598,31 +595,32 @@ async def compare_basket(
         _reject_boolean_number("eur_rub_rate must be a finite positive number"),
     ] = None,
     ctx: Context | None = None,
+    *,
+    use_online_tiers: Annotated[bool, Field(strict=True, description="Allow eligible online pack tiers.")] = False,
 ) -> BasketResponse:
-    """Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket.
+    """Compare one store vs split. Strings price one listing; grocery lines price whole packs.
 
-    Rank complete stores first. Check `store_key` on each row: one source can
-    span multiple stores. Missing prices never count as zero. `split_savings_rub`
-    is null without a complete store or for incompatible unit-price packs.
+    Check coverage and store_key. Missing prices are never zero. Excludes delivery.
 
     Full field list and error codes: `guide://compare/compare_basket`.
     """
-    return await basket_request(items, sources, per_source_limit, in_stock_only, sort_by, eur_rub_rate)
+    return await basket_request(
+        items, sources, per_source_limit, in_stock_only, sort_by, eur_rub_rate, use_online_tiers
+    )
 
 
 async def basket_request(
-    items: list[str] | BasketPlan,
+    items: BasketItems | BasketPlan,
     sources: list[str] | None,
     per_source_limit: int,
     in_stock_only: bool,
     sort_by: Literal["price", "unit_price"],
     eur_rub_rate: float | None,
+    use_online_tiers: bool = False,
 ) -> BasketResponse:
-    """One bounded execution path; only the CLI supplies a quantity plan."""
+    """One bounded execution path for CLI and MCP."""
     try:
-        normalized_items = validate_basket_items(
-            [line.query for line in items.items] if isinstance(items, BasketPlan) else items
-        )
+        normalized_items, plan, sources = prepare_basket(items, sources, sort_by, use_online_tiers)
     except ValueError as exc:
         raise_tool_error(BadRequestError(str(exc)))
     if sort_by not in ("price", "unit_price"):
@@ -660,7 +658,7 @@ async def basket_request(
         in_stock_only=in_stock_only,
         sort_by=sort_by,
         server_version=SERVER_VERSION,
-        plan=items if isinstance(items, BasketPlan) else None,
+        plan=plan,
     )
 
 
