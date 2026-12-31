@@ -963,6 +963,7 @@
     <test file="packages/compare-connector/tests/test_delivery.py" name="test_unknown_rate_or_mandatory_fee_is_not_free_even_under_a_zero_budget" requirements="R-COMPARE-BASKET.delivery" />
     <test file="packages/compare-connector/tests/test_delivery.py" name="test_unpriced_method_is_visible_beside_a_priced_alternative" requirements="R-COMPARE-BASKET.delivery" />
     <test file="packages/compare-connector/tests/test_delivery.py" name="test_unpriced_promotion_group_is_not_a_free_order_or_a_regular_quote" requirements="R-COMPARE-BASKET.delivery" />
+    <test file="packages/compare-connector/tests/test_export.py" name="test_shelf_totals_distinguish_item_coverage_from_source_coverage" requirements="R-COMPARE-BASKET.interruption" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_auchan_merchant_and_stock_store_have_different_namespaces" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_basket_summary_unions_points_but_never_promotes_delivery_or_a_failed_line" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_existing_search_keeps_price_and_reports_native_scope" requirements="R-COMPARE-BASKET.store" />
@@ -1223,6 +1224,8 @@
     <test file="packages/compare-connector/tests/test_export.py" name="test_markdown_escaping_neutralizes_pipes_newlines_html_bidi_and_unsafe_urls" requirements="R-COMPARE-EXPORT.security-escaping" />
     <test file="packages/compare-connector/tests/test_export.py" name="test_non_finite_bool_zero_prices_render_em_dash_while_zero_duty_is_preserved" requirements="R-COMPARE-EXPORT.compare-formats" />
     <test file="packages/compare-connector/tests/test_export.py" name="test_overflow_int_prices_never_crash_and_zero_spread_or_savings_stay_distinguishable" requirements="R-COMPARE-EXPORT.compare-formats" />
+    <test file="packages/compare-connector/tests/test_export.py" name="test_partial_shelf_exports_without_a_top_level_coverage_flag" requirements="R-COMPARE-EXPORT.basket-formats" />
+    <test file="packages/compare-connector/tests/test_export.py" name="test_shelf_totals_distinguish_item_coverage_from_source_coverage" requirements="R-COMPARE-EXPORT.basket-formats" />
     <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_cli_compare_from_json_exports_all_formats" requirements="R-COMPARE-EXPORT.compare-formats,R-COMPARE-EXPORT.security-escaping" />
   </requirement>
   <requirement id="R-COMPARE-FOREIGN-DETAIL" kind="requirement" state="tested">

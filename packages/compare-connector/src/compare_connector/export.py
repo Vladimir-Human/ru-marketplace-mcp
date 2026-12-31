@@ -413,6 +413,21 @@ def _split_label(data: Mapping[str, Any]) -> str:
     return f"partial {matched}/{len(rows)}: {amount}"
 
 
+def _basket_scope(data: Mapping[str, Any]) -> str:
+    # A split basket can cover every item even when some stores did not respond.
+    incomplete_item = any(_as_dict(item).get("complete") is False for item in data.get("items") or ())
+    if (
+        data.get("complete") is False
+        or incomplete_item
+        or any(
+            isinstance(note, str) and note.startswith(("partial:", "source_paused:"))
+            for note in data.get("warnings") or ()
+        )
+    ):
+        return "Incomplete comparison (responding sources only). "
+    return ""
+
+
 def _basket_caveats(data: Mapping[str, Any]) -> list[str]:
     return [
         _clean_plain_text(warning)
@@ -421,6 +436,8 @@ def _basket_caveats(data: Mapping[str, Any]) -> list[str]:
         and warning.startswith(
             (
                 "estimated_weight:",
+                "source_paused:",
+                "store_unconfirmed:",
                 "store_unknown:",
                 "substitution:",
                 "stock_conflict:",
@@ -440,7 +457,7 @@ def format_basket_markdown(response: Any) -> str:
     lines = [
         "## Basket Comparison",
         (
-            f"- Mode: `{escape_markdown_cell(data.get('sort_by') or 'price')}`"
+            f"- {_basket_scope(data)}Mode: `{escape_markdown_cell(data.get('sort_by') or 'price')}`"
             f" | Best single store: {escape_markdown_cell(_single_store_label(data))}"
             f" ({_fmt_rub(data.get('best_single_store_total_rub'))})"
             f" | Split total: {_split_label(data)}"
@@ -568,6 +585,7 @@ def format_basket_table(response: Any, *, max_title_len: int = 44) -> str:
             ]
         )
     head = (
+        f"{_basket_scope(data)}"
         f"Basket ({_clean_plain_text(data.get('sort_by')) or 'price'}): "
         f"single={_single_store_label(data)} "
         f"({_fmt_rub(data.get('best_single_store_total_rub'))}) | "
