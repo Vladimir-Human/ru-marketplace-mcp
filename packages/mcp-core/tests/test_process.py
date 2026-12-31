@@ -182,6 +182,8 @@ def test_kill_process_group_uses_posix_signalling(monkeypatch):
     """The POSIX path signals the whole group, not just the child pid."""
     calls: dict = {}
 
+    # The target group below is synthetic. Do not mix it with an actual runner group of the same id.
+    monkeypatch.setattr(process.os, "getpgrp", lambda: 7777, raising=False)
     monkeypatch.setattr(process.os, "getpgid", lambda pid: pid + 1000, raising=False)
     monkeypatch.setattr(process.os, "killpg", lambda pgid, sig: calls.update(pgid=pgid, sig=sig), raising=False)
     monkeypatch.setattr(process.signal, "SIGKILL", 9, raising=False)

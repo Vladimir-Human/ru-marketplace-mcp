@@ -15,15 +15,15 @@ The three pillars implemented here:
 
 Plus structural drift detection for golden-fixture self-checks: shape_signature()
 fingerprints a payload's paths and types with the values dropped, and diff_keys()
-turns two fingerprints into missing/added paths. Connector selfchecks currently
-do a live parse-smoke instead; wiring them onto stored baselines is the next
-step, not something already in place.
+turns two fingerprints into missing/added paths. The operator canary observes
+these inputs in its own task; ordinary calls need no catalogue or extra fetch.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Normalize drifting upstream values and report structural health honestly.
 # SCOPE: Offline coercion, validation, shape fingerprints and tri-state canaries.
-# DEPENDS: stdlib json,math,re,collections.abc,typing; M-ERRORS,M-REDACT,M-TEXT-NORM; FastMCP ToolError; no I/O.
+# DEPENDS: stdlib json,math,re,collections.abc,typing; M-ERRORS,M-REDACT,M-TEXT-NORM,M-STRUCTURAL; FastMCP ToolError; no I/O.
 # LINKS: M-RESILIENCE; M-DOM; M-MODELS; R-OZON-SEARCH-NUMERIC; R-SELFCHECK-GATES-PRICE; R-SELFCHECK-ERROR-REASON.
+#        R-GOLDEN-BASELINES.selfcheck.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # DECOY_MARKERS: The one list of non-price text markers, shared with the DOM decoy regex.
@@ -39,6 +39,7 @@ step, not something already in place.
 # validate_offer: Report missing or contradictory normalized offer fields.
 # validate_items: Aggregate per-item offer validation into systemic drift warnings.
 # validate_review_block: Check returned counts and sufficiently large text samples.
+# observe: Offer already-fetched data to a task-local operator check when one is active.
 # attach_meta: Mutate a result with source, health and warnings.
 # bound_warnings: Deliver a bounded warning list that names what it suppressed.
 # widget_prefixes: Strip volatile numeric widget suffixes.
@@ -65,6 +66,7 @@ from fastmcp.exceptions import ToolError
 
 from mcp_core.errors import ConnectorError, ErrorCode
 from mcp_core.redact import redact_error_text
+from mcp_core.structural import observe, observing
 from mcp_core.text_norm import has_bidi_override, normalize_text, strip_invisible
 
 # Cap string-to-int digit runs just above the 309-digit float ceiling and well below Python's 4300-digit limit.
@@ -605,6 +607,11 @@ def validate_offer(item: dict, *, require_title: bool = True, price_key: str | N
     would have no price at all as far as this validator is concerned, so a
     drifted price would pass unmentioned.
     """
+    observe("card", item)
+    return _validate_offer(item, require_title=require_title, price_key=price_key)
+
+
+def _validate_offer(item: dict, *, require_title: bool, price_key: str | None) -> list[str]:
     warnings: list[str] = []
     price = item.get(price_key) if price_key else item.get("price_rub", item.get("price"))
     in_stock = item.get("in_stock")
@@ -684,16 +691,22 @@ def validate_items(
     from collections import Counter
 
     tally: Counter[str] = Counter()
+    # Generators must still be consumed exactly once. Listing rows are not cards.
+    observed: list[dict] | None = [] if observing() else None
     total = 0
     priced = 0
     for item in items:
         if not isinstance(item, dict):
             item = item.model_dump()
+        if observed is not None:
+            observed.append(item)
         total += 1
         if coerce_price(item.get(price_key) if price_key else item.get("price_rub", item.get("price"))) is not None:
             priced += 1
-        for warning in validate_offer(item, require_title=require_title, price_key=price_key):
+        for warning in _validate_offer(item, require_title=require_title, price_key=price_key):
             tally[warning.split(":")[0]] += 1
+    if observed is not None:
+        observe("search", {"items": observed})
     if not total:
         return []
     threshold = max(1, total // 2)
@@ -713,6 +726,7 @@ REVIEW_TEXT_DRIFT_MIN_SAMPLE = 10
 
 def validate_review_block(block: dict) -> list[str]:
     """Invariant checks on a reviews response (ozon_reviews / wb_reviews shape)."""
+    observe("reviews", block)
     if not isinstance(block, dict):
         return [f"reviews_malformed: block is {type(block).__name__}, expected dict (schema drift)"]
     warnings: list[str] = []
@@ -818,6 +832,7 @@ def shape_signature(payload: Any, *, max_depth: int = 6) -> list[str]:
     category tree), and an unbounded walk on a drifted response is a hang
     rather than a diagnosis.
     """
+    observe("raw", payload)
     acc: set[str] = set()
     _walk_shape(payload, "", acc, max_depth)
     return sorted(acc)

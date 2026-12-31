@@ -427,6 +427,7 @@ async def uteka_selfcheck(ctx: Context | None = None) -> UtekaSelfcheckResponse:
     try:
         search_html = await _fetch_html(f"{SITE_BASE}/search/", params={"query": query}, label="uteka_selfcheck.search")
         items, total, _tmn, _tmx, _warnings = parser.parse_search_html(search_html)
+        R.observe("search", {"items": items})
         identified = len(items)
         priced = sum(1 for item in items if item.min_price_rub is not None)
         gate = R.price_gate(identified, priced)
@@ -466,6 +467,7 @@ async def uteka_selfcheck(ctx: Context | None = None) -> UtekaSelfcheckResponse:
         try:
             card_html = await _fetch_html(f"{SITE_BASE}/product/{first_slug}/", label="uteka_selfcheck.card")
             card, card_warnings = parser.parse_card_html(card_html, offers_limit=10)
+            R.observe("card", card)
             card_healthy = not R.health_warnings(card_warnings)
             if not card.title:
                 checks["card"] = R.selfcheck_entry(

@@ -1,0 +1,601 @@
+{
+  "format": 1,
+  "sources": {
+    "aliexpress": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card.html","search":"search_grid.html"},
+      "layers": {
+        "card": {"item_id":"str","old_price_rub":"null","price_rub":"null","rating":"number","status":"str","title":"str","url":"str"},
+        "probe.raw": {"items[].item_id":"str","items[].price_texts.attached[]":"str","items[].price_texts.other":"array","items[].price_texts.other[]":"str","items[].rating":"str","items[].sku_id":"str","items[].title":"str","items[].url":"str"},
+        "search": {"count":"number","items[].item_id":"str","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].rating":"number","items[].sku_id":"str","items[].title":"str","items[].url":"str","status":"str"}
+      }
+    },
+    "apteka": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_ibuprofen_kanon_live.html","search":"search_grid_live.html"},
+      "layers": {
+        "card": {"brand":"str","in_stock":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","reviews[].rating":"number","reviews[].text":"str","status":"str","title":"str","url":"str"},
+        "probe.card": {"brand":"str","in_stock":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","reviews[].rating":"number","reviews[].text":"str","status":"str","title":"str","url":"str"},
+        "probe.search": {"items[].brand":"str","items[].discount_percent":"number","items[].min_price_rub":"number","items[].old_price_rub":"number","items[].price_rub":"null|number","items[].product_id":"str","items[].rating":"number","items[].slug":"str","items[].title":"str","items[].url":"str","items[].variants":"array","items[].variants[]":"str"},
+        "search": {"count":"number","items[].brand":"str","items[].discount_percent":"number","items[].min_price_rub":"number","items[].old_price_rub":"number","items[].price_rub":"null|number","items[].product_id":"str","items[].rating":"number","items[].slug":"str","items[].title":"str","items[].url":"str","items[].variants":"array","items[].variants[]":"str","status":"str","total":"number"}
+      }
+    },
+    "auchan": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_milk_live.json","search":"search_milk_live.json"},
+      "layers": {
+        "card": {"brand":"str","card_price_rub":"null","category":"str","code":"str","discount_percent":"null","in_stock":"bool","offer_id":"str","old_price_rub":"null","price_per_100g_rub":"null","price_rub":"number","price_unit":"str","product_id":"str","rating":"number","review_count":"number","specs[]":"object","title":"str","unit_price_rub":"number","url":"str","volume_ml":"null","weight_g":"number"},
+        "input.card": {"brand.code":"str","brand.name":"str","characteristics[]":"object","code":"str","id":"number","oldPrice":"null","price.currency":"str","price.value":"number","productId":"number","stock":"object","title":"str"},
+        "input.search": {"items[].id":"null","items[].name":"null","items[].products[].brandName":"str","items[].products[].code":"str","items[].products[].id":"number","items[].products[].name":"str","items[].products[].oldPrice.currency":"str","items[].products[].oldPrice.value":"number","items[].products[].price.currency":"str","items[].products[].price.value":"number","items[].products[].productId":"number","items[].products[].stock":"object"},
+        "probe.card": {"brand":"str","card_price_rub":"null","category":"str","code":"str","discount_percent":"null","in_stock":"bool","offer_id":"str","old_price_rub":"null","price_per_100g_rub":"null","price_rub":"number","price_unit":"str","product_id":"str","rating":"number","review_count":"number","specs[]":"object","title":"str","unit_price_rub":"number","url":"str","volume_ml":"null","weight_g":"number"},
+        "probe.search": {"items[].brand":"str","items[].card_price_rub":"null|number","items[].category":"str","items[].code":"str","items[].discount_percent":"null|number","items[].in_stock":"bool","items[].offer_id":"str","items[].old_price_rub":"null|number","items[].price_per_100g_rub":"null","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].unit_price_rub":"number","items[].url":"str","items[].volume_ml":"null|number","items[].weight_g":"null|number"},
+        "search": {"items[].brand":"str","items[].card_price_rub":"null|number","items[].category":"str","items[].code":"str","items[].discount_percent":"null|number","items[].in_stock":"bool","items[].offer_id":"str","items[].old_price_rub":"null|number","items[].price_per_100g_rub":"null|number","items[].price_rub":"null|number","items[].price_unit":"str","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].unit_price_rub":"number","items[].url":"str","items[].volume_ml":"null|number","items[].weight_g":"null|number","returned":"number","total_available":"number"}
+      }
+    },
+    "av": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_banana_232715.json","search":"search_milk.json"},
+      "layers": {
+        "card": {"brand":"str","card_price_rub":"null","categories[]":"str","discount_percent":"null","is_available":"bool","old_price_rub":"null","price_rub":"number","product_id":"str","rating":"number","review_count":"number","status":"str","title":"str","unit_price_rub":"number","url":"str","weight_g":"number"},
+        "input.card": {"code":"str","name":"str","priceData.price":"number","stockData.status.code":"str","url":"str"},
+        "input.search": {"pagination.totalNumberOfResults":"number","results[].code":"str","results[].name":"str","results[].priceData.oldPrice":"number","results[].priceData.price":"number","results[].stockData.status.code":"str","results[].url":"str"},
+        "probe.card": {"brand":"str","card_price_rub":"null","categories[]":"str","discount_percent":"null","is_available":"bool","old_price_rub":"null","price_rub":"number","product_id":"str","rating":"number","review_count":"number","status":"str","title":"str","unit_price_rub":"number","url":"str","weight_g":"number"},
+        "probe.raw": {"pagination.totalNumberOfResults":"number","results[].code":"str","results[].name":"str","results[].priceData.oldPrice":"number","results[].priceData.price":"number","results[].stockData.status.code":"str","results[].url":"str"},
+        "probe.search": {"items[].card_price_rub":"null","items[].discount_percent":"null|number","items[].is_available":"bool","items[].old_price_rub":"null|number","items[].price_rub":"null|number","items[].product_id":"str","items[].rating":"null|number","items[].review_count":"number","items[].title":"str","items[].unit_price_rub":"null","items[].url":"str","items[].weight_g":"number"},
+        "search": {"count":"number","items[].card_price_rub":"null","items[].discount_percent":"null|number","items[].is_available":"bool","items[].old_price_rub":"null|number","items[].price_rub":"null|number","items[].product_id":"str","items[].rating":"null|number","items[].review_count":"number","items[].title":"str","items[].unit_price_rub":"null","items[].url":"str","items[].weight_g":"number","status":"str"}
+      }
+    },
+    "avito": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"item_page_7924452716.html","search":"js_items_live.json","seller":"seller_profile_brands_27696b66.html"},
+      "layers": {
+        "card": {"availability":"str","discount_percent":"null","item_id":"number","old_price_rub":"null","price_rub":"number","status":"str","title":"str","url":"str"},
+        "input.search": {"catalog.items[].category.id":"number","catalog.items[].category.name":"str","catalog.items[].category.slug":"str","catalog.items[].id":"number","catalog.items[].priceDetailed.title":"object","catalog.items[].priceDetailed.value":"number","catalog.items[].rating.score":"number","catalog.items[].rating.summary":"str","catalog.items[].title":"str","catalog.items[].urlPath":"str","count":"number","totalCount":"number"},
+        "probe.card": {"availability":"str","discount_percent":"null","item_id":"number","old_price_rub":"null","price_rub":"number","status":"str","title":"str","url":"str"},
+        "probe.raw": {"catalog.items[].category.id":"number","catalog.items[].category.name":"str","catalog.items[].category.slug":"str","catalog.items[].id":"number","catalog.items[].priceDetailed.title":"object","catalog.items[].priceDetailed.value":"number","catalog.items[].rating.score":"number","catalog.items[].rating.summary":"str","catalog.items[].title":"str","catalog.items[].urlPath":"str","count":"number","totalCount":"number"},
+        "search": {"count":"number","items[].availability":"str","items[].discount_percent":"null","items[].item_id":"number","items[].old_price_rub":"null","items[].price_rub":"number","items[].title":"str","items[].url":"str","status":"str","total_count":"number"},
+        "seller": {"status":"str"}
+      }
+    },
+    "baucenter": {
+      "version": 1, "history": [],
+      "fixtures": {"article":"search_by_article_live.html","card":"card_drill_live.html","search":"search_drill_live.html"},
+      "layers": {
+        "article": {"items[].brand":"str","items[].category":"str","items[].discount_percent":"null","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","total_available":"number"},
+        "card": {"brand":"str","discount_percent":"null","in_stock":"bool","old_price_rub":"null","price_rub":"number","price_unit":"str","product_id":"str","rating":"number","review_count":"number","specs[]":"object","title":"str","url":"str"},
+        "probe.card": {"brand":"str","discount_percent":"null","in_stock":"bool","old_price_rub":"null","price_rub":"number","price_unit":"str","product_id":"str","rating":"number","review_count":"number","specs[]":"object","status":"str","title":"str","url":"str"},
+        "probe.raw": {"count":"number","list[].article":"str","list[].availability[].title":"str","list[].brand":"str","list[].code":"str","list[].id":"number","list[].price.main.basePrice":"null","list[].price.main.currency":"str","list[].price.main.price":"number","list[].rating":"number","list[].title":"str","list[].url":"str"},
+        "probe.search": {"items[].brand":"str","items[].category":"str","items[].discount_percent":"null","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str"},
+        "search": {"has_next_page":"bool","items[].brand":"str","items[].category":"str","items[].discount_percent":"null","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "bit28": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_9700x.html","search":"search_9700x.html"},
+      "layers": {
+        "card": {"availability_text":"str","brand":"str","in_stock":"bool","mpn":"str","price_kind":"str","price_old_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","reviews[].rating":"number","sku":"str","slug":"str","specs":"object","title":"str","url":"str"},
+        "probe.card": {"availability_text":"str","brand":"str","in_stock":"bool","mpn":"str","price_kind":"str","price_old_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","reviews[].rating":"number","sku":"str","slug":"str","specs":"object","title":"str","url":"str"},
+        "probe.search": {"has_next_page":"bool","items[].availability_text":"str","items[].brand":"str","items[].in_stock":"bool","items[].price_kind":"str","items[].price_old_rub":"null|number","items[].price_rub":"number","items[].product_id":"str","items[].rating":"null|number","items[].review_count":"number","items[].sku":"str","items[].slug":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"},
+        "search": {"has_next_page":"bool","items[].availability_text":"str","items[].brand":"str","items[].in_stock":"bool","items[].price_kind":"str","items[].price_old_rub":"null|number","items[].price_rub":"number","items[].product_id":"str","items[].rating":"null|number","items[].review_count":"number","items[].sku":"str","items[].slug":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "chitaigorod": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_master_live.json","search":"search_master_live.json"},
+      "layers": {
+        "card": {"discount_percent":"number","in_stock":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","slug":"str","specs[]":"object","title":"str","url":"str","weight_g":"number"},
+        "input.card": {"data.availability":"number","data.category.id":"number","data.category.slug":"str","data.category.title":"str","data.category.url":"str","data.characteristics[]":"object","data.code":"str","data.id":"number","data.oldPrice":"number","data.price":"number","data.properties[]":"object","data.rating.count":"str","data.rating.reviews":"number","data.sale":"bool","data.status":"str","data.title":"str","data.url":"str"},
+        "input.search": {"data.attributes":"object","data.id":"str","included[].attributes.category.id":"number","included[].attributes.category.slug":"str","included[].attributes.category.title":"str","included[].attributes.category.url":"str","included[].attributes.code":"str","included[].attributes.count":"number","included[].attributes.id":"number","included[].attributes.oldPrice":"number","included[].attributes.price":"number","included[].attributes.quantity":"number","included[].attributes.rating.count":"str","included[].attributes.rating.reviews":"number","included[].attributes.sale":"bool","included[].attributes.status":"str","included[].attributes.title":"str","included[].attributes.total":"number","included[].attributes.url":"str","included[].id":"str"},
+        "probe.card": {"discount_percent":"number","in_stock":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","slug":"str","specs[]":"object","title":"str","url":"str","weight_g":"number"},
+        "probe.raw": {"data.attributes":"object","data.id":"str","included[].attributes.category.id":"number","included[].attributes.category.slug":"str","included[].attributes.category.title":"str","included[].attributes.category.url":"str","included[].attributes.code":"str","included[].attributes.count":"number","included[].attributes.id":"number","included[].attributes.oldPrice":"number","included[].attributes.price":"number","included[].attributes.quantity":"number","included[].attributes.rating.count":"str","included[].attributes.rating.reviews":"number","included[].attributes.sale":"bool","included[].attributes.status":"str","included[].attributes.title":"str","included[].attributes.total":"number","included[].attributes.url":"str","included[].id":"str"},
+        "probe.search": {"items[].discount_percent":"number","items[].in_stock":"bool","items[].old_price_rub":"number","items[].price_rub":"number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].slug":"str","items[].title":"str","items[].url":"str"},
+        "search": {"has_next_page":"bool","items[].discount_percent":"number","items[].in_stock":"bool","items[].old_price_rub":"number","items[].price_rub":"number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].slug":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "cian": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_sale_live.json","search":"search_sale_live.json"},
+      "layers": {
+        "card": {"category":"str","offer_id":"number","price_rub":"number","price_unit":"str","status":"str","title":"str","url":"str"},
+        "input.card": {"offerData.offer.bargainTerms.currency":"str","offerData.offer.bargainTerms.price":"number","offerData.offer.bargainTerms.prices":"object","offerData.offer.category":"str","offerData.offer.id":"number","offerData.offer.priceTotal":"number","offerData.offer.priceTotalRur":"number","offerData.offer.status":"str"},
+        "input.search": {"data.fullUrl":"str","data.offersSerialized[].bargainTerms.currency":"str","data.offersSerialized[].bargainTerms.price":"number","data.offersSerialized[].bargainTerms.priceRur":"number","data.offersSerialized[].category":"str","data.offersSerialized[].fullUrl":"str","data.offersSerialized[].id":"number","data.offersSerialized[].status":"str","data.offersSerialized[].title":"null|str","status":"str"},
+        "probe.card": {"category":"str","offer_id":"number","price_rub":"number","price_unit":"str","status":"str","title":"str","url":"str"},
+        "probe.raw": {"data.fullUrl":"str","data.offersSerialized[].bargainTerms.currency":"str","data.offersSerialized[].bargainTerms.price":"number","data.offersSerialized[].bargainTerms.priceRur":"number","data.offersSerialized[].category":"str","data.offersSerialized[].fullUrl":"str","data.offersSerialized[].id":"number","data.offersSerialized[].status":"str","data.offersSerialized[].title":"null|str","status":"str"},
+        "search": {"count":"number","items[].category":"str","items[].offer_id":"number","items[].price_rub":"number","items[].price_unit":"str","items[].title":"str","items[].url":"str","status":"str","total_count":"number"}
+      }
+    },
+    "citilink": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card.html","search":"search_grid.html"},
+      "layers": {
+        "card": {"is_available":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","status":"str","title":"str","url":"str"},
+        "probe.card": {"is_available":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","status":"str","title":"str","url":"str"},
+        "probe.raw": {"items[].old_price_text":"null|str","items[].price_meta":"str","items[].price_text":"str","items[].price_texts.attached[]":"str","items[].price_texts.other":"array","items[].price_texts.other[]":"str","items[].product_id":"str","items[].title":"str","items[].url":"str","title":"str"},
+        "search": {"count":"number","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].product_id":"str","items[].title":"str","items[].url":"str","status":"str"}
+      }
+    },
+    "compday": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_482304.html","search":"search_9700x.html"},
+      "layers": {
+        "card": {"availability_text":"str","in_stock":"bool","price_cash_rub":"number","price_kind":"str","price_old_rub":"null","price_rub":"number","product_id":"str","specs":"object","title":"str","url":"str"},
+        "probe.card": {"availability_text":"str","in_stock":"bool","price_cash_rub":"number","price_kind":"str","price_old_rub":"null","price_rub":"number","product_id":"str","specs":"object","title":"str","url":"str"},
+        "probe.search": {"has_next_page":"bool","items[].in_stock":"bool","items[].price_cash_rub":"number","items[].price_kind":"str","items[].price_rub":"null","items[].product_id":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"},
+        "search": {"has_next_page":"bool","items[].in_stock":"bool","items[].price_cash_rub":"number","items[].price_kind":"str","items[].price_rub":"null","items[].product_id":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "detsky_mir": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_live.json","search":"category_live.json"},
+      "layers": {
+        "card": {"product.article":"str","product.availability":"str","product.available_offline":"bool","product.available_online":"bool","product.brand":"str","product.discount_percent":"number","product.old_price_rub":"null","product.price_rub":"number","product.product_id":"number","product.rating":"number","product.review_count":"number","product.title":"str","product.url":"str"},
+        "input.card": {"item.article":"str","item.attributes[].id":"str","item.attributes[].title":"str","item.availability":"str","item.available":"object","item.code":"str","item.final_price":"null","item.id":"str","item.link.id":"str","item.price.currency":"str","item.price.price":"number","item.prices.sale":"number","item.productId":"str","item.promo":"bool","item.rating":"number","item.review_count":"number","item.title":"str","item.variants":"array"},
+        "input.search": {"items[].article":"str","items[].attributes":"array","items[].availability":"str","items[].available":"object","items[].categories":"array","items[].code":"str","items[].final_price":"null","items[].id":"str","items[].link.id":"str","items[].price.currency":"str","items[].price.price":"number","items[].prices.sale":"number","items[].productId":"str","items[].promo":"bool","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].variants[].availability":"str","items[].variants[].available":"object","items[].variants[].code":"str","items[].variants[].id":"str","items[].variants[].isOutOfStock":"bool","items[].variants[].price.currency":"str","items[].variants[].price.price":"number","items[].variants[].prices.sale":"number","items[].variants[].skuId":"str","items[].variants[].title":"str"},
+        "probe.card": {"article":"str","availability":"str","available_offline":"bool","available_online":"bool","brand":"str","discount_percent":"number","old_price_rub":"null","price_rub":"number","product_id":"number","rating":"number","review_count":"number","title":"str","url":"str"},
+        "probe.raw": {"items[].article":"str","items[].attributes":"array","items[].availability":"str","items[].available":"object","items[].categories":"array","items[].code":"str","items[].final_price":"null","items[].id":"str","items[].link.id":"str","items[].price.currency":"str","items[].price.price":"number","items[].prices.sale":"number","items[].productId":"str","items[].promo":"bool","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].variants[].availability":"str","items[].variants[].available":"object","items[].variants[].code":"str","items[].variants[].id":"str","items[].variants[].isOutOfStock":"bool","items[].variants[].price.currency":"str","items[].variants[].price.price":"number","items[].variants[].prices.sale":"number","items[].variants[].skuId":"str","items[].variants[].title":"str"},
+        "probe.search": {"items[].article":"str","items[].availability":"str","items[].available_offline":"bool","items[].available_online":"bool","items[].brand":"str","items[].discount_percent":"number","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].product_id":"number","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str"},
+        "schema.categories": {"items":"array","items[]":"object","items[].alias":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"null|number"},
+        "search": {"items[].article":"str","items[].availability":"str","items[].available_offline":"bool","items[].available_online":"bool","items[].brand":"str","items[].discount_percent":"number","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].product_id":"number","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "dixy": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_milk.html","search":"search_milk.json"},
+      "layers": {
+        "card": {"brand":"str","card_price_rub":"null","discount_percent":"null","is_available":"bool","old_price_rub":"null","price_rub":"number","product_id":"str","promo_condition":"null","rating":"number","status":"str","title":"str","unit_price_rub":"null","url":"str","weight_g":"number"},
+        "input.search": {"[].cards[].amount":"number","[].cards[].brand":"str","[].cards[].id":"str","[].cards[].oldPrice":"str","[].cards[].price":"str","[].cards[].priceSimple":"str","[].cards[].quantity":"number","[].cards[].rating":"str","[].cards[].section_id":"str","[].cards[].status":"str","[].cards[].title":"str","[].cards[].url":"str","[].pagenData.element_count":"str","[].title":"null"},
+        "probe.card": {"brand":"str","card_price_rub":"null","discount_percent":"null","is_available":"bool","old_price_rub":"null","price_rub":"number","product_id":"str","promo_condition":"null","rating":"number","status":"str","title":"str","unit_price_rub":"null","url":"str","weight_g":"number"},
+        "probe.raw": {"cards[].amount":"number","cards[].brand":"str","cards[].id":"str","cards[].oldPrice":"str","cards[].price":"str","cards[].priceSimple":"str","cards[].quantity":"number","cards[].rating":"str","cards[].section_id":"str","cards[].status":"str","cards[].title":"str","cards[].url":"str","pagenData.element_count":"str","title":"null"},
+        "probe.search": {"items[].brand":"str","items[].card_price_rub":"null|number","items[].discount_percent":"null|number","items[].is_available":"bool","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].product_id":"str","items[].promo_condition":"null|str","items[].rating":"number","items[].title":"str","items[].unit_price_rub":"null","items[].url":"str","items[].weight_g":"number"},
+        "search": {"count":"number","items[].brand":"str","items[].card_price_rub":"null|number","items[].discount_percent":"null|number","items[].is_available":"bool","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].product_id":"str","items[].promo_condition":"null|str","items[].rating":"number","items[].title":"str","items[].unit_price_rub":"null","items[].url":"str","items[].weight_g":"number","status":"str"}
+      }
+    },
+    "dns": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card.html","search":"search_grid.html"},
+      "layers": {
+        "card": {"is_available":"bool","old_price_rub":"null","price_rub":"number","product_id":"str","status":"str","title":"str","url":"str"},
+        "probe.card": {"in_stock":"bool","is_available":"bool","old_price_rub":"null","price_rub":"number","product_id":"str","status":"str","title":"str","url":"str"},
+        "probe.raw": {"items[].availability_text":"str","items[].old_price_text":"null|str","items[].price_text":"str","items[].product_id":"str","items[].title":"str","items[].url":"str","title":"str"},
+        "search": {"count":"number","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].product_id":"str","items[].title":"str","items[].url":"str","status":"str"}
+      }
+    },
+    "domlenta": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_drill_live.json","search":"search_drill_live.json"},
+      "layers": {
+        "card": {"brand":"str","discount_percent":"number","in_stock":"bool","offer_id":"str","old_price_rub":"number","price_rub":"number","price_unit":"str","product_id":"str","title":"str","url":"str"},
+        "input.card": {"data[].brand.code":"str","data[].brand.id":"number","data[].brand.name":"str","data[].categories[].code":"str","data[].categories[].id":"number","data[].categories[].name":"str","data[].code":"str","data[].cost":"number","data[].id":"number","data[].name":"str","data[].price":"number","data[].product_id":"number","data[].uom":"str"},
+        "input.search": {"data[].brand.code":"str","data[].brand.id":"number","data[].brand.name":"str","data[].categories[].code":"str","data[].categories[].id":"number","data[].categories[].name":"str","data[].code":"str","data[].cost":"number","data[].id":"number","data[].name":"str","data[].price":"number","data[].product_id":"number","data[].uom":"str"},
+        "probe.card": {"brand":"str","discount_percent":"number","in_stock":"bool","offer_id":"str","old_price_rub":"number","price_rub":"number","price_unit":"str","product_id":"str","status":"str","title":"str","url":"str"},
+        "probe.raw": {"data[].brand.code":"str","data[].brand.id":"number","data[].brand.name":"str","data[].categories[].code":"str","data[].categories[].id":"number","data[].categories[].name":"str","data[].code":"str","data[].cost":"number","data[].id":"number","data[].name":"str","data[].price":"number","data[].product_id":"number","data[].uom":"str"},
+        "probe.search": {"items[].brand":"str","items[].discount_percent":"number","items[].in_stock":"bool","items[].offer_id":"str","items[].old_price_rub":"number","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].title":"str","items[].url":"str"},
+        "search": {"has_next_page":"bool","items[].brand":"str","items[].discount_percent":"number","items[].in_stock":"bool","items[].offer_id":"str","items[].old_price_rub":"number","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "eapteka": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_ibuprofen_519998_live.html","search":"search_ibuprofen400_live.html"},
+      "layers": {
+        "card": {"brand":"str","category":"str","discount_percent":"number","goods_id":"str","in_stock":"bool","old_price_rub":"number","price_rub":"number","rating":"number","review_count":"number","status":"str","title":"str","url":"str"},
+        "probe.card": {"brand":"str","category":"str","discount_percent":"number","goods_id":"str","in_stock":"bool","old_price_rub":"number","price_rub":"number","rating":"number","review_count":"number","status":"str","title":"str","url":"str"},
+        "probe.search": {"items[].brand":"str","items[].category":"str","items[].discount_percent":"null|number","items[].goods_id":"str","items[].in_stock":"bool","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].title":"str","items[].url":"str"},
+        "search": {"count":"number","has_next_page":"bool","items[].brand":"str","items[].category":"str","items[].discount_percent":"null|number","items[].goods_id":"str","items[].in_stock":"bool","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].title":"str","items[].url":"str","status":"str","total":"number"}
+      }
+    },
+    "eldorado": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_data.json","search":"search_data.json"},
+      "layers": {
+        "card": {"brand":"str","category":"str","discount_percent":"number","is_available":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","reviews[].cons":"str","reviews[].pros":"str","reviews[].rating":"number","specs":"object","status":"str","title":"str","url":"str"},
+        "input.card": {"[]":"array|bool|number|object|str","[][]":"number"},
+        "input.search": {"[]":"array|bool|number|object|str","[][]":"number"},
+        "probe.card": {"brand":"str","category":"str","discount_percent":"number","in_stock":"bool","is_available":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","reviews[].cons":"str","reviews[].pros":"str","reviews[].rating":"number","specs":"object","status":"str","title":"str","url":"str"},
+        "probe.raw": {"items[].customerPrice":"number","items[].discountPercent":"number","items[].priceLabel":"str","items[].productId":"str","items[].rating":"number","items[].skuId":"number","items[].slug":"str","items[].title":"str","total":"number"},
+        "probe.search": {"items[].discount_percent":"number","items[].is_available":"bool","items[].old_price_rub":"number","items[].price_rub":"number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str"},
+        "search": {"count":"number","items[].discount_percent":"number","items[].is_available":"bool","items[].old_price_rub":"number","items[].price_rub":"number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","status":"str","total_available":"number"}
+      }
+    },
+    "funpay": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_steam_key_auto.html","categories":"promo_filter_steam.json","search":"lots_steam_keys.html"},
+      "layers": {
+        "card": {"availability":"str","category":"str","currency":"str","in_stock":"bool","offer_id":"str","old_price_rub":"null","price_native":"number","price_rub":"number","section_id":"number","status":"str","title":"str","url":"str"},
+        "categories": {"categories[].game_id":"number","categories[].sections[].category":"str","categories[].sections[].section_id":"number","categories[].sections[].url":"str"},
+        "probe.card": {"availability":"str","category":"str","currency":"str","in_stock":"bool","offer_id":"str","old_price_rub":"null","price_native":"number","price_rub":"number","section_id":"number","status":"str","title":"str","url":"str"},
+        "probe.search": {"items[].category":"str","items[].currency":"str","items[].in_stock":"bool","items[].offer_id":"str","items[].price_native":"number","items[].price_rub":"number","items[].section_id":"number","items[].title":"str","items[].url":"str"},
+        "search": {"count":"number","items[].category":"str","items[].currency":"str","items[].in_stock":"bool","items[].offer_id":"str","items[].price_native":"number","items[].price_rub":"number","items[].section_id":"number","items[].title":"str","items[].url":"str","status":"str"}
+      }
+    },
+    "ggsel": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_cyberpunk_live.json","search":"search_cyberpunk_live.json"},
+      "layers": {
+        "card": {"currency":"str","discount_percent":"number","in_stock":"bool","old_price_rub":"number","price_native":"null","price_rub":"number","product_id":"str","rating":"number","title":"str","url":"str"},
+        "input.card": {"data.category.title":"str","data.category.url":"str","data.discounts":"null","data.id_goods":"number","data.name":"str","data.options[].id":"number","data.options[].name":"str","data.options[].variants[].text":"str","data.options[].variants[].value":"number","data.price":"number","data.price_wme":"number","data.price_wmr":"number","data.price_wmz":"number","data.prices":"object","data.rating":"number","data.sale":"array","data.url":"str","success":"bool"},
+        "input.search": {"data.items[].id_goods":"number","data.items[].name":"str","data.items[].price_wme":"str","data.items[].price_wmr":"str","data.items[].price_wmz":"str","data.items[].sale":"null","data.items[].sku_id":"null","data.items[].url":"str","data.total":"number","success":"bool"},
+        "probe.card": {"currency":"str","discount_percent":"number","in_stock":"bool","old_price_rub":"number","price_native":"null","price_rub":"number","product_id":"str","rating":"number","status":"str","title":"str","url":"str"},
+        "probe.raw": {"data.items[].id_goods":"number","data.items[].name":"str","data.items[].price_wme":"str","data.items[].price_wmr":"str","data.items[].price_wmz":"str","data.items[].sale":"null","data.items[].sku_id":"null","data.items[].url":"str","data.total":"number","success":"bool"},
+        "probe.search": {"items[].currency":"str","items[].discount_percent":"null|number","items[].in_stock":"bool","items[].old_price_rub":"null|number","items[].price_native":"null","items[].price_rub":"number","items[].product_id":"str","items[].title":"str","items[].url":"str"},
+        "search": {"currency":"str","has_next_page":"bool","items[].currency":"str","items[].discount_percent":"null|number","items[].in_stock":"bool","items[].old_price_rub":"null|number","items[].price_native":"null","items[].price_rub":"number","items[].product_id":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "globus": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_viola_live.html","search":"search_milk_live.html"},
+      "layers": {
+        "card": {"brand":"str","card_price_rub":"number","discount_percent":"null","in_stock":"bool","old_price_rub":"null","price_rub":"number","price_unit":"str","product_id":"str","specs[]":"object","status":"str","title":"str","unit_price_rub":"number","url":"str","volume_ml":"number","weight_g":"null","wholesale_price_rub":"null"},
+        "probe.card": {"brand":"str","card_price_rub":"number","discount_percent":"null","in_stock":"bool","old_price_rub":"null","price_rub":"number","price_unit":"str","product_id":"str","specs[]":"object","status":"str","title":"str","unit_price_rub":"number","url":"str","volume_ml":"number","weight_g":"null","wholesale_price_rub":"null"},
+        "probe.search": {"items[].card_price_rub":"null|number","items[].discount_percent":"null","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].title":"str","items[].unit_price_rub":"number","items[].url":"str","items[].volume_ml":"number","items[].weight_g":"null","items[].wholesale_price_rub":"null|number"},
+        "search": {"count":"number","items[].card_price_rub":"null|number","items[].discount_percent":"null","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].title":"str","items[].unit_price_rub":"number","items[].url":"str","items[].volume_ml":"number","items[].weight_g":"null","items[].wholesale_price_rub":"null|number","status":"str","total":"number"}
+      }
+    },
+    "goldapple": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_sale.json","search":"search_vivienne.json"},
+      "layers": {
+        "card": {"brand":"str","card_price_rub":"null","discount_percent":"number","in_stock":"bool","item_id":"str","old_price_rub":"number","price_rub":"number","specs[]":"object","status":"str","title":"str","url":"str","variants[].card_price_rub":"null","variants[].discount_percent":"number","variants[].in_stock":"bool","variants[].item_id":"str","variants[].old_price_rub":"number","variants[].price_rub":"number","variants[].url":"str"},
+        "input.card": {"data.attributes":"object","data.brand":"str","data.id":"str","data.itemId":"str","data.name":"str","data.variants[].inStock":"bool","data.variants[].itemId":"str","data.variants[].name":"str","data.variants[].price.regular.amount":"number","data.variants[].price.regular.currency":"str","data.variants[].url":"str"},
+        "input.search": {"data.categories":"array","data.products[].attributes":"object","data.products[].brand":"str","data.products[].inStock":"bool","data.products[].itemId":"str","data.products[].name":"str","data.products[].price.regular.amount":"number","data.products[].price.regular.currency":"str","data.products[].reviews.rating":"number","data.products[].url":"str"},
+        "probe.card": {"in_stock":"bool","price_rub":"number","rating":"null","rating_count":"null","title":"str"},
+        "probe.raw": {"data.categories":"array","data.products[].attributes":"object","data.products[].brand":"str","data.products[].inStock":"bool","data.products[].itemId":"str","data.products[].name":"str","data.products[].price.regular.amount":"number","data.products[].price.regular.currency":"str","data.products[].reviews.rating":"number","data.products[].url":"str"},
+        "probe.search": {"items[].in_stock":"bool","items[].price_rub":"number","items[].rating":"number","items[].rating_count":"number","items[].title":"str"},
+        "search": {"count":"number","items[].brand":"str","items[].card_price_rub":"null","items[].discount_percent":"number","items[].in_stock":"bool","items[].item_id":"str","items[].old_price_rub":"number","items[].price_rub":"number","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","status":"str"}
+      }
+    },
+    "kns": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_i5_14600kf.html","search":"search_i5_14600k.html"},
+      "layers": {
+        "card": {"availability":"str","brand":"str","discount_percent":"number","in_stock":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","slug":"str","title":"str","url":"str"},
+        "probe.card": {"availability":"str","brand":"str","club_price_text":"str","discount_percent":"number","in_stock":"bool","old_price_rub":"number","old_price_text":"str","price_rub":"number","price_text":"str","product_id":"str","rating":"number","review_count":"number","slug":"str","status":"str","title":"str","url":"str"},
+        "probe.search": {"items[].availability":"str","items[].discount_percent":"number","items[].in_stock":"bool","items[].old_price_rub":"number","items[].price_rub":"number","items[].product_id":"str","items[].rating":"null|number","items[].review_count":"null|number","items[].slug":"str","items[].title":"str","items[].url":"str"},
+        "search": {"has_next_page":"bool","items[].availability":"str","items[].discount_percent":"number","items[].in_stock":"bool","items[].old_price_rub":"number","items[].price_rub":"number","items[].product_id":"str","items[].rating":"null|number","items[].review_count":"null|number","items[].slug":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "lamoda": {
+      "version": 1, "history": [],
+      "fixtures": {"search":"search_grid_live.html"},
+      "layers": {
+        "probe.raw": {"items[].brand":"str","items[].old_price_text":"str","items[].price_texts.attached[]":"str","items[].price_texts.other[]":"str","items[].sku":"str","items[].title":"str","items[].url":"str","title":"str"},
+        "schema.card": {"brand":"null|str","is_available":"bool|null","old_price_rub":"null|number","price_rub":"null|number","sizes":"array","sizes[]":"object","sizes[].is_available":"bool|null","sku":"null|str","status":"str","title":"null|str","url":"str"},
+        "search": {"count":"number","items[].brand":"str","items[].old_price_rub":"number","items[].price_rub":"number","items[].sku":"str","items[].title":"str","items[].url":"str","status":"str"}
+      }
+    },
+    "lavka": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_milk.json","search":"search_milk.json"},
+      "layers": {
+        "card": {"brand":"str","discount_percent":"number","first_order_price_rub":"null","is_available":"bool","old_price_rub":"number","plus_price_rub":"null","price_rub":"number","product_id":"str","slug":"str","status":"str","title":"str","unit_price_rub":"number","url":"str"},
+        "input.card": {"product.amount":"str","product.available":"bool","product.brand":"str","product.children":"array","product.currentPrice":"number","product.deepLink":"str","product.id":"str","product.longTitle":"str","product.oldPrice":"number","product.options.attributes":"object","product.title":"str"},
+        "input.search": {"cacheProducts[].amount":"str","cacheProducts[].available":"bool","cacheProducts[].children":"array","cacheProducts[].currentPrice":"number","cacheProducts[].deepLink":"str","cacheProducts[].id":"str","cacheProducts[].longTitle":"str","cacheProducts[].oldPrice":"number","cacheProducts[].options.attributes":"object","cacheProducts[].title":"str","layoutItems[].id":"str","layoutItems[].items":"array","layoutItems[].properties":"object"},
+        "probe.card": {"brand":"str","discount_percent":"number","first_order_price_rub":"null","is_available":"bool","old_price_rub":"number","plus_price_rub":"null","price_rub":"number","product_id":"str","slug":"str","status":"str","title":"str","unit_price_rub":"number","url":"str"},
+        "probe.raw": {"cacheProducts[].amount":"str","cacheProducts[].available":"bool","cacheProducts[].children":"array","cacheProducts[].currentPrice":"number","cacheProducts[].deepLink":"str","cacheProducts[].id":"str","cacheProducts[].longTitle":"str","cacheProducts[].oldPrice":"number","cacheProducts[].options.attributes":"object","cacheProducts[].title":"str","layoutItems[].id":"str","layoutItems[].items":"array","layoutItems[].properties":"object"},
+        "probe.search": {"items[].discount_percent":"null|number","items[].first_order_price_rub":"null|number","items[].is_available":"bool","items[].old_price_rub":"null|number","items[].plus_price_rub":"null","items[].price_rub":"number","items[].product_id":"str","items[].slug":"str","items[].title":"str","items[].unit_price_rub":"number","items[].url":"str"},
+        "search": {"count":"number","items[].discount_percent":"null|number","items[].first_order_price_rub":"null|number","items[].is_available":"bool","items[].old_price_rub":"null|number","items[].plus_price_rub":"null","items[].price_rub":"number","items[].product_id":"str","items[].slug":"str","items[].title":"str","items[].unit_price_rub":"number","items[].url":"str","status":"str"}
+      }
+    },
+    "lemanapro": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_drill_live.html","search":"search_drill_live.html"},
+      "layers": {
+        "card": {"brand":"str","discount_percent":"null","in_stock":"bool","old_price_rub":"null","price_rub":"number","price_unit":"str","product_id":"str","rating":"number","review_count":"number","specs[]":"object","title":"str","url":"str"},
+        "probe.card": {"brand":"str","discount_percent":"null","in_stock":"bool","old_price_rub":"null","price_rub":"number","price_unit":"str","product_id":"str","rating":"number","review_count":"number","specs[]":"object","status":"str","title":"str","url":"str"},
+        "probe.raw": {"products[].brand":"str","products[].main_price":"number","products[].product_id":"str","products[].rating":"number","products[].review_count":"number","products[].title":"str","products[].url":"str","total_count":"number"},
+        "probe.search": {"items[].brand":"str","items[].discount_percent":"null","items[].in_stock":"bool","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str"},
+        "search": {"has_next_page":"bool","items[].brand":"str","items[].discount_percent":"null","items[].in_stock":"bool","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "lenta": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_milk.json","search":"search_milk.json"},
+      "layers": {
+        "card": {"attributes":"object","brand":"str","card_price_rub":"number","discount_percent":"number","in_stock":"bool","old_price_rub":"null","price_rub":"number","product_id":"str","quantity":"number","rating":"number","rating_count":"number","review_count":"number","slug":"str","title":"str","unit_price_rub":"null","url":"str","volume_ml":"number","weight_g":"null","wholesale_price_rub":"null"},
+        "input.card": {"attributes[].alias":"str","attributes[].id":"number","attributes[].name":"str","attributes[].slug":"str","attributes[].value":"str","categories[].id":"number","categories[].name":"str","categories[].slug":"str","count":"number","features":"object","id":"number","name":"str","prices.cost":"number","prices.costRegular":"number","prices.price":"number","prices.priceRegular":"number","rating":"object","reviews[].id":"number","reviews[].rating":"number","reviews[].text":"str","slug":"str"},
+        "input.search": {"categories[].id":"number","categories[].name":"str","categories[].slug":"str","items[].count":"number","items[].features":"object","items[].id":"number","items[].name":"str","items[].prices.cost":"number","items[].prices.costRegular":"number","items[].prices.price":"number","items[].prices.priceRegular":"number","items[].rating":"object","items[].slug":"str","total":"number"},
+        "probe.card": {"in_stock":"bool","price_rub":"number","rating":"number","rating_count":"number","title":"str"},
+        "probe.search": {"items[].in_stock":"bool","items[].price_rub":"null|number","items[].rating":"number","items[].rating_count":"number","items[].title":"str"},
+        "search": {"items[].card_price_rub":"null|number","items[].discount_percent":"null|number","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_rub":"null|number","items[].product_id":"str","items[].quantity":"number","items[].rating":"number","items[].rating_count":"number","items[].slug":"str","items[].title":"str","items[].unit_price_rub":"null","items[].url":"str","items[].volume_ml":"null|number","items[].weight_g":"null|number","items[].wholesale_price_rub":"null","returned":"number","total_available":"number"}
+      }
+    },
+    "magnit": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_coffee_regular.json","search":"search_milk.json"},
+      "layers": {
+        "card": {"brand":"str","card_price_rub":"null","characteristics":"object","discount_percent":"number","in_stock":"bool","old_price_rub":"number","price_kind":"str","price_rub":"number","product_id":"str","quantity":"number","rating":"number","rating_count":"number","review_count":"number","title":"str","unit_price_rub":"null","url":"str","volume_ml":"null","weight_g":"number"},
+        "input.card": {"categories[]":"number","characteristics":"array","id":"str","name":"str","price":"number","promotion.discountPercent":"number","promotion.oldPrice":"number","quantity":"number"},
+        "input.search": {"category":"null","items[].id":"str","items[].name":"str","items[].price":"number","items[].productId":"str","items[].promotion.discountPercent":"null","items[].promotion.oldPrice":"null","items[].quantity":"number","pagination.totalCount":"number"},
+        "probe.card": {"in_stock":"bool","price_rub":"number","rating":"number","rating_count":"number","title":"str"},
+        "probe.search": {"items[].in_stock":"bool","items[].price_rub":"number","items[].rating":"number","items[].rating_count":"number","items[].title":"str"},
+        "search": {"items[].card_price_rub":"null|number","items[].discount_percent":"null","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_kind":"str","items[].price_rub":"null|number","items[].product_id":"str","items[].quantity":"number","items[].rating":"number","items[].rating_count":"number","items[].review_count":"number","items[].title":"str","items[].unit_price_rub":"null","items[].url":"str","items[].volume_ml":"null|number","items[].weight_g":"null|number","returned":"number","total_available":"number"}
+      }
+    },
+    "maxidom": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_drill_live.html","search":"search_drill_live.html"},
+      "layers": {
+        "card": {"availability_text":"str","brand":"str","category":"str","discount_percent":"null","in_stock":"bool","mpn":"str","old_price_rub":"null","price_rub":"number","price_unit":"str","product_id":"str","specs[]":"object","title":"str","url":"str"},
+        "probe.card": {"availability_text":"str","brand":"str","category":"str","discount_percent":"null","in_stock":"bool","mpn":"str","old_price_rub":"null","price_rub":"number","price_unit":"str","product_id":"str","specs[]":"object","title":"str","url":"str"},
+        "probe.search": {"items[].availability_text":"str","items[].discount_percent":"null|number","items[].in_stock":"bool","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].title":"str","items[].url":"str"},
+        "search": {"has_next_page":"bool","items[].availability_text":"str","items[].discount_percent":"null|number","items[].in_stock":"bool","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "megamarket": {
+      "version": 1, "history": [],
+      "fixtures": {"search":"search_live.json"},
+      "layers": {
+        "input.search": {"categories[].attributes":"null","categories[].code":"str","categories[].name":"str","categories[].rating":"object","categories[].slug":"str","categories[].title":"str","categories[].url":"str","items[].discounts":"array","items[].favoriteOffer.discounts":"array","items[].favoriteOffer.finalPrice":"number","items[].favoriteOffer.goodsId":"str","items[].favoriteOffer.id":"str","items[].favoriteOffer.oldPrice":"number","items[].favoriteOffer.price":"number","items[].favoriteOffer.score":"number","items[].finalPrice":"number","items[].goods.attributes[].slug":"str","items[].goods.attributes[].title":"str","items[].goods.attributes[].value":"str","items[].goods.brand":"str","items[].goods.goodsId":"str","items[].goods.slug":"str","items[].goods.stocks":"number","items[].goods.title":"str","items[].goods.webUrl":"str","items[].price":"number","items[].rating":"number","success":"bool","total":"str"},
+        "probe.raw": {"categories[].attributes":"null","categories[].code":"str","categories[].name":"str","categories[].rating":"object","categories[].slug":"str","categories[].title":"str","categories[].url":"str","items[].discounts":"array","items[].favoriteOffer.discounts":"array","items[].favoriteOffer.finalPrice":"number","items[].favoriteOffer.goodsId":"str","items[].favoriteOffer.id":"str","items[].favoriteOffer.oldPrice":"number","items[].favoriteOffer.price":"number","items[].favoriteOffer.score":"number","items[].finalPrice":"number","items[].goods.attributes[].slug":"str","items[].goods.attributes[].title":"str","items[].goods.attributes[].value":"str","items[].goods.brand":"str","items[].goods.goodsId":"str","items[].goods.slug":"str","items[].goods.stocks":"number","items[].goods.title":"str","items[].goods.webUrl":"str","items[].price":"number","items[].rating":"number","success":"bool","total":"str"},
+        "schema.card": {"is_available":"bool|null","item_id":"null|str","old_price_rub":"null|number","price_rub":"null|number","rating":"null|number","rating_count":"null|number","status":"str","title":"null|str","url":"str"},
+        "search": {"count":"number","items[].is_available":"bool","items[].item_id":"str","items[].old_price_rub":"null","items[].price_rub":"number","items[].rating":"number","items[].rating_count":"number","items[].title":"str","items[].url":"str","status":"str","total_count":"number"}
+      }
+    },
+    "metro": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_milk_tiers_live.json","search":"search_milk_live.json"},
+      "layers": {
+        "card": {"article":"str","availability":"str","brand":"str","category":"str","discount_percent":"number","in_stock":"bool","old_price_rub":"number","price_rub":"number","price_unit":"str","product_id":"str","rating":"number","rating_count":"number","review_count":"number","reviews[].rating":"number","reviews[].text":"str","slug":"str","specs[]":"object","title":"str","unit_price_rub":"number","url":"str","volume_ml":"number","weight_g":"null","wholesale_price_rub":"number","wholesale_tiers[].discount_percent":"null","wholesale_tiers[].price_rub":"number","wholesale_tiers[].price_unit":"str"},
+        "input.card": {"data.search.products.products[].article":"number","data.search.products.products[].attributes[].name":"str","data.search.products.products[].attributes[].text":"str","data.search.products.products[].category.id":"number","data.search.products.products[].category.name":"str","data.search.products.products[].category.slug":"str","data.search.products.products[].id":"number","data.search.products.products[].name":"str","data.search.products.products[].rating":"number","data.search.products.products[].slug":"str","data.search.products.products[].stocks[].prices.price":"number","data.search.products.products[].stocks[].text":"str","data.search.products.products[].stocks[].value":"number","data.search.products.products[].url":"str","data.search.products.total":"number"},
+        "input.search": {"data.search.products.products[].article":"number","data.search.products.products[].id":"number","data.search.products.products[].name":"str","data.search.products.products[].rating":"number","data.search.products.products[].slug":"str","data.search.products.products[].stocks[].prices.price":"number","data.search.products.products[].stocks[].text":"str","data.search.products.products[].stocks[].value":"number","data.search.products.products[].url":"str","data.search.products.total":"number"},
+        "probe.card": {"article":"str","availability":"str","brand":"str","category":"str","discount_percent":"number","in_stock":"bool","old_price_rub":"number","price_rub":"number","price_unit":"str","product_id":"str","rating":"number","rating_count":"number","review_count":"number","reviews[].rating":"number","reviews[].text":"str","slug":"str","specs[]":"object","title":"str","unit_price_rub":"number","url":"str","volume_ml":"number","weight_g":"null","wholesale_price_rub":"number","wholesale_tiers[].discount_percent":"null","wholesale_tiers[].price_rub":"number","wholesale_tiers[].price_unit":"str"},
+        "probe.search": {"items[].article":"str","items[].availability":"str","items[].brand":"str","items[].discount_percent":"number","items[].in_stock":"bool","items[].old_price_rub":"number","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].rating":"number","items[].slug":"str","items[].title":"str","items[].unit_price_rub":"number","items[].url":"str","items[].volume_ml":"number","items[].weight_g":"null","items[].wholesale_price_rub":"null|number","items[].wholesale_tiers":"array","items[].wholesale_tiers[].discount_percent":"null","items[].wholesale_tiers[].price_rub":"number","items[].wholesale_tiers[].price_unit":"str"},
+        "search": {"has_next_page":"bool","items[].article":"str","items[].availability":"str","items[].brand":"str","items[].discount_percent":"number","items[].in_stock":"bool","items[].old_price_rub":"number","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].rating":"number","items[].slug":"str","items[].title":"str","items[].unit_price_rub":"number","items[].url":"str","items[].volume_ml":"number","items[].weight_g":"null","items[].wholesale_price_rub":"null|number","items[].wholesale_tiers":"array","items[].wholesale_tiers[].discount_percent":"null","items[].wholesale_tiers[].price_rub":"number","items[].wholesale_tiers[].price_unit":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "mvideo": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card.json","details":"details_list.json","ids":"search_ids.json","prices":"prices.json","search":"prices.json"},
+      "layers": {
+        "card": {"brand":"str","category":"str","discount_percent":"number","is_available":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","properties":"object","rating":"number","review_count":"number","status":"str","title":"str","url":"str"},
+        "details": {"body.products[].brandName":"str","body.products[].category.id":"str","body.products[].category.name":"str","body.products[].name":"str","body.products[].productId":"str","body.products[].properties":"null","body.products[].rating.count":"number","body.products[].status.soldOut":"bool","success":"bool"},
+        "ids": {"body.categories[].children[].children[].children":"array","body.categories[].children[].children[].count":"number","body.categories[].children[].children[].id":"str","body.categories[].children[].children[].name":"str","body.categories[].children[].count":"number","body.categories[].children[].id":"str","body.categories[].children[].name":"str","body.categories[].count":"number","body.categories[].id":"str","body.categories[].name":"str","body.products[]":"str","body.total":"number","success":"bool"},
+        "input.card": {"body.brandName":"str","body.category.id":"str","body.category.name":"str","body.name":"str","body.productId":"str","body.properties":"object","body.rating.count":"number","body.status.soldOut":"bool","body.variants[][]":"object","success":"bool"},
+        "input.search": {"body.materialPrices[].price.basePrice":"number","body.materialPrices[].price.discounts":"array","body.materialPrices[].price.discounts[]":"object","body.materialPrices[].price.productId":"str","body.materialPrices[].price.salePrice":"number","body.materialPrices[].productId":"str","success":"bool"},
+        "prices": {"body.materialPrices[].price.basePrice":"number","body.materialPrices[].price.discounts":"array","body.materialPrices[].price.discounts[]":"object","body.materialPrices[].price.productId":"str","body.materialPrices[].price.salePrice":"number","body.materialPrices[].productId":"str","success":"bool"},
+        "probe.card": {"brand":"str","category":"str","discount_percent":"number","in_stock":"bool","is_available":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","properties":"object","rating":"number","review_count":"number","status":"str","title":"str","url":"str"},
+        "probe.raw": {"body.categories[].children[].children[].children":"array","body.categories[].children[].children[].count":"number","body.categories[].children[].children[].id":"str","body.categories[].children[].children[].name":"str","body.categories[].children[].count":"number","body.categories[].children[].id":"str","body.categories[].children[].name":"str","body.categories[].count":"number","body.categories[].id":"str","body.categories[].name":"str","body.products[]":"str","body.total":"number","success":"bool"},
+        "probe.search": {"items[].brand":"str","items[].discount_percent":"null|number","items[].is_available":"bool","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str"},
+        "search": {"count":"number","items[].brand":"str","items[].discount_percent":"null|number","items[].is_available":"bool","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","status":"str","total_available":"number"}
+      }
+    },
+    "nix": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_i5_14600k.html","search":"search_i5_14600k.json"},
+      "layers": {
+        "card": {"availability":"str","brand":"str","good_id":"str","in_stock":"bool","price_rub":"number","sku":"str","specs":"object","title":"str","url":"str"},
+        "input.search": {"goods.total":"str"},
+        "probe.card": {"availability":"str","brand":"str","good_id":"str","in_stock":"bool","price_rub":"number","price_text":"str","sku":"str","specs":"object","status":"str","title":"str","url":"str"},
+        "probe.search": {"items[].availability":"str","items[].good_id":"str","items[].in_stock":"bool","items[].price_rub":"number","items[].title":"str","items[].url":"str"},
+        "search": {"has_next_page":"bool","items[].availability":"str","items[].good_id":"str","items[].in_stock":"bool","items[].price_rub":"number","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "onlinetrade": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card.html","search":"search_grid.html"},
+      "layers": {
+        "card": {"is_available":"bool","mpn":"str","old_price_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","status":"str","title":"str","url":"str"},
+        "probe.card": {"is_available":"bool","mpn":"str","old_price_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","status":"str","title":"str","url":"str"},
+        "probe.raw": {"items[].club_price_text":"null","items[].is_available":"bool","items[].mpn":"str","items[].old_price_text":"null","items[].price_meta":"null","items[].price_text":"str","items[].price_texts.attached[]":"str","items[].price_texts.other":"array","items[].product_id":"str","items[].title":"str","items[].url":"str","title":"str"},
+        "probe.search": {"items[].is_available":"bool","items[].mpn":"str","items[].old_price_rub":"null","items[].price_rub":"number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str"},
+        "search": {"count":"number","items[].is_available":"bool","items[].mpn":"str","items[].old_price_rub":"null","items[].price_rub":"number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","status":"str"}
+      }
+    },
+    "ozon": {
+      "version": 1, "history": [],
+      "fixtures": {"search":"search_composer_live.json"},
+      "layers": {
+        "input.search": {"widgetStates":"object"},
+        "probe.raw": {"items[].price":"number","items[].price_kind":"null|str","items[].price_original":"null|number","items[].rating":"number","items[].rating_count":"number","items[].sku":"number","items[].stock":"null|str","items[].title":"str","items[].url":"str"},
+        "schema.card": {"card_price":"null|number","characteristics":"array","is_available":"bool|null","price":"null|number","price_original":"null|number","rating_count":"null|number","rating_score":"null|number","status":"str","title":"null|str","url":"str"},
+        "schema.reviews": {"rating_score":"null|number","returned":"number","reviews":"array","reviews[]":"object","reviews[].item_id":"null|number","reviews[].score":"null|number","reviews[].text":"str","reviews_count":"null|number","status":"str","url":"str"},
+        "schema.seller": {"name":"null|str"},
+        "search": {"count":"number","items[].price":"number","items[].price_kind":"null|str","items[].price_original":"null|number","items[].rating":"number","items[].rating_count":"number","items[].sku":"number","items[].stock":"null|str","items[].title":"str","items[].url":"str","status":"str"}
+      }
+    },
+    "perekrestok": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_milk.json","search":"search_coffee.json"},
+      "layers": {
+        "card": {"brand":"str","card_price_rub":"null","category":"str","features":"object","is_available":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","promo_condition":"null","rating":"number","rating_count":"number","review_count":"number","status":"str","title":"str","url":"str","volume_ml":"number","weight_g":"number"},
+        "input.card": {"content.balanceState":"str","content.features[]":"object","content.id":"number","content.masterData.plu":"str","content.masterData.slug":"str","content.masterData.unitName":"str","content.plu":"str","content.priceTag.grossPrice":"number","content.priceTag.price":"number","content.rating":"number","content.title":"str"},
+        "input.search": {"content.items[].balanceState":"str","content.items[].id":"number","content.items[].masterData.plu":"str","content.items[].masterData.slug":"str","content.items[].masterData.unitName":"str","content.items[].priceTag.grossPrice":"number","content.items[].priceTag.price":"number","content.items[].rating":"number","content.items[].title":"str"},
+        "probe.card": {"brand":"str","card_price_rub":"null","category":"str","features":"object","in_stock":"bool","is_available":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","promo_condition":"null","rating":"number","rating_count":"number","review_count":"number","status":"str","title":"str","url":"str","volume_ml":"number","weight_g":"number"},
+        "probe.raw": {"content.items[].balanceState":"str","content.items[].id":"number","content.items[].masterData.plu":"str","content.items[].masterData.slug":"str","content.items[].masterData.unitName":"str","content.items[].priceTag.grossPrice":"number","content.items[].priceTag.price":"number","content.items[].rating":"number","content.items[].title":"str"},
+        "probe.search": {"items[].card_price_rub":"null","items[].in_stock":"bool","items[].is_available":"bool","items[].old_price_rub":"number","items[].price_rub":"number","items[].product_id":"str","items[].promo_condition":"null","items[].rating":"number","items[].rating_count":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","items[].volume_ml":"null","items[].weight_g":"number"},
+        "search": {"count":"number","has_next_page":"bool","items[].card_price_rub":"null","items[].is_available":"bool","items[].old_price_rub":"number","items[].price_rub":"number","items[].product_id":"str","items[].promo_condition":"null","items[].rating":"number","items[].rating_count":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","items[].volume_ml":"null","items[].weight_g":"number","status":"str"}
+      }
+    },
+    "petrovich": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_makita_live.json","search":"search_makita_live.json"},
+      "layers": {
+        "card": {"brand":"str","card_price_rub":"null","discount_percent":"null","in_stock":"bool","mpn":"str","old_price_rub":"null","price_rub":"number","product_id":"str","rating":"number","review_count":"number","specs[]":"object","title":"str","url":"str"},
+        "input.card": {"data.product.attributes":"null","data.product.code":"number","data.product.link":"str","data.product.price.retail":"number","data.product.properties[]":"object","data.product.rating":"number","data.product.review_count":"number","data.product.title":"str"},
+        "input.search": {"data.pagination.total":"number","data.products[].attributes":"null","data.products[].code":"number","data.products[].price.retail":"number","data.products[].properties[]":"object","data.products[].rating":"number","data.products[].review_count":"number","data.products[].title":"str","data.title":"null"},
+        "probe.card": {"brand":"str","card_price_rub":"null","discount_percent":"null","in_stock":"bool","mpn":"str","old_price_rub":"null","price_rub":"number","product_id":"str","rating":"number","review_count":"number","specs[]":"object","title":"str","url":"str"},
+        "probe.raw": {"data.pagination.total":"number","data.products[].attributes":"null","data.products[].code":"number","data.products[].price.retail":"number","data.products[].properties[]":"object","data.products[].rating":"number","data.products[].review_count":"number","data.products[].title":"str","data.title":"null"},
+        "probe.search": {"items[].brand":"str","items[].card_price_rub":"null","items[].discount_percent":"null|number","items[].in_stock":"bool","items[].mpn":"str","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str"},
+        "search": {"has_next_page":"bool","items[].brand":"str","items[].card_price_rub":"null","items[].discount_percent":"null|number","items[].in_stock":"bool","items[].mpn":"str","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "plati": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_cyberpunk_rub_live.json","search":"search_cyberpunk_live.json"},
+      "layers": {
+        "card": {"currency":"str","discount_percent":"null","in_stock":"bool","old_price_rub":"null","price_native":"null","price_rub":"number","product_id":"str","title":"str","url":"str"},
+        "input.card": {"product.currency":"str","product.id":"number","product.is_available":"number","product.name":"str","product.options[].id":"number","product.options[].name":"str","product.options[].variants[].text":"str","product.options[].variants[].value":"number","product.price":"number","product.prices":"object","product.section_id":"number","product.text":"object","product.url":"str"},
+        "input.search": {"content.count":"number","content.has_next_page":"bool","content.items[].currency":"str","content.items[].discount_percent":"null","content.items[].name[].value":"str","content.items[].price":"number","content.items[].product_id":"number","content.total_count":"number"},
+        "probe.card": {"currency":"str","discount_percent":"null","in_stock":"bool","old_price_rub":"null","price_native":"null","price_rub":"number","product_id":"str","status":"str","title":"str","url":"str"},
+        "probe.raw": {"content.count":"number","content.has_next_page":"bool","content.items[].currency":"str","content.items[].discount_percent":"null","content.items[].name[].value":"str","content.items[].price":"number","content.items[].product_id":"number","content.total_count":"number"},
+        "probe.search": {"items[].currency":"str","items[].discount_percent":"null","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_native":"null","items[].price_rub":"number","items[].product_id":"str","items[].title":"str","items[].url":"str"},
+        "search": {"currency":"str","has_next_page":"bool","items[].currency":"str","items[].discount_percent":"null","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_native":"null","items[].price_rub":"number","items[].product_id":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "playerok": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_minecraft_live.json","search":"search_minecraft_live.json"},
+      "layers": {
+        "card": {"attributes[].value":"str","availability":"str","category":"str","currency":"str","discount_percent":"number","in_stock":"bool","item_id":"str","old_price_rub":"number","price_native":"number","price_rub":"number","slug":"str","status":"str","title":"str","url":"str"},
+        "input.card": {"data.item.attributes":"object","data.item.category.id":"str","data.item.category.name":"str","data.item.category.slug":"str","data.item.id":"str","data.item.name":"str","data.item.price":"number","data.item.slug":"str","data.item.status":"str"},
+        "input.search": {"items[].category.id":"str","items[].category.name":"str","items[].category.slug":"str","items[].id":"str","items[].name":"str","items[].price":"number","items[].slug":"str"},
+        "probe.card": {"attributes[].value":"str","availability":"str","category":"str","currency":"str","discount_percent":"number","in_stock":"bool","item_id":"str","old_price_rub":"number","price_native":"number","price_rub":"number","slug":"str","status":"str","title":"str","url":"str"},
+        "probe.search": {"items[].category":"str","items[].currency":"str","items[].discount_percent":"number","items[].in_stock":"bool","items[].item_id":"str","items[].old_price_rub":"number","items[].price_native":"number","items[].price_rub":"number","items[].slug":"str","items[].title":"str","items[].url":"str"},
+        "search": {"count":"number","has_next_page":"bool","items[].category":"str","items[].currency":"str","items[].discount_percent":"number","items[].in_stock":"bool","items[].item_id":"str","items[].old_price_rub":"number","items[].price_native":"number","items[].price_rub":"number","items[].slug":"str","items[].title":"str","items[].url":"str","status":"str"}
+      }
+    },
+    "priceru": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"model_card_live.json","offers":"model_offers_live.json","reviews":"model_reviews_live.json","search":"search_dyson_live.json"},
+      "layers": {
+        "card": {"brand":"str","category":"str","discount_percent":"null","in_stock":"bool","item_id":"str","max_price_rub":"number","min_price_rub":"number","offers[].availability":"str","offers[].discount_percent":"null","offers[].in_stock":"bool","offers[].offer_id":"str","offers[].old_price_rub":"null","offers[].price_rub":"number","offers[].title":"str","old_price_rub":"null","price_rub":"number","rating":"number","review_count":"number","reviews":"array","specs[]":"object","status":"str","title":"str","url":"str"},
+        "input.card": {"brand.id":"number","brand.name":"str","brand.slug":"str","category.id":"str","category.name":"str","category.slug":"str","id":"number","name":"str","rating":"number","review_count":"number","slug":"str","title":"str"},
+        "input.reviews": {"list[].cons":"str","list[].id":"number","list[].pros":"str","list[].score":"number","total":"number"},
+        "input.search": {"categories":"null","items[].availability":"str","items[].brand.id":"number","items[].brand.name":"str","items[].brand.slug":"str","items[].category.id":"str","items[].category.name":"str","items[].category.slug":"str","items[].cost":"number","items[].id":"number","items[].name":"str","items[].price":"number","items[].rating":"number","items[].review_count":"number","items[].slug":"str","items[].title":"str","total":"number"},
+        "offers": {"list[].availability":"str","list[].cost":"number","list[].id":"number","list[].name":"str","list[].price":"number","total":"number"},
+        "probe.search": {"items[].availability":"null|str","items[].brand":"null|str","items[].category":"null|str","items[].discount_percent":"null","items[].in_stock":"bool|null","items[].item_id":"str","items[].max_price_rub":"null|number","items[].min_price_rub":"number","items[].old_price_rub":"null","items[].price_rub":"number","items[].rating":"null|number","items[].review_count":"null|number","items[].title":"str","items[].url":"null|str"},
+        "reviews": {"reviews[].cons":"str","reviews[].pros":"str","reviews[].score":"number","reviews[].text":"str"},
+        "search": {"count":"number","items[].availability":"null|str","items[].brand":"null|str","items[].category":"null|str","items[].discount_percent":"null","items[].in_stock":"bool|null","items[].item_id":"str","items[].max_price_rub":"null|number","items[].min_price_rub":"number","items[].old_price_rub":"null","items[].price_rub":"null|number","items[].rating":"null|number","items[].review_count":"null|number","items[].title":"str","items[].url":"null|str","status":"str","total":"number"}
+      }
+    },
+    "pyaterochka": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_milk.json","search":"search_milk.json"},
+      "layers": {
+        "card": {"brand":"str","card_price_rub":"null","category":"str","is_available":"bool","old_price_rub":"null","price_rub":"number","product_id":"str","promo_condition":"null","rating":"number","review_count":"number","status":"str","title":"str","url":"str","volume_ml":"number","weight_g":"number"},
+        "input.card": {"attributes[].name":"str","attributes[].uom":"null|str","attributes[].value":"str","features":"null","is_available":"bool","name":"str","plu":"number","prices[].placement_type":"str","prices[].value":"str","promo":"null","rating.reviews_count":"null","uom":"str"},
+        "input.search": {"categories[].id":"str","categories[].name":"str","products[].features":"null","products[].is_available":"bool","products[].name":"str","products[].plu":"number","products[].prices.regular":"str","products[].promo":"null|object","products[].rating":"object","products[].uom":"str"},
+        "probe.card": {"brand":"str","card_price_rub":"null","category":"str","in_stock":"bool","is_available":"bool","old_price_rub":"null","price_rub":"number","product_id":"str","promo_condition":"null","rating":"number","review_count":"number","status":"str","title":"str","url":"str","volume_ml":"number","weight_g":"number"},
+        "probe.raw": {"categories[].id":"str","categories[].name":"str","products[].features":"null","products[].is_available":"bool","products[].name":"str","products[].plu":"number","products[].prices.regular":"str","products[].promo":"null|object","products[].rating":"object","products[].uom":"str"},
+        "probe.search": {"items[].card_price_rub":"null|number","items[].in_stock":"bool","items[].is_available":"bool","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].product_id":"str","items[].promo_condition":"null|str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","items[].volume_ml":"number","items[].weight_g":"null"},
+        "search": {"count":"number","items[].card_price_rub":"null|number","items[].is_available":"bool","items[].old_price_rub":"null|number","items[].price_rub":"number","items[].product_id":"str","items[].promo_condition":"null|str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","items[].volume_ml":"number","items[].weight_g":"null","status":"str"}
+      }
+    },
+    "regard": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_ryzen_live.json","search":"search_ryzen_live.json"},
+      "layers": {
+        "card": {"brand":"str","discount_percent":"null","in_stock":"bool","mpn":"str","old_price_rub":"null","price_rub":"number","product_id":"str","rating":"number","review_count":"number","specs[]":"object","title":"str","url":"str"},
+        "input.card": {"characteristics[]":"object","discounted_price":"null","full_title":"str","id":"number","price":"number","reviews_count":"number","title":"str"},
+        "input.search": {"data[].discounted_price":"null","data[].full_title":"str","data[].id":"number","data[].price":"number","data[].reviews_count":"number","data[].title":"str"},
+        "probe.card": {"brand":"str","discount_percent":"null","in_stock":"bool","mpn":"str","old_price_rub":"null","price_rub":"number","product_id":"str","rating":"number","review_count":"number","specs[]":"object","status":"str","title":"str","url":"str"},
+        "probe.raw": {"data[].discounted_price":"null","data[].full_title":"str","data[].id":"number","data[].price":"number","data[].reviews_count":"number","data[].title":"str"},
+        "probe.search": {"items[].brand":"str","items[].discount_percent":"null","items[].in_stock":"bool","items[].mpn":"str","items[].old_price_rub":"null","items[].price_rub":"number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str"},
+        "search": {"has_next_page":"bool","items[].brand":"str","items[].discount_percent":"null","items[].in_stock":"bool","items[].mpn":"str","items[].old_price_rub":"null","items[].price_rub":"number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "taobao": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"item_card_live.html","search":"search_grid_live.html"},
+      "layers": {
+        "card": {"item_id":"str","price_cny":"number","status":"str","title":"str","url":"str"},
+        "probe.card": {"item_id":"str","price_cny":"number","status":"str","title":"str","url":"str"},
+        "probe.raw": {"items[].item_id":"str","items[].price_texts.attached[]":"str","items[].price_texts.other":"array","items[].price_texts.other[]":"str","items[].title":"str","items[].url":"str","title":"str"},
+        "search": {"count":"number","items[].item_id":"str","items[].price_cny":"number","items[].title":"str","items[].url":"str","status":"str"}
+      }
+    },
+    "uteka": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_ibuprofen_381556_live.html","search":"search_ibuprofen400_live.html"},
+      "layers": {
+        "card": {"discount_percent":"null","in_stock":"bool","max_price_rub":"number","min_price_rub":"number","old_price_rub":"null","partner_offers[].min_price_rub":"number","partner_offers[].price_rub":"null|number","partner_offers[].rating":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","slug":"str","status":"str","title":"str","url":"str"},
+        "probe.card": {"discount_percent":"null","in_stock":"bool","max_price_rub":"number","min_price_rub":"number","old_price_rub":"null","partner_offers[].min_price_rub":"number","partner_offers[].price_rub":"null|number","partner_offers[].rating":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","slug":"str","status":"str","title":"str","url":"str"},
+        "probe.search": {"items[].discount_percent":"null","items[].in_stock":"bool","items[].max_price_rub":"number","items[].min_price_rub":"number","items[].old_price_rub":"null","items[].price_rub":"null","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].slug":"str","items[].title":"str","items[].url":"str"},
+        "search": {"count":"number","items[].discount_percent":"null","items[].in_stock":"bool","items[].max_price_rub":"number","items[].min_price_rub":"number","items[].old_price_rub":"null","items[].price_rub":"null","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].slug":"str","items[].title":"str","items[].url":"str","status":"str","total":"number"}
+      }
+    },
+    "vkusvill": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_milk.html","search":"search_milk.html"},
+      "layers": {
+        "card": {"availability":"str","brand":"str","card_price_rub":"null","category":"str","in_stock":"bool","old_price_rub":"null","price_rub":"number","price_unit":"str","product_id":"str","rating":"number","review_count":"number","slug":"str","title":"str","unit_price_rub":"number","url":"str","volume_ml":"number","weight_g":"null","wholesale_price_rub":"null"},
+        "probe.card": {"availability":"str","brand":"str","card_price_rub":"null","category":"str","in_stock":"bool","old_price_rub":"null","old_price_text":"str","price_rub":"number","price_text":"str","price_unit":"str","product_id":"str","rating":"number","review_count":"number","slug":"str","status":"str","title":"str","unit_price_rub":"number","url":"str","volume_ml":"number","weight_g":"null","wholesale_price_rub":"null"},
+        "probe.search": {"items[].card_price_rub":"null","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].rating":"number","items[].slug":"str","items[].title":"str","items[].unit_price_rub":"number","items[].url":"str","items[].volume_ml":"null|number","items[].weight_g":"null|number","items[].wholesale_price_rub":"null"},
+        "search": {"has_next_page":"bool","items[].card_price_rub":"null","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_rub":"number","items[].price_unit":"str","items[].product_id":"str","items[].rating":"number","items[].slug":"str","items[].title":"str","items[].unit_price_rub":"number","items[].url":"str","items[].volume_ml":"null|number","items[].weight_g":"null|number","items[].wholesale_price_rub":"null","returned":"number","total_available":"number"}
+      }
+    },
+    "vseinstrumenti": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card.html","search":"search_grid.html"},
+      "layers": {
+        "card": {"availability_text":"str","brand":"str","discount_percent":"number","is_available":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","specs[]":"object","status":"str","title":"str","url":"str"},
+        "probe.card": {"availability_text":"str","brand":"str","discount_percent":"number","in_stock":"bool","is_available":"bool","old_price_rub":"number","price_rub":"number","product_id":"str","rating":"number","review_count":"number","specs[]":"object","status":"str","title":"str","url":"str"},
+        "probe.raw": {"items[].availability_text":"null|str","items[].is_available":"bool","items[].old_price_text":"null|str","items[].price_meta":"null","items[].price_text":"null|str","items[].price_texts.attached":"array","items[].price_texts.attached[]":"str","items[].price_texts.other":"array","items[].product_id":"str","items[].title":"str","items[].url":"str","title":"str"},
+        "probe.search": {"items[].availability_text":"null|str","items[].discount_percent":"null|number","items[].in_stock":"bool","items[].is_available":"bool","items[].old_price_rub":"null|number","items[].price_rub":"null|number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str"},
+        "search": {"count":"number","items[].availability_text":"null|str","items[].discount_percent":"null|number","items[].is_available":"bool","items[].old_price_rub":"null|number","items[].price_rub":"null|number","items[].product_id":"str","items[].rating":"number","items[].review_count":"number","items[].title":"str","items[].url":"str","status":"str"}
+      }
+    },
+    "wildberries": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_v4_live.json","category_products":"card_v4_live.json","search":"search_v9_live.json"},
+      "layers": {
+        "card": {"count":"number","items[].brand":"str","items[].feedbacks":"number","items[].in_stock":"bool","items[].name":"str","items[].nm_id":"number","items[].price_kind":"str","items[].price_original_rub":"number","items[].price_rub":"number","items[].review_rating":"number","items[].total_quantity":"number","items[].url":"str"},
+        "category_products": {"count":"number","items[].brand":"str","items[].feedbacks":"number","items[].in_stock":"bool","items[].name":"str","items[].nm_id":"number","items[].price_kind":"str","items[].price_original_rub":"number","items[].price_rub":"number","items[].review_rating":"number","items[].total_quantity":"number","items[].url":"str"},
+        "input.card": {"products[].brand":"str","products[].feedbacks":"number","products[].id":"number","products[].name":"str","products[].rating":"number","products[].sizes[].name":"str","products[].sizes[].price.basic":"number","products[].sizes[].price.product":"number","products[].sizes[].stocks[]":"object","products[].totalQuantity":"number"},
+        "input.category_products": {"products[].brand":"str","products[].feedbacks":"number","products[].id":"number","products[].name":"str","products[].rating":"number","products[].sizes[].name":"str","products[].sizes[].price.basic":"number","products[].sizes[].price.product":"number","products[].sizes[].stocks[]":"object","products[].totalQuantity":"number"},
+        "input.search": {"products[].brand":"str","products[].feedbacks":"number","products[].id":"number","products[].name":"str","products[].rating":"number","products[].sizes[].name":"str","products[].sizes[].price.basic":"number","products[].sizes[].price.product":"number","products[].totalQuantity":"number","total":"number"},
+        "probe.card": {"brand":"str","feedbacks":"number","in_stock":"bool","name":"str","nm_id":"number","price_original_rub":"number","price_rub":"number","review_rating":"number","total_quantity":"number"},
+        "probe.raw": {"products[].brand":"str","products[].feedbacks":"number","products[].id":"number","products[].name":"str","products[].rating":"number","products[].sizes[].name":"str","products[].sizes[].price.basic":"number","products[].sizes[].price.product":"number","products[].totalQuantity":"number"},
+        "schema.categories": {"items":"array","items[]":"object","items[].children":"array","items[].children[]":"object","items[].children[].children":"array","items[].children[].children[]":"object","items[].children[].id":"null|number","items[].children[].name":"str","items[].children[].url":"str","items[].id":"null|number","items[].name":"str","items[].url":"str"},
+        "schema.questions": {"imt_id":"number","questions":"array","questions[]":"object","questions[].nm_id":"null|number","questions[].text":"str","returned":"number","total_available":"number"},
+        "schema.reviews": {"feedback_count":"null|number","feedbacks":"array","feedbacks[]":"object","feedbacks[].cons":"str","feedbacks[].pros":"str","feedbacks[].rating":"null|number","feedbacks[].text":"str","imt_id":"number","valuation":"null"},
+        "schema.root_info": {"compositions":"null","imt_id":"number","options":"array"},
+        "schema.seller": {"name":"str"},
+        "search": {"count":"number","items[].brand":"str","items[].feedbacks":"number","items[].in_stock":"bool","items[].name":"str","items[].nm_id":"number","items[].price_kind":"str","items[].price_original_rub":"number","items[].price_rub":"number","items[].review_rating":"number","items[].total_quantity":"number","items[].url":"str"}
+      }
+    },
+    "wmcentre": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_cyberpunk_ps4_live.html","search":"search_cyberpunk_live.html"},
+      "layers": {
+        "card": {"currency":"str","discount_percent":"null","in_stock":"bool","old_price_rub":"null","price_native":"null","price_rub":"number","product_id":"str","review_count":"number","title":"str","url":"str"},
+        "probe.card": {"currency":"str","discount_percent":"null","in_stock":"bool","old_price_rub":"null","price_native":"null","price_rub":"number","product_id":"str","review_count":"number","status":"str","title":"str","url":"str"},
+        "probe.search": {"items[].currency":"str","items[].discount_percent":"null","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_native":"null","items[].price_rub":"number","items[].product_id":"str","items[].title":"str","items[].url":"str"},
+        "search": {"has_next_page":"bool","items[].currency":"str","items[].discount_percent":"null","items[].in_stock":"bool","items[].old_price_rub":"null","items[].price_native":"null","items[].price_rub":"number","items[].product_id":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "yandex_eda": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_milk.json","search":"search_milk.json"},
+      "layers": {
+        "card": {"brand":"str","categories[]":"str","discount_percent":"null","in_stock":"number","is_available":"bool","old_price_rub":"null","plus_price_rub":"null","price_rub":"number","product_id":"str","review_count":"number","sku_id":"str","slug":"str","status":"str","title":"str","unit_price_rub":"number","url":"str"},
+        "input.card": {"categories[].id":"str","categories[].name":"str","detailed_data[]":"object","detailed_data[].title":"str","menu_item.available":"bool","menu_item.id":"number","menu_item.inStock":"number","menu_item.name":"str","menu_item.price":"number","menu_item.promoPrice":"null","menu_item.public_id":"str","menu_item.rating.text":"str","menu_item.sku_id":"str","menu_item.slug":"str","menu_item.uid":"str","place.currency.code":"str","place.currency.text":"str"},
+        "input.search": {"blocks[].title":"str","currency.code":"str","currency.text":"str","header.text":"str"},
+        "probe.card": {"brand":"str","categories[]":"str","discount_percent":"null","in_stock":"number","is_available":"bool","old_price_rub":"null","plus_price_rub":"null","price_rub":"number","product_id":"str","review_count":"number","sku_id":"str","slug":"str","status":"str","title":"str","unit_price_rub":"number","url":"str"},
+        "probe.raw": {"blocks[].title":"str","currency.code":"str","currency.text":"str","header.text":"str"},
+        "probe.search": {"items[].discount_percent":"null","items[].in_stock":"number","items[].is_available":"bool","items[].old_price_rub":"null","items[].plus_price_rub":"null","items[].price_rub":"number","items[].product_id":"str","items[].review_count":"number","items[].slug":"str","items[].title":"str","items[].unit_price_rub":"number","items[].url":"str"},
+        "search": {"count":"number","items[].discount_percent":"null","items[].in_stock":"number","items[].is_available":"bool","items[].old_price_rub":"null","items[].plus_price_rub":"null","items[].price_rub":"number","items[].product_id":"str","items[].review_count":"number","items[].slug":"str","items[].title":"str","items[].unit_price_rub":"number","items[].url":"str","status":"str"}
+      }
+    },
+    "yandex_market": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_washer.html","search":"search_washer.html"},
+      "layers": {
+        "card": {"brand":"str","currency":"str","discount_percent":"number","price_before_discount_rub":"number","price_rub":"number","price_with_plus":"number","product_id":"str","rating":"number","rating_count":"number","review_count":"number","reviews[].cons":"str","reviews[].pros":"str","reviews[].rating":"number","sku_id":"str","title":"str","url":"str"},
+        "probe.card": {"brand":"str","currency":"str","discount_percent":"number","price_before_discount_rub":"number","price_rub":"number","price_with_plus":"number","product_id":"str","rating":"number","rating_count":"number","review_count":"number","reviews[].cons":"str","reviews[].pros":"str","reviews[].rating":"number","sku_id":"str","status":"str","title":"str"},
+        "probe.search": {"items[].brand":"str","items[].currency":"str","items[].in_stock":"bool","items[].price_old_rub":"number","items[].price_rub":"number","items[].price_with_plus":"number","items[].product_id":"str","items[].rating":"number","items[].rating_count":"number","items[].sku_id":"str","items[].title":"str","items[].url":"str"},
+        "search": {"has_next_page":"bool","items[].brand":"str","items[].currency":"str","items[].in_stock":"bool","items[].price_old_rub":"number","items[].price_rub":"number","items[].price_with_plus":"number","items[].product_id":"str","items[].rating":"number","items[].rating_count":"number","items[].sku_id":"str","items[].title":"str","items[].url":"str","returned":"number","total_available":"number"}
+      }
+    },
+    "youla": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_dyson_live.json","search":"search_laptop_live.json"},
+      "layers": {
+        "card": {"availability":"str","discount_percent":"null","item_id":"str","old_price_rub":"null","price_rub":"number","status":"str","title":"str","url":"str"},
+        "input.card": {"data.attributes[].id":"null|number","data.attributes[].slug":"str","data.category":"number","data.discounted_price":"number","data.discounts":"object","data.id":"str","data.name":"str","data.price":"number","data.price_text":"str","data.slug":"str","data.url":"str","status":"number"},
+        "input.search": {"data.feed.items[]":"object","data.feed.items[].product.id":"str","data.feed.items[].product.name":"str","data.feed.items[].product.price":"object","data.feed.items[].product.url":"str"},
+        "probe.search": {"items[].discount_percent":"null","items[].item_id":"str","items[].old_price_rub":"null","items[].price_rub":"number","items[].title":"str","items[].url":"str"},
+        "search": {"count":"number","has_next_page":"bool","items[].discount_percent":"null","items[].item_id":"str","items[].old_price_rub":"null","items[].price_rub":"number","items[].title":"str","items[].url":"str","status":"str"}
+      }
+    },
+    "zdravcity": {
+      "version": 1, "history": [],
+      "fixtures": {"card":"card_nekst_348881_live.html","search":"search_ibuprofen400_live.html"},
+      "layers": {
+        "card": {"alias":"str","booking_price_rub":"number","brand":"null","in_stock":"bool","old_price_rub":"null","price_rub":"number","rating":"null","review_count":"number","reviews[].rating":"number","reviews[].text":"str","sku":"str","status":"str","title":"str","url":"str"},
+        "probe.card": {"alias":"str","booking_price_rub":"number","brand":"null","in_stock":"bool","old_price_rub":"null","price_rub":"number","rating":"null","review_count":"number","reviews[].rating":"number","reviews[].text":"str","sku":"str","status":"str","title":"str","url":"str"},
+        "probe.search": {"items[].alias":"str","items[].booking_price_rub":"number","items[].brand":"str","items[].in_stock":"bool","items[].old_price_rub":"null|number","items[].price_rub":"null|number","items[].sku":"str","items[].title":"str","items[].url":"str"},
+        "search": {"count":"number","items[].alias":"str","items[].booking_price_rub":"number","items[].brand":"str","items[].in_stock":"bool","items[].old_price_rub":"null|number","items[].price_rub":"null|number","items[].sku":"str","items[].title":"str","items[].url":"str","status":"str","total":"number"}
+      }
+    }
+  }
+}

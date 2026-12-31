@@ -337,6 +337,7 @@ async def eapteka_selfcheck(ctx: Context | None = None) -> EaptekaSelfcheckRespo
     try:
         search_html = await _fetch_html(f"{SITE_BASE}/search/", params={"q": query}, label="eapteka_selfcheck.search")
         items, total, _has_next, _warnings = parser.parse_search_html(search_html, page=1)
+        R.observe("search", {"items": items})
         identified = len(items)
         priced = sum(1 for item in items if item.price_rub is not None)
         gate = R.price_gate(identified, priced)
@@ -376,6 +377,7 @@ async def eapteka_selfcheck(ctx: Context | None = None) -> EaptekaSelfcheckRespo
         try:
             card_html = await _fetch_html(f"{SITE_BASE}/goods/id{first_id}/", label="eapteka_selfcheck.card")
             card, card_warnings = parser.parse_card_html(card_html, expected_id=first_id)
+            R.observe("card", card)
             if not card.title:
                 checks["card"] = R.selfcheck_entry(
                     "drift", baseline=f"id{first_id}", reason="missing_title", notes=["card has no title"]

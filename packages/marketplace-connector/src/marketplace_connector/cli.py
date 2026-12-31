@@ -1,9 +1,9 @@
-"""Operator CLI for the marketplace connectors (`setup`, `install`, `config`, `doctor`, `compare`, `watchlist`, `browser`, `unblock`, `serve`)."""
+"""Operator CLI for the marketplace connectors (`setup`, `install`, `config`, `doctor`, `compare`, `watchlist`, `browser`, `cleanup`, `unblock`, `serve`)."""
 # START_MODULE_CONTRACT
-# PURPOSE: Operator CLI — write or render client configs, show usage, report per-source or local fleet health, export comparisons, manage local watchlists, inspect or start scraping Chrome, open unblock pages, and run end-to-end setup.
-# SCOPE: setup, install, config, doctor (live selfchecks or --local offline diagnostics), compare (table/markdown/csv/json export), watchlist (opt-in SQLite), browser, unblock, serve, help.
-# DEPENDS: mcp_core.build_age,logging,redact,source_selection,sources; mcp_core.transport.chrome_cdp (lazy); local capabilities,cli_dx (lazy),unblock.
-# LINKS: M-MARKETPLACE; M-UNBLOCK; M-BUILD-AGE; M-RUNTIME-CLI; M-CLIENT-CONFIG; M-DOCTOR; M-COMPARE-EXPORT; M-PRICE-WATCHLIST; R-CLI-INSTALL-PROFILE; R-CLI-INSTALL-UVX; R-CLI-SETUP; R-CLI-CLIENT-CONFIG; R-CLI-DOCTOR; R-COMPARE-EXPORT; R-PRICE-WATCHLIST; R-DOCTOR-EXIT-CODES; R-CDP-PORT-OWNER; R-OLD-BUILD-INFO; R-HTTP-CORS-PNA.
+# PURPOSE: Operator CLI — write or render client configs, show usage, report per-source or local fleet health, export comparisons, manage local watchlists, manage scraping Chrome and cleanup, open unblock pages, and run end-to-end setup.
+# SCOPE: setup, install, config, doctor (live selfchecks or --local offline diagnostics), compare (table/markdown/csv/json export), watchlist (opt-in SQLite), browser, cleanup, unblock, serve, help.
+# DEPENDS: mcp_core.build_age,logging,redact,source_selection,sources; mcp_core.transport.chrome_cdp (lazy); local capabilities,cli_cleanup,cli_dx (lazy),unblock.
+# LINKS: M-MARKETPLACE; M-CLI-CLEANUP; R-MANAGED-LIFECYCLE; M-UNBLOCK; M-BUILD-AGE; M-RUNTIME-CLI; M-CLIENT-CONFIG; M-DOCTOR; M-COMPARE-EXPORT; M-PRICE-WATCHLIST; R-CLI-INSTALL-PROFILE; R-CLI-INSTALL-UVX; R-CLI-SETUP; R-CLI-CLIENT-CONFIG; R-CLI-DOCTOR; R-COMPARE-EXPORT; R-PRICE-WATCHLIST; R-DOCTOR-EXIT-CODES; R-CDP-PORT-OWNER; R-OLD-BUILD-INFO; R-HTTP-CORS-PNA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _config_block: Today's per-source mcpServers block (kept for --per-source).
@@ -18,7 +18,7 @@
 # next_step: One fixed next-step string for a source that is not ok.
 # _budget_refusal / _run_one_selfcheck: Preserve budget reasons; classify broken checkers separately.
 # _run_selfchecks / _health_steps / _health_exit_code: Shared doctor pipeline; healthy, drift, blocked, hard failure.
-# cmd_browser: browser status, browser show and browser start.
+# cmd_browser: browser status, show, start and verified stop.
 # cmd_unblock: Open the pages a human passes, then re-check those sources.
 # _detected_clients / cmd_setup: Detect clients, write configs and walk an operator to the first answer.
 # cmd_install / cmd_doctor / main: The verbs.
@@ -46,7 +46,7 @@ from mcp_core.redact import redact_error_text
 from mcp_core.source_selection import canonical
 from mcp_core.sources import CONFIG_SERVERS, DRIFT_PROBE_SOURCES, LOGIN_UNBLOCK_SOURCES, SELFCHECKS
 
-from marketplace_connector import __version__, unblock
+from marketplace_connector import __version__, cli_cleanup, unblock
 from marketplace_connector.capabilities import CAPABILITIES, browser_backed
 from marketplace_connector.unblock import UNBLOCK_PAGES
 
@@ -114,28 +114,28 @@ DOCTOR_FAILURE_EXIT = 4
 # The usage screen. Short on purpose: it is read in a terminal, and the
 # details live in docs/QUICKSTART.md.
 USAGE = """marketplace-mcp — Operator CLI and unified server for the marketplace connectors.
-
 Usage:
   marketplace-mcp                  start the unified MCP server (stdio)
   marketplace-mcp setup            wire a detected client and check the first sources
   marketplace-mcp install <client> write client config (--profile compare|decision|full)
   marketplace-mcp config --client  render JSON/TOML/CLI/HTTP snippet for 9 MCP hosts
-  marketplace-mcp doctor [source]  connector selfchecks (--local: fast offline diagnostics)
+  marketplace-mcp doctor [source]  connector selfchecks (--local: offline diagnostics; --cleanup: preview)
   marketplace-mcp compare <query>  compare prices or export JSON (--format table|markdown|csv|json)
   marketplace-mcp watchlist <verb> opt-in local SQLite price watches (list|add|remove)
   marketplace-mcp browser status   check the scraping Chrome and where its window is
   marketplace-mcp browser show     bring the scraping Chrome window on-screen
   marketplace-mcp browser start    launch the scraping Chrome on-screen (--hidden: off-screen)
+  marketplace-mcp browser stop     drain operations and stop only verified scraping Chrome
+  marketplace-mcp cleanup          preview stale resources (--apply to clean; --processes or --artifacts)
   marketplace-mcp unblock [source] open the page a human passes, wait, then re-check
   marketplace-mcp serve [opts]     serve over HTTP (--port, --cors, --cors-origins)
-  marketplace-mcp help             show this text
+  marketplace-mcp help             see also: baseline validate, trace <id>
 
 Examples:
   marketplace-mcp setup
   marketplace-mcp install claude --write --profile full
   marketplace-mcp doctor --local --json
   marketplace-mcp unblock ozon --dry-run
-
 Doctor exits: 0 healthy, 1 drift, 2 blocked/inconclusive, 3 status-write, 4 failure.
 Read more: docs/QUICKSTART.md"""
 
@@ -1149,7 +1149,9 @@ async def _run_one_selfcheck(name: str, module_path: str, tool_name: str) -> tup
         refused_before = len(budget.refused) if budget is not None else 0
         module = __import__(module_path, fromlist=[tool_name])
         tool = getattr(module, tool_name)
-        result = await tool()
+        from marketplace_connector.cli_baseline import run_reviewed_probe
+
+        result = await run_reviewed_probe(name, tool)
         status = str(_attr(result, "status", "unknown"))
         if status not in {"success", "drift_detected", "inconclusive"}:
             raise ValueError(f"unknown selfcheck status {status!r}")
@@ -1378,6 +1380,8 @@ def cmd_doctor(argv: list[str]) -> int:
     is replaced atomically, never appended to — a monitoring reader always
     gets one complete snapshot.
     """
+    if "--cleanup" in argv:
+        return _emit_cli(cli_cleanup.cleanup(argv, doctor=True))
     if "--local" in argv:
         from marketplace_connector.cli_dx import run_local_doctor_cli
 
@@ -1451,7 +1455,7 @@ def cmd_doctor(argv: list[str]) -> int:
 
 
 def cmd_browser(argv: list[str]) -> int:
-    """``browser status`` / ``show`` / ``start`` — the operator's view of the Chrome.
+    """``browser status`` / ``show`` / ``start`` / ``stop`` — the operator's view of the Chrome.
 
     ``status`` says whether the CDP endpoint answers, which Chrome it is and
     where its window is; ``show`` brings that window back on-screen so a human
@@ -1460,10 +1464,12 @@ def cmd_browser(argv: list[str]) -> int:
     None of them sends a request to any website.
     """
     if not argv:
-        print("browser needs a verb: status, show or start", file=sys.stderr)
+        print("browser needs a verb: status, show, start or stop", file=sys.stderr)
         return 2
     verb = argv[0]
     rest = argv[1:]
+    if verb == "stop":
+        return _emit_cli(cli_cleanup.stop(rest))
     if verb == "start":
         hidden = False
         for arg in rest:
@@ -1483,7 +1489,7 @@ def cmd_browser(argv: list[str]) -> int:
         return _browser_status()
     if verb == "show":
         return _browser_show()
-    print(f"unknown browser verb {verb!r}; expected status, show or start", file=sys.stderr)
+    print(f"unknown browser verb {verb!r}; expected status, show, start or stop", file=sys.stderr)
     return 2
 
 
@@ -1956,22 +1962,17 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_setup(rest)
     if command == "install":
         return cmd_install(rest)
-    if command == "config":
-        from marketplace_connector.cli_dx import run_config_cli
+    if command in {"config", "compare", "watchlist", "baseline", "trace"}:
+        from marketplace_connector.cli_dx import run_read_cli
 
-        return _emit_cli(run_config_cli(rest))
+        return _emit_cli(run_read_cli(command, rest))
     if command == "doctor":
         return cmd_doctor(rest)
-    if command == "compare":
-        from marketplace_connector.cli_dx import run_compare_cli
-
-        return _emit_cli(run_compare_cli(rest))
-    if command == "watchlist":
-        from marketplace_connector.cli_dx import run_watchlist_cli
-
-        return _emit_cli(run_watchlist_cli(rest))
     if command == "browser":
         return cmd_browser(rest)
+    if command == "cleanup":
+        stream = sys.stderr if "--json" in rest else sys.stdout
+        return _emit_cli(cli_cleanup.cleanup(rest, preview=lambda text: print(text, file=stream, flush=True)))
     if command == "unblock":
         return cmd_unblock(rest)
     if command == "serve":
@@ -1979,7 +1980,7 @@ def main(argv: list[str] | None = None) -> int:
 
         return serve_cli(rest, prog="marketplace-mcp serve", default_http=True)
     print(
-        f"unknown command {command!r}; expected setup, install, config, doctor, compare, watchlist, browser, unblock or serve",
+        f"unknown command {command!r}; expected setup, install, config, doctor, compare, watchlist, baseline, trace, browser, cleanup, unblock or serve",
         file=sys.stderr,
     )
     print(usage, file=sys.stderr)

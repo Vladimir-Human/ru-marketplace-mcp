@@ -26,8 +26,8 @@ a connector test that patches its module's ``cffi.get`` on the seam it knows.
 # START_MODULE_CONTRACT
 # PURPOSE: Provide the shared connector assembly — pacing, refusal errors, capped reads and paced CDP extraction.
 # SCOPE: Mechanism only; per-source state stays in each connector, curl_cffi arrives as an argument and chrome_cdp imports lazily.
-# DEPENDS: mcp_core.challenge,pacing,errors; M-ATTEMPT-DEADLINE; stdlib asyncio,json,re,urllib.parse; the caller's curl_cffi get; M-CHROME-CDP inside render_json.
-# LINKS: M-KIT; M-CHALLENGE; M-PACING; M-ERRORS; M-ATTEMPT-DEADLINE; M-CHROME-CDP; R-TRANSPORT; R-INPUT-TRUST; R-CDP-NAV-TIMEOUT.dom-parsed; R-CDP-QUEUE-CREDIT; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs; R-OUTPUT-PAGE-URLS.
+# DEPENDS: mcp_core.challenge,pacing,errors,tracing; M-ATTEMPT-DEADLINE; stdlib asyncio,json,re,urllib.parse; the caller's curl_cffi get; M-CHROME-CDP inside render_json.
+# LINKS: M-KIT; M-CHALLENGE; M-PACING; M-ERRORS; M-TRACING; M-ATTEMPT-DEADLINE; M-CHROME-CDP; R-TRACING.stages; R-TRANSPORT; R-INPUT-TRUST; R-CDP-NAV-TIMEOUT.dom-parsed; R-CDP-QUEUE-CREDIT; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs; R-OUTPUT-PAGE-URLS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # polite_wait: Enforce this source's pacing gap, reading the connector's live min_gap.
@@ -53,6 +53,7 @@ from typing import Any
 from mcp_core.challenge import BOT_CHECK_PATH, on_bot_check_page
 from mcp_core.errors import ParserDriftError, TransportDownError, raise_tool_error
 from mcp_core.pacing import Pacer
+from mcp_core.tracing import span
 from mcp_core.transport.attempt_deadline import bounded_attempt
 
 __all__ = [
@@ -225,29 +226,32 @@ def sync_curl_get(
     kwargs: dict[str, Any] = {}
     if proxy:
         kwargs["proxies"] = {"http": proxy, "https": proxy}
-    r = get(
-        url, headers=headers, impersonate=impersonate, timeout=timeout, stream=True, allow_redirects=False, **kwargs
-    )
-    try:
-        encoding = r.encoding or "utf-8"
-        chunks: list[bytes] = []
-        total = 0
-        for chunk in r.iter_content(chunk_size=64 * 1024):
-            total += len(chunk)
-            if total > max_body_bytes:
-                raise ValueError(f"body exceeds {max_body_bytes} bytes (aborted at {total} during stream)")
-            chunks.append(chunk)
-        body = b"".join(chunks)
+    with span("http", attempt=1) as stage:
+        r = get(
+            url, headers=headers, impersonate=impersonate, timeout=timeout, stream=True, allow_redirects=False, **kwargs
+        )
         try:
-            text = body.decode(encoding, errors="replace")
-        except (LookupError, TypeError):
-            text = body.decode("utf-8", errors="replace")
-        return r.status_code, text
-    finally:
-        try:
-            r.close()
-        except Exception:
-            pass
+            stage.http_status(r.status_code)
+            encoding = r.encoding or "utf-8"
+            chunks: list[bytes] = []
+            total = 0
+            for chunk in r.iter_content(chunk_size=64 * 1024):
+                total += len(chunk)
+                if total > max_body_bytes:
+                    stage.set_status("error", error_code="body_too_large")
+                    raise ValueError(f"body exceeds {max_body_bytes} bytes (aborted at {total} during stream)")
+                chunks.append(chunk)
+            body = b"".join(chunks)
+            try:
+                text = body.decode(encoding, errors="replace")
+            except (LookupError, TypeError):
+                text = body.decode("utf-8", errors="replace")
+            return r.status_code, text
+        finally:
+            try:
+                r.close()
+            except Exception:
+                pass
 
 
 async def render_json(
@@ -278,17 +282,20 @@ async def render_json(
     async with lock:
         await wait()
         page_options: dict[str, Any] = {"wait_for_dom_parsed": True} if wait_for_dom_parsed else {}
-        async with open_page(url, wait_ms=wait_ms, allowed_hosts=allowed_hosts, **page_options) as page:
-            raw = await asyncio.wait_for(page.evaluate(extract_js), timeout=evaluate_timeout)
-    if not isinstance(raw, str) or len(raw.encode()) > max_body_bytes:
-        raise_tool_error(TransportDownError("extracted page data missing or over the body cap"))
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        # The extractor returns JSON.stringify output, so text that is not JSON
-        # means the extractor itself broke: parser drift, as AliExpress reports
-        # the same case, not a bare JSONDecodeError (R-ERRORS).
-        raise_tool_error(ParserDriftError("page extractor returned non-JSON data"))
-    if not isinstance(data, dict):
-        raise_tool_error(ParserDriftError("page extractor returned a non-object payload"))
-    return data
+        with span("browser.render"):
+            async with open_page(url, wait_ms=wait_ms, allowed_hosts=allowed_hosts, **page_options) as page:
+                with span("extract"):
+                    raw = await asyncio.wait_for(page.evaluate(extract_js), timeout=evaluate_timeout)
+    with span("result.validate"):
+        if not isinstance(raw, str) or len(raw.encode()) > max_body_bytes:
+            raise_tool_error(TransportDownError("extracted page data missing or over the body cap"))
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            # The extractor returns JSON.stringify output, so text that is not JSON
+            # means the extractor itself broke: parser drift, as AliExpress reports
+            # the same case, not a bare JSONDecodeError (R-ERRORS).
+            raise_tool_error(ParserDriftError("page extractor returned non-JSON data"))
+        if not isinstance(data, dict):
+            raise_tool_error(ParserDriftError("page extractor returned a non-object payload"))
+        return data

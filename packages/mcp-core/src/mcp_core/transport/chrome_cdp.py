@@ -12,8 +12,8 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 # START_MODULE_CONTRACT
 # PURPOSE: Drive owned tabs in the operator's authenticated Chrome over CDP.
 # SCOPE: Dedicated-profile autostart, loopback fallback port reuse/selection, Playwright/raw fallback, host policy, snapshots and opt-in Ozon OS identity.
-# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,raw_targets; stdlib.
-# LINKS: M-CHROME-CDP; M-CDP-PORT; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4.
+# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,lifecycle,raw_targets; stdlib.
+# LINKS: M-CHROME-CDP; M-CDP-PORT; M-BROWSER-LIFECYCLE; R-MANAGED-LIFECYCLE; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # PageLike: Specify the evaluate/url surface shared by both page implementations.
@@ -85,7 +85,8 @@ from playwright.async_api import TimeoutError as _PlaywrightTimeoutError
 
 from mcp_core.errors import ConnectorError, ErrorCode, TransportDownError, raise_tool_error
 from mcp_core.redact import redact_error_text
-from mcp_core.transport import cdp_port, nav_guard
+from mcp_core.tracing import span
+from mcp_core.transport import cdp_port, lifecycle, nav_guard
 from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_budget
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
 from mcp_core.transport.raw_targets import close_target
@@ -134,11 +135,7 @@ _PORT_STATE_LOCK = threading.Lock()
 _active_fallback_port: int | None = None
 SCRAPING_PROFILE = os.environ.get("CHROME_SCRAPING_PROFILE", str(_default_profile_dir()))
 
-# Keep the scraping window out of the operator's way without going headless:
-# Windows parks it off-screen, macOS opens tabs in the background and hides the
-# app (⌘H) so it never takes focus or drags the desktop to its Space. A real
-# (non-headless) window keeps Chrome's renderer fingerprint intact, which is the
-# whole point of using CDP instead of a headless scraper.
+# Keep headed Chrome off-screen (Windows) or hidden (macOS) without changing its renderer fingerprint.
 STEALTH = os.environ.get("CHROME_STEALTH", "1") != "0"
 
 # Opt-in headless mode for Linux hosts with no display. Anti-bot systems detect
@@ -189,12 +186,7 @@ def _chrome_candidates() -> list[str]:
 
 _AUTOSTART_LOCK = asyncio.Lock()
 
-# A failed autostart is remembered for this long. Without it, a fan-out over the
-# CDP sources (compare_prices queries several of them at once) queues each
-# caller on _AUTOSTART_LOCK and pays the full bounded readiness wait again, so a
-# dead Chrome turns one slow failure into minutes of them. The window is short
-# on purpose: the operator may start Chrome by hand, and the cheap loopback
-# probe still wins over a remembered failure.
+# Avoid serializing a fan-out behind repeated slow failures. A ready endpoint always wins over this cache.
 _AUTOSTART_FAILURE_TTL_S = 45.0
 _autostart_failure: tuple[float, str] | None = None
 
@@ -293,9 +285,7 @@ def _running_as_root() -> bool:
     return bool(geteuid and geteuid() == 0)
 
 
-# The process the last real launch spawned. Both launch paths hold
-# _AUTOSTART_LOCK from the spawn to the end of the port wait, so the reason
-# built after a silent port always reads its own launch.
+# Both launch paths retain this child under _AUTOSTART_LOCK through the port wait.
 _last_spawn: Any = None
 
 
@@ -309,7 +299,7 @@ def _start_chrome_with_cdp(*, stealth: bool = STEALTH, extra_flags: tuple[str, .
 
     try:
         profile_dir = Path(SCRAPING_PROFILE)
-        profile_dir.mkdir(parents=True, exist_ok=True)
+        new_profile = lifecycle.prepare_profile(profile_dir)
     except OSError as exc:
         return False, f"unusable scraping profile {SCRAPING_PROFILE!r}: {exc}"
 
@@ -333,7 +323,7 @@ def _start_chrome_with_cdp(*, stealth: bool = STEALTH, extra_flags: tuple[str, .
 
     # Anchor to about:blank so Chrome survives the connector closing its last
     # tab — otherwise every call pays the full spawn + CDP-bind wait again.
-    args.extend(extra_flags)
+    args.extend(extra_flags or (lifecycle.launch_marker(),))
     args.append("about:blank")
 
     try:
@@ -350,6 +340,7 @@ def _start_chrome_with_cdp(*, stealth: bool = STEALTH, extra_flags: tuple[str, .
             )
     except Exception as exc:
         return False, f"failed to spawn chrome: {exc}"
+    lifecycle.record_launch(_last_spawn, profile_dir, CDP_HOST, CDP_PORT, new_profile=new_profile)
     return True, f"started chrome with profile {profile_dir}"
 
 
@@ -423,14 +414,17 @@ async def _launch_and_wait(
         if previous[0] != CDP_PORT:
             _set_active_port(previous[0], fallback=previous[1] is not None)
         return False, msg, False
-    if await _wait_for_cdp_port(timeout_s) is CdpPortState.UNREACHABLE:
-        return False, _unbound_reason(timeout_s), False
-    used_fb = _active_fallback_port is not None and _active_fallback_port == CDP_PORT
-    pid = getattr(_last_spawn, "pid", None)
-    await asyncio.to_thread(cdp_port.sync_persisted_port, SCRAPING_PROFILE, CDP_PORT, CDP_HOST, used_fb, pid)
+    # The first launch creates its management directory after the outer lease check.
+    with lifecycle.browser_operation():
+        if await _wait_for_cdp_port(timeout_s) is CdpPortState.UNREACHABLE:
+            return False, _unbound_reason(timeout_s), False
+        used_fb = _active_fallback_port is not None and _active_fallback_port == CDP_PORT
+        pid = getattr(_last_spawn, "pid", None)
+        await asyncio.to_thread(cdp_port.sync_persisted_port, SCRAPING_PROFILE, CDP_PORT, CDP_HOST, used_fb, pid)
     return True, msg, False
 
 
+@lifecycle.browser_call
 async def _ensure_cdp_running(timeout_s: float = 12.0) -> tuple[bool, str]:
     """Ensure Chrome listens on loopback CDP, caching autostart failures briefly."""
     async with _AUTOSTART_LOCK:
@@ -454,6 +448,7 @@ async def _ensure_cdp_running(timeout_s: float = 12.0) -> tuple[bool, str]:
         return True, msg
 
 
+@lifecycle.browser_call
 async def start_browser(*, visible: bool = True) -> dict[str, Any]:
     """Start the scraping Chrome for a human, on-screen by default.
 
@@ -640,6 +635,7 @@ class _CdpConnectTimeout(TransportDownError, RuntimeError):
     """
 
 
+@lifecycle.browser_context
 @asynccontextmanager
 async def get_browser() -> AsyncIterator[Browser]:
     """Connect to the operator's Chrome over CDP, auto-starting it if needed."""
@@ -660,12 +656,14 @@ async def get_browser() -> AsyncIterator[Browser]:
         yield browser
 
 
+@lifecycle.browser_context
 @asynccontextmanager
 async def _attach_browser() -> AsyncIterator[Browser]:
     """Attach after readiness has been checked, without starting Chrome."""
     async with async_playwright() as p:
         try:
-            browser = await p.chromium.connect_over_cdp(CDP_URL, timeout=10_000)
+            with span("cdp.attach"):
+                browser = await p.chromium.connect_over_cdp(CDP_URL, timeout=10_000)
         except _PlaywrightTimeoutError as exc:
             tabs = None
             try:
@@ -765,15 +763,7 @@ async def probe_session(*, timeout_s: float = 15.0) -> dict[str, object]:
     return result
 
 
-# ---------------------------------------------------------------------------
-# Raw-CDP fallback
-#
-# Playwright can time out while initializing existing tabs during its attach,
-# even when the same browser still answers plain CDP over the websocket.
-# Everything below drives one tab over that raw protocol, exposing exactly the
-# two things the connectors use from a Playwright Page: ``evaluate`` and
-# ``url``. It only ever runs when the Playwright attach timed out.
-# ---------------------------------------------------------------------------
+# Raw CDP drives one tab directly when Playwright times out during attachment.
 
 # START_BLOCK_NAVIGATION_TIMEOUT
 _DEFAULT_NAV_TIMEOUT_MS = 20_000.0
@@ -1294,6 +1284,7 @@ async def reveal_owned_page(page: PageLike) -> bool:
                 pass
 
 
+@lifecycle.browser_context
 @asynccontextmanager
 async def _browser_cdp_channel() -> AsyncIterator[_RawCdpPage]:
     """A browser-level CDP channel: commands that need no owned page.
@@ -1416,6 +1407,7 @@ def _show_bounds(bounds: Mapping[str, Any]) -> dict[str, int]:
     }
 
 
+@lifecycle.browser_call
 async def show_browser_window(target_id: str | None = None) -> dict[str, Any]:
     """Bring the scraping Chrome window on-screen and activate a page target.
 
@@ -1480,6 +1472,7 @@ async def show_browser_window(target_id: str | None = None) -> dict[str, Any]:
     }
 
 
+@lifecycle.browser_call
 async def open_tabs(urls: list[str]) -> dict[str, Any]:
     """Open each URL in a new tab of the scraping Chrome, in order.
 
@@ -1572,6 +1565,7 @@ def _create_target_params() -> dict[str, Any]:
     return {"url": "about:blank", "background": True} if bg else {"url": "about:blank"}
 
 
+@lifecycle.browser_context
 @asynccontextmanager
 async def _raw_cdp_page(
     url: str,
@@ -1637,7 +1631,8 @@ async def _raw_cdp_page(
                     )
                 nav_options = {"wait_for_dom_parsed": True} if wait_for_dom_parsed else {}
                 async with nav_guard.raw_guard(page, allowed_hosts=allowed_hosts):
-                    status = await page.goto_and_status(url, navigation_timeout_ms=timeout_ms, **nav_options)
+                    with span("browser.navigate", fallback="timeout"):
+                        status = await page.goto_and_status(url, navigation_timeout_ms=timeout_ms, **nav_options)
                 if status in _NAV_FAIL_STATUSES:
                     raise NavBlocked(status, page.url)
                 if wait_ms > 0:
@@ -1718,6 +1713,7 @@ async def open_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
         yield popup
 
 
+@lifecycle.browser_context
 @asynccontextmanager
 async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collection[str]) -> AsyncIterator[_RawCdpPage]:
     """Open, attribute, budget, check and finally close one raw-CDP popup.
@@ -2107,9 +2103,10 @@ async def _playwright_page(
             wait_until: Literal["commit", "domcontentloaded"] = "commit" if wait_for_dom_parsed else "domcontentloaded"
             deadline = asyncio.get_running_loop().time() + timeout_ms / 1000
             async with nav_guard.playwright_guard(ctx, page, allowed_hosts=allowed_hosts):
-                resp = await _goto_playwright(
-                    page, url, wait_until=wait_until, timeout_ms=timeout_ms, wait_for_dom_parsed=wait_for_dom_parsed
-                )
+                with span("browser.navigate"):
+                    resp = await _goto_playwright(
+                        page, url, wait_until=wait_until, timeout_ms=timeout_ms, wait_for_dom_parsed=wait_for_dom_parsed
+                    )
                 status = resp.status if resp is not None else None
                 if status in _ANTIBOT_RECHECK_STATUSES:
                     deadline = max(deadline, asyncio.get_running_loop().time() + _ANTIBOT_RECHECK_S)
@@ -2163,6 +2160,7 @@ class NavigationPolicyError(RuntimeError):
         super().__init__("CDP navigation left the allowed host policy")
 
 
+@lifecycle.browser_context
 @asynccontextmanager
 # START_CONTRACT: open_page
 # PURPOSE: Yield one owned authenticated page with bounded navigation and cleanup.
@@ -2250,7 +2248,8 @@ async def open_page(
     finally:
         permit.release()
     try:
-        yield page
+        with span("browser.session"):
+            yield page
     finally:
         await stack.aclose()
 

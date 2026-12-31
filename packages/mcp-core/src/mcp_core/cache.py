@@ -38,6 +38,8 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any, TypeVar, cast
 
+from mcp_core.tracing import cache_lookup
+
 T = TypeVar("T")
 
 __all__ = ["CacheStats", "TTLCache", "normalize_cache_key"]
@@ -162,12 +164,14 @@ class TTLCache[T]:
         if entry is None:
             return False, None
         expires_at, value = entry
-        if expires_at <= self._now():
+        now = self._now()
+        if expires_at <= now:
             del self._data[key]
             self.stats.expirations += 1
             return False, None
         self._data.move_to_end(key)
         self.stats.hits += 1
+        cache_lookup(True, age_s=max(0.0, now - (expires_at - self._ttl)))
         return True, value
 
     def get_entry(self, key: Hashable) -> tuple[bool, T | None]:
@@ -175,6 +179,7 @@ class TTLCache[T]:
         hit, value = self._peek_live(key)
         if not hit:
             self.stats.misses += 1
+            cache_lookup(False)
             return False, None
         return True, value
 
@@ -250,6 +255,7 @@ class TTLCache[T]:
         """
         if not self.enabled:
             self.stats.misses += 1
+            cache_lookup(False)
             return await factory(), False
         hit, cached = self._peek_live(key)
         if hit:

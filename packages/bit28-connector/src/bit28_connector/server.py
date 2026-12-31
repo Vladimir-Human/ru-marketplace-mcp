@@ -481,6 +481,7 @@ async def bit28_selfcheck(ctx: Context | None = None) -> Bit28SelfcheckResponse:
         # 1) Search probe — also supplies a live slug for the chained card probe.
         try:
             search = await bit28_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
+            R.observe("search", search)
             priced = [item for item in search.items if item.price_rub is not None]
             reason = R.price_gate(len(search.items), len(priced))
             healthy = bool(search.items) and bool(priced) and search.meta.healthy
@@ -510,6 +511,7 @@ async def bit28_selfcheck(ctx: Context | None = None) -> Bit28SelfcheckResponse:
         if probe_target:
             try:
                 card = await bit28_card(product_id_or_url=probe_target, include_reviews=True, ctx=None)
+                R.observe("card", card)
                 healthy = (
                     bool(card.title) and (card.price_rub is not None or card.in_stock is False) and card.meta.healthy
                 )

@@ -370,6 +370,7 @@ async def apteka_selfcheck(ctx: Context | None = None) -> AptekaSelfcheckRespons
         _reject_qrator_wall(search_payload, "__selfcheck__")
         _mark_render_ok()
         items, total, _is_empty, _warnings = extract.search_items_from_payload(search_payload)
+        R.observe("search", {"items": items})
         identified = len(items)
         priced = sum(1 for item in items if item.price_rub is not None or item.min_price_rub is not None)
         gate = R.price_gate(identified, priced)
@@ -413,6 +414,7 @@ async def apteka_selfcheck(ctx: Context | None = None) -> AptekaSelfcheckRespons
             _reject_qrator_wall(card_payload, "__selfcheck__")
             _mark_render_ok()
             card, card_warnings = extract.card_from_payload(card_payload, expected_id=first_id)
+            R.observe("card", card)
             if not card.title:
                 checks["card"] = R.selfcheck_entry(
                     "drift", baseline=first_id, reason="missing_title", notes=["card has no title"]

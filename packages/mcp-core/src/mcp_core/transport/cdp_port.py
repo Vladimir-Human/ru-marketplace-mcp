@@ -10,8 +10,8 @@ Chrome without ever attaching to an unrelated browser on another port.
 # START_MODULE_CONTRACT
 # PURPOSE: Manage CDP host/port env parsing, persisted scraping-profile port state, and loopback free-port fallback.
 # SCOPE: Loopback-only fallback policy, atomic .cdp-port.json I/O, candidate range parsing, and bind-verified free port selection.
-# DEPENDS: mcp_core.logging; mcp_core.transport.cdp_probe; stdlib errno,json,math,os,socket,tempfile,threading,time,collections.abc,pathlib.
-# LINKS: M-CDP-PORT; M-CDP-PROBE; M-CHROME-CDP; R-CDP-PORT-FALLBACK; R-CDP-PORT-OWNER.
+# DEPENDS: mcp_core.logging; mcp_core.transport.cdp_probe; stdlib errno,json,math,os,socket,stat,tempfile,threading,time,collections.abc,pathlib.
+# LINKS: M-CDP-PORT; M-CDP-PROBE; M-CHROME-CDP; R-CDP-PORT-FALLBACK; R-CDP-PORT-OWNER; R-MANAGED-LIFECYCLE.cleanup.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # port_from_env: Parse CHROME_CDP_PORT into a valid port number, defaulting to 9222.
@@ -23,6 +23,7 @@ Chrome without ever attaching to an unrelated browser on another port.
 # default_profile_dir: Resolve the platform-appropriate dedicated scraping profile path.
 # fallback_allowed: Decide whether automatic loopback fallback is permitted for the active config.
 # fallback_candidate_ports: Parse CHROME_CDP_PORT_RANGE or return default 9223..9232.
+# parse_port_record: Validate bounded, unambiguous metadata without probing a peer.
 # read_persisted_port: Read and validate a loopback port from SCRAPING_PROFILE/.cdp-port.json.
 # write_persisted_port: Atomically persist a launched loopback fallback port without leaking paths.
 # clear_persisted_port: Remove a stale regular .cdp-port.json when launching on the default port.
@@ -41,12 +42,14 @@ import json
 import math
 import os
 import socket
+import stat
 import sys
 import tempfile
 import threading
 import time
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
+from typing import Any
 
 from mcp_core.logging import log_event
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
@@ -222,45 +225,76 @@ def port_file_path(profile_dir: str | Path) -> Path:
     return Path(profile_dir) / PORT_FILE_NAME
 
 
+def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise ValueError("duplicate metadata field")
+    return data
+
+
+def parse_port_record(raw: bytes) -> dict[str, Any] | None:
+    """One decoder for startup, ownership checks and cleanup; the PID is never authority."""
+    if not raw or len(raw) > _PORT_FILE_MAX_BYTES:
+        return None
+    try:
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    port, host, pid = data.get("port"), data.get("host"), data.get("pid")
+    if type(port) is not int or not 1 <= port <= 65535:
+        return None
+    if host is not None and (not isinstance(host, str) or host not in LOOPBACK_HOSTS):
+        return None
+    if pid is not None and (type(pid) is not int or not 1 < pid < 2**31):
+        return None
+    updated = data.get("updated_at")
+    if updated is not None and (type(updated) not in (int, float) or not 0 <= updated < math.inf):
+        return None
+    return data
+
+
+def project_port_record(data: dict[str, Any]) -> bool:
+    """Startup also accepts older minimal files. Mutation needs the complete writer schema."""
+    return (
+        set(data) == {"version", "host", "port", "pid", "updated_at"}
+        and type(data["version"]) is int
+        and data["version"] == 1
+        and data["host"] in LOOPBACK_HOSTS
+        and data["updated_at"] is not None
+    )
+
+
 def read_persisted_port(profile_dir: str | Path) -> int | None:
     """Read a validated loopback port from ``SCRAPING_PROFILE/.cdp-port.json``."""
     path = port_file_path(profile_dir)
     with _PERSIST_LOCK:
         try:
-            if path.is_symlink() or not path.is_file():
+            info = path.lstat()
+            if (
+                path.is_symlink()
+                or not stat.S_ISREG(info.st_mode)
+                or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            ):
                 return None
             raw = b""
             for attempt in range(_READ_RETRIES):
                 try:
                     with path.open("rb") as handle:
+                        if not os.path.samestat(info, os.fstat(handle.fileno())):
+                            return None
                         raw = handle.read(_PORT_FILE_MAX_BYTES + 1)
                     break
                 except PermissionError:
                     if attempt == _READ_RETRIES - 1:
                         raise
                     time.sleep(_REPLACE_BASE_DELAY_S)
-            if not raw or len(raw) > _PORT_FILE_MAX_BYTES:
-                return None
-            data = json.loads(raw.decode("utf-8"))
-        except (OSError, UnicodeDecodeError, ValueError):
+        except OSError:
             return None
-    if not isinstance(data, dict):
-        return None
-    port = data.get("port")
-    if not isinstance(port, int) or isinstance(port, bool) or not (1 <= port <= 65535):
-        return None
-    host = data.get("host")
-    if host is not None and (not isinstance(host, str) or host not in LOOPBACK_HOSTS):
-        return None
-    updated_at = data.get("updated_at")
-    if updated_at is not None and (
-        not isinstance(updated_at, (int, float))
-        or isinstance(updated_at, bool)
-        or not math.isfinite(updated_at)
-        or updated_at < 0
-    ):
-        return None
-    return port
+    record = parse_port_record(raw)
+    return record["port"] if record is not None else None
 
 
 def _atomic_replace(src: Path, dst: Path) -> None:
