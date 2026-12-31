@@ -1,7 +1,14 @@
 # Working on ru-marketplace-mcp
 
-Read this before you change the repository. "The owner" is the repository owner, a person;
-everything else here applies to whoever does the work, agent or human.
+This project delegates day-to-day maintenance to the agent handling the work. Decide and execute within the requested scope; do not turn routine engineering decisions into questions for a person.
+
+## Decisions the maintainer can make
+
+- Triage issues, choose the order and design, reproduce failures, edit code and its paired docs, add checks, and prepare local commits without a separate confirmation. Work on an independent task when one dependency is unavailable.
+- For a requested project change, manage ordinary topic branches, PRs and issue status. Merge only after independent review and green required CI on the exact head. Close an issue only with evidence for its acceptance criteria, or record why it is a duplicate or out of scope. Never use administrator bypass.
+- A compatible extension is pre-authorized when old inputs, defaults and output meanings still work. Name the intended schema delta first, run old and new client examples, and inspect the generated diff. Reject unrelated changes. This is not permission to silence a failing test or raise a budget.
+- An unavailable store is not a reason to stop the entire comparison. Continue with the other selected sources, mark the coverage gap once, and preserve the affected source’s diagnostic details. Never represent a partial answer as exhaustive.
+- This delegation does not authorize spending, changing accounts or permissions, deleting user data, breaking public contracts, or publishing a release. Keep human-only steps, transport boundaries and external service rules intact. Host and user instructions take precedence.
 
 ## Do not break
 
@@ -47,11 +54,11 @@ These rules win over older guidance in other files; report a conflict instead of
 - GRACE: done means requirement → code → evidence from that exact code version; green tests alone prove nothing. Requirements and graph change in the same PR as the behaviour ([CONTRIBUTING.md](CONTRIBUTING.md#grace-1)).
 - Tests declare what they prove with `@pytest.mark.req("R-X")`; `python scripts/grace_index.py --write` regenerates `.grace/verification/index.xml` and `--check` fails on an untraced requirement or a stale index. CI runs every one of those local gates on a PR's head commit, so that run is the PR's evidence and a feature PR leaves `.grace/evidence/latest.json` alone. Before a release, `--evidence` runs the local gates and writes `.grace/evidence/latest.json`, bound to the working tree by one digest; `--check-evidence` checks it (not in CI).
 - A PR that changes `packages/` adds `changes/<PR>.md` ([fragment rule](CONTRIBUTING.md#changelog-fragment-1)); `scripts/build_changelog.py` folds the fragments into `CHANGELOG.md` at release.
-- Worker agents: a brief quotes the requirement verbatim, names the files the job may touch (all inside its worktree), says "change nothing else, reword no docs", asks for a red test first and for a report listing every fake and why. The reviewer reruns every gate outside the worker's sandbox and reads every fake in the diff.
-- At most three workers at once, each in its own worktree, only when their file sets do not overlap. Merge one PR at a time; rebase the others and rerun their gates before review. Remove a worktree after its merge.
+- Scope each worker by outcome, relevant constraints and file ownership, not by a required prompt formula. Workers may update paired tests and docs in scope. Report what failed before the change, what passed after and which inputs were simulated. The integrator reads the diff, reviews every fake and runs the required gates independently.
+- Parallelize disjoint work in isolated worktrees within available machine and host capacity. Serialize shared-file edits. Merge one PR at a time; rebase the others and rerun their gates before review. Remove a worktree after its merge.
 - Never auto-resolve a conflict: read the diff against `MERGE_HEAD`. No `git stash` (worktrees share it).
 - `ci.yml` is the one shared file: a new check is a step at the end of `lint` or a new non-required job, and that rebase is done by hand. The branch ruleset does not change.
-- A failed review gets one re-brief with the notes; a second failure splits the job in two.
+- Resolve review findings against a reproducer. Split or redesign work when the same problem recurs; do not waive a check or wait for permission to try a better approach.
 - Reviewed PRs are squash-merged on green CI.
 
 ## Private material
