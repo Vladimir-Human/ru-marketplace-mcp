@@ -131,7 +131,6 @@ Usage:
   marketplace-mcp unblock [source] open the page a human passes, wait, then re-check
   marketplace-mcp serve [opts]     serve over HTTP (--port, --cors, --cors-origins)
   marketplace-mcp help             see also: baseline validate, trace <id>
-
 Examples:
   marketplace-mcp setup
   marketplace-mcp install claude --write --profile full
