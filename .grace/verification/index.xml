@@ -916,6 +916,7 @@
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_stale_litres_do_not_promote_the_unranked_kilograms" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_verified_alias_can_use_independent_stock_at_another_branch" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_verified_stock_requires_evidence_for_every_additional_sale_unit" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
+    <test file="packages/compare-connector/tests/test_basket_legacy_point.py" name="test_source_estimate_is_not_a_shared_checkout" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket_promotions.py" name="test_fixed_bundle_is_visible_only_as_a_group_and_the_delivery_cost_uses_the_same_price" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket_promotions.py" name="test_no_savings_from_other_branches_partial_refs_bad_stock_or_unknown_weight" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket_promotions.py" name="test_online_tier_and_new_offer_are_alternatives_never_double_counted" requirements="R-COMPARE-BASKET.lines" />
@@ -1038,6 +1039,7 @@
   <requirement id="R-COMPARE-CHECKOUT" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/benchmark/test_grocery_costs.py" name="test_final_cost_can_reverse_the_best_split_and_respects_compatibility" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_card_age_at_basket_decision_includes_later_items" requirements="R-COMPARE-CHECKOUT.delivery" />
+    <test file="packages/compare-connector/tests/test_basket_legacy_point.py" name="test_source_estimate_is_not_a_shared_checkout" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_a_first_order_cannot_be_claimed_at_two_points_of_the_same_chain" requirements="R-COMPARE-CHECKOUT.basket,R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_a_profile_may_not_count_stale_optional_observations_as_current" requirements="R-COMPARE-CHECKOUT.basket,R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_accepted_online_tiers_and_profile_alternatives_do_not_compound" requirements="R-COMPARE-CHECKOUT.basket" />
@@ -2232,6 +2234,7 @@
     <test file="scripts/test_replay_fields.py" name="test_pinned_replay_flags" requirements="R-GROCERY-BENCHMARK.quality,R-GROCERY-BENCHMARK.replay" />
   </requirement>
   <requirement id="R-GROCERY-LOCATION" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_basket_legacy_point.py" name="test_source_estimate_is_not_a_shared_checkout" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_checkout_receipts.py" name="test_unidentified_grocery_points_cannot_make_one_checkout" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_location_binding_replaces_the_default_and_reaches_the_private_advisor_card" requirements="R-GROCERY-LOCATION.privacy,R-GROCERY-LOCATION.routing" />
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_location_invalid_default_and_explicit_target_are_private_before_io" requirements="R-GROCERY-LOCATION.input,R-GROCERY-LOCATION.privacy" />
@@ -2276,6 +2279,7 @@
     <test file="packages/compare-connector/tests/test_verify_point.py" name="test_catalog_selector_is_not_a_stock_node" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_verify_point.py" name="test_echo_or_unconfirmed_target_cannot_verify_price" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_verify_point.py" name="test_separate_check_restores_outer_and_legacy_routes" requirements="R-GROCERY-LOCATION.privacy,R-GROCERY-LOCATION.routing" />
+    <test file="packages/compare-connector/tests/test_verify_point.py" name="test_standalone_check_uses_configured_search_store" requirements="R-GROCERY-LOCATION.evidence,R-GROCERY-LOCATION.routing" />
     <test file="packages/compare-connector/tests/test_verify_point.py" name="test_unsupported_or_invalid_location_fails_before_call" requirements="R-GROCERY-LOCATION.privacy,R-GROCERY-LOCATION.routing" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_a_selector_or_conflicting_location_is_not_the_priced_store" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_an_unconfirmed_second_checkout_is_not_complete_watch_coverage" requirements="R-GROCERY-LOCATION.evidence" />
