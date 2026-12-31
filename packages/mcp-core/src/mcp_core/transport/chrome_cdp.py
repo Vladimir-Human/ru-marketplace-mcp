@@ -12,7 +12,7 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 # START_MODULE_CONTRACT
 # PURPOSE: Drive owned tabs in the operator's authenticated Chrome over CDP.
 # SCOPE: Guarded provider dispatch; dedicated-profile autostart, fallback port reuse, Playwright/raw CDP, host policy, snapshots and opt-in Ozon OS identity.
-# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,lifecycle,providers,raw_targets; stdlib.
+# DEPENDS: Optional Playwright and websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,lifecycle,providers,raw_targets; stdlib.
 # LINKS: M-CHROME-CDP; M-CDP-PORT; M-BROWSER-LIFECYCLE; R-MANAGED-LIFECYCLE; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4; M-PROVIDERS; R-BROWSER-PROVIDER; R-TRACING.stages.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -76,14 +76,10 @@ import sys
 import threading
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any, Literal, Protocol
 from urllib.parse import urlsplit, urlunsplit
-
-from playwright.async_api import Browser, BrowserContext, Page, async_playwright
-from playwright.async_api import Error as _PlaywrightError
-from playwright.async_api import TimeoutError as _PlaywrightTimeoutError
 
 from mcp_core.errors import ConnectorError, ErrorCode, TransportDownError, raise_tool_error
 from mcp_core.redact import redact_error_text
@@ -93,23 +89,23 @@ from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_bu
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
 from mcp_core.transport.raw_targets import close_target
 
-# websockets ships with the cdp extra; stay importable without it (the raw-CDP
-# fallback raises a clear error instead).
-_websockets: Any = None
-try:
-    import websockets as _websockets_module
+# Trusted page adapters share the navigation guards and budget, not the CDP dependencies.
+async_playwright = None
+with suppress(ImportError):
+    from playwright.async_api import Browser, BrowserContext, Page
+    from playwright.async_api import Error as _PlaywrightError
+    from playwright.async_api import TimeoutError as _PlaywrightTimeoutError
+    from playwright.async_api import async_playwright as _start_playwright
 
-    _websockets = _websockets_module
-except ImportError:  # pragma: no cover - exercised only without the cdp extra
-    _websockets = None
+    async_playwright = _start_playwright
+
+_websockets: Any = None
+with suppress(ImportError):
+    import websockets as _websockets
 
 
 class PageLike(Protocol):
-    """What the connectors actually use from an opened tab.
-
-    Both a Playwright ``Page`` and the raw-CDP fallback page satisfy it, which
-    is what lets ``open_page`` fall back transparently.
-    """
+    """The connector surface shared by Playwright, raw CDP and trusted page adapters."""
 
     @property
     def url(self) -> str: ...
@@ -118,9 +114,8 @@ class PageLike(Protocol):
 
 
 def is_navigation_context_loss(exc: Exception) -> bool:
-    return isinstance(exc, _PlaywrightError) and (
-        "Execution context was destroyed, most likely because of a navigation" in str(exc)
-    )
+    message = "Execution context was destroyed, most likely because of a navigation"
+    return async_playwright is not None and isinstance(exc, _PlaywrightError) and message in str(exc)
 
 
 _LOOPBACK_HOSTS = cdp_port.LOOPBACK_HOSTS
@@ -647,6 +642,8 @@ class _CdpConnectTimeout(TransportDownError, RuntimeError):
 @asynccontextmanager
 async def get_browser() -> AsyncIterator[Browser]:
     """Connect to the operator's Chrome over CDP, auto-starting it if needed."""
+    if async_playwright is None:
+        raise TransportDownError("Playwright unavailable for Chrome CDP")
     state = (await asyncio.to_thread(_probe_active_cdp)).state
     if state is not CdpPortState.READY:
         # A HELD answer may be a Chrome another call is starting now: _ensure_cdp_running
@@ -668,6 +665,8 @@ async def get_browser() -> AsyncIterator[Browser]:
 @asynccontextmanager
 async def _attach_browser() -> AsyncIterator[Browser]:
     """Attach after readiness has been checked, without starting Chrome."""
+    if async_playwright is None:
+        raise TransportDownError("Playwright unavailable for Chrome CDP")
     async with async_playwright() as p:
         try:
             with span("cdp.attach"):
