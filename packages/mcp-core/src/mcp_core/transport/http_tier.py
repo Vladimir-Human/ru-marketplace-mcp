@@ -22,8 +22,8 @@ repeat request cannot change a client error.
 # START_MODULE_CONTRACT
 # PURPOSE: Read public endpoints politely with byte caps, bounded retries, strict no-retry on 429, and shared host cooldown propagation.
 # SCOPE: Anonymous HTTP clients; simple gateway retries or whole-operation budgets; fast-fail active host cooldowns.
-# DEPENDS: httpx; mcp_core.errors,http,pacing; stdlib asyncio,os,time,dataclasses,typing,urllib.parse.
-# LINKS: M-HTTP-TIER; M-TRANSPORT; M-HTTP; M-PACING; R-CACHE-AND-FAULT-ISOLATION.no-retry-429; R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation.
+# DEPENDS: httpx; mcp_core.errors,http,pacing,tracing; stdlib asyncio,contextlib,os,time,dataclasses,typing,urllib.parse.
+# LINKS: M-HTTP-TIER; M-TRANSPORT; M-HTTP; M-PACING; M-TRACING; R-TRACING.stages; R-CACHE-AND-FAULT-ISOLATION.no-retry-429; R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # proxy_from_env: Prefer connector proxy knobs, then conventional HTTPS/ALL proxy.
@@ -33,6 +33,8 @@ repeat request cannot change a client error.
 # HttpResponse: Hold bounded raw bytes, encoding, status, and normalized response headers.
 # read_capped_bytes: Buffer raw response chunks only within the supplied byte limit.
 # read_capped_text: Buffer decoded chunks only within the supplied byte limit.
+# http_attempt: Observe attempts, including custom retry loops, without the URL, headers or body.
+# _ObservedClient: Observe direct sends outside a measured retry loop, without guessing retries.
 # request_with_retries: Generic bounded HTTP GET/POST helper with 429 no-retry, cooldowns, and timeout mapping.
 # get_text_with_retries: Return status/text; never retry 429; enforce and record host cooldowns.
 # get_text_budgeted: Return status/text/error under one operation deadline; enforce and record host cooldowns.
@@ -44,7 +46,8 @@ from __future__ import annotations
 import asyncio
 import os
 import time
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 from urllib.parse import urlsplit
@@ -55,6 +58,7 @@ from mcp_core.errors import RateLimitedError, UpstreamTimeoutError
 from mcp_core.http import parse_retry_after
 from mcp_core.pacing import HostCooldowns, host_cooldowns, normalize_host
 from mcp_core.redact import redact_error_text
+from mcp_core.tracing import Span, current_trace, span
 
 # Gateway/overload statuses worth one more attempt. 429 is deliberately absent:
 # retrying a rate limit makes it worse. 4xx are absent because a repeat request
@@ -214,6 +218,26 @@ def _normalize_headers(raw_headers: Any) -> dict[str, str]:
     return {str(key).lower(): str(val) for key, val in raw_headers.items()}
 
 
+@contextmanager
+def http_attempt(attempt: int | None = None, provider: str | None = None) -> Iterator[Span]:
+    """Measure one attempt. Only a loop owner knows its zero-based retry ordinal."""
+    with span("http", source=provider, attempt=attempt + 1 if attempt is not None else None) as stage:
+        try:
+            yield stage
+        except httpx.HTTPStatusError as exc:
+            stage.http_status(getattr(getattr(exc, "response", None), "status_code", 0))
+            raise
+        except httpx.TimeoutException:
+            stage.set_status("timeout", error_code="timeout")
+            raise
+        except httpx.TransportError:
+            stage.set_status("error", error_code="transport_down")
+            raise
+        except BodyTooLargeError:
+            stage.set_status("error", error_code="body_too_large")
+            raise
+
+
 # START_CONTRACT: request_with_retries
 # PURPOSE: Execute a bounded HTTP request (GET/POST/etc.) with strict 429 no-retry, HostCooldowns, and timeout mapping.
 # INPUTS: AsyncClient, method, URL, byte caps, optional params/json/data/headers, retry/backoff, limiter, cooldowns, provider/label.
@@ -268,24 +292,28 @@ async def request_with_retries(
         if limiter is not None:
             await limiter.wait()
         try:
-            request = client.build_request(method, url, **build_kwargs)
-            response = await client.send(request, stream=True)
-            try:
-                resp_headers = getattr(response, "headers", None)
-                _note_http_outcome(host, response.status_code, resp_headers, active_cooldowns, default_429_cooldown_s)
-                if response.status_code >= 400 and error_body_max_bytes is not None:
-                    limit = min(max_bytes, error_body_max_bytes)
-                else:
-                    limit = max_bytes
-                raw = await read_capped_bytes(response, limit)
-                result = HttpResponse(
-                    status_code=response.status_code,
-                    raw_bytes=raw,
-                    encoding=getattr(response, "encoding", None) or "",
-                    headers=_normalize_headers(resp_headers),
-                )
-            finally:
-                await response.aclose()
+            with http_attempt(attempt, provider) as stage:
+                request = client.build_request(method, url, **build_kwargs)
+                response = await client.send(request, stream=True)
+                try:
+                    stage.http_status(response.status_code)
+                    resp_headers = getattr(response, "headers", None)
+                    _note_http_outcome(
+                        host, response.status_code, resp_headers, active_cooldowns, default_429_cooldown_s
+                    )
+                    if response.status_code >= 400 and error_body_max_bytes is not None:
+                        limit = min(max_bytes, error_body_max_bytes)
+                    else:
+                        limit = max_bytes
+                    raw = await read_capped_bytes(response, limit)
+                    result = HttpResponse(
+                        status_code=response.status_code,
+                        raw_bytes=raw,
+                        encoding=getattr(response, "encoding", None) or "",
+                        headers=_normalize_headers(resp_headers),
+                    )
+                finally:
+                    await response.aclose()
 
             if response.status_code in retryable and attempt < retries:
                 last_result = result
@@ -453,7 +481,12 @@ async def get_text_budgeted(
                 return await _drain(response)
 
         try:
-            return await asyncio.wait_for(_once(), timeout=remaining)
+            with http_attempt(attempt) as stage:
+                status, text, error = await asyncio.wait_for(_once(), timeout=remaining)
+                stage.http_status(status)
+                if error is not None:  # _drain returns only body-cap failures here.
+                    stage.set_status("error", error_code="body_too_large")
+                return status, text, error
         except httpx.HTTPStatusError as exc:
             resp = getattr(exc, "response", None)
             status_code = getattr(resp, "status_code", 0) or 0
@@ -493,6 +526,23 @@ async def get_text_budgeted(
     return 0, None, f"network: {last_exc}"
 
 
+class _ObservedClient(httpx.AsyncClient):
+    """Time direct sends, through headers for streaming callers.
+
+    Helpers that own the body, close and retries already have a wider span.
+    Consecutive sends alone do not prove a retry (e.g. bootstrap then search).
+    """
+
+    async def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        context = current_trace()
+        if context is None or context.stage == "http":
+            return await super().send(request, **kwargs)
+        with http_attempt() as stage:
+            response = await super().send(request, **kwargs)
+            stage.http_status(response.status_code)
+            return response
+
+
 def build_client(
     *,
     timeout_s: float,
@@ -508,7 +558,7 @@ def build_client(
     marketplaces answer datacenter IPs with a self-referential 307 loop, and
     following it burns the request budget instead of surfacing the block.
     """
-    return httpx.AsyncClient(
+    return _ObservedClient(
         timeout=httpx.Timeout(timeout_s, connect=connect_s),
         headers=headers or {"User-Agent": DEFAULT_USER_AGENT},
         proxy=proxy,

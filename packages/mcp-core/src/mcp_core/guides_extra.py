@@ -216,16 +216,39 @@ without an empty-search notice or challenge evidence.""",
     "compare_basket": """## Return Format
 
 BasketResponse; serialized fields and aliases are generated below.
-Each entry in `items` reports `best_offer` (from `cheapest_comparable`) and
-per-store comparable checkout prices in `store_prices_rub`; non-comparable
-accessories, wrong conditions/variants/quantities and unpriced rows are excluded.
-`single_store_totals` lists every queried store with `matched_items`,
+Choose 2..15 distinct strings (one listing each), or 2..15 grocery lines
+with `query`, positive `quantity` and `unit` (g, kg, ml, l, pcs or package).
+Keep formats separate. A plan uses `sort_by=price` and grocery sources only
+(default `@grocery`); the minimum is the cost of fulfilling the line, not a
+single pack. Weighed purchases are estimates. No delivery or guessed stock.
+Use `required_attributes` for explicit fat, egg category, type or brand.
+`preferred_brands`, `preferred_attributes` and `preferred_package_size` break
+cost ties unless `allow_substitutes=false` makes them required. Missing brand
+evidence cannot clear `excluded_brands`. `use_online_tiers=true` prices only
+eligible online pack tiers with known stock; never assume card discounts.
+
+Each entry in `items` reports `best_offer` and
+per-source prices in `store_prices_rub`; non-comparable accessories, wrong
+conditions/variants/quantities and unpriced rows are excluded. Never add those
+per-item minima to quote a single order. On Yandex Eda one source can list
+many storefronts, including different branches of the same chain. Use
+`(source, store_key)` on the chosen offer and each single-store row, not the
+seller name. An offer without a known Yandex Eda storefront can only count
+towards the split basket. `best_single_store` is still the source name; its
+first full-coverage row identifies the winning storefront. An empty `store_key`
+means source-level totals only, not verification of a specific branch. Totals
+exclude delivery. For quantity plans `best_offer.purchase` shows count, bought
+quantity, surplus, line cost and estimates. `item_offers` shows each shop’s
+picks when space permits. Shared stock is allocated in input order separately
+for single and split plans; combine overlapping needs on `stock_conflict`.
+`single_store_totals` lists stores with `matched_items`,
 `missing_items`, `complete_coverage` and `total_rub` (sum of matched items only;
 `null` when zero items matched — never `0`). Full-coverage stores rank first by
 lowest `total_rub`, followed by partial stores (most matched items, then lowest
 `total_rub`). `best_single_store` and `best_single_store_total_rub` name the
 cheapest full-coverage store, or `null` when no store covers all items.
-`split_basket_total_rub` sums each item's `best_offer.price_rub` across all
+`split_basket_total_rub` sums `best_offer.price_rub` for strings and
+`best_offer.purchase.line_total_rub` for explicit plans across all
 queried stores (`split_complete=false` and `split_missing_items` when any item
 has no comparable match); `split_savings_rub` is `best_single_store_total_rub`
 minus `split_basket_total_rub`, or `null` if no store covers all items or if
@@ -242,7 +265,9 @@ than 2 or more than 15 queries, contains blank/short (<2 chars) or duplicate
 queries, names an unknown source or unknown `@category` preset, requests a
 source deselected by `MARKETPLACE_SOURCES`, or passes invalid `sort_by` or
 `eur_rub_rate`. Per-source runtime failures do not raise — they appear in
-per-item `sources_failed` and top-level `complete=false` / `partial:` warnings.""",
+per-item `sources_failed` and top-level `complete=false` / `partial:` warnings.
+A shop that requires verification is paused for this basket only (`source_paused:`).
+Continue with the other shops. Do not present a partial comparison as exhaustive.""",
     "compare_from_url": """## Return Format
 
 UrlCompareResponse; serialized fields are generated below.

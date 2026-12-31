@@ -160,6 +160,10 @@ For machine-readable results:
 uv run marketplace-mcp doctor wildberries yandex_market --status-file status.json
 ```
 
+See [local diagnostics](OBSERVABILITY.md) for request timing, catalogue structure,
+browser ownership and cleanup previews.
+
+
 ## 4. Ask for a comparison, then verify
 
 Example request to your MCP-enabled assistant:
@@ -188,6 +192,56 @@ several differently priced SKUs.
 Cian searches real estate through its own filters. It does not participate in
 product price comparison. Taobao prices remain in yuan and do not compete with
 ruble prices.
+
+### Quantity plans
+
+Pass the following arguments directly to `compare_basket` or save this UTF-8
+JSON as `plan.json` for the CLI. Keep the list all strings or all objects.
+
+```json
+{"items": [
+  {"query": "молоко", "quantity": 2, "unit": "l", "required_attributes": {"fat": "2.5%"}},
+  {"query": "яйца", "quantity": 10, "unit": "pcs", "required_attributes": {"category": "С1"}}
+]}
+```
+
+```console
+marketplace-mcp compare --basket-lines plan.json --sources metro,auchan --format json
+```
+
+A plan searches grocery shops only (default `@grocery`) and ranks by the actual
+cost of fulfilling a line (`sort_by=price`). Use 2–15 distinct queries,
+a positive quantity and `g`, `kg`, `ml`, `l`, `pcs` or `package`. Counts must be
+whole. Ten `pcs` require evidence of the pack count; two `package` means two
+sale packs. Put the target amount in `quantity`, not in the search text.
+The parser does not convert grams to litres. An unreported sale step is not
+one kilogram. Weighed results marked `estimated` depend on the final weight.
+
+Required label attributes (`fat` percentage, egg `category`, `brand`, literal
+`type`) need positive evidence. This is not ingredient or allergy verification.
+Use `excluded_brands` to rule out a brand (unknown brands then fail closed).
+`preferred_brands`, `preferred_package_size` (e.g. `"250 g"`) and
+`preferred_attributes` break cost ties. Set `allow_substitutes` to `false` to
+make them mandatory; otherwise check `purchase.substitutions` for deviations.
+
+The default is the everyday price. Opt in with top-level `"use_online_tiers": true`
+only for explicit METRO online pack tiers with sufficient stated stock. No
+in-store, loyalty, coupon or combined discounts are inferred. Each line selects
+one SKU; the comparison does not mix sizes within a line or add delivery fees.
+If two queries select the same SKU at the same store, the planner spends the
+known stock in input order, separately for each single-store option and the
+split. It tries the next eligible offer if stock runs out. This is not a
+global solver for overlapping requests: review `stock_conflict` and combine
+duplicate needs. A quantity threshold is never pooled across lines.
+Use `purchase.line_total_rub` for the amount bought, not the single `price_rub`.
+Check `split_complete` for missing items and `complete` for failed sources.
+
+For one order, group by `(source, store_key)`, not the shop name. Where no
+storefront id is exposed, source-level sums do not confirm a physical branch.
+In the offline Yandex Eda milk/apple replay with four offers per query, two
+different branches have a 100 RUB item each. Only the common branch supplies
+both: 125 + 130 = 255 RUB. With one result per query there is no common store,
+so savings must be `null`. These are captured examples, not current prices.
 
 ## 5. Add browser-backed sources when needed
 

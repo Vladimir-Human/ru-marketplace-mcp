@@ -768,6 +768,15 @@ async def _lamoda_selfcheck_impl(ctx: Context | None) -> LamodaSelfcheckResponse
     try:
         async with asyncio.timeout(60):
             card_product = await _graphql_card("MP002XM1RMM3", ctx)
+        R.observe(
+            "card",
+            {
+                "title": card_product.get("name"),
+                "price_rub": R.coerce_price(card_product.get("price_amount")),
+                "is_available": card_product.get("is_available"),
+                "sizes": card_product.get("sizes", []),
+            },
+        )
         if not str(card_product.get("name") or "").strip():
             checks["card_graphql"] = R.selfcheck_entry(
                 "drift", baseline="graphql-products-v2", reason="parse_smoke_failed", notes=["card returned no name"]

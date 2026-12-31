@@ -6,8 +6,8 @@ context manager alive; resuming never searches for tabs or navigates again.
 # START_MODULE_CONTRACT
 # PURPOSE: Retain and resume exact client-owned browser challenge pages.
 # SCOPE: Bounded process-local leases, immutable lifetime, idle expiry and snapshots.
-# DEPENDS: mcp_core.errors,transport.chrome_cdp; stdlib asyncio,hashlib,json,time.
-# LINKS: M-BROWSER-HANDOFF; M-CHROME-CDP; M-ERRORS; M-RUNTIME; R-NAV-HOSTS.invariant; R-EARLY-BLOCK-HANDOFF.handoff.
+# DEPENDS: mcp_core.errors,transport.chrome_cdp,transport.lifecycle; stdlib asyncio,hashlib,json,time.
+# LINKS: M-BROWSER-HANDOFF; M-CHROME-CDP; M-ERRORS; M-RUNTIME; M-BROWSER-LIFECYCLE; R-MANAGED-LIFECYCLE.shutdown; R-NAV-HOSTS.invariant; R-EARLY-BLOCK-HANDOFF.handoff.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # HandoffBusyError: Distinguish concurrent reads from a full retention registry.
@@ -43,7 +43,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from mcp_core.errors import NotFoundError, TransportDownError, UpstreamTimeoutError
-from mcp_core.transport import chrome_cdp
+from mcp_core.transport import chrome_cdp, lifecycle
 from mcp_core.transport.chrome_cdp import PageLike
 
 Read = Callable[[PageLike], Awaitable[dict[str, Any]]]
@@ -238,7 +238,17 @@ def _now() -> float:
 
 async def _wait_for_request(lease: _Lease, deadline: float) -> _Request:
     async with asyncio.timeout_at(deadline):
-        return await lease.requests.get()
+        with lifecycle.handoff_wait(deadline - _now()) as check_stop:
+            if check_stop is None:
+                return await lease.requests.get()
+            # The owning worker, not the CLI, releases the retained tab. Never extend either deadline.
+            while True:
+                check_stop()
+                try:
+                    async with asyncio.timeout(0.2):
+                        return await lease.requests.get()
+                except TimeoutError:
+                    continue
 
 
 def get_handoff_id(*, scope: str | None, operation: str, url: str) -> str | None:
@@ -431,6 +441,7 @@ def handoff_diagnostics() -> dict[str, Any]:
     }
 
 
+@lifecycle.browser_call
 async def snapshot_handoff(*, scope: str | None, handoff_id: str) -> dict[str, Any]:
     """Capture a retained page owned by this client; never open or navigate a tab."""
     if not handoff_id.isascii():
@@ -474,6 +485,7 @@ async def snapshot_handoff(*, scope: str | None, handoff_id: str) -> dict[str, A
         raise
 
 
+@lifecycle.browser_call
 async def read_with_handoff(
     *,
     url: str,

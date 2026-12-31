@@ -676,6 +676,8 @@ async def playerok_selfcheck(ctx: Context | None = None) -> PlayerokSelfcheckRes
             card, card_warnings = parser.parse_card_payload(
                 card_payload, requested_kind="slug", requested_value=first_slug
             )
+            R.observe("raw_card", card_payload)
+            R.observe("card", card)
             blocking_card = R.health_warnings(card_warnings)
             if not card.title:
                 checks["card"] = R.selfcheck_entry(

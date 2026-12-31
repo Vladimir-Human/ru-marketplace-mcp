@@ -29,6 +29,7 @@ architecture gate's pure list.
 # _is_comparable_offer: Share like-for-like comparability between build_response and pick_card_candidate.
 # _size_mismatch_warning: Name the excluded offers and the asked sizes once per call.
 # _relevance_warnings: Flag a cheapest offer that probably answers a different question; name skipped outliers.
+# basket_candidates/comparable_price_floor: Price eligible purchase amounts before checking for outliers.
 # _split_comparable_outliers/_comparable_winner: Skip like-for-like offers under a quarter of their median.
 # _comparable_outlier_warning: Name the skipped offers and the chosen one's price.
 # _valid_price/_ranks_in_rubles: Enforce positive finite everyday RUB ranking.
@@ -538,6 +539,13 @@ _COMPARABLE_OUTLIER_SHARE = 0.25
 _COMPARABLE_OUTLIER_MIN_OFFERS = 4
 
 
+def comparable_price_floor(values: list[float]) -> float:
+    """Apply the same outlier rule to comparable prices, not to unrelated price bases."""
+    if len(values) < _COMPARABLE_OUTLIER_MIN_OFFERS:
+        return 0.0
+    return sorted(values)[len(values) // 2] * _COMPARABLE_OUTLIER_SHARE
+
+
 def _split_comparable_outliers(
     comparable: list[MarketOffer],
     *,
@@ -547,8 +555,9 @@ def _split_comparable_outliers(
     if len(comparable) < _COMPARABLE_OUTLIER_MIN_OFFERS:
         return [], comparable
     use_unit = sort_by == "unit_price" and all(offer.unit_price_rub is not None for offer in comparable)
-    values = sorted((offer.unit_price_rub if use_unit else offer.price_rub) or 0.0 for offer in comparable)
-    cut = values[len(values) // 2] * _COMPARABLE_OUTLIER_SHARE
+    cut = comparable_price_floor(
+        [(offer.unit_price_rub if use_unit else offer.price_rub) or 0.0 for offer in comparable]
+    )
     count = 0
     while (
         count < len(comparable)
@@ -774,6 +783,15 @@ def _select_comparable(query: str, priced: list[MarketOffer]) -> tuple[list[Mark
     return comparable, mismatch_warnings
 
 
+def _eligible_prices(offers: list[MarketOffer], in_stock_only: bool) -> list[MarketOffer]:
+    return [o for o in offers if _ranks_in_rubles(o) and (not in_stock_only or o.in_stock is True)]
+
+
+def basket_candidates(query: str, offers: list[MarketOffer], *, in_stock_only: bool) -> list[MarketOffer]:
+    """Apply identity filters before quoting; the quantity planner applies the price floor to whole lines."""
+    return _select_comparable(query, _eligible_prices(offers, in_stock_only))[0]
+
+
 def comparable_offers(
     query: str,
     offers: list[MarketOffer],
@@ -782,7 +800,7 @@ def comparable_offers(
     sort_by: SortBy = "price",
 ) -> list[MarketOffer]:
     """Return outlier-filtered comparable everyday-RUB offers in rank order (shared by compare_basket)."""
-    priced = [offer for offer in offers if _ranks_in_rubles(offer) and (not in_stock_only or offer.in_stock is True)]
+    priced = _eligible_prices(offers, in_stock_only)
     if sort_by == "unit_price":
         preferred_unit = next(iter(extract_quantities(query)), None)
         _ranked, primary, target_unit, _warnings = rank_offers_by_unit_price(priced, preferred_unit=preferred_unit)

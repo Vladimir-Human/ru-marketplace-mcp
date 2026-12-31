@@ -24,8 +24,8 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # START_MODULE_CONTRACT
 # PURPOSE: Expose read-only Metro grocery search, product cards (with wholesale tiers and reviews), and CLI selfcheck.
 # SCOPE: Paced bounded GraphQL HTTPS reads, strict article/slug/page-host validation, validated caching, tri-state selfcheck.
-# DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/http/logging/output_schema/pacing/redact/resilience/resources; parser; models_output; settings.
-# LINKS: M-METRO; M-METRO-PARSER; M-HTTP-TIER; R-NO-FABRICATION; R-INPUT-TRUST; R-NO-PERSONAL-DATA; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-STDOUT.
+# DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/http/logging/output_schema/pacing/redact/resilience/resources/tracing; parser; models_output; settings.
+# LINKS: M-METRO; M-METRO-PARSER; M-HTTP-TIER; M-TRACING; R-TRACING.stages; R-NO-FABRICATION; R-INPUT-TRUST; R-NO-PERSONAL-DATA; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-STDOUT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _request_raw: Bounded retried POST helper for supergraph.metro-cc.ru/graphql (no retry on 429/4xx).
@@ -68,6 +68,7 @@ from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.pacing import host_cooldowns, normalize_host
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
+from mcp_core.tracing import span
 from mcp_core.transport import (
     DEFAULT_USER_AGENT,
     RETRYABLE_STATUSES,
@@ -77,6 +78,7 @@ from mcp_core.transport import (
     proxy_from_env,
     read_capped_text,
 )
+from mcp_core.transport.http_tier import http_attempt
 from pydantic import Field
 
 from metro_connector import parser
@@ -269,19 +271,21 @@ async def _request_raw(
         while attempt <= _settings.net_retries:
             await _limiter.wait()
             try:
-                request = client.build_request(method, url, json=json_body)
-                response = await client.send(request, stream=True)
-                try:
-                    _note_cooldown(host, response.status_code, response.headers)
-                    limit = (
-                        min(_settings.max_body_bytes, 64_000)
-                        if response.status_code >= 400
-                        else _settings.max_body_bytes
-                    )
-                    text = await read_capped_text(response, limit)
-                    result = (response.status_code, text)
-                finally:
-                    await response.aclose()
+                with http_attempt(attempt, provider="metro") as stage:
+                    request = client.build_request(method, url, json=json_body)
+                    response = await client.send(request, stream=True)
+                    try:
+                        stage.http_status(response.status_code)
+                        _note_cooldown(host, response.status_code, response.headers)
+                        limit = (
+                            min(_settings.max_body_bytes, 64_000)
+                            if response.status_code >= 400
+                            else _settings.max_body_bytes
+                        )
+                        text = await read_capped_text(response, limit)
+                        result = (response.status_code, text)
+                    finally:
+                        await response.aclose()
                 if response.status_code in RETRYABLE_STATUSES and attempt < _settings.net_retries:
                     last_result = result
                     await asyncio.sleep(_settings.net_backoff_s * (2**attempt))
@@ -318,12 +322,13 @@ def _decode_json(status: int, text: str, label: str) -> Any:
         raise_tool_error(TransportDownError(f"{label}: upstream HTTP {status}", provider="metro", status_code=status))
     if status != 200:
         raise_tool_error(TransportDownError(f"{label}: unexpected HTTP {status}", provider="metro", status_code=status))
-    if not text.strip():
-        raise_tool_error(TransportDownError(f"{label}: empty response body", provider="metro"))
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise_tool_error(ParserDriftError(f"{label}: invalid JSON payload ({exc.msg})", provider="metro"))
+    with span("response.decode"):
+        if not text.strip():
+            raise_tool_error(TransportDownError(f"{label}: empty response body", provider="metro"))
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise_tool_error(ParserDriftError(f"{label}: invalid JSON payload ({exc.msg})", provider="metro"))
 
 
 async def _post_graphql(
@@ -494,14 +499,15 @@ async def metro_search(
             cache_key=cache_key,
             validator=_cacheable_search,
         )
-        parsed = parser.parse_search_payload(payload)
-        if parsed["status"] == "drift":
-            raise_tool_error(
-                ParserDriftError(
-                    "metro_search: expected Metro GraphQL search.products shape was absent or returned errors",
-                    provider="metro",
+        with span("extract"):
+            parsed = parser.parse_search_payload(payload)
+            if parsed["status"] == "drift":
+                raise_tool_error(
+                    ParserDriftError(
+                        "metro_search: expected Metro GraphQL search.products shape was absent or returned errors",
+                        provider="metro",
+                    )
                 )
-            )
         raw_items: list[MetroProductOut] = parsed["items"]
         items: list[MetroProductOut] = []
         seen: set[str] = set()
@@ -611,18 +617,19 @@ async def metro_card(
             cache_key=cache_key,
             validator=lambda body: _cacheable_card(body, field_name, field_value),
         )
-        parsed = parser.parse_card_payload(payload, expected_field=field_name, expected_value=field_value)
-        if parsed["status"] == "not_found":
-            raise_tool_error(
-                NotFoundError(f"metro_card: product not found for {field_name}={field_value!r}", provider="metro")
-            )
-        if parsed["status"] != "ok" or not parsed["card"]:
-            raise_tool_error(
-                ParserDriftError(
-                    f"metro_card: expected Metro GraphQL product payload was absent or mismatched for {field_name}={field_value!r}",
-                    provider="metro",
+        with span("extract"):
+            parsed = parser.parse_card_payload(payload, expected_field=field_name, expected_value=field_value)
+            if parsed["status"] == "not_found":
+                raise_tool_error(
+                    NotFoundError(f"metro_card: product not found for {field_name}={field_value!r}", provider="metro")
                 )
-            )
+            if parsed["status"] != "ok" or not parsed["card"]:
+                raise_tool_error(
+                    ParserDriftError(
+                        f"metro_card: expected Metro GraphQL product payload was absent or mismatched for {field_name}={field_value!r}",
+                        provider="metro",
+                    )
+                )
         card = parsed["card"]
         warnings = _card_warnings(card)
         log_event("metro_card.done", article=card.get("article"), store_id=sid, price=card.get("price_rub"))

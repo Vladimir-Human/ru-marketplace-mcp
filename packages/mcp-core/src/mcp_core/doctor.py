@@ -9,9 +9,9 @@ writing to ``stdout``.
 
 # START_MODULE_CONTRACT
 # PURPOSE: Run local read-only fleet diagnostics and format structured JSON/text reports without stdout writes or secret leakage.
-# SCOPE: Runtime versions, dynamic registry tier/category counts, safe CDP probe, boolean-only opt-in feature flags, next-step hints.
-# DEPENDS: pydantic; mcp_core.__version__, redact, sources, transport.cdp_port, transport.cdp_probe; stdlib collections.abc, os, pathlib, re, sys, typing.
-# LINKS: M-DOCTOR; M-SOURCES; M-CDP-PORT; M-CDP-PROBE; M-REDACT; R-CLI-DOCTOR.inventory; R-CLI-DOCTOR.cdp-safe; R-CLI-DOCTOR.no-secrets-no-stdout; R-STDOUT.
+# SCOPE: Runtime versions, dynamic registry tier/category counts, safe CDP and cleanup previews, boolean-only opt-in feature flags, next-step hints.
+# DEPENDS: pydantic; mcp_core.__version__, redact, sources, transport.cdp_port, transport.cdp_probe, transport.cleanup; stdlib collections.abc, os, pathlib, re, sys, typing.
+# LINKS: M-DOCTOR; M-SAFE-CLEANUP; R-MANAGED-LIFECYCLE.diagnostics; M-SOURCES; M-CDP-PORT; M-CDP-PROBE; M-REDACT; R-CLI-DOCTOR.inventory; R-CLI-DOCTOR.cdp-safe; R-CLI-DOCTOR.no-secrets-no-stdout; R-STDOUT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # SourceInventory: Dynamic counts of registered marketplace sources by access tier and category.
@@ -37,8 +37,10 @@ from pydantic import BaseModel, Field
 from mcp_core import __version__ as MCP_CORE_VERSION
 from mcp_core import sources as _sources
 from mcp_core.redact import SECRET_ENV_VARS, redact_error_text, redact_value
+from mcp_core.trace_export import observability_status
 from mcp_core.transport import cdp_port as _cdp_port
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
+from mcp_core.transport.cleanup import format_plan, plan_cleanup
 
 _TRUTHY_ENV: frozenset[str] = frozenset({"1", "true", "yes", "on"})
 _FALSY_ENV: frozenset[str] = frozenset({"0", "false", "no", "off"})
@@ -128,6 +130,10 @@ class DoctorReport(BaseModel):
     sources: SourceInventory
     cdp: CdpStatus
     features: FeatureFlags
+    observability: dict[str, Any] = Field(
+        default_factory=dict, description="Local and optional external trace sinks, without paths or endpoints."
+    )
+    cleanup: dict[str, Any] = Field(default_factory=dict, description="Read-only managed Chrome and cleanup preview.")
     live_probe: LiveProbeStatus = Field(default_factory=LiveProbeStatus)
     next_steps: list[str] = Field(default_factory=list)
 
@@ -462,6 +468,10 @@ def run_doctor(
     features = _collect_feature_flags(source_env)
     live_status = _run_live_probe(probe_live=probe_live, env=source_env, live_probe_fn=live_probe_fn)
     next_steps = _build_next_steps(inventory, cdp_status, features)
+    cleanup = plan_cleanup(env=source_env, profile_dir=profile_dir, check_profile=check_cdp).public()
+    managed = cleanup["browser"]
+    if managed and managed["owned"] and cdp_status.checked and managed["port"] == cdp_status.port:
+        managed["responsive"] = cdp_status.reachable
     py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
 
     return DoctorReport(
@@ -472,6 +482,8 @@ def run_doctor(
         sources=inventory,
         cdp=cdp_status,
         features=features,
+        observability=observability_status(source_env),
+        cleanup=cleanup,
         live_probe=live_status,
         next_steps=next_steps,
     )
@@ -504,6 +516,11 @@ def format_doctor_text(report: DoctorReport) -> str:
     lines.extend(["", "Chrome CDP:", f"  Endpoint:    {endpoint} -> {cdp_detail}"])
     if report.cdp.advice:
         lines.append(f"  Advice:      {report.cdp.advice}")
+    if report.observability:
+        state = report.observability
+        lines.append(f"Traces: local={state.get('local')}, external={state.get('external')}")
+    if report.cleanup:
+        lines.extend(["", format_plan(report.cleanup)])
 
     api_flags = ", ".join(
         f"{provider}={'yes' if configured else 'no'}"

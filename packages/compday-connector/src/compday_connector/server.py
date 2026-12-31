@@ -452,6 +452,7 @@ async def compday_selfcheck(ctx: Context | None = None) -> CompdaySelfcheckRespo
         # 1) Search probe — also supplies a live product URL for the chained card probe.
         try:
             search = await compday_search(query=_settings.selfcheck_query, page=1, limit=5, ctx=None)
+            R.observe("search", search)
             priced = [item for item in search.items if item.price_cash_rub is not None or item.price_rub is not None]
             reason = R.price_gate(len(search.items), len(priced))
             healthy = bool(search.items) and bool(priced) and search.meta.healthy
@@ -477,6 +478,7 @@ async def compday_selfcheck(ctx: Context | None = None) -> CompdaySelfcheckRespo
         if probe_target:
             try:
                 card = await compday_card(product_id_or_url=probe_target, ctx=None)
+                R.observe("card", card)
                 healthy = bool(card.title) and card.price_rub is not None and card.meta.healthy
                 reason = None if healthy else ("no_card_price" if card.price_cash_rub is not None else "no_prices")
                 notes = [] if healthy else ["card parsed without title or readable non-cash card price"]

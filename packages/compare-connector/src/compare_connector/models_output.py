@@ -15,6 +15,7 @@ check before drawing conclusions.
 #        R-CDP-HOST-PAUSE; R-CHALLENGE-ACTION; R-COMPARE-SOURCE-SELECTION.descriptions; R-COMPARE-IMAGE-URL; R-COMPARE-PRICE-CONTEXT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# SaleTerms: Internal pack/weight and online quantity evidence; not part of the wire price.
 # MarketOffer: Carry everyday/native prices and optional source price kind.
 # SourceOutcome: Report source access, diagnostics and recovery signals.
 # CompareResponse: Return eligible winners, the ranked offers (whole offers cut past 40,000 characters) and warnings.
@@ -24,6 +25,8 @@ from __future__ import annotations
 
 import math
 import re
+from dataclasses import dataclass
+from typing import Literal
 from urllib.parse import parse_qsl, urlsplit
 
 from mcp_core.sources import COMPARE_SOURCE_NAMES
@@ -33,10 +36,27 @@ from compare_connector.identity import OfferEvidence, ProductIdentity
 
 
 # START_BLOCK_OUTPUT_MODELS
+@dataclass(frozen=True, slots=True)
+class SaleTerms:
+    """Native facts for an opt-in basket estimate, never an alternative compare_prices ranking."""
+
+    basis: Literal["pack", "weight_step", "weighed_pack"] = "pack"
+    step_kg: float | None = None  # for weight_step the price is per kg; for weighed_pack it is per step
+    weight_g: float | None = None
+    volume_ml: float | None = None
+    category: str = ""
+    available: float | None = None  # native stock / order limit, in the same units as stock_step
+    stock_step: float | None = 1  # how many native stock units one sale unit consumes
+    online_tiers: tuple[tuple[float, float], ...] = ()  # (minimum packs, per-pack RUB)
+
+
 class MarketOffer(BaseModel):
     """One offer, normalised across marketplaces so prices are comparable."""
 
     source: str = Field(default="", description=f"Marketplace the offer came from ({COMPARE_SOURCE_NAMES}).")
+    # Basket grouping only: never change the compare_prices wire representation or ranking.
+    store_key: str = Field(default="", exclude=True, description="Native checkout location within this source.")
+    sale_terms: SaleTerms = Field(default_factory=SaleTerms, exclude=True, repr=False)
     product_id: str = Field(default="", description="Marketplace-native product id, for a follow-up card lookup.")
     variant_id: str = Field(default="", description="Sellable variant/SKU id when the source exposes one separately.")
     title: str = Field(default="", description="Product title as the marketplace names it.")

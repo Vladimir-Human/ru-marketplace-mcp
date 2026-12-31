@@ -69,6 +69,8 @@
     <test file="packages/auchan-connector/tests/test_server.py" name="test_selfcheck_waf_block_is_inconclusive_never_healthy" requirements="R-AUCHAN-CONNECTOR.isolation" />
     <test file="packages/auchan-connector/tests/test_server.py" name="test_skills_parity_and_byte_identity" requirements="R-AUCHAN-CONNECTOR" />
     <test file="packages/auchan-connector/tests/test_server.py" name="test_timeout_transport_429_404_waf_and_drift_errors" requirements="R-AUCHAN-CONNECTOR.isolation" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_category_and_weight_step_do_not_prove_a_pack" requirements="R-AUCHAN-CONNECTOR.prices" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weight_step_is_an_estimate_not_a_one_kg_pack" requirements="R-AUCHAN-CONNECTOR.prices" />
   </requirement>
   <requirement id="R-AV-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/av-connector/tests/test_server.py" name="test_card_rejects_bad_input_and_sku_mismatch_uncached" requirements="R-AV-CONNECTOR.hosts-and-ids" />
@@ -154,6 +156,10 @@
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_preflight_fast_fails_open_cdp_breaker_without_spawning_source" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_rate_limited_outcome_propagates_cooldown_to_next_compare_call" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation,R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_unexpected_error_in_one_source_never_corrupts_sibling_offers_or_timestamps" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
+    <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_bad_native_result_is_a_normalization_failure" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
+    <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_cancelled_card_closes_its_normalization_scope" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
+    <test file="packages/compare-connector/tests/test_tracing.py" name="test_abandoned_call_closes_both_awaiting_sources_and_root" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
+    <test file="packages/compare-connector/tests/test_tracing.py" name="test_compare_basket_distinguishes_cooldown_from_unhealthy_validation" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_429_records_cooldown_fast_fails_and_recovers_on_200" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/kns-connector/tests/test_server.py" name="test_get_with_location_respects_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/lemanapro-connector/tests/test_lemanapro.py" name="test_nav_429_records_cooldown_fast_fails_and_recovers" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
@@ -182,6 +188,7 @@
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_single_flight_coalesces_same_key_and_runs_distinct_keys_in_parallel" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_single_flight_context_manager_coalesces_and_cleans_up" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/mcp-core/tests/test_http_tier.py" name="test_request_with_retries_enforces_cooldowns_no_429_retry_and_timeout_mapping" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation,R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_http_attempts_and_budgeted_timeout_exclude_request_and_response" requirements="R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
     <test file="packages/mvideo-connector/tests/test_server.py" name="test_request_json_timeout_and_host_cooldown_propagation" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_nix_http_helpers_respect_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/perekrestok-connector/tests/test_server.py" name="test_429_host_cooldown_fast_fails_before_cdp_and_pacer_recovers" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
@@ -542,6 +549,8 @@
   <requirement id="R-CHALLENGE-ACTION" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_card_popup_challenge_is_json_with_the_challenge_contract" requirements="R-CHALLENGE-ACTION" title="The x5sec verdict must reach the agent through the public card tool as the" />
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_playwright_punish_popup_raises_challenge_and_foreign_popup_is_not_evaluated" requirements="R-CHALLENGE-ACTION" />
+    <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_a_single_source_pause_does_not_block_healthy_shops_or_leak_into_another_basket" requirements="R-CHALLENGE-ACTION" />
+    <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_parallel_first_wave_is_local_to_each_basket_and_only_pauses_the_affected_shop" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_server.py" name="test_recovery_fields_reach_the_source_outcome" requirements="R-CHALLENGE-ACTION" title="R-CDP-HOST-PAUSE, R-CHALLENGE-ACTION: an open host breaker's remaining" />
     <test file="packages/mcp-core/tests/test_errors.py" name="test_challenge_accepts_a_source_specific_user_action" requirements="R-CHALLENGE-ACTION" title="R-CHALLENGE-ACTION: a source the CLI cannot unblock states its own step." />
     <test file="packages/mcp-core/tests/test_errors.py" name="test_challenge_required_says_a_plain_retry_will_not_help" requirements="R-CHALLENGE-ACTION" title="R-CHALLENGE-ACTION: retryable in principle, never self-retryable now." />
@@ -749,6 +758,10 @@
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_price_shapes_the_decoy_and_magnitude_guards_must_keep" requirements="R-COERCE-AMBIGUOUS" title="The stricter guards must not eat the ordinary shapes: a currency glyph," />
   </requirement>
   <requirement id="R-COMPARE-BASKET" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_last_oversized_line_does_not_erase_checkout_limitations" requirements="R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_one_checkout_needs_one_store" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math,R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_storefront_stays_visible_outside_json" requirements="R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_unknown_point_is_not_a_shared_store_or_a_reason_to_drop_other_sources" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_never_substitutes_zero_when_an_item_is_unmatched_everywhere" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_ranks_full_coverage_first_and_computes_split_savings" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_sets_savings_none_when_no_store_covers_all_items" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math" />
@@ -759,6 +772,24 @@
     <test file="packages/compare-connector/tests/test_basket.py" name="test_compare_basket_unit_price_pack_mismatch_reports_null_savings_and_warns" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_fit_basket_response_bounds_oversized_payload_under_40k" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.tool" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_fit_basket_response_preserves_full_urls_and_respects_exact_boundary_limit" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.tool" />
+    <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_a_single_source_pause_does_not_block_healthy_shops_or_leak_into_another_basket" requirements="R-COMPARE-BASKET.interruption,R-COMPARE-BASKET.tool" />
+    <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_mcp_amounts_are_opt_in_and_legacy_stickers_stay_unchanged" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.request" />
+    <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_parallel_first_wave_is_local_to_each_basket_and_only_pauses_the_affected_shop" requirements="R-COMPARE-BASKET.interruption" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_category_and_weight_step_do_not_prove_a_pack" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_empty_explicit_selection_must_not_expand_to_every_grocer" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.tool" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_invalid_lines_stop_before_search" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.tool" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_mandatory_evidence_and_decimal_edges_are_not_optimistic" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_no_phantom_unit_or_conditional_or_forbidden_substitute" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_one_stock_is_not_spent_by_two_queries" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_only_known_eligible_online_tier_for_available_packs" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_outlier_threshold_applies_to_the_requested_amount" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_range_endpoint_is_not_a_fixed_pack" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_reject_mislocated_or_ambiguous_metro_quantity" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_split_and_single_store_allocate_independently" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_stock_counts_packs_and_grams_in_their_own_units" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_two_litres_and_ten_eggs_compare_checkout_cost_not_stickers_or_unit_prices" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.math" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weight_step_is_an_estimate_not_a_one_kg_pack" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weighted_stock_counts_sale_quanta_not_kilograms" requirements="R-COMPARE-BASKET.lines" />
   </requirement>
   <requirement id="R-COMPARE-BENCHMARK-REPLAY" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/benchmark/test_replay.py" name="test_a_recorded_avito_region_reaches_the_replayed_outcome" requirements="R-COMPARE-BENCHMARK-REPLAY.replay" />
@@ -817,6 +848,7 @@
     <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_a_cheap_true_match_or_a_thin_set_is_kept" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_compare_prices_names_the_skipped_outlier_which_stays_cheapest" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_leading_offers_under_a_quarter_of_the_median_are_split_off" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_outlier_threshold_applies_to_the_requested_amount" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
   </requirement>
   <requirement id="R-COMPARE-CONDITION-ON-CARD" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_condition_on_card.py" name="test_a_youla_row_is_excluded_from_cheapest_comparable_unless_used_requested" requirements="R-COMPARE-CONDITION-ON-CARD" />
@@ -879,6 +911,7 @@
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_verify_offer_fast_fails_cny_expected_price_and_tmall_offers" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.price-and-verify-guards" />
   </requirement>
   <requirement id="R-COMPARE-EXPORT" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_storefront_stays_visible_outside_json" requirements="R-COMPARE-EXPORT.basket-formats" />
     <test file="packages/compare-connector/tests/test_export.py" name="test_basket_exporters_format_items_totals_unit_prices_and_none_safely" requirements="R-COMPARE-EXPORT.basket-formats" />
     <test file="packages/compare-connector/tests/test_export.py" name="test_compare_exporters_accept_pydantic_and_dict_and_never_render_none_as_zero" requirements="R-COMPARE-EXPORT.compare-formats" />
     <test file="packages/compare-connector/tests/test_export.py" name="test_csv_formula_injection_neutralized_for_all_dangerous_prefixes" requirements="R-COMPARE-EXPORT.security-escaping" />
@@ -1082,13 +1115,17 @@
     <test file="packages/mcp-core/tests/test_kit.py" name="test_render_json_waits_navigates_and_parses" requirements="R-CONNECTOR-KIT" />
     <test file="packages/mcp-core/tests/test_kit.py" name="test_sync_curl_get_aborts_over_the_cap_and_closes" requirements="R-CONNECTOR-KIT" />
     <test file="packages/mcp-core/tests/test_kit.py" name="test_sync_curl_get_streams_decodes_and_closes" requirements="R-CONNECTOR-KIT" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_browser_extraction_distinguishes_invalid_result_from_navigation" requirements="R-CONNECTOR-KIT" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_curl_attempt_preserves_body_close_and_thread_parent" requirements="R-CONNECTOR-KIT" />
   </requirement>
   <requirement id="R-COUNT-PARSE" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_review_count_adapter.py" name="test_a_magnitude_review_count_never_reaches_the_comparison_as_an_integer" requirements="R-COUNT-PARSE" title="R05: the compared offer carries no count, not a manufactured one." />
     <test file="packages/mcp-core/tests/test_count_and_warning_budget.py" name="test_a_count_the_text_names_keeps_its_value" requirements="R-COUNT-PARSE" title="R-OZON-SEARCH-NUMERIC: labelled/grouped counts keep their exact value." />
     <test file="packages/ozon-connector/tests/test_search_count_contract.py" name="test_a_magnitude_review_count_is_not_read_as_a_plausible_integer" requirements="R-COUNT-PARSE" title="R05: &quot;1.2K отзывов&quot; must not become 12." />
   </requirement>
-  <requirement id="R-CREDENTIALS" kind="rule" state="gap" gaps="G-CREDENTIALS-UNTESTED" />
+  <requirement id="R-CREDENTIALS" kind="rule" state="tested" gaps="G-CREDENTIALS-UNTESTED">
+    <test file="packages/mcp-core/tests/test_http_error_boundary.py" name="test_http_negotiation_refuses_with_only_a_fixed_message" requirements="R-CREDENTIALS" />
+  </requirement>
   <requirement id="R-CROSS-PLATFORM" kind="rule" state="tested" gaps="G-CROSS-PLATFORM-UNTESTED">
     <test file="packages/mcp-core/tests/test_process.py" name="test_kill_process_group_refuses_to_signal_the_callers_own_group" requirements="R-CROSS-PLATFORM" title="A child spawned without start_new_session shares our PGID; never SIGKILL ourselves." />
     <test file="packages/mcp-core/tests/test_process.py" name="test_taskkill_env_supplies_trusted_system_drive_and_path_without_hijack" requirements="R-CROSS-PLATFORM" title="Trusted SystemDrive and PATH avoid multi-second Windows taskkill stalls without trusting os.environ." />
@@ -1178,6 +1215,7 @@
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_selfcheck_bypasses_cache_and_gates_on_prices" requirements="R-DOMLENTA-CONNECTOR.selfcheck" />
   </requirement>
   <requirement id="R-DRIFT" kind="rule" state="tested" gaps="G-LIVE-SMOKE-STRENGTH">
+    <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_malformed_json_is_not_a_transport_failure" requirements="R-DRIFT" />
     <test file="packages/lamoda-connector/tests/test_server.py" name="test_selfcheck_reports_graphql_parser_drift_and_refusal_page_blocked" requirements="R-DRIFT" />
     <test file="packages/lenta-connector/tests/test_parser.py" name="test_parse_card_rejects_mismatched_upstream_id_and_container_repr" requirements="R-DRIFT" />
     <test file="packages/lenta-connector/tests/test_server.py" name="test_meta_warnings_are_bounded_preserving_health" requirements="R-DRIFT" />
@@ -1305,6 +1343,7 @@
     <test file="packages/mcp-core/tests/test_error_next_step.py" name="test_metadata_and_new_guidance_are_redacted" requirements="R-ERROR-NEXT-STEP.boundary,R-ERROR-NEXT-STEP.guidance" />
     <test file="packages/mcp-core/tests/test_error_next_step.py" name="test_non_connector_json_stays_non_connector" requirements="R-ERROR-NEXT-STEP.boundary" />
     <test file="packages/mcp-core/tests/test_error_next_step.py" name="test_schema_names_bad_url_parameter" requirements="R-ERROR-NEXT-STEP.guidance" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_runtime_tool_error_preserves_payload_but_never_exports_it" requirements="R-ERROR-NEXT-STEP.boundary" />
   </requirement>
   <requirement id="R-ERROR-PASSTHROUGH" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_connector_error_passthrough.py" name="test_a_busy_handoff_keeps_its_status_and_retry_delay" requirements="R-ERROR-PASSTHROUGH" title="409 and the delay are what the caller acts on: they must survive." />
@@ -1494,6 +1533,44 @@
     <test file="packages/goldapple-connector/tests/test_server.py" name="test_search_zero_match_fallback_returns_healthy_empty" requirements="R-GOLDAPPLE-CONNECTOR,R-GOLDAPPLE-CONNECTOR.zero-match-fallback" />
     <test file="packages/goldapple-connector/tests/test_server.py" name="test_selfcheck_bypasses_cache_chains_search_to_card_and_gates_prices" requirements="R-GOLDAPPLE-CONNECTOR,R-GOLDAPPLE-CONNECTOR.selfcheck" />
   </requirement>
+  <requirement id="R-GOLDEN-BASELINES" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/conformance/test_baselines.py" name="test_each_captured_listing_actually_reaches_the_observer" requirements="R-GOLDEN-BASELINES.selfcheck" />
+    <test file="packages/marketplace-connector/tests/conformance/test_baselines.py" name="test_priced_card_can_have_zero_auxiliary_offers_but_not_lose_their_structure" requirements="R-GOLDEN-BASELINES.compare,R-GOLDEN-BASELINES.selfcheck" title="Keep retail pricing and every other binding intact on a real parsed card." />
+    <test file="packages/marketplace-connector/tests/conformance/test_baselines.py" name="test_registry_endpoint_coverage_distinguishes_real_captures_and_declarations" requirements="R-GOLDEN-BASELINES,R-GOLDEN-BASELINES.replay" />
+    <test file="packages/marketplace-connector/tests/conformance/test_baselines.py" name="test_stock_retype_reaches_doctor_even_while_prices_still_parse" requirements="R-GOLDEN-BASELINES.selfcheck" />
+    <test file="packages/marketplace-connector/tests/conformance/test_card_baselines.py" name="test_captured_seller_profile_pins_reputation_not_private_identity" requirements="R-GOLDEN-BASELINES.replay" />
+    <test file="packages/marketplace-connector/tests/conformance/test_card_baselines.py" name="test_card_and_companion_fetches_expose_typed_evidence" requirements="R-GOLDEN-BASELINES.selfcheck" />
+    <test file="packages/marketplace-connector/tests/conformance/test_card_baselines.py" name="test_declared_bindings_check_reached_data_not_the_success_flag" requirements="R-GOLDEN-BASELINES.selfcheck" />
+    <test file="packages/marketplace-connector/tests/conformance/test_card_baselines.py" name="test_priced_wb_card_cannot_certify_a_lost_binding" requirements="R-GOLDEN-BASELINES.selfcheck" />
+    <test file="packages/marketplace-connector/tests/conformance/test_card_baselines.py" name="test_success_metadata_cannot_replace_the_reached_binding" requirements="R-GOLDEN-BASELINES.selfcheck" />
+    <test file="packages/marketplace-connector/tests/conformance/test_card_baselines.py" name="test_wb_card_records_both_real_input_and_tool_projection" requirements="R-GOLDEN-BASELINES.selfcheck" />
+    <test file="packages/marketplace-connector/tests/conformance/test_card_baselines.py" name="test_wb_declaration_only_review_and_basket_signals" requirements="R-GOLDEN-BASELINES.selfcheck" />
+    <test file="packages/marketplace-connector/tests/test_cli_baseline.py" name="test_ambiguous_source_and_approval_flags_are_refused" requirements="R-GOLDEN-BASELINES.update" />
+    <test file="packages/marketplace-connector/tests/test_cli_baseline.py" name="test_corrupt_catalogue_cannot_be_overwritten_or_printed" requirements="R-GOLDEN-BASELINES.update" />
+    <test file="packages/marketplace-connector/tests/test_cli_baseline.py" name="test_failed_fetch_overrides_even_a_partial_shape" requirements="R-GOLDEN-BASELINES.selfcheck" />
+    <test file="packages/marketplace-connector/tests/test_cli_baseline.py" name="test_no_unscoped_live_or_untrusted_inputs" requirements="R-GOLDEN-BASELINES.update" />
+    <test file="packages/marketplace-connector/tests/test_cli_baseline.py" name="test_offline_validation_and_manual_update_bind_the_reviewed_structural_diff" requirements="R-GOLDEN-BASELINES.replay,R-GOLDEN-BASELINES.update" />
+    <test file="packages/marketplace-connector/tests/test_cli_baseline.py" name="test_rejected_approval_never_takes_a_write_lock" requirements="R-GOLDEN-BASELINES.update" />
+    <test file="packages/marketplace-connector/tests/test_ops_integration.py" name="test_baseline_validation_is_available_in_the_installed_cli" requirements="R-GOLDEN-BASELINES.replay,R-GOLDEN-BASELINES.selfcheck" />
+    <test file="packages/mcp-core/tests/test_baselines.py" name="test_an_empty_detail_array_is_not_nullable" requirements="R-GOLDEN-BASELINES.compare" />
+    <test file="packages/mcp-core/tests/test_baselines.py" name="test_captured_stock_loss_reports_path_and_impact" requirements="R-GOLDEN-BASELINES.compare" />
+    <test file="packages/mcp-core/tests/test_baselines.py" name="test_card_price_collections_keep_the_container_when_row_count_changes" requirements="R-GOLDEN-BASELINES.compare" />
+    <test file="packages/mcp-core/tests/test_baselines.py" name="test_dynamic_values_page_length_unknown_keys_and_optional_fields_are_ignored" requirements="R-GOLDEN-BASELINES.compare" />
+    <test file="packages/mcp-core/tests/test_baselines.py" name="test_identity_cannot_become_wholly_null_even_if_prices_are_nullable" requirements="R-GOLDEN-BASELINES.compare" />
+    <test file="packages/mcp-core/tests/test_baselines.py" name="test_live_card_can_have_no_specs_but_must_not_lose_the_field" requirements="R-GOLDEN-BASELINES.compare" />
+    <test file="packages/mcp-core/tests/test_baselines.py" name="test_observation_is_task_local_nested_and_restored_on_failure" requirements="R-GOLDEN-BASELINES.selfcheck" />
+    <test file="packages/mcp-core/tests/test_baselines.py" name="test_raw_family_presence_does_not_hide_a_new_level_of_nesting" requirements="R-GOLDEN-BASELINES.compare" />
+    <test file="packages/mcp-core/tests/test_baselines.py" name="test_real_catalogue_and_price_nesting_are_required" requirements="R-GOLDEN-BASELINES.compare" />
+    <test file="packages/mcp-core/tests/test_baselines.py" name="test_repeated_search_shape_cannot_mask_the_chained_card_shape" requirements="R-GOLDEN-BASELINES.selfcheck" />
+    <test file="packages/mcp-core/tests/test_baselines.py" name="test_widget_instances_and_seller_defined_map_keys_never_enter_shapes" requirements="R-GOLDEN-BASELINES.compare" />
+    <test file="packages/mcp-core/tests/test_card_baselines.py" name="test_a_card_reference_cannot_be_a_status_only_or_impossible_map" requirements="R-GOLDEN-BASELINES.replay" />
+    <test file="packages/mcp-core/tests/test_card_baselines.py" name="test_aggregate_card_with_no_shop_rows_is_not_an_empty_listing" requirements="R-GOLDEN-BASELINES.compare" />
+    <test file="packages/mcp-core/tests/test_card_baselines.py" name="test_null_only_captured_price_does_not_accept_a_container_as_a_new_price" requirements="R-GOLDEN-BASELINES.compare" />
+    <test file="packages/mcp-core/tests/test_card_baselines.py" name="test_seller_reputation_projection_is_specific_to_profile_responses" requirements="R-GOLDEN-BASELINES.replay" />
+    <test file="packages/mcp-core/tests/test_card_baselines.py" name="test_single_retyped_cell_is_not_hidden_by_other_identical_rows" requirements="R-GOLDEN-BASELINES.compare" />
+    <test file="scripts/test_baselines.py" name="test_bad_provenance_cannot_supply_baselines" requirements="R-GOLDEN-BASELINES.update" />
+    <test file="scripts/test_baselines.py" name="test_reviewed_catalog_matches_every_replayed_source" requirements="R-GOLDEN-BASELINES.replay" title="The regular offline script suite must compare the reviewed catalog to the real fixture adapters." />
+  </requirement>
   <requirement id="R-GRACE" kind="rule" state="gap" gaps="G-GRACE-UNTESTED" />
   <requirement id="R-GRACE-INDEX" kind="requirement" state="tested">
     <test file="scripts/test_grace_index.py" name="test_a_repeated_registry_id_fails_write_and_check" requirements="R-GRACE-INDEX.unique-ids" title="A pasted-twice requirement is one ID with two texts that can drift apart: it fails, by name." />
@@ -1542,6 +1619,7 @@
     <test file="packages/mcp-core/tests/test_http_cors.py" name="test_run_server_cors_wiring_keeps_non_loopback_auth_and_warns_on_wildcard" requirements="R-HTTP-CORS-PNA.http-auth-and-mcp,R-HTTP-CORS-PNA.opt-in-default" />
     <test file="packages/mcp-core/tests/test_http_cors.py" name="test_runtime_cli_flag_parsing_env_merging_and_validation" requirements="R-HTTP-CORS-PNA.cli-flags" />
     <test file="packages/mcp-core/tests/test_http_cors.py" name="test_wildcard_cors_never_emits_allow_credentials_and_pna_can_be_disabled" requirements="R-HTTP-CORS-PNA.origin-and-credentials" title="Explicit '*' emits literal '*' with NO Allow-Credentials; MCP_HTTP_CORS_PNA=0 omits PNA header." />
+    <test file="packages/mcp-core/tests/test_http_error_boundary.py" name="test_http_negotiation_refuses_with_only_a_fixed_message" requirements="R-HTTP-CORS-PNA.http-auth-and-mcp" />
   </requirement>
   <requirement id="R-INPUT-TRUST" kind="rule" state="tested">
     <test file="packages/auchan-connector/tests/test_server.py" name="test_search_rejects_short_query_and_bad_merchant_id" requirements="R-INPUT-TRUST" />
@@ -1571,6 +1649,7 @@
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_search_rejects_short_query_before_network" requirements="R-INPUT-TRUST" />
   </requirement>
   <requirement id="R-INTERFACE-GUARDS" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_last_oversized_line_does_not_erase_checkout_limitations" requirements="R-INTERFACE-GUARDS.output-size" />
     <test file="packages/compare-connector/tests/test_answer_size.py" name="test_a_big_answer_keeps_whole_offers_from_the_top_within_the_limit" requirements="R-INTERFACE-GUARDS.output-size" />
     <test file="packages/compare-connector/tests/test_answer_size.py" name="test_an_answer_within_the_limit_is_unchanged" requirements="R-INTERFACE-GUARDS.output-size" />
     <test file="packages/compare-connector/tests/test_answer_size.py" name="test_the_code_uses_the_requirement_limit" requirements="R-INTERFACE-GUARDS.output-size" />
@@ -1828,6 +1907,56 @@
     <test file="packages/magnit-connector/tests/test_server.py" name="test_priceless_search_is_never_cached" requirements="R-MAGNIT-CONNECTOR,R-MAGNIT-CONNECTOR.isolation" />
     <test file="packages/magnit-connector/tests/test_server.py" name="test_selfcheck_tri_state_and_uncached" requirements="R-MAGNIT-CONNECTOR,R-MAGNIT-CONNECTOR.isolation" />
     <test file="packages/magnit-connector/tests/test_server.py" name="test_timeout_caught_before_transport_error_and_status_mapping" requirements="R-MAGNIT-CONNECTOR,R-MAGNIT-CONNECTOR.isolation" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_stock_counts_packs_and_grams_in_their_own_units" requirements="R-MAGNIT-CONNECTOR.prices" />
+  </requirement>
+  <requirement id="R-MANAGED-LIFECYCLE" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_cli_cleanup.py" name="test_browser_stop_rejects_a_port_file_without_a_launch_record" requirements="R-MANAGED-LIFECYCLE.ownership" />
+    <test file="packages/marketplace-connector/tests/test_cli_cleanup.py" name="test_dry_run_is_the_default_even_via_doctor" requirements="R-MANAGED-LIFECYCLE.cleanup,R-MANAGED-LIFECYCLE.diagnostics" />
+    <test file="packages/marketplace-connector/tests/test_cli_cleanup.py" name="test_help_lists_both_new_commands" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/marketplace-connector/tests/test_cli_cleanup.py" name="test_no_ambiguous_consent_or_unbounded_input" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/marketplace-connector/tests/test_cli_cleanup.py" name="test_only_explicit_artifact_apply_mutates_and_preview_comes_first" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/marketplace-connector/tests/test_cli_cleanup.py" name="test_stop_is_a_known_verb_but_does_not_trust_remote_configuration" requirements="R-MANAGED-LIFECYCLE.ownership" />
+    <test file="packages/marketplace-connector/tests/test_ops_integration.py" name="test_local_doctor_identifies_the_trace_sink_without_printing_a_path" requirements="R-MANAGED-LIFECYCLE.diagnostics" />
+    <test file="packages/mcp-core/tests/test_cleanup.py" name="test_age_and_dead_owner_required_for_lock_and_lease_cleanup" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/mcp-core/tests/test_cleanup.py" name="test_ambiguous_or_deep_port_records_do_not_select_a_peer" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/mcp-core/tests/test_cleanup.py" name="test_apply_revalidates_plan_and_never_cleans_new_entries" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/mcp-core/tests/test_cleanup.py" name="test_default_plan_does_not_mutate_and_apply_is_narrow_and_repeatable" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/mcp-core/tests/test_cleanup.py" name="test_doctor_local_reports_browser_and_temp_state_without_launching" requirements="R-MANAGED-LIFECYCLE.diagnostics" />
+    <test file="packages/mcp-core/tests/test_cleanup.py" name="test_expired_audit_scratch_never_includes_private_audit_data" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/mcp-core/tests/test_cleanup.py" name="test_foreign_state_named_like_a_temp_or_in_a_custom_profile_is_preserved" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/mcp-core/tests/test_cleanup.py" name="test_invalid_port_metadata_is_reported_and_never_dialed_or_trusted" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/mcp-core/tests/test_cleanup.py" name="test_links_unknown_files_and_configured_database_are_not_cleanup_targets" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/mcp-core/tests/test_cleanup.py" name="test_local_doctor_has_only_a_redacted_nonmutating_cleanup_summary" requirements="R-MANAGED-LIFECYCLE.diagnostics" />
+    <test file="packages/mcp-core/tests/test_cleanup.py" name="test_retention_is_opt_in_and_does_not_remove_saved_evidence" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_authority_cannot_be_redirected_to_a_daily_profile_via_record" requirements="R-MANAGED-LIFECYCLE.ownership" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_both_launchers_bind_private_state_to_the_actual_child" requirements="R-MANAGED-LIFECYCLE.ownership" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_browser_close_rejects_untrusted_advertised_socket" requirements="R-MANAGED-LIFECYCLE.ownership" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_corrupt_owner_record_cannot_authorize_a_stop" requirements="R-MANAGED-LIFECYCLE.ownership" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_darwin_fallback_requires_pinned_identity_and_never_signals_a_pid" requirements="R-MANAGED-LIFECYCLE.platform" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_drain_blocks_new_operations_but_does_not_kill_an_active_one" requirements="R-MANAGED-LIFECYCLE.shutdown" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_explicit_stop_on_fallback_requires_consistent_port_and_pid_metadata" requirements="R-MANAGED-LIFECYCLE.ownership" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_first_launch_holds_operation_lease_during_the_readiness_wait" requirements="R-MANAGED-LIFECYCLE.shutdown" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_hung_close_escalates_only_the_verified_chrome_subtree" requirements="R-MANAGED-LIFECYCLE.shutdown" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_linux_listener_inodes_must_belong_to_verified_process" requirements="R-MANAGED-LIFECYCLE.platform" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_local_doctor_distinguishes_ownership_from_cdp_responsiveness" requirements="R-MANAGED-LIFECYCLE.diagnostics" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_macos_lsof_requires_exact_owner_and_peer" requirements="R-MANAGED-LIFECYCLE.platform" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_no_stop_authority_over_a_foreign_child_or_renamed_data" requirements="R-MANAGED-LIFECYCLE.ownership" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_normal_stop_removes_matching_service_state_and_allows_relaunch" requirements="R-MANAGED-LIFECYCLE.shutdown" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_process_cleanup_stops_only_a_verified_orphan_from_the_preview" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_rechecks_ownership_before_escalation_and_preserves_replaced_state" requirements="R-MANAGED-LIFECYCLE.shutdown" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_refuses_ambiguous_process_or_endpoint" requirements="R-MANAGED-LIFECYCLE.ownership" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_registration_does_not_claim_an_existing_custom_profile" requirements="R-MANAGED-LIFECYCLE.ownership" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_retained_worker_releases_own_tab_before_browser_close" requirements="R-MANAGED-LIFECYCLE.diagnostics,R-MANAGED-LIFECYCLE.shutdown" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_windows_changed_or_unreadable_tree_owner_refuses_stop" requirements="R-MANAGED-LIFECYCLE.ownership,R-MANAGED-LIFECYCLE.platform" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_windows_crash_reporter_is_only_a_direct_exact_profile_child" requirements="R-MANAGED-LIFECYCLE.ownership,R-MANAGED-LIFECYCLE.platform" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_windows_inventory_uses_kernel_birth_not_a_rounded_cim_timestamp" requirements="R-MANAGED-LIFECYCLE.platform" />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_windows_one_snapshot_and_only_verified_tree_needs_owner_proof" requirements="R-MANAGED-LIFECYCLE.ownership,R-MANAGED-LIFECYCLE.platform" title="A busy desktop must not turn one snapshot into a CIM method invocation per browser." />
+    <test file="packages/mcp-core/tests/test_lifecycle.py" name="test_windows_tcp_ownership_requires_exact_loopback_and_connected_peer" requirements="R-MANAGED-LIFECYCLE.platform" />
+    <test file="packages/mcp-core/tests/test_stop_recovery.py" name="test_cleanup_rechecks_the_exact_gate_and_authorizing_generation" requirements="R-MANAGED-LIFECYCLE.cleanup" />
+    <test file="packages/mcp-core/tests/test_stop_recovery.py" name="test_only_apply_recovers_old_empty_gate_of_proven_launch" requirements="R-MANAGED-LIFECYCLE.cleanup,R-MANAGED-LIFECYCLE.shutdown" />
+    <test file="packages/mcp-core/tests/test_stop_recovery.py" name="test_replacement_between_write_and_gate_handoff_never_authorizes_or_gets_unlinked" requirements="R-MANAGED-LIFECYCLE.ownership,R-MANAGED-LIFECYCLE.shutdown" />
+    <test file="packages/mcp-core/tests/test_stop_recovery.py" name="test_stop_disk_failure_rolls_back_only_own_gate_and_allows_retry" requirements="R-MANAGED-LIFECYCLE.shutdown" />
+    <test file="packages/mcp-core/tests/test_stop_recovery.py" name="test_unproven_gate_is_preserved_blocks_operations_and_reports_failure" requirements="R-MANAGED-LIFECYCLE.cleanup,R-MANAGED-LIFECYCLE.diagnostics" />
   </requirement>
   <requirement id="R-MARKETPLACE-PRICE-WORDING" kind="requirement" state="tested">
     <test file="packages/auchan-connector/tests/test_server.py" name="test_discount_fields_include_shared_provenance_wording" requirements="R-MARKETPLACE-PRICE-WORDING" />
@@ -1890,6 +2019,12 @@
     <test file="scripts/test_metrics_snapshot.py" name="test_external_authors_skip_the_owner_and_bots_and_split_issues_from_prs" requirements="R-METRICS" />
   </requirement>
   <requirement id="R-METRO-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_failures_stop_at_the_responsible_stage" requirements="R-METRO-CONNECTOR.isolation" />
+    <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_retry_then_success_times_the_real_adapter" requirements="R-METRO-CONNECTOR.prices" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_one_stock_is_not_spent_by_two_queries" requirements="R-METRO-CONNECTOR.prices" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_only_known_eligible_online_tier_for_available_packs" requirements="R-METRO-CONNECTOR.prices" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_range_endpoint_is_not_a_fixed_pack" requirements="R-METRO-CONNECTOR.prices" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_reject_mislocated_or_ambiguous_metro_quantity" requirements="R-METRO-CONNECTOR.prices" />
     <test file="packages/metro-connector/tests/test_parser.py" name="test_extract_item_accepts_valid_metro_inputs" requirements="R-METRO-CONNECTOR.isolation" />
     <test file="packages/metro-connector/tests/test_parser.py" name="test_extract_item_rejects_fetch_only_off_host_and_malformed_inputs" requirements="R-METRO-CONNECTOR.isolation" />
     <test file="packages/metro-connector/tests/test_parser.py" name="test_missing_zero_or_oos_price_never_falls_back_to_wholesale_or_offline" requirements="R-METRO-CONNECTOR.prices" />
@@ -2075,6 +2210,8 @@
     <test file="packages/cian-connector/tests/test_server.py" name="test_parse_offers_does_not_fabricate_zero_total_from_boolean" requirements="R-NO-FABRICATION" />
     <test file="packages/cian-connector/tests/test_server.py" name="test_square_meter_price_type_uses_total_rur_or_explicit_m2_unit" requirements="R-NO-FABRICATION" />
     <test file="packages/citilink-connector/tests/test_url_buyblock_and_models.py" name="test_card_without_buyblock_ignores_recommendation_basket_button" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_one_checkout_needs_one_store" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_unknown_point_is_not_a_shared_store_or_a_reason_to_drop_other_sources" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_never_substitutes_zero_when_an_item_is_unmatched_everywhere" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_ranks_full_coverage_first_and_computes_split_savings" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_sets_savings_none_when_no_store_covers_all_items" requirements="R-NO-FABRICATION" />
@@ -2143,6 +2280,13 @@
     <test file="packages/magnit-connector/tests/test_server.py" name="test_all_out_of_stock_search_is_healthy_and_cached" requirements="R-NO-FABRICATION" />
     <test file="packages/magnit-connector/tests/test_server.py" name="test_magnit_search_empty_is_healthy_with_info_note" requirements="R-NO-FABRICATION" />
     <test file="packages/magnit-connector/tests/test_server.py" name="test_magnit_search_real_fixture_and_caching" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_mandatory_evidence_and_decimal_edges_are_not_optimistic" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_no_phantom_unit_or_conditional_or_forbidden_substitute" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_only_known_eligible_online_tier_for_available_packs" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_outlier_threshold_applies_to_the_requested_amount" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_range_endpoint_is_not_a_fixed_pack" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_two_litres_and_ten_eggs_compare_checkout_cost_not_stickers_or_unit_prices" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weight_step_is_an_estimate_not_a_one_kg_pack" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_sweep2_cli_redos_and_non_mapping_hardening" requirements="R-NO-FABRICATION" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_coerce_price_rejects_customs_delivery_and_leading_plus_deltas" requirements="R-NO-FABRICATION" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_free_shipping_and_duty_free_labels_keep_price_while_thresholds_and_currency_deltas_fail" requirements="R-NO-FABRICATION" />
@@ -2892,6 +3036,9 @@
   <requirement id="R-STDOUT" kind="rule" state="tested">
     <test file="packages/mcp-core/tests/test_logging.py" name="test_log_event_emits_redacted_json_to_stderr_and_zero_bytes_to_stdout" requirements="R-STDOUT" title="Real subprocess pipe capture: stdout stays completely empty while stderr carries valid redacted JSON." />
     <test file="packages/mcp-core/tests/test_logging.py" name="test_make_stderr_logger_reuses_single_handler_without_propagation" requirements="R-STDOUT" />
+    <test file="packages/mcp-core/tests/test_trace_export.py" name="test_default_off_still_propagates_context_and_needs_no_sdk" requirements="R-STDOUT" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_mounted_invocation_is_single_and_correlates_stderr" requirements="R-STDOUT" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_replaced_stderr_cannot_echo_the_current_exception" requirements="R-STDOUT" />
     <test file="scripts/test_check_no_print.py" name="test_check_no_print_allows_stderr_logging_and_operator_cli_entrypoints" requirements="R-STDOUT" />
     <test file="scripts/test_check_no_print.py" name="test_check_no_print_rejects_stdout_writes" requirements="R-STDOUT" />
   </requirement>
@@ -2943,6 +3090,7 @@
     <test file="packages/apteka-connector/tests/test_apteka.py" name="test_mcp_tool_surface_annotations_and_guides" requirements="R-TOOL-SCHEMA" />
     <test file="packages/auchan-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_the_advertised_photos_argument_is_capped_at_three_and_off_by_default" requirements="R-TOOL-SCHEMA" title="Review #199: the cap is 3, not 5; the description is short and points to the guide." />
+    <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_mcp_amounts_are_opt_in_and_legacy_stickers_stay_unchanged" requirements="R-TOOL-SCHEMA" />
     <test file="packages/eapteka-connector/tests/test_eapteka.py" name="test_mcp_tool_surface_annotations_and_guides" requirements="R-TOOL-SCHEMA" />
     <test file="packages/kns-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
     <test file="packages/lenta-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
@@ -2959,6 +3107,38 @@
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
     <test file="packages/zdravcity-connector/tests/test_zdravcity.py" name="test_mcp_tool_surface_annotations_and_guides" requirements="R-TOOL-SCHEMA" />
   </requirement>
+  <requirement id="R-TRACING" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_all_registered_adapters_change_stage_after_the_read" requirements="R-TRACING.context,R-TRACING.stages" />
+    <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_bad_native_result_is_a_normalization_failure" requirements="R-TRACING.privacy,R-TRACING.stages" />
+    <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_cancelled_card_closes_its_normalization_scope" requirements="R-TRACING.context,R-TRACING.stages" />
+    <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_failures_stop_at_the_responsible_stage" requirements="R-TRACING.privacy,R-TRACING.stages" />
+    <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_malformed_json_is_not_a_transport_failure" requirements="R-TRACING.privacy,R-TRACING.stages" />
+    <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_retry_then_success_times_the_real_adapter" requirements="R-TRACING.metrics,R-TRACING.privacy,R-TRACING.stages" />
+    <test file="packages/compare-connector/tests/test_tracing.py" name="test_abandoned_call_closes_both_awaiting_sources_and_root" requirements="R-TRACING.context" />
+    <test file="packages/compare-connector/tests/test_tracing.py" name="test_compare_basket_distinguishes_cooldown_from_unhealthy_validation" requirements="R-TRACING.stages" />
+    <test file="packages/compare-connector/tests/test_tracing.py" name="test_compare_prices_parallel_sources_retain_one_trace_and_typed_outcomes" requirements="R-TRACING.context,R-TRACING.metrics,R-TRACING.stages" />
+    <test file="packages/compare-connector/tests/test_tracing.py" name="test_unknown_adapter_exception_has_a_safe_category_not_its_detail" requirements="R-TRACING.privacy,R-TRACING.stages" />
+    <test file="packages/marketplace-connector/tests/test_ops_integration.py" name="test_card_verification_records_the_decision_not_just_successful_io" requirements="R-TRACING.metrics,R-TRACING.stages" />
+    <test file="packages/marketplace-connector/tests/test_ops_integration.py" name="test_complete_checkout_timeline_includes_counted_cache_reads" requirements="R-TRACING.context,R-TRACING.metrics,R-TRACING.privacy,R-TRACING.stages" />
+    <test file="packages/marketplace-connector/tests/test_ops_integration.py" name="test_local_doctor_identifies_the_trace_sink_without_printing_a_path" requirements="R-TRACING.export" />
+    <test file="packages/mcp-core/tests/test_trace_attempts.py" name="test_direct_and_owned_sends_have_one_span_each" requirements="R-TRACING.metrics,R-TRACING.privacy,R-TRACING.stages" />
+    <test file="packages/mcp-core/tests/test_trace_attempts.py" name="test_direct_send_records_failure_without_changing_it" requirements="R-TRACING.context,R-TRACING.privacy,R-TRACING.stages" />
+    <test file="packages/mcp-core/tests/test_trace_attempts.py" name="test_unmodified_auchan_loop_uses_the_observed_builder" requirements="R-TRACING.stages" />
+    <test file="packages/mcp-core/tests/test_trace_export.py" name="test_default_off_still_propagates_context_and_needs_no_sdk" requirements="R-TRACING.context,R-TRACING.export" />
+    <test file="packages/mcp-core/tests/test_trace_export.py" name="test_otel_span_export_matches_json_without_ambient_metadata" requirements="R-TRACING.export,R-TRACING.privacy" />
+    <test file="packages/mcp-core/tests/test_trace_export.py" name="test_private_labels_and_exception_text_cannot_cross_the_export_boundary" requirements="R-TRACING.export,R-TRACING.privacy" />
+    <test file="packages/mcp-core/tests/test_trace_export.py" name="test_retention_bounds_whole_traces_and_preserves_the_parent_chain" requirements="R-TRACING.context,R-TRACING.export" />
+    <test file="packages/mcp-core/tests/test_trace_export.py" name="test_unavailable_exports_and_bad_sampling_never_change_the_call" requirements="R-TRACING.export,R-TRACING.privacy" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_browser_extraction_distinguishes_invalid_result_from_navigation" requirements="R-TRACING.privacy,R-TRACING.stages" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_curl_attempt_preserves_body_close_and_thread_parent" requirements="R-TRACING.stages" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_http_attempts_and_budgeted_timeout_exclude_request_and_response" requirements="R-TRACING.privacy,R-TRACING.stages" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_metrics_include_unsampled_calls_and_isolated_stage_outcomes" requirements="R-TRACING.metrics" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_mounted_invocation_is_single_and_correlates_stderr" requirements="R-TRACING.context,R-TRACING.privacy" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_nested_incomplete_result_and_diagnostic_inputs_stay_separate" requirements="R-TRACING.metrics,R-TRACING.privacy,R-TRACING.stages" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_replaced_stderr_cannot_echo_the_current_exception" requirements="R-TRACING.privacy" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_runtime_tool_error_preserves_payload_but_never_exports_it" requirements="R-TRACING.context,R-TRACING.privacy" />
+    <test file="packages/mcp-core/tests/test_tracing.py" name="test_task_context_isolated_on_gather_thread_cancel_and_return" requirements="R-TRACING.context" />
+  </requirement>
   <requirement id="R-TRANSPORT" kind="rule" state="tested">
     <test file="packages/auchan-connector/tests/test_server.py" name="test_request_raw_never_retries_429_and_retries_503" requirements="R-TRANSPORT" />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_a_declared_oversized_photo_is_not_read" requirements="R-TRANSPORT" />
@@ -2972,6 +3152,7 @@
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_photos_zero_makes_no_extra_request_and_returns_the_plain_card" requirements="R-TRANSPORT" title="Review #199: photos=0 (the default) must not fetch anything beyond the card page." />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_sync_photo_get_disables_redirects_and_rechecks_host" requirements="R-TRANSPORT" />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_the_first_refusal_stops_the_photo_loop_with_its_status" requirements="R-TRANSPORT" title="Review #199: a photos_status for every outcome; the loop stops at the first one, no retry." />
+    <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_failures_stop_at_the_responsible_stage" requirements="R-TRANSPORT" />
     <test file="packages/mcp-core/tests/test_facades.py" name="test_lazy_facades_do_not_eagerly_import_fastmcp_or_httpx" requirements="R-TRANSPORT" title="PEP 562 lazy facades keep CLI --help and pure imports off fastmcp/httpx/playwright." />
     <test file="packages/mcp-core/tests/test_facades.py" name="test_transport_facade_exports_and_imports_without_optional_browser_packages" requirements="R-TRANSPORT" />
     <test file="packages/mcp-core/tests/test_http.py" name="test_get_timeout_options_and_cache_behavior" requirements="R-TRANSPORT" />
@@ -2979,6 +3160,8 @@
     <test file="packages/mcp-core/tests/test_http.py" name="test_parse_retry_after_never_returns_a_non_finite_or_negative_delay" requirements="R-TRANSPORT" title="The Retry-After header is wire-authored: a hostile or drifted ``1e999``" />
     <test file="packages/mcp-core/tests/test_http.py" name="test_parse_retry_after_parses_http_dates_in_utc" requirements="R-TRANSPORT" title="HTTP-date values (future GMT, past GMT, and naive dates without timezone) use UTC and clamp past dates to 0.0." />
     <test file="packages/mcp-core/tests/test_http.py" name="test_parse_retry_after_reads_seconds" requirements="R-TRANSPORT" />
+    <test file="packages/mcp-core/tests/test_trace_attempts.py" name="test_direct_and_owned_sends_have_one_span_each" requirements="R-TRANSPORT" />
+    <test file="packages/mcp-core/tests/test_trace_attempts.py" name="test_unmodified_auchan_loop_uses_the_observed_builder" requirements="R-TRANSPORT" />
     <test file="packages/metro-connector/tests/test_server.py" name="test_request_raw_never_retries_429_and_retries_503" requirements="R-TRANSPORT" />
     <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_impersonated_get_closes_stream_and_reraises_budget_exhausted" requirements="R-TRANSPORT" title="Streamed curl_cffi responses close on all paths; BudgetExhausted never triggers a second HTTP call." />
   </requirement>
@@ -3224,6 +3407,7 @@
     <test file="packages/yandex-connector/tests/test_zone_discount_badge.py" name="test_yandex_search_names_the_rows_whose_discounted_price_is_missing" requirements="R-YANDEX-DISCOUNT-BADGE" />
   </requirement>
   <requirement id="R-YANDEX-EDA-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weighted_stock_counts_sale_quanta_not_kilograms" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_card_fetch_js_returns_json_string_and_enforces_utf8_byte_cap_in_node" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_card_strict_id_and_place_mismatch" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_cashback_only_plus_badge_preserves_everyday_price_and_rejects_bogus_old_price" requirements="R-YANDEX-EDA-CONNECTOR.prices" />

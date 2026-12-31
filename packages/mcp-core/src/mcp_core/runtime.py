@@ -20,9 +20,9 @@ Two rules this module exists to enforce, both protocol- or security-critical:
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Resolve and launch stdio or authenticated HTTP-family MCP servers with opt-in CORS/PNA.
-# SCOPE: Transport startup/cleanup, opt-in CORS/PNA middleware mounting, and one outgoing error enrichment/redaction boundary.
-# DEPENDS: FastMCP; mcp_types protocol versions; mcp_core.http_cors/logging/errors/redact/sources; loaded handoffs; stdlib.
-# LINKS: M-RUNTIME; M-HTTP-CORS; M-LOGGING; M-BROWSER-HANDOFF; M-ERRORS; M-SOURCES; R-ERROR-NEXT-STEP; R-HTTP-CORS-PNA.
+# SCOPE: Transport startup/cleanup, opt-in CORS/PNA, per-tool trace context and outgoing error enrichment/redaction.
+# DEPENDS: FastMCP; mcp_types protocol versions; mcp_core.http_cors/logging/errors/redact/sources/tracing; loaded handoffs; stdlib.
+# LINKS: M-RUNTIME; M-HTTP-CORS; M-LOGGING; M-BROWSER-HANDOFF; M-ERRORS; M-SOURCES; M-TRACING; R-TRACING.context; R-ERROR-NEXT-STEP; R-HTTP-CORS-PNA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # STDIO_CLIENT_SCOPE: Stand in for the one stdio client on sessionless connections.
@@ -30,6 +30,7 @@ Two rules this module exists to enforce, both protocol- or security-critical:
 # browser_handoff_lifespan: Close already-loaded handoffs on server shutdown.
 # TransportConfig: Hold transport, endpoint, and opt-in CORS/PNA configuration.
 # BearerAuthMiddleware: Compare bearer token and optional static tenant identity.
+# TraceMiddleware, install_trace_middleware: One root per call, including in-process and mounted profiles.
 # ToolErrorRedactionMiddleware: Redact all ToolErrors and enrich connector errors with the next call.
 # _error_source: Resolve the provider/alias or the requested tool's registry source.
 # _error_pacing_floor: Read live pacer values through registry paths without importing a connector.
@@ -55,11 +56,12 @@ import sys
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, LiteralString
 
-from fastmcp.exceptions import ToolError
+from fastmcp.exceptions import AuthorizationError, ToolError, to_mcp_error
 from fastmcp.server.dependencies import get_context, get_http_request
 from fastmcp.server.middleware import Middleware
+from mcp_types import CallToolRequestParams
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 
 from mcp_core.errors import ErrorCode, error_next_step, needs_a_person
@@ -80,6 +82,7 @@ from mcp_core.http_cors import (
 from mcp_core.logging import log_event
 from mcp_core.redact import redact_error_text
 from mcp_core.sources import ALIASES, BY_NAME, SOURCES, SourceSpec
+from mcp_core.tracing import current_trace, trace_call
 
 if TYPE_CHECKING:
     from fastmcp import Context, FastMCP
@@ -193,19 +196,51 @@ class BearerAuthMiddleware(Middleware):
         request = get_http_request()
         supplied = request.headers.get("authorization", "")
         if not secrets.compare_digest(supplied, f"Bearer {self._token}"):
-            from fastmcp.exceptions import AuthorizationError
-
-            raise AuthorizationError("HTTP bearer authentication required")
+            raise self._refusal(context.message, "HTTP bearer authentication required")
         if self._tenant_id is not None:
             supplied_tenant = request.headers.get("x-mcp-tenant", "")
             if not secrets.compare_digest(supplied_tenant, self._tenant_id):
-                from fastmcp.exceptions import AuthorizationError
-
-                raise AuthorizationError("HTTP tenant identity mismatch")
+                raise self._refusal(context.message, "HTTP tenant identity mismatch")
         return await call_next(context)
 
+    @staticmethod
+    def _refusal(params: object, message: LiteralString) -> Exception:
+        # FastMCP already turns a typed tools/call refusal into an isError result.
+        # Elsewhere SDK 2.4 masks untyped exceptions, so translate only our fixed messages.
+        error = AuthorizationError(message)
+        return error if isinstance(params, CallToolRequestParams) else to_mcp_error(error)
 
-class ToolErrorRedactionMiddleware(Middleware):
+
+class TraceMiddleware(Middleware):
+    """Wrap dispatch, not the tool signature or result. Mounted children inherit the root."""
+
+    async def on_call_tool(self, context, call_next):
+        if context is None or current_trace() is not None:
+            return await call_next(context)
+        name = context.message.name
+        async with trace_call(name) as root:
+            result = await call_next(context)
+            if name in {"compare_prices", "compare_basket", "compare_from_url"}:
+                payload = getattr(result, "structured_content", None)
+                if name == "compare_from_url" and isinstance(payload, dict):
+                    payload = payload.get("comparison")
+                if isinstance(payload, dict) and payload.get("complete") is False:
+                    root.set_status("partial")
+            return result
+
+
+def install_trace_middleware(mcp: FastMCP, *, recovery: bool = False) -> None:
+    """One middleware for correlation and redaction. Only served profiles add recovery hints."""
+    installed = getattr(mcp, "middleware", None)
+    if isinstance(installed, Sequence):
+        for boundary in installed:
+            if isinstance(boundary, ToolErrorRedactionMiddleware):
+                boundary.recovery |= recovery
+                return
+    mcp.add_middleware(ToolErrorRedactionMiddleware(recovery=recovery))
+
+
+class ToolErrorRedactionMiddleware(TraceMiddleware):
     """Redact credentials FastMCP's own error boundary leaves in a ToolError.
 
     FastMCP answers any non-FastMCP exception raised by a tool with
@@ -220,9 +255,13 @@ class ToolErrorRedactionMiddleware(Middleware):
     are redacted too (R-SECRET-REDACTION).
     """
 
+    def __init__(self, *, recovery: bool = True) -> None:
+        super().__init__()
+        self.recovery = recovery
+
     async def on_call_tool(self, context, call_next):
         try:
-            return await call_next(context)
+            return await super().on_call_tool(context, call_next)
         except ToolError as exc:
             text = str(exc)
             # No bound: this middleware redacts, it does not truncate. Cutting a
@@ -236,7 +275,8 @@ class ToolErrorRedactionMiddleware(Middleware):
             except (ValueError, TypeError):
                 payload = None
             if (
-                isinstance(payload, dict)
+                self.recovery
+                and isinstance(payload, dict)
                 and isinstance(payload.get("error"), str)
                 and payload.get("error") in {code.value for code in ErrorCode}
                 and isinstance(payload.get("message"), str)
@@ -315,10 +355,7 @@ def _error_pacing_floor(source: SourceSpec | None) -> float:
 
 def install_tool_error_middleware(mcp: FastMCP) -> None:
     """Install the one shared outgoing error boundary before serving any transport."""
-    installed = getattr(mcp, "middleware", None)
-    if isinstance(installed, Sequence) and any(isinstance(item, ToolErrorRedactionMiddleware) for item in installed):
-        return
-    mcp.add_middleware(ToolErrorRedactionMiddleware())
+    install_trace_middleware(mcp, recovery=True)
 
 
 # END_BLOCK_ERROR_RECOVERY

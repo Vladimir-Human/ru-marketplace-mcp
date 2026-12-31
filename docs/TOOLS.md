@@ -16,13 +16,13 @@ a Cyrillic character as 1/3 token and any other character as 1/4.
 
 | Profile | Console script | Tools | `tools/list` bytes | Tokens (≈) |
 | --- | --- | ---: | ---: | ---: |
-| compare | `compare-mcp` | 9 | 15782 | ≈3.9k |
-| decision | `decision-mcp` | 10 | 16828 | ≈4.2k |
-| full | `marketplace-mcp` | 123 | 180485 | ≈44.8k |
+| compare | `compare-mcp` | 9 | 16556 | ≈4.1k |
+| decision | `decision-mcp` | 10 | 17602 | ≈4.4k |
+| full | `marketplace-mcp` | 123 | 181259 | ≈45.0k |
 
 ## compare — `compare-mcp`
 
-9 tools, 15782 `tools/list` bytes (≈3.9k tokens).
+9 tools, 16556 `tools/list` bytes (≈4.1k tokens).
 
 Resources (10): `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_from_url`, `guide://compare/compare_price_history`, `guide://compare/compare_prices`, `guide://compare/compare_review_signals`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compare/compare_watchlist`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
@@ -33,7 +33,7 @@ every error code.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
-| `compare_basket` | `items: array[string], sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket. |
+| `compare_basket` | `items: array[string] \| array[object], sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null, use_online_tiers: boolean = false` | Compare one store vs split. Strings price one listing; grocery lines price whole packs. |
 | `compare_browser_snapshot` | `handoff_id: string, include_image: boolean = null` | Return a retained page's viewport as an MCP image for the client's native vision. |
 | `compare_from_url` | `url: string, sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, eur_rub_rate: number = null` | Inspect a marketplace product URL and find cheaper comparable offers across other stores. |
 | `compare_price_history` | `source: string, product_id: string, variant_id: string = "", current_price_rub: number = null, claimed_old_price_rub: number = null` | Read opt-in local SQLite price history and flag factual fake-discount anomalies. |
@@ -45,7 +45,7 @@ every error code.
 
 ## decision — `decision-mcp`
 
-10 tools, 16828 `tools/list` bytes (≈4.2k tokens).
+10 tools, 17602 `tools/list` bytes (≈4.4k tokens).
 
 Resources (11): `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_from_url`, `guide://compare/compare_price_history`, `guide://compare/compare_prices`, `guide://compare/compare_review_signals`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compare/compare_watchlist`, `guide://decision/decision_inspect`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
@@ -56,7 +56,7 @@ every error code.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
-| `compare_basket` | `items: array[string], sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket. |
+| `compare_basket` | `items: array[string] \| array[object], sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null, use_online_tiers: boolean = false` | Compare one store vs split. Strings price one listing; grocery lines price whole packs. |
 | `compare_browser_snapshot` | `handoff_id: string, include_image: boolean = null` | Return a retained page's viewport as an MCP image for the client's native vision. |
 | `compare_from_url` | `url: string, sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, eur_rub_rate: number = null` | Inspect a marketplace product URL and find cheaper comparable offers across other stores. |
 | `compare_price_history` | `source: string, product_id: string, variant_id: string = "", current_price_rub: number = null, claimed_old_price_rub: number = null` | Read opt-in local SQLite price history and flag factual fake-discount anomalies. |
@@ -74,7 +74,7 @@ every error code.
 
 ## full — `marketplace-mcp`
 
-123 tools, 180485 `tools/list` bytes (≈44.8k tokens).
+123 tools, 181259 `tools/list` bytes (≈45.0k tokens).
 
 Resources (124): `guide://aliexpress/aliexpress_card`, `guide://aliexpress/aliexpress_search`, `guide://apteka/apteka_card`, `guide://apteka/apteka_search`, `guide://auchan/auchan_card`, `guide://auchan/auchan_search`, `guide://av/av_card`, `guide://av/av_search`, `guide://avito/avito_card`, `guide://avito/avito_search`, `guide://avito/avito_seller`, `guide://baucenter/baucenter_card`, `guide://baucenter/baucenter_search`, `guide://bit28/bit28_card`, `guide://bit28/bit28_search`, `guide://chitaigorod/chitaigorod_card`, `guide://chitaigorod/chitaigorod_search`, `guide://cian/cian_card`, `guide://cian/cian_search`, `guide://citilink/citilink_card`, `guide://citilink/citilink_search`, `guide://compare/compare_basket`, `guide://compare/compare_browser_snapshot`, `guide://compare/compare_from_url`, `guide://compare/compare_price_history`, `guide://compare/compare_prices`, `guide://compare/compare_review_signals`, `guide://compare/compare_sources`, `guide://compare/compare_verify_offer`, `guide://compare/compare_watchlist`, `guide://compday/compday_card`, `guide://compday/compday_search`, `guide://detmir/detmir_card`, `guide://detmir/detmir_categories`, `guide://detmir/detmir_category`, `guide://dixy/dixy_card`, `guide://dixy/dixy_search`, `guide://dns/dns_card`, `guide://dns/dns_search`, `guide://domlenta/domlenta_card`, `guide://domlenta/domlenta_search`, `guide://eapteka/eapteka_card`, `guide://eapteka/eapteka_search`, `guide://eldorado/eldorado_card`, `guide://eldorado/eldorado_search`, `guide://funpay/funpay_card`, `guide://funpay/funpay_search`, `guide://ggsel/ggsel_card`, `guide://ggsel/ggsel_search`, `guide://globus/globus_card`, `guide://globus/globus_search`, `guide://goldapple/goldapple_card`, `guide://goldapple/goldapple_search`, `guide://kns/kns_card`, `guide://kns/kns_search`, `guide://lamoda/lamoda_card`, `guide://lamoda/lamoda_search`, `guide://lavka/lavka_card`, `guide://lavka/lavka_search`, `guide://lemanapro/lemanapro_card`, `guide://lemanapro/lemanapro_search`, `guide://lenta/lenta_card`, `guide://lenta/lenta_search`, `guide://magnit/magnit_card`, `guide://magnit/magnit_search`, `guide://marketplace/marketplace_health`, `guide://marketplace/marketplace_sources`, `guide://maxidom/maxidom_card`, `guide://maxidom/maxidom_search`, `guide://megamarket/megamarket_card`, `guide://megamarket/megamarket_search`, `guide://metro/metro_card`, `guide://metro/metro_search`, `guide://mvideo/mvideo_card`, `guide://mvideo/mvideo_search`, `guide://nix/nix_card`, `guide://nix/nix_search`, `guide://onlinetrade/onlinetrade_card`, `guide://onlinetrade/onlinetrade_search`, `guide://ozon/ozon_card`, `guide://ozon/ozon_reviews`, `guide://ozon/ozon_search`, `guide://ozon/ozon_seller`, `guide://perekrestok/perekrestok_card`, `guide://perekrestok/perekrestok_search`, `guide://petrovich/petrovich_card`, `guide://petrovich/petrovich_search`, `guide://plati/plati_card`, `guide://plati/plati_search`, `guide://playerok/playerok_card`, `guide://playerok/playerok_search`, `guide://priceru/priceru_card`, `guide://priceru/priceru_search`, `guide://pyaterochka/pyaterochka_card`, `guide://pyaterochka/pyaterochka_search`, `guide://regard/regard_card`, `guide://regard/regard_search`, `guide://taobao/taobao_card`, `guide://taobao/taobao_search`, `guide://uteka/uteka_card`, `guide://uteka/uteka_search`, `guide://vkusvill/vkusvill_card`, `guide://vkusvill/vkusvill_search`, `guide://vseinstrumenti/vseinstrumenti_card`, `guide://vseinstrumenti/vseinstrumenti_search`, `guide://wb/wb_card`, `guide://wb/wb_categories`, `guide://wb/wb_category_products`, `guide://wb/wb_questions`, `guide://wb/wb_reviews`, `guide://wb/wb_root_info`, `guide://wb/wb_search`, `guide://wb/wb_seller`, `guide://wmcentre/wmcentre_card`, `guide://wmcentre/wmcentre_search`, `guide://yandex/yandex_card`, `guide://yandex/yandex_eda_card`, `guide://yandex/yandex_eda_search`, `guide://yandex/yandex_search`, `guide://youla/youla_card`, `guide://youla/youla_search`, `guide://zdravcity/zdravcity_card`, `guide://zdravcity/zdravcity_search`, `marketplace://errors`.
 Each tool description names its own guide, which carries the return-format field list
@@ -156,7 +156,7 @@ every error code.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
-| `compare_basket` | `items: array[string], sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null` | Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket. |
+| `compare_basket` | `items: array[string] \| array[object], sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, sort_by: string (one of "price", "unit_price") = "price", eur_rub_rate: number = null, use_online_tiers: boolean = false` | Compare one store vs split. Strings price one listing; grocery lines price whole packs. |
 | `compare_browser_snapshot` | `handoff_id: string, include_image: boolean = null` | Return a retained page's viewport as an MCP image for the client's native vision. |
 | `compare_from_url` | `url: string, sources: array[string] = null, per_source_limit: integer = 10, in_stock_only: boolean = false, eur_rub_rate: number = null` | Inspect a marketplace product URL and find cheaper comparable offers across other stores. |
 | `compare_price_history` | `source: string, product_id: string, variant_id: string = "", current_price_rub: number = null, claimed_old_price_rub: number = null` | Read opt-in local SQLite price history and flag factual fake-discount anomalies. |

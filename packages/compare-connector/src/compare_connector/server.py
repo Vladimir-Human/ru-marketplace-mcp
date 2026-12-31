@@ -22,7 +22,7 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 # _run_source: Bound each source query; report native price counts and structured partial failures.
 # _call_card_tool: Dispatch validated source-native card arguments.
 # compare_prices: Validate the query, gather the sources and hand the results to the decision module.
-# compare_basket: Compare 2..15 items with bounded concurrency into single-store totals and optimal split basket.
+# compare_basket / basket_request: One bounded path for string and quantity plans.
 # compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
 # compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
 # compare_review_signals: Compute pure statistical review authenticity and recurring defect signals.
@@ -87,6 +87,7 @@ from mcp_core.sources import (
     COMPARE_SOURCES,
     FOREIGN_CURRENCY_SOURCES,
 )
+from mcp_core.tracing import span
 from pydantic import BeforeValidator, Field
 
 from compare_connector.adapt import (  # noqa: F401
@@ -122,7 +123,9 @@ from compare_connector.adapters import (  # noqa: F401
     _search_youla,
 )
 from compare_connector.adapters import _SEARCH_IMPLS as _DEFAULT_SEARCH_IMPLS
-from compare_connector.basket import BasketResponse, run_compare_basket, validate_basket_items
+from compare_connector.basket import BasketResponse, basket_source, prepare_basket, run_compare_basket
+from compare_connector.basket import validate_basket_items as validate_basket_items
+from compare_connector.basket_lines import BasketItems, BasketPlan
 from compare_connector.code_lookup import detect_product_code
 from compare_connector.customs import resolve_eur_rub_rate
 from compare_connector.decide import (  # noqa: F401
@@ -366,11 +369,7 @@ _SEARCH_IMPLS = dict(_DEFAULT_SEARCH_IMPLS)
 
 # START_BLOCK_SOURCE_OUTCOME
 async def _run_source(name: str, query: str, limit: int) -> tuple[SourceOutcome, list[MarketOffer]]:
-    """Query one marketplace via ``isolation.run_isolated_source``, never raising.
-
-    The active host module is bound for the adapters (``adapters._host``) so
-    tests that monkeypatch this module or load it in isolation keep working.
-    """
+    """Isolate one source and bind its adapters to this server for the lifetime of this task."""
     host_token = _ACTIVE_HOST.set(sys.modules[__name__])
     try:
         return await run_isolated_source(
@@ -396,12 +395,14 @@ async def _compare_prices_core(
     fit_answer: bool = True,
 ) -> CompareResponse:
     """Shared comparison execution for ``compare_prices`` and ``compare_basket``."""
-    text = (query or "").strip()
-    if len(text) < 2:
-        raise_tool_error(BadRequestError("query must be at least 2 characters"))
-    query_analysis = analyze_query(text)
-    search_text = query_analysis.normalized or text
-    detected_code = detect_product_code(search_text)
+    with span("request.validate"):
+        text = (query or "").strip()
+        if len(text) < 2:
+            raise_tool_error(BadRequestError("query must be at least 2 characters"))
+    with span("request.normalize"):
+        query_analysis = analyze_query(text)
+        search_text = query_analysis.normalized or text
+        detected_code = detect_product_code(search_text)
     if sort_by not in ("price", "unit_price"):
         raise_tool_error(BadRequestError("sort_by must be 'price' or 'unit_price'"))
     fx = await resolve_eur_rub_rate_with_cbr(eur_rub_rate, env_raw=os.environ.get("COMPARE_EUR_RUB_RATE"))
@@ -409,8 +410,9 @@ async def _compare_prices_core(
         raise_tool_error(BadRequestError(fx.error))
     rate, rate_warning = fx.rate, fx.warning
     as_of = _CUSTOMS_AS_OF.get() or _today_utc()
-    chosen = selected()
-    active, missing = _resolve_compare_sources(sources, chosen)
+    with span("source.select"):
+        chosen = selected()
+        active, missing = _resolve_compare_sources(sources, chosen)
     log_event(
         "compare_prices.start", query=search_text, sources=active, limit=per_source_limit, in_stock_only=in_stock_only
     )
@@ -418,7 +420,7 @@ async def _compare_prices_core(
     try:
         results = await gather_sources(
             active,
-            lambda name: _run_source(name, search_text, per_source_limit),
+            lambda name: basket_source(name, lambda: _run_source(name, search_text, per_source_limit)),
             overall_timeout_s=OVERALL_TIMEOUT_S,
         )
     finally:
@@ -435,10 +437,12 @@ async def _compare_prices_core(
         sort_by=sort_by,
         fit_answer=fit_answer,
     )
-    response = build_response(search_text, results, options)
-    response = enrich_compare_response(
-        response, query_analysis, detected_code, in_stock_only=in_stock_only, fit_answer=fit_answer
-    )
+    with span("match"):
+        response = build_response(search_text, results, options)
+    with span("response.build"):
+        response = enrich_compare_response(
+            response, query_analysis, detected_code, in_stock_only=in_stock_only, fit_answer=fit_answer
+        )
     observed_by_source = {so.source: so.observed_at for so in response.source_outcomes}
     try_record_observations(
         [
@@ -577,56 +581,48 @@ async def compare_prices(
     ),
 )
 async def compare_basket(
-    items: Annotated[
-        list[str],
-        Field(
-            min_length=2,
-            max_length=15,
-            description="2..15 distinct product queries (2..200 chars each).",
-        ),
-    ],
+    items: Annotated[BasketItems, Field(description="Distinct queries or grocery lines.")],
     sources: Annotated[
-        list[str] | None,
-        Field(
-            default=None,
-            description="Marketplaces or @category presets (e.g. '@hardware', '@electronics'). Omit for all.",
-        ),
+        list[str] | None, Field(default=None, description="Sources or @category; lines default to @grocery.")
     ] = None,
-    per_source_limit: Annotated[
-        int, Field(default=10, ge=1, le=20, description="Offers fetched per marketplace for each item.")
-    ] = 10,
-    in_stock_only: Annotated[
-        bool,
-        Field(default=False, description="Count only offers explicitly reported in stock."),
-    ] = False,
+    per_source_limit: Annotated[int, Field(default=10, ge=1, le=20, description="Offers per source per item.")] = 10,
+    in_stock_only: Annotated[bool, Field(default=False, description="Require confirmed stock.")] = False,
     sort_by: Annotated[
         Literal["price", "unit_price"],
-        Field(default="price", description="Per-item ranking: 'price' (default) or 'unit_price'."),
+        Field(default="price", description="Strings only: rank by shelf or unit price."),
     ] = "price",
     eur_rub_rate: Annotated[
         float | None,
-        Field(
-            default=None,
-            gt=0,
-            allow_inf_nan=False,
-            description="EUR/RUB rate for pre-2027 cross-border duty; falls back to COMPARE_EUR_RUB_RATE.",
-        ),
+        Field(default=None, gt=0, allow_inf_nan=False, description="Pre-2027 rate; fallback COMPARE_EUR_RUB_RATE."),
         _reject_boolean_number("eur_rub_rate must be a finite positive number"),
     ] = None,
     ctx: Context | None = None,
+    *,
+    use_online_tiers: Annotated[bool, Field(strict=True, description="Allow eligible online pack tiers.")] = False,
 ) -> BasketResponse:
-    """Compare a 2..15-item shopping list across marketplaces: single-store totals vs optimal split basket.
+    """Compare one store vs split. Strings price one listing; grocery lines price whole packs.
 
-    Runs each item through `compare_prices` with bounded concurrency, computes
-    comparable per-store totals (full-coverage stores ranked first; missing items
-    stay absent and never become 0), and reports `split_basket_total_rub` plus
-    `split_savings_rub` vs the cheapest full-coverage store (or `null` when none
-    covers all items).
+    Check coverage and store_key. Missing prices are never zero. Excludes delivery.
 
     Full field list and error codes: `guide://compare/compare_basket`.
     """
+    return await basket_request(
+        items, sources, per_source_limit, in_stock_only, sort_by, eur_rub_rate, use_online_tiers
+    )
+
+
+async def basket_request(
+    items: BasketItems | BasketPlan,
+    sources: list[str] | None,
+    per_source_limit: int,
+    in_stock_only: bool,
+    sort_by: Literal["price", "unit_price"],
+    eur_rub_rate: float | None,
+    use_online_tiers: bool = False,
+) -> BasketResponse:
+    """One bounded execution path for CLI and MCP."""
     try:
-        normalized_items = validate_basket_items(items)
+        normalized_items, plan, sources = prepare_basket(items, sources, sort_by, use_online_tiers)
     except ValueError as exc:
         raise_tool_error(BadRequestError(str(exc)))
     if sort_by not in ("price", "unit_price"):
@@ -634,8 +630,7 @@ async def compare_basket(
     _rate, rate_error, _rate_warning = resolve_eur_rub_rate(eur_rub_rate, os.environ.get("COMPARE_EUR_RUB_RATE"))
     if rate_error:
         raise_tool_error(BadRequestError(rate_error))
-    chosen = selected()
-    active, missing = _resolve_compare_sources(sources, chosen)
+    active, missing = _resolve_compare_sources(sources, selected())
     queried = [*active, *missing]
     log_event(
         "compare_basket.start",
@@ -647,8 +642,7 @@ async def compare_basket(
     )
 
     async def _price_item(item_query: str) -> CompareResponse:
-        # fit_answer=False keeps every valid store's offers intact before basket aggregation;
-        # compare_basket enforces ANSWER_CHAR_LIMIT on its own response via fit_basket_response.
+        # Compute before trimming: a lower-ranked branch may be the only shared checkout.
         return await _compare_prices_core(
             item_query,
             per_source_limit=per_source_limit,
@@ -666,6 +660,7 @@ async def compare_basket(
         in_stock_only=in_stock_only,
         sort_by=sort_by,
         server_version=SERVER_VERSION,
+        plan=plan,
     )
 
 
@@ -950,73 +945,78 @@ async def compare_verify_offer(
         raise_tool_error(
             BadRequestError(f"{name} quotes prices in {currency} (price_native), not RUB; omit expected_price_rub")
         )
-    payload, requested_numeric_id = await _call_card_tool(name, product_id_or_url)
-    if name == "yandex_market" and expected_variant_id:
-        observed_variant = str(payload.get("sku_id") or "") if isinstance(payload, dict) else ""
-        if observed_variant != expected_variant_id:
-            raise_tool_error(
-                BadRequestError(
-                    f"yandex variant mismatch: expected sku_id {expected_variant_id!r}, card returned {observed_variant or '<missing>'}"
+    with span("card.verify", source=name) as check:
+        payload, requested_numeric_id = await _call_card_tool(name, product_id_or_url)
+        if name == "yandex_market" and expected_variant_id:
+            observed_variant = str(payload.get("sku_id") or "") if isinstance(payload, dict) else ""
+            if observed_variant != expected_variant_id:
+                raise_tool_error(
+                    BadRequestError(
+                        f"yandex variant mismatch: expected sku_id {expected_variant_id!r}, card returned {observed_variant or '<missing>'}"
+                    )
                 )
+        record = payload if isinstance(payload, dict) else {}
+        if name == "wildberries":
+            # Price and identity must describe the same requested row, never an
+            # arbitrary first item from a batch envelope.
+            items = record.get("items")
+            candidates = (
+                [item for item in items if isinstance(item, dict) and str(item.get("nm_id")) == requested_numeric_id]
+                if isinstance(items, list)
+                else []
             )
-    record = payload if isinstance(payload, dict) else {}
-    if name == "wildberries":
-        # Price and identity must describe the same requested row, never an
-        # arbitrary first item from a batch envelope.
-        items = record.get("items")
-        candidates = (
-            [item for item in items if isinstance(item, dict) and str(item.get("nm_id")) == requested_numeric_id]
-            if isinstance(items, list)
-            else []
-        )
-        record = candidates[0] if len(candidates) == 1 else {}
-    elif name == "detsky_mir":
-        product = record.get("product")
-        record = product if isinstance(product, dict) and str(product.get("product_id")) == requested_numeric_id else {}
-    verification: dict[str, object] | None = None
-    if expected_price_rub is not None:
-        price_field = "price" if name == "ozon" else "price_rub"
-        price_kind = record.get("price_kind")
-        if not isinstance(price_kind, str):
-            price_kind = ""
-        # A Yandex card without an everyday price carries only the subscriber
-        # (Plus) amount: certifying it would confirm a price most buyers cannot
-        # get, so the kind is reported instead of the comparison being made.
-        if (
-            not price_kind
-            and name == "yandex_market"
-            and record.get("price_rub") is None
-            and record.get("price_with_plus") is not None
-        ):
-            price_kind = "subscription"
-        if isinstance(price_kind, str) and price_kind and price_kind != "regular":
-            # A conditional amount (WB Wallet, subscription) is not the everyday
-            # price, so certifying it against expected_price_rub would confirm a
-            # price most buyers cannot get. Report the kind and refuse to compare.
-            verification = {
-                "expected_price_rub": expected_price_rub,
-                "observed_price_rub": None,
-                "delta_rub": None,
-                "matches": None,
-                "price_kind": price_kind,
-            }
-        else:
-            observed = R.coerce_price(record.get(price_field))
-            if observed is not None:
-                delta = round(observed - expected_price_rub, 2)
-                verification = {
-                    "expected_price_rub": expected_price_rub,
-                    "observed_price_rub": observed,
-                    "delta_rub": delta,
-                    "matches": abs(delta) < 1.0,
-                }
-            else:
+            record = candidates[0] if len(candidates) == 1 else {}
+        elif name == "detsky_mir":
+            product = record.get("product")
+            record = (
+                product if isinstance(product, dict) and str(product.get("product_id")) == requested_numeric_id else {}
+            )
+        verification: dict[str, object] | None = None
+        if expected_price_rub is not None:
+            price_field = "price" if name == "ozon" else "price_rub"
+            price_kind = record.get("price_kind")
+            if not isinstance(price_kind, str):
+                price_kind = ""
+            # A Yandex card without an everyday price carries only the subscriber
+            # (Plus) amount: certifying it would confirm a price most buyers cannot
+            # get, so the kind is reported instead of the comparison being made.
+            if (
+                not price_kind
+                and name == "yandex_market"
+                and record.get("price_rub") is None
+                and record.get("price_with_plus") is not None
+            ):
+                price_kind = "subscription"
+            if isinstance(price_kind, str) and price_kind and price_kind != "regular":
+                # A conditional amount (WB Wallet, subscription) is not the everyday
+                # price, so certifying it against expected_price_rub would confirm a
+                # price most buyers cannot get. Report the kind and refuse to compare.
                 verification = {
                     "expected_price_rub": expected_price_rub,
                     "observed_price_rub": None,
                     "delta_rub": None,
                     "matches": None,
+                    "price_kind": price_kind,
                 }
+            else:
+                observed = R.coerce_price(record.get(price_field))
+                if observed is not None:
+                    delta = round(observed - expected_price_rub, 2)
+                    verification = {
+                        "expected_price_rub": expected_price_rub,
+                        "observed_price_rub": observed,
+                        "delta_rub": delta,
+                        "matches": abs(delta) < 1.0,
+                    }
+                else:
+                    verification = {
+                        "expected_price_rub": expected_price_rub,
+                        "observed_price_rub": None,
+                        "delta_rub": None,
+                        "matches": None,
+                    }
+        if verification is not None and verification["matches"] is not True:
+            check.set_status("error", error_code="verification")
     response = {
         "source": name,
         "product_id_or_url": product_id_or_url,
