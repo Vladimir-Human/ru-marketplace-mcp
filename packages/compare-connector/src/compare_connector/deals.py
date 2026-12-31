@@ -9,7 +9,8 @@ LINKS: M-COMPARE-DEALS; M-COMPARE-DEAL-FRESHNESS; R-COMPARE-GROCERY-DEALS; R-COM
        R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-NO-FABRICATION.
 END_MODULE_CONTRACT
 START_MODULE_MAP
-  _product / _matches: Verify title, label, SKU and compatible unit evidence.
+  _product / _matches / matches_deal_query: Verify title, label, SKU and compatible unit evidence.
+  _current_products: Resolve explicit same-listing denials before filtering the quotes.
   _eligibility: Check geography, availability, validity and known buyer conditions independently.
   _history / _peer: Distinct, conservative historical and cross-store baselines.
   rank_deals: Deterministic filters, ranking, deduplication and whole-row pagination.
@@ -38,7 +39,7 @@ from mcp_core.sources import BY_NAME
 
 from compare_connector.basket_lines import _size
 from compare_connector.deal_adapters import collect_native, offer_candidate, receipt_status
-from compare_connector.deal_freshness import CardCheck, Quote, qualify_quote, verify_quotes
+from compare_connector.deal_freshness import CardCheck, Quote, _pack_counts, qualify_quote, verify_quotes
 from compare_connector.deal_history import deal_history
 from compare_connector.deal_models import (
     GROCERY,
@@ -107,6 +108,19 @@ def _query_terms(text: str) -> set[str]:
         terms.add(f"{previous} {word}" if previous in _NEGATIONS else word)
         previous = word
     return terms
+
+
+def _brand(offer: MarketOffer) -> str:
+    # VkusVill's adapter fills the store name, not a manufacturer brand, for every listing.
+    brand = "" if offer.source == "vkusvill" and offer.brand == "ВкусВилл" else offer.brand
+    return brand or offer.identity.brand
+
+
+def matches_deal_query(query: str, offer: MarketOffer) -> bool:
+    """Shared literal text check; each caller still checks the requested pack and other constraints."""
+    wanted = _query_terms(strip_quantity_tokens(query))
+    stated = _query_terms(strip_quantity_tokens(offer.title)) | _query_terms(_brand(offer))
+    return wanted.issubset(stated)
 
 
 def _utc(value: str | None) -> datetime | None:
@@ -183,8 +197,6 @@ def _product(c: DealCandidate) -> _Product:
     gtin = normalize_gtin(offer.identity.gtin)
     if c.gtin:
         gtin = c.gtin if not gtin or c.gtin.zfill(14) == gtin.zfill(14) else ""
-    # VkusVill's adapter fills the store name, not a manufacturer brand, for every listing.
-    brand = "" if offer.source == "vkusvill" and offer.brand == "ВкусВилл" else offer.brand
     unit, quantity = _measure(c)
     return _Product(
         c,
@@ -193,7 +205,7 @@ def _product(c: DealCandidate) -> _Product:
         quantity,
         normalize_gtin(gtin),
         c.category or offer.sale_terms.category,
-        brand or offer.identity.brand,
+        _brand(offer),
     )
 
 
@@ -210,9 +222,7 @@ def _matches(req: DealRequest, p: _Product) -> bool:
         sizes = extract_quantities(req.query)
         if sizes and (not p.pack or sizes != {p.unit: p.quantity}):
             return False
-        wanted = _query_terms(strip_quantity_tokens(req.query))
-        stated = _query_terms(strip_quantity_tokens(title)) | _query_terms(p.brand)
-        if not wanted.issubset(stated):
+        if not matches_deal_query(req.query, p.candidate.offer):
             return False
     return True
 
@@ -609,22 +619,97 @@ def _at_time(candidate: DealCandidate, now: datetime, policy: FreshnessPolicy | 
     return replace(candidate, offer=current, fresh=receipt_status(assessment))
 
 
-def _samples(req: DealRequest, candidates: Sequence[DealCandidate | MarketOffer], now: datetime) -> list[_Product]:
+def _listing_key(p: _Product) -> tuple[object, ...] | None:
+    c, o = p.candidate, p.candidate.offer
+    place = c.location
+    if not o.store_key or (
+        place is not None
+        and (
+            place.status != "observed"
+            or place.price_scope != "store"
+            or o.store_key not in place.store_keys
+            or (place.selected_id and place.selected_id != o.store_key)
+            or (place.region and c.region and place.region != c.region)
+        )
+    ):
+        return None
+    if p.pack and (uncertain_pack_size(o.title) or len(extract_quantities(o.title)) > 1):
+        return None
+    # Native SKU is store-local. The label and pack structure also separate implicit variants
+    # (e.g. 2 × 125 g is not a single 250 g pack) when there is no separate variant ID.
+    return (
+        (o.source, o.store_key, (place.region if place else "") or c.region, o.product_id, o.variant_id),
+        _fold(o.seller),
+        tuple(_tokens(strip_quantity_tokens(o.title))),
+        _fold(p.brand),
+        p.gtin,
+        o.identity.model_dump_json(exclude={"variant_attributes"}),
+        tuple(sorted(o.identity.variant_attributes.items())),
+        (o.sale_terms.basis, o.sale_terms.step_kg, c.quote_unit, p.unit, p.quantity),
+        (o.sale_terms.weight_g, o.sale_terms.volume_ml) if p.unit is None else (),
+        tuple(_pack_counts(o.title)),
+    )
+
+
+def _price_time(c: DealCandidate, now: datetime, *, direct: bool) -> datetime | None:
+    info = c.offer.freshness
+    if info is not None:
+        # A fresh download or response must not re-date an older native price. A cached
+        # receipt can be ordered only by the actual payload clocks it still carries.
+        clocks = [t for t in (info.price_observed_at or info.source_observed_at, info.fetched_at) if t is not None]
+        return min(clocks) if clocks and all(t <= now for t in clocks) else None
+    # Direct rank_deals callers can supply a qualified observation without a dispatch envelope.
+    # In search_deals, candidate.observed_at is SourceOutcome.observed_at, not a payload clock.
+    observed = _utc(c.observed_at) if direct and c.fresh is True else None
+    return observed if observed is not None and observed <= now else None
+
+
+def _current_products(products: list[_Product], now: datetime, *, direct: bool) -> Iterable[_Product]:
+    denials: dict[tuple[object, ...], datetime | None] = {}
+    for p in products:
+        c = p.candidate
+        if c.promo_denial != "confirmed" or not p.regular or any(not _restricted(t) for t in c.terms):
+            continue
+        key, observed = _listing_key(p), _price_time(c, now, direct=direct)
+        if key is not None:
+            prior = denials.get(key)
+            if prior is None or (observed is not None and observed > prior):
+                denials[key] = observed
+    for p in products:
+        c = p.candidate
+        if denials and any(not _restricted(t) for t in c.terms):
+            key = _listing_key(p)
+            if key is not None and key in denials:
+                observed = _price_time(c, now, direct=direct)
+                denial = denials[key]
+                # An unclocked denial cannot supersede a dated sale. In a tie, including two
+                # unclocked opposing observations, neither can establish an active sale.
+                if observed is None or (denial is not None and observed <= denial):
+                    continue
+        yield p
+
+
+def _samples(
+    req: DealRequest, candidates: Sequence[DealCandidate | MarketOffer], now: datetime, *, direct: bool = False
+) -> list[_Product]:
     if now.tzinfo is None:
         raise ValueError("now must include a time zone")
     allowed = set(resolve_tokens(req.sources).ordered)
-    products: dict[tuple[object, ...], _Product] = {}
+    eligible_sources = []
     for candidate in candidates:
         c = DealCandidate(candidate) if isinstance(candidate, MarketOffer) else candidate
         o = c.offer
         if o.source not in allowed or o.currency != "rub" or not o.product_id.strip() or not o.title.strip():
             continue
+        if not c.terms:
+            c = replace(c, terms=offer_candidate(o).terms)
+        eligible_sources.append(_product(c))
+    products: dict[tuple[object, ...], _Product] = {}
+    for product in _current_products(eligible_sources, now, direct=direct):
+        c, o = product.candidate, product.candidate.offer
         available, step = o.sale_terms.available, o.sale_terms.stock_step
         if req.in_stock_only and (o.in_stock is not True or (available is not None and step and available < step)):
             continue
-        if not c.terms:
-            c = replace(c, terms=offer_candidate(o).terms)
-        product = _product(_at_time(c, now, req.freshness))
         if not _matches(req, product):
             continue
         # The same SKU can appear in several topic feeds. Query history once for identical facts only.
@@ -654,7 +739,7 @@ def _samples(req: DealRequest, candidates: Sequence[DealCandidate | MarketOffer]
         if prior is None or (
             observed and observed > (_utc(prior.candidate.observed_at) or datetime.min.replace(tzinfo=UTC))
         ):
-            products[key] = product
+            products[key] = replace(product, candidate=_at_time(c, now, req.freshness))
     return list(products.values())
 
 
@@ -736,7 +821,7 @@ def rank_deals(
 ) -> DealResult:
     return _result(
         request,
-        _samples(request, candidates, now),
+        _samples(request, candidates, now, direct=True),
         now=now,
         source_outcomes=source_outcomes,
         topics=topics,

@@ -251,6 +251,15 @@ class MatrixEdges:
             raise result
         if result is None:
             result = _native_listing(source) if kind == "listing" else _native_card(source)
+            # Supply required arguments only for the automatic single-item dispatch fixture.
+            # Explicit responses, including partially populated listings, remain unchanged.
+            item = result["items"][0] if kind == "listing" else result
+            if source == "metro":
+                item["article"] = item["product_id"]
+            elif source == "yandex_eda":
+                item["place_slug"] = "store"
+                if kind == "listing":
+                    item["card_handle"] = item["product_id"]
         return copy.deepcopy(result)
 
     def seed_ledger(self, groups: list[str]) -> None:
@@ -1133,6 +1142,63 @@ def test_matrix_keeps_bound_native_card_input(matrix_edges: MatrixEdges, source:
     assert saved[source] == ["101", "102"]
     assert saved[source + ":card"] == [["101", native]]
     assert native not in json.dumps(edge.rows())
+
+
+@pytest.mark.req("R-LIVE-MATRIX.probes")
+@pytest.mark.parametrize(("source", "field"), [("metro", "article"), ("yandex_eda", "card_handle")])
+def test_missing_native_key_never_falls_back_to_product_id(matrix_edges: MatrixEdges, source: str, field: str) -> None:
+    listing = _native_listing(source)
+    listing["items"][0][field] = ""
+    matrix_edges.results[(source, "listing")] = listing
+    assert matrix_edges.run("--only", source) == 0
+    row = matrix_edges.rows()[0]
+    assert row["state"] == "inconclusive" and row["card"] is None
+    assert len(matrix_edges.calls) == 1 and not matrix_edges.matrix._measured(row)
+
+
+@pytest.mark.req("R-LIVE-MATRIX.probes")
+def test_wrong_native_card_cannot_pass(matrix_edges: MatrixEdges) -> None:
+    listing = _native_listing("metro")
+    listing["items"][0]["article"] = "116033"
+    matrix_edges.results[("metro", "listing")] = listing
+    matrix_edges.results[("metro", "card")] = {**_native_card("metro", 90, "999"), "article": "116033"}
+    assert matrix_edges.run("--only", "metro") == 0
+    assert list(matrix_edges.calls[-1][2].values()) == ["116033"]
+    row = matrix_edges.rows()[0]
+    assert row["state"] == row["card"]["state"] == "drift"
+    assert row["listing_card_delta"] is None
+
+
+@pytest.mark.req("R-LIVE-MATRIX.probes")
+@pytest.mark.parametrize(
+    ("source", "field", "native", "scope", "wanted"),
+    [
+        ("metro", "article", "116033", "article", "116033"),
+        ("yandex_eda", "card_handle", "store/101", "place_slug", "store"),
+    ],
+)
+def test_native_card_scope_must_match(
+    matrix_edges: MatrixEdges, source: str, field: str, native: str, scope: str, wanted: str
+) -> None:
+    listing = _native_listing(source)
+    listing["items"][0].update({field: native, scope: wanted})
+    edge = matrix_edges
+    edge.results[source, "listing"] = listing
+    for observed, expected in ((wanted, "healthy"), ("different", "drift"), (None, "drift")):
+        edge.results[source, "card"] = {**_native_card(source, 90), scope: observed}
+        assert edge.run("--only", source) == 0
+        assert list(edge.calls[-1][2].values()) == [native]
+        assert edge.rows()[-1]["state"] == expected
+        assert (edge.rows()[-1]["listing_card_delta"] is not None) == (expected == "healthy")
+
+
+@pytest.mark.req("R-LIVE-MATRIX.guard")
+def test_eda_card_cost_includes_page_and_data(matrix_edges: MatrixEdges) -> None:
+    expected = matrix_edges.matrix._expected_cost
+    for n in (0, 1, 3):
+        sample = {"source": "yandex_eda", "card": {"state": "healthy", "requests": n, "error_code": None}}
+        assert expected([sample], "yandex_eda", "card") == max(n, 2)
+    assert expected([], "yandex_eda", "card") == 2
 
 
 @pytest.mark.req("R-LIVE-MATRIX")

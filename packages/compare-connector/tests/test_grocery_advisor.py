@@ -299,6 +299,44 @@ def test_conflicting_composition_fields_cannot_turn_into_absence() -> None:
     assert result.best_quality is None and result.products[0].restriction.status == "unknown"
 
 
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions")
+@pytest.mark.parametrize(
+    ("heading", "value", "decision", "status"),
+    [
+        ("Может содержать в незначительных количествах", "арахис", "avoid", "excluded"),
+        ("Может содержать (см. на упаковке)", "арахис", "unknown", "unknown"),
+        ("Может содержать в незначительных количествах", "", "unknown", "unknown"),
+        (
+            "Может содержать в незначительных количествах",
+            "арахис, молоко, соя, орехи, пшеница, кунжут, яйца, горчица, сельдерей, люпин, моллюски"[:80],
+            "unknown",
+            "unknown",
+        ),
+    ],
+    ids=["qualified-warning", "unrecognized-warning", "empty-warning", "clipped-warning"],
+)
+def test_native_coffee_trace_warning_cannot_grant_clearance(
+    heading: str, value: str, decision: str, status: str
+) -> None:
+    native = import_module(BY_NAME["perekrestok"].module)
+    card = native.PerekrestokCardResponse(
+        product_id="1234567",
+        title="Кофе зерновой Арабика, 250 г",
+        is_available=True,
+        price_rub=499,
+        weight_g=250,
+        features={"Состав": "кофе", "Сорт кофе": "Арабика", "Не содержит следов": "арахис", heading: value},
+    )
+    offer = MarketOffer(source="perekrestok", product_id=card.product_id, title=card.title)
+    product = card_evidence(offer, card.model_dump(mode="json"))
+    result = evaluate_products(AdvisorRequest(query="кофе", exclude_ingredients=["арахис"]), [product])
+    advice = result.products[0]
+    assert (advice.decision, advice.restriction.status, result.best_quality) == (decision, status, None)
+    assert result.best_budget is None and result.best_value is None and advice.compare_query is None
+    assert advice.restriction.matched == (["арахис"] if status == "excluded" else [])
+    assert advice.restriction.unknown == (["арахис"] if status == "unknown" else [])
+
+
 @pytest.mark.req("R-GROCERY-ADVISOR.evidence", "R-NO-FABRICATION")
 def test_cheese_uses_native_specs_but_not_a_per_100g_quote_for_a_package() -> None:
     native = import_module(BY_NAME["auchan"].module)

@@ -317,6 +317,90 @@ def test_card_reference_is_bound_to_the_listing_id(audit: Any, source: str, nati
 
 
 @pytest.mark.req("R-LIVE-AUDIT.capture")
+@pytest.mark.parametrize(
+    ("source", "field", "value", "other"),
+    [
+        ("yandex_market", "sku_id", "101", "102"),
+        ("cian", "price_unit", "month", "day"),
+        ("metro", "article", "116033", "116034"),
+        ("yandex_eda", "place_slug", "shop", "other"),
+        ("magnit", "store_code", "101", "102"),
+    ],
+)
+async def test_audit_rejects_wrong_binding(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str, field: str, value: str, other: str
+) -> None:
+    cases, ids = inputs(audit)
+    case = cases["fixed_queries"][source]
+    key = ids[source][0]
+    listing = {case["item_id_field"]: key, field: value}
+    if source == "yandex_eda":
+        listing["card_handle"] = value + "/" + key
+    ids.update(audit.live_matrix._audit_ids(source, case, [listing]))
+    run = list(cases["fixed_queries"]).index(source) // 4 + 1
+    card, capture = [c for c in audit.plan_run(cases, ids, {}, "B", run) if c["source"] == source]
+    item = {case["card_id_field"]: key, field: other, "url": "https://shop.test/card", "price_rub": 100}
+    completed = {card["key"]: {"state": "healthy", "result": item}}
+    visits = []
+
+    async def record(url, *args):
+        visits.append(url)
+        return {}
+
+    monkeypatch.setattr(audit, "capture_card", record)
+    for mismatch in (other, None):
+        item[field] = mismatch
+        row = await audit._capture_call(capture, completed, cases, tmp_path)
+        assert row["state"] == "skipped" and not visits
+    item[field] = value
+    row = await audit._capture_call(capture, completed, cases, tmp_path)
+    assert row["state"] == "healthy" and visits == [item["url"]]
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans")
+@pytest.mark.parametrize("invalid", [None, 3, [None], [["1234567890"]], [["1234567890", {}]], [["1234567890", False]]])
+def test_broken_pair_is_not_a_card_argument(audit: Any, invalid: Any) -> None:
+    cases, ids = inputs(audit)
+    ids["metro:card"] = invalid
+    assert audit._card_input(cases, ids, "metro", ids["metro"][0]) is None
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans")
+async def test_empty_group_records_each_missing_source(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cases, _ = inputs(audit)
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    plan = audit.plan_run(cases, {}, {}, "B", 9)
+    budget = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "ledger.json"))
+    session = FakeSession(budget)
+    rows = await audit.execute_plan(plan, session, budget, cases, tmp_path, "B")
+    assert [r["source"] for r in rows] == list(cases["fixed_queries"])[32:36]
+    assert all(r["error_code"] == "missing_dependency" and r["state"] == "skipped" for r in rows)
+    assert not session.calls and not budget.ledger.load()
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans")
+def test_eda_card_cost_cannot_shrink_to_a_cached_call(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cases, ids = inputs(audit)
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    source = "yandex_eda"
+    tool = cases["fixed_queries"][source]["card"]["tool"]
+    previous = [{"source": source, "tool": tool, "requests": 1, "state": "healthy"}]
+    costs = audit._cost_table(cases, previous)
+    assert costs[source, "card"] == 2
+    run = list(cases["fixed_queries"]).index(source) // 4 + 1
+    ids[source + ":card"] = [[key, "store/" + key] for key in ids[source]]
+    plan = [c for c in audit.plan_run(cases, ids, {}, "B", run) if c["source"] == source]
+    assert len(plan) == 4 and sum(sum(c["costs"].values()) for c in plan) == 6
+    audit._observe_costs(plan[0], {"state": "healthy", "requests": 0}, cases, costs)
+    resolved = audit._resolved(plan[2], cases, ids, {}, {}, costs)
+    assert sum(resolved["costs"].values()) == 2
+
+
+@pytest.mark.req("R-LIVE-AUDIT.capture")
 async def test_no_capture_of_different_product(audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cases, ids = inputs(audit)
     card, capture = audit.plan_run(cases, ids, {}, "B", 1)[:2]

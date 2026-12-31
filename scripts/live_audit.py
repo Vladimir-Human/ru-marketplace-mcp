@@ -82,13 +82,27 @@ def load_cases() -> dict[str, Any]:
     return cases
 
 
+def _bound_value(pairs: Any, item_id: Any) -> str | int | None:
+    if not isinstance(pairs, list):
+        return None
+    matches = set()
+    for pair in pairs:
+        if not isinstance(pair, list) or len(pair) != 2:
+            return None
+        key, ref = pair
+        if live_matrix._same_id(item_id, key):
+            if not ((type(ref) is int and ref > 0) or (isinstance(ref, str) and ref.strip())):
+                return None
+            matches.add(ref)
+    return next(iter(matches)) if len(matches) == 1 else None
+
+
 def _card_input(cases: dict[str, Any], ids: dict[str, Any], source: str, item_id: Any) -> Any:
     """Never substitute a store product id for an article or a store-scoped handle."""
     field = cases["fixed_queries"][source].get("card_input_field")
-    if field not in ("article", "card_handle"):
+    if field not in live_matrix.BOUND_INPUTS:
         return item_id
-    matches = {ref for key, ref in ids.get(source + ":card", []) if live_matrix._same_id(item_id, key)}
-    return next(iter(matches)) if len(matches) == 1 else None
+    return _bound_value(ids.get(source + ":card"), item_id)
 
 
 def _card_args(cases: dict[str, Any], source: str, item_id: Any) -> dict[str, Any]:
@@ -192,9 +206,11 @@ def _phase_b(
     sources = list(cases["fixed_queries"])[(run - 1) * PHASE_B_WIDTH : run * PHASE_B_WIDTH]
     plan = []
     for source in sources:
-        cost = costs.get((source, "card"), 1)
+        cost = costs.get((source, "card"), live_matrix.SEED_COSTS.get((source, "card"), 1))
         offers = min(3 if cost < 2 else 2, guard[1] // (cost + 1))
-        for index, item_id in enumerate(_unique(ids.get(source) or [])[:offers]):
+        case = cases["fixed_queries"][source]
+        keys = _unique(ids.get(source) or [])[:offers]
+        for index, item_id in enumerate(keys or [None]):
             key = f"B:{source}:{index}"
             native = _card_input(cases, ids, source, item_id)
             plan.append(
@@ -204,9 +220,17 @@ def _phase_b(
                     source,
                     "card",
                     _card_args(cases, source, native),
-                    {_group(cases, source): cost},
+                    {_group(cases, source): cost if item_id is not None else 0},
                 )
             )
+            if item_id is None:
+                continue  # The unresolved card records this missing source without making a request.
+            identity = {
+                name: native
+                if name == case.get("card_input_field")
+                else _bound_value(ids.get(f"{source}:{name}"), item_id)
+                for name in live_matrix._identity_fields(source, case)
+            }
             plan.append(
                 _call(
                     key + ":capture",
@@ -217,6 +241,7 @@ def _phase_b(
                     {_group(cases, source): 1},
                     depends=key + ":card",
                     expected_id=item_id,
+                    identity=identity,
                 )
             )
     if sum(sum(c["costs"].values()) for c in plan) > guard[0]:
@@ -855,7 +880,10 @@ async def _capture_call(
                 call.get("expected_id"), live_matrix._id(item, case["card_id_field"]), ozon_url=source == "ozon"
             )
         ]
-        if len(items) != 1:
+        if len(items) != 1 or any(
+            not live_matrix._same_id(expected, live_matrix._id(items[0], name))
+            for name, expected in call["identity"].items()
+        ):
             return {"error_code": "missing_dependency", "state": "skipped"}
         urls = [items[0]["url"]] if isinstance(items[0].get("url"), str) and items[0]["url"] else []
     if not urls:
@@ -975,8 +1003,9 @@ def _observe_costs(
         for name in call["args"]["sources"]:
             measured[(name, "listing")] = row["requests_by_source"].get(_group(cases, name), 0)
     elif source in cases["fixed_queries"]:
-        measured[(source, call["tool"])] = spent
         kind = "card" if call["kind"] == "verify" else call["kind"]
+        spent = live_matrix._planned_cost(source, kind, spent)
+        measured[(source, call["tool"])] = spent
         measured[(source, kind)] = spent
 
 
@@ -1244,7 +1273,7 @@ def _cost_table(cases: dict[str, Any], previous: list[dict[str, Any]]) -> dict[t
         case = cases["fixed_queries"][source]
         kind = next((k for k in ("listing", "card") if row.get("tool") == case[k]["tool"]), None)
         if kind:
-            costs[(source, kind)] = row["requests"]
+            costs[(source, kind)] = live_matrix._planned_cost(source, kind, row["requests"])
     return costs
 
 

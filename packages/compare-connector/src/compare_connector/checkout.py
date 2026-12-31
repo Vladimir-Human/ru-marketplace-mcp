@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 from mcp_core.redact import redact_url
 
 from compare_connector import delivery
-from compare_connector.basket_lines import BasketPlan, Purchase, StockUse, _size
+from compare_connector.basket_lines import BasketPlan, Purchase, _size
 from compare_connector.basket_promotions import CheckoutChoice, checkout_choices
 from compare_connector.checkout_context import (
     CheckoutLine,
@@ -44,7 +44,7 @@ from compare_connector.checkout_context import (
 from compare_connector.decide import ANSWER_CHAR_LIMIT, basket_candidates, comparable_offers, comparable_price_floor
 from compare_connector.delivery_options import DeliveryOptions
 from compare_connector.freshness import FreshnessPolicy
-from compare_connector.grocery_pricing import attached_promotions, native_promotions, price_offer
+from compare_connector.grocery_pricing import _available, attached_promotions, native_promotions, price_offer
 from compare_connector.offer_flow import eligible_offer
 from compare_connector.promotion_rules import MAX_UNITS, ShopperProfile, kopecks
 from compare_connector.query_norm import analyze_query
@@ -184,6 +184,7 @@ class _Pick:
     ref: BasketOfferRef
     standard: int  # kopecks, including any explicitly requested online tier
     seed: int  # a sorting hint only; never a charge or an allocated group discount
+    stock_limit: int | None  # whole sale units, including for a text line with no Purchase
 
     @property
     def key(self) -> _Key:
@@ -212,7 +213,7 @@ class _Pick:
             freshness=item.freshness.model_dump(mode="json") if item.freshness else None,
             package_quantity=float(measure[1]) if measure else item.package_quantity,
             unit_price_unit=measure[0] if measure else item.unit_price_unit,
-            available_sale_units=quote.available_sale_units if quote else None,
+            available_sale_units=self.stock_limit,
             regular_total_rub=quote.regular_total_rub if quote else item.price_rub,
             quoted_min_qty=quote.applied_min_qty if quote else None,
             sale_units=quote.sale_units if quote else 1,
@@ -321,7 +322,8 @@ def _line_options(
         if standard is None:
             gaps.add("invalid_price")
             continue
-        if offer.in_stock is None or (purchase and units > 1 and purchase.available_sale_units is None):
+        stock_limit = purchase.available_sale_units if purchase else _available(offer)
+        if offer.in_stock is None or (units > 1 and stock_limit is None):
             gaps.add("stock_unknown")
         if purchase and purchase.estimated:
             gaps.add("estimated_weight")
@@ -331,7 +333,7 @@ def _line_options(
             if suggested.total_rub is None:
                 continue
             seed = min(standard, kopecks(suggested.total_rub) or standard)
-        yield _Pick(position, index, query, offer, ref, standard, seed)
+        yield _Pick(position, index, query, offer, ref, standard, seed, stock_limit)
 
 
 def _catalog(
@@ -422,29 +424,18 @@ class _Order:
 
 
 def _stock_ok(picks: tuple[_Pick, ...], gaps: set[str], require_counts: bool) -> bool:
-    stock = StockUse()
-    aliases: dict[tuple[str, str], list[MarketOffer]] = {}
-    units: dict[tuple[str, str], int] = {}
-    unproven: set[tuple[str, str]] = set()
+    aliases: dict[tuple[str, str], list[_Pick]] = {}
     for pick in picks:
-        key = pick.ref.product_id, pick.ref.variant_id
-        units[key] = units.get(key, 0) + (pick.ref.purchase.sale_units if pick.ref.purchase else 1)
-        if pick.offer.sale_terms.available is None:
-            unproven.add(key)
-        if pick.ref.purchase:
-            if not stock.reserve(pick.offer, pick.ref.purchase):
+        aliases.setdefault((pick.ref.product_id, pick.ref.variant_id), []).append(pick)
+    # All picks belong to one storefront. Every reported limit constrains the full SKU count.
+    for rows in aliases.values():
+        units = sum(p.ref.purchase.sale_units if p.ref.purchase else 1 for p in rows)
+        if any(p.stock_limit is not None and units > p.stock_limit for p in rows):
+            return False
+        if units > 1 and any(p.stock_limit is None for p in rows):
+            gaps.add("stock_unknown")
+            if require_counts:
                 return False
-        else:
-            aliases.setdefault(key, []).append(pick.offer)
-    if any(units[key] > 1 for key in unproven):
-        gaps.add("stock_unknown")
-        if require_counts:
-            return False
-    # Legacy string baskets have no Purchase. Re-check all reports of the same SKU against
-    # the combined unit count rather than treating each alias as a fresh supply.
-    for offers in aliases.values():
-        if len(offers) > 1 and any(price_offer(o, quantity=len(offers)).total_rub is None for o in offers):
-            return False
     return True
 
 
@@ -455,7 +446,6 @@ class _Quotes:
     request: CheckoutRequest
     gaps: set[str]
     require_counts: bool
-    shared_sources: set[str]
     cache: dict[tuple[tuple[int, int], ...], tuple[_Order, ...]] = field(default_factory=dict)
     work: int = 0
     stock_conflict: bool = False
@@ -481,7 +471,7 @@ class _Quotes:
             self.request.profile,
             rules,
             work_limit=_MAX_WORK - self.work,
-            compare_coupons=self.request.delivery is not None or source in self.shared_sources,
+            stock_by_line={p.query: p.stock_limit for p in picks if p.ref.purchase is None},
         )
         self.work += work
         self.gaps.update(gaps)
@@ -826,9 +816,7 @@ def plan_checkout(
             options = options.model_copy(update={"subscriptions": available})
         buyer = _Scenario(True, queries, options, _branches(basket, catalog, queries, options, gaps))
     strict_counts = freshness is not None and freshness.verify_before_recommendation
-    sources = [source for source, _ in catalog]
-    shared_sources = {source for source in sources if sources.count(source) > 1}
-    planning = _Planning(_Quotes(request, gaps, strict_counts, shared_sources), ordinary, buyer)
+    planning = _Planning(_Quotes(request, gaps, strict_counts), ordinary, buyer)
     planning.singles(catalog)
     planning.splits(catalog)
     result = planning.result()

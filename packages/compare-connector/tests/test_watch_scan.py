@@ -78,6 +78,33 @@ async def _run(path, reply, *, now=BASE, **kwargs):
     return await run_watchlist_scan(search=search, db_path=path, clock=lambda: now, **kwargs)
 
 
+@pytest.mark.req("R-GROCERY-WATCH.identity", "R-COMPARE-GROCERY-DEALS.request", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("query", "wrong_title"),
+    [
+        ("кофе", "Напиток без кофе 250 г"),
+        ("Кофе без сахара", "Кофе с добавлением сахара без молока 250 г"),
+    ],
+)
+async def test_text_watch_rejects_wrong_negation_without_consuming_the_target_event(tmp_path, query, wrong_title):
+    path = tmp_path / "watch.db"
+    _save(path, query=query, target_price_rub=85)
+    pack = SaleTerms(weight_g=250)
+    wrong = await _run(path, _response(80, query=query, title=wrong_title, sale_terms=pack))
+    assert [event.event_type for event in wrong.events] == []
+    assert wrong.checks[0].status == "inconclusive"
+    assert wrong.checks[0].warnings == ["no_verified_listing"]
+
+    later = BASE + timedelta(minutes=1)
+    correct = await _run(
+        path,
+        _response(80, query=query, title="Кофе без сахара 250 г", sale_terms=pack, now=later),
+        now=later,
+    )
+    assert correct.complete
+    assert [event.event_type for event in correct.events] == ["target_price_reached"]
+
+
 @pytest.mark.req("R-GROCERY-WATCH.storage", "R-PRICE-WATCHLIST.opt-in")
 async def test_disabled_and_empty_databases_do_not_write_or_dispatch(tmp_path):
     from compare_connector.watch_scan import run_watchlist_scan

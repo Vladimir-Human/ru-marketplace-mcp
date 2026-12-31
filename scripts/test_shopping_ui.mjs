@@ -624,6 +624,7 @@ async function installed() {
     render(basket, toolProps(basket, quote, plan), { useAccess: () => false });
     assert.ok(!main.querySelector("input:not(:disabled)"));
     checkoutDom(render, main);
+    verificationDom(render, main);
   } finally { flushSync(() => root.unmount()); dom.window.close(); }
 }
 // END_BLOCK_INSTALLED
@@ -760,6 +761,83 @@ function cardCase(changes = {}, card = { price_rub: 90 }) {
     price_verification: { expected_price_rub: 90, observed_price_rub: 90, delta_rub: 0, matches: true, ...changes } };
 }
 
+function groceryCard(is_available, price_rub = null) {
+  return { source: "pyaterochka", product_id_or_url: "123",
+    card: { title: "Молоко", is_available, price_rub, card_price_rub: 95, promo_condition: "от 3 шт" } };
+}
+
+function groceryCardCases() {
+  for (const stock of [true, false, null, "false"]) {
+    const shown = view(verify, groceryCard(stock));
+    assert.equal(shown.data.card.in_stock, typeof stock === "boolean" ? stock : null);
+    assert.deepEqual(readCommand(JSON.stringify(shown)), shown);
+  }
+  for (const everyday of [110, null]) {
+    const raw = groceryCard(true, everyday);
+    raw.price_verification = { expected_price_rub: 95, observed_price_rub: everyday, matches: everyday == null ? null : false };
+    const shown = view(verify, raw);
+    assert.equal(shown.data.card.card_price_rub, 95);
+    assert.equal(shown.data.card.promo_condition, "от 3 шт");
+    assert.equal(shown.data.card.price_rub, everyday);
+    assert.equal(shown.data.price_verification.observed_price_rub, everyday);
+    assert.notEqual(shown.data.price_verification.matches, true);
+    assert.deepEqual(readCommand(JSON.stringify(shown)), shown);
+  }
+  for (const promo_condition of [null, "  ", "<b>offer</b>", "token: hidden", "x".repeat(500)]) {
+    const raw = groceryCard(true);
+    raw.card.promo_condition = promo_condition;
+    const shown = view(verify, raw);
+    assert.equal(shown.data.card.card_price_rub, null);
+    assert.equal(shown.data.card.promo_condition, "");
+  }
+}
+
+const wbUrl = "https://www.wildberries.ru/catalog/123/detail.aspx";
+const wbItem = { nm_id: 123, title: "Термос", price_rub: 90 };
+function wbCard(product_id_or_url, items) {
+  return { ...cardCase({}, { items }), source: "wildberries", product_id_or_url };
+}
+
+function wbCardCases() {
+  const unrelated = { nm_id: 45, title: "Other", price_rub: 1 };
+  for (const raw of [wbCard(wbUrl, [wbItem]),
+    wbCard("https://wildberries.ru/catalog/00123/detail.aspx/?size=45", [unrelated, wbItem])]) {
+    const shown = view(verify, raw);
+    assert.equal(shown.data.card.title, wbItem.title);
+    assert.equal(shown.data.card.price_rub, 90);
+    assert.equal(shown.data.price_verification.matches, true);
+    assert.doesNotMatch(JSON.stringify(shown), /Other|size=/);
+    assert.deepEqual(readCommand(JSON.stringify(shown)), shown);
+  }
+  for (const raw of [wbCard(wbUrl, [wbItem, { ...wbItem, nm_id: "123" }]), wbCard(wbUrl, [unrelated]),
+    wbCard(`${wbUrl}?size=45`, [unrelated]), wbCard("https://123.example/catalog/123/detail.aspx", [wbItem]),
+    wbCard("https://www.wildberries.ru/catalog/x/detail.aspx?nm=123", [wbItem]),
+    wbCard("item-123", [wbItem]), wbCard("0", [{ ...wbItem, nm_id: 0 }])]) {
+    const shown = view(verify, raw);
+    assert.equal(shown.data.card.title, "");
+    assert.equal(shown.data.card.price_rub, null);
+    assert.equal(shown.data.price_verification.matches, null);
+    assert.deepEqual(readCommand(JSON.stringify(shown)), shown);
+  }
+}
+
+function verificationDom(render, main) {
+  render(verify, toolProps(verify, groceryCard(true, 110)));
+  assert.match(main.textContent, /In stock/);
+  assert.match(main.textContent, /110 ₽/);
+  assert.match(main.textContent, /Conditional · от 3 шт · 95 ₽/);
+  render(verify, toolProps(verify, groceryCard(true)));
+  assert.match(main.textContent, /Regular price unknown/);
+  assert.match(main.textContent, /Conditional · от 3 шт · 95 ₽/);
+  assert.doesNotMatch(main.textContent, /Price matches/);
+  render(verify, toolProps(verify, groceryCard(false)));
+  assert.match(main.textContent, /Out of stock/);
+  assert.doesNotMatch(main.textContent, /95 ₽/);
+  render(verify, toolProps(verify, wbCard(wbUrl, [wbItem])));
+  assert.match(main.textContent, /Термос/);
+  assert.match(main.textContent, /Price matches/);
+}
+
 function exactPriceCases() {
   const exact = view(verify, cardCase());
   assert.equal(exact.data.price_verification.matches, true);
@@ -829,5 +907,7 @@ if (mode === "--edit" || mode === "--fresh") {
   await staleSelectionCases();
   incompleteEvidenceCases();
   exactPriceCases();
+  groceryCardCases();
+  wbCardCases();
   process.stdout.write(JSON.stringify({ registered: names, schema: 1 }));
 }

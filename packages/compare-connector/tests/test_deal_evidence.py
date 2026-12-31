@@ -17,23 +17,24 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from compare_connector.deal_adapters import collect_native, observe_native
-from compare_connector.deal_models import DealRequest
-from compare_connector.deals import search_deals
+from compare_connector.deal_models import DealCandidate, DealRequest, DealTerms
+from compare_connector.deals import rank_deals, search_deals
 from compare_connector.freshness import FreshnessPolicy, assess_freshness
 from compare_connector.grocery_location import located_search
 from compare_connector.identity import ProductIdentity
 from compare_connector.isolation import run_isolated_source
-from compare_connector.models_output import MarketOffer, OfferFreshness, SourceOutcome
+from compare_connector.models_output import MarketOffer, OfferFreshness, SaleTerms, SourceOutcome
 from compare_connector.offer_flow import observed_source
 from mcp_core.cache import TTLCache
 from mcp_core.grocery_location import GROCERY_CAPABILITIES, LocationEvidence
 from mcp_core.price_history import PriceObservation, query_observations, record_observations
 from mcp_core.watchlist import add_watch, list_watches
+from metro_connector.models_output import MetroProductOut
 
 START = datetime(2026, 12, 1, 9, tzinfo=UTC)
 
@@ -50,6 +51,147 @@ def isolated(monkeypatch):
     ):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("MARKETPLACE_SOURCES", "@grocery")
+
+
+@pytest.mark.req("R-COMPARE-GROCERY-DEALS.ranking", "R-NO-FABRICATION", "R-OFFLINE")
+@pytest.mark.parametrize(
+    ("case", "expected_prices"),
+    [
+        ("newer_denial", []),
+        ("same_price_clock", []),
+        ("denial_below_stock_filter", []),
+        ("older_cached_denial", [80]),
+        ("unclocked_cached_denial", [80]),
+        ("source_only_tie", []),
+        ("source_only_denial", [80]),
+        ("split_stock_clock", [80]),
+        ("location_mismatch", [80]),
+        ("different_store", [80]),
+        ("different_region", [80]),
+        ("different_variant", [80]),
+        ("different_flavour", [80]),
+        ("different_pack", [80]),
+        ("different_pack_count", [80]),
+        ("missing_denial", [80]),
+        ("conflicting_denial", [80]),
+    ],
+)
+async def test_search_resolves_confirmed_promotion_denial_before_filters(case, expected_prices):
+    async def run(source, topic, limit):
+        discount = topic == "кофе"
+        moment = START if discount else START + timedelta(minutes=1)
+        store = "11" if not discount and case == "different_store" else "10"
+        region = "R2" if not discount and case == "different_region" else "R1"
+        outcome = SourceOutcome(
+            source=source,
+            status="ok",
+            offers_returned=int(topic != "сыр"),
+            observed_at=moment.isoformat(),
+            region=region,
+            location=LocationEvidence(
+                capability="store_id",
+                origin="connector",
+                status="mismatch" if not discount and case == "location_mismatch" else "observed",
+                price_scope="store",
+                selected_id=store,
+                region=region,
+                store_keys=[store],
+            ),
+        )
+        if topic == "сыр":
+            return outcome, []
+        denial = None if discount or case == "missing_denial" else "confirmed"
+        if not discount and case == "conflicting_denial":
+            denial = "conflicting"
+        price = 80 if discount else 100
+        weight = 500 if not discount and case == "different_pack" else 250
+        pack = "2×125 г" if not discount and case == "different_pack_count" else f"{weight} г"
+        item = MetroProductOut(
+            article="123",
+            quoted_store_id=int(store),
+            title=f"Кофе {pack}",
+            price_rub=price,
+            old_price_rub=100 if discount else None,
+            is_promo=discount,
+            promo_denial=denial,
+            price_unit="per_item",
+            in_stock=True,
+            weight_g=weight,
+        )
+        fetched = START if not discount and case == "split_stock_clock" else moment
+        if not discount and case == "split_stock_clock":
+            fetched -= timedelta(seconds=1)
+        observed = START if not discount and case == "same_price_clock" else None
+        from_cache = not discount and case in {"older_cached_denial", "unclocked_cached_denial"}
+        if from_cache:
+            fetched = START - timedelta(minutes=1) if case == "older_cached_denial" else None
+        offer = MarketOffer(
+            source=source,
+            store_key=store,
+            product_id=item.article,
+            title=item.title,
+            variant_id="b" if not discount and case == "different_variant" else "a",
+            identity=ProductIdentity(
+                variant_attributes={"flavour": "dark" if not discount and case == "different_flavour" else "mild"},
+            ),
+            sale_terms=SaleTerms(
+                weight_g=weight, available=0 if not discount and case == "denial_below_stock_filter" else 5
+            ),
+            price_rub=price,
+            price_kind="regular",
+            in_stock=True,
+            freshness=(
+                None
+                if case == "source_only_tie" or (not discount and case == "source_only_denial")
+                else OfferFreshness(
+                    data_origin="cache" if from_cache else "search_result",
+                    cache_hit=from_cache,
+                    fetched_at=fetched,
+                    price_observed_at=observed,
+                    stock_fetched_at=moment if case == "split_stock_clock" else None,
+                )
+            ),
+        )
+        observe_native(offer, item)
+        return outcome, [offer]
+
+    result = await search_deals(
+        DealRequest(sources=["metro"], min_discount_pct=10, in_stock_only=True),
+        run_source=run,
+        resolve_sources=lambda sources, _: (sources, []),
+        now=START + timedelta(minutes=1),
+    )
+
+    assert result.offers_considered == 2
+    assert result.topics == ["кофе", "молоко", "сыр"]
+    assert [row.promotion_price_rub for row in result.promotions] == expected_prices
+    assert not result.alternatives
+
+
+@pytest.mark.req("R-COMPARE-GROCERY-DEALS.ranking", "R-NO-FABRICATION")
+@pytest.mark.parametrize("minutes", [-1, 0, 1])
+def test_rank_resolves_direct_observations_in_both_orders_and_keeps_independent_tier(minutes):
+    offer = MarketOffer(
+        source="metro", store_key="10", product_id="123", title="Кофе 250 г", price_rub=80, in_stock=True
+    )
+    sale = DealCandidate(
+        offer,
+        observed_at=START.isoformat(),
+        fresh=True,
+        terms=(DealTerms(promotion_type="direct_discount", old_price_rub=100),),
+    )
+    denial = replace(
+        sale,
+        offer=offer.model_copy(update={"price_rub": 100}),
+        observed_at=(START + timedelta(minutes=minutes)).isoformat(),
+        promo_denial="confirmed",
+        terms=(DealTerms(promotion_type="multi_buy", conditional_price_rub=65, min_quantity=3),),
+    )
+    request = DealRequest(sources=["metro"], include_conditional=True)
+    for candidates in ([sale, denial], [denial, sale]):
+        result = rank_deals(request, candidates, now=START + timedelta(minutes=1))
+        assert [row.promotion_price_rub for row in result.promotions] == ([80] if minutes < 0 else [])
+        assert [row.conditional_price_rub for row in result.alternatives] == [65]
 
 
 @pytest.fixture

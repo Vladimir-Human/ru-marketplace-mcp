@@ -139,15 +139,18 @@
     <test file="packages/compare-connector/tests/test_basket_promotions.py" name="test_spend_threshold_checks_kopeks_and_percent_limits_without_inventing_an_extra_item" requirements="R-BASKET-PROMOTIONS.threshold" />
     <test file="packages/compare-connector/tests/test_basket_promotions.py" name="test_two_fixed_replacements_may_not_spend_the_same_boxes_twice" requirements="R-BASKET-PROMOTIONS.compatibility,R-BASKET-PROMOTIONS.groups" />
     <test file="packages/compare-connector/tests/test_basket_promotions.py" name="test_unknown_second_line_does_not_turn_an_extra_pack_quote_into_a_whole_cart" requirements="R-BASKET-PROMOTIONS.groups,R-BASKET-PROMOTIONS.safety" />
+    <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_alias_does_not_borrow_confirmed_stock_from_another_report" requirements="R-BASKET-PROMOTIONS.safety" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_an_intermediate_stackable_subset_beats_all_none_and_every_single_coupon" requirements="R-BASKET-PROMOTIONS.compatibility" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_an_optional_first_order_coupon_is_not_a_second_first_order" requirements="R-BASKET-PROMOTIONS.compatibility" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_cheaper_delivered_single_uses_the_smaller_coupon_not_the_goods_winner" requirements="R-BASKET-PROMOTIONS.compatibility" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_declining_a_coupon_keeps_the_automatic_rule_and_explicit_merchant_priority" requirements="R-BASKET-PROMOTIONS.compatibility" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_extra_pack_difference_is_explicitly_goods_only_not_an_estimate_of_added_delivery_cost" requirements="R-BASKET-PROMOTIONS.groups" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_extra_spend_is_marked_goods_only_even_in_an_individual_pack_application" requirements="R-BASKET-PROMOTIONS.groups" />
+    <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_goods_only_can_decline_an_exclusive_coupon_in_favor_of_an_automatic_discount" requirements="R-BASKET-PROMOTIONS.compatibility" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_no_coupon_is_an_actual_opt_in_choice_for_minimums_waivers_and_surcharges" requirements="R-BASKET-PROMOTIONS.threshold" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_optional_after_discount_coupon_cannot_skip_a_mandatory_compatible_pack_rate_to_meet_its_minimum" requirements="R-BASKET-PROMOTIONS.threshold" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_repeated_sku_eligibility_and_stock_are_checked_on_the_same_order_for_every_coupon_choice" requirements="R-BASKET-PROMOTIONS.groups" />
+    <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_text_and_quantity_baskets_pick_the_same_store_with_confirmed_shared_sku_stock" requirements="R-BASKET-PROMOTIONS.groups,R-BASKET-PROMOTIONS.safety" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_goods_only_selection_preserves_rounded_pack_quote_without_inventing_fees" requirements="R-BASKET-PROMOTIONS.groups" />
     <test file="packages/compare-connector/tests/test_grocery_pricing.py" name="test_invalid_quantity_is_not_a_free_or_rounded_purchase" requirements="R-BASKET-PROMOTIONS.safety" />
     <test file="packages/compare-connector/tests/test_grocery_pricing.py" name="test_multi_buy_compares_real_packs_not_inner_pieces_and_prices_extra_units_separately" requirements="R-BASKET-PROMOTIONS.groups" />
@@ -239,6 +242,9 @@
     <test file="packages/mcp-core/tests/test_browser_provider.py" name="test_unknown_configuration_neither_loads_nor_leaks" requirements="R-BROWSER-PROVIDER" />
     <test file="packages/mcp-core/tests/test_browser_provider.py" name="test_untrusted_status_cannot_escape_or_grant_a_fallback" requirements="R-BROWSER-PROVIDER" />
     <test file="packages/mcp-core/tests/test_dsh_provider.py" name="test_no_reader_is_not_an_available_browser" requirements="R-BROWSER-PROVIDER" />
+    <test file="packages/mcp-core/tests/test_provider_capability_selection.py" name="test_direct_requires_javascript_even_when_a_reader_is_bound_but_not_configured" requirements="R-BROWSER-PROVIDER" />
+    <test file="packages/mcp-core/tests/test_provider_capability_selection.py" name="test_disabled_projection_stops_before_a_later_explicit_fallback" requirements="R-BROWSER-PROVIDER" />
+    <test file="packages/mcp-core/tests/test_provider_capability_selection.py" name="test_render_uses_explicit_projection_before_requesting_a_live_page" requirements="R-BROWSER-PROVIDER" />
     <test file="packages/mcp-core/tests/test_provider_route_policy.py" name="test_browser_preference_cannot_reorder_an_http_first_connector" requirements="R-BROWSER-PROVIDER" />
     <test file="packages/mcp-core/tests/test_provider_route_policy.py" name="test_compatible_preferences_leave_native_web_routes_intact" requirements="R-BROWSER-PROVIDER" />
     <test file="packages/mcp-core/tests/test_provider_route_policy.py" name="test_http_only_ignores_browser_settings" requirements="R-BROWSER-PROVIDER" />
@@ -1073,6 +1079,7 @@
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_subscription_delivery_rate_is_exact_and_not_inferred_from_a_payment_method" requirements="R-COMPARE-CHECKOUT.delivery,R-COMPARE-CHECKOUT.request" />
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_unknown_fee_is_not_free_and_unknown_store_never_qualifies" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_whole_checkout_can_prefer_two_individually_dearer_skus_in_a_bundle" requirements="R-COMPARE-CHECKOUT.basket" />
+    <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_alias_does_not_borrow_confirmed_stock_from_another_report" requirements="R-COMPARE-CHECKOUT.basket" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_an_intermediate_stackable_subset_beats_all_none_and_every_single_coupon" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_an_optional_first_order_coupon_is_not_a_second_first_order" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_cheaper_delivered_single_uses_the_smaller_coupon_not_the_goods_winner" requirements="R-COMPARE-CHECKOUT.delivery" />
@@ -1080,10 +1087,12 @@
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_declining_a_coupon_keeps_the_automatic_rule_and_explicit_merchant_priority" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_existing_lavka_customer_blocks_a_contradictory_first_order_on_both_surfaces" requirements="R-COMPARE-CHECKOUT.basket,R-COMPARE-CHECKOUT.shelf" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_extra_pack_difference_is_explicitly_goods_only_not_an_estimate_of_added_delivery_cost" requirements="R-COMPARE-CHECKOUT.delivery" />
+    <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_goods_only_can_decline_an_exclusive_coupon_in_favor_of_an_automatic_discount" requirements="R-COMPARE-CHECKOUT.basket" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_no_coupon_is_an_actual_opt_in_choice_for_minimums_waivers_and_surcharges" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_optional_after_discount_coupon_cannot_skip_a_mandatory_compatible_pack_rate_to_meet_its_minimum" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_repeated_sku_eligibility_and_stock_are_checked_on_the_same_order_for_every_coupon_choice" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_same_source_coupon_can_be_released_for_the_other_store_even_when_local_prices_tie" requirements="R-COMPARE-CHECKOUT.delivery" />
+    <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_text_and_quantity_baskets_pick_the_same_store_with_confirmed_shared_sku_stock" requirements="R-COMPARE-CHECKOUT.basket" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_the_fee_budget_applies_to_the_combined_order_not_the_cheapest_local_discounts" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_unpriced_discounted_assignment_does_not_hide_a_fully_priced_no_coupon_choice" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_unverified_coupon_is_not_counted_or_claimed_as_an_optimized_saving" requirements="R-COMPARE-CHECKOUT.budget,R-COMPARE-CHECKOUT.delivery" />
@@ -1277,8 +1286,10 @@
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_history_retention_and_repeated_same_day_reads_cannot_manufacture_a_baseline" requirements="R-COMPARE-GROCERY-DEALS.history" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_history_separate_prior_days_preserve_legacy_rows_and_never_apply_conditional_price" requirements="R-COMPARE-GROCERY-DEALS.history" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_history_unavailable_store_does_not_disclose_private_paths_or_break_discovery" requirements="R-COMPARE-GROCERY-DEALS.history" />
+    <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_rank_resolves_direct_observations_in_both_orders_and_keeps_independent_tier" requirements="R-COMPARE-GROCERY-DEALS.ranking" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_receipt_explicit_offer_expiry_is_a_negative_not_an_unknown" requirements="R-COMPARE-GROCERY-DEALS.eligibility" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_receipt_original_load_ages_on_cache_hit_without_any_extra_lookup" requirements="R-COMPARE-GROCERY-DEALS.roles" />
+    <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_search_resolves_confirmed_promotion_denial_before_filters" requirements="R-COMPARE-GROCERY-DEALS.ranking" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_transfer_exact_references_share_neither_terms_nor_duplicate_event_proofs" requirements="R-COMPARE-GROCERY-DEALS.roles" />
     <test file="packages/compare-connector/tests/test_deal_negation.py" name="test_query_attaches_negation_to_the_correct_term" requirements="R-COMPARE-GROCERY-DEALS.ranking" />
     <test file="packages/compare-connector/tests/test_deal_negation.py" name="test_query_checks_negation_in_brand_text_too" requirements="R-COMPARE-GROCERY-DEALS.ranking" />
@@ -1328,6 +1339,7 @@
     <test file="packages/compare-connector/tests/test_promotion_evidence.py" name="test_unmodeled_qualifiers_are_not_discarded_even_for_members" requirements="R-COMPARE-GROCERY-DEALS.roles" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_subscription_needs_exact_eligibility_and_cannot_replace_ordinary_price" requirements="R-COMPARE-GROCERY-DEALS.eligibility" />
     <test file="packages/compare-connector/tests/test_watch_receipts.py" name="test_native_promotion_is_bound_to_its_own_answer_and_emitted_at_the_load" requirements="R-COMPARE-GROCERY-DEALS.roles" />
+    <test file="packages/compare-connector/tests/test_watch_scan.py" name="test_text_watch_rejects_wrong_negation_without_consuming_the_target_event" requirements="R-COMPARE-GROCERY-DEALS.request" />
   </requirement>
   <requirement id="R-COMPARE-HARDWARE-VARIANTS" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_hardware_variants.py" name="test_cheaper_wrong_hardware_suffix_never_wins_cheapest_comparable" requirements="R-COMPARE-HARDWARE-VARIANTS,R-COMPARE-HARDWARE-VARIANTS.suffixes" />
@@ -1673,6 +1685,8 @@
     <test file="packages/mcp-core/tests/test_dsh_provider.py" name="test_no_reader_is_not_an_available_browser" requirements="R-DSH-BROWSER" />
     <test file="packages/mcp-core/tests/test_dsh_provider.py" name="test_port_and_explicit_source_consent_are_both_required" requirements="R-DSH-BROWSER" />
     <test file="packages/mcp-core/tests/test_dsh_provider.py" name="test_reader_available_only_to_the_explicitly_bound_task" requirements="R-DSH-BROWSER" />
+    <test file="packages/mcp-core/tests/test_provider_capability_selection.py" name="test_disabled_projection_stops_before_a_later_explicit_fallback" requirements="R-DSH-BROWSER" />
+    <test file="packages/mcp-core/tests/test_provider_capability_selection.py" name="test_render_uses_explicit_projection_before_requesting_a_live_page" requirements="R-DSH-BROWSER" />
     <test file="scripts/test_dsh_public_reader.py" name="test_no_implicit_host" requirements="R-DSH-BROWSER" />
     <test file="scripts/test_dsh_public_reader.py" name="test_piped_card_matches_capture" requirements="R-DSH-BROWSER" />
     <test file="scripts/test_dsh_reader_command.py" name="test_command_contract" requirements="R-DSH-BROWSER" />
@@ -2179,6 +2193,7 @@
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_large_sample_omits_whole_items_and_keeps_references_valid" requirements="R-GROCERY-ADVISOR.ranking" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_lavka_allergen_tags_prove_a_mention_not_absence_of_other_traces" requirements="R-GROCERY-ADVISOR.evidence,R-GROCERY-ADVISOR.exclusions" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mismatched_card_is_not_evidence" requirements="R-GROCERY-ADVISOR.sources" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_native_coffee_trace_warning_cannot_grant_clearance" requirements="R-GROCERY-ADVISOR.exclusions" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_native_feature_ceiling_and_unconfirmed_price_basis_fail_closed" requirements="R-GROCERY-ADVISOR.exclusions" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_native_public_callbacks_read_only_search_and_one_card" requirements="R-GROCERY-ADVISOR.evidence,R-GROCERY-ADVISOR.sources" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_only_selected_store_handles_are_admissible_even_for_pure_evaluation" requirements="R-GROCERY-ADVISOR.request" />
@@ -2402,6 +2417,7 @@
     <test file="packages/compare-connector/tests/test_watch_scan.py" name="test_overlapping_calls_do_not_repeat_a_search_and_delete_during_io_cannot_publish" requirements="R-GROCERY-WATCH.coverage,R-GROCERY-WATCH.storage" />
     <test file="packages/compare-connector/tests/test_watch_scan.py" name="test_pause_skips_further_requests_and_survives_restart_without_stopping_healthy_stores" requirements="R-GROCERY-WATCH.coverage" />
     <test file="packages/compare-connector/tests/test_watch_scan.py" name="test_real_search_and_capture_through_the_same_tool_without_manual_prices" requirements="R-GROCERY-WATCH.coverage" />
+    <test file="packages/compare-connector/tests/test_watch_scan.py" name="test_text_watch_rejects_wrong_negation_without_consuming_the_target_event" requirements="R-GROCERY-WATCH.identity" />
     <test file="packages/compare-connector/tests/test_watch_scan.py" name="test_unit_target_uses_confirmed_pack_and_never_falls_back_to_package" requirements="R-GROCERY-WATCH.identity,R-GROCERY-WATCH.transitions" />
     <test file="packages/compare-connector/tests/test_watch_scan.py" name="test_unknown_callback_failure_cools_down_and_corrupt_pause_does_not_expose_its_text" requirements="R-GROCERY-WATCH.coverage,R-GROCERY-WATCH.storage" />
     <test file="packages/compare-connector/tests/test_watch_transition.py" name="test_public_scan_rearms_only_after_confirmed_regular_price" requirements="R-GROCERY-WATCH.promotions,R-GROCERY-WATCH.transitions" />
@@ -2622,6 +2638,8 @@
     <test file="scripts/test_live_audit.py" name="test_a_tool_error_without_a_refusal_line_keeps_its_own_code" requirements="R-LIVE-AUDIT.runner" title="Only the budget's own line relabels an error: a refusal printed before the call does not count." />
     <test file="scripts/test_live_audit.py" name="test_all_run_plans_fit_and_never_repeat" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_arguments_from_one_answer_come_from_one_node" requirements="R-LIVE-AUDIT.plans" title="Shard and query of wb_category_products come from the same wb_categories node (audit cycle 1)." />
+    <test file="scripts/test_live_audit.py" name="test_audit_rejects_wrong_binding" requirements="R-LIVE-AUDIT.capture" />
+    <test file="scripts/test_live_audit.py" name="test_broken_pair_is_not_a_card_argument" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_capture_dimensions_scale_and_finally_close" requirements="R-LIVE-AUDIT.capture" />
     <test file="scripts/test_live_audit.py" name="test_capture_uses_url_and_price_from_the_matching_item_only" requirements="R-LIVE-AUDIT.capture" />
     <test file="scripts/test_live_audit.py" name="test_card_args_use_native_types_and_paths" requirements="R-LIVE-AUDIT.plans" />
@@ -2633,6 +2651,8 @@
     <test file="scripts/test_live_audit.py" name="test_compare_uses_text_search_sources_only" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_duplicate_saved_ids_do_not_repeat_card_calls" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_each_run_fits_measured_costs" requirements="R-LIVE-AUDIT.plans" />
+    <test file="scripts/test_live_audit.py" name="test_eda_card_cost_cannot_shrink_to_a_cached_call" requirements="R-LIVE-AUDIT.plans" />
+    <test file="scripts/test_live_audit.py" name="test_empty_group_records_each_missing_source" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_error_envelope_rejects_wrong_types" requirements="R-LIVE-AUDIT.checks" />
     <test file="scripts/test_live_audit.py" name="test_full_profile_environment_uses_registry_selection" requirements="R-LIVE-AUDIT.child" />
     <test file="scripts/test_live_audit.py" name="test_invalid_runs_and_later_phase_a_refused" requirements="R-LIVE-AUDIT.plans" />
@@ -2685,6 +2705,8 @@
     <test file="scripts/test_live_budget.py" name="test_the_per_source_cap_raises_before_sending" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_the_total_cap_raises_before_sending" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_two_installs_share_one_ledger_file" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_budget.py" name="test_yandex_eda_card_fetch_is_reserved_before_evaluation" requirements="R-LIVE-BUDGET" title="The real generated card extractor reserves its relative POST separately from the navigation." />
+    <test file="scripts/test_live_budget.py" name="test_yandex_eda_card_fetch_matching_is_narrow" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_conftest.py" name="test_a_live_selection_installs_the_budget_on_the_repository_ledger" requirements="R-LIVE-BUDGET" title="The live branch must count the requests it makes (audit S4-F13)." />
     <test file="scripts/test_live_conftest.py" name="test_a_live_test_the_budget_refused_is_reported_skipped" requirements="R-LIVE-BUDGET" title="A doctor run can spend the budget on the shared ledger, so a live test" />
     <test file="scripts/test_live_conftest.py" name="test_an_offline_selection_imports_no_budget" requirements="R-LIVE-BUDGET" />
@@ -2714,6 +2736,7 @@
     <test file="scripts/test_live_matrix.py" name="test_diff_marks_current_skipped_card_without_retry" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_diff_uses_previous_release_before_newest_same_release" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_each_catalogue_error_is_mapped_through_public_main" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
+    <test file="scripts/test_live_matrix.py" name="test_eda_card_cost_includes_page_and_data" requirements="R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_exact_recursive_whitelist_and_no_private_result_or_error_output" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.whitelist" />
     <test file="scripts/test_live_matrix.py" name="test_first_run_prints_no_baseline_and_one_progress_line_per_source" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_first_three_ids_are_saved_without_erasing_unselected_sources" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
@@ -2727,6 +2750,8 @@
     <test file="scripts/test_live_matrix.py" name="test_matrix_keeps_bound_native_card_input" requirements="R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_matrix_rejects_unrelated_url_digits" requirements="R-LIVE-MATRIX.delta" title="Only a canonical Ozon product path can stand in for a scalar SKU." />
     <test file="scripts/test_live_matrix.py" name="test_measured_zero_request_listing_is_not_replaced_by_ozon_seed" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
+    <test file="scripts/test_live_matrix.py" name="test_missing_native_key_never_falls_back_to_product_id" requirements="R-LIVE-MATRIX.probes" />
+    <test file="scripts/test_live_matrix.py" name="test_native_card_scope_must_match" requirements="R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_needs_human_stops_that_source_but_continues_the_matrix" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_only_and_skip_select_canonical_sources" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_ozon_listing_expected_cost_is_newest_known_or_seed_three" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
@@ -2742,6 +2767,7 @@
     <test file="scripts/test_live_matrix.py" name="test_taobao_first_item_url_preserves_tmall_early_refusal_and_audit_id" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_unmeasured_calls_cost_one_and_exact_36_boundary_is_allowed" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_whole_run_refused_by_ledger_exits_three_without_calls" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
+    <test file="scripts/test_live_matrix.py" name="test_wrong_native_card_cannot_pass" requirements="R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_yandex_delta_requires_same_product_and_known_same_offer_sku" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.delta" />
     <test file="scripts/test_release_matrix_diff.py" name="test_actual_runtime_errors_are_not_reported_as_workspace_setup" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_clean_python_reports_missing_workspace_instead_of_regression" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
@@ -3155,6 +3181,8 @@
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_history_does_not_mix_or_overwrite_store_source_region_channel_pack_or_variant" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_history_missing_or_degraded_proof_does_not_write_or_count" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_history_never_replaces_an_unrecognized_table_or_treats_it_as_price_evidence" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_rank_resolves_direct_observations_in_both_orders_and_keeps_independent_tier" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_search_resolves_confirmed_promotion_denial_before_filters" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_deal_negation.py" name="test_query_attaches_negation_to_the_correct_term" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_deal_negation.py" name="test_query_checks_negation_in_brand_text_too" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_policy_checks_the_listing_ean_even_when_it_is_retained_only_by_the_collector" requirements="R-NO-FABRICATION" />
@@ -3213,6 +3241,7 @@
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_a_serialized_price_without_its_internal_qualifiers_never_reuses_prior_proof" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_boolean_stock_cannot_prove_a_missing_bulk_quantity_or_overrule_zero" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_watch_scan.py" name="test_insufficient_evidence_never_changes_stock_or_the_price_baseline" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_watch_scan.py" name="test_text_watch_rejects_wrong_negation_without_consuming_the_target_event" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_ambiguous_minimum_is_not_a_card_only_rate" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_first_fragment_of_an_unknown_condition_does_not_prove_a_combined_discount" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_only_confirmed_stock_quantity_and_membership_unlock_the_combined_rate" requirements="R-NO-FABRICATION" />
@@ -3441,6 +3470,7 @@
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_policy_verifies_the_requested_page_without_changing_cursor_membership" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_deal_receipt_ages_during_history_read" requirements="R-OFFER-FRESHNESS.policy,R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_lenta_region_must_still_match_when_rechecking_without_branch" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_metro_card_must_corroborate_the_normalized_search_pack" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_freshness.py" name="test_a_reused_payload_cannot_override_its_own_cache_hit" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_freshness.py" name="test_age_is_field_specific_and_only_explicit_offer_end_means_expired" requirements="R-OFFER-FRESHNESS.observation,R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_freshness.py" name="test_card_matches_the_identifier_actually_used_by_the_adapter" requirements="R-OFFER-FRESHNESS.verification" />
@@ -3569,6 +3599,7 @@
     <test file="packages/compare-connector/tests/test_advisor_conflicts.py" name="test_conflict_cannot_become_a_pick_or_alternative" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_deal_adapters.py" name="test_metro_real_registry_and_search_use_online_tier_not_offline_minimum" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_deal_adapters.py" name="test_observer_is_call_local_and_not_needed_for_regular_offers" requirements="R-OFFLINE" />
+    <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_search_resolves_confirmed_promotion_denial_before_filters" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_transfer_exact_references_share_neither_terms_nor_duplicate_event_proofs" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_deals.py" name="test_search_callbacks_consume_only_scoped_facts_and_reject_wrong_source" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_deals.py" name="test_search_does_not_read_local_history_for_rejected_or_repeated_products" requirements="R-OFFLINE" />

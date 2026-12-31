@@ -64,7 +64,7 @@ from pydantic import Field
 from compare_connector.basket_lines import BasketLine, _fold, _preferences, _size, quote_line
 from compare_connector.deal_adapters import collect_native
 from compare_connector.deal_models import DealCandidate, DealProfile, DealRequest, Promotion
-from compare_connector.deals import rank_deals
+from compare_connector.deals import matches_deal_query, rank_deals
 from compare_connector.decide import comparable_offers
 from compare_connector.freshness import annotate_offers, assess_freshness
 from compare_connector.grocery_pricing import _CARDS
@@ -386,7 +386,7 @@ def _match(
     ):
         return False
     size = _size(row)
-    if size is None or _preferences(line, row, size) is None:
+    if size is None or not matches_deal_query(watch.query, row) or _preferences(line, row, size) is None:
         return False
     unit, count = size
     if opts.unit and opts.unit != unit:

@@ -359,18 +359,28 @@
       checkout, delivery };
   }
 
+  // Match the server’s positive article or exact product path. Query digits never identify a row;
+  // extracting an ID does not authorize the original URL as a link (safeUrl still governs that).
+  function wildberriesId(value) {
+    if (typeof value !== "string" || value.length > 640 || /[\p{Cc}\s\\]/u.test(value)) return "";
+    const route = /^https?:\/\/(?:www[.])?wildberries[.]ru\/catalog\/([0-9]{1,64})\/detail[.]aspx\/?(?:[?#].*)?$/u;
+    const digits = /^[0-9]{1,64}$/u.test(value) ? value : route.exec(value)?.[1];
+    return digits?.replace(/^0+/u, "") || "";
+  }
+
   function verification(raw) {
     const source = sourceId(raw.source);
     if (!source || !record(raw.card)) return null;
-    const product = token(raw.product_id_or_url) || safeUrl(source, raw.product_id_or_url);
-    const requested = value => product !== "" && (typeof value === "string" || Number.isSafeInteger(value))
-      && String(value) === product;
+    const article = source === "wildberries" ? wildberriesId(raw.product_id_or_url) : "";
+    const product = token(raw.product_id_or_url) || safeUrl(source, raw.product_id_or_url) || article;
+    const requested = (value, id) => id !== "" && (typeof value === "string" || Number.isSafeInteger(value))
+      && String(value) === id;
     let card = raw.card;
     if (source === "wildberries" && Array.isArray(card.items)) {
-      const matches = card.items.filter(row => record(row) && requested(row.nm_id));
+      const matches = card.items.filter(row => record(row) && requested(row.nm_id, article));
       card = matches.length === 1 ? matches[0] : {};
     } else if (source === "detsky_mir" && record(card.product)) {
-      card = requested(card.product.product_id) ? card.product : {};
+      card = requested(card.product.product_id, product) ? card.product : {};
     }
     const check = raw.price_verification;
     const condition = label(check?.price_kind || card.price_kind, 40);
@@ -391,13 +401,20 @@
     const conditionalRub = regular ? null : price(card.price_rub);
     const status = raw.identity_verification?.match?.status;
     const offerCard = offer({ source, title: card.title || card.name, brand: card.brand,
-      product_id: token(product), variant_id: card.variant_id || card.sku_id,
+      product_id: article || token(product), variant_id: card.variant_id || card.sku_id,
       price_rub: regular ? sticker : null,
       price_kind: condition, price_native: conditionalRub ?? card.price_native, currency: conditionalRub ? "rub" : card.currency,
       price_with_subscription_rub: card.price_with_subscription_rub ?? card.price_with_plus,
-      image_url: card.image_url || card.image, url: card.url || product, in_stock: card.in_stock,
+      image_url: card.image_url || card.image, url: card.url || product,
+      in_stock: source === "pyaterochka" ? card.is_available ?? card.in_stock : card.in_stock,
       observed_at: card.observed_at || card.meta?.observed_at, identity: raw.identity_verification?.observed || card.identity,
       unit_price_unit: card.unit_price_unit, unit_price_rub: card.unit_price_rub, package_quantity: card.package_quantity });
+    if (source === "pyaterochka") {
+      // A multi-buy or loyalty quote is display-only, never the sticker used for exact verification.
+      const promo = label(card.promo_condition);
+      offerCard.card_price_rub = promo && offerCard.in_stock !== false ? price(card.card_price_rub) : null;
+      offerCard.promo_condition = offerCard.card_price_rub == null ? "" : promo;
+    }
     return { source, product_id_or_url: product, card: offerCard,
       price_verification: { expected_price_rub: expected, observed_price_rub: observed, price_kind: condition,
         matches, delta_rub: delta },
@@ -733,6 +750,7 @@
     const quoted = currency === "rub" ? rub(t, native) : `${amount(t, native)} ${currency.toUpperCase()}`;
     return box("money",
       regular == null ? meta(t("priceUnknown")) : box("value", rub(t, regular)),
+      row.card_price_rub == null ? null : box("meta", gap([t("conditional"), row.promo_condition, rub(t, row.card_price_rub)])),
       row.unit_price_rub == null ? null : box("meta", `${rub(t, row.unit_price_rub)} / ${t(row.unit_price_unit)}`),
       row.price_with_subscription_rub == null ? null : box("meta", `${t("subscription")} · ${rub(t, row.price_with_subscription_rub)}`),
       displayNative ? box("meta", gap([condition === "regular" ? "" : note, quoted])) : null,

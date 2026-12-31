@@ -13,6 +13,7 @@ until it ends, across reset and runs.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as dt
 import json
 import os
@@ -227,6 +228,112 @@ def test_an_in_page_fetch_is_counted(tmp_path: Path, clock: FakeClock, monkeypat
     assert counted == "evaluated"
     entries = live_budget.Ledger(tmp_path / "live-budget.json").load()
     assert [(entry["group"], entry["kind"]) for entry in entries] == [("ozon", "in-page fetch")]
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+@pytest.mark.parametrize(
+    ("page_hook", "load_kind"),
+    [("_playwright_page", "chrome-load"), ("_raw_cdp_page", "chrome-load(raw)")],
+    ids=["playwright", "raw-cdp"],
+)
+@pytest.mark.parametrize("per_source", [8, 1], ids=["booked", "refused"])
+def test_yandex_eda_card_fetch_is_reserved_before_evaluation(
+    tmp_path: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch, page_hook: str, load_kind: str, per_source: int
+) -> None:
+    """The real generated card extractor reserves its relative POST separately from the navigation."""
+    from mcp_core.kit import render_json
+    from mcp_core.transport import chrome_cdp, providers
+    from playwright.async_api import Page
+    from yandex_eda_connector.parser import ALLOWED_HOSTS, RETAIL_NAV_URL, build_card_fetch_js
+
+    js = build_card_fetch_js("test-shop", "test-product", lat=0, lon=0, max_body_bytes=1024)
+    page_class = Page if page_hook == "_playwright_page" else chrome_cdp._RawCdpPage
+    page = SimpleNamespace(url=RETAIL_NAV_URL)
+    budget = _budget(tmp_path, clock, per_source=per_source)
+    calls = []
+
+    async def fake_evaluate(self: Any, expression: str, arg: Any = None) -> str:
+        assert self is page
+        calls.append((expression, arg, clock.sleeps.copy(), budget.ledger.load()))
+        return "{}"
+
+    async def no_snapshot(*args: Any, **kwargs: Any) -> None:
+        return None
+
+    @contextlib.asynccontextmanager
+    async def fake_navigation(url: str, **options: Any) -> Any:
+        assert url == RETAIL_NAV_URL
+        page.evaluate = page_class.evaluate.__get__(page)
+        yield page
+
+    monkeypatch.setattr(page_class, "evaluate", fake_evaluate)
+    monkeypatch.setattr(chrome_cdp, page_hook, fake_navigation)
+    monkeypatch.setattr(providers, "read_public_snapshot", no_snapshot)
+    live_budget.install(budget)
+    monkeypatch.setattr(chrome_cdp, "open_page", getattr(chrome_cdp, page_hook))
+
+    async def run() -> dict[str, Any]:
+        return await render_json(
+            RETAIL_NAV_URL,
+            js,
+            0,
+            lock=asyncio.Lock(),
+            wait=no_snapshot,
+            max_body_bytes=1024,
+            allowed_hosts=ALLOWED_HOSTS,
+        )
+
+    expected = [("yandex_eda", load_kind, RETAIL_NAV_URL)]
+    if per_source == 1:
+        with pytest.raises(live_budget.BudgetExhausted, match="yandex_eda: 1/1"):
+            asyncio.run(run())
+        assert calls == []
+        entries = budget.ledger.load()
+    else:
+        assert asyncio.run(run()) == {}
+        ((expr, arg, sleeps, entries),) = calls
+        assert (expr, arg) == (js, None)
+        expected.append(
+            ("yandex_eda", "in-page fetch", "https://eda.yandex.ru/api/v2/menu/product?auto_translate=false")
+        )
+
+    assert [(row["group"], row["kind"], row["url"]) for row in entries] == expected
+    if per_source != 1:
+        assert sleeps == [3.0]
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+def test_yandex_eda_card_fetch_matching_is_narrow(
+    tmp_path: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from playwright.async_api import Page
+    from yandex_eda_connector.parser import RETAIL_NAV_URL, build_card_fetch_js
+
+    async def fake_evaluate(self: Any, expression: str, arg: Any = None) -> str:
+        return "evaluated"
+
+    monkeypatch.setattr(Page, "evaluate", fake_evaluate)
+    budget = live_budget.install(_budget(tmp_path, clock))
+    js = build_card_fetch_js("test-shop", "test-product", lat=0, lon=0, max_body_bytes=1024)
+    eda_page = SimpleNamespace(url=RETAIL_NAV_URL)
+    for page, expression in (
+        (SimpleNamespace(url="https://eda.yandex.ru.example.test/"), js),
+        (SimpleNamespace(url="http://eda.yandex.ru/"), js),
+        (eda_page, js.replace("/api/v2/menu/product", "/api/v2/menu/other")),
+        (eda_page, js.replace("method: 'POST'", "method: 'GET'")),
+        (eda_page, f"() => {json.dumps(js)}"),
+        (eda_page, "document.title"),
+    ):
+        assert asyncio.run(Page.evaluate(page, expression)) == "evaluated"
+    assert budget.ledger.load() == []
+
+    url = "https://eda.yandex.ru/explicit"
+    assert asyncio.run(Page.evaluate(eda_page, js, {"url": url})) == "evaluated"
+    assert asyncio.run(Page.evaluate(eda_page, js)) == "evaluated"
+    assert [(row["kind"], row["url"]) for row in budget.ledger.load()] == [
+        ("in-page fetch", url),
+        ("in-page fetch", "https://eda.yandex.ru/api/v2/menu/product?auto_translate=false"),
+    ]
 
 
 @pytest.mark.req("R-LIVE-BUDGET")

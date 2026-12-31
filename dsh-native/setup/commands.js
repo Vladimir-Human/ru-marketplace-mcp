@@ -14,7 +14,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { Config, image, resolveSettings, scripts } from './settings.js'
 import { inspectLocal } from './local.js'
-import { prerequisiteHint, render, report, serverName } from './diagnostics.js'
+import { dshReaderNotice, prerequisiteHint, render, report, serverName } from './diagnostics.js'
 
 const help = '/marketplace status | setup [options|off|reset|{…}] | profile compare|decision|full | sources | doctor [tool] | probe | restart. Append --json to a read-only view. Never enter credentials.'
 const ok = text => ({ kind: 'success', text })
@@ -121,7 +121,7 @@ function scope(settings) {
   if (settings.reconnectAttempts !== undefined) parts.push(settings.reconnectAttempts + ' reconnect attempts per outage.')
   if (settings.diagnostics) parts.push('Diagnostics: ' + settings.diagnostics + '.')
   if (settings.location || settings.region) parts.push('Store the chosen public delivery zone or store region in DSH.')
-  if (settings.publicReader) parts.push('Enable the optional public catalog reader for the selected supported sources.')
+  if (settings.browserProvider === 'dsh') parts.push(dshReaderNotice(settings))
   if (settings.officialApis?.length) parts.push('Pass DSH partner credentials to this checkout for: ' + settings.officialApis.join(', ') + '.')
   return parts.join(' ')
 }

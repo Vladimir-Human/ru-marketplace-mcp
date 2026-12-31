@@ -79,7 +79,9 @@ def _combine(left: Pack, right: Pack) -> Pack | None:
     )
 
 
-def _order(offers: Mapping[str, BasketOfferRef]) -> _Order | None:
+def _order(
+    offers: Mapping[str, BasketOfferRef], stock_by_line: Mapping[str, int | None] | None = None
+) -> _Order | None:
     if len(offers) > _MAX_LINES:
         raise ValueError("too many lines for a basket promotion")
     stores = {(o.source, o.store_key) for o in offers.values()}
@@ -89,8 +91,10 @@ def _order(offers: Mapping[str, BasketOfferRef]) -> _Order | None:
     if not source or (source == "yandex_eda" and not store):
         return None
     packs: dict[tuple[str, str], Pack] = {}
+    unknown_stock: set[tuple[str, str]] = set()
+    text_stock = stock_by_line or {}
     regular = quoted = 0
-    for offer in offers.values():
+    for query, offer in offers.items():
         cost = offer.purchase
         units = cost.sale_units if cost else 1
         price = kopecks(offer.price_rub)
@@ -114,7 +118,7 @@ def _order(offers: Mapping[str, BasketOfferRef]) -> _Order | None:
             variant_id=offer.variant_id,
             units=units,
             price=price,
-            available=cost.available_sale_units if cost else None,
+            available=cost.available_sale_units if cost else text_stock.get(query),
             in_stock=offer.in_stock,
             promotions=attached_promotions(offer),
             store_key=store,
@@ -123,6 +127,8 @@ def _order(offers: Mapping[str, BasketOfferRef]) -> _Order | None:
             pack_size=cost.purchased_quantity / units if cost else 1,
             surplus=cost.surplus if cost else 0,
         )
+        if pack.available is None:
+            unknown_stock.add(pack.key)
         old = packs.get(pack.key)
         combined = _combine(old, pack) if old is not None else pack
         if combined is None or combined.stock is False or combined.units > MAX_UNITS:
@@ -130,6 +136,9 @@ def _order(offers: Mapping[str, BasketOfferRef]) -> _Order | None:
         packs[pack.key] = combined
         regular += original
         quoted += checkout
+    # Known limits constrain allocation, but an unknown alias cannot borrow proof for a discount.
+    for key in unknown_stock:
+        packs[key] = replace(packs[key], available=None)
     return _Order(source, store, tuple(packs[key] for key in sorted(packs)), regular, quoted)
 
 
@@ -534,8 +543,8 @@ def _submissions(choices: list[Candidate]) -> Iterator[frozenset[int]]:
 
 
 # START_CONTRACT: checkout_choices
-# PURPOSE: Keep feasible coupon payments until order fees and cross-branch claims can be checked.
-# INPUTS: One actual storefront assignment, validated profile/rules, remaining request work allowance.
+# PURPOSE: Compare feasible coupon submissions for merchandise, delivery and cross-branch claims.
+# INPUTS: One storefront assignment, retained text-line stock, profile/rules, remaining work allowance.
 # OUTPUTS: Merchandise-ordered options, consumed work and any evidence or enumeration gaps.
 # SIDE_EFFECTS: None. No voluntary change to native rates, automatic rules or purchased quantities.
 def checkout_choices(
@@ -544,10 +553,10 @@ def checkout_choices(
     rules: Sequence[BasketPromotionRule],
     *,
     work_limit: int,
-    compare_coupons: bool,
+    stock_by_line: Mapping[str, int | None],
 ) -> tuple[tuple[CheckoutChoice, ...], int, set[str]]:
     validate_promotion_rules(rules)
-    order = _order(offers)
+    order = _order(offers, stock_by_line)
     if order is None:
         return (), len(offers), {"inconsistent_quotes"}
     choices = _candidates(order, profile, rules)
@@ -577,8 +586,6 @@ def checkout_choices(
             gaps.add("promotion_limit")
         # Equal totals do not dominate one another when a different one-use right remains.
         distinct.setdefault((option.paid, option.claims), option)
-        if not compare_coupons:
-            break
     return tuple(sorted(distinct.values(), key=lambda c: c.paid)), work, gaps
 
 

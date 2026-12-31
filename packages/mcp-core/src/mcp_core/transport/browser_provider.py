@@ -202,22 +202,25 @@ class Selection:
 
 # START_CONTRACT: select_provider
 # PURPOSE: Pick an explicitly permitted compatible provider once before any read.
-# INPUTS: Ordered policy, local ability snapshots, exact required operations.
+# INPUTS: Ordered policy, local ability snapshots, common or per-provider required operations.
 # OUTPUTS: A provider or a closed decision; reason/missing explain the rejected primary.
 # SIDE_EFFECTS: None. Disabled authority or a broken status never grants access elsewhere.
 # END_CONTRACT: select_provider
 def select_provider(
-    policy: BrowserPolicy, statuses: Mapping[str, ProviderStatus], required: frozenset[Capability]
+    policy: BrowserPolicy,
+    statuses: Mapping[str, ProviderStatus],
+    required: frozenset[Capability] | Mapping[str, frozenset[Capability]],
 ) -> Selection:
     reason = None
     missing: frozenset[Capability] = frozenset()
     for name in policy.providers:
         status = statuses.get(name)
-        if status is None:
+        needs = required.get(name) if isinstance(required, Mapping) else required
+        if status is None or needs is None:
             return Selection(None, "invalid_configuration")
         if status.status in {"disabled", "failed"}:
             return Selection(None, status.status)
-        absent = required - status.capabilities
+        absent = needs - status.capabilities
         if status.available is not False and not absent:
             return Selection(status, reason, missing)
         if reason is None:

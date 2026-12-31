@@ -136,6 +136,9 @@ JSON-RPC — это единственное место, где число пр�
 36 запросов за прогон или 7 на одну площадку, перенесите вызов на следующий
 прогон. Жёсткие пределы — 40 и 8 соответственно, пауза между запросами
 к одной площадке — не меньше 3 секунд.
+Для карточки Яндекс Еды планируйте не меньше двух запросов: переход на
+страницу и загрузку данных. Снимок требует отдельного перехода. Ответ из
+кэша не уменьшает оценку следующей карточки.
 
 Не сбрасывайте бюджет ради повторной попытки. Перед отдельным прогоном
 убедитесь, что все проверки завершились: отсутствие блокировки этого не
@@ -428,6 +431,9 @@ or CI is red.
    request count would exceed 36 per run or 7 per marketplace, carry the call
    to the next run. Hard limits are 40 and 8 respectively, with at least 3 s
    between requests to one marketplace. Never reset to get a retry.
+   Plan for at least two requests per Yandex Eda card: a page navigation and
+   a data request. A screenshot needs its own navigation. A cache hit does
+   not reduce the estimate for the next card.
    Before a separate run, confirm that all probes have finished. An unlocked
    ledger does not prove this. Wait at least 3 s after the last operation,
    or longer if `LIVE_BUDGET_GAP_S` requires it. `python scripts/live_check.py reset`

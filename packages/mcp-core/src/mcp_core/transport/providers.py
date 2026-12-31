@@ -14,6 +14,7 @@ is selected from metadata only; there is no retry loop around either operation.
 # START_MODULE_MAP
 # ChromeCDPProvider: Preserve the existing guarded CDP attach and its raw handshake fallback.
 # use_browser_provider: Bind a trusted adapter only for a scoped task tree.
+# _plan: Match each permitted adapter to its own operation before diagnostics or dispatch.
 # browser_diagnostics: Compare preferences with connector-owned routes and inspect capabilities offline.
 # prepare_ozon_open_card: Require native selection before reading existing loopback tabs without navigation.
 # prepare_provider_page, PreparedPage: Choose once before taking the provider-specific lease or queuing.
@@ -230,8 +231,13 @@ def _plan(source: str, env: Mapping[str, str], *, live_page: bool = False, cdp_a
             return _Plan(policy, required, {}, Selection(None, "unsupported_source"))
         required = PUBLIC_READ | {Capability.NATIVE_FALLBACK}
     statuses: dict[str, ProviderStatus] = {}
+    requirements = dict.fromkeys(policy.providers, required)
     for name in policy.providers:
         adapter = adapters.get(name)
+        if source in SNAPSHOT_SOURCES and not live_page:
+            # Only a projection replaces the extractor. A direct page still has to run it.
+            projection = isinstance(adapter, AgentBrowserBridge) or name in {"agent", "dsh"}
+            requirements[name] = required | (BRIDGE_CAPABILITIES if projection else {Capability.JAVASCRIPT})
         if adapter is None:
             statuses[name] = ProviderStatus(name, frozenset(), "unavailable")
             continue
@@ -246,16 +252,9 @@ def _plan(source: str, env: Mapping[str, str], *, live_page: bool = False, cdp_a
             statuses[name] = status
         except Exception:
             statuses[name] = ProviderStatus(name, frozenset(), "failed")
-    selection = select_provider(policy, statuses, required)
-    first = policy.providers[0]
-    if (
-        selection.reason == "incompatible"
-        and source in SNAPSHOT_SOURCES
-        and isinstance(adapters.get(first), AgentBrowserBridge)
-    ):
-        # The host also owes isolation and human control; local DOM adapters do not require that port.
-        selection = replace(selection, missing=selection.missing | (BRIDGE_CAPABILITIES - statuses[first].capabilities))
+    selection = select_provider(policy, statuses, requirements)
     selected = selection.provider
+    required = requirements[selected.name if selected else policy.providers[0]]
     return _Plan(policy, required, statuses, selection, adapters[selected.name] if selected else None)
 
 

@@ -44,7 +44,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 AUDIT_CASES_PATH = REPO_ROOT / "scripts" / "audit_cases.json"
 PLAN_LIMIT = 36
 SOURCE_LIMIT = 7
-SEED_COSTS = {("ozon", "listing"): 3}
+SEED_COSTS = {("ozon", "listing"): 3, ("yandex_eda", "card"): 2}
+BOUND_INPUTS = ("article", "card_handle")
 
 # START_BLOCK_CASES_AND_STATES
 # The catalogue served by marketplace://errors is mcp_core.errors.ErrorCode.
@@ -197,6 +198,11 @@ def _attempted_probe(probe: Any) -> bool:
     return code is None or (isinstance(code, str) and code not in SKIPPED)
 
 
+def _planned_cost(source: str, kind: str, measured: int) -> int:
+    # A previous cache hit or an older navigation-only ledger misses the uncached POST.
+    return max(2, measured) if (source, kind) == ("yandex_eda", "card") else measured
+
+
 def _expected_cost(history: list[dict[str, Any]], source: str, kind: str) -> int:
     for row in reversed(history):
         probe = row.get(kind)
@@ -204,7 +210,7 @@ def _expected_cost(history: list[dict[str, Any]], source: str, kind: str) -> int
             continue
         requests = probe.get("requests")
         if type(requests) is int and requests >= 0:
-            return requests
+            return _planned_cost(source, kind, requests)
     return SEED_COSTS.get((source, kind), 1)
 
 
@@ -224,6 +230,12 @@ def _card_plan(cases: dict[str, Any], history: list[dict[str, Any]]) -> set[str]
     return cards
 
 
+def _identity_fields(source: str, case: dict[str, Any]) -> tuple[str, ...]:
+    # Only the fields shared by the listing and the card can establish the same offer.
+    fields = {"metro": ("article",), "yandex_eda": ("place_slug",), "magnit": ("store_code",)}
+    return fields.get(source, tuple(case.get("identity_fields", [])))
+
+
 def _audit_ids(source: str, case: dict[str, Any], items: list[dict[str, Any]]) -> dict[str, list[Any]]:
     """Keep identifiers separate from native card arguments. Never persist listing URLs."""
     selected = [(key, item) for item in items[:3] if (key := _id(item, case["item_id_field"])) is not None]
@@ -231,8 +243,11 @@ def _audit_ids(source: str, case: dict[str, Any], items: list[dict[str, Any]]) -
         return {}
     saved: dict[str, list[Any]] = {source: [key for key, _ in selected]}
     field = case.get("card_input_field")
-    if field in ("article", "card_handle"):
+    if field in BOUND_INPUTS:
         saved[source + ":card"] = [[key, ref] for key, item in selected if (ref := _id(item, field)) is not None]
+    for name in _identity_fields(source, case):
+        if name != field:
+            saved[f"{source}:{name}"] = [[key, _id(item, name)] for key, item in selected]
     return saved
 
 
@@ -447,6 +462,12 @@ def _same_id(expected: Any, observed: Any, *, ozon_url: bool = False) -> bool:
     )
 
 
+def _matches_card(source: str, case: dict[str, Any], first: dict[str, Any], item: dict[str, Any]) -> bool:
+    return _same_id(
+        _id(first, case["item_id_field"]), _id(item, case["card_id_field"]), ozon_url=source == "ozon"
+    ) and all(_same_id(_id(first, name), _id(item, name)) for name in _identity_fields(source, case))
+
+
 def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | None:
     from mcp_core.sources import BY_NAME
 
@@ -459,11 +480,8 @@ def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | No
     if not listed:
         return None
     first = listed[0]
-    item_id = _id(first, case["item_id_field"])
     for item in _items(card, case, "card"):
-        if not _same_id(item_id, _id(item, case["card_id_field"]), ozon_url=source == "ozon"):
-            continue
-        if any(not _same_id(_id(first, field), _id(item, field)) for field in case.get("identity_fields", [])):
+        if not _matches_card(source, case, first, item):
             continue
         left = _price(first, case.get("listing_price_field", "price_rub"))
         right = _price(item, case.get("card_price_field", "price_rub"))
@@ -504,16 +522,24 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
         card = None
         card_result = None
         item_id = _id(items[0], case["item_id_field"]) if items else None
+        input_field = case.get("card_input_field")
+        native = _id(items[0], input_field) if items and input_field else None
+        if input_field in BOUND_INPUTS and native is None:
+            item_id = None
         if source in cards and item_id is not None and listing["state"] != "needs_human":
             argument = case["card"]["id_argument"]
             # Connector direct functions take string IDs, except WB's typed batch.
             value: Any = [int(item_id)] if case["card"].get("id_many") else str(item_id)
             # An accepted native URL can retain host identity (Taobao vs Tmall)
             # while audit ids and delta matching still use the first item's id.
-            input_field = case.get("card_input_field")
-            if input_field:
-                value = _id(items[0], input_field) or value
+            if native is not None:
+                value = native
             card, card_result, _ = await _probe(source, case, "card", {argument: value}, budget, history)
+            if input_field in BOUND_INPUTS and card["state"] == "healthy":
+                returned = _items(card_result, case, "card")
+                if len(returned) != 1 or not _matches_card(source, case, items[0], returned[0]):
+                    card.update(state="drift", error_code="parser_drift")
+                    card_result = None
         state, error_code = listing["state"], listing["error_code"]
         if state == "healthy" and card is not None:
             state, error_code = card["state"], card["error_code"]

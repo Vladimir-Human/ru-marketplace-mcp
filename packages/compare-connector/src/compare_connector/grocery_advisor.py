@@ -70,6 +70,7 @@ _SPEC: dict[str, Fact] = {
     "ingredients": "ingredients",
     "allergens": "allergens",
     "может содержать": "possible_traces",
+    "может содержать в незначительных количествах": "possible_traces",
     "может содержать следы аллергенов": "possible_traces",
     "возможны следы": "possible_traces",
     "возможно наличие следов": "possible_traces",
@@ -109,6 +110,10 @@ _SPEC: dict[str, Fact] = {
     "способ обработки": "processing",
     "способ термической обработки": "processing",
 }
+_TRACE_HINT = re.compile(
+    r"\b(?:след(?:ы|ов|ах|ами)?|аллерген\w*|traces?|allergens?|(?:может|могут) содержать|могут содержаться|"
+    r"(?:may|might|can) (?:also )?contain)\b"
+)
 _GRADE_BONUS = {"extra virgin": 2, "virgin": 1, "refined": 0, "рафинированное": 0}
 _UNKNOWN = {
     "нет",
@@ -172,12 +177,12 @@ def _facts(card: Mapping[str, Any]) -> dict[Fact, str]:
         name = fold(label).removesuffix(":").rstrip() if isinstance(label, str) else ""
         key = _SPEC.get(name)
         if not key:
-            # Never ignore an unrecognized allergen/trace field in favour of an explicit negative.
-            if re.search(r"\b(?:след(?:ы|ов|ах|ами)?|аллерген\w*|traces?|allergens?)\b", name):
+            # A qualified warning need not use the word “traces”; ambiguity cannot grant clearance.
+            if _TRACE_HINT.search(name):
                 disputed.add("trace_free")
             return
-        # A value right at the native clipping boundary may have lost a trailing warning.
-        if isinstance(value, str) and len(value) >= ceiling:
+        # An empty warning or a value at the native clipping boundary may hide a component.
+        if (key == "possible_traces" and value in (None, "")) or (isinstance(value, str) and len(value) >= ceiling):
             disputed.add(key)
             return
         if name == "кислотность, %" and isinstance(value, str) and "%" not in value:

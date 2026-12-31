@@ -3,9 +3,9 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Distinguish connector loads, shop times and explicit card checks; retain unconfirmed quotes with warnings.
 # SCOPE: One source observation at a time; pure age/eligibility rules and bounded, injected compare_verify_offer calls.
-# DEPENDS: mcp_core.grocery_location,offer_context,resilience; compare_connector.decide,models_output,source_error,source_meta,url_compare;
+# DEPENDS: mcp_core.grocery_location,offer_context,resilience; compare_connector.decide,models_output,source_error,source_meta,unit_price,url_compare;
 #          Pydantic; stdlib asyncio,collections.abc,datetime,math,typing.
-# LINKS: M-COMPARE-FRESHNESS; M-COMPARE; M-OFFER-CONTEXT; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy;
+# LINKS: M-COMPARE-FRESHNESS; M-COMPARE; M-COMPARE-UNIT-PRICE; M-OFFER-CONTEXT; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy;
 #        R-GROCERY-LOCATION.evidence; R-COMPARE-BASKET.store;
 #        R-OFFER-FRESHNESS.verification; R-OFFER-FRESHNESS.compatibility; R-COMPARE-CONDITIONAL-PRICE.verify; R-NO-FABRICATION.
 # END_MODULE_CONTRACT
@@ -14,6 +14,7 @@
 # assess_freshness: Compute price/stock status without converting response time into a source clock.
 # annotate_offers: Attach one observed dispatch to copies, leaving the cached objects untouched.
 # recommendable: Additional freshness gate for a preselected candidate, never a replacement ranker.
+# _same_pack: Require a fixed grocery pack’s original known quantities and multipack structure on the card.
 # _card_evidence: Inspect a compare_verify_offer result for exact amount, identity, variant, store and stock.
 # observe_card_terms / _checked_offer: Bind and recheck hidden qualifications, stock limits and tier schedules.
 # apply_freshness_policy: Re-read only the requested leading candidates, preserving order and failed quotes.
@@ -39,6 +40,18 @@ from compare_connector.grocery_pricing import native_scope, rechecked_promotions
 from compare_connector.models_output import DataOrigin, FreshnessStatus, MarketOffer, OfferFreshness
 from compare_connector.source_error import _source_error
 from compare_connector.source_meta import CARD_ARG_NAMES
+from compare_connector.unit_price import (
+    _MULTIPACK_COUNT_FIRST,
+    _MULTIPACK_PO,
+    _MULTIPACK_UNIT_FIRST,
+    UNIT_PRIORITY,
+    UnitName,
+    _clean_text,
+    _scan_quantity_matches,
+    extract_quantities,
+    quantities_conflict,
+    uncertain_pack_size,
+)
 
 __all__ = [
     "FreshnessPolicy",
@@ -365,25 +378,80 @@ def _stock_limit(source: str, record: Mapping[str, Any]) -> float | None:
     return None
 
 
-def _different_pack(offer: MarketOffer, record: Mapping[str, Any]) -> bool:
+def _multipack_counts(title: str) -> dict[UnitName, set[int]]:
+    """Associate counts only with spans accepted by the canonical quantity parser."""
+    title = _clean_text(title)
+    counts: dict[UnitName, set[int]] = {}
+    for start, end, unit, _ in _scan_quantity_matches(title):
+        for pattern in (_MULTIPACK_COUNT_FIRST, _MULTIPACK_PO, _MULTIPACK_UNIT_FIRST):
+            if match := pattern.fullmatch(title, start, end):
+                counts.setdefault(unit, set()).add(int(match["count"]))
+                break
+    return counts
+
+
+def _same_pack(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:
+    """Distinguish contrary pack evidence (False) from insufficient proof (None)."""
     terms = offer.sale_terms
     if offer.source not in _COUNT_FIELD or terms.basis != "pack":
-        return False
+        return True
     if (
         record.get("package_type") == "weight"
         or record.get("is_weighted") is True
         or record.get("price_unit") in ("per_kg", "per_pack", "per_100g", "1 кг", "100 г")
     ):
-        return True
-    for key, expected in (("weight_g", terms.weight_g), ("volume_ml", terms.volume_ml)):
+        return False
+
+    quoted = extract_quantities(offer.title)
+    native_quote: dict[UnitName, float] = {}
+    native_card: dict[UnitName, float] = {}
+    fields: tuple[tuple[UnitName, str, float | None], ...] = (
+        ("kg", "weight_g", terms.weight_g),
+        ("l", "volume_ml", terms.volume_ml),
+    )
+    for unit, key, expected in fields:
         observed = record.get(key)
         if (
             expected is not None
             and observed is not None
             and (type(observed) not in (int, float) or observed != expected)
         ):
-            return True
-    return False
+            return False  # Preserve the existing exact native-to-native check.
+        if expected is not None and 0 < expected <= 1e12:
+            native_quote[unit] = expected / 1000
+        if isinstance(observed, (int, float)) and not isinstance(observed, bool) and 0 < observed <= 1e12:
+            native_card[unit] = observed / 1000
+    # Use the original normalized measure, not the rounded unit price or a size from the query.
+    qty = offer.package_quantity
+    for unit in UNIT_PRIORITY:
+        if unit == offer.unit_price_unit and qty is not None and 0 < qty <= 1e12:
+            quoted.setdefault(unit, qty)
+    if not (quoted or native_quote):
+        return True  # There is no original pack size to recheck.
+
+    raw_title = record.get("title")
+    title = raw_title if isinstance(raw_title, str) else ""
+    shown = extract_quantities(title)
+    if (
+        uncertain_pack_size(offer.title)
+        or uncertain_pack_size(title)
+        or quantities_conflict(quoted, native_quote)
+        or quantities_conflict(shown, native_card)
+    ):
+        return None
+    expected_pack, card_pack = native_quote | quoted, native_card | shown
+    if quantities_conflict(expected_pack, card_pack):
+        return False
+    if expected_pack.keys() - card_pack.keys():
+        return None
+    expected_counts, observed_counts = _multipack_counts(offer.title), _multipack_counts(title)
+    for unit in expected_pack.keys() & (expected_counts.keys() | observed_counts.keys()):
+        expected_parts, observed_parts = expected_counts.get(unit), observed_counts.get(unit)
+        if not expected_parts or not observed_parts or len(expected_parts) != 1 or len(observed_parts) != 1:
+            return None  # A matching total alone cannot prove the composition of a multipack.
+        if expected_parts != observed_parts:
+            return False
+    return True
 
 
 def _same_online_tiers(offer: MarketOffer, record: Mapping[str, Any]) -> bool:
@@ -553,8 +621,9 @@ def _card_evidence(
     same = _same_listing(offer, record)
     if identity == "mismatch" or same is not True:
         return _unconfirmed(offer, mismatch=identity == "mismatch" or same is False)
-    if _different_pack(offer, record):
-        return _unconfirmed(offer, mismatch=True)
+    same_pack = _same_pack(offer, record)
+    if same_pack is not True:
+        return _unconfirmed(offer, mismatch=same_pack is False)
 
     stock = _extract_in_stock(record)
     if _stock_limit(offer.source, record) == 0:

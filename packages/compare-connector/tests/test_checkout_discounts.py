@@ -46,6 +46,63 @@ def _applied(order):
     return {a.promotion_id: a.discount_rub for a in order.applications if a.applied}
 
 
+@pytest.mark.req("R-COMPARE-CHECKOUT.basket", "R-BASKET-PROMOTIONS.compatibility")
+def test_goods_only_can_decline_an_exclusive_coupon_in_favor_of_an_automatic_discount():
+    inputs = _inputs([_offer("milk", 100)], [_tea(price=100)])
+    rules = [_spend("A", 190, 60), _coupon("priority", 10, priority=1)]
+    goods = _plan(inputs, options={"profile": {}, "rules": rules})
+    delivered = _plan(inputs, options=_options(rules, _rate("A", 0)))
+
+    assert (goods.personalized_goods_rub, delivered.personalized_goods_rub, delivered.total_rub) == (140, 140, 140)
+    assert goods.complete and delivered.complete
+    assert goods.standard_goods_rub == 200 and goods.goods_savings_rub == 60
+    assert goods.total_rub is goods.delivery is None
+    (selected,) = goods.selected
+    assert selected == delivered.selected[0] == goods.stores[0].personalized
+    assert _applied(selected) == {"spend": 60}
+    declined = next(a for a in selected.applications if a.promotion_id == "priority")
+    assert not declined.applied and declined.eligibility == "eligible" and "coupon_declined" in declined.reasons
+
+
+@pytest.mark.req("R-COMPARE-CHECKOUT.basket", "R-BASKET-PROMOTIONS.groups", "R-BASKET-PROMOTIONS.safety")
+def test_text_and_quantity_baskets_pick_the_same_store_with_confirmed_shared_sku_stock():
+    sku = _offer("sku", 100, title="milk reserve")
+    cheaper = _offer("other", 70, store="B", title="milk reserve")
+    options = _options([_spend("A", 190, 60)], _rate("A", 0), _rate("B", 0))
+    args = ([sku], [sku, cheaper])
+    text = _plan(_inputs(*args, queries=("milk", "milk reserve"), legacy=True), options=options)
+    quantity = _plan(_inputs(*args, queries=("milk", "milk reserve")), options=options)
+
+    assert (text.total_rub, quantity.total_rub) == (140, 140)
+    assert text.complete and quantity.complete
+    for result in (text, quantity):
+        assert result.delivery.recommendation == "single" and result.standard_total_rub == 170
+        assert [plan.total_rub for plan in result.delivery.plans] == [140, 170]
+        (order,) = result.selected
+        assert order.store_key == "A" and _applied(order) == {"spend": 60}
+        assert [(row.product_id, row.sale_units, row.available_sale_units) for row in order.lines] == [
+            ("sku", 1, 10)
+        ] * 2
+
+
+@pytest.mark.req("R-COMPARE-CHECKOUT.basket", "R-BASKET-PROMOTIONS.safety")
+@pytest.mark.parametrize("shortage", [1, None])
+@pytest.mark.parametrize("legacy", [False, True])
+def test_alias_does_not_borrow_confirmed_stock_from_another_report(shortage, legacy):
+    sku = _offer("sku", 100, title="milk reserve")
+    alias = sku.model_copy(update={"sale_terms": SaleTerms(available=shortage)})
+    cheaper = _offer("other", 70, store="B", title="milk reserve")
+    options = _options([_spend("A", 190, 60)], _rate("A", 0), _rate("B", 0))
+    for reports in ((sku, alias), (alias, sku)):
+        inputs = _inputs([reports[0]], [reports[1], cheaper], queries=("milk", "milk reserve"), legacy=legacy)
+        result = _plan(inputs, options=options)
+        assert result.total_rub == result.personalized_goods_rub == 170
+        assert {order.store_key for order in result.selected} == {"A", "B"}
+        assert not any(_applied(order) for order in result.selected)
+        assert ("stock_unknown" in result.gaps) == (shortage is None)
+        assert result.complete == (shortage is not None)
+
+
 @pytest.mark.req("R-COMPARE-CHECKOUT.delivery", "R-COMPARE-BASKET.delivery", "R-BASKET-PROMOTIONS.compatibility")
 def test_cheaper_delivered_single_uses_the_smaller_coupon_not_the_goods_winner():
     # The deeper discount makes A 180 + 50. The split costs 170 + 50. Only A at 200 is free.

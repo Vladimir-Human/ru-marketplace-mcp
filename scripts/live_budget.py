@@ -502,12 +502,33 @@ def _url_text(url: Any) -> str:
     return url if isinstance(url, str) else str(url)
 
 
-def _fetch_url(expression: Any, arg: Any) -> str | None:
-    """The URL of an in-page fetch evaluation, when the call carries one."""
-    if "fetch(" not in str(expression):
+_YANDEX_EDA_ORIGIN = "https://eda.yandex.ru"
+_YANDEX_EDA_CARD_PATH = "/api/v2/menu/product?auto_translate=false"
+_YANDEX_EDA_CARD_POST = (
+    "\n    try {\n"
+    f"        const resp = await fetch('{_YANDEX_EDA_CARD_PATH}', {{\n"
+    "            method: 'POST',\n"
+    "            credentials: 'same-origin',"
+)
+
+
+def _fetch_url(expression: Any, arg: Any, page: Any) -> str | None:
+    """The URL of an explicit fetch or the generated Yandex Eda card POST."""
+    js = str(expression)
+    if "fetch(" not in js:
         return None
     if isinstance(arg, dict) and isinstance(arg.get("url"), str):
         return arg["url"]
+    # render_json passes this extractor without an arg. Only recognize the
+    # generator's known same-origin POST, not arbitrary relative fetches. Book
+    # before evaluation even if the extractor may return early on a challenge.
+    if (
+        arg is None
+        and js.lstrip().startswith("async () => {\n    const pageUrl = ")
+        and _YANDEX_EDA_CARD_POST in js
+        and getattr(page, "url", "").startswith(_YANDEX_EDA_ORIGIN + "/")
+    ):
+        return _YANDEX_EDA_ORIGIN + _YANDEX_EDA_CARD_PATH
     return None
 
 
@@ -715,9 +736,9 @@ def _install_chrome_cdp(budget: Budget, restores: list[tuple[Any, str, Any, Any]
         async with raw_owned_popup(opener, url, *args, **kwargs) as page:
             yield page
 
-    async def book_evaluation(expression: Any, arg: Any) -> None:
+    async def book_evaluation(page: Any, expression: Any, arg: Any) -> None:
         """Book every marketplace request an in-page evaluation would send."""
-        url = _fetch_url(expression, arg)
+        url = _fetch_url(expression, arg, page)
         if url:
             await budget.reserve_async("in-page fetch", url)
         opened = _window_open_url(expression)
@@ -725,14 +746,14 @@ def _install_chrome_cdp(budget: Budget, restores: list[tuple[Any, str, Any, Any]
             await budget.reserve_async("in-page open", opened)
 
     async def counted_raw_evaluate(self: Any, expression: Any, arg: Any = None, *args: Any, **kwargs: Any) -> Any:
-        await book_evaluation(expression, arg)
+        await book_evaluation(self, expression, arg)
         return await raw_evaluate(self, expression, arg, *args, **kwargs)
 
     async def counted_page_evaluate(self: Any, expression: Any, arg: Any = None, *args: Any, **kwargs: Any) -> Any:
         if (origin := isolated.get(id(self))) is not None:
             await _book_isolated_evaluation(budget, origin, expression, arg)
         else:
-            await book_evaluation(expression, arg)
+            await book_evaluation(self, expression, arg)
         return await page_evaluate(self, expression, arg, *args, **kwargs)
 
     async def counted_open_tabs(urls: list[str]) -> Any:

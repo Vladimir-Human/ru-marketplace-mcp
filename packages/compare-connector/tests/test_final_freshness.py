@@ -1,9 +1,9 @@
 """Strict recommendations must still match the requested region and clock at return time.
 
 START_MODULE_CONTRACT
-PURPOSE: Reject changed or unreported Lenta regions and stale deal receipts after history I/O.
+PURPOSE: Reject changed or unreported pack and location evidence, and stale deal receipts after history I/O.
 SCOPE: Synthetic catalog and card responses, in-memory history and a deterministic UTC clock.
-DEPENDS: compare_connector.deals, freshness, server; lenta_connector.models_output; pytest.
+DEPENDS: compare_connector.deals, freshness, server; lenta_connector.models_output; metro_connector.models_output; pytest.
 LINKS: R-GROCERY-LOCATION.evidence; R-OFFER-FRESHNESS.verification; R-OFFER-FRESHNESS.policy; R-COMPARE-GROCERY-DEALS.ranking.
 END_MODULE_CONTRACT
 """
@@ -18,8 +18,72 @@ from compare_connector.deal_models import DealRequest
 from compare_connector.models_output import SourceOutcome
 from lenta_connector.models_output import LentaCardResponse, LentaProduct, LentaSearchResponse
 from mcp_core.grocery_location import current_location
+from metro_connector.models_output import MetroCardResponse, MetroProductOut, MetroSearchResponse
 
 from .test_deal_policy import NOW, VERIFY, _card, _sale
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.verification")
+@pytest.mark.parametrize(
+    ("card_title", "card_weight", "status"),
+    [
+        pytest.param("Кофе 125 г", 125, "verification_mismatch", id="smaller-pack"),
+        pytest.param("Кофе", 125, "verification_mismatch", id="native-size-only"),
+        pytest.param("Кофе 4 × 62,5 г", None, "verification_mismatch", id="equal-weight-different-count"),
+        pytest.param("Кофе 1 × 250 г", None, "verification_mismatch", id="explicit-single-pack"),
+        pytest.param("Кофе 250 г", 250, "verification_failed", id="equal-weight-unknown-composition"),
+        pytest.param("Кофе 2 × 125 г", 125, "verification_failed", id="title-conflicts-with-native-weight"),
+        pytest.param("Кофе", None, "verification_failed", id="size-not-reported"),
+        pytest.param("Кофе 125 г / 250 г", 250, "verification_failed", id="ambiguous-title"),
+        pytest.param("Кофе 125 г × 2", None, "card_verified", id="equivalent-multipack"),
+        pytest.param("Кофе 2 уп. по 0,125 кг", None, "card_verified", id="equivalent-unit-and-syntax"),
+    ],
+)
+async def test_metro_card_must_corroborate_the_normalized_search_pack(monkeypatch, card_title, card_weight, status):
+    calls = []
+    native = {
+        "product_id": "1234",
+        "quoted_store_id": 12,
+        "price_rub": 80,
+        "price_unit": "per_item",
+        "in_stock": True,
+        "stock_qty": 10,
+    }
+
+    async def search(**kwargs):
+        row = MetroProductOut(title="Кофе 2×125 г", **native)
+        assert row.weight_g is None
+        return MetroSearchResponse(store_id=12, returned=1, items=[row])
+
+    async def card(item_id_or_url, **kwargs):
+        calls.append(item_id_or_url)
+        return MetroCardResponse(title=card_title, weight_g=card_weight, store_id=12, **native)
+
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "metro")
+    monkeypatch.setattr(server, "SOURCES", {"metro": SimpleNamespace(metro_search=search, metro_card=card)})
+    monkeypatch.setattr(server, "try_record_observations", lambda _: None)
+    policy = freshness.FreshnessPolicy(require_fresh=True, verify_before_recommendation=True)
+    result = await server.compare_prices(
+        "кофе",
+        sources=["metro"],
+        options={"freshness": policy.model_dump()},
+        in_stock_only=True,
+        eur_rub_rate=100,
+    )
+
+    (row,) = result.offers
+    assert calls == ["1234"]
+    assert row.title == "Кофе 2×125 г" and row.store_key == "12" and row.in_stock is True
+    assert (row.price_rub, row.package_quantity, row.unit_price_unit, row.unit_price_rub) == (80, 0.25, "kg", 320)
+    assert row.freshness.verification_status == status
+    verified = status == "card_verified"
+    assert row.freshness.price_verified is row.freshness.stock_verified is verified
+    assert freshness.recommendable(row, policy, require_stock=True) is verified
+    if verified:
+        assert result.cheapest == result.cheapest_comparable == row
+    else:
+        assert row.freshness.card_in_stock is None and not row.freshness.identity_verified
+        assert result.cheapest is result.cheapest_comparable is None
 
 
 @pytest.mark.req("R-GROCERY-LOCATION.evidence", "R-OFFER-FRESHNESS.verification")

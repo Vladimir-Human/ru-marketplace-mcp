@@ -6,6 +6,7 @@
 // END_MODULE_CONTRACT
 // START_MODULE_MAP
 // connection: Separate ownership and live connection state from a configured profile.
+// dshReaderNotice: Explain the local reader grant separately from the MCP browser policy.
 // inventory/toolReason: Report observable registration, not marketplace availability.
 // report/render: One sanitized view shared by JSON, text and last-doctor summaries.
 // END_MODULE_MAP
@@ -44,6 +45,15 @@ function browserStatus(settings, runtime) {
     if (['ready', 'disabled', 'incompatible'].includes(status)) return { provider, status }
   } catch { /* A missing or failing bridge is not evidence of a working browser. */ }
   return { provider, status: 'unavailable' }
+}
+
+export function dshReaderNotice(settings) {
+  const policy = 'MCP browser default: dsh for all selected sources. This setup connects no reader to MCP stdio, ' +
+    'so browser calls relying on dsh are unavailable.'
+  if (!settings.publicReader) return policy + ' For MCP browser access, explicitly choose a supported browserProvider.'
+  return policy + ' publicReader: on (local only). With an explicitly saved checkout, /marketplace-card reads ' +
+    'one Pyaterochka card per approval in a separate process. For MCP browser access, set publicReader to false ' +
+    'and explicitly choose a supported browserProvider.'
 }
 
 function inventory(settings, published) {
@@ -138,6 +148,7 @@ export function report(runtime, ctx, agent, action, tool) {
   const steps = new Set()
   if (advice[live.state]) steps.add(advice[live.state])
   if (live.state === 'missing-dependencies') steps.add(prerequisiteHint(settings))
+  if (settings.browserProvider === 'dsh') steps.add(dshReaderNotice(settings))
   if (action === 'doctor' || action === 'sources' || settings.diagnostics === 'detailed') {
     result.sources = live.state === 'invalid-settings' ? null : inventory(settings, published)
   }
@@ -152,7 +163,7 @@ export function report(runtime, ctx, agent, action, tool) {
       }
     }
     if (result.browser.provider === 'dsh' && result.browser.status !== 'ready') {
-      steps.add('The optional DSH browser needs an explicitly enabled, compatible public reader. No browser was launched.')
+      steps.add('The local card command needs an explicitly enabled, compatible public reader. No browser was launched.')
     }
     result.lastDoctor = runtime.lastDoctor = { at: new Date().toISOString(), state: live.state }
   }
@@ -165,10 +176,11 @@ export function report(runtime, ctx, agent, action, tool) {
 }
 
 export function render(view) {
+  const browserLabel = view.browser.provider === 'dsh' ? 'local reader' : 'browser'
   const lines = ['rumarket · ' + view.state + ' · ' + view.runner + ' / stdio · requested: ' + view.profile +
     ' · active: ' + (view.activeProfile ?? 'not confirmed'),
     'Bundle ' + view.version + ' · MCP (last probe): ' + (view.serverVersion ?? 'unknown') +
-    ' · browser: ' + view.browser.provider + ' / ' + view.browser.status]
+    ' · ' + browserLabel + ': ' + view.browser.provider + ' / ' + view.browser.status]
   const { environment, watchlistSource, readiness } = view.storage
   const intent = value => value === null ? 'inherit' : value ? 'on' : 'off'
   lines.push('History request: ' + intent(view.settings.priceHistory) + ' · host flag: ' + environment.historyFlag +

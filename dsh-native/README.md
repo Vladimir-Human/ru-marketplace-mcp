@@ -98,6 +98,9 @@ Use `/marketplace setup` followed by one JSON object to adjust selected fields:
   Availability depends on the server and provider. `publicReader: true` requires
   `browserProvider: "dsh"`, explicit `pyaterochka` membership and a compatible
   installed public reader. Selecting a provider alone grants no browser access.
+  The local reader runs only for an approved `/marketplace-card` command. It
+  is not attached to the ordinary MCP server. To use a different browser for
+  MCP, disable `publicReader` and choose the supported provider explicitly.
 - `reconnectAttempts` controls MCP reconnection only (0 disables it), not retries
   against stores. `diagnostics` is `brief` or `detailed`. Null overrides in
   status mean the companion did not set that value.
@@ -140,6 +143,10 @@ supported by the result, and an incomplete estimate is marked. If the UI
 cannot identify the basket, request a new estimate instead of combining an old
 fee with shelf picks. An item-only estimate does not replace an existing
 checkout. Recalculation does not order or pay.
+
+When checking an offer, the UI shows Pyaterochka availability and labels a
+conditional price separately. It does not use that price to confirm the regular
+price. A Wildberries link must identify a single matching article in the card.
 
 A compatible server can export the selected checkout as Markdown or plain
 text. CSV lists selected items, not a receipt. If an explicitly requested
@@ -240,6 +247,9 @@ Python-сервер и не навыки. Декларативный пакет 
   список позиций, не чек. Если явно указанный расчёт недоступен, текстовый
   экспорт сообщает об этом и не подставляет цены с полки. Это экспорт сервера,
   не кнопка в Web-интерфейсе.
+  При сверке карточки «Пятёрочки» видны наличие и отдельная цена с условием.
+  Эта цена не подтверждает обычную. Для ссылки Wildberries нужен один
+  совпадающий артикул в ответе магазина.
 - `/marketplace-card <PLU>` — ручное чтение одной публичной карточки
   «Пятёрочки» на совместимом checkout и хосте с этой командой. Нужны
   включённый setup, собственное подключение `rumarket`, готовая рабочая
@@ -249,6 +259,9 @@ Python-сервер и не навыки. Декларативный пакет 
   записывается, но ответ с PLU и ценами появляется в истории сессии.
   Изолированное чтение возвращает PLU, остаток, единицу и доступные обычную,
   прежнюю или условную цену. Условная цена не гарантирует её применение.
+  Локальный модуль читает карточку только по этой команде. Обычный сервер
+  MCP его не получает. Для работы MCP с другим браузером отключите
+  `publicReader` и явно выберите поддерживаемый вариант `browserProvider`.
   Команда не входит в аккаунт, не переключает маршрут, не обходит проверки,
   не ищет товары, не меняет корзину и не доступна модели как инструмент.
   Если исходная ссылка по PLU перенаправляет на другую страницу, карточка

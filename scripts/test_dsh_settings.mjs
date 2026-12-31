@@ -158,7 +158,7 @@ async function host(raw = { enabled: false }, options = {}) {
   const registrations = [], writes = [], questions = [], actions = [], cleanup = [], mounted = []
   const entry = { options: { id: 'ru-marketplace-setup' } }
   const agent = {}
-  let command
+  const commands = new Map()
   const state = { view: options.view ?? { state: 'connected', toolCount: 10 } }
   const manager = {
     list() {
@@ -181,7 +181,8 @@ async function host(raw = { enabled: false }, options = {}) {
     },
   }
   const services = {
-    commands: { register(value) { command = value } },
+    commands: { register(value) { commands.set(value.name, value) } },
+    ruMarketplacePublicReader: options.reader,
     configEditor: {
       entries: () => [entry],
       async edit(target, change) {
@@ -220,6 +221,7 @@ async function host(raw = { enabled: false }, options = {}) {
   if (options.missing) delete services[options.missing]
   const ctx = {
     ...services, fiber: { entry }, get: key => services[key],
+    provide(key, value) { services[key] = value },
     inject(keys, callback) {
       if (keys.every(key => services[key])) mounted.push(Promise.resolve(callback(this)))
     },
@@ -229,6 +231,7 @@ async function host(raw = { enabled: false }, options = {}) {
   assert.equal(input.issues, undefined)
   await plugin.apply(ctx, input.value)
   await Promise.all(mounted)
+  const command = commands.get('marketplace')
   assert.equal(command.name, 'marketplace')
   assert.equal(command.recordInput, false)
   const run = async (rawInput, signal = new AbortController().signal) => {
@@ -237,7 +240,7 @@ async function host(raw = { enabled: false }, options = {}) {
     return result
   }
   const json = async input => JSON.parse((await run(' ' + input + ' --json')).text)
-  return { run, json, state, registrations, writes, questions, actions,
+  return { run, json, state, registrations, writes, questions, actions, commands,
     dispose: () => { for (const off of cleanup.reverse()) off() } }
 }
 
@@ -368,6 +371,55 @@ test('the public reader requires deliberate provider and supported-source opt-in
   const reader = { publicReader: true, browserProvider: 'dsh', sources: ['5ka'] }
   assert.deepEqual(validate(reader).value, reader)
   assert.throws(() => resolveSettings(reader, { MARKETPLACE_SOURCES: 'ozon' }))
+})
+
+const dshPair = { publicReader: true, browserProvider: 'dsh', sources: ['pyaterochka', 'perekrestok'] }
+
+function checkReaderNotice(text) {
+  assert.match(text, /MCP browser default: dsh.*all selected sources/i)
+  assert.match(text, /no reader.*MCP stdio/i)
+  assert.match(text, /publicReader: on.*local only/i)
+  assert.match(text, /marketplace-card.*one Pyaterochka card.*approval.*separate process/i)
+  assert.match(text, /publicReader.*false.*browserProvider/i)
+}
+
+test('setup explains the separate card grant and server-wide dsh policy before approval', async () => {
+  const h = await host(checkout)
+  await h.run('setup ' + JSON.stringify(dshPair))
+  checkReaderNotice(h.questions.at(-1)[0].detail)
+  assert.deepEqual(h.writes, [])
+})
+
+test('a ready local card reader is not an MCP browser binding for either store', async () => {
+  const reader = {
+    status: () => ({ status: 'ready', capabilities: ['navigate', 'wait_for_dom', 'dom_snapshot', 'isolated_context', 'manual_handoff'] }),
+    readPublicPage: () => assert.fail('Local diagnostics must not read a page'),
+  }
+  const h = await host({ ...checkout, ...dshPair }, { reader })
+  assert.ok(h.commands.has('marketplace-card'))
+  const [{ env }] = h.registrations
+  assert.equal(env.MARKETPLACE_BROWSER_PROVIDER, 'dsh')
+  assert.equal(env.MARKETPLACE_SOURCES, 'pyaterochka,perekrestok')
+  for (const action of ['status', 'doctor']) {
+    const view = await h.json(action)
+    assert.deepEqual(view.browser, { provider: 'dsh', status: 'ready' })
+    checkReaderNotice(view.nextSteps.join(' '))
+    const { text } = await h.run(action)
+    assert.match(text, /local reader: dsh \/ ready/i)
+    checkReaderNotice(text)
+  }
+  assert.deepEqual([h.actions, h.questions, h.writes], [[], [], []])
+  h.dispose()
+})
+
+test('the MCP warning follows the requested dsh policy even without a card grant', async () => {
+  for (const provider of ['dsh', 'chrome_cdp']) {
+    const h = await host({ ...checkout, browserProvider: provider })
+    const { text } = await h.run('status')
+    assert.equal(text.includes('no reader to MCP stdio'), provider === 'dsh')
+    assert.ok(!text.includes('/marketplace-card'))
+    assert.equal(h.registrations[0].env.MARKETPLACE_BROWSER_PROVIDER, provider)
+  }
 })
 
 test('setup options are editable via native choices, and status does not disclose a location', async () => {
