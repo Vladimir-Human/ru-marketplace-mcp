@@ -12,8 +12,8 @@ identically.
 # PURPOSE: Adapt each installed marketplace's native search tool into MarketOffer batches.
 # SCOPE: Per-source _search_* adapters, Ozon's bounded single-card read (_read_ozon_card), and _SEARCH_IMPLS.
 # REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-OZON-SEARCH-NUMERIC; R-COMPARE-DEEP-TRAPS.
-# DEPENDS: mcp_core resilience; local adapt, customs, decide, models_output, source_error; host server module state via _ACTIVE_HOST.
-# LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-DECIDE; M-COMPARE-SOURCE-ERROR; M-WB; M-YANDEX; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS.
+# DEPENDS: mcp_core.resilience,tracing; local adapt,customs,decide,isolation,models_output,source_error; host server module state via _ACTIVE_HOST.
+# LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-DECIDE; M-COMPARE-SOURCE-ERROR; M-WB; M-YANDEX; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-COMPARE-ISOLATION; R-TRACING.stages.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _host: Resolve the active compare_connector.server module (supporting isolated test loads and monkeypatches).
@@ -34,6 +34,7 @@ from contextvars import ContextVar
 from typing import Any
 
 from mcp_core import resilience as R
+from mcp_core.tracing import span
 
 from compare_connector.adapt import (
     OfferBatch,
@@ -44,6 +45,7 @@ from compare_connector.adapt import (
 )
 from compare_connector.customs import CustomsDutyEstimate, ozon_duty_decision
 from compare_connector.decide import decide_conditional_price, pick_card_candidate
+from compare_connector.isolation import begin_normalization
 from compare_connector.models_output import MarketOffer
 from compare_connector.source_error import _source_error
 
@@ -69,6 +71,7 @@ async def _search_wildberries(query: str, limit: int) -> list[MarketOffer]:
     """
     server = _host().SOURCES["wildberries"]
     response = await server.wb_search(query=query, page=1)
+    begin_normalization()
 
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
@@ -109,6 +112,7 @@ async def _search_yandex(query: str, limit: int) -> list[MarketOffer]:
     """
     server = _host().SOURCES["yandex_market"]
     response = await server.yandex_search(query=query, page=1, limit=limit)
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         decision = decide_conditional_price(
@@ -148,7 +152,8 @@ async def _read_ozon_card(
     if seconds < host.OZON_CARD_MIN_S:
         return None, None, None, None, f"the {host.SOURCE_TIMEOUT_S:.0f}s source timeout is nearly spent"
     try:
-        card = await asyncio.wait_for(server.ozon_card(sku_or_path=sku), timeout=seconds)
+        with span("card.verify"):
+            card = await asyncio.wait_for(server.ozon_card(sku_or_path=sku), timeout=seconds)
     except TimeoutError:
         return None, None, None, None, f"no answer within {seconds:.0f}s"
     except Exception as exc:
@@ -176,6 +181,7 @@ async def _search_ozon(query: str, limit: int, *, in_stock_only: bool | None = N
     host = _host()
     server = host.SOURCES["ozon"]
     response = await server.ozon_search(query=query)
+    begin_normalization()
     batch = OfferBatch([], response)
     tiles = [
         (item, str(item.sku or ""), _as_price(item.price)) for item in (getattr(response, "items", None) or [])[:limit]
@@ -243,6 +249,7 @@ async def _search_avito(query: str, limit: int) -> list[MarketOffer]:
     """
     server = _host().SOURCES["avito"]
     response = await server.avito_search(query=query, page=1)
+    begin_normalization()
 
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
@@ -275,6 +282,7 @@ async def _search_taobao(query: str, limit: int) -> list[MarketOffer]:
     host = _host()
     server = host.SOURCES["taobao"]
     response = await server.taobao_search(query=query, page=1)
+    begin_normalization()
 
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
@@ -310,6 +318,7 @@ async def _search_megamarket(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``megamarket_search`` results (CDP tier; rating present)."""
     server = _host().SOURCES["megamarket"]
     response = await server.megamarket_search(query=query)
+    begin_normalization()
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
         offers.append(
@@ -336,6 +345,7 @@ async def _search_lamoda(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``lamoda_search`` results (CDP tier; Lamoda exposes no ratings)."""
     server = _host().SOURCES["lamoda"]
     response = await server.lamoda_search(query=query)
+    begin_normalization()
 
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
@@ -360,6 +370,7 @@ async def _search_dns(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``dns_search`` results (CDP tier; electronics, no ratings on tiles)."""
     server = _host().SOURCES["dns"]
     response = await server.dns_search(query=query)
+    begin_normalization()
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
         offers.append(
@@ -384,6 +395,7 @@ async def _search_citilink(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``citilink_search`` results (CDP tier; electronics)."""
     server = _host().SOURCES["citilink"]
     response = await server.citilink_search(query=query)
+    begin_normalization()
 
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
@@ -414,6 +426,7 @@ async def _search_aliexpress(query: str, limit: int) -> list[MarketOffer]:
     """
     server = _host().SOURCES["aliexpress"]
     response = await server.aliexpress_search(query=query)
+    begin_normalization()
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
         offers.append(
@@ -438,6 +451,7 @@ async def _search_regard(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``regard_search`` results (anonymous JSON API; PC hardware)."""
     server = _host().SOURCES["regard"]
     response = await server.regard_search(query=query, page=1, limit=limit)
+    begin_normalization()
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
         offers.append(
@@ -464,6 +478,7 @@ async def _search_compday(query: str, limit: int, *, in_stock_only: bool | None 
     host = _host()
     server = host.SOURCES["compday"]
     response = await server.compday_search(query=query, page=1, limit=limit)
+    begin_normalization()
     batch = OfferBatch([], response)
     tiles = [
         (item, item.product_id or "", _as_price(item.price_cash_rub))
@@ -480,7 +495,8 @@ async def _search_compday(query: str, limit: int, *, in_stock_only: bool | None 
         seconds = host.SOURCE_TIMEOUT_S - (time.monotonic() - started) - 3.0
         if seconds >= 5.0:
             try:
-                card = await asyncio.wait_for(server.compday_card(product_id_or_url=target), timeout=seconds)
+                with span("card.verify"):
+                    card = await asyncio.wait_for(server.compday_card(product_id_or_url=target), timeout=seconds)
                 everyday = _as_price(getattr(card, "price_rub", None))
                 card_cash = _as_price(getattr(card, "price_cash_rub", None))
                 card_in_stock = getattr(card, "in_stock", None)
@@ -520,6 +536,7 @@ async def _search_bit28(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``bit28_search``: 28BIT individual checkout is cash-only, so offers carry price_kind='cash' via decide_conditional_price."""
     server = _host().SOURCES["bit28"]
     response = await server.bit28_search(query=query, page=1, limit=limit)
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         pid = item.product_id or item.slug
@@ -551,6 +568,7 @@ async def _search_mvideo(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``mvideo_search`` results (anonymous HTTP BFF; regular price only, bonuses excluded)."""
     server = _host().SOURCES["mvideo"]
     response = await server.mvideo_search(query=query, limit=min(max(limit, 1), 48))
+    begin_normalization()
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
         offers.append(
@@ -575,6 +593,7 @@ async def _search_eldorado(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``eldorado_search`` results (anonymous HTTP single-fetch; regular price only, bonuses excluded)."""
     server = _host().SOURCES["eldorado"]
     response = await server.eldorado_search(query=query, limit=min(max(limit, 1), 60))
+    begin_normalization()
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
         offers.append(
@@ -599,6 +618,7 @@ async def _search_priceru(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``priceru_search`` results without ranking unverified multi-shop 'от X ₽' ranges."""
     server = _host().SOURCES["priceru"]
     response = await server.priceru_search(query=query, page=1, limit=limit)
+    begin_normalization()
     batch = OfferBatch([], response, region=str(getattr(response, "region_id", "") or ""))
     for item in (getattr(response, "items", None) or [])[:limit]:
         is_concrete = item.item_type == "offer" and item.price_rub is not None
@@ -626,6 +646,7 @@ async def _search_youla(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``youla_search`` results (classifieds: condition_on_card=True prevents silent used wins)."""
     server = _host().SOURCES["youla"]
     response = await server.youla_search(query=query, limit=limit)
+    begin_normalization()
     offers: list[MarketOffer] = []
     for item in (getattr(response, "items", None) or [])[:limit]:
         offers.append(
@@ -650,6 +671,7 @@ async def _search_kns(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``kns_search`` results (everyday price ranks; club price stays conditional)."""
     server = _host().SOURCES["kns"]
     response = await server.kns_search(query=query, page=1, limit=limit)
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         pid = item.slug or item.product_id
@@ -682,6 +704,7 @@ async def _search_nix(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``nix_search`` results (everyday Moscow retail price ranks; superprice stays conditional)."""
     server = _host().SOURCES["nix"]
     response = await server.nix_search(query=query, page=1, limit=limit)
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         decision = decide_conditional_price("nix", item.good_id, item.price_rub, item.superprice_rub, "prepayment")
@@ -712,6 +735,7 @@ async def _search_onlinetrade(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``onlinetrade_search`` results (CDP tier; ServicePipe-gated electronics/hardware)."""
     server = _host().SOURCES["onlinetrade"]
     response = await server.onlinetrade_search(query=query)
+    begin_normalization()
     offers: list[MarketOffer] = []
     notes: list[str] = []
     for item in (getattr(response, "items", None) or [])[:limit]:

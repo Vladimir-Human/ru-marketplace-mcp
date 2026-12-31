@@ -4,8 +4,8 @@
 # PURPOSE: Adapt the 12 grocery and express-delivery connectors' native search tools into MarketOffer batches.
 # SCOPE: Per-source _search_* adapters for VkusVill, Globus, Magnit, Lenta, Auchan, Metro, Pyaterochka, Perekrestok, AV, Dixy, Lavka and Yandex Eda Retail.
 # REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-COMPARE-BASKET.
-# DEPENDS: compare_connector.adapt, adapters (_host), decide, models_output.
-# LINKS: M-ADAPTERS-GROCERY; M-COMPARE; M-COMPARE-DECIDE; M-VKUSVILL; M-GLOBUS; M-MAGNIT; M-LENTA; M-AUCHAN; M-METRO; M-PYATEROCHKA; M-PEREKRESTOK; M-AV; M-DIXY; M-LAVKA; M-YANDEX-EDA.
+# DEPENDS: compare_connector.adapt, adapters (_host), decide, models_output; compare_connector.isolation.
+# LINKS: M-ADAPTERS-GROCERY; M-COMPARE; M-COMPARE-DECIDE; M-VKUSVILL; M-GLOBUS; M-MAGNIT; M-LENTA; M-AUCHAN; M-METRO; M-PYATEROCHKA; M-PEREKRESTOK; M-AV; M-DIXY; M-LAVKA; M-YANDEX-EDA; M-COMPARE-ISOLATION; R-TRACING.stages.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _sale_terms: Keep prices per pack separate from weight steps and conditional online tiers.
@@ -22,6 +22,7 @@ from typing import Any
 from compare_connector import adapters as _adapters
 from compare_connector.adapt import OfferBatch, _as_price
 from compare_connector.decide import decide_conditional_price
+from compare_connector.isolation import begin_normalization
 from compare_connector.models_output import MarketOffer, SaleTerms
 
 SearchAdapter = Callable[[str, int], Awaitable[list[MarketOffer]]]
@@ -86,6 +87,7 @@ async def _search_vkusvill(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``vkusvill_search`` results (everyday single-unit price ranks; preserves per-unit/weight context)."""
     server = _adapters._host().SOURCES["vkusvill"]
     response = await server.vkusvill_search(query=query, page=1, limit=limit)
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         pid = item.slug or item.product_id
@@ -130,6 +132,7 @@ async def _search_globus(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``globus_search`` results (everyday price ranks; Мой Глобус card price stays conditional)."""
     server = _adapters._host().SOURCES["globus"]
     response = await server.globus_search(query=query, page=1, limit=min(max(limit, 1), 40))
+    begin_normalization()
     batch = OfferBatch([], response, region=str(getattr(response, "store_id", "") or ""))
     for item in (getattr(response, "items", None) or [])[:limit]:
         decision = decide_conditional_price("globus", item.product_id, item.price_rub, item.card_price_rub, "card")
@@ -166,6 +169,7 @@ async def _search_magnit(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``magnit_search`` results (everyday price_rub ranks; 'По карте' stays conditional)."""
     server = _adapters._host().SOURCES["magnit"]
     response = await server.magnit_search(query=query, offset=0, limit=limit)
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         decision = decide_conditional_price("magnit", item.product_id, item.price_rub, item.card_price_rub, "card")
@@ -202,6 +206,7 @@ async def _search_lenta(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``lenta_search`` results (regular price_rub ranks; 'Карта №1' stays conditional)."""
     server = _adapters._host().SOURCES["lenta"]
     response = await server.lenta_search(query=query, offset=0, limit=limit)
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         decision = decide_conditional_price("lenta", item.product_id, item.price_rub, item.card_price_rub, "card")
@@ -238,6 +243,7 @@ async def _search_auchan(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``auchan_search`` results keeping «Карта АШАН» and per-100g deli quotes honest."""
     server = _adapters._host().SOURCES["auchan"]
     response = await server.auchan_search(query=query, limit=limit)
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         pid = item.code or item.product_id or item.offer_id
@@ -277,6 +283,7 @@ async def _search_metro(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``metro_search`` results ranking strictly single-unit online price_rub."""
     server = _adapters._host().SOURCES["metro"]
     response = await server.metro_search(query=query, page=1, limit=limit)
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         quoted_store = getattr(item, "quoted_store_id", None)
@@ -317,6 +324,7 @@ async def _search_pyaterochka(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``pyaterochka_search`` results (everyday price_rub ranks; Х5 Клуб/multi-buy stays conditional)."""
     server = _adapters._host().SOURCES["pyaterochka"]
     response = await server.pyaterochka_search(query=query, limit=min(max(limit, 1), 50))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         decision = decide_conditional_price(
@@ -357,6 +365,7 @@ async def _search_perekrestok(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``perekrestok_search`` results (everyday price_rub ranks; Х5 Клуб/multi-buy stays conditional)."""
     server = _adapters._host().SOURCES["perekrestok"]
     response = await server.perekrestok_search(query=query, page=1, limit=min(max(limit, 1), 48), sort="relevance")
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         decision = decide_conditional_price(
@@ -397,6 +406,7 @@ async def _search_av(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``av_search`` results (CDP tier; grocery, Vkusomania loyalty separated)."""
     server = _adapters._host().SOURCES["av"]
     response = await server.av_search(query=query, page=1, sort="popular")
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         pid = str(item.product_id or "")
@@ -434,6 +444,7 @@ async def _search_dixy(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``dixy_search`` results (CDP tier; grocery, Klub Druzey Dixy card separated)."""
     server = _adapters._host().SOURCES["dixy"]
     response = await server.dixy_search(query=query, page=1, limit=min(limit, 60))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         pid = str(item.product_id or "")
@@ -476,6 +487,7 @@ async def _search_lavka(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``lavka_search`` results separating everyday RUB from first-order/Plus prices."""
     server = _adapters._host().SOURCES["lavka"]
     response = await server.lavka_search(query=query, limit=min(max(limit, 1), 40))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         pid = str(item.slug or item.product_id or "")
@@ -516,6 +528,7 @@ async def _search_yandex_eda(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``yandex_eda_search`` retail grocery results separating everyday RUB from Plus/Pay prices."""
     server = _adapters._host().SOURCES["yandex_eda"]
     response = await server.yandex_eda_search(query=query, limit=min(max(limit, 1), 40))
+    begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
         pid = str(item.card_handle or item.product_id or "")

@@ -56,6 +56,7 @@ _STAGES = frozenset(
         "source.select",
         "source.request",
         "http",
+        "response.decode",
         "cdp.attach",
         "browser.session",
         "browser.navigate",

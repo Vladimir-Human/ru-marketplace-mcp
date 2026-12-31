@@ -33,7 +33,8 @@ repeat request cannot change a client error.
 # HttpResponse: Hold bounded raw bytes, encoding, status, and normalized response headers.
 # read_capped_bytes: Buffer raw response chunks only within the supplied byte limit.
 # read_capped_text: Buffer decoded chunks only within the supplied byte limit.
-# _http_attempt: Observe each actual attempt without logging its URL, headers or body.
+# http_attempt: Observe attempts, including custom retry loops, without the URL, headers or body.
+# _ObservedClient: Observe direct sends outside a measured retry loop, without guessing retries.
 # request_with_retries: Generic bounded HTTP GET/POST helper with 429 no-retry, cooldowns, and timeout mapping.
 # get_text_with_retries: Return status/text; never retry 429; enforce and record host cooldowns.
 # get_text_budgeted: Return status/text/error under one operation deadline; enforce and record host cooldowns.
@@ -57,7 +58,7 @@ from mcp_core.errors import RateLimitedError, UpstreamTimeoutError
 from mcp_core.http import parse_retry_after
 from mcp_core.pacing import HostCooldowns, host_cooldowns, normalize_host
 from mcp_core.redact import redact_error_text
-from mcp_core.tracing import Span, span
+from mcp_core.tracing import Span, current_trace, span
 
 # Gateway/overload statuses worth one more attempt. 429 is deliberately absent:
 # retrying a rate limit makes it worse. 4xx are absent because a repeat request
@@ -218,9 +219,9 @@ def _normalize_headers(raw_headers: Any) -> dict[str, str]:
 
 
 @contextmanager
-def _http_attempt(attempt: int, provider: str | None = None) -> Iterator[Span]:
-    """Measure send through body close, excluding the limiter and retry delay."""
-    with span("http", source=provider, attempt=attempt + 1) as stage:
+def http_attempt(attempt: int | None = None, provider: str | None = None) -> Iterator[Span]:
+    """Measure one attempt. Only a loop owner knows its zero-based retry ordinal."""
+    with span("http", source=provider, attempt=attempt + 1 if attempt is not None else None) as stage:
         try:
             yield stage
         except httpx.HTTPStatusError as exc:
@@ -291,7 +292,7 @@ async def request_with_retries(
         if limiter is not None:
             await limiter.wait()
         try:
-            with _http_attempt(attempt, provider) as stage:
+            with http_attempt(attempt, provider) as stage:
                 request = client.build_request(method, url, **build_kwargs)
                 response = await client.send(request, stream=True)
                 try:
@@ -480,7 +481,7 @@ async def get_text_budgeted(
                 return await _drain(response)
 
         try:
-            with _http_attempt(attempt) as stage:
+            with http_attempt(attempt) as stage:
                 status, text, error = await asyncio.wait_for(_once(), timeout=remaining)
                 stage.http_status(status)
                 if error is not None:  # _drain returns only body-cap failures here.
@@ -525,6 +526,23 @@ async def get_text_budgeted(
     return 0, None, f"network: {last_exc}"
 
 
+class _ObservedClient(httpx.AsyncClient):
+    """Time direct sends, through headers for streaming callers.
+
+    Helpers that own the body, close and retries already have a wider span.
+    Consecutive sends alone do not prove a retry (e.g. bootstrap then search).
+    """
+
+    async def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        context = current_trace()
+        if context is None or context.stage == "http":
+            return await super().send(request, **kwargs)
+        with http_attempt() as stage:
+            response = await super().send(request, **kwargs)
+            stage.http_status(response.status_code)
+            return response
+
+
 def build_client(
     *,
     timeout_s: float,
@@ -540,7 +558,7 @@ def build_client(
     marketplaces answer datacenter IPs with a self-referential 307 loop, and
     following it burns the request budget instead of surfacing the block.
     """
-    return httpx.AsyncClient(
+    return _ObservedClient(
         timeout=httpx.Timeout(timeout_s, connect=connect_s),
         headers=headers or {"User-Agent": DEFAULT_USER_AGENT},
         proxy=proxy,
