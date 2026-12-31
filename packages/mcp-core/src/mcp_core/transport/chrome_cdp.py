@@ -1136,7 +1136,7 @@ async def capture_owned_viewport(page: PageLike) -> dict[str, Any]:
         async with asyncio.timeout(_RAW_CONNECT_TIMEOUT_S):
             if isinstance(page, _RawCdpPage):
                 send = page._send
-            elif isinstance(page, Page):
+            elif async_playwright is not None and isinstance(page, Page):
                 session = await page.context.new_cdp_session(page)
                 send = session.send
             else:
@@ -1267,7 +1267,7 @@ async def reveal_owned_page(page: PageLike) -> bool:
             if isinstance(page, _RawCdpPage):
                 send = page._send
                 target_id = page._target_id
-            elif isinstance(page, Page):
+            elif async_playwright is not None and isinstance(page, Page):
                 session = await page.context.new_cdp_session(page)
                 send = session.send
                 target_id = (await send("Target.getTargetInfo"))["targetInfo"]["targetId"]
@@ -1276,7 +1276,7 @@ async def reveal_owned_page(page: PageLike) -> bool:
             info = await send("Browser.getWindowForTarget", {"targetId": target_id})
             window_id = info["windowId"]
             await _move_window_on_screen(send, window_id, info.get("bounds", {}), {"left": 80, "top": 80})
-            if isinstance(page, Page):
+            if async_playwright is not None and isinstance(page, Page):
                 await page.bring_to_front()
             else:
                 await send("Page.bringToFront")

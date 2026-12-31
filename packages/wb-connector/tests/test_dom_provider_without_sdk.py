@@ -71,11 +71,21 @@ async def _read_fixture():
     assert events == ["opened", "closed"]
     assert browser_diagnostics("wildberries")["provider"] is None
 
+    await _check_unsupported_ui(Reader())
+
     # No SDK means unavailable, not permission to choose an unconfigured adapter.
     os.environ["MARKETPLACE_BROWSER_PROVIDER_WILDBERRIES"] = "chrome_cdp"
     assert browser_diagnostics("wildberries")["reason"] == "unavailable"
     with pytest.raises(TransportDownError, match="unavailable"):
         await dom.render(dom.card_url(23456789), dom.CARD_EXTRACT_JS, "card")
+
+
+async def _check_unsupported_ui(page):
+    from mcp_core.transport.chrome_cdp import capture_owned_viewport, reveal_owned_page
+
+    with pytest.raises(TypeError, match="unsupported page implementation"):
+        await capture_owned_viewport(page)
+    assert await reveal_owned_page(page) is False
 
 
 if __name__ == "__main__":
