@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from mcp_core.baselines import FIELDS, TYPES, compare_shapes, impact
+from mcp_core.baselines import FIELDS, REPUTATION, TYPES, compare_shapes, impact
 from mcp_core.sources import SOURCES
 
 CATALOG_PATH = Path(__file__).with_name("baseline_catalog.json")
@@ -64,9 +64,11 @@ def _decode(raw: bytes) -> dict[str, Any]:
     return data
 
 
-def _field(path: str, tags: Any) -> bool:
+def _field(path: str, tags: Any, *, layer: str) -> bool:
     if not isinstance(tags, str) or not 0 < len(path) <= 256:
         return False
+    if layer == "seller" and path.startswith("seller."):
+        return path.removeprefix("seller.") in REPUTATION and tags in {"number", "null", "null|number"}
     kinds = tags.split("|")
     if kinds != sorted(set(kinds)) or not set(kinds) <= TYPES:
         return False
@@ -79,6 +81,23 @@ def _field(path: str, tags: Any) -> bool:
         if token not in FIELDS:
             return False
     return True
+
+
+def _card_evidence(shape: dict[str, str]) -> bool:
+    """A successful wrapper alone cannot attest to a parser binding.
+
+    Standalone, batched and product-wrapped normalized cards all carry
+    both a name and a money slot on the same object, even when unpriced.
+    """
+    for prefix in ("", "items[].", "product."):
+        name = any(shape.get(prefix + k) in {"str", "null|str"} for k in ("name", "title"))
+        price = any(
+            shape.get(prefix + k) in {"number", "null", "null|number"}
+            for k in ("price", "price_rub", "price_native", "price_cny", "min_price_rub")
+        )
+        if name and price:
+            return True
+    return False
 
 
 def _check_evidence(row: dict[str, Any]) -> None:
@@ -95,8 +114,12 @@ def _check_evidence(row: dict[str, Any]) -> None:
             and key.removeprefix("input.") not in _ROLES
         ):
             raise ValueError("invalid layer name")
-        if not isinstance(shape, dict) or not shape or not all(_field(p, t) for p, t in shape.items()):
+        if not isinstance(shape, dict) or not shape or not all(_field(p, t, layer=key) for p, t in shape.items()):
             raise ValueError("invalid structural signature")
+        if key == "seller" and not all(f"seller.{field}" in shape for field in REPUTATION):
+            raise ValueError("invalid seller reputation evidence")
+        if key in {"card", "probe.card", "schema.card"} and not _card_evidence(shape):
+            raise ValueError("invalid card evidence")
     if "search" not in fixtures or not fixtures.keys() <= layers.keys():
         raise ValueError("missing fixture layer")
     if not any(p.startswith("items[].") for p in layers["search"]):

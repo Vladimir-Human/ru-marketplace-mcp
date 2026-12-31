@@ -488,6 +488,7 @@ async def _check_mvideo_card(live_pid: str, card_baseline: str) -> dict[str, Any
         site_base=SITE_BASE,
         hosts=ALLOWED_HOSTS,
     )
+    R.observe("card_prices", prices_payload)
     if card is None or not card.title:
         return R.selfcheck_entry(
             "drift",
@@ -567,6 +568,8 @@ async def _mvideo_selfcheck_impl(ctx: Context | None) -> MvideoSelfcheckResponse
                     checks["search"] = R.selfcheck_error_entry(exc, baseline=search_baseline)
                 else:
                     prices_map = parser.parse_prices_map(prices_payload)
+                    R.observe("details", details_payload)
+                    R.observe("prices", prices_payload)
                     items, extra_warnings = parser.parse_search_items(
                         pids[:5], details_payload, prices_map, site_base=SITE_BASE, hosts=ALLOWED_HOSTS
                     )

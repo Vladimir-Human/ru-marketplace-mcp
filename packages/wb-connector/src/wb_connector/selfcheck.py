@@ -6,6 +6,7 @@
 # LINKS: R-NO-MCP-LOGGING; M-WB; R-WB-SELFCHECK-DOM; R-WB-DOM-FALLBACK; R-SELFCHECK-GATES-PRICE; packages/wb-connector/tests.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# _card_binding: Retain input types before normalizing the reached product using the public card parser.
 # _probe_card: Probe the API or rendered baseline card and return its nm id.
 # _probe_reviews: Probe the feedbacks pool by the baseline imt id.
 # _probe_search_goods: Probe the legacy id list and return its query.
@@ -22,6 +23,19 @@ from . import server as S
 
 
 # START_BLOCK_SELFCHECK
+def _card_binding(product: dict[str, Any]) -> dict[str, Any]:
+    # As in _checked_card_items, the API can spell a numeric SKU as ASCII
+    # decimal text. Preserve all other types before the text reader drops
+    # malformed titles to "". Both supported envelopes bind to products[].
+    identifier = product.get("id")
+    if isinstance(identifier, str) and identifier.strip().isascii() and identifier.strip().isdecimal():
+        product = {**product, "id": S.R.coerce_int(identifier.strip())}
+    S.R.observe("raw_card", {"products": [product]})
+    item = S._card_item_dict(product)
+    S.R.observe("card", item)
+    return item
+
+
 async def _probe_card(checks: dict[str, dict], use_dom: bool) -> int:
     # --- card (v4 API or rendered page) ---
     nm = S._SELFCHECK_NM
@@ -114,8 +128,8 @@ async def _probe_card(checks: dict[str, dict], use_dom: bool) -> int:
                                 for k in ("id", "name", "sizes", "reviewRating", "feedbacks", "totalQuantity")
                                 if k not in p
                             ]
-                            cur, _orig = S._extract_price_rub(p)
-                            qty = S.R.coerce_int(p.get("totalQuantity"))
+                            item = _card_binding(p)
+                            cur, qty = item["price_rub"], item["total_quantity"]
                             if missing:
                                 checks["card"] = S.R.selfcheck_entry(
                                     "drift",
@@ -144,6 +158,10 @@ async def _probe_card(checks: dict[str, dict], use_dom: bool) -> int:
                                     baseline=str(nm),
                                     reason="baseline_gone",
                                     notes=["price None (baseline SKU may be out of stock)"],
+                                )
+                            elif not item["name"].strip():
+                                checks["card"] = S.R.selfcheck_entry(
+                                    "drift", baseline=str(nm), reason="shape_drift: name must be non-empty text"
                                 )
                             else:
                                 checks["card"] = S.R.selfcheck_entry("healthy", baseline=str(nm), price=cur)
@@ -248,6 +266,9 @@ async def _probe_reviews(checks: dict[str, dict]) -> None:
 
                         with_text = sum(1 for f in fb if isinstance(f, dict) and _has_review_text(f))
                         has_rating = any(isinstance(f, dict) and "productValuation" in f for f in fb)
+                        if S.R.observing():
+                            pool = [f for f in fb if isinstance(f, dict)]
+                            S.R.observe("reviews", {"feedbacks": S._sort_and_slice_reviews(pool, 100, "recent")})
                         if not fb:
                             # empty pool on a known-reviewed baseline is rot/transport, not drift
                             checks["reviews"] = S.R.selfcheck_entry(
@@ -588,6 +609,7 @@ async def _probe_root_basket(checks: dict[str, dict], nm: int) -> None:
                         notes=[f"basket imt_id {imt_int} differs from known baseline {S._SELFCHECK_IMT}"],
                     )
                 else:
+                    S.R.observe("root_info", {"imt_id": imt_int, "options": data.get("options", [])})
                     checks["root_basket"] = S.R.selfcheck_entry(
                         "healthy", baseline=str(nm), imt_id=imt_int, matches_known=(imt_int == S._SELFCHECK_IMT)
                     )

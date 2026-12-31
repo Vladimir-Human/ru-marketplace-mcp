@@ -46,7 +46,7 @@
       }
     },
     "avito": {
-      "version": 1, "history": [],
+      "version": 2, "history": [{"reason":"parser-change","review":"7f1e97688be2f8f84df2a925c9e8f75f861f1c6969c02fcd2880c86afe0b0de6","version":1}],
       "fixtures": {"card":"item_page_7924452716.html","search":"js_items_live.json","seller":"seller_profile_brands_27696b66.html"},
       "layers": {
         "card": {"availability":"str","discount_percent":"null","item_id":"number","old_price_rub":"null","price_rub":"number","status":"str","title":"str","url":"str"},
@@ -54,7 +54,7 @@
         "probe.card": {"availability":"str","discount_percent":"null","item_id":"number","old_price_rub":"null","price_rub":"number","status":"str","title":"str","url":"str"},
         "probe.raw": {"catalog.items[].category.id":"number","catalog.items[].category.name":"str","catalog.items[].category.slug":"str","catalog.items[].id":"number","catalog.items[].priceDetailed.title":"object","catalog.items[].priceDetailed.value":"number","catalog.items[].rating.score":"number","catalog.items[].rating.summary":"str","catalog.items[].title":"str","catalog.items[].urlPath":"str","count":"number","totalCount":"number"},
         "search": {"count":"number","items[].availability":"str","items[].discount_percent":"null","items[].item_id":"number","items[].old_price_rub":"null","items[].price_rub":"number","items[].title":"str","items[].url":"str","status":"str","total_count":"number"},
-        "seller": {"status":"str"}
+        "seller": {"seller.rating_count":"number","seller.rating_score":"number","status":"str"}
       }
     },
     "baucenter": {

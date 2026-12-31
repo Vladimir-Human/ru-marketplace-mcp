@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any
@@ -55,6 +56,7 @@ _FIELD_NAMES = """items products product data result results catalog content bod
     game_id game_name sections section_id section_name card_price brandName skuId
     widgetStates webPrice webProductHeading webReviewProductScore searchResultsV2"""
 FIELDS = frozenset(_FIELD_NAMES.split())
+REPUTATION = frozenset({"rating_score", "rating_count"})
 TYPES = frozenset({"str", "number", "bool", "null", "array", "object", "other"})
 _MAPS = frozenset({"specs", "attributes", "properties", "features", "characteristics", "parameters"})
 # These collections describe one product, not the listing envelope itself.
@@ -70,6 +72,9 @@ def _project(value: Any, key: str, depth: int, budget: list[int]) -> Any:
     if hasattr(value, "model_dump"):
         value = value.model_dump(mode="json")
     if isinstance(value, Mapping):
+        if key == "seller":
+            # Public reputation only; profile names, identifiers and links are data.
+            return {k: _project(v, k, depth - 1, budget) for k, v in value.items() if k in REPUTATION}
         if key in _MAPS and key != "attributes":
             return {}  # property names are data; only the container is contractual
         if key == "widgetStates":
@@ -79,7 +84,11 @@ def _project(value: Any, key: str, depth: int, budget: list[int]) -> Any:
                 if isinstance(name, str)
                 for prefix in R.widget_prefixes({name: None}) & _WIDGETS
             }
-        return {name: _project(child, name, depth - 1, budget) for name, child in value.items() if name in FIELDS}
+        return {
+            name: _project(child, name, depth - 1, budget)
+            for name, child in value.items()
+            if name in FIELDS or (name == "seller" and not key and "active_items" in value)
+        }
     if isinstance(value, (tuple, list)):
         return [_project(child, key, depth - 1, budget) for child in value]
     return value
@@ -160,7 +169,10 @@ def _required(path: str) -> bool:
 def _detail_row_count_changed(path: str, expected: str, actual: Mapping[str, str]) -> bool:
     """An empty array fingerprints at its own path; a populated one at its members."""
     container, marker, _ = path.partition("[]")
-    if marker and container.rsplit(".", 1)[-1] in _DETAIL_ARRAYS and actual.get(container) == "array":
+    # A price-range card can have no concrete shop offers. Do not apply
+    # that exception to a listing whose primary envelope is itself offers[].
+    detail = container.rsplit(".", 1)[-1] in _DETAIL_ARRAYS or (container == "offers" and "min_price_rub" in actual)
+    if marker and detail and actual.get(container) == "array":
         # A union of empty and populated lists must still check the populated rows.
         return not any(p.startswith(container + "[]") for p in actual)
     return (
@@ -178,8 +190,33 @@ def _replaced_leaf(path: str, expected: str, actual: Mapping[str, str]) -> bool:
     return bool(parent and actual.get(parent) in {"number", "bool", "str"})
 
 
+def _container_types(shape: Mapping[str, str], slots: Mapping[str, str]) -> Shape:
+    """Restore implicit container tags only at reviewed bindings.
+
+    A populated object contributes only child paths to shape_signature. If
+    the next row retained a scalar at the same path, comparing leaves alone
+    would silently certify a mixed scalar/object column. Declared schemas
+    also spell out array/object nodes where a capture has only descendants.
+    """
+    typed = dict(shape)
+    for path in shape:
+        for marker in re.finditer(r"[.]|\[\]", path):
+            parent = path[: marker.start()]
+            if parent not in slots:
+                continue
+            kind = "array" if marker[0] == "[]" else "object"
+            tags = set(typed[parent].split("|")) if parent in typed else set()
+            typed[parent] = "|".join(sorted(tags | {kind}))
+    return typed
+
+
 def compare_shapes(
-    expected: Mapping[str, str], actual: Mapping[str, str], *, live: bool = False, raw: bool = False
+    expected: Mapping[str, str],
+    actual: Mapping[str, str],
+    *,
+    live: bool = False,
+    raw: bool = False,
+    required: tuple[str, ...] = (),
 ) -> list[str]:
     """Offline: exact critical paths on the same capture. Live: tolerate data variation.
 
@@ -188,12 +225,19 @@ def compare_shapes(
     Check types on surviving raw bindings and presence on normalized fields.
     """
     issues: list[str] = []
+    if live:
+        actual = _container_types(actual, expected)
+        expected = _container_types(expected, expected)
     entries = {f"{p}:empty_array" if t == "array" else f"{p}:{t}" for p, t in actual.items()}
     for path in R.diff_keys(expected, actual)["missing"]:
         if live:
             if R._emptied_container(path, entries) or _detail_row_count_changed(path, expected[path], actual):
                 continue
-            if (raw or not _required(path)) and not _replaced_leaf(path, expected[path], actual):
+            if (
+                path not in required
+                and (raw or not _required(path))
+                and not _replaced_leaf(path, expected[path], actual)
+            ):
                 continue
         issues.append(f"missing {path}:{expected[path]} (renamed or moved; affects {impact(path)})")
     for path in sorted(expected.keys() & actual.keys()):
@@ -206,6 +250,8 @@ def compare_shapes(
             kinds = set(want.split("|")) - {"null"}
             other = set(got.split("|")) - {"null"}
             leaf = path.rsplit(".", 1)[-1]
+            if not kinds and not raw and leaf in {"price_rub", "price_native", "price_cny", "min_price_rub"}:
+                kinds = {"number"}  # normalized money is numeric even if the capture was unpriced
             required_value = leaf in _IDENTITY or (leaf in _DETAIL_ARRAYS and "array" in kinds)
             lost_value = required_value and got == "null" and "null" not in want
             if not lost_value and (not kinds or not other - kinds):
@@ -232,7 +278,7 @@ def observations() -> Iterator[dict[str, Shape]]:
             # reached card only when the raw projection actually changed.
             if layer == "raw" and key in seen:
                 if shape != seen[key]:
-                    seen["probe.raw_card"] = shape
+                    seen.setdefault("probe.raw_card", shape)
             else:
                 seen[key] = shape
         except (ValueError, TypeError, RecursionError):

@@ -2217,6 +2217,7 @@ async def _wb_dom_selfcheck(want: str) -> dict:
             if want == "card":
                 payload = await dom_transport.render(dom_transport.card_url(nm), dom_transport.CARD_EXTRACT_JS, "card")
                 item, warnings = dom_transport.parse_card_page(payload, nm)
+                R.observe("card", item)
                 notes = R.bound_warnings(
                     (_redact(note)[:200] for note in warnings), limit=9, subject="note", marker_prefix=""
                 )
@@ -2245,6 +2246,7 @@ async def _wb_dom_selfcheck(want: str) -> dict:
                 dom_transport.search_url(baseline, 1), dom_transport.SEARCH_EXTRACT_JS, "search"
             )
             items, warnings = dom_transport.parse_search_page(payload)
+            R.observe("search", {"items": items})
             notes = R.bound_warnings(
                 (_redact(note)[:200] for note in warnings), limit=9, subject="note", marker_prefix=""
             )

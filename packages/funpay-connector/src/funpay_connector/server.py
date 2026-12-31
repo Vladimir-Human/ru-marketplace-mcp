@@ -619,6 +619,7 @@ async def funpay_selfcheck(ctx: Context | None = None) -> FunpaySelfcheckRespons
 
     try:
         games = await _fetch_promo_filter(query, label="funpay_selfcheck.games")
+        R.observe("categories", {"categories": games})
         if not games:
             checks["search"] = R.selfcheck_entry(
                 "drift", baseline=f"query={query!r}", reason="empty_search", notes=["0 games from promoFilter"]
@@ -685,6 +686,7 @@ async def funpay_selfcheck(ctx: Context | None = None) -> FunpaySelfcheckRespons
                 parser.build_offer_url(kind, oid), label="funpay_selfcheck.card", allow_not_found=True
             )
             card, card_warnings = parser.parse_offer_card(card_html, requested_kind=kind, requested_id=oid)
+            R.observe("card", card)
             blocking_card = R.health_warnings(card_warnings)
             if not card.title:
                 checks["card"] = R.selfcheck_entry(

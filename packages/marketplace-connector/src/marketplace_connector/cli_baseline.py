@@ -34,6 +34,51 @@ def _get(obj: Any, name: str) -> Any:
     return obj.get(name) if isinstance(obj, Mapping) else getattr(obj, name, None)
 
 
+def _bindings(check: str, listing: str, layers: dict[str, Shape]) -> dict[str, str]:
+    """Bind evidence to the native check that reached it, not the next successful sibling.
+
+    Companion references are used only when present in the reviewed source.
+    A typed declaration is a fallback, never evidence of a captured response.
+    """
+    if check == listing:
+        return {
+            "raw": "probe.raw",
+            "search": "probe.search" if "probe.search" in layers else "search",
+            "details": "details",
+            "prices": "prices",
+            "categories": "categories",
+        }
+    if check in {"card", "card_graphql"}:
+        card = "probe.card" if "probe.card" in layers else "card" if "card" in layers else "schema.card"
+        return {
+            "card": card,
+            "raw_card": "input.card",
+            "card_prices": "prices",
+            "offers": "offers",
+            "article": "article",
+        }
+    if check in {"reviews", "reviews_sort"}:
+        return {check: "reviews" if "reviews" in layers else "schema.reviews"}
+    if check == "root_basket":
+        return {"root_info": "schema.root_info"}
+    if check in {"categories", "seller"}:
+        return {check: check if check in layers else "schema." + check}
+    return {}
+
+
+# A schema alone does not make every possible output field mandatory.
+# Require the bindings actually exercised by that kind of native canary.
+# Only names present in the reviewed declaration participate.
+_DECLARED_BINDINGS = {
+    "card": ("price", "price_rub"),
+    "card_graphql": ("title", "price_rub"),
+    "categories": ("items",),
+    "reviews": ("feedbacks", "reviews"),
+    "reviews_sort": ("reviews",),
+    "root_basket": ("imt_id",),
+}
+
+
 def _diagnose(source: str, result: Any, seen: dict[str, Shape]) -> Any:
     status, native = _get(result, "status"), _get(result, "checks")
     if not seen or source not in catalog.SOURCE_NAMES or not isinstance(native, Mapping):
@@ -48,31 +93,33 @@ def _diagnose(source: str, result: Any, seen: dict[str, Shape]) -> Any:
         state = _get(check, "state")
         if state not in ("healthy", "drift"):
             continue  # blocked, incomplete and unrecognized probes supply no structural verdict
-        if key == listing:
-            signals = ("probe.raw", "probe.search")
-        elif key == "card":
-            signals = ("probe.card", "probe.raw_card")
-        else:
-            continue
-        for signal in signals:
-            # A second, named input is useful where a canary inspects the
-            # raw card rather than the normalized offer. Do not infer a
-            # live observation from the mere existence of a fixture.
-            reference = "input.card" if signal == "probe.raw_card" else signal
-            if reference == "probe.card" and reference not in layers:
-                reference = "card"
+        for channel, reference in _bindings(key, listing, layers).items():
+            signal = "probe." + channel
             if reference not in layers:
                 continue
             if signal in seen:
+                # A declaration describes output types, not a mandatory raw
+                # response. Native checks retain their alternatives (e.g.
+                # base price without a sale, or a card without any offers).
+                partial = reference.startswith("schema.") or channel in {
+                    "raw",
+                    "raw_card",
+                    "prices",
+                    "card_prices",
+                    "details",
+                    "offers",
+                    "article",
+                }
                 problems = compare_shapes(
                     layers[reference],
                     seen[signal],
                     live=True,
-                    raw=signal.startswith("probe.raw") and state == "healthy",
+                    raw=partial and state == "healthy",
+                    required=_DECLARED_BINDINGS.get(key, ()) if reference.startswith("schema.") else (),
                 )
                 if not problems:
                     continue
-                explanation = f"shape_drift: {signal}: {problems[0]}"
+                explanation = f"shape_drift: {signal} vs {reference}: {problems[0]}"
                 verdict = "drift"
             elif signal.replace("probe.", "unavailable.") in seen and state == "healthy":
                 explanation = "structural evidence unavailable"
