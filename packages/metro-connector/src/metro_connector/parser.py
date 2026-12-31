@@ -32,7 +32,7 @@ Key Metro grocery data-truth rules encoded here (verified live 2026-12-03):
 # extract_item: Validate a positive Metro article number, slug, or online.metro-cc.ru /products/<slug> URL.
 # card_url: Build canonical https://online.metro-cc.ru/products/<slug> URL.
 # parse_pack_measure: Extract unambiguous packaged weight_g or volume_ml from Metro titles.
-# parse_search_payload: Parse GraphQL search.products response into MetroProductOut rows and totals.
+# parse_search_payload: Keep the store on the priced stock row with search offers for basket verification.
 # parse_card_payload: Parse GraphQL filtered single-product response into MetroCardResponse fields.
 # END_MODULE_MAP
 
@@ -340,6 +340,7 @@ def _parse_stock_and_prices(
     raw: Mapping[str, Any],
     *,
     title: str,
+    include_store: bool = False,
 ) -> dict[str, Any]:
     """Parse stock, single-unit online price, offline TC price, wholesale tiers, and unit price."""
     packing = _as_mapping(raw.get("packing"))
@@ -438,6 +439,7 @@ def _parse_stock_and_prices(
             unit_price_basis = "per_kg"
 
     return {
+        **({"quoted_store_id": R.coerce_int(stock.get("store_id"))} if include_store else {}),
         "price_rub": price_rub,
         "old_price_rub": old_price_rub,
         "discount_percent": discount_percent,
@@ -535,7 +537,7 @@ def _parse_search_item(raw: Mapping[str, Any]) -> MetroProductOut | None:
     pid_int = R.coerce_int(raw.get("id"))
     mfg = raw.get("manufacturer")
     brand = _clean_str(mfg.get("name"), max_len=120) if isinstance(mfg, Mapping) else ""
-    sp = _parse_stock_and_prices(raw, title=title)
+    sp = _parse_stock_and_prices(raw, title=title, include_store=True)
 
     return MetroProductOut(
         product_id=str(pid_int) if pid_int is not None and pid_int > 0 else "",

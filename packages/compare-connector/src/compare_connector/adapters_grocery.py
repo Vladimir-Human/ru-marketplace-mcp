@@ -3,11 +3,12 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Adapt the 12 grocery and express-delivery connectors' native search tools into MarketOffer batches.
 # SCOPE: Per-source _search_* adapters for VkusVill, Globus, Magnit, Lenta, Auchan, Metro, Pyaterochka, Perekrestok, AV, Dixy, Lavka and Yandex Eda Retail.
-# REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT.
+# REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-COMPARE-BASKET.
 # DEPENDS: compare_connector.adapt, adapters (_host), decide, models_output.
 # LINKS: M-ADAPTERS-GROCERY; M-COMPARE; M-COMPARE-DECIDE; M-VKUSVILL; M-GLOBUS; M-MAGNIT; M-LENTA; M-AUCHAN; M-METRO; M-PYATEROCHKA; M-PEREKRESTOK; M-AV; M-DIXY; M-LAVKA; M-YANDEX-EDA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# _sale_terms: Keep prices per pack separate from weight steps and conditional online tiers.
 # _search_vkusvill/_search_globus/_search_magnit/_search_lenta/_search_auchan/_search_metro: Grocery search adapters.
 # _search_pyaterochka/_search_perekrestok/_search_av/_search_dixy/_search_lavka/_search_yandex_eda: Grocery search adapters.
 # GROCERY_SEARCH_IMPLS: Canonical grocery source-name -> adapter dispatch table merged into adapters._SEARCH_IMPLS.
@@ -16,13 +17,69 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from compare_connector import adapters as _adapters
 from compare_connector.adapt import OfferBatch, _as_price
 from compare_connector.decide import decide_conditional_price
-from compare_connector.models_output import MarketOffer
+from compare_connector.models_output import MarketOffer, SaleTerms
 
 SearchAdapter = Callable[[str, int], Awaitable[list[MarketOffer]]]
+
+
+def _sale_terms(item: Any, source: str) -> SaleTerms:
+    """Separate sale, price and stock units. An unreported sale step stays unknown."""
+    unit = getattr(item, "price_unit", "")
+    category = getattr(item, "category", None) or ""
+    available = getattr(item, "stock_qty", None)
+    if source in ("magnit", "lenta"):
+        available = getattr(item, "quantity", None)
+    elif source == "yandex_eda":
+        available = getattr(item, "in_stock", None)
+    elif source == "globus":
+        available = getattr(item, "stock_max", None)
+    elif source == "lavka":
+        available = getattr(item, "max_order_qty", None)
+
+    if source == "auchan" and unit == "per_kg":
+        step = getattr(item, "basket_step", None)
+        return SaleTerms(basis="weight_step", step_kg=step, available=available, stock_step=step, category=category)
+    if source == "metro" and unit == "per_pack":
+        step = getattr(item, "pack_size", None)
+        return SaleTerms(basis="weighed_pack", step_kg=step, available=available, stock_step=step)
+    if (
+        getattr(item, "is_weighted", False)
+        or getattr(item, "package_type", None) == "weight"
+        or unit in ("per_kg", "per_100g", "кг", "100 г", "л")
+    ):
+        if source in ("magnit", "lenta") and getattr(item, "weight_g", None):
+            # Magnit reports grams on hand; Lenta and Eda report counts of sale units.
+            return SaleTerms(
+                basis="weighed_pack",
+                step_kg=item.weight_g / 1000,
+                available=available,
+                stock_step=item.weight_g if source == "magnit" else 1,
+            )
+        if source == "yandex_eda" and getattr(item, "pack_amount", None) and item.pack_unit in ("g", "kg"):
+            step = item.pack_amount / 1000 if item.pack_unit == "g" else item.pack_amount
+            return SaleTerms(basis="weighed_pack", step_kg=step, available=available)
+        return SaleTerms(basis="weight_step")
+
+    tiers: tuple[tuple[float, float], ...] = ()
+    if source == "metro" and unit == "per_item" and getattr(item, "is_promo", None) is False:
+        # The summary can be an offline store price. Only explicit online per-item levels are comparable.
+        tiers = tuple(
+            (t.min_qty, t.price_rub)
+            for t in getattr(item, "wholesale_tiers", ())
+            if t.channel == "online" and t.price_unit == "per_item"
+        )
+    return SaleTerms(
+        weight_g=getattr(item, "weight_g", None),
+        volume_ml=getattr(item, "volume_ml", None),
+        available=available,
+        category=category,
+        online_tiers=tiers,
+    )
 
 
 async def _search_vkusvill(query: str, limit: int) -> list[MarketOffer]:
@@ -49,6 +106,7 @@ async def _search_vkusvill(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="vkusvill",
+                sale_terms=_sale_terms(item, "vkusvill"),
                 product_id=pid,
                 title=title,
                 brand="ВкусВилл",
@@ -81,6 +139,8 @@ async def _search_globus(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="globus",
+                store_key=batch.region,
+                sale_terms=_sale_terms(item, "globus"),
                 product_id=item.product_id,
                 title=title,
                 brand="",
@@ -115,6 +175,8 @@ async def _search_magnit(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="magnit",
+                store_key=str(getattr(item, "store_code", "") or getattr(response, "store_code", "") or ""),
+                sale_terms=_sale_terms(item, "magnit"),
                 product_id=item.product_id,
                 title=title,
                 brand="",
@@ -149,6 +211,8 @@ async def _search_lenta(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="lenta",
+                store_key=str(getattr(item, "store_id", None) or ""),
+                sale_terms=_sale_terms(item, "lenta"),
                 product_id=item.product_id,
                 title=title,
                 brand="",
@@ -188,6 +252,8 @@ async def _search_auchan(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="auchan",
+                store_key=str(getattr(response, "merchant_id", None) or ""),
+                sale_terms=_sale_terms(item, "auchan"),
                 product_id=pid,
                 title=title,
                 brand=item.brand or "",
@@ -213,6 +279,10 @@ async def _search_metro(query: str, limit: int) -> list[MarketOffer]:
     response = await server.metro_search(query=query, page=1, limit=limit)
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
+        quoted_store = getattr(item, "quoted_store_id", None)
+        if quoted_store is not None and quoted_store != getattr(response, "store_id", None):
+            batch.warnings.append("store_mismatch: excluded a METRO price quoted for another store")
+            continue
         pid = item.slug or item.article or item.product_id
         title = item.title or ""
         title_low = title.lower()
@@ -224,6 +294,8 @@ async def _search_metro(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="metro",
+                store_key=str(quoted_store or ""),
+                sale_terms=_sale_terms(item, "metro"),
                 product_id=pid,
                 title=title,
                 brand=item.brand or "",
@@ -259,6 +331,7 @@ async def _search_pyaterochka(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="pyaterochka",
+                sale_terms=_sale_terms(item, "pyaterochka"),
                 product_id=str(item.product_id or ""),
                 title=title,
                 brand="",
@@ -298,6 +371,7 @@ async def _search_perekrestok(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="perekrestok",
+                sale_terms=_sale_terms(item, "perekrestok"),
                 product_id=str(item.product_id or ""),
                 title=title,
                 brand="",
@@ -336,6 +410,7 @@ async def _search_av(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="av",
+                sale_terms=_sale_terms(item, "av"),
                 product_id=pid,
                 title=title,
                 brand="",
@@ -377,6 +452,7 @@ async def _search_dixy(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="dixy",
+                sale_terms=_sale_terms(item, "dixy"),
                 product_id=pid,
                 title=title,
                 brand=getattr(item, "brand", None) or "",
@@ -415,6 +491,7 @@ async def _search_lavka(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="lavka",
+                sale_terms=_sale_terms(item, "lavka"),
                 product_id=pid,
                 title=title,
                 brand="",
@@ -451,6 +528,8 @@ async def _search_yandex_eda(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="yandex_eda",
+                sale_terms=_sale_terms(item, "yandex_eda"),
+                store_key=getattr(item, "place_slug", None) or "",
                 product_id=pid,
                 title=title,
                 brand="",

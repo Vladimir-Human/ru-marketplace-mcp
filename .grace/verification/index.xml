@@ -69,6 +69,8 @@
     <test file="packages/auchan-connector/tests/test_server.py" name="test_selfcheck_waf_block_is_inconclusive_never_healthy" requirements="R-AUCHAN-CONNECTOR.isolation" />
     <test file="packages/auchan-connector/tests/test_server.py" name="test_skills_parity_and_byte_identity" requirements="R-AUCHAN-CONNECTOR" />
     <test file="packages/auchan-connector/tests/test_server.py" name="test_timeout_transport_429_404_waf_and_drift_errors" requirements="R-AUCHAN-CONNECTOR.isolation" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_category_and_weight_step_do_not_prove_a_pack" requirements="R-AUCHAN-CONNECTOR.prices" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weight_step_is_an_estimate_not_a_one_kg_pack" requirements="R-AUCHAN-CONNECTOR.prices" />
   </requirement>
   <requirement id="R-AV-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/av-connector/tests/test_server.py" name="test_card_rejects_bad_input_and_sku_mismatch_uncached" requirements="R-AV-CONNECTOR.hosts-and-ids" />
@@ -542,6 +544,8 @@
   <requirement id="R-CHALLENGE-ACTION" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_card_popup_challenge_is_json_with_the_challenge_contract" requirements="R-CHALLENGE-ACTION" title="The x5sec verdict must reach the agent through the public card tool as the" />
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_playwright_punish_popup_raises_challenge_and_foreign_popup_is_not_evaluated" requirements="R-CHALLENGE-ACTION" />
+    <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_a_single_source_pause_does_not_block_healthy_shops_or_leak_into_another_basket" requirements="R-CHALLENGE-ACTION" />
+    <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_parallel_first_wave_is_local_to_each_basket_and_only_pauses_the_affected_shop" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_server.py" name="test_recovery_fields_reach_the_source_outcome" requirements="R-CHALLENGE-ACTION" title="R-CDP-HOST-PAUSE, R-CHALLENGE-ACTION: an open host breaker's remaining" />
     <test file="packages/mcp-core/tests/test_errors.py" name="test_challenge_accepts_a_source_specific_user_action" requirements="R-CHALLENGE-ACTION" title="R-CHALLENGE-ACTION: a source the CLI cannot unblock states its own step." />
     <test file="packages/mcp-core/tests/test_errors.py" name="test_challenge_required_says_a_plain_retry_will_not_help" requirements="R-CHALLENGE-ACTION" title="R-CHALLENGE-ACTION: retryable in principle, never self-retryable now." />
@@ -749,6 +753,10 @@
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_price_shapes_the_decoy_and_magnitude_guards_must_keep" requirements="R-COERCE-AMBIGUOUS" title="The stricter guards must not eat the ordinary shapes: a currency glyph," />
   </requirement>
   <requirement id="R-COMPARE-BASKET" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_last_oversized_line_does_not_erase_checkout_limitations" requirements="R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_one_checkout_needs_one_store" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math,R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_storefront_stays_visible_outside_json" requirements="R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_unknown_point_is_not_a_shared_store_or_a_reason_to_drop_other_sources" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_never_substitutes_zero_when_an_item_is_unmatched_everywhere" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_ranks_full_coverage_first_and_computes_split_savings" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_sets_savings_none_when_no_store_covers_all_items" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math" />
@@ -759,6 +767,24 @@
     <test file="packages/compare-connector/tests/test_basket.py" name="test_compare_basket_unit_price_pack_mismatch_reports_null_savings_and_warns" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.math" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_fit_basket_response_bounds_oversized_payload_under_40k" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.tool" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_fit_basket_response_preserves_full_urls_and_respects_exact_boundary_limit" requirements="R-COMPARE-BASKET,R-COMPARE-BASKET.tool" />
+    <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_a_single_source_pause_does_not_block_healthy_shops_or_leak_into_another_basket" requirements="R-COMPARE-BASKET.interruption,R-COMPARE-BASKET.tool" />
+    <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_mcp_amounts_are_opt_in_and_legacy_stickers_stay_unchanged" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.request" />
+    <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_parallel_first_wave_is_local_to_each_basket_and_only_pauses_the_affected_shop" requirements="R-COMPARE-BASKET.interruption" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_category_and_weight_step_do_not_prove_a_pack" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_empty_explicit_selection_must_not_expand_to_every_grocer" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.tool" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_invalid_lines_stop_before_search" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.tool" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_mandatory_evidence_and_decimal_edges_are_not_optimistic" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_no_phantom_unit_or_conditional_or_forbidden_substitute" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_one_stock_is_not_spent_by_two_queries" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_only_known_eligible_online_tier_for_available_packs" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_outlier_threshold_applies_to_the_requested_amount" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_range_endpoint_is_not_a_fixed_pack" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_reject_mislocated_or_ambiguous_metro_quantity" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_split_and_single_store_allocate_independently" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_stock_counts_packs_and_grams_in_their_own_units" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_two_litres_and_ten_eggs_compare_checkout_cost_not_stickers_or_unit_prices" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.math" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weight_step_is_an_estimate_not_a_one_kg_pack" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weighted_stock_counts_sale_quanta_not_kilograms" requirements="R-COMPARE-BASKET.lines" />
   </requirement>
   <requirement id="R-COMPARE-BENCHMARK-REPLAY" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/benchmark/test_replay.py" name="test_a_recorded_avito_region_reaches_the_replayed_outcome" requirements="R-COMPARE-BENCHMARK-REPLAY.replay" />
@@ -817,6 +843,7 @@
     <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_a_cheap_true_match_or_a_thin_set_is_kept" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_compare_prices_names_the_skipped_outlier_which_stays_cheapest" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_leading_offers_under_a_quarter_of_the_median_are_split_off" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_outlier_threshold_applies_to_the_requested_amount" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
   </requirement>
   <requirement id="R-COMPARE-CONDITION-ON-CARD" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_condition_on_card.py" name="test_a_youla_row_is_excluded_from_cheapest_comparable_unless_used_requested" requirements="R-COMPARE-CONDITION-ON-CARD" />
@@ -879,6 +906,7 @@
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_verify_offer_fast_fails_cny_expected_price_and_tmall_offers" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.price-and-verify-guards" />
   </requirement>
   <requirement id="R-COMPARE-EXPORT" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_storefront_stays_visible_outside_json" requirements="R-COMPARE-EXPORT.basket-formats" />
     <test file="packages/compare-connector/tests/test_export.py" name="test_basket_exporters_format_items_totals_unit_prices_and_none_safely" requirements="R-COMPARE-EXPORT.basket-formats" />
     <test file="packages/compare-connector/tests/test_export.py" name="test_compare_exporters_accept_pydantic_and_dict_and_never_render_none_as_zero" requirements="R-COMPARE-EXPORT.compare-formats" />
     <test file="packages/compare-connector/tests/test_export.py" name="test_csv_formula_injection_neutralized_for_all_dangerous_prefixes" requirements="R-COMPARE-EXPORT.security-escaping" />
@@ -1571,6 +1599,7 @@
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_search_rejects_short_query_before_network" requirements="R-INPUT-TRUST" />
   </requirement>
   <requirement id="R-INTERFACE-GUARDS" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_last_oversized_line_does_not_erase_checkout_limitations" requirements="R-INTERFACE-GUARDS.output-size" />
     <test file="packages/compare-connector/tests/test_answer_size.py" name="test_a_big_answer_keeps_whole_offers_from_the_top_within_the_limit" requirements="R-INTERFACE-GUARDS.output-size" />
     <test file="packages/compare-connector/tests/test_answer_size.py" name="test_an_answer_within_the_limit_is_unchanged" requirements="R-INTERFACE-GUARDS.output-size" />
     <test file="packages/compare-connector/tests/test_answer_size.py" name="test_the_code_uses_the_requirement_limit" requirements="R-INTERFACE-GUARDS.output-size" />
@@ -1828,6 +1857,7 @@
     <test file="packages/magnit-connector/tests/test_server.py" name="test_priceless_search_is_never_cached" requirements="R-MAGNIT-CONNECTOR,R-MAGNIT-CONNECTOR.isolation" />
     <test file="packages/magnit-connector/tests/test_server.py" name="test_selfcheck_tri_state_and_uncached" requirements="R-MAGNIT-CONNECTOR,R-MAGNIT-CONNECTOR.isolation" />
     <test file="packages/magnit-connector/tests/test_server.py" name="test_timeout_caught_before_transport_error_and_status_mapping" requirements="R-MAGNIT-CONNECTOR,R-MAGNIT-CONNECTOR.isolation" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_stock_counts_packs_and_grams_in_their_own_units" requirements="R-MAGNIT-CONNECTOR.prices" />
   </requirement>
   <requirement id="R-MARKETPLACE-PRICE-WORDING" kind="requirement" state="tested">
     <test file="packages/auchan-connector/tests/test_server.py" name="test_discount_fields_include_shared_provenance_wording" requirements="R-MARKETPLACE-PRICE-WORDING" />
@@ -1890,6 +1920,10 @@
     <test file="scripts/test_metrics_snapshot.py" name="test_external_authors_skip_the_owner_and_bots_and_split_issues_from_prs" requirements="R-METRICS" />
   </requirement>
   <requirement id="R-METRO-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_one_stock_is_not_spent_by_two_queries" requirements="R-METRO-CONNECTOR.prices" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_only_known_eligible_online_tier_for_available_packs" requirements="R-METRO-CONNECTOR.prices" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_range_endpoint_is_not_a_fixed_pack" requirements="R-METRO-CONNECTOR.prices" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_reject_mislocated_or_ambiguous_metro_quantity" requirements="R-METRO-CONNECTOR.prices" />
     <test file="packages/metro-connector/tests/test_parser.py" name="test_extract_item_accepts_valid_metro_inputs" requirements="R-METRO-CONNECTOR.isolation" />
     <test file="packages/metro-connector/tests/test_parser.py" name="test_extract_item_rejects_fetch_only_off_host_and_malformed_inputs" requirements="R-METRO-CONNECTOR.isolation" />
     <test file="packages/metro-connector/tests/test_parser.py" name="test_missing_zero_or_oos_price_never_falls_back_to_wholesale_or_offline" requirements="R-METRO-CONNECTOR.prices" />
@@ -2075,6 +2109,8 @@
     <test file="packages/cian-connector/tests/test_server.py" name="test_parse_offers_does_not_fabricate_zero_total_from_boolean" requirements="R-NO-FABRICATION" />
     <test file="packages/cian-connector/tests/test_server.py" name="test_square_meter_price_type_uses_total_rur_or_explicit_m2_unit" requirements="R-NO-FABRICATION" />
     <test file="packages/citilink-connector/tests/test_url_buyblock_and_models.py" name="test_card_without_buyblock_ignores_recommendation_basket_button" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_one_checkout_needs_one_store" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/benchmark/test_grocery_basket.py" name="test_unknown_point_is_not_a_shared_store_or_a_reason_to_drop_other_sources" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_never_substitutes_zero_when_an_item_is_unmatched_everywhere" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_ranks_full_coverage_first_and_computes_split_savings" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_aggregate_basket_sets_savings_none_when_no_store_covers_all_items" requirements="R-NO-FABRICATION" />
@@ -2143,6 +2179,13 @@
     <test file="packages/magnit-connector/tests/test_server.py" name="test_all_out_of_stock_search_is_healthy_and_cached" requirements="R-NO-FABRICATION" />
     <test file="packages/magnit-connector/tests/test_server.py" name="test_magnit_search_empty_is_healthy_with_info_note" requirements="R-NO-FABRICATION" />
     <test file="packages/magnit-connector/tests/test_server.py" name="test_magnit_search_real_fixture_and_caching" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_mandatory_evidence_and_decimal_edges_are_not_optimistic" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_no_phantom_unit_or_conditional_or_forbidden_substitute" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_only_known_eligible_online_tier_for_available_packs" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_outlier_threshold_applies_to_the_requested_amount" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_range_endpoint_is_not_a_fixed_pack" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_two_litres_and_ten_eggs_compare_checkout_cost_not_stickers_or_unit_prices" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weight_step_is_an_estimate_not_a_one_kg_pack" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_sweep2_cli_redos_and_non_mapping_hardening" requirements="R-NO-FABRICATION" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_coerce_price_rejects_customs_delivery_and_leading_plus_deltas" requirements="R-NO-FABRICATION" />
     <test file="packages/mcp-core/tests/test_resilience.py" name="test_free_shipping_and_duty_free_labels_keep_price_while_thresholds_and_currency_deltas_fail" requirements="R-NO-FABRICATION" />
@@ -2943,6 +2986,7 @@
     <test file="packages/apteka-connector/tests/test_apteka.py" name="test_mcp_tool_surface_annotations_and_guides" requirements="R-TOOL-SCHEMA" />
     <test file="packages/auchan-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_the_advertised_photos_argument_is_capped_at_three_and_off_by_default" requirements="R-TOOL-SCHEMA" title="Review #199: the cap is 3, not 5; the description is short and points to the guide." />
+    <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_mcp_amounts_are_opt_in_and_legacy_stickers_stay_unchanged" requirements="R-TOOL-SCHEMA" />
     <test file="packages/eapteka-connector/tests/test_eapteka.py" name="test_mcp_tool_surface_annotations_and_guides" requirements="R-TOOL-SCHEMA" />
     <test file="packages/kns-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
     <test file="packages/lenta-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
@@ -3224,6 +3268,7 @@
     <test file="packages/yandex-connector/tests/test_zone_discount_badge.py" name="test_yandex_search_names_the_rows_whose_discounted_price_is_missing" requirements="R-YANDEX-DISCOUNT-BADGE" />
   </requirement>
   <requirement id="R-YANDEX-EDA-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weighted_stock_counts_sale_quanta_not_kilograms" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_card_fetch_js_returns_json_string_and_enforces_utf8_byte_cap_in_node" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_card_strict_id_and_place_mismatch" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_cashback_only_plus_badge_preserves_everyday_price_and_rejects_bogus_old_price" requirements="R-YANDEX-EDA-CONNECTOR.prices" />

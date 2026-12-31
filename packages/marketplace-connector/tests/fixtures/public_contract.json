@@ -1056,12 +1056,120 @@
           "type": "boolean"
         },
         "items": {
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 15,
-          "minItems": 2,
-          "type": "array"
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 15,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "allow_substitutes": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "excluded_brands": {
+                    "items": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "preferred_attributes": {
+                    "additionalProperties": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "propertyNames": {
+                      "enum": [
+                        "brand",
+                        "fat",
+                        "category",
+                        "type"
+                      ]
+                    },
+                    "type": "object"
+                  },
+                  "preferred_brands": {
+                    "items": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "preferred_package_size": {
+                    "anyOf": [
+                      {
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "quantity": {
+                    "maximum": 1000000,
+                    "minimum": 1e-06,
+                    "type": "number"
+                  },
+                  "query": {
+                    "maxLength": 200,
+                    "minLength": 2,
+                    "type": "string"
+                  },
+                  "required_attributes": {
+                    "additionalProperties": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "propertyNames": {
+                      "enum": [
+                        "brand",
+                        "fat",
+                        "category",
+                        "type"
+                      ]
+                    },
+                    "type": "object"
+                  },
+                  "unit": {
+                    "enum": [
+                      "package",
+                      "pcs",
+                      "kg",
+                      "g",
+                      "l",
+                      "ml"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "query",
+                  "quantity",
+                  "unit"
+                ],
+                "type": "object"
+              },
+              "maxItems": 15,
+              "minItems": 2,
+              "type": "array"
+            }
+          ]
         },
         "per_source_limit": {
           "default": 10,
@@ -1090,6 +1198,10 @@
             }
           ],
           "default": null
+        },
+        "use_online_tiers": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [
