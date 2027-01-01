@@ -109,6 +109,27 @@
 3. С доставкой смотрите `checkout.total_rub`, `checkout.cost_status` и
    `checkout.gaps`. Это оценка по вашим условиям, не счёт магазина.
 
+### Почему в ответе только 72 ₽?
+
+Нужно 2 л молока и одна упаковка яиц. Молоко продают по 900 мл за 81 ₽,
+яйца стоят 72 ₽. Для примера оставьте одну точку и не учитывайте доставку.
+
+- Если доступны три пачки, покупаем 2,7 л. Получается 3 × 81 + 72 = 315 ₽.
+- Если осталось две пачки, не хватает 200 мл. При отсутствии подходящей замены
+  72 ₽ — цена яиц, а не стоимость заказа. Проверьте `split_missing_items` и
+  `items[].warnings`. Магазин мог ответить успешно (`complete: true`), но
+  собрать всё не удалось (`split_complete: false`).
+- Если остаток неизвестен, из него нельзя вывести «осталось две пачки».
+
+Бывает и наоборот: один магазин не ответил, зато второй нашёл всё. В этом
+случае `complete: false` совместимо с `split_complete: true`. Корзину можно
+оценить по ответившим магазинам, но нельзя назвать её самой дешёвой среди всех.
+
+Если магазин попросил подождать, продолжайте сравнение остальных. Время
+ожидания не означает, что нужно войти в аккаунт. Если требуется действие
+человека, укажите его один раз для этого магазина. Не повторяйте тот же
+запрос, пока причина остановки сохраняется.
+
 ### Текстовый чек
 
 Табличное и Markdown-представления корзины с `checkout` показывают выбранный
@@ -286,6 +307,21 @@ do not substitute regular picks. Unknown delivery or fees never become zero:
 the full total is unavailable. Savings require a complete, comparable baseline;
 incomplete comparisons are marked. Invalid checkout data does not fall back to
 shelf prices.
+
+### Why does the result show only 72 RUB?
+
+Suppose one store sells milk in 900 ml packs at 81 RUB and eggs at 72 RUB a box.
+You need 2 l of milk and one box of eggs, before delivery. With three packs in
+stock, you buy 2.7 l and pay 3 × 81 + 72 = 315 RUB. Two packs fall 200 ml short.
+Without a substitute, 72 RUB covers only the eggs. Check `split_missing_items`
+and `items[].warnings`: `complete: true` can coexist with `split_complete: false`.
+An unknown stock count is not evidence of a shortage.
+
+Conversely, a second shop can cover every item while one fails to respond.
+Then `split_complete: true` does not imply `complete: true` or a market-wide best
+price. Keep the usable results. A timed wait does not imply a sign-in step;
+report any required human action once per affected store. Do not repeat the
+interrupted request while its pause applies.
 
 ### Local shopping zones
 

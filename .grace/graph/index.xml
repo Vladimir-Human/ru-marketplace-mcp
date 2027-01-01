@@ -534,7 +534,7 @@
     </module>
     <module id="M-DSH-GROCERY-SKILLS" requirements="R-DSH-GROCERY-SKILLS,R-DSH-SETTINGS.compatibility" file="dsh/cordis.patch.yml" purpose="Discover an optional separate grocery catalog without changing legacy skills or enabling an MCP mount" depends="Declarative skill loader">
       <file path="dsh/package.json" note="Include the optional catalog in the declarative package, independently of the native companion." />
-      <file path="dsh/grocery-skills/grocery-buyer/SKILL.md" note="Route price, quantity, delivery, deal, verification and watch requests to available read-only tools." />
+      <file path="dsh/grocery-skills/grocery-buyer/SKILL.md" note="Route price, quantity, delivery, deal, verification and watch requests to available read-only tools. Reuse stated criteria and explain partial evidence, source pauses and quantity gaps." />
       <file path="dsh/grocery-skills/product-advisor/SKILL.md" note="Check label evidence and constraints before handing a shortlist to the buyer." />
     </module>
     <module id="M-PACK-DSH-NATIVE" requirements="R-DSH-NATIVE-RELEASE,R-DSH-NATIVE-RELEASE.activation" file="scripts/pack_dsh_native.py" purpose="Verify one version-matched offline companion archive, its runtime exports, opt-in patch and Web client metadata" depends="M-VERSION-SITES; npm,stdlib" exports="verify,pack,main" />

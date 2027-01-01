@@ -36,7 +36,10 @@ Use Full and a matching source skill only for a necessary native capability, nev
 
 ## Basket and delivery
 
-Confirm an underspecified weekly list first. For 2–15 distinct lines use typed items, for example:
+Reuse the quantities, scope and preferences already given. Start requested read-only comparisons
+without asking for the same decision twice. Group missing details into one question only when they
+change the answer. Never guess a location, membership or acceptable substitute. For an underspecified
+weekly list, confirm the items first. For 2–15 distinct lines use typed items, for example:
 
 ```json
 {"items":[{"query":"молоко","quantity":2,"unit":"l"},{"query":"сыр","quantity":350,"unit":"g"}],"sources":["@grocery"]}
@@ -52,6 +55,8 @@ not chain. Re-sum line costs and add delivery and fees once per checkout, applyi
 free thresholds and area/time constraints. Check what the result already includes. Recompute savings
 against the best complete single order. Unknown fees, eligibility, arithmetic drift or missing lines?
 Show supported subtotals and gaps only, never a delivered winner or a guessed zero.
+If a line falls short, explain one checkable reason from the result. For example, 2 l needs three
+900 ml packs. Two packs cover only 1.8 l. Do not infer a count from a missing offer or a blocked shop.
 
 ## Deals and watches
 
@@ -75,6 +80,9 @@ Never start a background loop or promise scheduling or delivery without confirma
 Read `complete`, `source_outcomes`, per-line `sources_failed`, omissions and warnings even on success.
 Keep usable results. Name failed stores and why. Blocked ≠ out of stock; answered ≠ exhaustive.
 Respect `retry_after_s`; pause a challenged source for human action, never solve or repeatedly retry.
+Finish the other stores first. Report the next step once per affected source; a timer is not a request
+for human confirmation. Never turn a partial comparison into a claim about all stores. On resumption,
+keep the same scope and recheck the affected quote instead of assuming earlier prices still apply.
 
 Before quoting a winner, check each distinct finalist once with `compare_verify_offer` using its source,
 ID or URL, raw everyday `expected_price_rub` (not line cost) and known `expected_identity`. For a scoped
