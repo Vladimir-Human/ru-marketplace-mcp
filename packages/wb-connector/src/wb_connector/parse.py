@@ -5,9 +5,10 @@ Moved verbatim out of server.py (move-only); server.py re-imports every name, so
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Pure parsing and routing helpers for the Wildberries tools (no network).
-# SCOPE: Basket host for an nm id, product flattening and prices, response shape checks, review dates, search ids, menu nodes.
+# SCOPE: Basket hosts, product flattening and prices, response shapes, API refusals, v9 outcomes, review dates, search ids, menu nodes.
 # DEPENDS: fastmcp ToolError; mcp_core.resilience, mcp_core.errors, mcp_core.logging; models_output; settings; stdlib datetime,json,math,string,typing.
-# LINKS: M-WB; R-WB-BASKET-ROUTE; R-WB-ORIGINAL-PRICE-ROLE; R-WB-CARD-INTEGRITY; R-OUTPUT-PAGE-URLS.wb; packages/wb-connector/tests.
+# LINKS: M-WB; R-WB-DOM-FALLBACK; R-EMPTY-NOT-SUCCESS; R-DRIFT; R-WB-BASKET-ROUTE; R-WB-ORIGINAL-PRICE-ROLE; R-WB-CARD-INTEGRITY; R-OUTPUT-PAGE-URLS.wb; packages/wb-connector/tests.
+# KEYWORDS: HTML wall, cooldown, legacy fallback, empty page.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _basket_for_sku: Basket CDN host for an nm id.
@@ -15,7 +16,9 @@ Moved verbatim out of server.py (move-only); server.py re-imports every name, so
 # _checked_card_items: Keep requested identities and diagnose positive stock without a sellable price.
 # _extract_price_rub: Separate current and basic prices, converting kopecks to rubles.
 # _recover_search_ids: Numeric product ids from a search-goods response.
+# _api_refusal_reason: Classify 401/403/498 or HTML edge-wall responses uniformly across API routes.
 # _extract_v9_products: Accept only integral totals consistent with the page.
+# _classify_v9_response: Distinguish a page (even empty) from refusal, rate limit, transport failure or drift.
 # _menu_node/_find_menu_subtree: Bounded category nodes and breadth-first lookup.
 # _category_page_url: A menu path as a full https://www.wildberries.ru link.
 # END_MODULE_MAP
@@ -26,7 +29,7 @@ import datetime
 import json
 import math
 import string
-from typing import Any
+from typing import Any, Literal
 
 from fastmcp.exceptions import ToolError
 from mcp_core import resilience as R
@@ -552,6 +555,36 @@ def _parse_question_row(raw: dict[str, Any], answered_only: bool) -> dict[str, A
     }
 
 
+# START_BLOCK_API_RESPONSES
+
+
+def _is_edge_wall(text: str | None) -> bool:
+    """True when a JSON endpoint answered with an HTML page instead.
+
+    WB's edge serves a wall page rather than a status when it decides the client
+    is a bot — the banner is Angie, and a missing ``dest`` is only one of several
+    ways to earn it. Every caller classifies it as a block, so the transport seam
+    must not count it as a successful read: a wall recorded as a success would
+    also be cached, and a cached wall keeps failing for the whole TTL.
+    """
+
+    if not text:
+        return False
+    return "<html" in text[:200].lower()
+
+
+# WB's edge refuses a client outright with these statuses. 498 is WB's own
+# anti-bot code; 429 is deliberately absent because waiting, not a browser,
+# is the fix for a rate limit.
+_WB_API_REFUSAL_STATUSES = frozenset({401, 403, 498})
+
+
+def _api_refusal_reason(status_code: int, text: str | None) -> str | None:
+    if status_code in _WB_API_REFUSAL_STATUSES:
+        return f"HTTP {status_code}"
+    return f"HTML wall, HTTP {status_code}" if status_code != 429 and _is_edge_wall(text) else None
+
+
 def _extract_v9_products(v9_obj: dict[str, Any]) -> tuple[list[Any] | None, int | None]:
     raw_products = v9_obj.get("products")
     if not isinstance(raw_products, list):
@@ -569,3 +602,35 @@ def _extract_v9_products(v9_obj: dict[str, Any]) -> tuple[list[Any] | None, int 
         if total is not None and total >= len(raw_products):
             return raw_products, total
     return raw_products, None
+
+
+type _V9Outcome = (
+    tuple[Literal["dom_fallback", "refused", "transport_down", "parser_drift"], str]
+    | tuple[Literal["rate_limited"]]
+    | tuple[Literal["page"], list[Any], int | None]
+)
+
+
+def _classify_v9_response(status_code: int, text: str | None, err: str | None, *, dom_fallback: bool) -> _V9Outcome:
+    """Classify one completed read. Only a page, including an empty one, supplies a product list."""
+    if (reason := _api_refusal_reason(status_code, text)) is not None:
+        return ("dom_fallback", reason) if dom_fallback else ("refused", reason)
+    if status_code == 429:
+        return ("rate_limited",)
+    if err or status_code != 200:
+        return "transport_down", err or f"wb_search v9: HTTP {status_code}"
+
+    try:
+        v9_data = json.loads(text or "")
+    except json.JSONDecodeError as exc:
+        return "parser_drift", f"wb_search v9: invalid JSON: {exc}"
+    v9_obj, v9_shape_error = _expect_json_object(v9_data, "wb_search v9 response")
+    if v9_shape_error or v9_obj is None:
+        return "parser_drift", "wb_search v9: unexpected response shape"
+    raw_products, parsed_total = _extract_v9_products(v9_obj)
+    if raw_products is None:
+        return "parser_drift", "wb_search v9: no products array in response"
+    return "page", raw_products, parsed_total
+
+
+# END_BLOCK_API_RESPONSES
