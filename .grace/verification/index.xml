@@ -2529,6 +2529,7 @@
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_fresh_price_crosses_the_target_with_a_still_valid_stock_clock" requirements="R-GROCERY-WATCH.coverage,R-GROCERY-WATCH.transitions" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_fresh_stock_return_does_not_need_a_new_price_for_the_same_amount" requirements="R-GROCERY-WATCH.transitions" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_globus_preexisting_cache_is_refreshed_once_and_confirmed_terms_survive_copies" requirements="R-GROCERY-WATCH.coverage,R-GROCERY-WATCH.promotions" />
+    <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_globus_strict_watch_checks_the_selected_listings_own_ean" requirements="R-GROCERY-WATCH.coverage,R-GROCERY-WATCH.identity" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_missing_deal_variant_does_not_prove_the_selected_sku" requirements="R-GROCERY-WATCH.identity,R-GROCERY-WATCH.promotions" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_only_the_public_comparer_may_check_cards_and_unknown_or_unverified_stock_fails" requirements="R-GROCERY-WATCH.coverage" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_page_checks_the_age_of_the_first_quote_after_the_last_search" requirements="R-GROCERY-WATCH.coverage,R-GROCERY-WATCH.storage" />
@@ -3765,6 +3766,7 @@
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_fresh_price_crosses_the_target_with_a_still_valid_stock_clock" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_fresh_stock_return_does_not_need_a_new_price_for_the_same_amount" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_globus_preexisting_cache_is_refreshed_once_and_confirmed_terms_survive_copies" requirements="R-OFFER-FRESHNESS.observation" />
+    <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_globus_strict_watch_checks_the_selected_listings_own_ean" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_only_the_public_comparer_may_check_cards_and_unknown_or_unverified_stock_fails" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_page_checks_the_age_of_the_first_quote_after_the_last_search" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_policy_only_reassessment_keeps_the_same_receipt_but_not_a_copied_record" requirements="R-OFFER-FRESHNESS.policy" />

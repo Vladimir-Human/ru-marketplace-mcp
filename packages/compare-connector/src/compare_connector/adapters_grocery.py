@@ -3,8 +3,8 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Adapt the 12 grocery and express-delivery connectors' native search tools into MarketOffer batches.
 # SCOPE: Per-source _search_* adapters for VkusVill, Globus, Magnit, Lenta, Auchan, Metro, Pyaterochka, Perekrestok, AV, Dixy, Lavka and Yandex Eda Retail.
-# REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-COMPARE-BASKET; R-GROCERY-LOCATION; R-TRACING.stages.
-# DEPENDS: compare_connector.adapt, adapters (_host), decide, grocery_location (verified rows and keys), models_output.
+# REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-COMPARE-BASKET; R-GROCERY-LOCATION; R-OFFER-FRESHNESS.verification; R-TRACING.stages.
+# DEPENDS: compare_connector.adapt, adapters (_host), decide, grocery_location (verified rows and keys), identity, models_output.
 # LINKS: M-ADAPTERS-GROCERY; M-COMPARE; M-COMPARE-GROCERY-LOCATION; M-COMPARE-ISOLATION; M-COMPARE-DECIDE; M-VKUSVILL; M-GLOBUS; M-MAGNIT; M-LENTA; M-AUCHAN; M-METRO; M-PYATEROCHKA; M-PEREKRESTOK; M-AV; M-DIXY; M-LAVKA; M-YANDEX-EDA.
 #        R-AUCHAN-CONNECTOR.prices; R-COMPARE-BASKET.lines; R-COMPARE-UNIT-PRICE.offer-fields.
 # KEYWORDS: range endpoints, conflicting labels, package_display.
@@ -25,6 +25,7 @@ from compare_connector import adapters as _adapters
 from compare_connector.adapt import _as_price
 from compare_connector.decide import decide_conditional_price
 from compare_connector.grocery_location import located_search
+from compare_connector.identity import ProductIdentity, normalize_gtin
 from compare_connector.models_output import MarketOffer, SaleTerms
 from compare_connector.shopping import retain_terms
 
@@ -149,6 +150,7 @@ async def _search_globus(query: str, limit: int) -> list[MarketOffer]:
                 store_key=store_key,
                 sale_terms=_sale_terms(item, "globus"),
                 product_id=item.product_id,
+                identity=ProductIdentity(gtin=normalize_gtin(getattr(item, "ean", None))),
                 title=title,
                 brand="",
                 seller="Глобус",

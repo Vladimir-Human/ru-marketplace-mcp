@@ -2,12 +2,12 @@
 
 START_MODULE_CONTRACT
 PURPOSE: Require current offer, stock and checkout evidence before watch state changes.
-SCOPE: One pinned Globus listing, real TTL lookups, typed age/checkout scenarios and temporary SQLite only.
+SCOPE: Captured and simulated Globus pages, real TTL lookups, typed age/checkout scenarios and temporary SQLite only.
 DEPENDS: compare_connector.watch_scan, offer_flow, deal_adapters, deal_models, models_output; mcp_core.cache,
-         grocery_location, watchlist; pytest. No card or marketplace requests.
+         grocery_location, watchlist; pytest. No marketplace network requests.
 LINKS: M-WATCH-SCAN; R-GROCERY-WATCH.coverage; R-GROCERY-WATCH.identity; R-GROCERY-WATCH.promotions;
        R-GROCERY-WATCH.storage; R-GROCERY-WATCH.transitions; R-OFFER-FRESHNESS.observation;
-       R-OFFER-FRESHNESS.policy; R-GROCERY-LOCATION.evidence.
+       R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-GROCERY-LOCATION.evidence.
 KEYWORDS: field timestamps, delayed publication, retained stock, replay.
 END_MODULE_CONTRACT
 START_MODULE_MAP
@@ -17,6 +17,7 @@ START_MODULE_MAP
 END_MODULE_MAP
 """
 
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -136,6 +137,82 @@ async def test_globus_preexisting_cache_is_refreshed_once_and_confirmed_terms_su
     assert deal.real_savings_rub is None and deal.eligibility == "eligible"
     await globus.globus_search(query=query, page=1, limit=5)
     assert len(calls) == 3  # The task-local refresh scope was restored, not a permanent cache eviction.
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.verification", "R-GROCERY-WATCH.identity", "R-GROCERY-WATCH.coverage")
+@pytest.mark.parametrize(
+    "listing,card,match",
+    [
+        ("4006381333931", "4006381333931", "exact"),
+        ("4006381333931", "04006381333931", "exact"),
+        ("4006381333931", "4607060503241", "mismatch"),
+        (None, "4006381333931", "unknown"),
+        ("4006381333931", None, "unknown"),
+        ("4006381333932", "4006381333931", "unknown"),
+        ("4006381333931", "4006381333932", "unknown"),
+    ],
+)
+async def test_globus_strict_watch_checks_the_selected_listings_own_ean(local, monkeypatch, listing, card, match):
+    from globus_connector import server as globus
+
+    url = "https://www.globus.ru/products/coffee-test/"
+    product = {
+        "id": "339373_ST",
+        "name": "Кофе 500 г",
+        "price": 8000,
+        "active": True,
+        "quantity_max": 25,
+        "package_type": "piece",
+        "url": url,
+    }
+    # More expensive but first in the native result, with the conflicting card’s valid code.
+    other = {
+        **product,
+        "id": "123456_ST",
+        "url": "https://www.globus.ru/products/other/",
+        "price": 12000,
+        "ean": "4607060503241",
+    }
+    calls = []
+
+    def page(key, data):
+        context = {"queryKey": "context", "state": {"data": {"data": {"context": {"store_id": 5011}}}}}
+        query = {"queryKey": [key], "state": {"data": data}}
+        root = {"props": {"pageProps": {"dehydratedState": {"queries": [context, query]}}}}
+        return '<script id="__NEXT_DATA__">' + json.dumps(root) + "</script>"
+
+    async def search(url, *, label):
+        calls.append(label)
+        items = [other, {**product, "ean": listing}]
+        return page("catalog-search-result", {"pages": [{"data": {"products": {"items": items}}}]})
+
+    async def details(kind, target, *, label):
+        calls.append((label, kind, target))
+        return page("product-detail", {"data": {"product": {**product, "ean": card}}}), url
+
+    monkeypatch.setattr(globus, "_fetch_page_html", search)
+    monkeypatch.setattr(globus, "_fetch_card_html", details)
+    monkeypatch.setattr(globus, "_cache", TTLCache(ttl_s=120))
+    monkeypatch.setattr(server, "SOURCES", {"globus": globus})
+    _saved(local, "globus", target=100)
+    policy = {"require_fresh": True, "verify_before_recommendation": True, "verify_top_n": 1}
+    result = await server.compare_prices(query="Кофе", sources=["globus"], options={"freshness": policy})
+    scan = await run_watchlist_scan(
+        db_path=local, options={"product_id": product["id"], "store_key": "5011", "freshness": policy}
+    )
+    assert calls == ["globus_search", ("globus_card", "id", product["id"])] * 2
+    rows = {o.product_id: o for o in result.offers}
+    chosen = rows[product["id"]]
+    assert chosen.price_rub == 80 and chosen.store_key == "5011"
+    assert chosen.freshness.identity_verified is (match == "exact")
+    if match == "mismatch":
+        assert chosen.freshness.verification_status == "verification_mismatch"
+        assert not chosen.freshness.price_verified
+    assert rows[other["id"]].identity.gtin == other["ean"]
+    assert chosen.identity.gtin == (listing if listing == "4006381333931" else "")
+    assert scan.complete is (match == "exact")
+    events = [(e.event_type, e.product_id, e.current_price_rub) for e in scan.events]
+    assert events == ([("target_price_reached", product["id"], 80)] if match == "exact" else [])
 
 
 def _listing(price=680, *, source="metro", store="10", pid="coffee", sku="a", clocks=None, location=None, at=NOW):
