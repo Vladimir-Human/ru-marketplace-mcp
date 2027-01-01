@@ -284,7 +284,9 @@
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_preflight_fast_fails_cooled_down_source_without_spawning_it" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_preflight_fast_fails_open_cdp_breaker_without_spawning_source" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_rate_limited_outcome_propagates_cooldown_to_next_compare_call" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation,R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/compare-connector/tests/test_isolation.py" name="test_retry_delay_overflow_preserves_rate_limit" requirements="R-CACHE-AND-FAULT-ISOLATION.recovery" />
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_unexpected_error_in_one_source_never_corrupts_sibling_offers_or_timestamps" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
+    <test file="packages/compare-connector/tests/test_isolation.py" name="test_utc_expiry_overflow_preserves_human_action" requirements="R-CACHE-AND-FAULT-ISOLATION.recovery" />
     <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_bad_native_result_is_a_normalization_failure" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
     <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_cancelled_card_closes_its_normalization_scope" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
     <test file="packages/compare-connector/tests/test_tracing.py" name="test_abandoned_call_closes_both_awaiting_sources_and_root" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
@@ -730,6 +732,7 @@
     <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_parallel_first_wave_is_local_to_each_basket_and_only_pauses_the_affected_shop" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_deals.py" name="test_search_bounded_default_coverage_preserves_first_failure_and_siblings" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_interruption_stops_one_store_not_siblings_and_keeps_diagnostics" requirements="R-CHALLENGE-ACTION" />
+    <test file="packages/compare-connector/tests/test_isolation.py" name="test_utc_expiry_overflow_preserves_human_action" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_server.py" name="test_recovery_fields_reach_the_source_outcome" requirements="R-CHALLENGE-ACTION" title="R-CDP-HOST-PAUSE, R-CHALLENGE-ACTION: an open host breaker's remaining" />
     <test file="packages/compare-connector/tests/test_watch_partial.py" name="test_group_error_keeps_an_independent_challenge_without_echoing_raw_text" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_watch_scan.py" name="test_human_confirmation_cannot_shorten_a_server_pause_or_authorize_a_later_challenge" requirements="R-CHALLENGE-ACTION" />

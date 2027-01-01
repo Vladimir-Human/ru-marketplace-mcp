@@ -10,11 +10,12 @@ is not part of that contract, is what this module does.
 # PURPOSE: R-CDP-HOST-PAUSE; R-CHALLENGE-ACTION: keep a failed source's typed recovery signals while bounding and redacting its text.
 # SCOPE: Pure decoding of one exception into SourceOutcome error fields; no source access, no browser, no stdout.
 # DEPENDS: fastmcp.exceptions (ToolError); mcp_core.errors (ConnectorError, ErrorCode); mcp_core.redact; stdlib datetime, json, math, re, typing.
-# LINKS: M-COMPARE; M-COMPARE-SOURCE-ERROR; M-ERRORS; M-REDACT.
+# LINKS: M-COMPARE; M-COMPARE-SOURCE-ERROR; M-ERRORS; M-REDACT; R-CACHE-AND-FAULT-ISOLATION.recovery.
+# KEYWORDS: blocked, rate_limited, challenge_required, UTC rollover, oversized integer.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _payload_text: Redacted, bounded text from an error payload.
-# _source_error: Preserve typed recovery signals before truncating/redacting error detail.
+# _source_error: Keep the original error and valid recovery signals even if an optional field overflows.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -84,21 +85,20 @@ def _source_error(exc: Exception) -> dict[str, Any]:
     if challenge and isinstance(raw_expiry, str):
         try:
             expiry = datetime.datetime.fromisoformat(raw_expiry)
-        except ValueError:
-            pass
-        else:
             if expiry.tzinfo is not None:
                 handoff_expires_at = expiry.astimezone(datetime.UTC).isoformat().replace("+00:00", "Z")
+        except (ValueError, OverflowError):
+            pass  # A valid local date can fall outside years 1..9999 in UTC.
     raw_handoff_id = payload.get("handoff_id")
     retry_after_s: float | None = None
     raw_retry_after = payload.get("retry_after_s")
-    if (
-        isinstance(raw_retry_after, (int, float))
-        and not isinstance(raw_retry_after, bool)
-        and math.isfinite(raw_retry_after)
-        and raw_retry_after >= 0
-    ):
-        retry_after_s = float(raw_retry_after)
+    if isinstance(raw_retry_after, (int, float)) and not isinstance(raw_retry_after, bool):
+        try:
+            seconds = float(raw_retry_after)
+            if math.isfinite(seconds) and seconds >= 0:
+                retry_after_s = seconds
+        except OverflowError:
+            pass  # A JSON integer can exceed the range of a float.
     raw_retryable_now = payload.get("retryable_now")
     return {
         "status": status,
