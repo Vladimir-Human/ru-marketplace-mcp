@@ -9,7 +9,7 @@ DEPENDS: mcp_core.grocery_watch, grocery_location, offer_context, watchlist, kit
 LINKS: M-WATCH-SCAN; M-WATCH-MODELS; M-GROCERY-WATCH; M-COMPARE; R-GROCERY-WATCH.identity;
        R-GROCERY-WATCH.coverage; R-GROCERY-WATCH.promotions; R-GROCERY-WATCH.storage;
        R-GROCERY-WATCH.transitions; R-PRICE-WATCHLIST; R-READ-ONLY;
-       R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy; R-GROCERY-LOCATION.evidence.
+       M-COMPARE-FRESHNESS; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-GROCERY-LOCATION.evidence.
 KEYWORDS: cancellation, unpublished events, page budget, source pauses, menu route.
 END_MODULE_CONTRACT
 START_MODULE_MAP
@@ -20,7 +20,8 @@ START_MODULE_MAP
   _clocks: Reassess both field clocks and any requested card confirmation, without a second card lookup.
   _native_answer: Tie a retained promotion to its exact source answer, independently of payload age.
   _fetch: Same public comparison path as compare_prices; request-scoped freshness, optional native facts.
-  _Batch.collect, _Batch.append: Persist pauses immediately, preview page capacity, then recheck age and commit receipts.
+  _Batch.collect, _Batch._remember: Persist card pauses on receipt, before a later await can cancel the scan.
+  _Batch.append: Preview page capacity, then recheck age and commit receipts.
   run_watchlist_scan: Collect then publish one bounded page under a single lease.
   compare_watchlist_scan: Compact public MCP boundary; no path, prices, source replies or scheduler inputs.
 END_MODULE_MAP
@@ -70,7 +71,7 @@ from compare_connector.deal_adapters import collect_native
 from compare_connector.deal_models import DealCandidate, DealProfile, DealRequest, Promotion
 from compare_connector.deals import matches_deal_query, rank_deals
 from compare_connector.decide import comparable_offers
-from compare_connector.freshness import annotate_offers, assess_freshness
+from compare_connector.freshness import annotate_offers, assess_freshness, observe_card_pauses
 from compare_connector.grocery_pricing import _CARDS
 from compare_connector.identity import match_product_identity
 from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
@@ -948,7 +949,10 @@ class _Batch:
     def _remember(self, outcomes: list[SourceOutcome], names: list[str], check: WatchCheck) -> None:
         failures = {}
         for outcome in outcomes:
-            if outcome.source in names and (pause := _pause(outcome, self.clock())):
+            # The final reply repeats card pauses. Do not renew their deadlines or replace confirmation tokens.
+            if outcome.source not in names or outcome.source in check.paused_sources:
+                continue
+            if pause := _pause(outcome, self.clock()):
                 failures[outcome.source] = pause
         if failures:
             self.paused.update(failures)
@@ -974,7 +978,8 @@ class _Batch:
         reply = self.cache.get(cache_key)
         if not reply or self.clock() - reply.started > _MAX_AGE:
             try:
-                reply = await _fetch(watch.query, active, self.search, self.promotions, self.clock, self.opts)
+                with observe_card_pauses(lambda pause: self._remember([pause], active, check)):
+                    reply = await _fetch(watch.query, active, self.search, self.promotions, self.clock, self.opts)
             except Exception as exc:
                 # A callback may raise instead of returning a partial outcome. Never forward its text.
                 fields = _source_error(exc)

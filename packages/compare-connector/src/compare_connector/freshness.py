@@ -1,15 +1,16 @@
 """Opt-in age policy for already-ranked offers, without changing their quoted values."""
 
 # START_MODULE_CONTRACT
-# PURPOSE: Distinguish connector loads, shop times and explicit card checks; retain unconfirmed quotes with warnings.
-# KEYWORDS: source interruption, human confirmation, Ozon Global, AliExpress, item price, receipt age, sale step.
+# PURPOSE: Distinguish receipt clocks and explicit card checks. Report source pauses before the next verification.
+# KEYWORDS: source interruption, human confirmation, timed cooldown, Ozon Global, AliExpress, item price, receipt age, sale step.
 # SCOPE: One source observation at a time; pure age/eligibility rules and bounded, injected compare_verify_offer calls.
 # DEPENDS: mcp_core.grocery_location,offer_context,resilience; compare_connector.decide,grocery_location,grocery_pricing,models_output,source_error,source_meta,unit_price,url_compare;
-#          Pydantic; stdlib asyncio,collections.abc,datetime,functools,math,typing.
+#          Pydantic; stdlib asyncio,collections.abc,contextlib,contextvars,dataclasses,datetime,functools,math,typing.
 # LINKS: M-COMPARE-FRESHNESS; M-COMPARE; M-COMPARE-UNIT-PRICE; M-OFFER-CONTEXT; M-GROCERY-PRICING; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy;
 #        M-GROCERY-LOCATION; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence; R-COMPARE-BASKET.store; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness;
 #        R-OFFER-FRESHNESS.verification; R-OFFER-FRESHNESS.compatibility; R-COMPARE-CONDITIONAL-PRICE.verify; R-NO-FABRICATION.
 #        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon; R-COMPARE-BASKET.interruption; R-CHALLENGE-ACTION; R-COMPARE-BASKET.delivery.
+#        R-GROCERY-WATCH.coverage; R-GROCERY-WATCH.storage; R-COMPARE-GROCERY-DEALS.coverage.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # FreshnessPolicy: Validate policy bounds with no implicit card fan-out.
@@ -23,16 +24,18 @@
 # _same_listing: An Eda card must report the store; echoing the requested handle is not evidence.
 # _card_evidence: Match amount, identity, variant and store before retaining stock and method evidence separately.
 # observe_card_terms / _checked_offer: Bind and recheck hidden qualifications, stock limits and tier schedules.
-# CardGate / needs_confirmation: Admit one lazy read and recognize typed pauses, not exception text.
+# CardGate / needs_confirmation: Admit one lazy read and recognize human challenges, not exception text.
+# observe_card_pauses / _report_card_pause: Deliver typed pauses to this request immediately, without card details.
 # _read_card: Decode one card result before releasing the basket shop gate.
-# apply_freshness_policy: Keep failed quotes and report human interruptions separately from listing mismatches.
+# apply_freshness_policy: Keep failed quotes and report source pauses separately from listing mismatches.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
 import asyncio
 import math
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -70,6 +73,7 @@ __all__ = [
     "annotate_offers",
     "apply_freshness_policy",
     "assess_freshness",
+    "observe_card_pauses",
     "observe_card_terms",
     "observe_offers",
     "reassess_offers",
@@ -315,6 +319,33 @@ class CardGate(Protocol):
 
 def needs_confirmation(outcome: SourceOutcome) -> bool:
     return outcome.requires_user_action or outcome.error_code == "challenge_required"
+
+
+_PAUSE_OBSERVER: ContextVar[Callable[[SourceOutcome], None] | None] = ContextVar("card_pause_observer", default=None)
+
+
+@contextmanager
+def observe_card_pauses(observer: Callable[[SourceOutcome], None]) -> Iterator[None]:
+    """A watch must record a refusal even if the comparison is cancelled during the next card."""
+    token = _PAUSE_OBSERVER.set(observer)
+    try:
+        yield
+    finally:
+        _PAUSE_OBSERVER.reset(token)
+
+
+def _report_card_pause(outcome: SourceOutcome, interruptions: dict[str, SourceOutcome] | None) -> None:
+    if needs_confirmation(outcome):
+        detail = "card verification paused for user confirmation"
+    elif outcome.error_code == "rate_limited" or (outcome.retryable and (outcome.retry_after_s or 0) > 0):
+        detail = "card verification paused by the source"
+    else:
+        return  # A failed lookup alone is not a source-wide retry instruction.
+    pause = outcome.model_copy(update={"detail": detail})
+    if interruptions is not None:
+        interruptions[pause.source] = pause
+    if (observer := _PAUSE_OBSERVER.get()) is not None:
+        observer(pause)
 
 
 _ROLE_FIELDS = (
@@ -890,8 +921,7 @@ async def apply_freshness_policy(
                 evidence = _unconfirmed(offer, mismatch=mismatch)
                 if not mismatch:
                     unavailable.add(offer.source)
-                if interruptions is not None and needs_confirmation(outcome):
-                    interruptions[offer.source] = outcome
+                    _report_card_pause(outcome, interruptions)
             else:
                 payload = _mapping(_mapping(response).get("card"))
                 record = unwrap_card_record(payload, source=offer.source, product_id=offer.product_id)

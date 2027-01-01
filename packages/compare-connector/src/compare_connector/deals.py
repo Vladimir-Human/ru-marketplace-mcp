@@ -4,10 +4,10 @@ START_MODULE_CONTRACT
 PURPOSE: Discover grocery markdowns without presenting a seller claim as verified savings.
 SCOPE: Registered searches, optional bounded card checks and scoped history. No crawl, logging or checkout.
 DEPENDS: mcp_core.source_selection, sources, resilience, kit; compare_connector.deal_models,
-         deal_adapters, deal_freshness, deal_history, freshness, isolation, identity, unit_price, basket_lines, decide, models_output.
+         deal_adapters, deal_freshness, deal_history, freshness, isolation, identity, unit_price, basket_lines, decide, models_output, offer_flow.
 LINKS: M-COMPARE-DEALS; M-COMPARE-DEAL-FRESHNESS; R-COMPARE-GROCERY-DEALS; R-COMPARE-SOURCE-SELECTION;
-       R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-NO-FABRICATION.
-KEYWORDS: duplicate markdown, late cache reply, shelf price, branch denial.
+       M-OFFER-FLOW; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-NO-FABRICATION; R-CHALLENGE-ACTION.
+KEYWORDS: duplicate markdown, late cache reply, shelf price, branch denial, card pause.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _product / _matches / matches_deal_query: Verify title, label, SKU, unit and requested multipack evidence.
@@ -15,7 +15,7 @@ START_MODULE_MAP
   _eligibility: Check geography, availability, validity and known buyer conditions independently.
   _history / _peer: Distinct, conservative historical and cross-store baselines.
   rank_deals: Deduplicate before price and discount filters, then rank and page whole quotes.
-  search_deals: Gather isolated source outcomes, capture receipts, apply scoped history only after coverage checks.
+  search_deals: Merge card pauses with listing receipts and use scoped history only after coverage checks.
 END_MODULE_MAP
 """
 
@@ -58,6 +58,7 @@ from compare_connector.freshness import FreshnessPolicy, VerifyOffer, _matches_r
 from compare_connector.identity import match_product_identity, normalize_gtin
 from compare_connector.isolation import gather_sources
 from compare_connector.models_output import MarketOffer, SourceOutcome
+from compare_connector.offer_flow import interrupted_sources
 from compare_connector.unit_price import (
     UnitName,
     enrich_offers_unit_price,
@@ -856,7 +857,7 @@ def _result(
         *warnings,
     ]
     if failed:
-        notes.append("partial_sources: some searches were unavailable or incomplete; see source_outcomes")
+        notes.append("partial_sources: a search or requested card check was incomplete; see source_outcomes")
     if request.include_conditional:
         notes.append("info:conditional: alternatives are separate quotes, not applied or combined discounts")
     if request.sort_by == "savings":
@@ -1170,19 +1171,17 @@ async def search_deals(
     ranked = _ranked(request, enriched, moment, notes, direct=False)
     if deadline is not None:
         verification_timeout_s = min(verification_timeout_s, deadline - asyncio.get_running_loop().time())
+    interruptions: dict[str, SourceOutcome] = {}
     checks = await verify_quotes(
         ranked,
         request,
         verify_offer=verify_offer,
         timeout_s=verification_timeout_s,
         now=now,
-        paused={
-            name
-            for name, outcome in outcomes.items()
-            if outcome.status != "ok" or outcome.requires_user_action or outcome.error_code
-        },
+        paused={s.source for s in outcomes.values() if s.status != "ok" or s.requires_user_action or s.error_code},
+        interruptions=interruptions,
     )
-    if history is None and covered and verify and checks:
+    if history is None and covered and not interruptions and verify and checks:
         ranked = await _checked_history(request, enriched, ranked, checks, moment, notes)
     return _result(
         request,
@@ -1190,7 +1189,7 @@ async def search_deals(
         now=(now or datetime.now(UTC)) if verify else moment,
         ranked=ranked,
         checks=checks,
-        source_outcomes=list(outcomes.values()),
+        source_outcomes=interrupted_sources(outcomes.values(), interruptions),
         topics=topics,
         warnings=notes,
         offers_considered=considered,

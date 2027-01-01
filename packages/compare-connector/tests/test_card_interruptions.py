@@ -2,29 +2,38 @@
 
 START_MODULE_CONTRACT
 PURPOSE: Exercise interruption and coverage across search, verification and subsequent requests.
-SCOPE: Real comparison, basket and scan paths with typed offline store replies and temporary SQLite.
-DEPENDS: compare_connector.server, watch_scan, mcp_core.cache, errors, watchlist, Lenta and METRO models, pytest.
+SCOPE: Real comparison, basket, promotion and scan paths with typed offline store replies and temporary SQLite.
+DEPENDS: compare_connector.server, watch_scan, deal_models, mcp_core.cache, errors, watchlist, Lenta and METRO models, FastMCP Client, pytest.
 LINKS: M-COMPARE-BASKET; M-COMPARE-FRESHNESS; M-OFFER-FLOW; M-WATCH-SCAN; R-COMPARE-BASKET.interruption;
-       R-OFFER-FRESHNESS.verification; R-GROCERY-WATCH.coverage; R-CHALLENGE-ACTION.
-KEYWORDS: verified shortlist, paused checkout, in-flight lookup, human confirmation.
+       R-OFFER-FRESHNESS.verification; R-GROCERY-WATCH.coverage; R-GROCERY-WATCH.storage; R-CHALLENGE-ACTION;
+       M-COMPARE-DEALS; M-COMPARE-DEAL-FRESHNESS; R-COMPARE-GROCERY-DEALS.coverage; R-COMPARE-GROCERY-DEALS.history;
+       R-GROCERY-TOOLS.dispatch.
+KEYWORDS: verified shortlist, paused checkout, in-flight lookup, human confirmation, retry delay.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   shops: Supply only the native connector boundaries, leaving selection, verification and outcomes intact.
-  test_*: Check partial comparisons, request-local serialization and durable scan pauses.
+  test_*: Check partial comparisons and deals, request-local serialization and durable pauses before cancellation.
 END_MODULE_MAP
 """
 
 import asyncio
+import sqlite3
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 from compare_connector import server
+from compare_connector.deal_models import DealResult
 from compare_connector.watch_scan import run_watchlist_scan
+from fastmcp import Client
 from lenta_connector.models_output import LentaProduct, LentaSearchResponse
 from mcp_core.cache import TTLCache
-from mcp_core.errors import ChallengeRequiredError, raise_tool_error
+from mcp_core.errors import ChallengeRequiredError, RateLimitedError, TransportDownError, raise_tool_error
 from mcp_core.watchlist import add_watch
 from metro_connector.models_output import MetroCardResponse, MetroProductOut, MetroSearchResponse
+
+from .test_grocery_tools import DEALS, _app
 
 IDS = {"сыр": "101", "чай": "102", "кофе": "103"}
 VERIFY = {"freshness": {"verify_before_recommendation": True, "verify_top_n": 2}}
@@ -242,3 +251,173 @@ async def test_verification_pause_survives_watch_batches_until_matching_confirma
     later = await run_watchlist_scan(db_path=path, options=confirmed)
     assert calls == [("search", "сыр"), ("card", "101")] * 2
     assert later.checks[0].paused_sources["lenta"].confirmation != token
+
+
+# START_BLOCK_CARD_RECOVERY
+@pytest.mark.req("R-OFFER-FRESHNESS.verification")
+async def test_timed_card_pause_keeps_the_quote_and_healthy_winner_without_a_human_step(shops):
+    calls, lenta, _ = shops
+
+    async def blocked(product_id_or_url):
+        calls.append(("card", product_id_or_url))
+        raise RateLimitedError("lenta", retry_after_s=600, message="private card detail")
+
+    lenta.lenta_card = blocked
+    result = await server.compare_prices("сыр", sources=["lenta", "metro"], options=VERIFY)
+    assert calls == [("search", "сыр"), ("card", "101")]
+    assert [(row.source, row.price_rub) for row in result.offers] == [("lenta", 50), ("metro", 60)]
+    assert result.cheapest_comparable.source == "metro"
+    assert not result.complete and result.sources_ok == ["metro"]
+    refused, good = result.source_outcomes
+    assert good.status == "ok" and refused.status == "blocked"
+    assert refused.offers_returned == 1 and refused.observed_at and refused.location.store_keys == ["42"]
+    assert refused.error_code == "rate_limited" and refused.retry_after_s == 600 and refused.retryable
+    assert not refused.requires_user_action and not refused.user_action and not refused.handoff_id
+    assert refused.retry_when != "after_user_confirmation" and "confirmation" not in refused.detail
+    assert "private card detail" not in result.model_dump_json()
+
+
+@pytest.mark.req("R-GROCERY-WATCH.coverage", "R-OFFER-FRESHNESS.verification")
+async def test_timed_card_pause_starts_at_receipt_not_after_sibling_verification(shops, tmp_path):
+    calls, lenta, metro = shops
+    path = tmp_path / "watch.db"
+    assert add_watch(path, query="сыр", sources=["lenta", "metro"], target_price_rub=100).ok
+    now = datetime(2027, 1, 1, tzinfo=UTC)
+    deadline = now + timedelta(seconds=600)
+    healthy_card = metro.metro_card
+
+    async def paused(product_id_or_url):
+        calls.append(("card", product_id_or_url))
+        raise TransportDownError("private card detail", provider="lenta", retry_after_s=600)
+
+    async def slow(item_id_or_url):
+        nonlocal now
+        now += timedelta(seconds=10)
+        return await healthy_card(item_id_or_url)
+
+    lenta.lenta_card, metro.metro_card = paused, slow
+    result = await run_watchlist_scan(db_path=path, options=VERIFY, clock=lambda: now)
+    assert calls == [("search", "сыр"), ("card", "101")] and now == deadline - timedelta(seconds=590)
+    [check] = result.checks
+    assert not result.events and check.source_errors == {"lenta": "transport_down"}
+    pause = check.paused_sources["lenta"]
+    assert pause.retry_at == deadline and pause.confirmation is None
+    assert "private card detail" not in result.model_dump_json()
+
+
+@pytest.mark.req(
+    "R-COMPARE-GROCERY-DEALS.coverage",
+    "R-COMPARE-GROCERY-DEALS.history",
+    "R-GROCERY-TOOLS.dispatch",
+    "R-OFFER-FRESHNESS.verification",
+    "R-CHALLENGE-ACTION",
+)
+@pytest.mark.parametrize("code", ["challenge_required", "rate_limited"])
+@pytest.mark.parametrize("missing", [[], ["magnit"]])
+async def test_deals_report_card_pause_once_with_listing_evidence_and_verified_sibling(
+    shops, monkeypatch, tmp_path, code, missing
+):
+    monkeypatch.setenv("MARKETPLACE_GROCERY_TOOLS", "1")
+    history = tmp_path / "history.db"
+    monkeypatch.delenv("MCP_PRICE_HISTORY")
+    monkeypatch.setenv("MCP_PRICE_HISTORY_DB", str(history))
+    calls, lenta, metro = shops
+    cache = TTLCache(ttl_s=60)
+    common = {"title": "Сыр 250 г", "weight_g": 250, "in_stock": True, "old_price_rub": 100}
+    sale = dict(product_id="201", quoted_store_id=10, price_rub=60, price_unit="per_item", is_promo=True, **common)
+
+    async def listing(query, **kwargs):
+        rows = [
+            LentaProduct(product_id=pid, price_rub=p, store_id=42, **common) for pid, p in [("101", 50), ("102", 55)]
+        ]
+        result = LentaSearchResponse(query=query, region="R1", items=rows, returned=2)
+        cache.set("lenta", result)
+        return result
+
+    async def blocked(product_id_or_url):
+        calls.append(("lenta", product_id_or_url))
+        if code == "challenge_required":
+            raise_tool_error(_challenge())
+        raise_tool_error(RateLimitedError("lenta", retry_after_s=60, message="private card detail"))
+
+    async def other(**kwargs):
+        result = MetroSearchResponse(store_id=10, items=[MetroProductOut(**sale)], returned=1)
+        cache.set("metro", result)
+        return result
+
+    async def card(item_id_or_url):
+        calls.append(("metro", item_id_or_url))
+        return MetroCardResponse(store_id=10, **sale)
+
+    lenta.lenta_search, lenta.lenta_card = listing, blocked
+    metro.metro_search, metro.metro_card = other, card
+    options = {
+        "sources": ["lenta", "metro", *missing],
+        "sort_by": "price",
+        "freshness": {"verify_before_recommendation": True, "verify_top_n": 3},
+    }
+    async with Client(_app(server)) as client:
+        response = await client.call_tool(DEALS, {"query": "сыр", "options": options})
+    result = DealResult.model_validate(response.structured_content)
+    assert calls == [("lenta", "101"), ("metro", "201")]
+    assert [(p.source, p.promotion_verified) for p in result.promotions] == [("metro", True)]
+    assert [(p.product_id, p.regular_price_rub) for p in result.alternatives] == [("101", 50), ("102", 55)]
+    assert all("promotion_unverified" in p.reasons for p in result.alternatives)
+    assert not history.exists()  # A verified sibling does not make this a complete sample.
+    assert result.sources_failed == ["lenta", *missing] and result.offers_considered == 3
+    refused, good, *absent = result.source_outcomes
+    assert good.status == "ok" and [(s.source, s.status) for s in absent] == [(s, "not_installed") for s in missing]
+    assert refused.observed_at and refused.offers_returned == 2 and refused.location.store_keys == ["42"]
+    assert refused.status == "blocked" and refused.error_code == code and refused.retryable
+    assert sum(note.startswith("partial_sources:") for note in result.warnings) == 1
+    assert "private card detail" not in result.model_dump_json()
+    if code == "challenge_required":
+        assert refused.requires_user_action and refused.retryable_now is False and refused.challenge_type == "login"
+        assert refused.retry_when == "after_user_confirmation" and refused.user_action == ACTION
+        assert refused.handoff_id == "synthetic_handle_42" and refused.handoff_expires_at == "2030-01-01T00:00:00Z"
+    else:
+        assert refused.retry_after_s == 60 and not refused.requires_user_action and not refused.user_action
+        assert "confirmation" not in refused.detail
+
+
+@pytest.mark.req("R-GROCERY-WATCH.coverage", "R-GROCERY-WATCH.storage", "R-CHALLENGE-ACTION")
+async def test_received_card_challenge_survives_cancellation_during_sibling_check(shops, tmp_path):
+    calls, _, metro = shops
+    path = tmp_path / "watch.db"
+    assert add_watch(path, query="сыр", sources=["lenta", "metro"], target_price_rub=100).ok
+    later = add_watch(path, query="чай", sources=["lenta"], target_price_rub=100).watch
+    entered = asyncio.Event()
+
+    async def pending_card(item_id_or_url):
+        entered.set()
+        await asyncio.Event().wait()
+
+    metro.metro_card = pending_card
+    pending = asyncio.create_task(run_watchlist_scan(db_path=path, options=VERIFY))
+    try:
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        assert calls == [("search", "сыр"), ("card", "101")]
+        # The pause is visible to an independent reader before cancellation, with no lock held during I/O.
+        with closing(sqlite3.connect(path, timeout=0)) as db:
+            db.execute("BEGIN IMMEDIATE")
+            saved = db.execute("SELECT source, reason, retry_at, confirmation FROM price_watch_pause").fetchall()
+    finally:
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+    with closing(sqlite3.connect(path)) as db:
+        assert not db.execute("SELECT 1 FROM price_watch_scan").fetchall()
+    result = await run_watchlist_scan(db_path=path, watch_id=later.watch_id, options=VERIFY)
+    assert calls == [("search", "сыр"), ("card", "101")]
+    assert not result.events and not result.complete and "private card detail" not in result.model_dump_json()
+    [check] = result.checks
+    assert check.status == "skipped" and check.source_errors == {"lenta": "challenge_required"}
+    token = check.paused_sources["lenta"].confirmation
+    assert token and saved == [("lenta", "challenge_required", None, token)]
+    confirmed = {**VERIFY, "confirmed_pauses": {"lenta": token}}
+    resumed = await run_watchlist_scan(db_path=path, watch_id=later.watch_id, options=confirmed)
+    assert calls[-2:] == [("search", "чай"), ("card", "102")]
+    assert resumed.checks[0].paused_sources["lenta"].confirmation != token
+
+
+# END_BLOCK_CARD_RECOVERY

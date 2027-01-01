@@ -2,26 +2,27 @@
 
 # START_MODULE_CONTRACT
 # PURPOSE: Keep native checkout evidence and observation clocks through comparison and qualify only the requested shortlist.
-# KEYWORDS: manual handoff, partial search, interrupted verification.
+# KEYWORDS: manual handoff, partial search, interrupted verification, retry delay.
 # SCOPE: One existing isolated source dispatch or one full ranked response. No transport, address handling or logging.
 # DEPENDS: compare_connector.adapt,deal_adapters,decide,freshness,grocery_location,models_output,unit_price; stdlib collections.abc,copy.
 # LINKS: M-OFFER-FLOW; M-COMPARE; M-COMPARE-FRESHNESS; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence;
 #        R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-COMPARE-PRICE-CONTEXT;
 #        M-COMPARE-DEAL-ADAPTERS; R-COMPARE-GROCERY-DEALS.roles; R-CHALLENGE-ACTION; R-COMPARE-BASKET.interruption;
-#        R-GROCERY-WATCH.coverage; R-COMPARE-BASKET.freshness.
+#        R-GROCERY-WATCH.coverage; R-COMPARE-BASKET.freshness; R-COMPARE-GROCERY-DEALS.coverage.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # observed_source: Capture one task-local load/lookup and location before gather flattens the batch.
 # _legacy_evidence: Supply unknown facts for unobserved rows without changing any historical decision.
 # eligible_offer: Additional policy gate for comparison and URL alternatives.
-# _with_interruptions: Keep listing receipts and publish the card challenge to every comparison consumer.
+# interrupted_sources: Overlay card recovery fields on listing receipts for comparisons and deals.
+# _with_interruptions: Mark interrupted comparisons partial once, retaining unrelated failures.
 # qualify: Allow a quantity-specific card order without changing the shelf ranking or dropping evidence.
 # at_publication: Reapply the same selection to aged receipts after a potentially blocking history write.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from copy import copy
 
 from compare_connector.adapt import OfferBatch
@@ -47,7 +48,7 @@ from compare_connector.grocery_location import location_evidence
 from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
 from compare_connector.unit_price import SortBy, extract_quantities
 
-__all__ = ["CardShortlist", "at_publication", "eligible_offer", "observed_source", "qualify"]
+__all__ = ["CardShortlist", "at_publication", "eligible_offer", "interrupted_sources", "observed_source", "qualify"]
 
 CardShortlist = Callable[[list[MarketOffer]], list[MarketOffer]]
 _SourceReply = tuple[SourceOutcome, list[MarketOffer]]
@@ -132,18 +133,17 @@ def _winner_warnings(
     return warnings
 
 
-def _with_interruptions(response: CompareResponse, interruptions: dict[str, SourceOutcome]) -> CompareResponse:
-    """A shop can answer the search but require human action before the verified comparison can finish."""
-    if not interruptions:
-        return response
+def interrupted_sources(
+    receipts: Iterable[SourceOutcome], interruptions: dict[str, SourceOutcome]
+) -> list[SourceOutcome]:
+    """A card pause supersedes a successful search, not its listing evidence or a prior failure."""
     outcomes = []
-    for receipt in response.source_outcomes:
+    for receipt in receipts:
         if receipt.status == "ok" and (failure := interruptions.get(receipt.source)) is not None:
             # Keep only the recovery signals from the card. Neither exception text nor another line’s
             # listing counts, observation time or location are evidence about this search.
             receipt = failure.model_copy(
                 update={
-                    "detail": "card verification paused for user confirmation",
                     "warnings": receipt.warnings,
                     "offers_returned": receipt.offers_returned,
                     "observed_at": receipt.observed_at,
@@ -153,8 +153,15 @@ def _with_interruptions(response: CompareResponse, interruptions: dict[str, Sour
                 }
             )
         outcomes.append(receipt)
+    return outcomes
+
+
+def _with_interruptions(response: CompareResponse, interruptions: dict[str, SourceOutcome]) -> CompareResponse:
+    if not interruptions:
+        return response
+    outcomes = interrupted_sources(response.source_outcomes, interruptions)
     failed = [item.source for item in outcomes if item.status != "ok"]
-    # The listing-only coverage note may still list a challenged shop as successful.
+    # The listing-only coverage note may still list a paused shop as successful.
     warnings = [note for note in response.warnings if not note.startswith("partial:")]
     warnings.append(f"partial: search or requested card verification incomplete for {', '.join(failed)}")
     return response.model_copy(

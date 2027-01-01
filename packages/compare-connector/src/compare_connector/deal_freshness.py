@@ -8,11 +8,13 @@ SCOPE: One pre-ranked grocery sample. Reuse the authorized verifier, its refresh
 DEPENDS: compare_connector.deal_models, freshness, models_output, unit_price, url_compare.
 LINKS: M-COMPARE-DEAL-FRESHNESS; M-COMPARE-DEALS; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification;
        M-COMPARE-FRESHNESS; R-COMPARE-GROCERY-DEALS.roles; R-COMPARE-GROCERY-DEALS.eligibility; R-NO-FABRICATION.
+       R-COMPARE-GROCERY-DEALS.coverage; R-CHALLENGE-ACTION.
+KEYWORDS: interrupted shortlist, store cooldown, retained tab, promotion proof.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   Quote: Keep each promotion with the exact source object until final serialization.
   _matching_pack: Require all native and displayed card measures to repeat the advertised pack.
-  verify_quotes: Bound card calls once for the filtered sample, not once per topic or role.
+  verify_quotes: Bound card calls once for the filtered sample and forward source pauses separately from quote checks.
   qualify_quote: Retain exclusions as evidence and never verify a discount through a shelf price alone.
 END_MODULE_MAP
 """
@@ -33,7 +35,7 @@ from compare_connector.freshness import (
     apply_freshness_policy,
     assess_freshness,
 )
-from compare_connector.models_output import MarketOffer, OfferFreshness
+from compare_connector.models_output import MarketOffer, OfferFreshness, SourceOutcome
 from compare_connector.unit_price import (
     _MULTIPACK_COUNT_FIRST,
     _MULTIPACK_PO,
@@ -145,9 +147,9 @@ def _condition(quote: Quote, checked: MarketOffer) -> bool:
 # START_BLOCK_VERIFICATION
 # START_CONTRACT: verify_quotes
 # PURPOSE: Reuse the shared shortlist policy once on actual matched listings and require separate promotion proof.
-# INPUTS: Filtered and ordered quotes, current request, paused stores, verifier, one time budget and test clock.
+# INPUTS: Filtered quotes, request, paused stores, verifier, shared budget, test clock and source interruption sink.
 # OUTPUTS: Checks by the exact quote object. No keys, articles or URLs are assumed globally unique.
-# SIDE_EFFECTS: Only the existing authorized card callback, at most verify_top_n times. Cancellation propagates.
+# SIDE_EFFECTS: At most verify_top_n authorized checks. Report typed source pauses; cancellation propagates.
 # END_CONTRACT: verify_quotes
 async def verify_quotes(
     ranked: Sequence[Quote],
@@ -157,6 +159,7 @@ async def verify_quotes(
     verify_offer: VerifyOffer | None,
     timeout_s: float,
     now: datetime | None,
+    interruptions: dict[str, SourceOutcome] | None = None,
 ) -> dict[tuple[object, ...], CardCheck]:
     policy = request.freshness
     if not policy or not policy.verify_before_recommendation or timeout_s <= 0 or verify_offer is None:
@@ -194,7 +197,7 @@ async def verify_quotes(
         return response
 
     checked = await apply_freshness_policy(
-        list(offers.values()), policy, verify_offer=verify, timeout_s=timeout_s, now=now
+        list(offers.values()), policy, verify_offer=verify, timeout_s=timeout_s, now=now, interruptions=interruptions
     )
     results = {}
     for original, actual in zip(offers.values(), checked, strict=True):

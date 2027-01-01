@@ -741,6 +741,8 @@
     <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_parallel_first_wave_is_local_to_each_basket_and_only_pauses_the_affected_shop" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_card_challenge_keeps_listing_facts_and_other_source_failures" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_challenged_search_stops_a_card_for_an_already_returned_listing" requirements="R-CHALLENGE-ACTION" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_deals_report_card_pause_once_with_listing_evidence_and_verified_sibling" requirements="R-CHALLENGE-ACTION" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_received_card_challenge_survives_cancellation_during_sibling_check" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_refusal_stops_before_cached_search_and_keeps_healthy_basket" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_verification_pause_survives_watch_batches_until_matching_confirmation" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_deals.py" name="test_search_bounded_default_coverage_preserves_first_failure_and_siblings" requirements="R-CHALLENGE-ACTION" />
@@ -1408,6 +1410,7 @@
     <test file="packages/compare-connector/tests/benchmark/test_grocery_costs.py" name="test_a_repeated_result_is_not_another_distinct_promotion" requirements="R-COMPARE-GROCERY-DEALS.coverage" />
     <test file="packages/compare-connector/tests/benchmark/test_grocery_costs.py" name="test_discovery_filters_actual_promotions_not_native_badges" requirements="R-COMPARE-GROCERY-DEALS.coverage,R-COMPARE-GROCERY-DEALS.ranking" />
     <test file="packages/compare-connector/tests/benchmark/test_grocery_costs.py" name="test_leaking_a_restricted_quote_costs_both_precision_and_recall" requirements="R-COMPARE-GROCERY-DEALS.roles" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_deals_report_card_pause_once_with_listing_evidence_and_verified_sibling" requirements="R-COMPARE-GROCERY-DEALS.coverage,R-COMPARE-GROCERY-DEALS.history" />
     <test file="packages/compare-connector/tests/test_deal_adapters.py" name="test_metro_real_registry_and_search_use_online_tier_not_offline_minimum" requirements="R-COMPARE-GROCERY-DEALS.coverage,R-COMPARE-GROCERY-DEALS.roles" />
     <test file="packages/compare-connector/tests/test_deal_adapters.py" name="test_native_clearance_and_thresholds_preserve_the_actual_unit_and_partial_dates" requirements="R-COMPARE-GROCERY-DEALS.roles" />
     <test file="packages/compare-connector/tests/test_deal_adapters.py" name="test_native_coffee_search_distinguishes_card_bulk_and_posted_discount" requirements="R-COMPARE-GROCERY-DEALS.roles" />
@@ -2610,6 +2613,7 @@
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_pyaterochka_member_still_needs_three_confirmed_packs" requirements="R-GROCERY-PRICING.offer" />
   </requirement>
   <requirement id="R-GROCERY-TOOLS" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_deals_report_card_pause_once_with_listing_evidence_and_verified_sibling" requirements="R-GROCERY-TOOLS.dispatch" />
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_lenta_real_dispatch_keeps_the_rate_separate_without_an_implicit_card" requirements="R-GROCERY-TOOLS.dispatch" />
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_location_binding_replaces_the_default_and_reaches_the_private_advisor_card" requirements="R-GROCERY-TOOLS.dispatch" />
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_location_invalid_default_and_explicit_target_are_private_before_io" requirements="R-GROCERY-TOOLS.dispatch" />
@@ -2624,6 +2628,8 @@
     <test file="packages/compare-connector/tests/test_grocery_tools.py" name="test_watch_guides_match_local_history_consent" requirements="R-GROCERY-TOOLS.guides" />
   </requirement>
   <requirement id="R-GROCERY-WATCH" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_received_card_challenge_survives_cancellation_during_sibling_check" requirements="R-GROCERY-WATCH.coverage,R-GROCERY-WATCH.storage" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_timed_card_pause_starts_at_receipt_not_after_sibling_verification" requirements="R-GROCERY-WATCH.coverage" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_verification_pause_survives_watch_batches_until_matching_confirmation" requirements="R-GROCERY-WATCH.coverage" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_metro_conflicting_sale_is_neither_a_discount_nor_a_denial" requirements="R-GROCERY-WATCH.promotions" />
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_watch_crosses_once_only_at_the_returned_place" requirements="R-GROCERY-WATCH.identity,R-GROCERY-WATCH.transitions" />
@@ -2685,6 +2691,7 @@
     <test file="packages/compare-connector/tests/test_watch_transition.py" name="test_public_scan_rearms_only_after_confirmed_regular_price" requirements="R-GROCERY-WATCH.promotions,R-GROCERY-WATCH.transitions" />
     <test file="packages/compare-connector/tests/test_watch_transition.py" name="test_unproven_regular_price_preserves_campaign_and_verified_price" requirements="R-GROCERY-WATCH.coverage,R-GROCERY-WATCH.promotions" />
     <test file="packages/marketplace-connector/tests/test_cli_watch_scan.py" name="test_cli_check_runs_once_and_second_invocation_has_no_repeat" requirements="R-GROCERY-WATCH.cli,R-GROCERY-WATCH.storage" />
+    <test file="packages/marketplace-connector/tests/test_cli_watch_scan.py" name="test_cli_retains_card_retry_after_across_process_cooldown_resets" requirements="R-GROCERY-WATCH.cli,R-GROCERY-WATCH.coverage" />
     <test file="packages/marketplace-connector/tests/test_cli_watch_scan.py" name="test_help_and_disabled_storage_are_safe_for_an_external_scheduler" requirements="R-GROCERY-WATCH.cli" />
     <test file="packages/marketplace-connector/tests/test_cli_watch_scan.py" name="test_help_points_to_the_one_shot_watch_check" requirements="R-GROCERY-WATCH.cli" />
     <test file="packages/marketplace-connector/tests/test_cli_watch_scan.py" name="test_invalid_scheduler_inputs_never_echo_raw_input_and_do_not_create_storage" requirements="R-GROCERY-WATCH.cli" />
@@ -3839,8 +3846,11 @@
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_stale_litres_do_not_promote_the_unranked_kilograms" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_verified_stock_requires_evidence_for_every_additional_sale_unit" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_card_challenge_keeps_listing_facts_and_other_source_failures" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_deals_report_card_pause_once_with_listing_evidence_and_verified_sibling" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_grocery_gate_covers_card_and_queued_call_but_not_other_stores" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_refusal_stops_before_cached_search_and_keeps_healthy_basket" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_timed_card_pause_keeps_the_quote_and_healthy_winner_without_a_human_step" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_timed_card_pause_starts_at_receipt_not_after_sibling_verification" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_verification_pause_survives_watch_batches_until_matching_confirmation" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_verifies_item_price" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_ozon_global_verifies_item_price" requirements="R-OFFER-FRESHNESS.verification" />
@@ -3957,6 +3967,7 @@
     <test file="packages/compare-connector/tests/test_wb_search_freshness.py" name="test_wb_fingerprint_alone_cannot_make_an_unvalidated_quote_fresh" requirements="R-OFFER-FRESHNESS.cache,R-OFFER-FRESHNESS.observation,R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_wb_search_freshness.py" name="test_wb_page_one_keeps_the_v9_receipt_on_load_and_reuse" requirements="R-OFFER-FRESHNESS.cache,R-OFFER-FRESHNESS.observation,R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_wb_search_freshness.py" name="test_wb_pagination_reads_are_not_offer_receipts" requirements="R-OFFER-FRESHNESS.cache,R-OFFER-FRESHNESS.observation" />
+    <test file="packages/marketplace-connector/tests/test_cli_watch_scan.py" name="test_cli_retains_card_retry_after_across_process_cooldown_resets" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_half_ruble_difference_is_not_an_exact_card_match" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/mcp-core/tests/test_cache.py" name="test_deferred_entry_keeps_load_order_and_time_even_when_published_later" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/mcp-core/tests/test_cache_observations.py" name="test_concurrent_refresh_still_shares_a_single_load_and_isolates_the_waiter" requirements="R-OFFER-FRESHNESS.cache" />

@@ -3,11 +3,13 @@
 START_MODULE_CONTRACT
 PURPOSE: Make the scan callable with a local database and validate scheduler errors without echoing inputs.
 SCOPE: Public CLI help and local handler; no schedule, notification or marketplace traffic.
-DEPENDS: marketplace_connector.cli_watch_scan; compare_connector.server and watch_scan; pytest.
-LINKS: M-CLI-WATCH-SCAN; R-GROCERY-WATCH.cli.
+DEPENDS: marketplace_connector.cli_watch_scan; compare_connector.server, isolation and watch_scan; mcp_core.errors, pacing, watchlist; pytest.
+LINKS: M-CLI-WATCH-SCAN; R-GROCERY-WATCH.cli; R-GROCERY-WATCH.coverage; R-OFFER-FRESHNESS.verification.
+KEYWORDS: one-shot, cooldown restart, typed refusal, retry deadline.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   test_*: Help, no-storage default, bounded arguments and a real METRO capture.
+  test_cli_retains_card_retry_after_*: Timed pauses survive a fresh process and expire without confirmation.
 END_MODULE_MAP
 """
 
@@ -113,3 +115,78 @@ def test_cli_check_runs_once_and_second_invocation_has_no_repeat(handler, tmp_pa
     out, err, code = handler(command)
     assert code == 0 and not err and json.loads(out)["events"] == []
     assert calls == ["POST", "POST"] and not capsys.readouterr().out
+
+
+@pytest.mark.req("R-GROCERY-WATCH.cli", "R-GROCERY-WATCH.coverage", "R-OFFER-FRESHNESS.verification")
+@pytest.mark.parametrize(
+    ("source", "delay", "target"), [("yandex_eda", 600, "store_1/12345"), ("pyaterochka", 60, "12345")]
+)
+def test_cli_retains_card_retry_after_across_process_cooldown_resets(
+    handler, tmp_path, monkeypatch, source, delay, target
+):
+    from datetime import UTC, datetime, timedelta
+    from functools import partial
+    from types import SimpleNamespace
+
+    from compare_connector import isolation, server
+    from compare_connector.watch_scan import run_watchlist_scan
+    from mcp_core.errors import RateLimitedError, raise_tool_error
+    from mcp_core.pacing import HostCooldowns
+    from pyaterochka_connector.models_output import PyaterochkaSearchItemOut, PyaterochkaSearchResponse
+    from yandex_eda_connector.models_output import YandexEdaSearchItemOut, YandexEdaSearchResponse
+
+    path = tmp_path / "watch.db"
+    assert add_watch(path, query="кофе", sources=[source], target_price_rub=100).ok
+    fields = {"product_id": "12345", "title": "Кофе 250 г", "price_rub": 80, "is_available": True}
+    if source == "yandex_eda":
+        item = YandexEdaSearchItemOut(place_slug="store_1", card_handle=target, in_stock=2, **fields)
+        page = YandexEdaSearchResponse(items=[item], count=1)
+    else:
+        page = PyaterochkaSearchResponse(items=[PyaterochkaSearchItemOut(weight_g=250, **fields)], count=1)
+    calls = []
+    cooldowns = HostCooldowns()
+
+    async def search(query, **kwargs):
+        calls.append(query)
+        return page
+
+    async def card(product_id_or_url, **kwargs):
+        calls.append(product_id_or_url)
+        cooldowns.record_source(source, delay)
+        raise_tool_error(RateLimitedError(source, retry_after_s=delay, message="private card detail"))
+
+    now = datetime(2027, 1, 1, tzinfo=UTC)
+    shop = SimpleNamespace(**{f"{source}_search": search, f"{source}_card": card})
+    monkeypatch.setenv("MARKETPLACE_SOURCES", f"{source},compare")
+    monkeypatch.setenv("MCP_PRICE_HISTORY", "0")
+    monkeypatch.delenv("COMPARE_GROCERY_LOCATION", raising=False)
+    monkeypatch.delenv("COMPARE_GROCERY_ZONES", raising=False)
+    monkeypatch.setattr(server, "SOURCES", {source: shop})
+    monkeypatch.setattr(isolation, "host_cooldowns", lambda: cooldowns)
+    monkeypatch.setattr(server, "run_watchlist_scan", partial(run_watchlist_scan, clock=lambda: now))
+    options = {"freshness": {"verify_before_recommendation": True}}
+
+    def check():
+        # A new invocation keeps only the opted-in SQLite database, not the previous process cooldown.
+        cooldowns.reset()
+        out, err, code = handler(["--db", str(path), "--options", json.dumps(options)])
+        assert code == 1 and not err and "private card detail" not in out and str(path) not in out
+        result = json.loads(out)
+        assert not result["complete"] and not result["events"]
+        return result["checks"][0]
+
+    first = check()
+    assert calls == ["кофе", target]
+    deadline = now + timedelta(seconds=delay)
+    now = deadline - timedelta(seconds=1)
+    paused = check()
+    assert calls == ["кофе", target]
+    assert first["status"] == "inconclusive" and paused["status"] == "skipped"
+    for row in (first, paused):
+        assert row["source_errors"] == {source: "rate_limited"}
+        pause = row["paused_sources"][source]
+        assert pause["reason"] == "rate_limited" and pause["confirmation"] is None
+        assert datetime.fromisoformat(pause["retry_at"]) == deadline
+    now = deadline
+    assert check()["status"] == "inconclusive"
+    assert calls == ["кофе", target] * 2
