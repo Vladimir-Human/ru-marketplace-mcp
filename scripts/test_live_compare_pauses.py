@@ -8,6 +8,7 @@ LINKS: M-LIVE-CHECK, M-LIVE-AUDIT, R-LIVE-PAUSE, R-LIVE-AUDIT.runner.
 START_MODULE_MAP
   test_compare_call_*: Only newly booked groups, including mapped group names, inherit their own pauses.
   test_phase_c_*: Consult the ledger before spending, keep original plan and remaining sources intact.
+  test_phase_c_preserves_and_replays_long_pauses: Match checkpoint and ledger expiry, including huge delays.
 END_MODULE_MAP
 END_MODULE_CONTRACT
 """
@@ -17,7 +18,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -137,6 +138,55 @@ async def test_phase_c_reads_active_ledger_groups_before_forecast(
         assert session.calls == [("compare_prices", {**call["args"], "sources": ["ozon"]})]
     saved = json.loads((tmp_path / "audit.json").read_text(encoding="utf-8"))["calls"]
     assert saved[0]["dropped_sources"] == expected
+
+
+@pytest.mark.req("R-LIVE-PAUSE.audit", "R-LIVE-AUDIT.runner")
+@pytest.mark.parametrize("delay", [1e300, 10**400], ids=["large-float", "large-int"])
+async def test_phase_c_preserves_and_replays_long_pauses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, delay: int | float
+) -> None:
+    cases, ids = inputs(live_audit)
+    monkeypatch.setattr(live_audit, "REPO_ROOT", tmp_path)
+    now: int | float = 1000.0
+
+    def clock() -> int | float:
+        return now
+
+    async def hidden() -> bool:
+        return True
+
+    monkeypatch.setattr(live_audit, "time", SimpleNamespace(time=clock, monotonic=lambda: 0.0))
+    monkeypatch.setattr(live_audit, "_window_hidden", hidden)
+
+    class RefusalSession(PausedSourceSession):
+        async def call_tool(self, tool: str, arguments: dict[str, Any]) -> Any:
+            reply = await super().call_tool(tool, arguments)
+            reply.structured_content["source_outcomes"] = [
+                {"source": "ozon", "error_code": "rate_limited", "retry_after_s": delay}
+            ]
+            return reply
+
+    plan = live_audit.plan_run(cases, ids, {}, "C", 1)[0]
+    call = {**plan, "args": {**plan["args"], "sources": ["ozon"]}, "costs": {"ozon": 1}}
+    first = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "first.json"), clock=clock)
+    await live_audit.execute_plan([call], RefusalSession(first), first, cases, tmp_path / "run", "C")
+    until = 1000 + int(delay)
+    assert first.ledger.load_pauses()["ozon"]["until"] == until
+
+    # A fresh ledger cannot mask an early expiry in the replayed audit row.
+    previous = json.loads((tmp_path / "run" / "audit.json").read_text(encoding="utf-8"))["calls"]
+    later = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "next.json"), clock=clock)
+    session = PausedSourceSession(later)
+    now = until - 1
+    (blocked,) = await live_audit.execute_plan(
+        [call], session, later, cases, tmp_path / "blocked", "C", previous=previous
+    )
+    assert blocked["error_code"] == "source_paused" and not session.calls and not later.ledger.load()
+    now = until
+    (allowed,) = await live_audit.execute_plan(
+        [call], session, later, cases, tmp_path / "expiry", "C", previous=previous
+    )
+    assert allowed["requests"] == 1 and session.calls == [("compare_prices", call["args"])]
 
 
 @pytest.mark.req("R-LIVE-PAUSE", "R-LIVE-AUDIT.runner")

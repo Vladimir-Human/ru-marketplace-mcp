@@ -28,8 +28,8 @@ not archive, and a request before its end raises ``PauseActive``.
 
 START_MODULE_CONTRACT
 PURPOSE: Enforce the owner's live-run request budget across every transport a connector uses.
-SCOPE: Env limits, grouped ledger (memory/file, atomic, cross-process lock), reservation/gap, transport hooks, install/uninstall.
-DEPENDS: stdlib asyncio,contextlib,datetime,ipaddress,json,math,os,re,sys,tempfile,threading,time,urllib.parse; httpx, curl_cffi, Playwright, mcp_core.transport.chrome_cdp and providers, ozon_connector.server at install time.
+SCOPE: Env limits, grouped ledger (memory/file, atomic, cross-process lock), durable pauses, reservation/gap, transport hooks, install/uninstall.
+DEPENDS: stdlib asyncio,contextlib,datetime,fractions,ipaddress,json,math,os,re,sys,tempfile,threading,time,urllib.parse; httpx, curl_cffi, Playwright, mcp_core.transport.chrome_cdp and providers, ozon_connector.server at install time.
 LINKS: M-LIVE-BUDGET, M-PROVIDERS, R-LIVE-BUDGET, R-LIVE-PAUSE, R-TRANSPORT, R-BROWSER-PROVIDER, R-BROWSER-BRIDGE.
 START_MODULE_MAP
   BudgetExhausted      raised before a request over the total or per-source cap
@@ -39,6 +39,8 @@ START_MODULE_MAP
   Budget               enforce caps at booking and recheck shared pauses after a gap wait
   source_group         marketplace group for a host
   retry_after          the (code, seconds) pause a tool error asks for
+  _pause_deadline      retain an exact integer or round a fractional deadline only toward the future
+  _utc                 label a deadline in UTC or Unix seconds without limiting the pause
   is_loopback          local CDP hosts that are not counted
   _fetch_url           charge explicit browser fetches to the page origin or the named API host
   _window_open_url     the URL a window.open() evaluation would load
@@ -66,6 +68,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -188,21 +191,56 @@ def _env_number(name: str, default: int | float, cast: Callable[[str], int | flo
     return value
 
 
-def retry_after(payload: Any) -> tuple[str, float] | None:
+# START_BLOCK_PAUSE_TIMES
+
+
+def _valid_delay(value: object) -> bool:
+    if isinstance(value, int):
+        return not isinstance(value, bool) and value > 0
+    return isinstance(value, float) and math.isfinite(value) and value > 0
+
+
+def retry_after(payload: Any) -> tuple[str, int | float] | None:
     """A tool error's own pause as (error code, seconds), or None when it asks for none."""
     if not isinstance(payload, dict):
         return None
     seconds = payload.get("retry_after_s")
-    if isinstance(seconds, bool) or not isinstance(seconds, int | float):
-        return None
-    if not math.isfinite(seconds) or seconds <= 0:
+    if not _valid_delay(seconds):
         return None
     code = payload.get("error")
-    return (code if isinstance(code, str) and code else "error"), float(seconds)
+    return (code if isinstance(code, str) and code else "error"), seconds
 
 
-def _utc(timestamp: float) -> str:
-    return dt.datetime.fromtimestamp(timestamp, dt.UTC).strftime("%Y-%m-%d %H:%M:%S")
+# START_CONTRACT: _pause_deadline
+# PURPOSE: No positive delay may be lost to float conversion or rounding.
+# INPUTS: Clock reading and validated positive seconds.
+# OUTPUTS: Numeric JSON deadline, never earlier than the exact sum.
+# SIDE_EFFECTS: None.
+# END_CONTRACT
+def _pause_deadline(now: float, seconds: int | float) -> int | float:
+    exact = Fraction(now) + Fraction(seconds)
+    # From 2**52 seconds on, floats cannot carry a fraction of a second.
+    # Keep integer deadlines exact, even beyond the range of a float.
+    if exact.denominator == 1 or exact >= 2**52:
+        return math.ceil(exact)
+    rounded = float(exact)
+    return math.nextafter(rounded, math.inf) if rounded < exact else rounded
+
+
+def _utc(timestamp: int | float, *, precise: bool = False) -> str:
+    try:
+        instant = dt.datetime.fromtimestamp(timestamp, dt.UTC)
+        if not precise:
+            return instant.strftime("%Y-%m-%d %H:%M:%S")
+        # A calendar rounded to microseconds must not announce an earlier retry.
+        if instant.timestamp() < timestamp:
+            instant += dt.timedelta(microseconds=1)
+        return instant.strftime("%Y-%m-%d %H:%M:%S.%f").rstrip("0").rstrip(".")
+    except (OSError, OverflowError, ValueError):
+        return f"Unix timestamp {timestamp} s"
+
+
+# END_BLOCK_PAUSE_TIMES
 
 
 class Ledger:
@@ -360,24 +398,24 @@ class Budget:
         """The marketplace's own pause that has not passed yet, if any."""
         with self._lock, _ledger_lock(self.ledger.path):
             pause = self.ledger.load_pauses().get(group)
-        if isinstance(pause, dict) and float(pause.get("until", 0.0)) > self._clock():
+        if isinstance(pause, dict) and pause.get("until", 0.0) > self._clock():
             return pause
         return None
 
-    def note_pause(self, group: str, retry_after_s: float, code: str) -> None:
+    def note_pause(self, group: str, retry_after_s: int | float, code: str) -> None:
         """Remember a marketplace's own pause, so no request goes there before it ends."""
-        if not math.isfinite(retry_after_s) or retry_after_s <= 0:
+        if not _valid_delay(retry_after_s):
             return
         with self._lock, _ledger_lock(self.ledger.path):
             pauses = self.ledger.load_pauses()
             now = self._clock()
-            until = now + retry_after_s
-            if float(pauses.get(group, {}).get("until", 0.0)) >= until:
+            until = _pause_deadline(now, retry_after_s)
+            if pauses.get(group, {}).get("until", 0.0) >= until:
                 return
             pauses[group] = {
                 "until": until,
-                "until_utc": _utc(until),
-                "since_utc": _utc(now),
+                "until_utc": _utc(until, precise=True),
+                "since_utc": _utc(now, precise=True),
                 "code": code,
                 "retry_after_s": retry_after_s,
             }
@@ -415,7 +453,7 @@ class Budget:
             entries = self.ledger.load()
             mine = [entry for entry in entries if entry.get("group") == group]
             pause = self.ledger.load_pauses().get(group)
-            if isinstance(pause, dict) and float(pause.get("until", 0.0)) > self._clock():
+            if isinstance(pause, dict) and pause.get("until", 0.0) > self._clock():
                 paused = True
                 refusal = self._pause_reason(group, pause)
             elif len(entries) >= self.total:

@@ -827,7 +827,7 @@ def _resolved(
 
 
 def _filter_paused_compare(
-    call: dict[str, Any], cases: dict[str, Any], paused: dict[str, float], budget: live_budget.Budget
+    call: dict[str, Any], cases: dict[str, Any], paused: dict[str, int | float], budget: live_budget.Budget
 ) -> dict[str, Any]:
     """Drop paused groups before charging the forecast, including pauses set by another run."""
     now = time.time()
@@ -1007,18 +1007,17 @@ def _note_site_pauses(row: dict[str, Any], budget: live_budget.Budget, cases: di
             budget.note_pause(group, pause[1], pause[0])
 
 
-def _pause_from(row: dict[str, Any], paused: dict[str, float]) -> None:
+def _pause_from(row: dict[str, Any], paused: dict[str, int | float]) -> None:
     for source, result in _site_answers(row):
         code = _error(result)
         if code in {"challenge_required", "rate_limited", "permission_denied", "transport_down"} and isinstance(
             source, str
         ):
-            retry = result.get("retry_after_s") if isinstance(result, dict) else None
-            until = (
-                row.get("finished_epoch", time.time()) + retry
-                if isinstance(retry, (int, float)) and retry > 0 and code != "challenge_required"
-                else float("inf")
-            )
+            # Keep a challenge or a refusal without a usable delay blocked for this cycle.
+            if code != "challenge_required" and (pause := live_budget.retry_after(result)) is not None:
+                until = live_budget._pause_deadline(row.get("finished_epoch", time.time()), pause[1])
+            else:
+                until = float("inf")
             paused[source] = max(paused.get(source, 0), until)
 
 
@@ -1133,7 +1132,7 @@ async def execute_plan(
     ids = _load(REPO_ROOT / ".live-ids.json", {})
     context = {row["tool"]: row.get("result") for row in previous or [] if row.get("result") is not None}
     completed: dict[str, Any] = {}
-    paused: dict[str, float] = {source: float("inf") for source in skip or set()}
+    paused: dict[str, int | float] = {source: float("inf") for source in skip or set()}
     for row in previous or []:
         _pause_from(row, paused)
     rows = []
@@ -1346,7 +1345,7 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
     spent: Counter[str] = Counter()
     if args.phase == "B":
         # Paused sites keep a row without claiming another site’s allowance.
-        paused: dict[str, float] = {}
+        paused: dict[str, int | float] = {}
         for row in previous:
             _pause_from(row, paused)
         skipped.update(

@@ -52,6 +52,7 @@ START_MODULE_MAP
   _note_pauses         apply whole-call and per-marketplace pauses only to the matching new bookings
   matrix               pin clean inputs before selection and preflight, dispatch guarded fixed-query probes
   _archive_snapshot    publish a verified independent copy before retiring the active ledger
+  _seconds             validate reset timestamps without narrowing integer pause deadlines
   _reset               archive a completed run under the booking lock, without overwriting another archive
   _doctor              run the CLI's doctor round under the budget and report the ledger
   _run                 dispatch one live command with the budget installed
@@ -409,10 +410,12 @@ def _regular_file_exists(path: Path) -> bool:
     return True
 
 
-def _seconds(value: Any) -> float:
-    if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+def _seconds(value: Any) -> int | float:
+    if type(value) is int and value >= 0:
+        return value
+    if type(value) is not float or not math.isfinite(value) or value < 0:
         raise ValueError("invalid ledger time")
-    return float(value)
+    return value
 
 
 def _archive_snapshot(path: Path, archived: Path, original: os.stat_result, snapshot: bytes) -> None:

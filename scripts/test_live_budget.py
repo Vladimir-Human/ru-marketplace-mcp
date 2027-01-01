@@ -8,6 +8,17 @@ pages a connector opens in the browser are counted too.
 
 R-LIVE-PAUSE: a marketplace's own pause (retry_after_s) refuses requests there
 until it ends, across reset and runs.
+
+START_MODULE_CONTRACT
+PURPOSE: Verify caps and durable marketplace pauses without live requests.
+SCOPE: Ledger, reset, hooks and refusal messages under controlled clocks and transports.
+DEPENDS: live_budget, live_check, pytest, httpx, stdlib.
+LINKS: M-LIVE-BUDGET, M-LIVE-CHECK, R-LIVE-BUDGET, R-LIVE-PAUSE.
+START_MODULE_MAP
+  FakeClock, _budget   drive fresh budgets on a temporary ledger
+  test_pause_deadline  exercise a tool reply, restart, shorter refusal, reset and expiry
+END_MODULE_MAP
+END_MODULE_CONTRACT
 """
 
 from __future__ import annotations
@@ -1046,6 +1057,55 @@ def test_a_noted_pause_outlives_reset_and_binds_the_next_run(
     clock.now += 1
     client.send(httpx.Request("GET", "https://www.lamoda.ru/c/2"))
     assert fake_http == ["https://www.lamoda.ru/catalogsearch/result/?q=1", "https://www.lamoda.ru/c/2"]
+
+
+@pytest.mark.req("R-LIVE-PAUSE.deadline")
+@pytest.mark.parametrize(
+    ("delay", "until"),
+    [(2.5, 1002.5), (10**12, 10**12 + 1000), (1e300, int(1e300) + 1000), (10**400, 10**400 + 1000)],
+    ids=["fractional", "outside-calendar", "large-float", "large-int"],
+)
+def test_pause_deadline(tmp_path: Path, clock: FakeClock, capsys: pytest.CaptureFixture[str], delay, until) -> None:
+    import live_check
+
+    url = "https://www.nix.ru/item"
+    first = _budget(tmp_path, clock)
+    clock.now -= first.gap_s
+    first.reserve("mock", url)
+    clock.now += first.gap_s
+    live_check._note_pauses(first, 0, {"error": "rate_limited", "retry_after_s": delay})
+    reopened = _budget(tmp_path, clock)
+    reopened.note_pause("nix", 1, "timeout")
+    assert live_check._reset(reopened) == 0
+    end = "1970-01-01 00:16:42.5" if delay == 2.5 else f"Unix timestamp {until} s"
+    notice = f"no request before {end} UTC"
+    assert f"nix answered rate_limited; {notice}" in capsys.readouterr().out
+
+    later = _budget(tmp_path, clock)
+    clock.now = until - 1
+    pause = later.pause("nix")
+    assert pause is not None and pause["retry_after_s"] == delay and pause["until"] == until
+    with pytest.raises(live_budget.PauseActive) as refused:
+        later.reserve("mock", url)
+    assert notice in str(refused.value) and not later.ledger.load()
+    clock.now = until
+    assert later.pause("nix") is None
+    assert later.reserve("mock", url) == 0
+
+
+@pytest.mark.req("R-LIVE-PAUSE.direct")
+def test_direct_pause_filters_invalid_delays(tmp_path: Path, clock: FakeClock) -> None:
+    budget = _budget(tmp_path, clock)
+    for invalid in (0, -1, float("nan"), float("inf"), True, "1"):
+        budget.note_pause("nix", invalid, "timeout")
+        assert not budget.ledger.load_pauses()
+
+
+@pytest.mark.req("R-LIVE-PAUSE.deadline")
+def test_pause_deadline_cannot_round_down_to_now(tmp_path: Path, clock: FakeClock) -> None:
+    _budget(tmp_path, clock).note_pause("nix", 1e-20, "rate_limited")
+    with pytest.raises(live_budget.PauseActive):
+        _budget(tmp_path, clock).reserve("mock", "https://www.nix.ru/item")
 
 
 @pytest.mark.req("R-LIVE-PAUSE")

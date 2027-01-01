@@ -2860,6 +2860,7 @@
     <test file="scripts/test_live_audit.py" name="test_wb_uses_longest_cost_guarded_prefix" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_check.py" name="test_live_entrypoints_reject_relaxed_limits_before_dispatch" requirements="R-LIVE-AUDIT.child" />
     <test file="scripts/test_live_compare_pauses.py" name="test_audit_keeps_the_comparison_code_for_the_correct_ledger_group" requirements="R-LIVE-AUDIT.runner" />
+    <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_preserves_and_replays_long_pauses" requirements="R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_reads_active_ledger_groups_before_forecast" requirements="R-LIVE-AUDIT.runner" />
     <test file="scripts/test_provider_budget.py" name="test_default_cdp_compare_observation_cannot_underprice_the_next_read" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_provider_budget.py" name="test_default_cdp_forecasts_include_navigation_and_fetch" requirements="R-LIVE-AUDIT.plans" />
@@ -2995,13 +2996,17 @@
     <test file="scripts/test_live_audit.py" name="test_a_site_pause_seen_in_the_audit_is_kept_for_later_runs" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_budget.py" name="test_a_marketplace_pause_refuses_requests_there_until_it_ends" requirements="R-LIVE-PAUSE" title="A rerun 17 minutes after a 1200 s retry_after went out anyway (2026-11-17); the budget now says no." />
     <test file="scripts/test_live_budget.py" name="test_a_noted_pause_outlives_reset_and_binds_the_next_run" requirements="R-LIVE-PAUSE" />
+    <test file="scripts/test_live_budget.py" name="test_direct_pause_filters_invalid_delays" requirements="R-LIVE-PAUSE.direct" />
     <test file="scripts/test_live_budget.py" name="test_pause_added_during_wait_prevents_dispatch_but_keeps_the_booking" requirements="R-LIVE-PAUSE" />
+    <test file="scripts/test_live_budget.py" name="test_pause_deadline" requirements="R-LIVE-PAUSE.deadline" />
+    <test file="scripts/test_live_budget.py" name="test_pause_deadline_cannot_round_down_to_now" requirements="R-LIVE-PAUSE.deadline" />
     <test file="scripts/test_live_budget.py" name="test_reset_keeps_uncertain_ledger_or_pauses" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_budget.py" name="test_retry_after_reads_only_a_positive_finite_pause" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_check.py" name="test_a_tool_error_with_retry_after_pauses_the_marketplaces_the_call_used" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_check.py" name="test_manual_ali_probe_uses_shared_guards" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_compare_pauses.py" name="test_audit_keeps_the_comparison_code_for_the_correct_ledger_group" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_compare_pauses.py" name="test_compare_call_keeps_only_its_own_booked_pauses" requirements="R-LIVE-PAUSE" />
+    <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_preserves_and_replays_long_pauses" requirements="R-LIVE-PAUSE.audit" />
     <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_reads_active_ledger_groups_before_forecast" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_matrix.py" name="test_a_marketplace_still_paused_is_skipped_without_a_call" requirements="R-LIVE-PAUSE" title="The 2026-11-17 rerun went to Megamarket 17 minutes into its 1200 s pause; the matrix now skips it." />
     <test file="scripts/test_live_matrix.py" name="test_a_skipped_probe_never_becomes_the_measured_cost" requirements="R-LIVE-PAUSE" />
