@@ -4,10 +4,10 @@
 START_MODULE_CONTRACT
 PURPOSE: Generate deterministic AST traceability and tree-bound local gate evidence.
 SCOPE: --write/--check keep the static index contract; --evidence runs local CI gates
-       and writes schema-2 machine facts; --check-evidence checks recorded exits and
-       the filtered tracked working-tree digest without running gates or comparing dates.
+       in a private tracked snapshot; --check-evidence checks the exact catalog, exits
+       and the filtered tracked working-tree digest without running gates or comparing dates.
 DEPENDS: Git, local gate tools, version_sites.root_version; standard-library argparse,
-         ast, dataclasses, datetime, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, time, xml.
+         ast, dataclasses, datetime, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, venv, xml.
 LINKS: M-GRACE-INDEX, R-GRACE-INDEX, R-GRACE-INDEX.evidence.
 END_MODULE_CONTRACT
 START_MODULE_MAP
@@ -16,9 +16,12 @@ START_MODULE_MAP
   read_tests: Read function, method and class markers without importing tests.
   generate: Compute requirement states, minimal gap references and sorted XML bytes.
   tree_digest: Hash sorted tracked modes, filtered working-tree blobs and raw paths.
+  _copy_inputs: Isolate tracked inputs without losing unstaged changes or touching the original index.
+  _gate_environment: Resolve workspace packages from the snapshot before editable installations.
   run_gates: Execute the ordered local CI steps and record bounded output summaries.
   write_evidence: Write schema-2 gate results, version, digest and index counts.
-  check_evidence: Validate schema, recorded exits and the current digest; show moved paths.
+  _check_gate_records: Compare ordered names, normalized commands and exits to the local gate catalog.
+  check_evidence: Validate the schema, catalog and current digest without running gates.
   main: Dispatch index generation/checking or evidence recording/checking.
 END_MODULE_MAP
 """
@@ -31,10 +34,12 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import venv
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -353,22 +358,66 @@ def tree_digest(root: Path) -> str:
     return hashlib.sha256(b"".join(sorted(lines))).hexdigest()
 
 
+def _copy_inputs(root: Path, snapshot: Path, digest: str) -> None:
+    """Copy tracked working files, including unstaged edits, never the owner’s untracked files."""
+    if any(os.environ.get(name) for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")):
+        raise ValueError("evidence snapshot requires a normal Git working tree without redirected Git paths")
+    paths = git_output(root, ["ls-files", "-z"])
+    for raw in paths.split(b"\0"):
+        if not raw:
+            continue
+        relative = Path(os.fsdecode(raw))
+        source = root / relative
+        if source.is_symlink() or not source.resolve().is_relative_to(root) or not source.is_file():
+            raise ValueError("evidence requires present regular tracked files inside the working tree")
+        target = snapshot / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(source, target)
+    # Gate subprocesses must not discover or stage into the enclosing repository.
+    git_output(snapshot, ["init", "-q"])
+    autocrlf = git_output(root, ["config", "--default", "false", "--get", "core.autocrlf"]).decode().strip()
+    git_output(snapshot, ["config", "core.autocrlf", autocrlf])
+    git_output(snapshot, ["--literal-pathspecs", "add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"], paths)
+    if tree_digest(snapshot) != digest:
+        raise ValueError("tracked inputs changed while preparing the evidence snapshot")
+
+
+def _gate_environment(root: Path) -> tuple[str, dict[str, str]]:
+    """Use the snapshot even for children started with -I, which ignores PYTHONPATH."""
+    venv_dir = root / ".tmp" / "gate-env"
+    builder = venv.EnvBuilder(with_pip=False)
+    builder.create(str(venv_dir))
+    context = builder.ensure_directories(str(venv_dir))
+    sources = [str(path) for path in sorted((root / "packages").glob("*/src"))]
+    # Use installed dependencies, not their editable .pth redirects into the original checkout.
+    libraries = [p for p in sys.path if {"site-packages", "dist-packages"}.intersection(Path(p).parts)]
+    paths = "\n".join([*sources, *libraries, ""])
+    (Path(context.lib_path) / "snapshot.pth").write_text(paths, encoding="utf-8")
+    env = os.environ.copy()
+    # uv launches existing entry points with their own interpreter. Keep those offline and on the same sources.
+    env["PYTHONPATH"] = os.pathsep.join(sources)
+    env.update(UV_PROJECT_ENVIRONMENT=sys.prefix, UV_NO_SYNC="1", UV_OFFLINE="1")
+    return context.env_exec_cmd, env
+
+
 def _recorded(cmd: list[str]) -> list[str]:
     """The command as the committed evidence records it: the interpreter is "python", never this
     machine's path (a Windows path names the operator's account)."""
     return ["python" if part == sys.executable else part for part in cmd]
 
 
-def run_gates(root: Path) -> list[dict[str, object]]:
+def run_gates(root: Path, *, digest: str | None = None) -> list[dict[str, object]]:
+    python, env = _gate_environment(root)
     stdio_dir = root / ".tmp"
     # pytest creates --basetemp but not its parent; the pytest gates use .tmp/evidence/<gate>.
     (stdio_dir / "evidence").mkdir(parents=True, exist_ok=True)
     records: list[dict[str, object]] = []
     for name, cmd in GATES.items():
+        argv = [python, *cmd[1:]] if cmd[0] == sys.executable else cmd
         started = time.monotonic()
         try:
             with tempfile.TemporaryFile(dir=stdio_dir) as stream:
-                result = subprocess.run(cmd, cwd=root, stdout=stream, stderr=subprocess.STDOUT, check=False)
+                result = subprocess.run(argv, cwd=root, env=env, stdout=stream, stderr=subprocess.STDOUT, check=False)
                 exit_code = result.returncode
                 stream.seek(0)
                 lines = stream.read().decode("utf-8", errors="replace").splitlines()
@@ -378,18 +427,27 @@ def run_gates(root: Path) -> list[dict[str, object]]:
         seconds = round(time.monotonic() - started, 3)
         records.append({"name": name, "cmd": _recorded(cmd), "exit": exit_code, "summary": summary, "seconds": seconds})
         print(f"[M-GRACE-INDEX][BLOCK_EVIDENCE] {name}: exit={exit_code}; {summary}")
+        if digest is not None and tree_digest(root) != digest:
+            raise ValueError(f"tracked snapshot inputs changed during gate {name}")
     return records
 
 
 def write_evidence(root: Path) -> int:
     from version_sites import root_version
 
-    gates = run_gates(root)
-    result = generate(root)
+    digest = tree_digest(root)
+    with tempfile.TemporaryDirectory(dir=root / ".tmp", prefix="snapshot-") as folder:
+        snapshot = Path(folder)
+        _copy_inputs(root, snapshot, digest)
+        gates = run_gates(snapshot, digest=digest)
+        result = generate(snapshot)
+        version = root_version(snapshot)
+    if digest != tree_digest(root):
+        raise ValueError("tracked working tree changed while gates were running; not writing evidence")
     evidence = {
         "schema": 2,
-        "version": root_version(root),
-        "tree_digest": tree_digest(root),
+        "version": version,
+        "tree_digest": digest,
         "digest_excludes": list(DIGEST_EXCLUDES),
         "gates": gates,
         "index": {
@@ -402,6 +460,27 @@ def write_evidence(root: Path) -> int:
     path.write_bytes((json.dumps(evidence, sort_keys=True, indent=2) + "\n").encode("utf-8"))
     print("[M-GRACE-INDEX][BLOCK_EVIDENCE] wrote .grace/evidence/latest.json")
     return int(any(gate["exit"] != 0 for gate in gates))
+
+
+def _check_gate_records(gates: object) -> list[str]:
+    """Verify the ordered catalog and its portable argv without executing evidence content."""
+    if not isinstance(gates, list) or not gates:
+        return ["evidence gates must be a non-empty list"]
+    problems: list[str] = []
+    expected = list(GATES.items())
+    if len(gates) != len(expected):
+        problems.append(f"expected {len(expected)} gates, found {len(gates)}")
+    for number, gate in enumerate(gates, 1):
+        if not isinstance(gate, dict):
+            problems.append(f"recorded gate {number} is not an object")
+            continue
+        if number <= len(expected):
+            name, cmd = expected[number - 1]
+            if gate.get("name") != name or gate.get("cmd") != _recorded(cmd):
+                problems.append(f"recorded gate {number}: expected {name} and its exact command")
+        if type(gate.get("exit")) is not int or gate["exit"] != 0:
+            problems.append(f"recorded gate {gate.get('name', number)}: exit={gate.get('exit')}, expected 0")
+    return problems
 
 
 def check_evidence(root: Path) -> int:
@@ -417,15 +496,7 @@ def check_evidence(root: Path) -> int:
     problems: list[str] = []
     if evidence.get("schema") != 2:
         problems.append("evidence schema must be 2; run python scripts/grace_index.py --evidence")
-    gates = evidence.get("gates")
-    if not isinstance(gates, list) or not gates:
-        problems.append("evidence gates must be a non-empty list")
-    else:
-        for number, gate in enumerate(gates, 1):
-            if not isinstance(gate, dict):
-                problems.append(f"recorded gate {number} is not an object")
-            elif type(gate.get("exit")) is not int or gate["exit"] != 0:
-                problems.append(f"recorded gate {gate.get('name', number)}: exit={gate.get('exit')}, expected 0")
+    problems.extend(_check_gate_records(evidence.get("gates")))
     mismatch = evidence.get("tree_digest") != tree_digest(root)
     if mismatch:
         problems.append("tree digest mismatch; run gates and regenerate evidence for the checked tree")

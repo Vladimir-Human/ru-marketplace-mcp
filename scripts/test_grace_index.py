@@ -13,7 +13,7 @@ _tree: Plant a requirement registry and separate manual declarations.
 _cli: Exercise the generator's public CLI with file-backed output.
 _index: Read direct requirement groups from the generated XML.
 _evidence_tree: Commit a real Git tree with explicit identity and LF configuration.
-_evidence_cli: Exercise public evidence modes with only GATES replaced by trivial subprocesses.
+_evidence_cli: Use a small gate catalog and make any rerun in check mode a hard failure.
 test_*: Assert the brief's observable behavior independently of implementation.
 END_MODULE_MAP
 """
@@ -422,14 +422,18 @@ def _evidence_tree(root: Path) -> Path:
 
 
 def _evidence_cli(root: Path, mode: str, gates: dict[str, list[str]] | None = None) -> tuple[int, str]:
-    """Only fake the costly gate list; run the real CLI/digest/git/file operations."""
+    """Keep the catalog identical for checking; a rerun must fail even if the gates would pass."""
+    trap = ""
+    if mode == "--check-evidence":
+        trap = "ns['main'].__globals__['run_gates']=lambda *a, **k:sys.exit(9); "
     runner = (
         "import json,runpy,sys; "
         "from pathlib import Path; "
         "sys.path.insert(0,str(Path(sys.argv[1]).parent)); "
         "ns=runpy.run_path(sys.argv[1]); "
         "ns['main'].__globals__['GATES']=json.loads(sys.argv[4]); "
-        "raise SystemExit(ns['main'](['--root',sys.argv[2],sys.argv[3]]))"
+        + trap
+        + "raise SystemExit(ns['main'](['--root',sys.argv[2],sys.argv[3]]))"
     )
     output = root / ".tmp/evidence-cli.log"
     with output.open("wb") as stream:
@@ -446,6 +450,98 @@ def _evidence_cli(root: Path, mode: str, gates: dict[str, list[str]] | None = No
 
 def _evidence(root: Path) -> dict:
     return json.loads((root / ".grace/evidence/latest.json").read_bytes())
+
+
+@pytest.mark.req("R-GRACE-INDEX.evidence")
+def test_check_requires_every_recorded_gate_and_its_exact_command(tmp_path: Path) -> None:
+    root = _evidence_tree(tmp_path)
+    code, output = _evidence_cli(root, "--evidence")
+    assert code == 0, output
+    path = root / ".grace/evidence/latest.json"
+    evidence = _evidence(root)
+    first, second = evidence["gates"]
+    variants = {
+        "exit only": [{"exit": 0}],
+        "missing": [first],
+        "duplicate": [first, first],
+        "extra": [first, second, first | {"name": "extra"}],
+        "unknown": [first, second | {"name": "extra"}],
+        "bad command": [first | {"cmd": [*first["cmd"], "--extra"]}, second],
+        "swapped": [first | {"cmd": second["cmd"]}, second | {"cmd": first["cmd"]}],
+        "bad name type": [first, second | {"name": []}],
+        "bad command type": [first | {"cmd": "python"}, second],
+        "bad exit type": [first | {"exit": False}, second],
+    }
+    problems = []
+    for label, gates in variants.items():
+        path.write_text(json.dumps(evidence | {"gates": gates}), encoding="utf-8")
+        code, output = _evidence_cli(root, "--check-evidence")
+        if code != 1 or "gate" not in output.lower():
+            problems.append((label, code, output))
+    assert not problems
+
+
+@pytest.mark.req("R-GRACE-INDEX.evidence")
+@pytest.mark.parametrize("restore", [False, True])
+def test_changed_gate_inputs_cannot_be_published(tmp_path: Path, restore: bool) -> None:
+    root = _evidence_tree(tmp_path)
+    mutate = "from pathlib import Path; Path('pyproject.toml').write_text('[project]\\nversion = \"1.2.4\"\\n')"
+    gates = {**PASS_GATES, "edit": [sys.executable, "-c", mutate]}
+    if restore:
+        gates["undo"] = [sys.executable, "-c", mutate.replace("1.2.4", "1.2.3")]
+    code, output = _evidence_cli(root, "--evidence", gates)
+    assert "edit: exit=0" in output, output
+    assert code == 1 and "changed" in output, output
+    assert not (root / ".grace/evidence/latest.json").exists()
+    assert "1.2.3" in (root / "pyproject.toml").read_text(encoding="utf-8")
+
+
+@pytest.mark.req("R-GRACE-INDEX.evidence")
+def test_gates_read_tracked_working_copy_without_transient_edits(tmp_path: Path) -> None:
+    root = _evidence_tree(tmp_path)
+    path = root / "src/tracked.py"
+    path.write_text("value = 10", encoding="utf-8")
+    _git(root, "add", "src")
+    path.write_text("value = 11", encoding="utf-8")
+    # Simulate an editor changing and restoring the source while a gate reads it.
+    reader = (
+        "from pathlib import Path; from src import tracked; "
+        f"live=Path({str(path)!r}); live.write_text('value = 12'); "
+        "seen=Path('src/tracked.py').read_text(); live.write_text('value = 11'); "
+        "assert seen=='value = 11' and tracked.value==11; print('verified unstaged')"
+    )
+    code, output = _evidence_cli(root, "--evidence", {"reader": [sys.executable, "-c", reader]})
+    assert code == 0, output
+    assert _evidence(root)["gates"][0]["summary"] == "verified unstaged"
+
+
+@pytest.mark.req("R-GRACE-INDEX.evidence")
+def test_gates_reject_change_to_original_while_running(tmp_path: Path) -> None:
+    root = _evidence_tree(tmp_path)
+    path = root / "src/naïve file.txt"
+    mutate = f"from pathlib import Path; Path({str(path)!r}).write_bytes(b'different')"
+    gates = {**PASS_GATES, "external": [sys.executable, "-c", mutate]}
+    code, output = _evidence_cli(root, "--evidence", gates)
+    assert "external: exit=0" in output, output
+    assert code == 1 and "changed" in output, output
+    assert not (root / ".grace/evidence/latest.json").exists()
+
+
+@pytest.mark.req("R-GRACE-INDEX.evidence")
+@pytest.mark.parametrize("isolated", [False, True])
+def test_gate_interpreters_import_the_snapshot_including_isolated_mode(tmp_path: Path, isolated: bool) -> None:
+    root = _evidence_tree(tmp_path)
+    _write(root, "packages/sample/src/snapshot_package/__init__.py", "value = 1\n")
+    _git(root, "add", "packages")
+    check = (
+        "from pathlib import Path; import snapshot_package as pkg; "
+        "assert Path(pkg.__file__).is_relative_to(Path.cwd()); assert pkg.value == 1; print('found local package')"
+    )
+    flags = ["-I"] if isolated else []
+    gates = {"package": [sys.executable, *flags, "-c", check]}
+    code, output = _evidence_cli(root, "--evidence", gates)
+    assert code == 0, output
+    assert _evidence(root)["gates"][0]["summary"] == "found local package"
 
 
 @pytest.mark.req("R-GRACE-INDEX.evidence")
@@ -475,7 +571,7 @@ def test_evidence_then_check_passes_and_records_only_machine_facts(tmp_path: Pat
     # Check must run no gate and must ignore timestamp freshness.
     evidence["checked_on_utc"] = "2000-01-01T00:00:00+00:00"
     path.write_text(json.dumps(evidence), encoding="utf-8")
-    code, output = _evidence_cli(root, "--check-evidence", {"must not run": [sys.executable, "-c", "exit(9)"]})
+    code, output = _evidence_cli(root, "--check-evidence", PASS_GATES)
     assert code == 0, output
     # Missing, malformed and legacy evidence must never count as a checked tree.
     for invalid in ("{", "[]", json.dumps(evidence | {"schema": 1})):
