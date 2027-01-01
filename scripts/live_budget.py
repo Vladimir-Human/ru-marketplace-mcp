@@ -40,6 +40,7 @@ START_MODULE_MAP
   source_group         marketplace group for a host
   retry_after          the (code, seconds) pause a tool error asks for
   is_loopback          local CDP hosts that are not counted
+  _fetch_url           charge explicit browser fetches to the page origin or the named API host
   _window_open_url     the URL a window.open() evaluation would load
   _ledger_lock         the cross-process lock around the ledger file
   _install_browser_providers  charge isolated navigation and catalog reader calls; refuse unmetered providers
@@ -531,12 +532,21 @@ _YANDEX_EDA_CARD_POST = (
 
 
 def _fetch_url(expression: Any, arg: Any, page: Any) -> str | None:
-    """The URL of an explicit fetch or the generated Yandex Eda card POST."""
+    """Resolve a shipped fetch argument, or the generated Yandex Eda card POST."""
     js = str(expression)
     if "fetch(" not in js:
         return None
-    if isinstance(arg, dict) and isinstance(arg.get("url"), str):
-        return arg["url"]
+    if isinstance(arg, (dict, list, tuple)):
+        # AV and Dixy use {url: path}; Gold Apple and Petrovich use [target, cap, wait].
+        # Book new shapes by host only, never a search term or product id.
+        target = arg.get("url") if isinstance(arg, dict) else arg[0] if arg else None
+        if not isinstance(target, str) or "\\" in target or target.startswith("//"):
+            raise BudgetExhausted("ambiguous in-page fetch target")
+        if target.startswith("/"):
+            return _provider_origin(getattr(page, "url", ""))
+        if not target.lower().startswith(("https://", "http://")) or not urlsplit(target).hostname:
+            raise BudgetExhausted("missing in-page fetch host")
+        return target if isinstance(arg, dict) else _provider_origin(target)
     # render_json passes this extractor without an arg. Only recognize the
     # generator's known same-origin POST, not arbitrary relative fetches. Book
     # before evaluation even if the extractor may return early on a challenge.

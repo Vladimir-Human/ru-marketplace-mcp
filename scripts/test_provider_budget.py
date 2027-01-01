@@ -1,9 +1,9 @@
 """Provider dispatch must not introduce an unmetered route in an operator live run."""
 # START_MODULE_CONTRACT
-# PURPOSE: Prove the existing ledger owns alternate navigation, projection and in-page request admission.
+# PURPOSE: Prove ledger admission and cold-call estimates for default and alternative browser providers.
 # SCOPE: Offline, disposable file ledger; replace only the clock and browser/host boundaries.
-# DEPENDS: M-LIVE-BUDGET; M-PROVIDERS; M-BROWSER-BRIDGE; M-PLAYWRIGHT-PROVIDER; pytest.
-# LINKS: R-LIVE-BUDGET; R-LIVE-PAUSE; R-BROWSER-PROVIDER; R-BROWSER-BRIDGE.
+# DEPENDS: M-LIVE-BUDGET; M-LIVE-AUDIT; M-LIVE-MATRIX; M-PROVIDERS; M-BROWSER-BRIDGE; M-PLAYWRIGHT-PROVIDER; pytest.
+# LINKS: R-LIVE-BUDGET; R-LIVE-PAUSE; R-BROWSER-PROVIDER; R-BROWSER-BRIDGE; R-LIVE-MATRIX.guard; R-LIVE-AUDIT.plans.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # rig: Record would-be outbound reads and use deterministic gap accounting.
@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
 import json
 import os
 import sys
@@ -33,6 +34,7 @@ from mcp_core.transport.providers import read_public_snapshot, use_browser_provi
 from playwright.async_api import Page
 
 sys.path.insert(0, str(Path(__file__).parent))
+import live_audit
 import live_budget
 
 PROVIDER = "MARKETPLACE_BROWSER_PROVIDER"
@@ -95,6 +97,98 @@ def rig(monkeypatch, tmp_path):
     yield SimpleNamespace(clock=clock, calls=calls, ledger=ledger, install=install)
     live_budget.uninstall()
     assert budget.snapshot()["in_flight"] == 0
+
+
+# START_BLOCK_DEFAULT_CDP_FETCHES
+@pytest.mark.req("R-LIVE-BUDGET", "R-BROWSER-PROVIDER")
+@pytest.mark.parametrize("raw", [False, True], ids=["page", "raw"])
+@pytest.mark.parametrize("cap", [1, 2], ids=["refused", "booked"])
+@pytest.mark.parametrize(
+    "source, arg, origin",
+    [
+        ("av", {"url": "/search?q=private-query"}, "https://av.ru/"),
+        ("dixy", {"url": "/product/private-query/"}, "https://dixy.ru/"),
+        ("goldapple", ["/front/api/search/autocomplete?q=private-query", 4096, 500], "https://goldapple.ru/"),
+        ("petrovich", ["https://api.petrovich.ru/catalog/v5/private-query", 4096, 500], "https://api.petrovich.ru/"),
+    ],
+)
+def test_default_cdp_reserves_catalog_fetch_before_sending(rig, monkeypatch, capsys, source, arg, origin, cap, raw):
+    """Exercise the actual connector scripts on both transports, replacing only the browser edges."""
+    server = importlib.import_module(BY_NAME[source].module)
+    script = server._JS_FETCH if isinstance(arg, dict) else server._INPAGE_FETCH_JS
+    page_type = chrome_cdp._RawCdpPage if raw else Page
+    hook = "_raw_cdp_page" if raw else "_playwright_page"
+
+    async def evaluate(page, expression, argument):
+        assert (page.url, expression, argument) == (server.HOME_URL, script, arg)
+        rig.calls.append(("fetch", rig.clock.now))
+
+    @asynccontextmanager
+    async def visit(url):
+        rig.calls.append(("load", rig.clock.now))
+        yield SimpleNamespace(url=url)
+
+    monkeypatch.setattr(page_type, "evaluate", evaluate)
+    monkeypatch.setattr(chrome_cdp, hook, visit)
+    meter = rig.install(per_source=cap)
+
+    async def run():
+        async with getattr(chrome_cdp, hook)(server.HOME_URL) as page:
+            if cap == 1:
+                with pytest.raises(live_budget.BudgetExhausted, match=f"{source}: 1/1"):
+                    await page_type.evaluate(page, script, arg)
+            else:
+                await page_type.evaluate(page, script, arg)
+
+    asyncio.run(run())
+    assert rig.calls == [("load", 1000.0), ("fetch", 1003.0)][:cap]
+    assert meter.refused == ([source] if cap == 1 else [])
+    entries = rig.ledger.load()
+    assert [entry["group"] for entry in entries] == [source] * cap
+    if cap == 2:
+        assert (entries[1]["kind"], entries[1]["url"]) == ("in-page fetch", origin)
+    assert "private-query" not in capsys.readouterr().err + str(entries)
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+@pytest.mark.parametrize("url", ["//another.example/path", "/\\another.example/path", "", None])
+def test_default_cdp_refuses_ambiguous_fetch_arguments(rig, url):
+    rig.install()
+    page = SimpleNamespace(url="https://dixy.ru/")
+    with pytest.raises(live_budget.BudgetExhausted):
+        asyncio.run(Page.evaluate(page, "await fetch(args.url)", {"url": url}))
+    assert rig.calls == [] and rig.ledger.load() == []
+
+
+@pytest.mark.req("R-LIVE-MATRIX.guard", "R-LIVE-AUDIT.plans")
+@pytest.mark.parametrize("source", ["av", "dixy", "goldapple", "petrovich"])
+def test_default_cdp_forecasts_include_navigation_and_fetch(source):
+    cases = live_audit.load_cases()
+    group = list(cases["fixed_queries"]).index(source) // live_audit.PHASE_B_WIDTH + 1
+    ids = {source: ["101", "102", "103"]}
+    plan = live_audit.plan_run(cases, ids, {}, "B", group)
+    offers = [call for call in plan if call["source"] == source]
+    assert [call["costs"][source] for call in offers] == [2, 1, 2, 1]
+    for kind in ("listing", "card"):
+        expected = live_audit.live_matrix._expected_cost
+        assert expected([], source, kind) == 2
+        for measured in (0, 1, 2, 4):
+            row = {"source": source, kind: {"requests": measured, "error_code": None}}
+            assert expected([row], source, kind) == max(2, measured)
+
+
+@pytest.mark.req("R-LIVE-MATRIX.guard", "R-LIVE-AUDIT.plans")
+def test_default_cdp_compare_observation_cannot_underprice_the_next_read():
+    cases = live_audit.load_cases()
+    call = {"source": "compare", "args": {"sources": ["av", "dixy", "petrovich", "goldapple"]}}
+    row = {"requests": 5, "requests_by_source": {"dixy": 1, "petrovich": 4}}
+    measured = {}
+    live_audit._observe_costs(call, row, cases, measured)
+    assert [measured[name, "listing"] for name in call["args"]["sources"]] == [2, 2, 4, 2]
+    assert row["requests"] == 5
+
+
+# END_BLOCK_DEFAULT_CDP_FETCHES
 
 
 class Reader:

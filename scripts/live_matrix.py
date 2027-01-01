@@ -49,7 +49,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 AUDIT_CASES_PATH = REPO_ROOT / "scripts" / "audit_cases.json"
 PLAN_LIMIT = 36
 SOURCE_LIMIT = 7
-SEED_COSTS = {("ozon", "listing"): 3, ("yandex_eda", "card"): 2}
+# A cache hit (or a ledger that counted navigation alone) is not a cold-call estimate.
+_LOAD_AND_FETCH = {
+    (source, kind) for source in ("av", "dixy", "goldapple", "petrovich") for kind in ("listing", "card")
+} | {("yandex_eda", "card")}
+SEED_COSTS = {**dict.fromkeys(_LOAD_AND_FETCH, 2), ("ozon", "listing"): 3}
 BOUND_INPUTS = ("article", "card_handle")
 
 # START_BLOCK_CASES_AND_STATES
@@ -255,8 +259,7 @@ def _attempted_probe(probe: Any) -> bool:
 
 
 def _planned_cost(source: str, kind: str, measured: int) -> int:
-    # A previous cache hit or an older navigation-only ledger misses the uncached POST.
-    return max(2, measured) if (source, kind) == ("yandex_eda", "card") else measured
+    return max(2, measured) if (source, kind) in _LOAD_AND_FETCH else measured
 
 
 def _expected_cost(history: list[dict[str, Any]], source: str, kind: str) -> int:

@@ -1032,7 +1032,8 @@ def _observe_costs(
     source = call["source"]
     if source == "compare":
         for name in call["args"]["sources"]:
-            measured[(name, "listing")] = row["requests_by_source"].get(_group(cases, name), 0)
+            requests = row["requests_by_source"].get(_group(cases, name), 0)
+            measured[(name, "listing")] = live_matrix._planned_cost(name, "listing", requests)
     elif source in cases["fixed_queries"]:
         kind = "card" if call["kind"] == "verify" else call["kind"]
         spent = live_matrix._planned_cost(source, kind, spent)

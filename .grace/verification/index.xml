@@ -271,6 +271,7 @@
     <test file="packages/pyaterochka-connector/tests/test_snapshot_cache.py" name="test_wire_keeps_the_string_tier_and_proves_the_channel" requirements="R-BROWSER-PROVIDER" />
     <test file="packages/wb-connector/tests/test_dom_provider.py" name="test_dom_transport_does_not_import_browser_sdk" requirements="R-BROWSER-PROVIDER" />
     <test file="packages/wb-connector/tests/test_dom_provider_without_sdk.py" name="test_granted_wb_dom_reader_without_playwright" requirements="R-BROWSER-PROVIDER" />
+    <test file="scripts/test_provider_budget.py" name="test_default_cdp_reserves_catalog_fetch_before_sending" requirements="R-BROWSER-PROVIDER" title="Exercise the actual connector scripts on both transports, replacing only the browser edges." />
     <test file="scripts/test_provider_budget.py" name="test_isolated_load_and_explicit_cdp_fallback_share_one_total" requirements="R-BROWSER-PROVIDER" />
     <test file="scripts/test_provider_budget.py" name="test_same_origin_fetch_costs_one_more_request_not_two" requirements="R-BROWSER-PROVIDER" />
     <test file="scripts/test_provider_budget.py" name="test_uninstrumented_adapter_is_not_live_capable" requirements="R-BROWSER-PROVIDER" />
@@ -2853,6 +2854,8 @@
     <test file="scripts/test_live_check.py" name="test_live_entrypoints_reject_relaxed_limits_before_dispatch" requirements="R-LIVE-AUDIT.child" />
     <test file="scripts/test_live_compare_pauses.py" name="test_audit_keeps_the_comparison_code_for_the_correct_ledger_group" requirements="R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_reads_active_ledger_groups_before_forecast" requirements="R-LIVE-AUDIT.runner" />
+    <test file="scripts/test_provider_budget.py" name="test_default_cdp_compare_observation_cannot_underprice_the_next_read" requirements="R-LIVE-AUDIT.plans" />
+    <test file="scripts/test_provider_budget.py" name="test_default_cdp_forecasts_include_navigation_and_fetch" requirements="R-LIVE-AUDIT.plans" />
   </requirement>
   <requirement id="R-LIVE-BUDGET" kind="requirement" state="tested">
     <test file="packages/aliexpress-connector/tests/test_parser_live.py" name="test_live_cdp_reads_a_real_grid_and_card" requirements="R-LIVE-BUDGET" title="The whole two-hop flow against the operator's Chrome." />
@@ -2898,6 +2901,8 @@
     <test file="scripts/test_live_conftest.py" name="test_an_offline_selection_imports_no_budget" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_conftest.py" name="test_other_failures_and_offline_tests_still_fail" requirements="R-LIVE-BUDGET" title="Only a budget refusal on a live test is a skip: a real failure of a live" />
     <test file="scripts/test_provider_budget.py" name="test_controlled_read_charges_before_its_only_owner_call" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_provider_budget.py" name="test_default_cdp_refuses_ambiguous_fetch_arguments" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_provider_budget.py" name="test_default_cdp_reserves_catalog_fetch_before_sending" requirements="R-LIVE-BUDGET" title="Exercise the actual connector scripts on both transports, replacing only the browser edges." />
     <test file="scripts/test_provider_budget.py" name="test_disabled_consent_never_spends_the_readers_budget" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_provider_budget.py" name="test_expired_grant_cannot_be_used_after_the_budget_gap" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_provider_budget.py" name="test_isolated_load_and_explicit_cdp_fallback_share_one_total" requirements="R-LIVE-BUDGET" />
@@ -2959,6 +2964,8 @@
     <test file="scripts/test_live_matrix.py" name="test_whole_run_refused_by_ledger_exits_three_without_calls" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_wrong_native_card_cannot_pass" requirements="R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_yandex_delta_requires_same_product_and_known_same_offer_sku" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.delta" />
+    <test file="scripts/test_provider_budget.py" name="test_default_cdp_compare_observation_cannot_underprice_the_next_read" requirements="R-LIVE-MATRIX.guard" />
+    <test file="scripts/test_provider_budget.py" name="test_default_cdp_forecasts_include_navigation_and_fetch" requirements="R-LIVE-MATRIX.guard" />
     <test file="scripts/test_release_matrix_diff.py" name="test_actual_runtime_errors_are_not_reported_as_workspace_setup" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_clean_python_reports_missing_workspace_instead_of_regression" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_healthy_candidate_surfaces_recorded_rub_disagreement_without_changing_verdict" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
