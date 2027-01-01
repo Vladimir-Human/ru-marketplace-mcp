@@ -2,14 +2,16 @@
 
 # START_MODULE_CONTRACT
 # PURPOSE: Pin the grocery advisor to explicit card evidence and hard ingredient/trace decisions.
+# KEYWORDS: peanut, clipped warnings, duplicate headings, trace clearance.
 # SCOPE: Pure domain examples, committed native captures, and offline callback boundaries only.
 # DEPENDS: pytest, fastmcp, pydantic, mcp_core registry/errors, compare_connector and registered native parsers.
-# LINKS: M-GROCERY-ADVISOR; M-ADVISOR-MODELS; R-GROCERY-ADVISOR; R-OFFLINE; R-INPUT-TRUST.
+# LINKS: M-GROCERY-ADVISOR; M-ADVISOR-MODELS; M-PEREKRESTOK-PARSER; R-GROCERY-ADVISOR; R-OFFLINE; R-INPUT-TRUST.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # Request and ranking tests: Validate strict inputs and distinguish label merit, coverage and pack costs.
 # Exclusion tests: Missing, contradictory and positive evidence cannot leak into any pick.
 # _fixture / _coffee: Reuse pinned captures and actual registry models without inventing markup.
+# _perekrestok_coffee: Exercise repeated, incomplete and complete native display values before exclusion screening.
 # Source tests: Replay native search/card through the public adapters and isolate interrupted reads.
 # END_MODULE_MAP
 
@@ -335,6 +337,79 @@ def test_native_coffee_trace_warning_cannot_grant_clearance(
     assert result.best_budget is None and result.best_value is None and advice.compare_query is None
     assert advice.restriction.matched == (["арахис"] if status == "excluded" else [])
     assert advice.restriction.unknown == (["арахис"] if status == "unknown" else [])
+
+
+def _perekrestok_coffee(product_id: str, rows: list[tuple[str, object]]) -> tuple[dict, list[str]]:
+    native = import_module(BY_NAME["perekrestok"].module)
+    # Exercise the native list-to-map projection, before duplicate headings can disappear.
+    items = [{"title": title, "displayValues": values} for title, values in rows]
+    content = {
+        "plu": product_id,
+        "title": "Кофе зерновой Арабика, 250 г",
+        "masterData": {"weight": 250},
+        "priceTag": {"price": 49900},
+        "balanceState": "many",
+        "features": [{"items": items}],
+    }
+    card, warnings = native.parser.parse_card_payload({"content": content}, requested_id=product_id, tier="cdp")
+    return card.model_dump(mode="json", by_alias=False), warnings
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions", "R-GROCERY-ADVISOR.ranking", "R-OFFLINE")
+@pytest.mark.parametrize(
+    ("extra", "status"),
+    [
+        ([("Может содержать", ["соя", "кунжут", "молоко", "орехи", "арахис"])], "unknown"),
+        ([("Может содержать", ["арахис"]), ("Может содержать", ["соя"])], "excluded"),
+        ([("Может содержать", [])], "unknown"),
+        ([("Может содержать", ["соя", " "])], "unknown"),
+        ([("", ["арахис"])], "unknown"),
+        ([("Не содержит следов", ["соя"]), ("Не содержит следов", ["арахис"])], "unknown"),
+    ],
+    ids=["fifth-value", "repeated-warning", "empty-warning", "empty-member", "empty-heading", "conflicting-negative"],
+)
+def test_perekrestok_native_warning_loss_vetoes_picks_and_alternatives(
+    extra: list[tuple[str, object]], status: str
+) -> None:
+    base = [("Состав", ["кофе"]), ("Сорт кофе", ["Арабика"]), ("Не содержит следов", ["арахис"])]
+    card, notices = _perekrestok_coffee("1234567", [*base, *extra])
+    clean, clean_notices = _perekrestok_coffee(
+        "1234568", [*base, ("Может содержать", ["соя", "кунжут", "молоко", "орехи"])]
+    )
+
+    def evidence(raw: dict) -> ProductEvidence:
+        offer = MarketOffer(source="perekrestok", product_id=raw["product_id"], title=raw["title"])
+        return card_evidence(offer, raw)
+
+    request = AdvisorRequest(query="кофе", exclude_ingredients=["арахис"])
+    result = evaluate_products(request, [evidence(card), evidence(clean)])
+    rows = {row.product_id: row for row in result.products}
+    rejected, accepted = rows[card["product_id"]], rows[clean["product_id"]]
+    assert (rejected.restriction.status, rejected.decision) == (status, "avoid" if status == "excluded" else "unknown")
+    assert rejected.restriction.matched == (["арахис"] if status == "excluded" else [])
+    assert rejected.facts["ingredients"] == "кофе" and rejected.facts["coffee_variety"] == "Арабика"
+    assert "trace_free" not in rejected.facts and rejected.compare_query is None
+    assert accepted.restriction.status == "no_match" and accepted.decision == "recommended"
+    assert result.best_quality == result.best_budget == accepted.ref and result.best_value is None
+    assert not accepted.alternatives and rejected.alternatives == [accepted.ref]
+    assert not clean_notices and any(note.startswith("info:incomplete_labels:") for note in notices)
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions", "R-INPUT-TRUST")
+def test_perekrestok_partial_features_stay_bounded_without_echoing_unreadable_values() -> None:
+    negative = "НЕ СО\u200bДЕРЖИТ СЛЕДОВ:"
+    rows = [
+        (negative, ["арахис"]),
+        ("Состав", ["кофе"]),
+        ("Может содержать", ["соя", {"title": "not-public"}]),
+        ("Аллергены", ["а" * 80 + "not-public"]),
+        ("Возможны следы", ["соя", "кунжут", "молоко", "орехи"]),
+        ("Возможны следы", ["not-public"]),
+    ]
+    card, notes = _perekrestok_coffee("1234567", rows)
+    assert negative not in card["features"] and card["features"]["Состав"] == "кофе"
+    assert card["features"]["Может содержать"] == "соя" and len(card["features"]["Аллергены"]) <= 80
+    assert notes and "not-public" not in json.dumps([card, notes])
 
 
 @pytest.mark.req("R-GROCERY-ADVISOR.evidence", "R-NO-FABRICATION")

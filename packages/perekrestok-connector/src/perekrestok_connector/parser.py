@@ -21,9 +21,11 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Pure PLU/URL validation, ServicePipe detection and customer API JSON parsing for perekrestok.ru.
+# KEYWORDS: trace clearance, repeated headings, clipped warnings, display values.
 # SCOPE: Pure parsing and validation only; no browser, HTTP, cache, env or filesystem I/O.
-# DEPENDS: mcp_core.kit, mcp_core.resilience; models_output; stdlib math,re,typing,urllib.parse.
+# DEPENDS: mcp_core.kit, mcp_core.resilience, mcp_core.text_norm; models_output; stdlib math,re,typing,urllib.parse.
 # LINKS: M-PEREKRESTOK; M-PEREKRESTOK-PARSER; M-KIT; M-RESILIENCE; R-PEREKRESTOK-CONNECTOR; R-NO-FABRICATION; R-INPUT-TRUST; R-NO-PERSONAL-DATA.
+#        M-TEXT-NORM; R-GROCERY-ADVISOR.exclusions.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # extract_product_id: Validate positive 2..12-digit PLU or PAGE_HOSTS perekrestok.ru product URL.
@@ -34,6 +36,7 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 # resolve_price_tag: Convert kopecks and separate everyday, old and conditional prices; clear on OOS.
 # parse_master_data: Resolve unit ('шт'/'кг'/'100 г'), is_weighted, weight_g, volume_ml and package_text.
 # parse_search_feed: Parse /catalog/product/feed JSON into (items, has_next_page).
+# _extract_brand_and_features: Keep bounded repeated warnings and withhold incomplete trace-free claims.
 # parse_card_payload: Parse /catalog/product/plu<plu> JSON into (PerekrestokCardResponse, warnings).
 # END_MODULE_MAP
 
@@ -46,6 +49,7 @@ from typing import Any
 
 from mcp_core import resilience as R
 from mcp_core.kit import on_bot_check_page, page_link, url_on_hosts
+from mcp_core.text_norm import normalize_text
 
 from perekrestok_connector.models_output import PerekrestokCardResponse, PerekrestokSearchItemOut
 
@@ -457,7 +461,17 @@ def parse_search_feed(
     return out, has_next
 
 
-def _extract_brand_and_features(content: dict[str, Any]) -> tuple[str | None, dict[str, str]]:
+_DISPLAY_VALUES_LIMIT = 4
+_DISPLAY_ITEM_CHARS = 80
+
+
+# START_CONTRACT: _extract_brand_and_features
+# PURPOSE: Do not let a bounded feature map turn missed or conflicting warnings into evidence of absence.
+# INPUTS: Native card content with grouped feature items.
+# OUTPUTS: Brand, public features and whether any declarations were lost or disputed.
+# SIDE_EFFECTS: None.
+# END_CONTRACT: _extract_brand_and_features
+def _extract_brand_and_features(content: dict[str, Any]) -> tuple[str | None, dict[str, str], bool]:
     brand: str | None = None
     primary_info = content.get("primaryInfo")
     if isinstance(primary_info, list):
@@ -470,32 +484,62 @@ def _extract_brand_and_features(content: dict[str, Any]) -> tuple[str | None, di
                 if brand:
                     break
 
-    features: dict[str, str] = {}
+    # Do not flatten a nested object into one apparently complete (or private) display value.
+    incomplete = False
+
+    def feature_text(raw: object, limit: int) -> str:
+        nonlocal incomplete
+        text = " ".join(raw.split()) if isinstance(raw, str) else ""
+        if not text or len(text) > limit:
+            incomplete = True
+        return text[:limit]
+
+    labels: dict[str, tuple[str, list[str]]] = {}
     groups = content.get("features")
     if isinstance(groups, list):
         for group in groups:
-            if not isinstance(group, dict):
-                continue
-            items = group.get("items")
-            if not isinstance(items, list):
+            items = group.get("items") if isinstance(group, dict) else None
+            if not isinstance(items, list) or not items:
+                incomplete = True
                 continue
             for entry in items:
                 if not isinstance(entry, dict):
+                    incomplete = True
                     continue
-                key = _clean_text(entry.get("title"), max_len=60)
+                key = feature_text(entry.get("title"), 60)
                 disp = entry.get("displayValues")
-                if isinstance(disp, list) and disp:
-                    vals = [_clean_text(v, max_len=80) for v in disp[:4]]
-                    val_str = ", ".join(v for v in vals if v)
+                if isinstance(disp, list):
+                    if len(disp) > _DISPLAY_VALUES_LIMIT:
+                        incomplete = True
+                    values = [feature_text(v, _DISPLAY_ITEM_CHARS) for v in disp[:_DISPLAY_VALUES_LIMIT]]
                 else:
-                    val_str = _clean_text(disp, max_len=120) or ""
-                if not key or not val_str:
+                    values = [feature_text(disp, 120)]
+                values = [v for v in values if v]
+                if not key or not values:
+                    incomplete = True
                     continue
                 if key.lower() == "бренд" and brand is None:
-                    brand = val_str
-                if len(features) < 20:
-                    features[key] = val_str
-    return brand, features
+                    brand = ", ".join(values)
+                # Match the advisor’s heading normalization, including a trailing colon.
+                name = " ".join(normalize_text(key).casefold().replace("ё", "е").split()).removesuffix(":").rstrip()
+                if name in labels:
+                    original, previous = labels[name]
+                    if previous != values:
+                        incomplete = True
+                        # Repeated headings share the same display budget. Never overwrite an earlier risk.
+                        combined = (previous + values)[:_DISPLAY_VALUES_LIMIT]
+                        labels[name] = original, [v[:_DISPLAY_ITEM_CHARS] for v in combined]
+                elif len(labels) < 20:
+                    labels[name] = key, values
+                else:
+                    incomplete = True
+
+    # The card can be consumed without its separate warnings. Remove only the negative
+    # declaration at the point of loss, independent of which of the groups came first.
+    if incomplete:
+        labels.pop("не содержит следов", None)
+    features = {key: ", ".join(values) for key, values in labels.values()}
+    return brand, features, incomplete
 
 
 def parse_card_payload(
@@ -524,12 +568,14 @@ def parse_card_payload(
         content.get("priceTag"), is_available=avail
     )
     unit, is_weighted, weight_g, volume_ml, package_text = parse_master_data(md)
-    brand, features = _extract_brand_and_features(content)
+    brand, features, incomplete = _extract_brand_and_features(content)
 
     cat_obj = content.get("primaryCategory")
     category = _clean_text(cat_obj.get("title"), max_len=120) if isinstance(cat_obj, dict) else None
 
     warnings: list[str] = []
+    if incomplete:
+        warnings.append("info:incomplete_labels: Perekrestok features are incomplete or conflicting")
     if avail is not False and price_rub is None:
         if card_price_rub is not None:
             warnings.append(

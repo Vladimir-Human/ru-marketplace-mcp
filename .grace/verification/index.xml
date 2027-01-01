@@ -2337,6 +2337,8 @@
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_native_public_callbacks_read_only_search_and_one_card" requirements="R-GROCERY-ADVISOR.evidence,R-GROCERY-ADVISOR.sources" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_only_selected_store_handles_are_admissible_even_for_pure_evaluation" requirements="R-GROCERY-ADVISOR.request" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_oversized_failed_store_diagnostic_preserves_the_error_without_breaking_the_reply" requirements="R-GROCERY-ADVISOR.sources" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_perekrestok_native_warning_loss_vetoes_picks_and_alternatives" requirements="R-GROCERY-ADVISOR.exclusions,R-GROCERY-ADVISOR.ranking" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_perekrestok_partial_features_stay_bounded_without_echoing_unreadable_values" requirements="R-GROCERY-ADVISOR.exclusions" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_price_never_scores_and_budget_is_a_separate_pack_constraint" requirements="R-GROCERY-ADVISOR.ranking" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_unambiguous_labelled_oil_grade_not_blends_or_conflicting_claims" requirements="R-GROCERY-ADVISOR.evidence" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_unpriced_quality_leader_criteria_uncertainty_and_handoff" requirements="R-GROCERY-ADVISOR.evidence,R-GROCERY-ADVISOR.ranking" />
@@ -2656,6 +2658,7 @@
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_invalid_request_rejected_before_dispatch" requirements="R-INPUT-TRUST" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mismatched_card_is_not_evidence" requirements="R-INPUT-TRUST" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_only_selected_store_handles_are_admissible_even_for_pure_evaluation" requirements="R-INPUT-TRUST" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_perekrestok_partial_features_stay_bounded_without_echoing_unreadable_values" requirements="R-INPUT-TRUST" />
     <test file="packages/compare-connector/tests/test_grocery_tools.py" name="test_strict_rejections_are_typed_and_precede_any_source_read" requirements="R-INPUT-TRUST" />
     <test file="packages/compare-connector/tests/test_ingredient_evidence.py" name="test_inflected_risk_beats_literal_negative_trace_list" requirements="R-INPUT-TRUST" />
     <test file="packages/compare-connector/tests/test_ingredient_evidence.py" name="test_no_clearance_by_translation_or_by_ignoring_qualifiers" requirements="R-INPUT-TRUST" />
@@ -3885,6 +3888,7 @@
     <test file="packages/compare-connector/tests/test_feedback_replay.py" name="test_approved_magnit_replay_preserves_exact_pack_at_one_store_and_enters_grocery_suite" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_magnit_public_warning_overrides_trace_free_claim" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_native_public_callbacks_read_only_search_and_one_card" requirements="R-OFFLINE" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_perekrestok_native_warning_loss_vetoes_picks_and_alternatives" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_unsupported_target_never_calls_an_unrelated_default" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_ingredient_evidence.py" name="test_auchan_search_and_card_replay_never_equates_a_merchant_and_a_stock_node" requirements="R-OFFLINE" />
     <test file="packages/marketplace-connector/tests/test_dsh_history.py" name="test_native_history_enables_an_empty_scan" requirements="R-OFFLINE" />
