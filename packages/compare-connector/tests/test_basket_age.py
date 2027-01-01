@@ -9,6 +9,7 @@
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # test_*: Check age boundaries, eligible replacements, full-pool price floors and unit-family selection.
+# test_card_shortlist_*: Contrast bounded whole-line card checks with a single sticker-price comparison.
 # _verified_stock: Exercise strict card stock with multiple packs and aliases at independent branches.
 # test_magnit_basket_card_must_confirm_the_priced_shelf_step: Distinguish a per-step quote from its numeric price.
 # _listing_limit: Separate the known listing ceiling from a card confirming only availability.
@@ -165,6 +166,63 @@ async def test_line_floor_compares_the_requested_amount_not_a_sticker(monkeypatc
     data = await _compare(monkeypatch, search, lines=True, unit="l", options={"freshness": {"require_fresh": True}})
     assert data["items"][0]["best_offer"]["purchase"]["sale_units"] == 10
     assert data["best_single_store_total_rub"] == data["split_basket_total_rub"] == 140
+
+
+@pytest.mark.req(
+    "R-COMPARE-BASKET.freshness",
+    "R-COMPARE-BASKET.lines",
+    "R-OFFER-FRESHNESS.verification",
+    "R-COMPARE-COMPARABLE-OUTLIER",
+)
+@pytest.mark.parametrize(
+    ("packs", "limit", "basket_cards", "single_cards", "units", "total"),
+    [
+        # Ten small packs cost 90, not a suspicious 9 for the requested litre.
+        ({9: 100, 95: 1000, 100: 1000, 110: 1000}, 5, [9, 95, 100, 110], [95, 100, 110], 10, 140),
+        # A genuine outlier still loses. Two 600 ml packs cost 110; one litre pack costs 95.
+        ({1: 1000, 55: 600, 95: 1000, 100: 1000, 110: 1000}, 1, [95], [55], 1, 145),
+    ],
+)
+async def test_card_shortlist_prices_the_requested_quantity_only_for_basket_lines(
+    monkeypatch, clock, packs, limit, basket_cards, single_cards, units, total
+):
+    calls = []
+
+    async def search(query, limit):
+        if query == "чай":
+            return [_row(query, 50)]
+        return [_row(query, price, volume_ml=ml) for price, ml in packs.items()]
+
+    async def card(product_id_or_url):
+        price = int(product_id_or_url)
+        calls.append(price)
+        return {
+            "product_id": product_id_or_url,
+            "store_id": 5011,
+            "price_rub": price,
+            "volume_ml": packs.get(price),
+            "in_stock": True,
+            "stock_max": 10,
+        }
+
+    options = {"freshness": {"verify_before_recommendation": True, "verify_top_n": limit}}
+    data = await _compare(monkeypatch, search, lines=True, unit="l", card=card, options=options)
+    checked = calls.copy()
+    calls.clear()
+    single = await server.compare_prices(
+        "молоко", sources=["globus"], in_stock_only=True, eur_rub_rate=100, options=options
+    )
+    assert calls == single_cards and single.cheapest_comparable.price_rub == single_cards[0]
+    calls.clear()
+    strings = await _compare(monkeypatch, search, card=card, options=options)
+    assert calls == [*single_cards, 50]
+    assert strings["items"][0]["best_offer"]["price_rub"] == single_cards[0]
+
+    assert data["best_single_store_total_rub"] == data["split_basket_total_rub"] == total, checked
+    assert checked == [*basket_cards, 50]
+    milk = data["items"][0]["best_offer"]
+    assert milk["price_rub"] == basket_cards[0] and milk["purchase"]["sale_units"] == units
+    assert milk["freshness"]["price_verified"] and milk["freshness"]["stock_verified"]
 
 
 @pytest.mark.req("R-OFFER-FRESHNESS.policy", "R-COMPARE-UNIT-PRICE.sort-by", "R-COMPARE-BASKET.store")

@@ -25,6 +25,7 @@ runner fans out 2..15 items under bounded concurrency through ``compare_prices``
 # parse_basket_concurrency: Parse COMPARE_BASKET_CONCURRENCY bounded to 1..5 (default 3).
 # _at_basket_time: Reassess the full evidence at one decision instant without repeating any source or card call.
 # _BasketStock: Enforce verified sale counts per checkout, including aliases of one listing.
+# _line_quotes / line_cards: Rank whole purchases for both the optional card shortlist and final selection.
 # aggregate_basket: Source + storefront totals, coverage ranking, split selection and compatible savings.
 # prepare_basket / basket_source: Validate explicit plans and gate both searches and requested cards per shop.
 # fit_basket_response: Bound BasketResponse JSON under ANSWER_CHAR_LIMIT without corrupting totals.
@@ -423,6 +424,29 @@ class _BasketStock(StockUse):
         return True
 
 
+def _line_quotes(
+    query: str, offers: list[MarketOffer], line: BasketLine, *, in_stock_only: bool, use_online_tiers: bool
+) -> tuple[list[tuple[Purchase, MarketOffer]], bool]:
+    """Rank the full comparable pool by purchasable amounts before any freshness cut or stock reservation."""
+    candidates = basket_candidates(query, offers, in_stock_only=in_stock_only)
+    quotes = [
+        (cost, offer)
+        for offer in candidates
+        if (cost := quote_line(line, offer, use_online_tiers=use_online_tiers)) is not None
+    ]
+    quotes.sort(key=lambda pair: (pair[0].line_total_rub, len(pair[0].substitutions), pair[0].surplus))
+    floor = comparable_price_floor([cost.line_total_rub for cost, _ in quotes])
+    kept = [pair for pair in quotes if pair[0].line_total_rub >= floor]
+    return kept, len(kept) < len(quotes)
+
+
+def line_cards(plan: BasketPlan, query: str, in_stock_only: bool, offers: list[MarketOffer]) -> list[MarketOffer]:
+    """Keep original rows for verification. The validated basket has one line per distinct query."""
+    line = next(item for item in plan.items if item.query == query)
+    quotes, _ = _line_quotes(query, offers, line, in_stock_only=in_stock_only, use_online_tiers=plan.use_online_tiers)
+    return [offer for _, offer in quotes]
+
+
 def _store_best_comparable_offers(
     query: str,
     response: CompareResponse,
@@ -444,21 +468,16 @@ def _store_best_comparable_offers(
     # after computing those guards on all comparable prices, before reserving any inventory.
     per_store: dict[_Store, BasketOfferRef] = {}
     if line is not None:
-        candidates = basket_candidates(query, response.offers, in_stock_only=in_stock_only)
-        quotes = [
-            (cost, offer)
-            for offer in candidates
-            if (cost := quote_line(line, offer, use_online_tiers=use_online_tiers)) is not None
-        ]
-        quotes.sort(key=lambda pair: (pair[0].line_total_rub, len(pair[0].substitutions), pair[0].surplus))
-        floor = comparable_price_floor([cost.line_total_rub for cost, _ in quotes])
+        quotes, skipped = _line_quotes(
+            query, response.offers, line, in_stock_only=in_stock_only, use_online_tiers=use_online_tiers
+        )
         # Warnings about the sticker winner can contradict the chosen amount-based offer.
         notes = [n for n in response.warnings if not n.startswith(("price_outlier:", "comparable_price:"))]
-        if quotes and quotes[0][0].line_total_rub < floor:
+        if skipped:
             notes.insert(0, "line_outlier: skipped checkout amounts below a quarter of the comparable median")
         best = None
         for cost, offer in quotes:
-            if cost.line_total_rub < floor or not eligible(offer):
+            if not eligible(offer):
                 continue
             key = (offer.source, offer.store_key)
             if key not in per_store and single_stock.reserve(offer, cost):

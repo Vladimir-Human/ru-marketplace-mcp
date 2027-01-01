@@ -4,12 +4,12 @@ START_MODULE_CONTRACT
 PURPOSE: Share optional eligibility, freshness and location settings without changing the standard price.
 SCOPE: One request and its child tasks. Never record a profile, personal coordinates or payment details.
 DEPENDS: checkout_context, freshness, grocery_location, offer_flow, models_output and mcp_core.errors.
-LINKS: M-COMPARE-SHOPPING; R-COMPARE-CHECKOUT; R-OFFER-FRESHNESS; R-GROCERY-LOCATION; R-COMPARE-BASKET.interruption.
+LINKS: M-COMPARE-SHOPPING; R-COMPARE-CHECKOUT; R-OFFER-FRESHNESS; R-GROCERY-LOCATION; R-COMPARE-BASKET.interruption; R-COMPARE-BASKET.freshness.
 KEYWORDS: gated card, search coverage, checkout scope.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   scenario: Validate once and release all context on cancellation, validation failure or return.
-  priced: Pass the same source gate to verification before fitting; record once and age all quotes after history I/O.
+  priced: Pass the source gate and basket shortlist to verification before fitting; record once and recheck age.
   _display: Fit the report and any personalized pricing from the same current set of receipts.
   retain_terms: Preserve structured quote roles before adapters discard native item details.
 END_MODULE_MAP
@@ -32,10 +32,11 @@ from compare_connector.freshness import CardGate, FreshnessPolicy, VerifyOffer, 
 from compare_connector.grocery_location import card_check_location, grocery_location, located_card
 from compare_connector.grocery_pricing import native_promotions, native_scope
 from compare_connector.models_output import CompareResponse, MarketOffer
-from compare_connector.offer_flow import at_publication, observed_source, qualify
+from compare_connector.offer_flow import CardShortlist, at_publication, observed_source, qualify
 from compare_connector.unit_price import SortBy
 
 __all__ = [
+    "CardShortlist",
     "Options",
     "card_check_location",
     "current",
@@ -93,6 +94,7 @@ async def priced(
     record: Callable[[CompareResponse], None],
     *,
     card_gate: CardGate | None = None,
+    cards: CardShortlist | None = None,
 ) -> CompareResponse:
     settings = current()
     response = await qualify(
@@ -103,6 +105,7 @@ async def priced(
         timeout_s=timeout,
         sort_by=order,
         card_gate=card_gate,
+        card_shortlist=cards,
     )
     preview = _display(response, settings, stock, fit)
     # Keep the historical sample (including its size cut), but never rank only those clipped rows.

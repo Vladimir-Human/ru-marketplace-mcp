@@ -981,6 +981,7 @@
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_age_filter_keeps_full_pool_outlier_cut_for_both_totals" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_aged_winner_yields_to_another_branch_without_borrowing_stock" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_card_age_at_basket_decision_includes_later_items" requirements="R-COMPARE-BASKET.freshness" />
+    <test file="packages/compare-connector/tests/test_basket_age.py" name="test_card_shortlist_prices_the_requested_quantity_only_for_basket_lines" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_line_floor_compares_the_requested_amount_not_a_sticker" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_listing_limit_is_a_ceiling_not_card_count_proof" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_magnit_basket_card_must_confirm_the_priced_shelf_step" requirements="R-COMPARE-BASKET.lines" />
@@ -1224,6 +1225,7 @@
   </requirement>
   <requirement id="R-COMPARE-COMPARABLE-OUTLIER" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_age_filter_keeps_full_pool_outlier_cut_for_both_totals" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
+    <test file="packages/compare-connector/tests/test_basket_age.py" name="test_card_shortlist_prices_the_requested_quantity_only_for_basket_lines" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_line_floor_compares_the_requested_amount_not_a_sticker" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_age_shortlist_cannot_launder_an_outlier_by_removing_the_rest_of_the_pool" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_shelf_excludes_non_prices_unavailable_outliers_and_mismatched_quantities_before_member_ranking" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
@@ -3749,6 +3751,7 @@
     <test file="packages/compare-connector/tests/benchmark/test_receipt_size.py" name="test_tight_answer_keeps_zero_age_negative_stock_and_times_without_mutating_the_source" requirements="R-OFFER-FRESHNESS.compatibility" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_aged_winner_yields_to_another_branch_without_borrowing_stock" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_card_age_at_basket_decision_includes_later_items" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_basket_age.py" name="test_card_shortlist_prices_the_requested_quantity_only_for_basket_lines" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_checkout_repricing_cannot_spend_the_listing_limit_twice" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_line_floor_compares_the_requested_amount_not_a_sticker" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_magnit_basket_card_must_confirm_the_priced_shelf_step" requirements="R-OFFER-FRESHNESS.verification" />

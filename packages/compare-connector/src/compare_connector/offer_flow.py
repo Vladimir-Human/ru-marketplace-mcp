@@ -8,14 +8,14 @@
 # LINKS: M-OFFER-FLOW; M-COMPARE; M-COMPARE-FRESHNESS; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence;
 #        R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-COMPARE-PRICE-CONTEXT;
 #        M-COMPARE-DEAL-ADAPTERS; R-COMPARE-GROCERY-DEALS.roles; R-CHALLENGE-ACTION; R-COMPARE-BASKET.interruption;
-#        R-GROCERY-WATCH.coverage.
+#        R-GROCERY-WATCH.coverage; R-COMPARE-BASKET.freshness.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # observed_source: Capture one task-local load/lookup and location before gather flattens the batch.
 # _legacy_evidence: Supply unknown facts for unobserved rows without changing any historical decision.
 # eligible_offer: Additional policy gate for comparison and URL alternatives.
 # _with_interruptions: Keep listing receipts and publish the card challenge to every comparison consumer.
-# qualify: Reuse existing identity, unit and outlier rules; keep all evidence separate from qualified winners.
+# qualify: Allow a quantity-specific card order without changing the shelf ranking or dropping evidence.
 # at_publication: Reapply the same selection to aged receipts after a potentially blocking history write.
 # END_MODULE_MAP
 
@@ -47,8 +47,9 @@ from compare_connector.grocery_location import location_evidence
 from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
 from compare_connector.unit_price import SortBy, extract_quantities
 
-__all__ = ["at_publication", "eligible_offer", "observed_source", "qualify"]
+__all__ = ["CardShortlist", "at_publication", "eligible_offer", "observed_source", "qualify"]
 
+CardShortlist = Callable[[list[MarketOffer]], list[MarketOffer]]
 _SourceReply = tuple[SourceOutcome, list[MarketOffer]]
 _OBSERVATION_ONLY = FreshnessPolicy()
 
@@ -168,7 +169,7 @@ def _with_interruptions(response: CompareResponse, interruptions: dict[str, Sour
 
 # START_CONTRACT: qualify
 # PURPOSE: Re-evaluate both winners on the complete, pre-fit response and add unresolved location evidence for skips.
-# INPUTS: Full response, optional policy, verifier and card gate, stock and sort controls and total card time budget.
+# INPUTS: Full response, policy, verifier, stock and sort controls, time budget, card gate and whole-line selector.
 # OUTPUTS: Original evidence and structured interruptions, eligible winners, spread and one bounded exclusion note.
 # SIDE_EFFECTS: Only explicitly requested bounded card checks. None with no policy.
 # END_CONTRACT: qualify
@@ -181,6 +182,7 @@ async def qualify(
     timeout_s: float = 45.0,
     sort_by: SortBy = "price",
     card_gate: CardGate | None = None,
+    card_shortlist: CardShortlist | None = None,
 ) -> CompareResponse:
     # Preflight failures and overall timeouts can bypass observed_source entirely.
     outcomes = [_located(item.source, item, []) for item in response.source_outcomes]
@@ -189,11 +191,16 @@ async def qualify(
         return _legacy_evidence(response)
 
     pool, outliers, candidates = _shortlist(response, in_stock_only, sort_by)
+    # A small pack can be a sticker outlier but a normal whole-line purchase. Give the
+    # basket all original rows; even an empty line shortlist must not fall back to shelf prices.
+    checks = candidates
+    if policy.verify_before_recommendation and card_shortlist is not None:
+        checks = card_shortlist(response.offers)
     interruptions: dict[str, SourceOutcome] = {}
     rows = await apply_freshness_policy(
         response.offers,
         policy,
-        candidates=candidates,
+        candidates=checks,
         verify_offer=verify_offer,
         timeout_s=timeout_s,
         card_gate=card_gate,

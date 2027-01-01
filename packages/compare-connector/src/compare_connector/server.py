@@ -15,7 +15,7 @@
 # adapt.py / adapters.py: OfferBatch, price/stock/card-id helpers, _search_* adapters, _read_ozon_card and _SEARCH_IMPLS.
 # _run_source / _call_card_tool: Bound searches, report counts and structured failures, dispatch validated native cards.
 # compare_prices, _record_prices: Share one basket gate for listings and cards. Preserve the history sample and check final age.
-# compare_basket / basket_request: One bounded path for string and quantity plans.
+# compare_basket / basket_request: Share _compare_prices_core with compare_prices; only quantity plans supply line_cards.
 # compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
 # compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
 # compare_review_signals: Compute pure statistical review authenticity and recurring defect signals.
@@ -118,7 +118,7 @@ from compare_connector.adapters import (  # noqa: F401
     _search_youla,
 )
 from compare_connector.adapters import _SEARCH_IMPLS as _DEFAULT_SEARCH_IMPLS
-from compare_connector.basket import BasketResponse, basket_source, prepare_basket, run_compare_basket
+from compare_connector.basket import BasketResponse, basket_source, line_cards, prepare_basket, run_compare_basket
 from compare_connector.basket import validate_basket_items as validate_basket_items
 from compare_connector.basket_lines import BasketItems, BasketPlan
 from compare_connector.code_lookup import detect_product_code
@@ -390,8 +390,8 @@ async def _compare_prices_core(
     sort_by: Literal["price", "unit_price"],
     eur_rub_rate: float | None,
     fit_answer: bool = True,
+    cards: shopping.CardShortlist | None = None,
 ) -> CompareResponse:
-    """Shared comparison execution for ``compare_prices`` and ``compare_basket``."""
     with span("request.validate"):
         text = (query or "").strip()
         if len(text) < 2:
@@ -408,8 +408,7 @@ async def _compare_prices_core(
     rate, rate_warning = fx.rate, fx.warning
     as_of = _CUSTOMS_AS_OF.get() or _today_utc()
     with span("source.select"):
-        chosen = selected()
-        active, missing = _resolve_compare_sources(sources, chosen)
+        active, missing = _resolve_compare_sources(sources, selected())
     log_event(
         "compare_prices.start", query=search_text, sources=active, limit=per_source_limit, in_stock_only=in_stock_only
     )
@@ -446,6 +445,7 @@ async def _compare_prices_core(
             fit_answer,
             _record_prices,
             card_gate=basket_source,
+            cards=cards,
         )
         return enrich_compare_response(
             response, query_analysis, detected_code, in_stock_only=in_stock_only, fit_answer=fit_answer
@@ -638,7 +638,6 @@ async def basket_request(
     )
 
     async def _price_item(item_query: str) -> CompareResponse:
-        # Compute before trimming: a lower-ranked branch may be the only shared checkout.
         return await _compare_prices_core(
             item_query,
             per_source_limit=per_source_limit,
@@ -646,7 +645,8 @@ async def basket_request(
             in_stock_only=in_stock_only,
             sort_by=sort_by,
             eur_rub_rate=eur_rub_rate,
-            fit_answer=False,
+            fit_answer=False,  # A lower-ranked branch may be the only shared checkout.
+            cards=(lambda offers: line_cards(plan, item_query, in_stock_only, offers)) if plan else None,
         )
 
     return await run_compare_basket(
