@@ -2997,6 +2997,8 @@
     <test file="scripts/test_release_matrix_diff.py" name="test_later_skip_cannot_hide_candidate_outcome_or_partial_pair" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_lost_binding_stays_lost_for_later_sources" requirements="R-LIVE-MATRIX.snapshot" />
     <test file="scripts/test_release_matrix_diff.py" name="test_matrix_generated_card_counts_are_valid_release_evidence" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
+    <test file="scripts/test_release_matrix_diff.py" name="test_matrix_priced_sibling_does_not_hide_listing_drift" requirements="R-LIVE-MATRIX.probes,R-LIVE-MATRIX.release_diff,R-LIVE-MATRIX.whitelist" />
+    <test file="scripts/test_release_matrix_diff.py" name="test_matrix_yandex_delta_respects_both_offer_currencies" requirements="R-LIVE-MATRIX.delta,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_missing_installed_registry_is_workspace_setup_error" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_missing_or_unverified_comparison_never_clears" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />
     <test file="scripts/test_release_matrix_diff.py" name="test_observation_binds_only_to_a_stable_clean_checkout" requirements="R-LIVE-MATRIX.release_diff,R-LIVE-MATRIX.snapshot" />

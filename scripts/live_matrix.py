@@ -3,12 +3,14 @@
 
 START_MODULE_CONTRACT
 PURPOSE: Probe fixed listings and their first cards through the shared call path and ledger.
-SCOPE: Sequential guarded calls, catalogue states, same-id RUB deltas, whitelisted local history,
-       first-three audit ids, measured-cost planning and previous-release stdout diff; no publishing.
+SCOPE: Sequential guarded calls, catalogue states including partial listing drift, same-id RUB deltas,
+       whitelisted local history, first-three audit ids, measured-cost planning and previous-release stdout diff;
+       no publishing.
 DEPENDS: live_check._call_tool,_quiet_diagnostics; live_budget; mcp_core errors,sources,resilience,version;
          Git; stdlib asyncio,datetime,json,os,re,stat,subprocess,time,pathlib,urllib.parse.
 LINKS: M-LIVE-MATRIX, R-LIVE-MATRIX, R-LIVE-MATRIX.whitelist, R-LIVE-MATRIX.guard, R-LIVE-PAUSE,
        R-LIVE-MATRIX.delta, R-LIVE-MATRIX.probes, R-LIVE-MATRIX.snapshot.
+KEYWORDS: readable siblings, structural warning, native currency, release regression.
 START_MODULE_MAP
   _commit              full clean revision and local file stamps, never serialized together
   load_cases           read the data-driven fixed-query/tool/response-field registry
@@ -19,7 +21,8 @@ START_MODULE_MAP
   _card_plan           remove costliest sources' cards until the expected plan fits
   _probe               re-read the ledger before and after the shared tool call
   _place_unconfirmed   distinguish an echoed routing token from observed store identity
-  _delta               compare integer RUB prices only with positively matched identity
+  _listing_shape_drift  distinguish structural damage from informational notes on a priced page
+  _delta               compare matched integer RUB prices only when neither native quote contradicts RUB
   _diff_waves          single previous-release commit or one same-commit fallback run
   _measured            exclude skipped probes and untested cards from the diff
   _print_diff          latest measured pair or listing failure per source across bounded waves
@@ -296,15 +299,22 @@ def _identity_fields(source: str, case: dict[str, Any]) -> tuple[str, ...]:
     return fields.get(source, tuple(case.get("identity_fields", [])))
 
 
+def _has_warning(meta: Any, prefix: str) -> bool:
+    warnings = meta.get("warnings") if isinstance(meta, dict) else None
+    return isinstance(warnings, list) and any(isinstance(note, str) and note.startswith(prefix) for note in warnings)
+
+
 def _place_unconfirmed(source: str, result: Any) -> bool:
     """A Yandex Eda routing token is not an observed store, even when both responses echo it."""
     if source != "yandex_eda" or not isinstance(result, dict):
         return False
+    return _has_warning(result.get("_meta"), "info:place_unconfirmed:")
+
+
+def _listing_shape_drift(result: dict[str, Any]) -> bool:
+    """A priced sibling does not repair a structurally incomplete listing."""
     meta = result.get("_meta")
-    warnings = meta.get("warnings") if isinstance(meta, dict) else None
-    return isinstance(warnings, list) and any(
-        isinstance(note, str) and note.startswith("info:place_unconfirmed:") for note in warnings
-    )
+    return isinstance(meta, dict) and meta.get("healthy") is False and _has_warning(meta, "shape_drift:")
 
 
 def _listing_ids(source: str, case: dict[str, Any], result: Any) -> dict[str, list[Any]]:
@@ -479,6 +489,8 @@ async def _probe(
             code = _error_code(result)
             if code is None and _place_unconfirmed(source, result):
                 code = "place_unconfirmed"
+            elif code is None and kind == "listing" and _listing_shape_drift(result):
+                code = "parser_drift"
         except live_budget.PauseActive:
             code = "retry_after_skipped"
         except live_budget.BudgetExhausted:
@@ -548,11 +560,19 @@ def _matches_card(source: str, case: dict[str, Any], first: dict[str, Any], item
     ) and all(_same_id(_id(first, name), _id(item, name)) for name in _identity_fields(source, case))
 
 
+def _rub_price(item: dict[str, Any], field: str) -> float | None:
+    """A native quote can contradict a RUB source even when its field is named price_rub."""
+    if "currency" in item:
+        currency = item["currency"]
+        if not isinstance(currency, str) or currency.strip().upper() not in {"RUB", "RUR"}:
+            return None
+    return _price(item, field)
+
+
 def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | None:
     from mcp_core.sources import BY_NAME
 
-    # The registry's native currency is authoritative, even if an untrusted result
-    # happens to carry an additional RUB-looking field (Taobao remains CNY).
+    # A foreign source stays foreign, even if a result carries a RUB-looking field (Taobao remains CNY).
     source = next((name for name, spec in BY_NAME.items() if spec.module == case["module"]), None)
     if source is None or BY_NAME[source].currency != "rub":
         return None
@@ -565,8 +585,8 @@ def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | No
     for item in _items(card, case, "card"):
         if not _matches_card(source, case, first, item):
             continue
-        left = _price(first, case.get("listing_price_field", "price_rub"))
-        right = _price(item, case.get("card_price_field", "price_rub"))
+        left = _rub_price(first, case.get("listing_price_field", "price_rub"))
+        right = _rub_price(item, case.get("card_price_field", "price_rub"))
         if left is not None and right is not None and left.is_integer() and right.is_integer() and left != right:
             return {"listing_rub": int(left), "card_rub": int(right)}
     return None
@@ -604,7 +624,8 @@ async def run(argv: list[str], budget: live_budget.Budget, snapshot: Snapshot | 
         attempted |= listing["error_code"] not in SKIPPED
         total_refused |= blocked
         items = _items(result, case, "listing")
-        if listing["error_code"] in (None, "place_unconfirmed"):
+        # A partial listing still refreshes its readable ids; a returned tool error does not.
+        if _error_code(result) is None:
             ids.update(_listing_ids(source, case, result))
         if listing["error_code"] == "place_unconfirmed":
             items = []  # Clear stale bindings above, but never follow a guessed handle.

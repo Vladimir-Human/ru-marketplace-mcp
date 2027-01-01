@@ -1,4 +1,19 @@
-"""Offline release check on real temporary Git tags and synthetic matrix rows."""
+"""Offline release check on real temporary Git tags and synthetic matrix rows.
+
+START_MODULE_CONTRACT
+PURPOSE: Check release comparisons, including observations produced by the matrix itself.
+SCOPE: Temporary histories, offline marketplace doubles and local Git metadata only.
+DEPENDS: live_budget, live_check, release_matrix_diff, test_live_matrix; pytest; Git; stdlib.
+LINKS: M-RELEASE-MATRIX-DIFF, M-LIVE-MATRIX, R-LIVE-MATRIX.release_diff, R-LIVE-MATRIX.snapshot,
+       R-LIVE-MATRIX.probes, R-LIVE-MATRIX.whitelist, R-LIVE-MATRIX.delta.
+START_MODULE_MAP
+  ReleaseRepo              isolated revisions, history and release CLI
+  _observation             synthetic measurement at a specific revision
+  test_matrix_*            classification of rows from the offline matrix CLI
+  _record_candidate_history  candidate observations and skipped probes
+END_MODULE_MAP
+END_MODULE_CONTRACT
+"""
 
 from __future__ import annotations
 
@@ -17,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import live_budget
 import live_check
 import release_matrix_diff
-from test_live_matrix import LEAK, PRIVATE_PATH, MatrixEdges, _history_row, _native_card
+from test_live_matrix import LEAK, PRIVATE_PATH, MatrixEdges, _history_row, _native_card, _native_listing
 from test_live_matrix import matrix_edges as matrix_edges
 
 _REAL_COMMIT = release_matrix_diff.live_matrix._commit
@@ -431,6 +446,76 @@ def test_matrix_generated_card_counts_are_valid_release_evidence(
     assert "nix: observed healthy on previous tag, healthy on candidate" in capsys.readouterr().out
 
 
+# START_BLOCK_MATRIX_EVIDENCE
+@pytest.mark.req("R-LIVE-MATRIX.probes", "R-LIVE-MATRIX.whitelist", "R-LIVE-MATRIX.release_diff")
+@pytest.mark.parametrize("source", ["lavka", "yandex_eda"])
+@pytest.mark.parametrize("partial", [True, False], ids=["shape-drift", "info-only"])
+def test_matrix_priced_sibling_does_not_hide_listing_drift(
+    matrix_edges: MatrixEdges, capsys: pytest.CaptureFixture[str], source: str, partial: bool
+) -> None:
+    edge = matrix_edges
+    listing, card = _native_listing(source), _native_card(source)
+    if source == "yandex_eda":
+        listing["items"][0].update(card_handle="store/101", place_slug="store")
+        card["place_slug"] = "store"
+    warnings = [f"info:context: {LEAK}"]
+    if partial:
+        warnings.append(f"shape_drift: {LEAK}")
+    listing["_meta"] = {"healthy": not partial, "warnings": warnings}
+    edge.results[source, "listing"] = listing
+    edge.results[source, "card"] = card
+
+    assert edge.run("--only", source) == 0
+    (row,) = edge.rows()
+    verdict = release_matrix_diff._classify(source, [_history_row(source)], [row])
+    captured = capsys.readouterr()
+    assert LEAK not in captured.out + captured.err + json.dumps(row, ensure_ascii=False)
+    assert row["listing"]["items"] == row["listing"]["priced"] == row["card"]["priced"] == 1
+    assert row["card"]["state"] == "healthy" and len(edge.calls) == 2
+    assert json.loads((edge.root / ".live-ids.json").read_text(encoding="utf-8"))[source] == ["101"]
+    state, code = ("drift", "parser_drift") if partial else ("healthy", None)
+    assert row["state"] == row["listing"]["state"] == state
+    assert row["error_code"] == row["listing"]["error_code"] == code
+    assert verdict == (1 if partial else 0)
+
+
+@pytest.mark.req("R-LIVE-MATRIX.delta", "R-LIVE-MATRIX.release_diff")
+@pytest.mark.parametrize(
+    "listing_currency,card_currency,expected",
+    [
+        ("USD", "RUB", None),
+        ("RUR", "USD", None),
+        ("USD", "USD", None),
+        ("RUB", "RUR", {"listing_rub": 1000, "card_rub": 1050}),
+    ],
+)
+def test_matrix_yandex_delta_respects_both_offer_currencies(
+    matrix_edges: MatrixEdges,
+    capsys: pytest.CaptureFixture[str],
+    listing_currency: str,
+    card_currency: str,
+    expected: dict[str, int] | None,
+) -> None:
+    edge = matrix_edges
+    source = "yandex_market"
+    listing, card = _native_listing(source), _native_card(source, 1050)
+    listing["items"][0].update(sku_id="99", currency=listing_currency)
+    card.update(sku_id="99", currency=card_currency)
+    edge.results[source, "listing"] = listing
+    edge.results[source, "card"] = card
+
+    assert edge.run("--only", source) == 0
+    (row,) = edge.rows()
+    assert row["state"] == "healthy" and len(edge.calls) == 2
+    assert row["listing"]["priced"] == row["card"]["priced"] == 1
+    assert row["listing_card_delta"] == expected
+    assert release_matrix_diff._classify(source, [_history_row(source)], [row]) == 0
+    output = capsys.readouterr().out
+    assert ("; price_delta=yes" in output) is (expected is not None)
+    assert (PRICE_REVIEW in output) is (expected is not None)
+
+
+# END_BLOCK_MATRIX_EVIDENCE
 def _record_candidate_history(
     edge: MatrixEdges, monkeypatch: pytest.MonkeyPatch, *, measured_candidate: bool = True
 ) -> ReleaseRepo:
