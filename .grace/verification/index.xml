@@ -293,6 +293,9 @@
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_retry_delay_overflow_preserves_rate_limit" requirements="R-CACHE-AND-FAULT-ISOLATION.recovery" />
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_unexpected_error_in_one_source_never_corrupts_sibling_offers_or_timestamps" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
     <test file="packages/compare-connector/tests/test_isolation.py" name="test_utc_expiry_overflow_preserves_human_action" requirements="R-CACHE-AND-FAULT-ISOLATION.recovery" />
+    <test file="packages/compare-connector/tests/test_isolation_receipts.py" name="test_late_sibling_cannot_clear_a_newer_basket_search_refusal" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation,R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/compare-connector/tests/test_isolation_receipts.py" name="test_runner_starts_one_cooldown_at_receipt_before_siblings_finish" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation,R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/compare-connector/tests/test_isolation_receipts.py" name="test_skips_keep_wire_diagnostics_but_neither_dispatch_nor_reopen_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
     <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_bad_native_result_is_a_normalization_failure" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
     <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_cancelled_card_closes_its_normalization_scope" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
     <test file="packages/compare-connector/tests/test_tracing.py" name="test_abandoned_call_closes_both_awaiting_sources_and_root" requirements="R-CACHE-AND-FAULT-ISOLATION.compare-isolation" />
@@ -737,6 +740,8 @@
   <requirement id="R-CHALLENGE-ACTION" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_card_popup_challenge_is_json_with_the_challenge_contract" requirements="R-CHALLENGE-ACTION" title="The x5sec verdict must reach the agent through the public card tool as the" />
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_playwright_punish_popup_raises_challenge_and_foreign_popup_is_not_evaluated" requirements="R-CHALLENGE-ACTION" />
+    <test file="packages/compare-connector/tests/test_basket_interruptions.py" name="test_concurrent_refusals_keep_a_custom_action_even_with_the_standard_ending" requirements="R-CHALLENGE-ACTION" />
+    <test file="packages/compare-connector/tests/test_basket_interruptions.py" name="test_concurrent_refusals_keep_both_actions_and_sibling_coverage" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_a_single_source_pause_does_not_block_healthy_shops_or_leak_into_another_basket" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_parallel_first_wave_is_local_to_each_basket_and_only_pauses_the_affected_shop" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_basket_reports_timed_and_human_recovery_separately_in_one_notice" requirements="R-CHALLENGE-ACTION" />
@@ -996,7 +1001,12 @@
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_stale_litres_do_not_promote_the_unranked_kilograms" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_verified_alias_can_use_independent_stock_at_another_branch" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_verified_stock_requires_evidence_for_every_additional_sale_unit" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
+    <test file="packages/compare-connector/tests/test_basket_interruptions.py" name="test_concurrent_refusals_keep_a_custom_action_even_with_the_standard_ending" requirements="R-COMPARE-BASKET.interruption" />
+    <test file="packages/compare-connector/tests/test_basket_interruptions.py" name="test_concurrent_refusals_keep_both_actions_and_sibling_coverage" requirements="R-COMPARE-BASKET.interruption" />
+    <test file="packages/compare-connector/tests/test_basket_interruptions.py" name="test_rate_limit_reports_only_a_supplied_delay_and_respects_policy" requirements="R-COMPARE-BASKET.interruption" />
+    <test file="packages/compare-connector/tests/test_basket_interruptions.py" name="test_rate_limit_respects_an_explicit_non_retryable_outcome" requirements="R-COMPARE-BASKET.interruption" />
     <test file="packages/compare-connector/tests/test_basket_legacy_point.py" name="test_source_estimate_is_not_a_shared_checkout" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/test_basket_pack_shortage.py" name="test_cached_pack_limit_at_basket_time_without_a_freshness_policy" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_basket_pack_shortage.py" name="test_exact_pack_boundary_and_numeric_only_note" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_basket_pack_shortage.py" name="test_no_pack_claim_without_eligible_stock_evidence" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_basket_pack_shortage.py" name="test_pack_limit_explains_only_an_unmatched_line" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.math" />
@@ -1013,6 +1023,7 @@
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_basket_reports_timed_and_human_recovery_separately_in_one_notice" requirements="R-COMPARE-BASKET.interruption" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_challenged_search_stops_a_card_for_an_already_returned_listing" requirements="R-COMPARE-BASKET.interruption" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_grocery_gate_covers_card_and_queued_call_but_not_other_stores" requirements="R-COMPARE-BASKET.interruption" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_one_card_pause_does_not_count_as_two_more_refused_searches" requirements="R-COMPARE-BASKET.interruption" title="A paused line is incomplete to the caller, but never a second observed refusal." />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_refusal_stops_before_cached_search_and_keeps_healthy_basket" requirements="R-COMPARE-BASKET.interruption" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_timed_basket_card_pauses_later_reads_without_affecting_another_basket" requirements="R-COMPARE-BASKET.interruption" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_timed_basket_search_stops_a_card_for_an_already_returned_listing" requirements="R-COMPARE-BASKET.interruption" />
@@ -3882,6 +3893,7 @@
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_pricing_respects_the_listing_ceiling_without_reporting_it_as_fresh_stock" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_stale_litres_do_not_promote_the_unranked_kilograms" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_verified_stock_requires_evidence_for_every_additional_sale_unit" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_basket_pack_shortage.py" name="test_cached_pack_limit_at_basket_time_without_a_freshness_policy" requirements="R-OFFER-FRESHNESS.compatibility" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_basket_preserves_each_retry_delay_without_rounding_down" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_basket_reports_timed_and_human_recovery_separately_in_one_notice" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_card_challenge_keeps_listing_facts_and_other_source_failures" requirements="R-OFFER-FRESHNESS.verification" />
@@ -4861,6 +4873,8 @@
     <test file="packages/zdravcity-connector/tests/test_zdravcity.py" name="test_mcp_tool_surface_annotations_and_guides" requirements="R-TOOL-SCHEMA" />
   </requirement>
   <requirement id="R-TRACING" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_one_card_pause_does_not_count_as_two_more_refused_searches" requirements="R-TRACING.metrics,R-TRACING.stages" title="A paused line is incomplete to the caller, but never a second observed refusal." />
+    <test file="packages/compare-connector/tests/test_isolation_receipts.py" name="test_skips_keep_wire_diagnostics_but_neither_dispatch_nor_reopen_cooldowns" requirements="R-TRACING.stages" />
     <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_all_registered_adapters_change_stage_after_the_read" requirements="R-TRACING.context,R-TRACING.stages" />
     <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_bad_native_result_is_a_normalization_failure" requirements="R-TRACING.privacy,R-TRACING.stages" />
     <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_cancelled_card_closes_its_normalization_scope" requirements="R-TRACING.context,R-TRACING.stages" />

@@ -184,6 +184,22 @@ test("isolated DSH grocery catalog", async t => {
       assert.ok(!permits(policy, "Watchlist", { ok: false, enabled: true }));
       assert.ok(permits(policy, "Watchlist", { ok: true, enabled: true }));
     });
+    await t.test("only fulfilled quantities enter a subtotal; a wait is not a human action", async () => {
+      const rule = await ctx.skills.get(buyer);
+      const matched = amount => ({ best_offer: { purchase: { line_total_rub: amount } } });
+      const shortage = { best_offer: null, warnings: ["stock_shortage: one offer needs 3 packs; reported limit: 2"] };
+      const total = lines => lines.filter(line => permits(rule, "Pack total", line))
+        .reduce((sum, line) => sum + line.best_offer.purchase.line_total_rub, 0);
+      assert.equal(total([matched(243), matched(72)]), 315);
+      assert.equal(total([shortage, matched(72)]), 72);
+      assert.equal(permits(rule, "Pack total", { best_offer: { price_rub: 81 } }), false);
+      for (const [seconds, human, wait, act] of [[600, false, true, false], [0, true, false, true],
+        [90, true, true, true], [undefined, undefined, false, false]]) {
+        const source = { retry_after_s: seconds, requires_user_action: human };
+        assert.equal(permits(rule, "Wait", source), wait);
+        assert.equal(permits(rule, "Human step", source), act);
+      }
+    });
   } finally {
     await ctx.fiber.dispose();
   }

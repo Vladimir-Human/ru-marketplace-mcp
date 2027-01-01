@@ -55,8 +55,11 @@ not chain. Re-sum line costs and add delivery and fees once per checkout, applyi
 free thresholds and area/time constraints. Check what the result already includes. Recompute savings
 against the best complete single order. Unknown fees, eligibility, arithmetic drift or missing lines?
 Show supported subtotals and gaps only, never a delivered winner or a guessed zero.
-If a line falls short, explain one checkable reason from the result. For example, 2 l needs three
-900 ml packs. Two packs cover only 1.8 l. Do not infer a count from a missing offer or a blocked shop.
+Use the server’s matched subtotal (`split_basket_total_rub`) for a partial split. A missing line
+(`best_offer: null`) contributes nothing, even if the shop has some packs. Never replace the request
+with a smaller one. Explain the limit if reported; a blocked shop does not prove a shortage.
+Example: 2 l needs three 900 ml packs at 81 RUB. With eggs at 72 RUB the total is 315. If only two
+packs are available, milk is unmatched. Report **72 RUB for eggs only**, not 234 for a smaller basket.
 
 ## Deals and watches
 
@@ -101,6 +104,9 @@ or availability. Recalculate after changes or withhold the pick.
 | Identity | `identity_verification.match.status="exact"` for a same-product claim |
 | Single | `complete_coverage=true` |
 | Split | `split_complete=true` |
+| Pack total | `best_offer.purchase.line_total_rub>0` for a matched quantity line, not its sticker price |
+| Wait | `retry_after_s>0` — respect the delay; it is not permission to retry |
+| Human step | `requires_user_action=true` — carry the action once, independently of any wait |
 | History | `history_status="verified"` `historically_verified_discount_pct>0` on a promotion row |
 | Watchlist | `enabled=true` `ok=true` |
 

@@ -15,13 +15,14 @@ check before drawing conclusions.
 #        R-CDP-HOST-PAUSE; R-CHALLENGE-ACTION; R-COMPARE-SOURCE-SELECTION.descriptions; R-COMPARE-IMAGE-URL; R-COMPARE-PRICE-CONTEXT.
 #        M-COMPARE-FRESHNESS; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.compatibility.
 #        R-OFFER-FRESHNESS.verification; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness; R-COMPARE-BASKET.delivery.
+#        M-COMPARE-ISOLATION; R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation; R-TRACING.stages.
 # KEYWORDS: native pack evidence, conflicting labels, order increment, listing ceiling.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # SaleTerms: Retain rejected pack sizes, tiers and stock evidence; a listing ceiling is not a confirmed count.
 # OfferFreshness: Separate payload receipt, source times, cache age, card confirmations and private pickup restrictions.
 # MarketOffer: Carry everyday/native prices and optional source price kind.
-# SourceOutcome: Report source access, diagnostics and recovery signals.
+# SourceOutcome: Report source diagnostics and keep dispatch and cooldown bookkeeping private.
 # CompareResponse: Return eligible winners, the ranked offers (whole offers cut past 40,000 characters) and warnings.
 # END_MODULE_MAP
 
@@ -386,6 +387,9 @@ class SourceOutcome(BaseModel):
     handoff_id: str | None = Field(
         default=None, description="Opaque same-session handle for an optional browser snapshot."
     )
+    # A location annotation or queued reply may copy this receipt before gather sees it.
+    _dispatch_skipped: bool = PrivateAttr(default=False)
+    _cooldown_recorded: bool = PrivateAttr(default=False)
 
 
 class CompareResponse(BaseModel):

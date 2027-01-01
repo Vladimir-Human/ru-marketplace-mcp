@@ -2,24 +2,28 @@
 
 # START_MODULE_CONTRACT
 # PURPOSE: Check an unmatched quantity line explains a known pack limit without repricing the basket.
-# SCOPE: In-process compare_basket with a fixed clock, controlled search and no history or transport.
-# DEPENDS: compare_connector.basket, freshness, models_output, server; FastMCP, pytest, datetime.
+# SCOPE: In-process compare_basket with controlled time and search; no history or transport.
+# DEPENDS: compare_connector.basket, freshness, models_output, server; mcp_core.cache, offer_context; FastMCP, pytest, datetime.
 # LINKS: M-COMPARE-BASKET; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.math; R-NO-FABRICATION.
+#        R-COMPARE-BASKET.freshness; R-OFFER-FRESHNESS.compatibility.
 # KEYWORDS: partial total, reported limit, fixed pack, stock evidence.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _offer / compare: Supply dated grocery rows to the public tool, not precomputed basket answers.
 # test_pack_limit_explains_only_an_unmatched_line: Cross the known stock boundary with one changed count.
+# test_cached_pack_limit_at_basket_time_without_a_freshness_policy: Age a real cache hit during a later search.
 # test_*: Hold eligibility, amount ranking, alternative choices and requested card checks constant.
 # END_MODULE_MAP
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 from compare_connector import basket, freshness, server
 from compare_connector.models_output import MarketOffer, OfferFreshness, SaleTerms
 from fastmcp import Client
+from mcp_core import offer_context
+from mcp_core.cache import TTLCache
 
 _NOW = datetime(2026, 10, 1, 12, tzinfo=UTC)
 _MILK = "Молоко 2,5% 900 мл"
@@ -181,3 +185,62 @@ async def test_required_card_check_needs_a_count_at_the_same_store(compare, list
     assert sorted(checked) == (["72"] if listed == 2 else ["72", "81"])
     assert data["split_missing_items"] == ["молоко"] and data["split_basket_total_rub"] == 72
     assert bool(_shortages(data)) is explain
+
+
+@pytest.mark.req("R-COMPARE-BASKET.lines", "R-COMPARE-BASKET.freshness", "R-OFFER-FRESHNESS.compatibility")
+@pytest.mark.parametrize(("ttl_s", "lookup_age"), [(60, 58), (600, 299)])
+@pytest.mark.parametrize(("delay_s", "available", "explain"), [(1, 2, True), (2, 2, False), (2, 3, False)])
+async def test_cached_pack_limit_at_basket_time_without_a_freshness_policy(
+    monkeypatch, ttl_s, lookup_age, delay_s, available, explain
+):
+    # A hit expires at its TTL; the observation-only age limit is inclusive. Cross each while fetching eggs.
+    tick = 0
+    clock = SimpleNamespace(now=lambda tz: _NOW + timedelta(seconds=tick))
+    for module in (offer_context, freshness, basket):
+        monkeypatch.setattr(module, "datetime", clock)
+    monkeypatch.setenv("COMPARE_BASKET_CONCURRENCY", "1")
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "globus,compare")
+    monkeypatch.setattr(server, "try_record_observations", lambda _: None)
+    cache = TTLCache(ttl_s=ttl_s, clock=lambda: tick)
+    cached = _offer(available=available, freshness=None)
+    cache.set("молоко", cached)
+    tick = lookup_age
+    calls = []
+
+    async def search(query, limit):
+        nonlocal tick
+        calls.append(query)
+        if query == "молоко":
+            return [cache.get(query)]
+        tick += delay_s
+        return [_offer("Яйца С1 10 шт", 72, 1, freshness=OfferFreshness(fetched_at=clock.now(UTC)))]
+
+    async def card(product_id_or_url):
+        calls.append(product_id_or_url)
+
+    monkeypatch.setattr(server, "_SEARCH_IMPLS", {"globus": search})
+    monkeypatch.setattr(server, "SOURCES", {"globus": SimpleNamespace(globus_card=card)})
+    args = {
+        "items": [
+            {"query": "молоко", "quantity": 2, "unit": "l"},
+            {"query": "яйца", "quantity": 10, "unit": "pcs"},
+        ],
+        "sources": ["globus"],
+        "in_stock_only": True,
+        "eur_rub_rate": 100,
+    }
+    async with Client(server.mcp) as client:
+        data = (await client.call_tool("compare_basket", args)).structured_content
+
+    assert calls == ["молоко", "яйца"] and cache.stats.hits == 1
+    assert cached.freshness is None and cached.sale_terms.available == available
+    milk = data["items"][0]["best_offer"]
+    if available == 3:
+        assert data["best_single_store_total_rub"] == data["split_basket_total_rub"] == 315
+        assert milk["purchase"]["sale_units"] == 3
+        receipt = milk["freshness"]
+        assert receipt["cache_hit"] and receipt["cache_age_s"] == lookup_age and receipt["status"] == "fresh"
+    else:
+        assert milk is None and data["split_missing_items"] == ["молоко"]
+        assert data["single_store_totals"][0]["total_rub"] == data["split_basket_total_rub"] == 72
+    assert _shortages(data) == (["stock_shortage: one offer needs 3 packs; reported limit: 2"] if explain else [])

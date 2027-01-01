@@ -18,6 +18,7 @@ END_MODULE_MAP
 """
 
 import asyncio
+import json
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -151,6 +152,36 @@ async def test_refusal_stops_before_cached_search_and_keeps_healthy_basket(shops
     assert next_basket.complete and next_basket.best_single_store == "metro"
     assert not any(note.startswith("source_paused:") for note in next_basket.warnings)
     assert "private card detail" not in next_basket.model_dump_json()
+
+
+@pytest.mark.req("R-TRACING.stages", "R-TRACING.metrics", "R-COMPARE-BASKET.interruption")
+@pytest.mark.parametrize("reason", ["rate_limited", "challenge_required"])
+async def test_one_card_pause_does_not_count_as_two_more_refused_searches(shops, monkeypatch, tmp_path, reason):
+    """A paused line is incomplete to the caller, but never a second observed refusal."""
+    calls, lenta, _ = shops
+    monkeypatch.setenv("COMPARE_BASKET_CONCURRENCY", "1")
+    monkeypatch.setenv("MCP_TRACE_DIR", str(tmp_path))
+    monkeypatch.setenv("MCP_TRACE_SAMPLE_RATE", "1")
+    monkeypatch.delenv("MCP_TRACE_MAX_SPANS", raising=False)
+
+    async def limited(product_id_or_url):
+        calls.append(("card", product_id_or_url))
+        raise RateLimitedError("lenta", retry_after_s=600, message="private card detail")
+
+    if reason == "rate_limited":
+        lenta.lenta_card = limited
+    request = {"items": ["сыр", "чай", "кофе"], "sources": ["lenta", "metro"], "options": VERIFY}
+    async with Client(server.mcp) as client:
+        reply = (await client.call_tool("compare_basket", request)).structured_content
+    assert not reply["complete"] and reply["split_complete"] and reply["split_basket_total_rub"] == 180
+    assert all(row["sources_failed"] == ["lenta"] for row in reply["items"])
+    assert calls == [("search", "сыр"), ("card", "101")]
+    (path,) = tmp_path.glob("mcp-trace-*.json")
+    trace = path.read_text(encoding="utf-8")
+    assert "private card detail" not in trace and "synthetic_handle_42" not in trace
+    spans = [s for s in json.loads(trace)["spans"] if s["stage"] == "source.request" and s["source"] == "lenta"]
+    assert [s["status"] for s in spans] == ["ok", "skipped", "skipped"]
+    assert all(s.get("error_code") == reason and not s.get("challenge_type") for s in spans[1:])
 
 
 @pytest.mark.req("R-COMPARE-BASKET.interruption", "R-OFFER-FRESHNESS.verification")
