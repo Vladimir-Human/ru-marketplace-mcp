@@ -332,6 +332,25 @@ async def test_fetch_text_classifies_http_statuses_without_retrying_429(monkeypa
 
 
 # START_BLOCK_SELFCHECK_TESTS
+@pytest.mark.req("R-ELDORADO-CONNECTOR.errors-cache-selfcheck")
+async def test_product_route_smoke_does_not_certify_another_sku(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The first search SKU differs from the captured card. This is a shape probe, not an offer receipt.
+    _stub_fetch_text(
+        monkeypatch,
+        {
+            "/search.data": (200, _raw("search_data.json")),
+            "/products/400444019.data": (200, _raw("card_data.json")),
+        },
+    )
+    result = await server.eldorado_selfcheck()
+    assert any("different SKU" in note for note in result.checks["card"].notes)
+    assert len(server._cache) == 0
+    with pytest.raises(ToolError) as caught:
+        await server.eldorado_card(product_url="400444019")
+    assert _error_payload(caught.value)["error"] == "parser_drift"
+    assert len(server._cache) == 0
+
+
 @pytest.mark.req("R-ELDORADO-CONNECTOR", "R-ELDORADO-CONNECTOR.errors-cache-selfcheck")
 async def test_eldorado_selfcheck_tri_state(monkeypatch: pytest.MonkeyPatch) -> None:
     # 1. Healthy (chains first live search SKU 400444019 -> card)

@@ -20,6 +20,7 @@ identically.
 # _search_wildberries: Adapt wb_search with shared conditional-price Wallet handling.
 # _search_yandex: Adapt yandex_search separating everyday price from Yandex Pay (Plus).
 # _read_ozon_card/_search_ozon: Rank the cheapest comparable Ozon tile by everyday/landed card price within remaining budget.
+# _search_compday: Bind one bounded card read to its tile; keep cash-only evidence and a reason on failure.
 # _search_avito/_search_taobao/_search_megamarket/_search_lamoda/_search_dns/_search_citilink/_search_aliexpress: Source-native search adapters.
 # _SEARCH_IMPLS: Canonical source-name -> adapter dispatch table.
 # END_MODULE_MAP
@@ -493,15 +494,28 @@ async def _search_compday(query: str, limit: int, *, in_stock_only: bool | None 
     if pid is not None:
         target = next((item.url or pid for item, tile_pid, _ in tiles if tile_pid == pid), pid)
         seconds = host.SOURCE_TIMEOUT_S - (time.monotonic() - started) - 3.0
-        if seconds >= 5.0:
+        if seconds < 5.0:
+            problem = "time_budget"
+        else:
             try:
                 with span("card.verify"):
                     card = await asyncio.wait_for(server.compday_card(product_id_or_url=target), timeout=seconds)
-                everyday = _as_price(getattr(card, "price_rub", None))
-                card_cash = _as_price(getattr(card, "price_cash_rub", None))
-                card_in_stock = getattr(card, "in_stock", None)
-            except Exception:
-                pass
+            except TimeoutError:
+                problem = "timeout"
+            except Exception as exc:
+                failure = _source_error(exc)
+                problem = str(failure.get("error_code") or failure["status"])
+            else:
+                if getattr(card, "product_id", None) != pid:
+                    problem = "identity_mismatch"
+                elif (everyday := _as_price(getattr(card, "price_rub", None))) is None:
+                    problem = "no_regular_price"
+                else:
+                    card_cash = _as_price(getattr(card, "price_cash_rub", None))
+                    card_in_stock = getattr(card, "in_stock", None)
+                    problem = ""
+        if problem:
+            batch.warnings.append(f"compday_card_unread: compday/{pid}: {problem}; cash-only prices are not ranked")
     applied = False
     for item, tile_pid, cash in tiles:
         verified = tile_pid == pid and not applied and everyday is not None

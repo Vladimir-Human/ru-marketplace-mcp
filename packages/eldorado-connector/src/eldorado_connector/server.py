@@ -27,7 +27,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # _fetch_text: Execute one paced, capped, retry-bounded HTTPS GET against Eldorado and classify statuses.
 # eldorado_search: Public MCP tool for text search over the initial 60-item single-fetch chunk.
 # eldorado_card: Public MCP tool for single product details, stock, seller, specs and anonymized reviews.
-# eldorado_selfcheck: Tri-state CLI-only drift canary (chains search -> card).
+# eldorado_selfcheck: Tri-state CLI-only route and price probe, not confirmation of a particular offer.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -380,7 +380,8 @@ async def _check_eldorado_card(live_sku: str, card_baseline: str) -> dict[str, A
     except Exception as exc:
         return R.selfcheck_error_entry(exc, baseline=card_baseline)
 
-    parsed_card = parser.parse_card_payload(card_text, requested_id=live_sku, site_base=SITE_BASE, hosts=ALLOWED_HOSTS)
+    # A route smoke test checks the returned shape and price, never caching or certifying an offer.
+    parsed_card = parser.parse_card_payload(card_text, requested_id=None, site_base=SITE_BASE, hosts=ALLOWED_HOSTS)
     card = parsed_card["card"]
     if status == 404 or parsed_card["status"] == "not_found":
         return R.selfcheck_entry(
@@ -419,12 +420,10 @@ async def _check_eldorado_card(live_sku: str, card_baseline: str) -> dict[str, A
             priced=1 if card.price_rub is not None else 0,
             notes=bad[:3],
         )
-    return R.selfcheck_entry(
-        "healthy",
-        baseline=card_baseline,
-        priced=1 if card.price_rub is not None else 0,
-        notes=[f"card {live_sku} parsed ({'priced' if card.price_rub is not None else 'unpriced'})"],
-    )
+    notes = [f"card {card.product_id} parsed ({'priced' if card.price_rub is not None else 'unpriced'})"]
+    if card.product_id != live_sku:
+        notes.append("Route returned a different SKU; product identity not confirmed")
+    return R.selfcheck_entry("healthy", baseline=card_baseline, priced=int(card.price_rub is not None), notes=notes)
 
 
 async def _eldorado_selfcheck_impl(ctx: Context | None) -> EldoradoSelfcheckResponse:

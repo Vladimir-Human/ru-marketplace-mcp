@@ -16,7 +16,7 @@ offline against real captured BFF fixtures.
 # parse_search_ids: Extract validated product ids and total match count from v2/search.
 # parse_prices_map: Parse BFF materialPrices keeping M.Club bonuses separate from regular price_rub.
 # parse_search_items: Join product-details/list rows with parsed prices in search order.
-# parse_product_card: Build MvideoCardResponse plus semantic warnings from product-details and prices.
+# parse_product_card: Bind one returned productId to the requested SKU before joining its price.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -291,11 +291,11 @@ def parse_product_card(
     body = detail_payload.get("body")
     if not isinstance(body, dict) or not body:
         return None, []
-    pid = str(body.get("productId") or requested_id).strip()
-    if not _BARE_ID_RE.fullmatch(pid):
-        pid = requested_id
+    pid = str(body.get("productId") or "").strip()
+    if pid != requested_id or not _BARE_ID_RE.fullmatch(pid):
+        return None, []
     title = R.flatten_text(body.get("name")) or ""
-    pinfo = prices_map.get(pid) or prices_map.get(requested_id) or {}
+    pinfo = prices_map.get(pid) or {}
     if not title and pinfo.get("price_rub") is None:
         return None, []
 

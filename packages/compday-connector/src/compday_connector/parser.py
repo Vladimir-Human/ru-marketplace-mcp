@@ -31,7 +31,7 @@ Price semantics verified live on 2026-12-03 (including ``/assets/js/page.ext.js`
 # parse_card_target: Validate a bare product id, site-relative path or CompDay URL.
 # looks_like_challenge: Detect real anti-bot/challenge pages without false positives.
 # parse_search: Extract search metadata and all rendered tiles from /search/?q= HTML.
-# parse_card: Extract card prices (card vs cash), availability and specs from /<cat>/<id>.htm.
+# parse_card: Bind consistent page IDs to the request before exposing card/cash prices, availability and specs.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -268,9 +268,11 @@ def _parse_search_tile(tile: _Node) -> dict[str, Any] | None:
     category_path = _category_from_path(path)
     if category_path.split("/", 1)[0].lower() in _RESERVED_FIRST_SEGMENTS:
         return None
+    path_match = _CARD_PATH_RE.fullmatch(path)
     if not _BARE_ID_RE.fullmatch(pid):
-        path_match = _CARD_PATH_RE.fullmatch(path)
         pid = path_match.group(2) if path_match else ""
+    elif path_match and pid != path_match.group(2):
+        return None
     if not pid or not title:
         return None
 
@@ -409,6 +411,28 @@ def _extract_specs(article: _Node) -> dict[str, str]:
     return specs
 
 
+def _card_id(article: _Node, heading: _Node | None, ld_url: str, requested_url: str) -> str | None:
+    """The requested path can disprove, but never supply, the observed product id."""
+    candidates = {article.attrs.get("data-id", "").strip()}
+    code = article.find_by_id("catCode")
+    if code is not None and (match := _CODE_RE.search(code.text())):
+        candidates.add(match.group(1))
+    if heading is not None:
+        name_id = heading.attrs.get("id", "")
+        if name_id.startswith("catName"):
+            candidates.add(name_id.removeprefix("catName"))
+    candidates.discard("")
+    if len(candidates) != 1:
+        return None
+    pid = candidates.pop()
+    if not _BARE_ID_RE.fullmatch(pid):
+        return None
+    for url in (ld_url, requested_url):
+        if url and (path := _CARD_PATH_RE.fullmatch(urllib.parse.urlsplit(url).path)) and path.group(2) != pid:
+            return None
+    return pid
+
+
 # START_CONTRACT: parse_card
 # PURPOSE: Parse CompDay product card HTML into structured pricing, stock and specs.
 # INPUTS: Raw HTML text and optional fallback canonical URL.
@@ -425,21 +449,10 @@ def parse_card(html: str, *, fallback_url: str = "") -> dict[str, Any]:
     if article is None:
         return {"status": ParseStatus.NO_CONTENT}
 
-    product_id = article.attrs.get("data-id", "").strip()
-    code_el = article.find_by_id("catCode")
-    if not _BARE_ID_RE.fullmatch(product_id) and code_el is not None:
-        code_match = _CODE_RE.search(code_el.text())
-        if code_match:
-            product_id = code_match.group(1)
-
     h1 = article.find_first("h1")
     title = ""
     if h1 is not None:
         title = (h1.attrs.get("data-name") or "").strip() or h1.text()
-        if not _BARE_ID_RE.fullmatch(product_id) and h1.attrs.get("id", "").startswith("catName"):
-            candidate = h1.attrs["id"].removeprefix("catName")
-            if _BARE_ID_RE.fullmatch(candidate):
-                product_id = candidate
 
     desc_el = article.find_first("p", classes=("announce",))
     description = desc_el.text() if desc_el is not None else ""
@@ -454,6 +467,9 @@ def parse_card(html: str, *, fallback_url: str = "") -> dict[str, Any]:
 
     ld_product = _extract_ld_product(tree)
     ld_url = page_link(ld_product.get("url", ""), SITE_BASE, COMPDAY_HOSTS)
+    product_id = _card_id(article, h1, ld_url, fallback_url)
+    if product_id is None:
+        return {"status": ParseStatus.NO_CONTENT}
     url = ld_url or page_link(fallback_url, SITE_BASE, COMPDAY_HOSTS)
     category_path = _category_from_path(urllib.parse.urlsplit(url).path) if url else ""
 

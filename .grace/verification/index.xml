@@ -354,7 +354,7 @@
     <test file="packages/magnit-connector/tests/test_server.py" name="test_all_out_of_stock_search_is_healthy_and_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/magnit-connector/tests/test_server.py" name="test_priceless_search_is_never_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/marketplace-connector/tests/conformance/test_cache_validated.py" name="test_every_response_cache_has_a_case" requirements="R-CACHE-VALIDATED" />
-    <test file="packages/marketplace-connector/tests/conformance/test_cache_validated.py" name="test_rejected_response_is_not_cached" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/marketplace-connector/tests/conformance/test_cache_validated.py" name="test_rejected_response_is_not_cached" requirements="R-CACHE-VALIDATED,R-CACHE-VALIDATED.recovery" />
     <test file="packages/mcp-core/tests/test_cache.py" name="test_get_or_fetch_stores_only_what_cache_if_accepts" requirements="R-CACHE-VALIDATED" />
     <test file="packages/mcp-core/tests/test_cache_observations.py" name="test_refresh_is_scoped_and_only_a_validated_load_replaces_the_last_good_card" requirements="R-CACHE-VALIDATED" />
     <test file="packages/metro-connector/tests/test_card_store_guard.py" name="test_only_matching_store_card_is_reused_after_conflict" requirements="R-CACHE-VALIDATED" />
@@ -1185,6 +1185,7 @@
     <test file="packages/compare-connector/tests/test_conditional_price_rule.py" name="test_the_helper_says_nothing_without_any_price" requirements="R-COMPARE-CONDITIONAL-PRICE,R-COMPARE-CONDITIONAL-PRICE.rule" title="R-COMPARE-CONDITIONAL-PRICE.rule: a missing price stays missing and invents nothing." />
     <test file="packages/compare-connector/tests/test_conditional_price_rule.py" name="test_wb_ranks_by_the_everyday_price_and_names_the_wallet_amount" requirements="R-COMPARE-CONDITIONAL-PRICE,R-COMPARE-CONDITIONAL-PRICE.adapters" title="R-COMPARE-CONDITIONAL-PRICE.adapters: the WB Wallet amount does not become the rank price." />
     <test file="packages/compare-connector/tests/test_conditional_price_rule.py" name="test_yandex_ranks_by_the_everyday_price_and_names_the_plus_amount" requirements="R-COMPARE-CONDITIONAL-PRICE,R-COMPARE-CONDITIONAL-PRICE.adapters" title="R-COMPARE-CONDITIONAL-PRICE.adapters: the Yandex Plus amount does not become the rank price." />
+    <test file="packages/compare-connector/tests/test_conditional_prices.py" name="test_compday_only_uses_a_matching_card_within_budget" requirements="R-COMPARE-CONDITIONAL-PRICE.adapters" title="A successful cash-only search is not a successful card check." />
     <test file="packages/compare-connector/tests/test_conditional_prices.py" name="test_marked_conditional_price_has_no_winner" requirements="R-COMPARE-CONDITIONAL-PRICE" title="R-COMPARE-CONDITIONAL-PRICE: old code drops the kind and selects 900 even with no everyday price." />
     <test file="packages/compare-connector/tests/test_conditional_prices.py" name="test_regular_price_ranks_and_wallet_amount_is_warned" requirements="R-COMPARE-CONDITIONAL-PRICE" title="R-COMPARE-CONDITIONAL-PRICE: the everyday price ranks and the lower Wallet amount is named." />
     <test file="packages/compare-connector/tests/test_conditional_prices.py" name="test_subscription_amount_is_named_without_ranking_it" requirements="R-COMPARE-CONDITIONAL-PRICE" title="R-COMPARE-CONDITIONAL-PRICE: old code keeps Plus unranked but emits no warning naming its 900 RUB." />
@@ -1524,6 +1525,7 @@
     <test file="packages/compare-connector/tests/test_verify_offer_price_type.py" name="test_mcp_verify_offer_rejects_bool_before_card_dispatch" requirements="R-COMPARE-VERIFY-PRICE-TYPE" title="Wire booleans are not ruble prices, even though Python floats accept them." />
   </requirement>
   <requirement id="R-COMPDAY-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_conditional_prices.py" name="test_compday_only_uses_a_matching_card_within_budget" requirements="R-COMPDAY-CONNECTOR.prices" title="A successful cash-only search is not a successful card check." />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_detects_out_of_stock_text" requirements="R-COMPDAY-CONNECTOR" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_motherboard_multi_day_availability" requirements="R-COMPDAY-CONNECTOR" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_never_substitutes_cash_price_into_price_rub" requirements="R-COMPDAY-CONNECTOR" />
@@ -1534,6 +1536,7 @@
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_search_detects_challenge_and_drift" requirements="R-COMPDAY-CONNECTOR" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_search_reads_all_item_classes_and_separates_cash_price" requirements="R-COMPDAY-CONNECTOR" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_search_recognizes_real_empty_search" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_card_rejects_disagreeing_sku_evidence" requirements="R-COMPDAY-CONNECTOR.prices" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_compday_card_by_url_and_by_bare_id" requirements="R-COMPDAY-CONNECTOR" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_compday_card_cash_only_warns_and_keeps_price_rub_none" requirements="R-COMPDAY-CONNECTOR" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_compday_card_rejects_foreign_urls_before_transport" requirements="R-COMPDAY-CONNECTOR" />
@@ -1545,6 +1548,7 @@
     <test file="packages/compday-connector/tests/test_server.py" name="test_no_card_price_is_neither_cached_nor_healthy_in_selfcheck" requirements="R-COMPDAY-CONNECTOR" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_output_schemas_contain_no_personal_fields" requirements="R-COMPDAY-CONNECTOR" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_priceless_pages_not_cached_and_consecutive_selfchecks_bypass_cache" requirements="R-COMPDAY-CONNECTOR" />
+    <test file="packages/compday-connector/tests/test_server.py" name="test_search_does_not_follow_a_sibling_sku" requirements="R-COMPDAY-CONNECTOR.prices" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_selfcheck_healthy_and_priceless_drift" requirements="R-COMPDAY-CONNECTOR" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_selfcheck_preserves_inconclusive_error_reasons" requirements="R-COMPDAY-CONNECTOR" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_settings_proxy_is_masked_secret" requirements="R-COMPDAY-CONNECTOR" />
@@ -1833,6 +1837,7 @@
     <test file="packages/eldorado-connector/tests/test_server.py" name="test_eldorado_selfcheck_gates_priceless_card_and_validation_warnings" requirements="R-ELDORADO-CONNECTOR.errors-cache-selfcheck" />
     <test file="packages/eldorado-connector/tests/test_server.py" name="test_eldorado_selfcheck_tri_state" requirements="R-ELDORADO-CONNECTOR,R-ELDORADO-CONNECTOR.errors-cache-selfcheck" />
     <test file="packages/eldorado-connector/tests/test_server.py" name="test_fetch_text_timeout_maps_to_upstream_timeout" requirements="R-ELDORADO-CONNECTOR,R-ELDORADO-CONNECTOR.errors-cache-selfcheck" />
+    <test file="packages/eldorado-connector/tests/test_server.py" name="test_product_route_smoke_does_not_certify_another_sku" requirements="R-ELDORADO-CONNECTOR.errors-cache-selfcheck" />
   </requirement>
   <requirement id="R-EMPTY-NOT-SUCCESS" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
     <test file="packages/compare-connector/tests/test_source_warnings.py" name="test_a_zero_offer_answer_whose_own_diagnostics_failed_is_not_ok" requirements="R-EMPTY-NOT-SUCCESS" title="R-COMPARE-EMPTY-TRUST: an empty answer from a source that reports a" />

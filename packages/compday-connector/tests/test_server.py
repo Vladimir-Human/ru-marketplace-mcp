@@ -204,6 +204,30 @@ async def test_compday_search_rejects_bad_arguments() -> None:
 # -------------------------------------------------------------------- card ----
 
 
+@pytest.mark.req("R-COMPDAY-CONNECTOR.prices")
+@pytest.mark.parametrize("fragment", ["catName482304", "КОД ТОВАРА: 482304", '482304.htm"}</script>'])
+async def test_card_rejects_disagreeing_sku_evidence(monkeypatch, fragment):
+    good = load("card_482304.html")
+    other = good.replace(fragment, fragment.replace("482304", "570621"), 1)
+    assert other != good
+    stub_html(monkeypatch, {"/482304.htm": other})
+    with pytest.raises(ToolError) as caught:
+        await server.compday_card("/komplektuyuszie/protsessory/482304.htm")
+    assert error_payload(caught.value)["error"] == "parser_drift"
+
+
+@pytest.mark.req("R-COMPDAY-CONNECTOR.prices")
+async def test_search_does_not_follow_a_sibling_sku(monkeypatch):
+    rows = load("search_9700x.html").replace("/482304.htm", "/570621.htm")
+    calls = stub_html(monkeypatch, {"/search/": rows, "/570621.htm": load("card_570621.html")})
+    result = await server.compday_search("Ryzen 7 9700X")
+    assert result.items and all(item.product_id != "482304" for item in result.items)
+    with pytest.raises(ToolError) as caught:
+        await server.compday_card("482304")
+    assert error_payload(caught.value)["error"] == "not_found"
+    assert len(calls) == 2 and all("/search/" in url for url in calls)
+
+
 @pytest.mark.req("R-COMPDAY-CONNECTOR", "R-NO-FABRICATION")
 async def test_compday_card_by_url_and_by_bare_id(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = stub_html(
