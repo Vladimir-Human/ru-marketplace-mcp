@@ -43,7 +43,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
-def audit() -> Any:
+def audit(deny_cdp_lookup: None) -> Any:
     return importlib.import_module("live_audit")
 
 
@@ -1494,7 +1494,7 @@ async def test_a_failing_source_is_recorded_as_its_error_and_still_raises(tmp_pa
 
 
 @pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record")
-async def test_the_audit_writes_one_recording_per_compare_call(audit: Any, tmp_path: Path) -> None:
+async def test_the_audit_writes_one_recording_per_compare_call(audit: Any, tmp_path: Path, no_window: None) -> None:
     """The compare call the audit measured is the comparison that gets recorded."""
     cases, ids = inputs(audit)
     monkey_capture = tmp_path / "captures"
@@ -1569,7 +1569,7 @@ async def test_the_audit_writes_one_recording_per_compare_call(audit: Any, tmp_p
 
 
 @pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record")
-async def test_a_lone_card_read_writes_no_recording(audit: Any, tmp_path: Path) -> None:
+async def test_a_lone_card_read_writes_no_recording(audit: Any, tmp_path: Path, no_window: None) -> None:
     """A compare call that only re-read an Ozon card (no search) is no comparison to record."""
     cases, ids = inputs(audit)
     monkey_capture = tmp_path / "captures"

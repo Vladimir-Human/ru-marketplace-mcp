@@ -2,12 +2,14 @@
 
 START_MODULE_CONTRACT
 PURPOSE: Supply controllable driver/CDP lifecycle doubles without replacing preflight logic.
-SCOPE: Opt-in pytest fixture for live_check and doctor entry tests.
+SCOPE: Driver lifecycle, browser access guard and observation doubles for live_check, audit and doctor tests.
 DEPENDS: pytest; Playwright async API; stdlib os,tempfile,types; restore process environment/cache after each test.
-LINKS: M-LIVE-CHECK, R-LIVE-PREFLIGHT, R-DOCTOR-EXIT-CODES.
+LINKS: M-LIVE-CHECK, M-LIVE-AUDIT, R-OFFLINE, R-LIVE-PREFLIGHT, R-DOCTOR-EXIT-CODES.
 START_MODULE_MAP
   OfflinePlaywright     lifecycle events, injected edge failures and environment snapshots
   offline_playwright    replace only the Playwright factory at its public edge
+  deny_cdp_lookup       fail a test before contacting the browser discovery endpoint
+  no_window             explicit unavailable visibility for simulated recording sessions
 END_MODULE_MAP
 END_MODULE_CONTRACT
 """
@@ -69,3 +71,24 @@ def offline_playwright(monkeypatch: pytest.MonkeyPatch) -> OfflinePlaywright:
 
 
 # END_BLOCK_PLAYWRIGHT_EDGES
+
+
+@pytest.fixture
+def deny_cdp_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An offline audit must not attach to an actual browser, even if it happens to be running."""
+    from mcp_core.transport import chrome_cdp
+
+    def unexpected(*args: Any, **kwargs: Any) -> None:
+        pytest.fail("offline audit attempted an unmocked CDP request")
+
+    monkeypatch.setattr(chrome_cdp, "_cdp_http_json", unexpected)
+
+
+@pytest.fixture
+def no_window(audit: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Recording tests have a fake MCP session and no browser observation."""
+
+    async def unobserved() -> None:
+        return None
+
+    monkeypatch.setattr(audit, "_window_hidden", unobserved)
