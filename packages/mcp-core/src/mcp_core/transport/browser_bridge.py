@@ -9,14 +9,16 @@ generic agent tool call or session handle. No credentials or profile are accepte
 # PURPOSE: Admit an explicitly authorized anonymous public catalog projection, never a browser session.
 # SCOPE: Controlled host port, bounded Pyaterochka search/card projection, typed failure and cancellation.
 # DEPENDS: M-BROWSER-PROVIDER; M-SOURCES; M-KIT; M-REDACT; M-CHALLENGE; M-ERRORS; M-TRACING; stdlib.
-# LINKS: M-BROWSER-BRIDGE; R-BROWSER-BRIDGE; R-CREDENTIALS; R-READ-ONLY; R-NAV-HOSTS; R-CHALLENGE-ACTION; R-TRACING.stages.
+# LINKS: M-BROWSER-BRIDGE; R-BROWSER-BRIDGE; R-BROWSER-BRIDGE.cooldown; R-CREDENTIALS; R-READ-ONLY;
+#        R-NAV-HOSTS; R-CHALLENGE-ACTION; R-TRACING.stages.
+# KEYWORDS: 429, Retry-After, ServicePipe, public catalog.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # PublicReader: Host-owned operation and capability port.
 # public_operation: Admit only the same canonical catalog URLs on direct fallback and host reads.
 # public_request: Convert only canonical public pages into typed commands with finite budgets.
 # _validate_snapshot: Reject redirects, unknown fields, secrets, wrong products and unbounded bodies.
-# AgentBrowserBridge: Explicit source consent, capability narrowing and one cancellable read.
+# AgentBrowserBridge: Require consent, narrow capabilities and carry the 429 pause from one cancellable read.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -56,6 +58,9 @@ _CARD = re.compile(r"https://5ka\.ru/product/--([1-9][0-9]{1,11})/")
 _PRIVATE = re.compile(r"(?:password|passwd|session|token|cookie|authorization|api[_-]?key)\s*[:=]", re.I)
 _MAX_BYTES = 2 * 1024 * 1024
 _INVALID = "Invalid public catalog snapshot from browser host"
+# Without a usable delay, match the native Pyaterochka 429 and DSH card reader.
+# This is a client cooldown, not a claimed Retry-After header.
+_PYATEROCHKA_429_PAUSE_S = 60.0
 
 
 def _public_text(text: str) -> bool:
@@ -303,7 +308,7 @@ class AgentBrowserBridge:
                 seconds = (
                     float(delay)
                     if isinstance(delay, (int, float)) and not isinstance(delay, bool) and 0 < delay <= 86400
-                    else None
+                    else _PYATEROCHKA_429_PAUSE_S
                 )
                 raise RateLimitedError(source, retry_after_s=seconds)
             if status == "permission_denied":

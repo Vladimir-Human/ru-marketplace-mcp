@@ -212,6 +212,7 @@
     <test file="packages/mcp-core/tests/test_browser_bridge.py" name="test_no_unvalidated_response_or_secret_reaches_connector" requirements="R-BROWSER-BRIDGE" />
     <test file="packages/mcp-core/tests/test_browser_bridge.py" name="test_only_catalog_fields_and_budgets_cross_the_boundary" requirements="R-BROWSER-BRIDGE" />
     <test file="packages/mcp-core/tests/test_browser_bridge.py" name="test_rate_limit_records_the_real_budget_and_never_switches" requirements="R-BROWSER-BRIDGE" />
+    <test file="packages/mcp-core/tests/test_browser_bridge.py" name="test_reader_rate_limit_pauses_search_and_card_until_expiry" requirements="R-BROWSER-BRIDGE.cooldown" />
     <test file="packages/mcp-core/tests/test_browser_bridge.py" name="test_rejects_non_catalog_reads_before_the_host" requirements="R-BROWSER-BRIDGE" />
     <test file="packages/mcp-core/tests/test_browser_dispatch.py" name="test_direct_missing_reader_fallback_checks_the_same_public_operation" requirements="R-BROWSER-BRIDGE" />
     <test file="packages/mcp-core/tests/test_browser_dispatch.py" name="test_host_refusal_stops_the_render_even_with_fallback" requirements="R-BROWSER-BRIDGE" />
@@ -4230,6 +4231,7 @@
   </requirement>
   <requirement id="R-PYATEROCHKA-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_pyaterochka_member_still_needs_three_confirmed_packs" requirements="R-PYATEROCHKA-CONNECTOR.prices" />
+    <test file="packages/mcp-core/tests/test_browser_bridge.py" name="test_reader_rate_limit_pauses_search_and_card_until_expiry" requirements="R-PYATEROCHKA-CONNECTOR.walls" />
     <test file="packages/pyaterochka-connector/tests/test_next_data_extractor_dom.py" name="test_next_data_extractor_detects_servicepipe_walls_in_jsdom" requirements="R-PYATEROCHKA-CONNECTOR.walls" />
     <test file="packages/pyaterochka-connector/tests/test_next_data_extractor_dom.py" name="test_next_data_extractor_reads_product_store_and_404_in_jsdom" requirements="R-PYATEROCHKA-CONNECTOR.prices" />
     <test file="packages/pyaterochka-connector/tests/test_next_data_extractor_dom.py" name="test_next_data_extractor_reads_search_store_in_jsdom" requirements="R-PYATEROCHKA-CONNECTOR.prices" />

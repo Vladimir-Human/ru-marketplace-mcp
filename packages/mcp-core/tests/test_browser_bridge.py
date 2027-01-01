@@ -2,11 +2,13 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Exercise the public reader contract against registered source policy, fixtures and permits.
 # SCOPE: A recording host replaces only the absent owner service; no browser, tools, sockets or credentials.
-# DEPENDS: M-BROWSER-BRIDGE; M-PROVIDERS; M-CDP-BUDGET; pytest.
-# LINKS: R-BROWSER-BRIDGE; R-CHALLENGE-ACTION; R-CREDENTIALS; R-TRANSPORT.
+# DEPENDS: M-BROWSER-BRIDGE; M-PROVIDERS; M-CDP-BUDGET; FastMCP; pytest.
+# LINKS: R-BROWSER-BRIDGE; R-BROWSER-BRIDGE.cooldown; R-PYATEROCHKA-CONNECTOR.walls;
+#        R-CHALLENGE-ACTION; R-CREDENTIALS; R-TRANSPORT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # Reader: Record requests and hold or refuse a read at the provider boundary.
+# test_reader_rate_limit_pauses_search_and_card_until_expiry: Follow a host pause across both operations.
 # test_*: Check permissions, typed refusals, isolation, bounds and cancellation.
 # END_MODULE_MAP
 
@@ -19,6 +21,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import pytest
+from fastmcp.exceptions import ToolError
 from mcp_core.errors import (
     ChallengeRequiredError,
     PermissionDeniedError,
@@ -185,6 +188,49 @@ async def test_rate_limit_records_the_real_budget_and_never_switches(monkeypatch
     assert budget.snapshot()["in_flight"] == 0
     pause = budget.active_pause_for_hosts(HOSTS, source="pyaterochka")
     assert pause is not None and pause[0] == "5ka.ru" and 0 < pause[1] <= 71
+
+
+@pytest.mark.req("R-BROWSER-BRIDGE.cooldown", "R-PYATEROCHKA-CONNECTOR.walls")
+@pytest.mark.parametrize(
+    ("advice", "seconds"),
+    [
+        ({}, 60.0),
+        ({"retry_after_s": True}, 60.0),
+        ({"retry_after_s": "71"}, 60.0),
+        ({"retry_after_s": 0}, 60.0),
+        ({"retry_after_s": float("nan")}, 60.0),
+        ({"retry_after_s": 86401}, 60.0),
+        ({"retry_after_s": 7.5}, 7.5),
+        ({"retry_after_s": 71}, 71.0),
+    ],
+)
+async def test_reader_rate_limit_pauses_search_and_card_until_expiry(advice, seconds, monkeypatch):
+    now = 0.0
+    budget = NavigationBudget(clock=lambda: now)
+    monkeypatch.setattr(chrome_cdp, "navigation_budget", lambda: budget)
+    reader = Reader({"status": "rate_limited", **advice})
+    with grant(reader):
+        with pytest.raises(RateLimitedError) as first:
+            await snapshot(CARD)
+        assert first.value.provider == "pyaterochka" and first.value.status_code == 429
+        assert first.value.retry_after_s == seconds
+        assert budget.active_pause_for_hosts(HOSTS, source="pyaterochka") == ("5ka.ru", seconds, 1)
+        assert budget.snapshot()["in_flight"] == 0
+
+        now = seconds / 2
+        with pytest.raises(ToolError) as paused:
+            await snapshot()
+        error = json.loads(str(paused.value))
+        assert error["error"] == "rate_limited" and error["retry_after_s"] == seconds / 2
+        assert len(reader.requests) == 1
+
+        now = seconds
+        catalog = {"search_result": {"products": []}}
+        reader.reply = {"status": "ok", "final_url": SEARCH, "snapshot": json.dumps(catalog)}
+        assert json.loads(await snapshot()) == catalog
+    assert [req["operation"] for req in reader.requests] == ["card", "search"]
+    assert budget.active_pause_for_hosts(HOSTS, source="pyaterochka") is None
+    assert budget.snapshot()["in_flight"] == 0
 
 
 @pytest.mark.req("R-BROWSER-BRIDGE", "R-SECRET-REDACTION")
