@@ -997,6 +997,12 @@
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_verified_alias_can_use_independent_stock_at_another_branch" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_verified_stock_requires_evidence_for_every_additional_sale_unit" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_basket_legacy_point.py" name="test_source_estimate_is_not_a_shared_checkout" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/test_basket_pack_shortage.py" name="test_exact_pack_boundary_and_numeric_only_note" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/compare-connector/tests/test_basket_pack_shortage.py" name="test_no_pack_claim_without_eligible_stock_evidence" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
+    <test file="packages/compare-connector/tests/test_basket_pack_shortage.py" name="test_pack_limit_explains_only_an_unmatched_line" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.math" />
+    <test file="packages/compare-connector/tests/test_basket_pack_shortage.py" name="test_required_card_check_needs_a_count_at_the_same_store" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/test_basket_pack_shortage.py" name="test_unranked_or_outlying_offer_is_not_a_shortage_explanation" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
+    <test file="packages/compare-connector/tests/test_basket_pack_shortage.py" name="test_usable_alternative_unknown_count_and_strings_stay_unchanged" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_basket_promotions.py" name="test_fixed_bundle_is_visible_only_as_a_group_and_the_delivery_cost_uses_the_same_price" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket_promotions.py" name="test_no_savings_from_other_branches_partial_refs_bad_stock_or_unknown_weight" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket_promotions.py" name="test_online_tier_and_new_offer_are_alternatives_never_double_counted" requirements="R-COMPARE-BASKET.lines" />
@@ -3531,6 +3537,7 @@
     <test file="packages/compare-connector/tests/test_basket.py" name="test_basket_models_guard_overflow_and_runner_cancels_siblings_on_failure" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_basket.py" name="test_compare_basket_unit_price_pack_mismatch_reports_null_savings_and_warns" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_pricing_respects_the_listing_ceiling_without_reporting_it_as_fresh_stock" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_basket_pack_shortage.py" name="test_pack_limit_explains_only_an_unmatched_line" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_basket_promotions.py" name="test_free_item_has_to_be_present_and_cannot_fund_its_own_threshold" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_basket_promotions.py" name="test_no_savings_from_other_branches_partial_refs_bad_stock_or_unknown_weight" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_card_verification_records.py" name="test_wb_wallet_only_price_is_not_certified" requirements="R-NO-FABRICATION" title="R-COMPARE-CONDITIONAL-PRICE.verify, R-NO-FABRICATION: a DOM card whose price_rub" />

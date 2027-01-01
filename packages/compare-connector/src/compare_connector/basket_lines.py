@@ -6,6 +6,7 @@ SCOPE: Explicit quantities, label constraints, weighed steps and isolated online
         No I/O, currency conversion, inferred stock, promotion stacking or changes to sticker prices.
 DEPENDS: compare_connector.grocery_pricing, models_output, unit_price; Pydantic; decimal, math, re.
 LINKS: M-COMPARE-BASKET; R-COMPARE-BASKET.lines; R-NO-FABRICATION; R-COMPARE-CONDITIONAL-PRICE.
+KEYWORDS: reported limit, insufficient stock, unmatched item, fixed pack.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   BasketPlan / BasketLine: Strict quantity input beside unchanged single-offer string baskets.
@@ -13,7 +14,8 @@ START_MODULE_MAP
   StockUse: Book the same SKU cumulatively within a single proposed checkout, never across alternatives.
   _matches: Require the requested label itself, not an ingredient, negation or bound.
   _preferences: Require positive label evidence; return the names of unmet soft preferences.
-  quote_line: Round quantities up, check known stock, then round money once per line.
+  assess_line: Round quantities up, retain a known pack shortage or round money once per purchasable line.
+  quote_line: Return only purchasable amounts for other planners.
 END_MODULE_MAP
 """
 
@@ -22,7 +24,7 @@ from __future__ import annotations
 import math
 import re
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, NamedTuple, Self
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -243,7 +245,21 @@ def _online_rate(offer: MarketOffer, count: int, regular: Decimal) -> tuple[Deci
     return regular, None
 
 
+class PackShortage(NamedTuple):
+    """A rejected offer, never a purchase or a claim about other candidates."""
+
+    offer: MarketOffer
+    needed: int
+    available: int
+
+
 def quote_line(line: BasketLine, offer: MarketOffer, *, use_online_tiers: bool) -> Purchase | None:
+    """Checkout and watch callers only need feasible quotes."""
+    result = assess_line(line, offer, use_online_tiers=use_online_tiers)
+    return result if isinstance(result, Purchase) else None
+
+
+def assess_line(line: BasketLine, offer: MarketOffer, *, use_online_tiers: bool) -> Purchase | PackShortage | None:
     """Quote one already comparable everyday offer. A rate without a known increment is not purchasable."""
     if offer.in_stock is False or offer.price_rub is None or not 0 < offer.price_rub <= 1e12:
         return None
@@ -283,6 +299,16 @@ def quote_line(line: BasketLine, offer: MarketOffer, *, use_online_tiers: bool) 
             return None
         available = int(_measure(terms.available) / _measure(stock_step))
         if count > available:
+            # Do not publish a rounded fraction, a boolean or a contradictory stock count as a pack limit.
+            if (
+                terms.basis == "pack"
+                and not terms.ambiguous_pack
+                and not isinstance(terms.available, bool)
+                and not isinstance(stock_step, bool)
+                and available > 0
+                and terms.available == available * stock_step
+            ):
+                return PackShortage(offer, count, available)
             return None
     elif terms.listing_limit is not None:
         ceiling = _available(offer, include_listing_limit=True)

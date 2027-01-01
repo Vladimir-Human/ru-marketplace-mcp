@@ -26,6 +26,7 @@ runner fans out 2..15 items under bounded concurrency through ``compare_prices``
 # _at_basket_time: Reassess the full evidence at one decision instant without repeating any source or card call.
 # _BasketStock: Enforce verified sale counts per checkout, including aliases of one listing.
 # _line_quotes / line_cards: Rank whole purchases for both the optional card shortlist and final selection.
+# _store_best_comparable_offers: Explain one known pack shortage only after source and freshness checks.
 # aggregate_basket: Storefront totals and pickup restrictions, coverage ranking, split selection and compatible savings.
 # prepare_basket / basket_source: Validate explicit plans and gate both searches and requested cards per shop.
 # fit_basket_response: Bound BasketResponse JSON under ANSWER_CHAR_LIMIT without corrupting totals.
@@ -49,7 +50,15 @@ from mcp_core.tracing import span
 from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
 from compare_connector import shopping
-from compare_connector.basket_lines import BasketItems, BasketLine, BasketPlan, Purchase, StockUse, quote_line
+from compare_connector.basket_lines import (
+    BasketItems,
+    BasketLine,
+    BasketPlan,
+    PackShortage,
+    Purchase,
+    StockUse,
+    assess_line,
+)
 from compare_connector.checkout_context import CheckoutReport
 from compare_connector.decide import ANSWER_CHAR_LIMIT, basket_candidates, comparable_offers, comparable_price_floor
 from compare_connector.delivery import _requires_pickup
@@ -430,24 +439,30 @@ class _BasketStock(StockUse):
 
 def _line_quotes(
     query: str, offers: list[MarketOffer], line: BasketLine, *, in_stock_only: bool, use_online_tiers: bool
-) -> tuple[list[tuple[Purchase, MarketOffer]], bool]:
+) -> tuple[list[tuple[Purchase, MarketOffer]], bool, PackShortage | None]:
     """Rank the full comparable pool by purchasable amounts before any freshness cut or stock reservation."""
     candidates = basket_candidates(query, offers, in_stock_only=in_stock_only)
-    quotes = [
-        (cost, offer)
-        for offer in candidates
-        if (cost := quote_line(line, offer, use_online_tiers=use_online_tiers)) is not None
-    ]
+    shortage = None
+    quotes = []
+    for offer in candidates:
+        result = assess_line(line, offer, use_online_tiers=use_online_tiers)
+        if isinstance(result, Purchase):
+            quotes.append((result, offer))
+        elif isinstance(result, PackShortage) and len(candidates) == 1:
+            # A rejected line has no amount to compare against competing quotes or their outlier floor.
+            shortage = result
     quotes.sort(key=lambda pair: (pair[0].line_total_rub, len(pair[0].substitutions), pair[0].surplus))
     floor = comparable_price_floor([cost.line_total_rub for cost, _ in quotes])
     kept = [pair for pair in quotes if pair[0].line_total_rub >= floor]
-    return kept, len(kept) < len(quotes)
+    return kept, len(kept) < len(quotes), shortage
 
 
 def line_cards(plan: BasketPlan, query: str, in_stock_only: bool, offers: list[MarketOffer]) -> list[MarketOffer]:
     """Keep original rows for verification. The validated basket has one line per distinct query."""
     line = next(item for item in plan.items if item.query == query)
-    quotes, _ = _line_quotes(query, offers, line, in_stock_only=in_stock_only, use_online_tiers=plan.use_online_tiers)
+    quotes, _, _ = _line_quotes(
+        query, offers, line, in_stock_only=in_stock_only, use_online_tiers=plan.use_online_tiers
+    )
     return [offer for _, offer in quotes]
 
 
@@ -472,13 +487,26 @@ def _store_best_comparable_offers(
     # after computing those guards on all comparable prices, before reserving any inventory.
     per_store: dict[_Store, BasketOfferRef] = {}
     if line is not None:
-        quotes, skipped = _line_quotes(
+        quotes, skipped, shortage = _line_quotes(
             query, response.offers, line, in_stock_only=in_stock_only, use_online_tiers=use_online_tiers
         )
         # Warnings about the sticker winner can contradict the chosen amount-based offer.
         notes = [n for n in response.warnings if not n.startswith(("price_outlier:", "comparable_price:"))]
         if skipped:
             notes.insert(0, "line_outlier: skipped checkout amounts below a quarter of the comparable median")
+        if shortage is not None:
+            row = shortage.offer
+            if (
+                row.source in response.sources_ok
+                and row.store_key.strip()
+                and row.in_stock is True
+                and row.freshness is not None
+                and row.freshness.status == "fresh"
+                and eligible(row)
+            ):
+                notes.append(
+                    f"stock_shortage: one offer needs {shortage.needed} packs; reported limit: {shortage.available}"
+                )
         best = None
         for cost, offer in quotes:
             if not eligible(offer):
