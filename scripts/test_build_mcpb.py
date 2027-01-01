@@ -3,12 +3,16 @@
 START_MODULE_CONTRACT
 PURPOSE: Prove R-MCPB-BUNDLE: the manifest carries the MCPB 0.4 required fields, the bundle pins the published
          package at the repository version with explicit non-package uv metadata, its entry point starts the
-         compare server under uv offline, and the zip is small, deterministic and holds no environment.
+         compare server from the installed wheel under uv offline, and the zip is small, deterministic and holds no environment.
 SCOPE: scripts/build_mcpb.py offline; unpacked bundle + local wheel build + uv stdio probe in temp dirs; no network.
 DEPENDS: pytest; stdlib json, os, shutil, subprocess, sys, sysconfig, time, tomllib, zipfile; build_mcpb;
          build_pypi_bundle; stdio_probe; compare_connector.__main__.
-LINKS: M-MCPB-BUNDLE; R-MCPB-BUNDLE; MCPB MANIFEST.md (manifest_version 0.4, server.type "uv").
+LINKS: M-MCPB-BUNDLE; R-MCPB-BUNDLE; R-MCPB-BUNDLE.wheel-origin; MCPB MANIFEST.md (manifest_version 0.4, server.type "uv").
+KEYWORDS: UV_PROJECT_ENVIRONMENT, checkout shadowing, nested uv launch.
 END_MODULE_CONTRACT
+START_MODULE_MAP
+test_the_unpacked_bundle_declares_non_package_uv_and_starts_cleanly_offline: Verify wheel origin and stdio tools.
+END_MODULE_MAP
 """
 
 from __future__ import annotations
@@ -73,8 +77,17 @@ def test_the_entry_point_starts_the_compare_profile_server() -> None:
     compile(source, "src/server.py", "exec")
 
 
-@pytest.mark.req("R-MCPB-BUNDLE")
-def test_the_unpacked_bundle_declares_non_package_uv_and_starts_cleanly_offline(tmp_path: Path) -> None:
+@pytest.mark.req("R-MCPB-BUNDLE", "R-MCPB-BUNDLE.wheel-origin")
+@pytest.mark.parametrize("outer_project", [None, sys.prefix], ids=["standalone", "gate-pinned"])
+def test_the_unpacked_bundle_declares_non_package_uv_and_starts_cleanly_offline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outer_project: str | None
+) -> None:
+    """The nested uv launch must import the installed wheel even when the gate pins its own environment."""
+    if outer_project is None:
+        monkeypatch.delenv("UV_PROJECT_ENVIRONMENT", raising=False)
+    else:
+        monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", outer_project)
+
     archive = build_mcpb.build(tmp_path / "dist")
     unpacked = tmp_path / "unpacked"
     with zipfile.ZipFile(archive) as bundle:
@@ -145,12 +158,23 @@ def test_the_unpacked_bundle_declares_non_package_uv_and_starts_cleanly_offline(
         ).resolve()
         assert resolved.is_relative_to(venv_purelib.resolve())
 
+        # An absolute gate pin overrides --directory. Only the nested launch should use the bundle's own .venv.
+        patch.delenv("UV_PROJECT_ENVIRONMENT", raising=False)
+        uv_run = [uv, "run", "--offline", "--no-sync", "--directory", str(unpacked)]
+        entry = subprocess.check_output(
+            [*uv_run, "python", "-c", "import compare_connector.__main__ as entry; print(entry.__file__)"],
+            text=True,
+            encoding="utf-8",
+        )
+        assert Path(entry.strip()).resolve() == resolved.with_name("__main__.py")
+
         deadline = time.monotonic() + 30.0
-        command = [uv, "run", "--offline", "--no-sync", "--directory", str(unpacked), manifest["server"]["entry_point"]]
+        command = [*uv_run, manifest["server"]["entry_point"]]
         with StdioProbe(command) as session:
             session.initialize("mcpb-offline-test", deadline)
             tools = session.list_tools(deadline)
 
+    assert os.environ.get("UV_PROJECT_ENVIRONMENT") == outer_project
     assert {tool["name"] for tool in tools} == {
         "compare_prices",
         "compare_basket",
