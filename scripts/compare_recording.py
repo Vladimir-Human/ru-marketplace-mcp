@@ -13,15 +13,15 @@ what it returns or how it fails.
 
 START_MODULE_CONTRACT
 PURPOSE: Capture the compare adapters' raw search payload per compare call and store it as a replayable recording.
-SCOPE: Adapter fields including images, currency and availability, city-free URLs, scrubbed diagnostics and regions, the recording document, cancellation-safe capture and the child launcher.
-DEPENDS: mcp_core.sources (the registry), mcp_core.errors, mcp_core.redact; FastMCP ToolError; stdlib argparse,datetime,importlib,json,os,pathlib,re,runpy,urllib.parse.
+SCOPE: Phase C field plans with sparse currency and availability, anonymous region and URL handling, bound card evidence, cancellation-safe capture and the child launcher.
+DEPENDS: mcp_core.sources, mcp_core.kit, mcp_core.errors, mcp_core.redact; registry connector parsers; FastMCP ToolError; stdlib.
 LINKS: M-COMPARE-RECORDING, M-COMPARE, M-LIVE-AUDIT, R-COMPARE-BENCHMARK-REPLAY.
 KEYWORDS: reserved listings, foreign prices, sparse rows, schema 1.
 START_MODULE_MAP
-  SOURCE_PLANS: Each adapter's field allowlist, including sparse fields absent from older recordings.
-  _recorded_url: Remove Avito city paths and location queries without losing item/image identity.
+  SOURCE_PLANS: Whitelist adapter reads and native model types for every Phase C search.
+  _recorded_url: Remove city paths and location queries without losing item/image identity.
   cut_response: One source's typed search response cut down to those fields, with URLs and text scrubbed.
-  cut_card: The card fields an adapter reads after its search (Ozon's everyday and card price).
+  card_key / cut_card: Bind a card to the requested id; retain only price, identity, availability and duty evidence.
   scrub_regions: Replace regions with R1, R2, ... and their diagnostic mentions with the same placeholders.
   build_recording: One recording document: the query, the capture time, the sources.
   assemble_recording: One recording document from the captured sources and the compare outcomes.
@@ -53,7 +53,9 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastmcp.exceptions import ToolError
 from mcp_core.errors import ConnectorError
+from mcp_core.kit import url_on_hosts
 from mcp_core.redact import redact_error_text
+from mcp_core.sources import BY_NAME
 
 # The recording format version. A reader that does not know this version must
 # refuse the file rather than guess.
@@ -70,12 +72,11 @@ class SourcePlan:
     ``item_fields`` are the attributes the adapter reads, one by one, off every
     item of the search response - nothing else is stored. ``extra_fields`` keep
     supplemental adapter reads (Yandex's image) in the same field plan.
-    ``sparse_fields`` store only explicitly supplied values so a re-cut of a
-    legacy row does not gain the model's defaults. ``region_fields`` name the
-    attributes that say which region the answer is for. ``card_tool`` is a card
-    tool the adapter calls after its search (Ozon's cheapest tile) and
-    ``card_fields`` the card attributes it reads; those answers are recorded
-    under the source's ``cards``, keyed by the id the adapter asked for.
+    ``region_fields`` identify the response context. A masked numeric region
+    cannot be cast back to a real city id. ``card_argument`` identifies the
+    requested card, independently of the product id returned on the card.
+    Sparse card fields do not add null keys to earlier schema-1 recordings.
+    ``sparse_fields`` retain only explicitly supplied values, never defaults on a legacy re-cut.
     """
 
     source: str
@@ -89,12 +90,16 @@ class SourcePlan:
     card_fields: tuple[str, ...] = ()
     card_model: str = ""
     sparse_fields: tuple[str, ...] = ()
+    card_argument: str = ""
+    sparse_card_fields: tuple[str, ...] = ()
+    card_warning_prefix: str = ""
+    numeric_region: bool = False
+    checked_links: bool = False
 
 
 # START_BLOCK_FIELD_PLAN
-# The field lists are the adapters' own reads (packages/compare-connector/src/
-# compare_connector/server.py, one `_search_<source>` per marketplace); the
-# model paths are where the typed payload comes from and is rebuilt to.
+# Match _search_<source> in compare_connector/adapters.py and adapters_verticals.py.
+_RETAIL_FIELDS = ("product_id", "title", "price_rub", "rating", "review_count", "is_available", "url", "image_url")
 SOURCE_PLANS: dict[str, SourcePlan] = {
     "wildberries": SourcePlan(
         source="wildberries",
@@ -133,8 +138,8 @@ SOURCE_PLANS: dict[str, SourcePlan] = {
         ),
         response_model="yandex_connector.models_output:YandexSearchResponse",
         item_model="yandex_connector.models_output:YandexProduct",
-        extra_fields=("image",),
         sparse_fields=("currency",),
+        extra_fields=("image",),
     ),
     "ozon": SourcePlan(
         source="ozon",
@@ -145,6 +150,9 @@ SOURCE_PLANS: dict[str, SourcePlan] = {
         card_tool="ozon_card",
         card_fields=("price", "card_price"),
         card_model="ozon_connector.models_output:OzonCardResponse",
+        card_argument="sku_or_path",
+        sparse_card_fields=("is_available", "customs_duty_rub"),
+        card_warning_prefix="customs_duty:",
     ),
     "avito": SourcePlan(
         source="avito",
@@ -152,8 +160,8 @@ SOURCE_PLANS: dict[str, SourcePlan] = {
         item_fields=("item_id", "title", "seller_name", "price_rub", "url"),
         response_model="avito_connector.models_output:AvitoSearchResponse",
         item_model="avito_connector.models_output:AvitoSearchItemOut",
-        region_fields=("location_id",),
         sparse_fields=("availability",),
+        region_fields=("location_id",),
     ),
     "taobao": SourcePlan(
         source="taobao",
@@ -197,6 +205,138 @@ SOURCE_PLANS: dict[str, SourcePlan] = {
         response_model="aliexpress_connector.models_output:AliSearchResponse",
         item_model="aliexpress_connector.models_output:AliSearchItemOut",
     ),
+    "regard": SourcePlan(
+        source="regard",
+        tool="regard_search",
+        item_fields=("product_id", "title", "brand", "price_rub", "rating", "review_count", "in_stock", "url", "image"),
+        response_model="regard_connector.models_output:RegardSearchResponse",
+        item_model="regard_connector.models_output:RegardProduct",
+        checked_links=True,
+    ),
+    "compday": SourcePlan(
+        source="compday",
+        tool="compday_search",
+        item_fields=("product_id", "title", "price_cash_rub", "in_stock", "url", "image"),
+        response_model="compday_connector.models_output:CompdaySearchResponse",
+        item_model="compday_connector.models_output:CompdayProduct",
+        checked_links=True,
+        card_tool="compday_card",
+        card_argument="product_id_or_url",
+        card_fields=("product_id", "price_rub", "price_cash_rub", "in_stock"),
+        card_model="compday_connector.models_output:CompdayCardResponse",
+    ),
+    "bit28": SourcePlan(
+        source="bit28",
+        tool="bit28_search",
+        item_fields=(
+            "product_id",
+            "slug",
+            "sku",
+            "title",
+            "brand",
+            "price_rub",
+            "price_kind",
+            "rating",
+            "review_count",
+            "in_stock",
+            "url",
+            "image",
+        ),
+        response_model="bit28_connector.models_output:Bit28SearchResponse",
+        item_model="bit28_connector.models_output:Bit28Product",
+        checked_links=True,
+    ),
+    "mvideo": SourcePlan(
+        source="mvideo",
+        tool="mvideo_search",
+        item_fields=(*_RETAIL_FIELDS, "brand", "seller"),
+        response_model="mvideo_connector.models_output:MvideoSearchResponse",
+        item_model="mvideo_connector.models_output:MvideoSearchItemOut",
+        checked_links=True,
+    ),
+    "eldorado": SourcePlan(
+        source="eldorado",
+        tool="eldorado_search",
+        item_fields=_RETAIL_FIELDS,
+        response_model="eldorado_connector.models_output:EldoradoSearchResponse",
+        item_model="eldorado_connector.models_output:EldoradoSearchItemOut",
+        checked_links=True,
+    ),
+    "priceru": SourcePlan(
+        source="priceru",
+        tool="priceru_search",
+        item_fields=(
+            "item_id",
+            "item_type",
+            "title",
+            "brand",
+            "shop_name",
+            "price_rub",
+            "min_price_rub",
+            "rating",
+            "review_count",
+            "in_stock",
+            "url",
+            "image_url",
+        ),
+        response_model="priceru_connector.models_output:PriceRuSearchResponse",
+        item_model="priceru_connector.models_output:PriceRuSearchItemOut",
+        checked_links=True,
+        region_fields=("region_id",),
+        numeric_region=True,
+    ),
+    "youla": SourcePlan(
+        source="youla",
+        tool="youla_search",
+        item_fields=("item_id", "title", "price_rub", "url", "image_url"),
+        response_model="youla_connector.models_output:YoulaSearchResponse",
+        item_model="youla_connector.models_output:YoulaSearchItemOut",
+        checked_links=True,
+        region_fields=("city_id",),
+    ),
+    "kns": SourcePlan(
+        source="kns",
+        tool="kns_search",
+        item_fields=(
+            "slug",
+            "product_id",
+            "title",
+            "price_rub",
+            "club_price_rub",
+            "rating",
+            "review_count",
+            "in_stock",
+            "url",
+            "image",
+        ),
+        response_model="kns_connector.models_output:KnsSearchResponse",
+        item_model="kns_connector.models_output:KnsProduct",
+        checked_links=True,
+    ),
+    "nix": SourcePlan(
+        source="nix",
+        tool="nix_search",
+        item_fields=("good_id", "title", "price_rub", "superprice_rub", "in_stock", "url"),
+        response_model="nix_connector.models_output:NixSearchResponse",
+        item_model="nix_connector.models_output:NixProduct",
+        checked_links=True,
+    ),
+    "onlinetrade": SourcePlan(
+        source="onlinetrade",
+        tool="onlinetrade_search",
+        item_fields=(*_RETAIL_FIELDS, "club_price_rub"),
+        response_model="onlinetrade_connector.models_output:OnlinetradeSearchResponse",
+        item_model="onlinetrade_connector.models_output:OnlinetradeSearchItemOut",
+        checked_links=True,
+    ),
+    "vseinstrumenti": SourcePlan(
+        source="vseinstrumenti",
+        tool="vseinstrumenti_search",
+        item_fields=_RETAIL_FIELDS,
+        response_model="vseinstrumenti_connector.models_output:VseinstrumentiSearchResponse",
+        item_model="vseinstrumenti_connector.models_output:VseinstrumentiSearchItemOut",
+        checked_links=True,
+    ),
 }
 # END_BLOCK_FIELD_PLAN
 
@@ -234,18 +374,32 @@ def _region(response: Any, plan: SourcePlan) -> str | None:
     """The region the answer is for, when the payload names one."""
     for name in plan.region_fields:
         value = getattr(response, name, None)
+        if plan.numeric_region and type(value) is int and value > 0:
+            return str(value)
         if isinstance(value, str) and value.strip():
             return value
+    # Re-cutting a typed replay must preserve an opaque token, not invent an integer city id.
+    if plan.numeric_region:
+        masked = getattr(response, "_recorded_region", None)
+        if isinstance(masked, str) and re.fullmatch(r"R[1-9][0-9]*", masked):
+            return masked
     return None
 
 
-def _recorded_url(source: str, value: Any, *, image: bool = False) -> Any:
+def _parser(source: str) -> Any:
+    """Reuse the registered connector’s pure product-link parser, never a path from a recording."""
+    package, _, _ = BY_NAME[source].module.rpartition(".")
+    return importlib.import_module(f"{package}.parser")
+
+
+def _recorded_url(source: str, value: Any, *, image: bool = False, item_id: Any = None) -> Any:
     """Remove location-bearing URL parts without inventing an item or an image.
 
     Avito accepts /<id> (avito_card's own input parser); no city/category/slug
     survives. Other page URLs keep their item path but lose query and fragment,
-    except Taobao/Tmall's identity-bearing id query. CDN paths name images, not
-    cities; keep their rendering/signature queries except location parameters.
+    except Taobao/Tmall's identity-bearing id query. Keep schema-1 legacy image
+    queries after the location scrub. For the additional plans, admit only numeric
+    rendering options; never turn a signed or private URL into an unsigned link.
     """
     if not isinstance(value, str) or not value:
         return value
@@ -254,6 +408,21 @@ def _recorded_url(source: str, value: Any, *, image: bool = False) -> Any:
         host = (parts.hostname or "").rstrip(".").lower()
     except ValueError:
         return ""
+    if SOURCE_PLANS[source].checked_links:
+        if image:
+            if (
+                not host
+                or parts.scheme not in {"", "http", "https"}
+                or "@" in parts.netloc
+                or re.search(r"[\s\\]", value)
+            ):
+                return ""
+        elif not value.startswith("https://") or not url_on_hosts(value, BY_NAME[source].page_hosts):
+            return ""
+        elif source == "youla":
+            # The long listing path contains the city; only the accepted short form is portable.
+            listing = _parser(source).extract_item_id(value, allowed_hosts=BY_NAME[source].page_hosts)
+            return f"https://youla.ru/p{listing}" if listing and listing == item_id else ""
     if source == "avito" and not image:
         if host and host not in {"avito.ru", "www.avito.ru"}:
             return ""
@@ -263,6 +432,12 @@ def _recorded_url(source: str, value: Any, *, image: bool = False) -> Any:
     if image:
         location_keys = {"city", "city_id", "region", "region_id", "location", "location_id", "lr", "dest"}
         pairs = parse_qsl(parts.query, keep_blank_values=True)
+        if SOURCE_PLANS[source].checked_links and any(
+            key.lower() not in location_keys
+            and (key.lower() not in {"width", "height", "w", "h", "q", "quality"} or not re.fullmatch(r"[0-9]+", val))
+            for key, val in pairs
+        ):
+            return ""
         if not any(key.lower() in location_keys for key, _ in pairs):
             query = parts.query
         else:
@@ -292,7 +467,8 @@ def cut_response(source: str, response: Any) -> dict[str, Any]:
     def field(item: Any, name: str) -> Any:
         value = _scalar(getattr(item, name, None))
         if name in {"url", "image", "image_url"}:
-            value = _recorded_url(source, value, image=name != "url")
+            item_id = getattr(item, "item_id", None) if source == "youla" else None
+            value = _recorded_url(source, value, image=name != "url", item_id=item_id)
         return redact_error_text(value, len(value)) if isinstance(value, str) else value
 
     def cut_item(item: Any) -> dict[str, Any]:
@@ -315,9 +491,32 @@ def cut_response(source: str, response: Any) -> dict[str, Any]:
     }
 
 
+def card_key(source: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> str:
+    """Use the requested id for both capture and replay; never persist a URL as a key."""
+    value = str(kwargs.get(SOURCE_PLANS[source].card_argument, args[0] if args else ""))
+    if source == "compday":
+        try:
+            product_id, _ = _parser(source).parse_card_target(value)
+        except ValueError:
+            return ""
+        return product_id
+    return value if re.fullmatch(r"[0-9]+", value) else ""
+
+
 def cut_card(source: str, response: Any) -> dict[str, Any]:
-    """The card attributes the adapter reads after its search, and nothing else."""
-    return {name: _scalar(getattr(response, name, None)) for name in SOURCE_PLANS[source].card_fields}
+    """Keep the evidence the card adapter reads; never copy its raw warnings or seller data."""
+    plan = SOURCE_PLANS[source]
+    fields = {name: _scalar(getattr(response, name, None)) for name in plan.card_fields}
+    for name in plan.sparse_card_fields:
+        value = _scalar(getattr(response, name, None))
+        if value is not None:
+            fields[name] = value
+    prefix = plan.card_warning_prefix
+    if prefix:
+        warnings = _meta_field(getattr(response, "meta", None), "warnings", []) or []
+        if any(isinstance(note, str) and note.startswith(prefix) for note in warnings):
+            fields["meta"] = {"warnings": [prefix]}
+    return fields
 
 
 def scrub_regions(document: dict[str, Any]) -> dict[str, Any]:
@@ -337,7 +536,23 @@ def scrub_regions(document: dict[str, Any]) -> dict[str, Any]:
 
     # Discover names before numbering them: a warning may precede the region
     # field that identifies its otherwise unlabeled mention.
-    diagnostic_region = re.compile(r"\b(?:region|city|location)(?:_id)?\s*[:=]\s*([^;,\n]+)", re.IGNORECASE)
+    label = r"\b(?:region|city|location)(?:_id)?\s*[:=]\s*"
+    diagnostic_region = re.compile(label + r"([^;,\n]+)", re.IGNORECASE)
+    before_id = re.compile(label + "$", re.IGNORECASE)
+    # Price.ru identifiers can be as small as 1. Only a labelled 1 is a region,
+    # not a price, result count or page number elsewhere in the comparison.
+    numeric_ids = {
+        (entry.get("response") or {}).get("region")
+        for source, entry in document.get("sources", {}).items()
+        if source in SOURCE_PLANS and SOURCE_PLANS[source].numeric_region
+    }
+
+    def diagnostic_placeholder(match: re.Match[str]) -> str:
+        name = match.group(0)
+        if name in numeric_ids and name.isdecimal() and not before_id.search(match.string, 0, match.start()):
+            return name
+        return placeholder(name)
+
     names: set[str] = set()
 
     def collect(node: Any, key: str = "") -> None:
@@ -375,7 +590,7 @@ def scrub_regions(document: dict[str, Any]) -> dict[str, Any]:
                 placeholder(node)
             elif key in {"warnings", "message"} and pattern:
                 for match in pattern.finditer(node):
-                    placeholder(match.group(0))
+                    diagnostic_placeholder(match)
 
     number(document)
 
@@ -389,7 +604,7 @@ def scrub_regions(document: dict[str, Any]) -> dict[str, Any]:
                 return placeholders[node]
             text = redact_error_text(node, len(node))
             if key in {"warnings", "message"} and pattern:
-                return pattern.sub(lambda match: placeholders[match.group(0)], text)
+                return pattern.sub(diagnostic_placeholder, text)
             return text
         return node
 
@@ -421,9 +636,9 @@ def assemble_recording(
 ) -> dict[str, Any]:
     """One recording from the captured sources and the compare call's outcomes.
 
-    A source that answered has a capture; a source that did not (a timeout, a
-    refusal, a skipped call) is taken from the compare outcome, so the replay
-    sees the same partial answer the live run produced.
+    Every answered search needs its own capture, even if it returned zero items.
+    Only a source that did not answer (timeout, refusal or skip) can instead be
+    taken from the outcome. A success status is never an error code.
     """
     sources: dict[str, dict[str, Any]] = {}
     for capture in captures:
@@ -443,6 +658,8 @@ def assemble_recording(
         name = outcome.get("source")
         if not isinstance(name, str) or name in sources:
             continue
+        if outcome.get("status") in {"ok", "unhealthy"}:
+            raise ValueError(f"missing search capture for answered source {name!r}")
         code = outcome.get("error_code") or outcome.get("status") or "unknown_error"
         detail = outcome.get("detail") or ""
         sources[name] = {"error": {"code": str(code), "message": str(detail)}}
@@ -495,8 +712,6 @@ def registry_modules() -> dict[str, Any]:
     A connector whose optional dependency is missing reduces coverage, exactly
     as it does for the comparison itself; it must not stop the recorder.
     """
-    from mcp_core.sources import BY_NAME
-
     modules: dict[str, Any] = {}
     for source in SOURCE_PLANS:
         try:
@@ -537,7 +752,10 @@ def _capturing_card(source: str, tool: Any, directory: Path) -> Any:
 
     @functools.wraps(tool)
     async def wrapper(*args: Any, **kwargs: Any) -> Any:
-        card = str(kwargs.get("sku_or_path", args[0] if args else ""))
+        card = card_key(source, args, kwargs)
+        if not card:
+            # A malformed target cannot safely name a recording. Still pass the original call through.
+            return await tool(*args, **kwargs)
         try:
             response = await tool(*args, **kwargs)
         except Exception as exc:

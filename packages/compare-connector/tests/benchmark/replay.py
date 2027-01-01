@@ -11,13 +11,14 @@ A request no recording covers is an error, never an empty answer: a silent
 
 START_MODULE_CONTRACT
 PURPOSE: Answer the compare adapters' search calls from committed recordings.
-SCOPE: Schema-1 recording index, typed rebuild including outcome regions, replay of one recording, mixed-region check.
-DEPENDS: compare_connector.server, compare_connector.models_output; the connector output models; scripts/compare_recording.py; FastMCP ToolError; stdlib importlib,json.
+SCOPE: Schema-1 recordings, typed Phase C search/card answers, scrubbed outcome regions, fail-closed replay.
+DEPENDS: compare_connector.server, compare_connector.models_output; connector output models; scripts/compare_recording.py; FastMCP ToolError; stdlib importlib,json,re.
 LINKS: M-COMPARE, M-COMPARE-RECORDING, R-COMPARE-BENCHMARK-REPLAY.
 START_MODULE_MAP
   RecordingStub: The recorded answers, indexed by source and query.
   RecordingSource: One marketplace's search tool (and the card read after it), answered from the recordings.
-  rebuild: The connector's own typed response, rebuilt from the recorded fields and region.
+  rebuild: The connector's own typed response, keeping masked integer ids separate from native data.
+  _has_answer: Reject absent captures and success statuses misfiled as errors.
   _check_schema: Refuse unknown or missing recording format versions.
   replay: One recorded comparison, run through today's adapters and build_response.
   mixed_regions: Whether the recorded sources answered for different regions.
@@ -30,6 +31,7 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import json
+import re
 import sys
 from collections.abc import Iterable
 from datetime import date, datetime
@@ -83,8 +85,30 @@ def rebuild(source: str, payload: dict[str, Any]) -> Any:
     item_model = _model(plan.item_model)
     response_model = _model(plan.response_model)
     items = [item_model(**item) for item in payload.get("items", [])]
+    fields = {"items": items, "meta": payload.get("meta", {})}
+    if plan.numeric_region and "region" in payload:
+        # Price.ru accepts only an integer or None. R1 is not city 1 and must not
+        # become a comparable region name. Keep only the mask for re-cuts and display.
+        mask = payload["region"]
+        if not isinstance(mask, str) or not re.fullmatch(r"R[1-9][0-9]*", mask):
+            raise ValueError(f"invalid region placeholder for {source!r}")
+        response = response_model(**fields)
+        response._recorded_region = mask
+        return response
     region = {name: payload["region"] for name in plan.region_fields if "region" in payload}
-    return response_model(items=items, meta=payload.get("meta", {}), **region)
+    return response_model(**fields, **region)
+
+
+def _has_answer(entry: Any, *, card: bool = False) -> bool:
+    """An explicit empty item list is an answer. Missing data or an invented error is not."""
+    if not isinstance(entry, dict):
+        return False
+    if "error" in entry:
+        error = entry["error"]
+        code = error.get("code") if isinstance(error, dict) else None
+        return isinstance(code, str) and bool(code) and code not in {"ok", "unhealthy"} and "response" not in entry
+    response = entry.get("response")
+    return isinstance(response, dict) and (bool(response) if card else isinstance(response.get("items"), list))
 
 
 def _check_schema(recording: dict[str, Any]) -> None:
@@ -109,7 +133,7 @@ class RecordingStub:
     def answer(self, source: str, query: str) -> dict[str, Any]:
         """The recorded answer for one source and query, or a clear failure."""
         entry = self.entries.get((source, query))
-        if entry is None:
+        if not _has_answer(entry):
             self.unrecorded.append((source, query))
             raise UnrecordedRequest(f"no recording covers {source!r} for query {query!r}")
         return entry
@@ -131,7 +155,10 @@ class RecordingSource:
         self.source = source
         self.stub = stub
         self.query = ""
-        plan = RECORDING.SOURCE_PLANS[source]
+        self.masked_region = ""
+        plan = RECORDING.SOURCE_PLANS.get(source)
+        if plan is None:
+            raise UnrecordedRequest(f"no recording plan for {source!r}")
         setattr(self, plan.tool, self._search)
         if plan.card_tool:
             setattr(self, plan.card_tool, self._card)
@@ -150,7 +177,9 @@ class RecordingSource:
                     ensure_ascii=False,
                 )
             )
-        return rebuild(self.source, entry["response"])
+        response = rebuild(self.source, entry["response"])
+        self.masked_region = getattr(response, "_recorded_region", "")
+        return response
 
     async def _card(self, *args: Any, **kwargs: Any) -> Any:
         """The card read the adapter made after this search, from the same recording.
@@ -158,9 +187,9 @@ class RecordingSource:
         A recording without that card (one made before compare read cards) does
         not cover today's adapter, so the replay fails instead of answering less.
         """
-        card = str(kwargs.get("sku_or_path", args[0] if args else ""))
+        card = RECORDING.card_key(self.source, args, kwargs)
         answer = (self.stub.answer(self.source, self.query).get("cards") or {}).get(card)
-        if answer is None:
+        if not card or not _has_answer(answer, card=True):
             self.stub.unrecorded.append((self.source, f"{self.query} (card {card})"))
             raise UnrecordedRequest(f"no recording covers the {self.source!r} card {card!r}")
         if "error" in answer:
@@ -211,7 +240,8 @@ async def replay(recording: dict[str, Any], stub: RecordingStub | None = None) -
     stub = stub if stub is not None else RecordingStub([recording])
     names = list(recording.get("sources") or {})
     previous = server.SOURCES
-    server.SOURCES = stub.sources(names)
+    modules = stub.sources(names)
+    server.SOURCES = modules
     as_of_token = server._CUSTOMS_AS_OF.set(_captured_date(recording))
     try:
         result = await server.compare_prices(str(recording.get("query", "")), sources=names)
@@ -221,6 +251,12 @@ async def replay(recording: dict[str, Any], stub: RecordingStub | None = None) -
     if stub.unrecorded:
         source, query = stub.unrecorded[0]
         raise UnrecordedRequest(f"no recording covers {source!r} for query {query!r}")
+    # Numeric ids are display-only. Restore their anonymized context after the
+    # adapters and ranking have run, without inventing a mixed-region warning.
+    for outcome in result.source_outcomes:
+        mask = modules[outcome.source].masked_region
+        if mask and outcome.status in {"ok", "unhealthy"}:
+            outcome.region = mask
     return result
 
 
