@@ -666,7 +666,7 @@ def _card_evidence(
     if same_pack is not True:
         return _unconfirmed(offer, mismatch=same_pack is False)
 
-    stock = _extract_in_stock(record)
+    stock = _extract_in_stock(record, source=offer.source)
     if _stock_limit(offer.source, record) == 0:
         stock = False
     if offer.source == "wildberries":

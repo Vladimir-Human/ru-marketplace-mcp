@@ -264,7 +264,7 @@ async def _search_avito(query: str, limit: int) -> list[MarketOffer]:
                 price_rub=item.price_rub,
                 rating=None,
                 rating_count=None,
-                in_stock=None,
+                in_stock=False if getattr(item, "availability", None) == "reserved" else None,
                 url=item.url or "",
             )
         )

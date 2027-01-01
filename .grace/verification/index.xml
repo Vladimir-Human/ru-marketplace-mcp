@@ -1170,6 +1170,7 @@
     <test file="packages/compare-connector/tests/test_condition_on_card.py" name="test_an_avito_row_is_never_cheapest_comparable_for_an_unqualified_query" requirements="R-COMPARE-CONDITION-ON-CARD" />
     <test file="packages/compare-connector/tests/test_condition_on_card.py" name="test_an_avito_row_may_be_cheapest_comparable_when_the_query_asks_for_used" requirements="R-COMPARE-CONDITION-ON-CARD" />
     <test file="packages/compare-connector/tests/test_condition_on_card.py" name="test_only_sources_that_keep_the_condition_on_the_card_are_marked" requirements="R-COMPARE-CONDITION-ON-CARD" />
+    <test file="packages/compare-connector/tests/test_condition_on_card.py" name="test_status_controls_purchase_but_does_not_invent_stock" requirements="R-COMPARE-CONDITION-ON-CARD" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_negated_condition_in_query_keeps_avito_out_of_cheapest_comparable" requirements="R-COMPARE-CONDITION-ON-CARD" />
   </requirement>
   <requirement id="R-COMPARE-CONDITIONAL-PRICE" kind="requirement" state="tested" gaps="G-COMPARE-CONDITIONAL-EXECUTION,G-REVIEW-FOLLOWUP-EXECUTION">
@@ -1216,6 +1217,7 @@
     <test file="packages/compare-connector/tests/test_grocery_pricing.py" name="test_membership_must_be_explicit_and_everyday_ranking_is_untouched" requirements="R-COMPARE-CONDITIONAL-SUMMARY.no-rank-mutation" />
   </requirement>
   <requirement id="R-COMPARE-DEEP-TRAPS" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_condition_on_card.py" name="test_status_controls_purchase_but_does_not_invent_stock" requirements="R-COMPARE-DEEP-TRAPS.classifieds-and-conditions" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_4x_hyphen_storage_ranges_and_slash_ram_rom_mismatches_never_win_cheapest_comparable" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.lists-and-tokens" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_aliexpress_ram_rom_and_range_size_lists_are_detected" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.lists-and-tokens" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_blank_or_invalid_source_timeout_falls_back_and_pyproject_maps_aliexpress" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.price-and-verify-guards" />
@@ -1226,6 +1228,7 @@
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_model_mismatch_catches_plus_decimals_suffixes_subbrands_and_for_windows" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.lists-and-tokens" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_monthly_installment_and_donor_broken_markers_never_win_cheapest_comparable" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.classifieds-and-conditions" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_multi_size_ram_storage_query_requires_every_asked_size_to_match" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.lists-and-tokens" />
+    <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_native_rental_is_not_a_purchase" requirements="R-COMPARE-DEEP-TRAPS.classifieds-and-conditions" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_negated_condition_in_query_keeps_avito_out_of_cheapest_comparable" requirements="R-COMPARE-DEEP-TRAPS" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_negated_copy_disclaimer_passes_while_positive_copy_is_excluded" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.lists-and-tokens" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_nonpositive_and_nonfinite_prices_never_rank_or_corrupt_spread_or_notes" requirements="R-COMPARE-DEEP-TRAPS,R-COMPARE-DEEP-TRAPS.price-and-verify-guards" />
@@ -1271,6 +1274,7 @@
     <test file="packages/compare-connector/tests/test_url_compare.py" name="TestCompareFromUrl::test_exclude_source_store_respects_marketplace_sources_env" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
     <test file="packages/compare-connector/tests/test_url_compare.py" name="TestCompareFromUrl::test_finds_cheaper_comparable_alternatives_and_filters_traps" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
     <test file="packages/compare-connector/tests/test_url_compare.py" name="TestCompareFromUrl::test_foreign_currency_source_card_does_not_fabricate_rub_savings" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_url_compare.py" name="TestCompareFromUrl::test_unavailable_ad_cannot_be_a_savings_baseline" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
     <test file="packages/compare-connector/tests/test_url_compare.py" name="TestExtractCanonicalQuery::test_never_invents_mpn_or_gtin_from_seller_sku_or_title" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
     <test file="packages/compare-connector/tests/test_url_compare.py" name="TestExtractCanonicalQuery::test_preserves_title_dosage_with_brand_model_and_native_old_price_keys" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
     <test file="packages/compare-connector/tests/test_url_compare.py" name="TestExtractCanonicalQuery::test_raises_bad_request_when_card_has_no_identifying_fields" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
@@ -2080,6 +2084,7 @@
     <test file="packages/mcp-core/tests/test_fx_cbr.py" name="TestFxResolutionHelpers::test_resolve_eur_rub_never_overrides_explicit_and_respects_opt_in" requirements="R-FX-CBR.opt-in-no-fabrication" />
   </requirement>
   <requirement id="R-GGSEL-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_native_rental_is_not_a_purchase" requirements="R-GGSEL-CONNECTOR.delivery-clarity" />
     <test file="packages/ggsel-connector/tests/test_parser.py" name="test_card_parser_rejects_product_id_mismatch" requirements="R-GGSEL-CONNECTOR.hosts-identity" />
     <test file="packages/ggsel-connector/tests/test_parser.py" name="test_cursor_validation_and_challenge_detection" requirements="R-GGSEL-CONNECTOR.errors-cooldown-cache-selfcheck" />
     <test file="packages/ggsel-connector/tests/test_parser.py" name="test_delivery_type_content_type_and_trap_detection" requirements="R-GGSEL-CONNECTOR.delivery-clarity" />

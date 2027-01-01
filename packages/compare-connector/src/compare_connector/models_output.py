@@ -172,6 +172,8 @@ class MarketOffer(BaseModel):
     source: str = Field(default="", description=f"Marketplace the offer came from ({COMPARE_SOURCE_NAMES}).")
     store_key: str = Field(default="", description="Shop or stock node reported within this source; empty if unknown.")
     promotions: tuple[OfferPromotion, ...] = Field(default=(), exclude=True, repr=False)
+    # Native delivery evidence survives annotation; a display suffix is not a purchase predicate.
+    is_rental: bool = Field(default=False, exclude=True, repr=False)
     # A card may attest the everyday price without confirming the old tier or conditional terms.
     unconfirmed_sale_terms: bool = Field(default=False, exclude=True, repr=False)
     sale_terms: SaleTerms = Field(default_factory=SaleTerms, exclude=True, repr=False)

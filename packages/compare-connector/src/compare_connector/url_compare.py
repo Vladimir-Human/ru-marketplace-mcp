@@ -349,7 +349,7 @@ def _extract_source_prices(
     raw_kind = record.get("price_kind")
     price_kind = raw_kind.strip().lower() if isinstance(raw_kind, str) and raw_kind.strip() else None
 
-    if _extract_in_stock(record) is False:
+    if _extract_in_stock(record, source=source) is False:
         return None, None, currency, price_kind, None
 
     if currency != "rub":
@@ -392,7 +392,11 @@ def _extract_source_prices(
     return parsed_price, parsed_price, "rub", price_kind, old_price
 
 
-def _extract_in_stock(record: Mapping[str, Any]) -> bool | None:
+def _extract_in_stock(record: Mapping[str, Any], *, source: str = "") -> bool | None:
+    # Publishing an ad does not guarantee stock; a positive hold or closure rules out a purchase.
+    state = record.get("availability")
+    if (source == "avito" and state == "reserved") or (source == "youla" and state in ("sold", "inactive")):
+        return False
     for key in ("in_stock", "is_available", "available"):
         val = record.get(key)
         if isinstance(val, bool):
@@ -512,7 +516,7 @@ def extract_canonical_query(
         source_currency=currency,
         source_price_kind=price_kind,
         source_old_price_rub=old_price,
-        source_in_stock=_extract_in_stock(record),
+        source_in_stock=_extract_in_stock(record, source=source),
     )
 
 

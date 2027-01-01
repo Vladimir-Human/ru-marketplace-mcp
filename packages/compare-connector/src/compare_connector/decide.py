@@ -603,6 +603,8 @@ def _ranks_in_rubles(offer: MarketOffer) -> bool:
     their existing treatment; no missing, non-positive, non-finite price or
     foreign currency may rank.
     """
+    if offer.in_stock is False and (spec := BY_NAME.get(offer.source)) and spec.condition_on_card:
+        return False  # A reserved or closed classified remains visible, not purchasable.
     return _valid_price(offer.price_rub) and offer.currency == "rub" and offer.price_kind in (None, "", "regular")
 
 
@@ -694,6 +696,12 @@ def customs_duty_note(product_id: str, everyday_price_rub: float, duty_rub: floa
     )
 
 
+_RENTAL = _marker_pattern(("аренда", "аренду", "аренды", "прокат", "rent", "rental"))
+_NO_RENTAL = re.compile(
+    rf"(?<!\w)(?:не|без|кроме|not|no|without)[\s-]+(?:(?:a|for)[\s-]+)?{_RENTAL.pattern}", re.IGNORECASE
+)
+
+
 def _is_comparable_offer(
     offer: MarketOffer,
     query: str,
@@ -709,9 +717,17 @@ def _is_comparable_offer(
     quantity_excluded: list[dict[UnitName, float]] | None = None,
 ) -> bool:
     """Whether an offer passes every like-for-like check for cheapest_comparable and card selection."""
-    if _looks_like_an_accessory(offer.title, query) or _looks_like_another_condition(offer.title, query):
+    # An access condition (including a negation) is not a required word in the product model.
+    model_query = _NO_RENTAL.sub(" ", query)
+    marker_query = query
+    if offer.is_rental:
+        if not _RENTAL.search(model_query):
+            return False
+        model_query = _RENTAL.sub(" ", model_query)
+        marker_query = f"{query} аренда прокат"
+    if _looks_like_an_accessory(offer.title, marker_query) or _looks_like_another_condition(offer.title, query):
         return False
-    if model_mismatch(query, offer.title, offer.brand) or _condition_unstated(offer.source, query):
+    if model_mismatch(model_query, offer.title, offer.brand) or _condition_unstated(offer.source, query):
         return False
     if lists_sizes(offer.title) or (lists_models(offer.title) and not query_lists_models):
         return False

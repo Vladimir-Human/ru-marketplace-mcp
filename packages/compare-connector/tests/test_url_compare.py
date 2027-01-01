@@ -212,6 +212,48 @@ class TestExtractCanonicalQuery:
 
 @pytest.mark.req("R-COMPARE-FROM-URL.canonical-and-compare")
 class TestCompareFromUrl:
+    @pytest.mark.parametrize(
+        ("source", "status", "available"),
+        [
+            ("avito", "reserved", False),
+            ("youla", "sold", False),
+            ("youla", "inactive", False),
+            ("avito", "active", None),
+            ("youla", "unknown", None),
+        ],
+    )
+    async def test_unavailable_ad_cannot_be_a_savings_baseline(self, source, status, available):
+        url = (
+            "https://www.avito.ru/moskva/telefony/iphone_16_8609346018"
+            if source == "avito"
+            else "https://youla.ru/moskva/telefony/iphone-16-6823a0d1b2c3d4e5f6071829"
+        )
+
+        async def card(shop, address):
+            assert shop == source and address == url
+            return {"title": "iPhone 16", "price_rub": 69000, "availability": status}, ""
+
+        async def compare(**kwargs):
+            alt = MarketOffer(source="citilink", product_id="2001", title="iPhone 16", price_rub=61000, in_stock=True)
+            return CompareResponse(
+                query=kwargs["query"],
+                sources_queried=["citilink"],
+                sources_ok=["citilink"],
+                complete=True,
+                total_offers=1,
+                offers=[alt],
+                server_version="2.12.0",
+            )
+
+        answer = await compare_from_url(url, sources=["citilink"], card_fetcher=card, price_comparer=compare)
+        assert answer.best_alternative.product_id == "2001"
+        assert answer.source_in_stock is available
+        if available is False:
+            assert answer.source_price_rub is None and not answer.cheaper_comparable_offers
+            assert answer.savings_rub is answer.savings_pct is None
+        else:
+            assert answer.source_price_rub == 69000 and answer.savings_rub == 8000
+
     async def test_bad_url_fails_before_invoking_card_fetcher(self) -> None:
         fetched = 0
 
