@@ -3109,6 +3109,9 @@
     <test file="scripts/test_live_matrix.py" name="test_whole_run_refused_by_ledger_exits_three_without_calls" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_wrong_native_card_cannot_pass" requirements="R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_yandex_delta_requires_same_product_and_known_same_offer_sku" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.delta" />
+    <test file="scripts/test_live_matrix_metro.py" name="test_metro_delta_needs_comparable_terms_not_just_a_matching_article" requirements="R-LIVE-MATRIX.delta" />
+    <test file="scripts/test_live_matrix_metro.py" name="test_metro_delta_respects_stock_evidence_for_the_first_quote" requirements="R-LIVE-MATRIX.delta" />
+    <test file="scripts/test_live_matrix_metro.py" name="test_metro_delta_uses_the_parsed_checkout_basis" requirements="R-LIVE-MATRIX.delta" />
     <test file="scripts/test_provider_budget.py" name="test_default_cdp_compare_observation_cannot_underprice_the_next_read" requirements="R-LIVE-MATRIX.guard" />
     <test file="scripts/test_provider_budget.py" name="test_default_cdp_forecasts_include_navigation_and_fetch" requirements="R-LIVE-MATRIX.guard" />
     <test file="scripts/test_release_matrix_diff.py" name="test_actual_runtime_errors_are_not_reported_as_workspace_setup" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.release_diff" />

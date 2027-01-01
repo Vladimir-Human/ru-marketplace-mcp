@@ -10,7 +10,7 @@ DEPENDS: live_check._call_tool,_quiet_diagnostics; live_budget; mcp_core errors,
          Git; stdlib asyncio,datetime,json,os,re,stat,subprocess,time,pathlib,urllib.parse.
 LINKS: M-LIVE-MATRIX, R-LIVE-MATRIX, R-LIVE-MATRIX.whitelist, R-LIVE-MATRIX.guard, R-LIVE-PAUSE,
        R-LIVE-MATRIX.delta, R-LIVE-MATRIX.probes, R-LIVE-MATRIX.snapshot.
-KEYWORDS: readable siblings, structural warning, native currency, cash discount, range minimum, release regression.
+KEYWORDS: readable siblings, structural warning, native currency, cash discount, range minimum, weighed pack, release regression.
 START_MODULE_MAP
   _commit              full clean revision and local file stamps, never serialized together
   load_cases           read the data-driven fixed-query/tool/response-field registry
@@ -22,6 +22,7 @@ START_MODULE_MAP
   _probe               re-read the ledger before and after the shared tool call
   _place_unconfirmed   distinguish an echoed routing token from observed store identity
   _listing_shape_drift  distinguish structural damage from informational notes on a priced page
+  _same_metro_terms    require comparable stores and reported checkout quantities for deltas, not health
   _delta               compare matched integer RUB prices on the same basis only when neither native quote contradicts RUB
   _diff_waves          single previous-release commit or one same-commit fallback run
   _measured            exclude skipped probes and untested cards from the diff
@@ -569,6 +570,39 @@ def _rub_price(item: dict[str, Any], field: str) -> float | None:
     return _price(item, field)
 
 
+def _same_metro_terms(listing: dict[str, Any], first: dict[str, Any], card: dict[str, Any]) -> bool:
+    """Compare checkout quantities, never substitute a normalized price or derive a missing size."""
+    # Public store_id is the requested store. store_quote_warnings lists conflicting stock rows in
+    # one-based order; a conflict on row 10, for example, says nothing about the first quote.
+    first_conflict = "store_mismatch: metro prices in native row(s) 1"
+    if _has_warning(card.get("meta"), "store_mismatch:") or any(
+        _has_warning(listing.get("meta"), first_conflict + end) for end in (",", " ")
+    ):
+        return False
+    store, other = listing.get("store_id"), card.get("store_id")
+    same_store = type(store) is int and type(other) is int and store > 0 and store == other
+    labels = ("price_unit", "unit", "unit_price_basis")
+    measures = ("pack_size", "weight_g", "volume_ml")
+    if all(row.get(key) in (None, "") for row in (first, card) for key in labels + measures):
+        # Plain quotes without terms remain comparable unless the store evidence conflicts or is partial.
+        return same_store or (store is None and other is None)
+
+    basis = first.get("price_unit")
+    if not same_store or basis not in ("per_item", "per_pack", "per_kg"):
+        return False
+    for key in labels:
+        value = first.get(key, "")
+        if not isinstance(value, str) or value != card.get(key, ""):
+            return False
+    for key in measures:
+        left, right = first.get(key), card.get(key)
+        if left != right:
+            return False
+        if left is not None and any(type(n) not in (int, float) or not 0 < n < float("inf") for n in (left, right)):
+            return False
+    return basis != "per_pack" or first.get("pack_size") is not None or first.get("weight_g") is not None
+
+
 def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | None:
     from mcp_core.sources import BY_NAME
 
@@ -587,6 +621,8 @@ def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | No
     card_field = case.get("delta_price_field", case.get("card_price_field", "price_rub"))
     for item in _items(card, case, "card"):
         if not _matches_card(source, case, first, item):
+            continue
+        if source == "metro" and not _same_metro_terms(listing, first, item):
             continue
         left = _rub_price(first, listing_field)
         right = _rub_price(item, card_field)
