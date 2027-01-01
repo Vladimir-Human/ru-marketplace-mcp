@@ -1870,6 +1870,7 @@
     <test file="packages/marketplace-connector/tests/test_grocery_skills.py" name="test_two_self_contained_entries_outside_the_parity_collection" requirements="R-DSH-GROCERY-SKILLS.discovery" />
   </requirement>
   <requirement id="R-DSH-NATIVE-RELEASE" kind="requirement" state="tested">
+    <test file="scripts/test_dsh_native_release.py" name="test_archive_activation_requires_opt_in_and_web_client" requirements="R-DSH-NATIVE-RELEASE.activation" title="Change only the tarball; the checkout, filename and exports stay valid." />
     <test file="scripts/test_dsh_native_release.py" name="test_bad_packed_metadata_blocks_upload" requirements="R-DSH-NATIVE-RELEASE" />
     <test file="scripts/test_dsh_native_release.py" name="test_missing_packed_file_is_not_hidden_by_the_checkout" requirements="R-DSH-NATIVE-RELEASE" />
     <test file="scripts/test_dsh_native_release.py" name="test_one_ordinary_npm_archive_contains_the_shipped_entries" requirements="R-DSH-NATIVE-RELEASE" />

@@ -5,9 +5,9 @@ START_MODULE_CONTRACT
 PURPOSE: Admit one version-matched npm tarball to the release directory.
 SCOPE: Local npm pack without lifecycle scripts, archive inspection, no activation or publication.
 DEPENDS: M-VERSION-SITES; npm; stdlib argparse, json, os, pathlib, shutil, subprocess, tarfile, tempfile.
-LINKS: M-PACK-DSH-NATIVE, R-DSH-NATIVE-RELEASE, R-VERSION, R-CI-TAG-WORKFLOWS.
+LINKS: M-PACK-DSH-NATIVE, R-DSH-NATIVE-RELEASE, R-DSH-NATIVE-RELEASE.activation, R-VERSION, R-CI-TAG-WORKFLOWS.
 START_MODULE_MAP
-  verify: Check the actual archive, not the checkout or an npm dry run.
+  verify: Check inventory, opt-in patch and Web client metadata in the actual archive, not the checkout.
   pack: Stage one local pack and move only a verified archive into the asset glob.
   main: Select the output directory and report validation failures.
 END_MODULE_MAP
@@ -45,6 +45,18 @@ EXPORTS = {
     "./locale/*.json": "./locale/*.json",
     "./setup/locale/*.json": "./setup/locale/*.json",
 }
+# The patch contains a tagged JavaScript expression. Pin all active rows, including
+# indentation, without executing it or mistaking a comment for an opt-in guard.
+PATCH_ROWS = [
+    "- insert:",
+    "    - id: ru-marketplace-setup",
+    f"      name: '{PACKAGE}/setup'",
+    "      config:",
+    "        enabled: false",
+    "    - id: ru-marketplace-shopping",
+    f"      name: '{PACKAGE}'",
+    "      disabled: !!js \"process.env.RU_MARKETPLACE_MCP_SHOPPING_UI !== '1'\"",
+]
 # The manifest includes whole directories. Only the runtime files in
 # scripts/test_dsh_settings.mjs::checkNativeFiles belong in a release.
 FILES = {
@@ -73,6 +85,12 @@ def verify(tarball: Path, version: str) -> None:
         if raw is None:
             raise ValueError("missing native package.json")
         manifest = json.load(raw)
+        patch = archive.extractfile("package/cordis.patch.yml")
+        if patch is None:
+            raise ValueError("missing native cordis.patch.yml")
+        lines = patch.read().decode("utf-8").splitlines()
+        if [line for line in lines if line.strip() and not line.lstrip().startswith("#")] != PATCH_ROWS:
+            raise ValueError("native bundle patch must keep setup disabled and the shopping UI opt-in")
 
     if manifest.get("name") != PACKAGE:
         raise ValueError(f"expected native package name {PACKAGE}")
@@ -84,6 +102,14 @@ def verify(tarball: Path, version: str) -> None:
         raise ValueError("native package exports do not match the release contract")
     if manifest.get("dsh", {}).get("bundle", {}).get("patch") != "./cordis.patch.yml":
         raise ValueError("incorrect native bundle patch")
+    client = manifest["dsh"].get("client")
+    if (
+        not isinstance(client, dict)
+        or client.get("platform") != "web"
+        or client.get("immediately") is not True
+        or client.get("inject") != ["@deepseek-ai/dsh-client-ui-tool", "@deepseek-ai/dsh-client-ui-chat"]
+    ):
+        raise ValueError("incorrect native Web client metadata")
     if "scripts" in manifest:
         raise ValueError("native bundle must not declare scripts")
 

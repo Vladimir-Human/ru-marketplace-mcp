@@ -536,7 +536,7 @@
       <file path="dsh/grocery-skills/grocery-buyer/SKILL.md" note="Route price, quantity, delivery, deal, verification and watch requests to available read-only tools." />
       <file path="dsh/grocery-skills/product-advisor/SKILL.md" note="Check label evidence and constraints before handing a shortlist to the buyer." />
     </module>
-    <module id="M-PACK-DSH-NATIVE" requirements="R-DSH-NATIVE-RELEASE" file="scripts/pack_dsh_native.py" purpose="Verify a single, version-matched offline companion archive with explicitly reviewed runtime exports" depends="M-VERSION-SITES; npm,stdlib" exports="verify,pack,main" />
+    <module id="M-PACK-DSH-NATIVE" requirements="R-DSH-NATIVE-RELEASE,R-DSH-NATIVE-RELEASE.activation" file="scripts/pack_dsh_native.py" purpose="Verify one version-matched offline companion archive, its runtime exports, opt-in patch and Web client metadata" depends="M-VERSION-SITES; npm,stdlib" exports="verify,pack,main" />
   </modules>
   <paths>
     <path id="P-SOURCE">packages/&lt;package&gt;/src/&lt;module&gt;: server.py, models_output.py, settings.py and connector-specific parsing helpers</path>

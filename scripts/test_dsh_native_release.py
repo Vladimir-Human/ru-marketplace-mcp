@@ -4,7 +4,12 @@ START_MODULE_CONTRACT
 PURPOSE: Exercise the shared bump/check table, real npm output and the exact packaged runtime inventory.
 SCOPE: Temporary trees and tarballs; no profile changes or publication.
 DEPENDS: pytest, npm, M-PACK-DSH-NATIVE, M-CHECK-VERSIONS, M-BUMP-VERSION.
-LINKS: R-VERSION, R-RELEASE-BUMP, R-DSH-NATIVE-RELEASE.
+LINKS: R-VERSION, R-RELEASE-BUMP, R-DSH-NATIVE-RELEASE, R-DSH-NATIVE-RELEASE.activation.
+START_MODULE_MAP
+  _reject: Verify local packing refuses invalid input and leaves no uploadable file.
+  shipped_native: Pack a real control archive once for isolated member changes.
+  test_archive_activation_requires_opt_in_and_web_client: Check archive-only drift without loading the plugin.
+END_MODULE_MAP
 END_MODULE_CONTRACT
 """
 
@@ -16,6 +21,7 @@ import shutil
 import sys
 import tarfile
 import tomllib
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -161,3 +167,43 @@ def test_stale_archive_cannot_join_the_upload(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="tgz"):
         pack(tmp_path)
     assert list(tmp_path.iterdir()) == [stale] and stale.read_bytes() == b"stale"
+
+
+@pytest.fixture(scope="module")
+def shipped_native(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    from pack_dsh_native import pack
+
+    return pack(tmp_path_factory.mktemp("native"))
+
+
+@pytest.mark.req("R-DSH-NATIVE-RELEASE.activation")
+@pytest.mark.parametrize("change", ["setup", "shopping", "client", "platform", "immediately", "inject"])
+def test_archive_activation_requires_opt_in_and_web_client(shipped_native: Path, tmp_path: Path, change: str) -> None:
+    """Change only the tarball; the checkout, filename and exports stay valid."""
+    from pack_dsh_native import verify
+
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    altered = tmp_path / shipped_native.name
+    patch_change = change in {"setup", "shopping"}
+    with tarfile.open(shipped_native, "r:gz") as source, tarfile.open(altered, "w:gz") as target:
+        for member in source.getmembers():
+            stream = source.extractfile(member)
+            assert stream is not None
+            data = stream.read()
+            if member.name == "package/cordis.patch.yml" and patch_change:
+                before, after = (b"enabled: false", b"enabled: true") if change == "setup" else (b"!==", b"===")
+                assert data.count(before) == 1
+                data = data.replace(before, after)
+            elif member.name == "package/package.json" and not patch_change:
+                manifest = json.loads(data)
+                if change == "client":
+                    del manifest["dsh"]["client"]
+                else:
+                    wrong = {"platform": "desktop", "immediately": False, "inject": []}
+                    manifest["dsh"]["client"][change] = wrong[change]
+                data = json.dumps(manifest).encode()
+            member.size = len(data)
+            target.addfile(member, BytesIO(data))
+
+    with pytest.raises(ValueError, match="patch" if patch_change else "client"):
+        verify(altered, version)

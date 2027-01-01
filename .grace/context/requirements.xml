@@ -1275,6 +1275,7 @@ the rest become issues.</detail>
     <invariant id="R-DSH-GROCERY-SKILLS.evidence" owner="M-DSH-GROCERY-SKILLS" proof="test">Distinguish label claims, whole-pack quantities, everyday prices, stock, coverage, fees and verified savings. Withhold unsupported winners and respect source pauses and human checks.</invariant>
   </requirement>
   <requirement id="R-DSH-NATIVE-RELEASE" status="accepted" source="Native DSH shopping companion; #409, #410, #411">
-    The optional companion is a separate, version-aligned archive. Pack locally without running scripts; require the exact reviewed runtime inventory, patch, exports and version. Reject missing, extra or ambiguous files. On an authorized release, attach the verified archive separately after the normal release workflow succeeds, without changing workflow permissions.
+    <says>The optional companion is a separate, version-aligned archive. Pack locally without running scripts; require the exact reviewed runtime inventory, patch, exports and version. Reject missing, extra or ambiguous files. On an authorized release, attach the verified archive separately after the normal release workflow succeeds, without changing workflow permissions.</says>
+    <invariant id="R-DSH-NATIVE-RELEASE.activation" owner="M-PACK-DSH-NATIVE" proof="test" source="agent 2027-01-01: packed setup default and missing client metadata passed validation">Validate the archive itself: setup starts disabled, shopping requires RU_MARKETPLACE_MCP_SHOPPING_UI=1, and dsh.client declares immediate Web loading with the tool and chat UI injections.</invariant>
   </requirement>
 </requirements>
