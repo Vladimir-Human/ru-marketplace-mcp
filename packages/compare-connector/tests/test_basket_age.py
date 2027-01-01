@@ -3,15 +3,17 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Keep earlier prices and card checks from outliving the requested age or defeating comparability.
 # SCOPE: In-process MCP basket calls; simulated listing, card and UTC clock; history disabled.
-# DEPENDS: compare_connector.basket, freshness, grocery_pricing, models_output, server; Magnit models; FastMCP, pytest, datetime.
+# DEPENDS: compare_connector.basket, freshness, grocery_pricing, models_output, server; Magnit server and models; mcp_core.cache; FastMCP, pytest, datetime.
 # LINKS: M-COMPARE-BASKET; R-COMPARE-BASKET.freshness; R-OFFER-FRESHNESS.policy; R-COMPARE-COMPARABLE-OUTLIER.
 #        R-COMPARE-BASKET.lines; R-OFFER-FRESHNESS.verification; R-COMPARE-CHECKOUT.basket; R-GROCERY-PRICING.offer.
+#        M-MAGNIT-PARSER; R-MAGNIT-CONNECTOR.weighted.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # test_*: Check age boundaries, eligible replacements, full-pool price floors and unit-family selection.
 # test_card_shortlist_*: Contrast bounded whole-line card checks with a single sticker-price comparison.
 # _verified_stock: Exercise strict card stock with multiple packs and aliases at independent branches.
 # test_magnit_basket_card_must_confirm_the_priced_shelf_step: Distinguish a per-step quote from its numeric price.
+# test_magnit_verification_requires_native_steps_on_both_sides: Exercise the real search and card parsers with only transport replaced.
 # _listing_limit: Separate the known listing ceiling from a card confirming only availability.
 # END_MODULE_MAP
 
@@ -369,6 +371,65 @@ async def test_magnit_basket_card_must_confirm_the_priced_shelf_step(monkeypatch
     assert (row.store_key, row.price_rub, row.sale_terms.step_kg) == ("5011", 100, 0.5)
     assert row.freshness.verification_status == status
     assert row.freshness.price_verified is row.freshness.stock_verified is verified
+
+
+@pytest.mark.req("R-MAGNIT-CONNECTOR.weighted", "R-COMPARE-BASKET.lines", "R-OFFER-FRESHNESS.verification")
+@pytest.mark.parametrize(
+    ("listed", "returned", "listing_g", "card_g"),
+    [
+        ({"shelfWeight": 500}, {}, 500, None),
+        ({"shelfWeight": 500}, {"shelfLabel": "250г"}, 500, None),
+        ({"shelfWeight": 500}, {"shelfWeight": 500, "shelfLabel": "0,25 кг"}, 500, None),
+        ({"shelfWeight": 500}, {"shelfWeight": 500, "shelfLabel": "1 500 г"}, 500, None),
+        ({"shelfWeight": 500}, {"shelfWeight": 500.9}, 500, None),
+        ({}, {"shelfWeight": 500}, None, 500),
+        ({"shelfWeight": 500.9}, {"shelfWeight": 500}, None, 500),
+        ({"shelfWeight": 500, "shelfLabel": "250г"}, {"shelfWeight": 500}, None, 500),
+        ({"shelfWeight": 500.0}, {"shelfWeight": "500", "shelfLabel": "0,5 кг"}, 500, 500),
+    ],
+)
+async def test_magnit_verification_requires_native_steps_on_both_sides(
+    monkeypatch, listed, returned, listing_g, card_g
+):
+    from magnit_connector import server as shop
+    from mcp_core.cache import TTLCache
+
+    apples = {"id": "123456", "storeCode": "5011", "name": "Яблоки", "price": 10000, "quantity": 2000}
+    tea = {"id": "678901", "storeCode": "5011", "name": "Чай", "price": 5000, "quantity": 10}
+    weight = {"isWeighted": True, "shelfLabel": "500г"}
+    # The same table mass proves a fixed pack of tea, never the price increment for loose apples.
+    table = {"type": "tableType", "parameters": [{"name": "Вес, кг", "value": "0,5"}]}
+
+    async def request(method, url, label, *, json_body=None):
+        if method == "POST":
+            assert json_body["storeCode"] == "5011"
+            rows = {"яблоки": {**apples, "weighted": {**weight, **listed}}, "чай": {**tea, "name": "Чай 500 г"}}
+            return {"items": [rows[json_body["term"]]], "pagination": {"totalCount": 1}}
+        assert method == "GET" and "/stores/5011?" in url
+        row = {**apples, "weighted": {**weight, **returned}} if "/123456/" in url else tea
+        return {**row, "details": [table]}
+
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "magnit,compare")
+    monkeypatch.setattr(server, "SOURCES", {"magnit": shop})
+    monkeypatch.setattr(server, "try_record_observations", lambda _: None)
+    monkeypatch.setattr(shop, "_cache", TTLCache(ttl_s=60))
+    monkeypatch.setattr(shop, "_request_json", request)
+    args = {
+        "sources": ["magnit"],
+        "eur_rub_rate": 100,
+        "in_stock_only": True,
+        "options": {"location": {"stores": {"magnit": "5011"}}, "freshness": {"verify_before_recommendation": True}},
+    }
+    verified = listing_g is not None and listing_g == card_g
+    (row,) = (await server.compare_prices("яблоки", **args)).offers
+    assert row.price_rub == 100 and row.sale_terms.step_kg == (listing_g / 1000 if listing_g else None)
+    assert row.freshness.price_verified is row.freshness.stock_verified is verified
+    items = [{"query": "яблоки", "quantity": 1, "unit": "kg"}, {"query": "чай", "quantity": 1, "unit": "package"}]
+    result = await server.compare_basket(items, **args)
+    assert result.best_single_store_total_rub == (250 if verified else None)
+    assert result.split_basket_total_rub == (250 if verified else 50)
+    native = await shop.magnit_card("123456", store_code="5011")
+    assert native.weight_g == card_g and native.unit == returned.get("shelfLabel", "500г")
 
 
 def _listing_limit(monkeypatch, listed):

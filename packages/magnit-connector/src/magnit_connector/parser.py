@@ -14,7 +14,8 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
   2. **Zero / missing / out-of-stock prices:** always ``None``, never ``0``.
   3. **Weighted produce:** ``weighted.isWeighted=true`` keeps ``unit`` equal to
      ``weighted.shelfLabel`` (e.g. ``"800г"``), ``weight_g`` equal to
-     ``weighted.shelfWeight``, regular per-unit rate in ``unit_price_rub``,
+     an undisputed whole-gram ``weighted.shelfWeight`` or ``None``,
+     regular per-unit rate in ``unit_price_rub``,
      conditional «По карте» per-unit rate in ``card_unit_price_rub``, and
      ``unit_price_label`` (e.g. ``"1кг"``) so an 800g shelf step is never
      disguised as a 1 kg price and a loyalty rate never leaks into regular
@@ -23,8 +24,10 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
 # START_MODULE_CONTRACT
 # PURPOSE: Parse Magnit webgate v2 search and card JSON into normalized dicts with grocery price/weight truth.
 # SCOPE: Host/ID/store-code validation, challenge detection, kopeck-to-RUB coercion, loyalty/weight/unit parsing.
-# DEPENDS: stdlib math,re,typing; mcp_core.kit, mcp_core.resilience, mcp_core.text_norm.
+# DEPENDS: stdlib decimal,math,re,typing; mcp_core.kit, mcp_core.resilience, mcp_core.text_norm.
 # LINKS: M-MAGNIT; M-MAGNIT-PARSER; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS.
+#        R-MAGNIT-CONNECTOR.weighted.
+# KEYWORDS: shelf step, table weight, fractional grams.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # extract_product_id: Validate a numeric Magnit goods ID or host-checked magnit.ru /product/<id> URL.
@@ -32,6 +35,7 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
 # canonical_product_url: Build and host-check https://magnit.ru/product/<id>(-<seo_code>).
 # normalize_image_url: Accept only allowlisted HTTPS Magnit media URLs.
 # looks_like_challenge: Detect ServicePipe or WAF HTML challenge shells on non-JSON replies.
+# _shelf_step_g: Keep only explicit whole grams that agree with the reported shelf mass.
 # parse_search: Keep the observed storeCode separate from the request fallback (R-GROCERY-LOCATION.evidence).
 # _parse_details_blocks: Preserve label conflicts without certifying incomplete exclusions (R-GROCERY-ADVISOR.exclusions).
 # parse_card: Parse GET /webgate/v2/goods/{id}/stores/{storeCode} JSON into card detail and warnings.
@@ -41,6 +45,7 @@ from __future__ import annotations
 
 import math
 import re
+from decimal import Decimal
 from typing import Any
 
 from mcp_core import resilience as R
@@ -236,6 +241,24 @@ def _parse_stock(raw_item: dict[str, Any]) -> tuple[bool | None, int | None]:
     return None, None
 
 
+def _shelf_step_g(raw: object, label: str) -> int | None:
+    """A label can contradict a native step, but cannot supply one. Never truncate fractional grams."""
+    if isinstance(raw, float) and not raw.is_integer():
+        return None
+    if isinstance(raw, str) and not re.fullmatch(r"\d+(?:\s+\d{3})*", raw.strip()):
+        return None
+    grams = R.coerce_int(raw)
+    if grams is None or grams <= 0:
+        return None
+    mass_label = normalize_text(label).casefold().replace("kg", "кг").replace("g", "г")
+    mass_label = re.sub(r"(?<=\d)\s+(?=\d{3}(?!\d))", "", mass_label)  # Read 1 500 г as a single mass, not 500 г.
+    for amount, unit in _MASS_RE.findall(mass_label):
+        expected = Decimal(grams) / 1000 if unit == "кг" else grams
+        if Decimal(amount.replace(",", ".")) != expected:
+            return None
+    return grams
+
+
 def _parse_pricing_and_weight(
     raw_item: dict[str, Any],
     *,
@@ -286,10 +309,8 @@ def _parse_pricing_and_weight(
         card_unit_price_rub = None
 
     if is_weighted:
-        shelf_label = R.flatten_text(weighted.get("shelfLabel")) or "вес"
-        unit = shelf_label
-        shelf_weight = R.coerce_int(weighted.get("shelfWeight"))
-        weight_g = shelf_weight if (shelf_weight is not None and shelf_weight > 0) else None
+        unit = R.flatten_text(weighted.get("shelfLabel")) or "вес"
+        weight_g = _shelf_step_g(weighted.get("shelfWeight"), unit)
         volume_ml = None
         unit_price_label = R.flatten_text(weighted.get("unitLabel")) or ""
     else:
@@ -549,7 +570,8 @@ def parse_card(payload: Any, *, product_id: str, store_code: str) -> tuple[dict[
         is_loyalty_card=is_loyalty,
     )
     details = _parse_details_blocks(payload.get("details"))
-    if pricing["weight_g"] is None and details["weight_from_table_g"] is not None:
+    # A product specification can describe a fixed pack, not the quantity priced on a weighed shelf.
+    if not pricing["is_weighted"] and pricing["weight_g"] is None:
         pricing["weight_g"] = details["weight_from_table_g"]
 
     rating, rating_count, review_count = _parse_rating(payload.get("ratings"))
