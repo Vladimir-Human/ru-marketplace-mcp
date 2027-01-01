@@ -6,10 +6,11 @@ PURPOSE: Probe fixed listings and their first cards through the shared call path
 SCOPE: Sequential guarded calls, catalogue states, same-id RUB deltas, whitelisted local history,
        first-three audit ids, measured-cost planning and previous-release stdout diff; no publishing.
 DEPENDS: live_check._call_tool,_quiet_diagnostics; live_budget; mcp_core errors,sources,resilience,version;
-         stdlib asyncio,datetime,json,re,subprocess,time,pathlib,urllib.parse.
+         Git; stdlib asyncio,datetime,json,os,re,stat,subprocess,time,pathlib,urllib.parse.
 LINKS: M-LIVE-MATRIX, R-LIVE-MATRIX, R-LIVE-MATRIX.whitelist, R-LIVE-MATRIX.guard, R-LIVE-PAUSE,
-       R-LIVE-MATRIX.delta, R-LIVE-MATRIX.probes.
+       R-LIVE-MATRIX.delta, R-LIVE-MATRIX.probes, R-LIVE-MATRIX.snapshot.
 START_MODULE_MAP
+  _commit              full clean revision and local file stamps, never serialized together
   load_cases           read the data-driven fixed-query/tool/response-field registry
   select_cases         validate --only/--skip without importing connectors
   _attempted_probe     filter skips and invalid historical error codes
@@ -32,11 +33,13 @@ import asyncio
 import datetime as dt
 import http.client
 import json
+import os
 import re
+import stat
 import subprocess
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
 import live_budget
@@ -148,20 +151,50 @@ def _package_version() -> str:
     return __version__ if re.fullmatch(VERSION_PATTERN, __version__) else "unknown"
 
 
-def _commit() -> str | None:
+class Snapshot(NamedTuple):
+    """Local identity only. Never serialize paths or file observations into a history row."""
+
+    revision: str
+    files: tuple[tuple[bytes, int, int, int], ...]
+
+
+def _git(*args: str) -> bytes:
+    return subprocess.run(
+        ["git", "--no-optional-locks", *args], cwd=REPO_ROOT, capture_output=True, timeout=5, check=True
+    ).stdout
+
+
+def _commit() -> Snapshot | None:
+    """No revision claim for a dirty, partial, unreadable or changing checkout."""
     try:
-        result = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=REPO_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
+        status = _git(
+            "status",
+            "--porcelain=v2",
+            "--branch",
+            "--no-ahead-behind",
+            "--untracked-files=normal",
+            "--ignore-submodules=none",
+        ).splitlines()
+        if not status or any(not line.startswith(b"# ") for line in status):
+            return None
+        match = re.fullmatch(rb"# branch[.]oid ([0-9a-f]{40}|[0-9a-f]{64})", status[0])
+        if not match:
+            return None
+        # A parser can change and be put back between calls: a second clean status alone misses it.
+        files = []
+        for record in _git("ls-files", "-v", "-z").split(b"\0"):
+            if not record:
+                continue
+            if not record.startswith(b"H "):  # Includes skip-worktree and assume-unchanged.
+                return None
+            path = record[2:]
+            info = (REPO_ROOT / os.fsdecode(path)).lstat()
+            if not stat.S_ISREG(info.st_mode):
+                return None
+            files.append((path, info.st_ino, info.st_size, info.st_mtime_ns))
+        return Snapshot(match[1].decode("ascii"), tuple(files)) if files else None
     except (OSError, subprocess.SubprocessError):
         return None
-    text = result.stdout.strip()
-    return text if result.returncode == 0 and re.fullmatch(COMMIT_PATTERN, text) else None
 
 
 async def _chrome_major() -> int | None:
@@ -518,7 +551,7 @@ def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | No
 # START_BLOCK_RUN
 
 
-async def run(argv: list[str], budget: live_budget.Budget) -> int:
+async def run(argv: list[str], budget: live_budget.Budget, snapshot: Snapshot | None = None) -> int:
     """Build explicit whitelist rows; never serialize a raw tool response or error.
 
     START_CONTRACT: run
@@ -532,13 +565,17 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
     run_id = _utc()
     history = _history()
     cards = _card_plan(cases, history)
-    version, commit, chrome = _package_version(), _commit(), await _chrome_major()
+    version, chrome = _package_version(), await _chrome_major()
+    if snapshot is not None and _commit() != snapshot:
+        snapshot = None
     rows: list[dict[str, Any]] = []
     ids: dict[str, list[Any]] = {}
     attempted = False
     total_refused = False
     for source, case in cases.items():
         listing, result, blocked = await _probe(source, case, "listing", case["listing"]["kwargs"], budget, history)
+        if snapshot is not None and _commit() != snapshot:
+            snapshot = None
         attempted |= listing["error_code"] not in SKIPPED
         total_refused |= blocked
         items = _items(result, case, "listing")
@@ -574,6 +611,8 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
             state, error_code = "inconclusive", "card_not_planned"
         elif state == "healthy" and item_id is None:
             state, error_code = "inconclusive", "missing_item_id"
+        if card is not None and snapshot is not None and _commit() != snapshot:
+            snapshot = None
         row = {
             "run_id": run_id,
             "utc": _utc(),
@@ -584,7 +623,7 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
             "card": card,
             "listing_card_delta": _delta(case, result, card_result),
             "package_version": version,
-            "commit": commit,
+            "commit": snapshot.revision if snapshot is not None else None,
             "chrome_major": chrome,
         }
         rows.append(row)

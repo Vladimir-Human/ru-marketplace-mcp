@@ -49,7 +49,7 @@ START_MODULE_MAP
   _dump                JSON-shaped result for a model, structured content or plain value
   _quiet_diagnostics   suppress raw prints and prebound logs for matrix; restore logging afterward
   _call_tool           one shared connector invocation for call and matrix; records a marketplace's own pause
-  matrix               dispatch guarded fixed-query probes with whitelisted local output
+  matrix               pin clean inputs before selection and preflight, dispatch guarded fixed-query probes
   _archive_snapshot    publish a verified independent copy before retiring the active ledger
   _reset               archive a completed run under the booking lock, without overwriting another archive
   _doctor              run the CLI's doctor round under the budget and report the ledger
@@ -78,9 +78,12 @@ import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import live_budget
+
+if TYPE_CHECKING:
+    import live_matrix
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -508,7 +511,7 @@ async def _doctor(argv: list[str], budget: live_budget.Budget) -> int:
 # END_BLOCK_DOCTOR
 
 
-async def _run(argv: list[str], budget: live_budget.Budget) -> int:
+async def _run(argv: list[str], budget: live_budget.Budget, snapshot: live_matrix.Snapshot | None = None) -> int:
     mode = argv[0]
     if mode == "ledger":
         return _ledger_report(budget)
@@ -519,7 +522,7 @@ async def _run(argv: list[str], budget: live_budget.Budget) -> int:
     if mode == "matrix":
         import live_matrix
 
-        return await live_matrix.run(argv[1:], budget)
+        return await live_matrix.run(argv[1:], budget, snapshot)
     if mode == "audit":
         import live_audit
 
@@ -581,9 +584,11 @@ def main(argv: list[str]) -> int:
         os.environ["CHROME_CHALLENGE_HANDOFF_S"] = "0"
     matrix_mode = argv[0] in {"matrix", "audit"}
     label = argv[0]
+    snapshot = None
     if argv[0] == "matrix":
         import live_matrix
 
+        snapshot = live_matrix._commit()
         try:
             live_matrix.select_cases(argv[1:])
         except (ValueError, OSError):
@@ -621,7 +626,7 @@ def main(argv: list[str]) -> int:
         print(message, file=sys.stderr)
         return USAGE_EXIT
     try:
-        return asyncio.run(_run(argv, budget))
+        return asyncio.run(_run(argv, budget, snapshot))
     except live_budget.BudgetExhausted as exc:
         print(f"{label}: budget refused" if matrix_mode else f"stopped: {exc}", file=sys.stderr)
         return 3

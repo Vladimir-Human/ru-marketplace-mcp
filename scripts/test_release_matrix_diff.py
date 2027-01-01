@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -19,6 +20,7 @@ import release_matrix_diff
 from test_live_matrix import LEAK, PRIVATE_PATH, MatrixEdges, _history_row, _native_card
 from test_live_matrix import matrix_edges as matrix_edges
 
+_REAL_COMMIT = release_matrix_diff.live_matrix._commit
 PRICE_REVIEW = "note; recorded RUB prices differ for the same item; reconcile displayed prices before release"
 
 
@@ -272,6 +274,141 @@ def test_invalid_measurement_cannot_clear_release(
     assert "nix: pending; incomplete" in capsys.readouterr().out
 
 
+@pytest.mark.req("R-LIVE-MATRIX.snapshot", "R-LIVE-MATRIX.release_diff")
+@pytest.mark.parametrize("short", ["previous", "candidate", "none"])
+def test_only_matched_short_revisions_get_a_cleanliness_caveat(
+    release_repo: ReleaseRepo, capsys: pytest.CaptureFixture[str], short: str
+) -> None:
+    previous = release_repo.old[:8] if short == "previous" else release_repo.old
+    candidate = release_repo.new[:8] if short == "candidate" else release_repo.new
+    release_repo.rows(
+        _observation(previous, 12), _observation(candidate, 15), _observation(release_repo.untagged[:8], 16)
+    )
+    assert release_repo.run("nix") == 0
+    message = "note; historical short commit IDs do not establish checkout cleanliness"
+    assert capsys.readouterr().out.splitlines().count(message) == int(short != "none")
+
+
+@pytest.mark.req("R-LIVE-MATRIX.snapshot")
+def test_lost_binding_stays_lost_for_later_sources(matrix_edges: MatrixEdges, monkeypatch: pytest.MonkeyPatch) -> None:
+    edge = matrix_edges
+    clean = edge.matrix.Snapshot("f" * 40, ())
+    restored = False
+
+    async def call(module: str, tool: str, kwargs: dict[str, Any]) -> Any:
+        nonlocal restored
+        result = await edge.call(module, tool, kwargs)
+        if len(edge.calls) == 1:
+            monkeypatch.setattr(edge.matrix, "_commit", lambda: None)
+        else:
+            restored = True
+            monkeypatch.setattr(edge.matrix, "_commit", lambda: clean)
+        return result
+
+    monkeypatch.setattr(edge.matrix, "_commit", lambda: clean)
+    monkeypatch.setattr(live_check, "_call_tool", call)
+    assert edge.run("--only", "dns,nix") == 0
+    assert restored and [row["commit"] for row in edge.rows()] == [None, None]
+    assert [row["state"] for row in edge.rows()] == ["healthy", "healthy"]
+
+
+@pytest.mark.req("R-LIVE-MATRIX.snapshot", "R-LIVE-MATRIX.release_diff")
+@pytest.mark.parametrize(
+    "edit",
+    [
+        "clean",
+        "unstaged",
+        "staged",
+        "untracked",
+        "restore-in-preflight",
+        "restore-before-listing",
+        "restore-in-card",
+        "change-in-card",
+        "restore-within-card",
+        "switch-commit",
+    ],
+)
+def test_observation_binds_only_to_a_stable_clean_checkout(
+    matrix_edges: MatrixEdges, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], edit: str
+) -> None:
+    edge = matrix_edges
+    root = edge.root
+    repo = ReleaseRepo(root)
+    parser = root / "private-parser.py"
+    original = "# committed parser\n"
+    parser.write_text(original, encoding="utf-8")
+    (root / ".gitignore").write_text(".live-*\nledger*.json\n", encoding="utf-8")
+    _git(root, "add", ".gitignore", parser.name)
+    _git(root, "commit", "-qm", "candidate with ignored local history")
+    repo.new = _git(root, "rev-parse", "HEAD")
+    edge.version = "3.0.2"
+    monkeypatch.setattr(edge.matrix, "_commit", _REAL_COMMIT)
+    repo.rows(_observation(repo.old, 12))
+    scratch = root / "private-helper.py"
+
+    def replace_parser() -> None:
+        parser.write_text("# local change\n", encoding="utf-8")
+
+    if edit in {"unstaged", "staged", "restore-in-preflight"}:
+        replace_parser()
+        if edit == "staged":
+            _git(root, "add", parser.name)
+    elif edit == "untracked":
+        scratch.write_text("# local import\n", encoding="utf-8")
+
+    async def preflight() -> bool:
+        if edit == "restore-in-preflight":
+            parser.write_text(original, encoding="utf-8")
+        elif edit == "restore-before-listing":
+            replace_parser()
+        return await edge.preflight()
+
+    async def call(module: str, tool: str, kwargs: dict[str, Any]) -> Any:
+        _, kind = edge.by_tool[module, tool]
+        if kind == "listing":
+            if edit == "restore-before-listing":
+                parser.write_text(original, encoding="utf-8")
+            elif edit == "restore-in-card":
+                replace_parser()
+        elif edit == "restore-in-card":
+            parser.write_text(original, encoding="utf-8")
+        elif edit == "change-in-card":
+            replace_parser()
+        elif edit == "restore-within-card":
+            modified = parser.stat().st_mtime_ns + 2_000_000_000
+            replace_parser()
+            parser.write_text(original, encoding="utf-8")
+            os.utime(parser, ns=(modified, modified))  # Deterministic even on a coarse filesystem.
+        elif edit == "switch-commit":
+            _git(root, "checkout", "-q", "--detach", repo.untagged)
+        return await edge.call(module, tool, kwargs)
+
+    monkeypatch.setattr(live_check, "_preflight", preflight)
+    monkeypatch.setattr(live_check, "_call_tool", call)
+    assert edge.run("--only", "nix") == 0
+    assert [kind for _, kind, _ in edge.calls] == ["listing", "card"]
+    if edit == "switch-commit":
+        _git(root, "checkout", "-q", "--detach", repo.new)
+    elif edit == "untracked":
+        scratch.unlink()
+    else:
+        _git(root, "restore", "--staged", "--worktree", "--", parser.name)
+    assert _git(root, "status", "--porcelain") == ""
+    row = edge.rows()[-1]
+    assert row["state"] == "healthy" and row["card"]["requests"] == 1
+    assert set(row) == set(_history_row("nix"))
+    observed = repo.run("nix")
+    output = capsys.readouterr()
+    for private in (parser.name, scratch.name, str(root)):
+        assert private not in output.out + output.err + json.dumps(row)
+    if edit == "clean":
+        assert observed == 0 and row["commit"] == repo.new
+    else:
+        assert observed == 2, (edit, row["commit"], observed)
+        assert row["commit"] is None
+        assert "nix: pending; incomplete candidate evidence" in output.out
+
+
 @pytest.mark.req("R-LIVE-MATRIX", "R-LIVE-MATRIX.release_diff")
 def test_matrix_generated_card_counts_are_valid_release_evidence(
     matrix_edges: MatrixEdges, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -280,7 +417,9 @@ def test_matrix_generated_card_counts_are_valid_release_evidence(
     repo = ReleaseRepo(edge.root)
     edge.version = "3.0.2"
     edge.costs["nix", "card"] = 0  # A genuine cached result can send no requests.
-    monkeypatch.setattr(edge.matrix, "_commit", lambda: _git(edge.root, "rev-parse", "--short", "HEAD"))
+    monkeypatch.setattr(
+        edge.matrix, "_commit", lambda: edge.matrix.Snapshot(_git(edge.root, "rev-parse", "--short", "HEAD"), ())
+    )
     for revision in (repo.old, repo.new):
         _git(edge.root, "checkout", "--quiet", "--detach", revision)
         assert edge.run("--only", "nix") == 0
@@ -297,7 +436,9 @@ def _record_candidate_history(
 ) -> ReleaseRepo:
     repo = ReleaseRepo(edge.root)
     edge.version = "3.0.2"
-    monkeypatch.setattr(edge.matrix, "_commit", lambda: _git(edge.root, "rev-parse", "--short", "HEAD"))
+    monkeypatch.setattr(
+        edge.matrix, "_commit", lambda: edge.matrix.Snapshot(_git(edge.root, "rev-parse", "--short", "HEAD"), ())
+    )
     for revision in (repo.old, repo.new):
         _git(edge.root, "checkout", "--quiet", "--detach", revision)
         if revision == repo.old or measured_candidate:

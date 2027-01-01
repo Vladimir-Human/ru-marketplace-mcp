@@ -293,7 +293,7 @@ def matrix_edges(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Ma
     monkeypatch.setattr(matrix, "REPO_ROOT", tmp_path)
     # AUDIT_CASES_PATH deliberately remains the real workspace's fixed registry.
     monkeypatch.setattr(matrix, "_package_version", lambda: edge.version)
-    monkeypatch.setattr(matrix, "_commit", lambda: "abcdef1")
+    monkeypatch.setattr(matrix, "_commit", lambda: matrix.Snapshot("abcdef1", ()))
     monkeypatch.setattr(matrix, "_chrome_major", edge.chrome_major)
     try:
         yield edge

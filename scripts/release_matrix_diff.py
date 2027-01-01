@@ -5,7 +5,7 @@ START_MODULE_CONTRACT
 PURPOSE: Check the previous-tag matrix comparison required by AGENTS.md without marketplace calls.
 SCOPE: Read local Git metadata and the existing whitelisted history only. Never retry or approve a release.
 DEPENDS: M-LIVE-MATRIX; Git; stdlib datetime,os,pathlib,re,subprocess,sys,tomllib.
-LINKS: M-RELEASE-MATRIX-DIFF, R-LIVE-MATRIX, R-LIVE-MATRIX.release_diff.
+LINKS: M-RELEASE-MATRIX-DIFF, R-LIVE-MATRIX, R-LIVE-MATRIX.release_diff, R-LIVE-MATRIX.snapshot.
 START_MODULE_MAP
   _git          local read-only Git metadata
   _history_at   filtered probes from one exact revision and its own package version
@@ -192,6 +192,13 @@ def main(argv: list[str], root: Path = live_matrix.REPO_ROOT) -> int:
     except (ValueError, OSError, subprocess.SubprocessError):
         print("release matrix diff: invalid history or unresolved history revisions", file=sys.stderr)
         return INVALID
+    if any(
+        len(row["commit"]) < len(revision[0])
+        for revision, by_source in ((previous, before), (candidate, after))
+        for observations in by_source.values()
+        for row in observations
+    ):
+        print("note; historical short commit IDs do not establish checkout cleanliness")
     print(f"previous tag {argv[1]} {previous[0]}; candidate {candidate[1]} {candidate[0]}")
     results = {_classify(source, before.get(source, []), after.get(source, [])) for source in sorted(sources)}
     if REGRESSION in results:
