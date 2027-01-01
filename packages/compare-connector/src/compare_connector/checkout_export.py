@@ -5,13 +5,15 @@ PURPOSE: Bind text output to the same order, fees and evidence as the checkout r
 SCOPE: Read-only projections for text and Markdown. Do not use ordinary picks to fill gaps in a quote.
 DEPENDS: checkout_context, delivery, stdlib math and re.
 LINKS: M-CHECKOUT-EXPORT; M-COMPARE-EXPORT; R-COMPARE-EXPORT.basket-formats; R-COMPARE-CHECKOUT.delivery.
-KEYWORDS: quantity tier, replacement discount, kopeck, savings.
+       R-COMPARE-EXPORT.compare-formats; R-COMPARE-CHECKOUT.shelf.
+KEYWORDS: quantity tier, replacement discount, kopeck, savings, unknown store.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _orders: Match every request line once and bind its order to the first charged plan.
   _line_basis: Keep a quantity quote apart from the regular amounts used by replacement discounts.
   _line / _group: Project only the selected identifiers, amounts and evidence.
-  checkout_text / shelf_text: Keep unavailable, partial, standard and personalized results separate.
+  checkout_text: Keep unavailable and partial orders separate from shelf results.
+  shelf_text: Show both quoted ranks and prices even when a store is unknown.
 END_MODULE_MAP
 """
 
@@ -266,9 +268,11 @@ def shelf_text(data: dict[str, Any]) -> list[str]:
             if not (data.get("complete") and report.complete and not report.gaps):
                 result.append("Incomplete comparison")
         for offer in report.offers:
+            # Only shelf offers may lack a store. A selected order still needs its exact branch in _point.
+            store = "—" if offer.store_key == "" else _id(offer.store_key)
             variant = _id(offer.variant_id) if offer.variant_id else ""
             result.append(
-                f"{_id(offer.source)}:{_id(offer.store_key)} · {_id(offer.product_id)} {variant} · "
+                f"{_id(offer.source)}:{store} · {_id(offer.product_id)} {variant} · "
                 f"#{offer.standard_rank} {_money(offer.regular_price_rub)} → #{offer.personalized_rank} {_money(offer.effective_price_rub)}"
             )
         return result

@@ -6,6 +6,7 @@ SCOPE: Pure pricing and export calls on local domain inputs, plus malformed dict
 DEPENDS: test_checkout helpers, compare_connector checkout, grocery_pricing, models_output, export, pytest, json.
 LINKS: M-COMPARE-EXPORT; R-COMPARE-EXPORT.basket-formats; R-COMPARE-CHECKOUT.delivery; R-DSH-SHOPPING.
        M-CHECKOUT-EXPORT; R-BASKET-PROMOTIONS.compatibility.
+       R-COMPARE-EXPORT.compare-formats; R-COMPARE-CHECKOUT.shelf.
 KEYWORDS: quantity tier, replacement, discount basis, kopeck.
 END_MODULE_CONTRACT
 START_MODULE_MAP
@@ -13,7 +14,7 @@ START_MODULE_MAP
   _tier_basket / test_*tier*: Distinguish quoted totals, replacement discounts and actual savings.
   test_*selection* / test_*split*: Follow exact line, point, SKU, price evidence and discount scope.
   test_*partial* / test_*unpriced* / test_*tampered*: Withhold unsupported claims and private fields.
-  test_personalized_*: Keep everyday and personalized shelf ranks separate.
+  test_personalized_*: Preserve both shelf ranks even without a store, but reject unsafe identifiers.
 END_MODULE_MAP
 """
 
@@ -365,3 +366,32 @@ def test_personalized_comparison_compares_the_two_ranks_without_repricing():
         assert all(value in first for value in ("green", "globus:A", "120 ₽", "70 ₽"))
         assert "Saving vs" not in render({**response.model_dump(), "complete": False})
     assert format_compare_csv(response) == old_csv
+
+
+@pytest.mark.req("R-COMPARE-EXPORT.compare-formats", "R-COMPARE-CHECKOUT.shelf")
+@pytest.mark.parametrize("render", [format_compare_markdown, format_compare_table])
+def test_personalized_comparison_distinguishes_unknown_store_from_invalid_ids(render):
+    member = MarketOffer(source="pyaterochka", product_id="115", title="молоко", price_rub=100, in_stock=True)
+    member.promotions = native_promotions(member, card_price_rub=70, promo_condition="Х5 Клуб")
+    response = _inputs([_item("plain", 90), member], [_tea()])[1][0]
+    response.personalized = personalized_shelf(response, profile=ShopperProfile(loyalty_programs=["x5_club"]))
+    assert response.personalized.offers[0].store_key == ""
+    for data in (response, response.model_dump(mode="json")):
+        text = render(data)
+        assert "Standard: 90 ₽ · Personalized: 70 ₽" in text
+        assert "Saving vs standard: 20 ₽" in text and "x5_club" not in text
+        rows = text.splitlines()
+        assert any("pyaterochka:— · 115" in row and "#2 100 ₽ → #1 70 ₽" in row for row in rows)
+        assert any("globus:A · plain" in row and "#1 90 ₽ → #2 90 ₽" in row for row in rows)
+
+    for field, value in (
+        ("store_key", " "),
+        ("store_key", "private\n## forged"),
+        ("source", ""),
+        ("product_id", ""),
+        ("variant_id", "private|variant"),
+    ):
+        wire = response.model_dump(mode="json")
+        wire["personalized"]["offers"][0][field] = value
+        text = render(wire)
+        assert "Personalized comparison unavailable" in text and "private" not in text

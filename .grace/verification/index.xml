@@ -1169,6 +1169,7 @@
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_only_applied_group_reductions_and_signed_net_saving_are_quoted" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_partial_estimate_is_not_a_recommendation_or_a_saving" requirements="R-COMPARE-CHECKOUT.budget" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_personalized_comparison_compares_the_two_ranks_without_repricing" requirements="R-COMPARE-CHECKOUT.shelf" />
+    <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_personalized_comparison_distinguishes_unknown_store_from_invalid_ids" requirements="R-COMPARE-CHECKOUT.shelf" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_selection_keeps_its_own_sku_pack_price_evidence_and_minimum" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_split_joins_groups_by_exact_assignment_not_by_array_order" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_tampered_application_cannot_claim_an_unrelated_group_discount" requirements="R-COMPARE-CHECKOUT.delivery" />
@@ -1304,6 +1305,7 @@
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_only_applied_group_reductions_and_signed_net_saving_are_quoted" requirements="R-COMPARE-EXPORT.basket-formats" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_partial_estimate_is_not_a_recommendation_or_a_saving" requirements="R-COMPARE-EXPORT.basket-formats" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_personalized_comparison_compares_the_two_ranks_without_repricing" requirements="R-COMPARE-EXPORT.compare-formats" />
+    <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_personalized_comparison_distinguishes_unknown_store_from_invalid_ids" requirements="R-COMPARE-EXPORT.compare-formats" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_selection_keeps_its_own_sku_pack_price_evidence_and_minimum" requirements="R-COMPARE-EXPORT.basket-formats" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_split_joins_groups_by_exact_assignment_not_by_array_order" requirements="R-COMPARE-EXPORT.basket-formats" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_tampered_application_cannot_claim_an_unrelated_group_discount" requirements="R-COMPARE-EXPORT.security-escaping" />
