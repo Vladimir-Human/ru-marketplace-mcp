@@ -39,7 +39,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Mapping
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, TypeGuard
 
 from mcp_core.build_age import old_build_info
 from mcp_core.logging import log_event
@@ -542,7 +542,7 @@ def _profile_note(profile: str) -> str:
     return f"# Profile: {profile} ({script}) — {PROFILE_DETAILS[profile]}. {switch}"
 
 
-def _valid_server_entry(entry: Any) -> bool:
+def _valid_server_entry(entry: Any) -> TypeGuard[dict[str, Any]]:
     return isinstance(entry, dict) and isinstance(entry.get("args", []), list)
 
 
