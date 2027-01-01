@@ -12,6 +12,7 @@ LINKS: M-LIVE-MATRIX, R-LIVE-MATRIX, R-LIVE-MATRIX.whitelist, R-LIVE-MATRIX.guar
 START_MODULE_MAP
   _commit              full clean revision and local file stamps, never serialized together
   load_cases           read the data-driven fixed-query/tool/response-field registry
+  ledger_group / comparison_answers  bind per-marketplace outcomes to the same request groups as probes
   select_cases         validate --only/--skip without importing connectors
   _attempted_probe     filter skips and invalid historical error codes
   _expected_cost       measured cost plus an unbooked attempt on interruption, otherwise seed or one
@@ -79,6 +80,27 @@ def load_cases() -> dict[str, Any]:
     if not isinstance(cases, dict) or set(cases) != expected:
         raise ValueError("invalid fixed-query registry")
     return cases
+
+
+def ledger_group(source: str, case: dict[str, Any]) -> str:
+    """A comparison uses source names; request bookings can use another group name."""
+    return case.get("ledger_source", source)
+
+
+def comparison_answers(payload: Any) -> list[tuple[str, dict[str, Any]]]:
+    """Adapt SourceOutcome.error_code to the single-site envelope without changing the reply."""
+    rows = payload.get("source_outcomes") if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        return []
+    answers = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(source := row.get("source"), str) or not source:
+            continue
+        code = row.get("error_code")
+        if row.get("error") is None and isinstance(code, str) and code in ERROR_STATES:
+            row = {**row, "error": code}
+        answers.append((source, row))
+    return answers
 
 
 def select_cases(argv: list[str]) -> dict[str, Any]:
@@ -425,7 +447,7 @@ async def _probe(
     """R-LIVE-MATRIX.guard: forecast before calling, measure only from ledger deltas."""
     from live_check import _call_tool, _quiet_diagnostics
 
-    group = case.get("ledger_source", source)
+    group = ledger_group(source, case)
     total, before = _counts(budget, group)
     expected = _expected_cost(history, source, kind)
     total_blocked = total + expected > min(PLAN_LIMIT, budget.total)

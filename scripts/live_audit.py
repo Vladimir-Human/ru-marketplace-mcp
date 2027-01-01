@@ -13,6 +13,7 @@ START_MODULE_MAP
   load_cases: Read audit additions while reusing matrix fixed-query validation.
   plan_run: Pure cost-aware run slice with unresolved compare-winner slots.
   _cost_table / _observe_costs: Use the same interrupted-call lower bound after a restart.
+  _filter_paused_compare: Combine ledger and in-cycle pauses before checking the forecast.
   child_environment/require_hook/open_session: Full-profile child and fail-closed nonce handshake.
   json_ld_evidence/capture_card: Product/Offer evidence and two raw-CDP PNGs with owned-tab cleanup.
   check_answer: Output schema, served error catalogue, guide, personal fields and URL host checks.
@@ -131,7 +132,7 @@ def _call(
 
 
 def _group(cases: dict[str, Any], source: str) -> str:
-    return cases["fixed_queries"][source].get("ledger_source", source)
+    return live_matrix.ledger_group(source, cases["fixed_queries"][source])
 
 
 def _phase_a(
@@ -825,11 +826,15 @@ def _resolved(
     return resolved
 
 
-def _filter_paused_compare(call: dict[str, Any], cases: dict[str, Any], paused: dict[str, float]) -> dict[str, Any]:
-    """Copy the resolved compare call, dropping paused sources before its ledger guard."""
+def _filter_paused_compare(
+    call: dict[str, Any], cases: dict[str, Any], paused: dict[str, float], budget: live_budget.Budget
+) -> dict[str, Any]:
+    """Drop paused groups before charging the forecast, including pauses set by another run."""
     now = time.time()
     sources = call["args"]["sources"]
-    dropped = sorted(source for source in sources if paused.get(source, 0) > now)
+    dropped = sorted(
+        source for source in sources if paused.get(source, 0) > now or budget.pause(_group(cases, source)) is not None
+    )
     remaining = [source for source in sources if source not in dropped]
     return {
         **call,
@@ -990,12 +995,7 @@ def _site_answers(row: dict[str, Any]) -> list[tuple[Any, Any]]:
     if row.get("budget_refused"):
         return []
     value = row.get("result")
-    candidates = [(row["source"], value)]
-    if isinstance(value, dict):
-        candidates.extend(
-            (node.get("source"), node) for node in value.get("source_outcomes", []) if isinstance(node, dict)
-        )
-    return candidates
+    return [(row["source"], value), *live_matrix.comparison_answers(value)]
 
 
 def _note_site_pauses(row: dict[str, Any], budget: live_budget.Budget, cases: dict[str, Any]) -> None:
@@ -1142,7 +1142,7 @@ async def execute_plan(
         reason = "missing_dependency" if call is None else None
         call = call or original
         if call["kind"] == "compare":
-            call = _filter_paused_compare(call, cases, paused)
+            call = _filter_paused_compare(call, cases, paused, budget)
             if not call["args"]["sources"]:
                 reason = "source_paused"
         elif paused.get(call["source"], 0) > time.time():

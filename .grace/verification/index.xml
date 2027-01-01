@@ -2838,6 +2838,8 @@
     <test file="scripts/test_live_audit.py" name="test_unconfirmed_place_cannot_validate_audit_price" requirements="R-LIVE-AUDIT.capture,R-LIVE-AUDIT.checks" />
     <test file="scripts/test_live_audit.py" name="test_wb_uses_longest_cost_guarded_prefix" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_check.py" name="test_live_entrypoints_reject_relaxed_limits_before_dispatch" requirements="R-LIVE-AUDIT.child" />
+    <test file="scripts/test_live_compare_pauses.py" name="test_audit_keeps_the_comparison_code_for_the_correct_ledger_group" requirements="R-LIVE-AUDIT.runner" />
+    <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_reads_active_ledger_groups_before_forecast" requirements="R-LIVE-AUDIT.runner" />
   </requirement>
   <requirement id="R-LIVE-BUDGET" kind="requirement" state="tested">
     <test file="packages/aliexpress-connector/tests/test_parser_live.py" name="test_live_cdp_reads_a_real_grid_and_card" requirements="R-LIVE-BUDGET" title="The whole two-hop flow against the operator's Chrome." />
@@ -2970,6 +2972,9 @@
     <test file="scripts/test_live_budget.py" name="test_retry_after_reads_only_a_positive_finite_pause" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_check.py" name="test_a_tool_error_with_retry_after_pauses_the_marketplaces_the_call_used" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_check.py" name="test_manual_ali_probe_uses_shared_guards" requirements="R-LIVE-PAUSE" />
+    <test file="scripts/test_live_compare_pauses.py" name="test_audit_keeps_the_comparison_code_for_the_correct_ledger_group" requirements="R-LIVE-PAUSE" />
+    <test file="scripts/test_live_compare_pauses.py" name="test_compare_call_keeps_only_its_own_booked_pauses" requirements="R-LIVE-PAUSE" />
+    <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_reads_active_ledger_groups_before_forecast" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_matrix.py" name="test_a_marketplace_still_paused_is_skipped_without_a_call" requirements="R-LIVE-PAUSE" title="The 2026-11-17 rerun went to Megamarket 17 minutes into its 1200 s pause; the matrix now skips it." />
     <test file="scripts/test_live_matrix.py" name="test_a_skipped_probe_never_becomes_the_measured_cost" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_provider_budget.py" name="test_bridge_rate_limit_stops_even_a_fresh_install" requirements="R-LIVE-PAUSE" />

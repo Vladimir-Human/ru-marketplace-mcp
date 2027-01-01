@@ -49,6 +49,7 @@ START_MODULE_MAP
   _dump                JSON-shaped result for a model, structured content or plain value
   _quiet_diagnostics   suppress raw prints and prebound logs for matrix; restore logging afterward
   _call_tool           one shared connector invocation for call and matrix; records a marketplace's own pause
+  _note_pauses         apply whole-call and per-marketplace pauses only to the matching new bookings
   matrix               pin clean inputs before selection and preflight, dispatch guarded fixed-query probes
   _archive_snapshot    publish a verified independent copy before retiring the active ledger
   _reset               archive a completed run under the booking lock, without overwriting another archive
@@ -321,8 +322,8 @@ def _quiet_diagnostics() -> Iterator[None]:
 async def _call_tool(module_path: str, tool_name: str, kwargs: dict[str, Any]) -> Any:
     """One invocation/serialization path shared by call and the matrix.
 
-    An error that names its own pause (``retry_after_s``) pauses every
-    marketplace this call sent a request to, so the next request there waits.
+    A whole-call error covers every booked group. A comparison outcome
+    belongs only to the reporting site, never to its successful siblings.
     """
     tool = getattr(__import__(module_path, fromlist=[tool_name]), tool_name)
     budget = live_budget.installed_budget()
@@ -341,12 +342,28 @@ async def _call_tool(module_path: str, tool_name: str, kwargs: dict[str, Any]) -
 
 
 def _note_pauses(budget: live_budget.Budget | None, booked: int, payload: Any) -> None:
-    pause = live_budget.retry_after(payload)
-    if budget is None or pause is None:
+    if budget is None:
         return
-    code, seconds = pause
-    for group in sorted({str(entry.get("group")) for entry in budget.ledger.load()[booked:]}):
-        budget.note_pause(group, seconds, code)
+    import live_matrix
+
+    pause = live_budget.retry_after(payload)
+    answers = live_matrix.comparison_answers(payload)
+    if pause is None and not answers:
+        return
+    groups = {str(entry.get("group")) for entry in budget.ledger.load()[booked:]}
+    if pause is not None:
+        for group in sorted(groups):
+            budget.note_pause(group, pause[1], pause[0])
+    if not groups or not answers:
+        return
+    cases = live_matrix.load_cases()
+    for source, result in answers:
+        pause = live_budget.retry_after(result)
+        if pause is None or source not in cases:
+            continue
+        group = live_matrix.ledger_group(source, cases[source])
+        if group in groups:
+            budget.note_pause(group, pause[1], pause[0])
 
 
 def _ledger_report(budget: live_budget.Budget) -> int:
