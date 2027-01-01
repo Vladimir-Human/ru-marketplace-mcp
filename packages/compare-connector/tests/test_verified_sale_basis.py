@@ -15,6 +15,8 @@ START_MODULE_MAP
   test_eda_selling_step_on_both_reads: Require a real Eda quantum on each side of a weighed quote.
   test_eda_display_weight_preserves_only_proven_amounts: Keep labels and rates independent of pack size.
   test_eda_rate_and_basket_follow_the_selling_quantum: Distinguish the display weight, priced step and quoted rate.
+  test_eda_card_cannot_verify_a_different_rate: Check the kg rate independently of step price and stock.
+  test_eda_cashback_cannot_hide_a_conditional_price: Keep mixed price badges out of everyday ranking.
   test_displayed_mass_alone_cannot_verify_a_weighed_quote: Do not invent a step from a display label.
 END_MODULE_MAP
 """
@@ -285,6 +287,10 @@ async def test_eda_display_weight_preserves_only_proven_amounts(monkeypatch, fie
         pytest.param({"quantim_value_g": 250.0, "price_per_kg": 399}, 0.25, 399, id="quoted-rate"),
         pytest.param({"quantum_value_g": 250.5}, None, None, id="fractional-step"),
         pytest.param({"quantim_value_g": 250, "quantum_value_g": 500}, None, None, id="conflicting-steps"),
+        pytest.param({"quantum_value_g": ".5"}, None, None, id="leading-decimal"),
+        pytest.param({"quantim_value_g": "~250"}, None, None, id="approximate-step"),
+        pytest.param({"quantum_value_g": "2×50", "quantim_value_g": 250}, None, None, id="expression-not-grams"),
+        pytest.param({"quantum_value_g": "2 50"}, None, None, id="broken-grouping"),
     ],
 )
 async def test_eda_rate_and_basket_follow_the_selling_quantum(monkeypatch, weight_data, step, rate):
@@ -312,6 +318,74 @@ async def test_eda_rate_and_basket_follow_the_selling_quantum(monkeypatch, weigh
     else:
         purchase = basket.items[0].best_offer.purchase
         assert (purchase.sale_units, purchase.purchased_quantity, purchase.line_total_rub) == (2, 0.5, 200)
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.verification", "R-COMPARE-UNIT-PRICE.offer-fields", "R-COMPARE-BASKET.freshness")
+@pytest.mark.parametrize(("listed", "returned"), [(399, 401), (399, None), (None, 399)])
+async def test_eda_card_cannot_verify_a_different_rate(monkeypatch, listed, returned):
+    """A new card may confirm stock but contradict the rate used for the original ranking."""
+
+    def quote(rate):
+        terms = {"quantum_value_g": 250}
+        if rate is not None:
+            terms["price_per_kg"] = rate
+        return {"weight": "500 г", "weight_data": terms}
+
+    _shop(monkeypatch, "yandex_eda", quote(listed), quote(returned))
+    args = {
+        "sources": ["yandex_eda"],
+        "eur_rub_rate": 100,
+        "in_stock_only": True,
+        "options": {
+            "location": {"stores": {"yandex_eda": "shop_a"}},
+            "freshness": {"verify_before_recommendation": True},
+        },
+    }
+    result = await server.compare_prices("яблоки", sort_by="unit_price", **args)
+    (offer,) = result.offers
+    assert (offer.price_rub, offer.package_quantity, offer.unit_price_rub) == (100, 0.25, listed or 400)
+    assert offer.freshness.verification_status == "verification_mismatch"
+    assert not offer.freshness.price_verified and offer.freshness.stock_verified
+    assert result.cheapest is None and result.cheapest_comparable is None
+
+    items = [{"query": "яблоки", "quantity": 0.5, "unit": "kg"}, {"query": "чай", "quantity": 1, "unit": "package"}]
+    basket = await server.compare_basket(items, **args)
+    assert basket.split_missing_items == ["яблоки"] and basket.split_basket_total_rub == 50
+    assert basket.items[0].best_offer is None and basket.best_single_store_total_rub is None
+
+
+@pytest.mark.req(
+    "R-YANDEX-EDA-CONNECTOR.prices", "R-COMPARE-CONDITIONAL-PRICE.adapters", "R-COMPARE-UNIT-PRICE.sort-by"
+)
+@pytest.mark.parametrize(
+    "badge",
+    [
+        {"type": "first_order", "text": "Цена 50 ₽ только на первый заказ + 10 баллов"},
+        {"meta": {"type": "ya_pay"}, "text": "Цена с Я.Пэй + кешбэк"},
+        {"type": "yandex_plus", "payload": {"text": {"value": "Цена с Плюсом и 10 баллов"}}},
+    ],
+)
+async def test_eda_cashback_cannot_hide_a_conditional_price(monkeypatch, badge):
+    """Cashback in a price badge does not make the conditional step or its rate everyday."""
+    raw = {
+        "weight": "125 г",
+        "weight_data": {"quantum_value_g": 250, "price_per_kg": 400, "promo_price_per_kg": 200},
+        "promoPrice": 50,
+        "badges": [badge],
+        "cashback": 10,
+    }
+    _shop(monkeypatch, "yandex_eda", raw, raw)
+    result = await server.compare_prices(
+        "яблоки",
+        sources=["yandex_eda"],
+        sort_by="unit_price",
+        eur_rub_rate=100,
+        options={"location": {"stores": {"yandex_eda": "shop_a"}}, "freshness": {"verify_before_recommendation": True}},
+    )
+    (offer,) = result.offers
+    assert (offer.price_rub, offer.unit_price_rub, offer.package_quantity) == (100, 400, 0.25)
+    assert offer.price_with_subscription_rub == 50 and offer.freshness.price_verified
+    assert result.cheapest_comparable.price_rub == 100
 
 
 @pytest.mark.req("R-OFFER-FRESHNESS.verification")

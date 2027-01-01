@@ -20,6 +20,7 @@
 # _matches_requested_multipack: Require explicit count and total evidence for deal and watch queries.
 # _card_pack: Check title, separate pack labels and native fields together for comparison and deals.
 # _same_pack: Require the same price basis and native weight step or corroborate the known fixed pack and count.
+# _same_eda_rate: Check the ranked per-kg amount independently of the price per sale step.
 # _card_quote_rub: Verify the AliExpress or Ozon Global item amount, not its import-inclusive ranking estimate.
 # _same_listing: An Eda card must report the store; echoing the requested handle is not evidence.
 # _card_evidence: Match amount, identity, variant and store before retaining stock and method evidence separately.
@@ -718,6 +719,16 @@ def _card_quote_rub(offer: MarketOffer) -> float | None:
     return offer.price_rub
 
 
+def _same_eda_rate(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:
+    """A weighed step and its everyday kg rate are independent parts of the quote."""
+    if offer.source != "yandex_eda" or offer.sale_terms.basis == "pack" or offer.unit_price_rub is None:
+        return True
+    rate = coerce_price(record.get("unit_price_rub"))
+    if rate is None or record.get("unit_price_unit") != "₽/кг":
+        return None
+    return offer.unit_price_unit == "kg" and offer.unit_price_rub == rate
+
+
 def _card_evidence(
     offer: MarketOffer,
     response: Mapping[str, Any],
@@ -779,8 +790,9 @@ def _card_evidence(
     expected = coerce_price(price.get("expected_price_rub"))
     quote = _card_quote_rub(offer)
     regular = price.get("price_kind") in (None, "", "regular") and observed is not None
-    changed = regular and (price.get("matches") is False or observed != quote)
-    if not regular or changed or price.get("matches") is not True or expected != quote:
+    same_rate = _same_eda_rate(offer, record)
+    changed = regular and (price.get("matches") is False or observed != quote or same_rate is False)
+    if not regular or changed or same_rate is None or price.get("matches") is not True or expected != quote:
         # Keep the old amount and its age. A separate, explicitly observed stock
         # value may still be current for this same listing, even at a new price.
         prior = _unconfirmed(offer, mismatch=changed)

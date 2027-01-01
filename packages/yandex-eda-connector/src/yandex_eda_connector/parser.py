@@ -34,11 +34,11 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # build_card_fetch_js: Build an async JS in-page fetch extractor returning JSON.stringify with UTF-8 byte cap.
 # detect_smartcaptcha: Detect positive Yandex SmartCaptcha signals via header, URL, payload or HTML body.
 # parse_approval_rating: Parse Yandex Eda approval string ('92% (1785)') into (approval_percent, review_count).
-# _selling_quantum_g: Require the native aliases to agree on an exact whole-gram step.
+# _selling_quantum_g: Require exact whole grams, never digits joined across an expression.
 # parse_pack_weight: Keep display text, but require a native selling quantum to size a weighed item.
 # parse_fts_search_response: Flag unreadable places and shop slugs, but skip restaurants and no-results suggestions.
 # _fts_item_to_out: A closed shop rules out a sale; an open shop alone cannot confirm item stock.
-# _has_conditional_markers: First-order, Pay and Plus prices are conditional, not proof of a specific method.
+# _has_conditional_markers: Keep mixed price and cashback badges distinct from points alone.
 # _reported_place: Match an independent place.slug; a routing argument alone never establishes the quoted store.
 # parse_place_search_response / parse_card_response: Keep handles usable, mark absent evidence and reject mismatches.
 # END_MODULE_MAP
@@ -76,6 +76,7 @@ _RETAIL_PRODUCT_PATH_RE = re.compile(
 _EMPTY_HEADER_RE = re.compile(r"ничего\s+не\s+наш|не\s+найден|ничего\s+нет", re.IGNORECASE)
 _APPROVAL_RE = re.compile(r"(\d{1,3})\s*%\s*(?:\(\s*([\d\s\u00a0\u2009\u202f]+)\s*\))?")
 _PACK_RE = re.compile(r"(?P<num>\d+(?:[.,]\d+)?)\s*(?P<unit>кг|г|гр|л|мл|шт\.?|уп\.?)\b", re.IGNORECASE)
+_GRAM_COUNT_RE = re.compile(r"[0-9]+|[0-9]{1,3}(?:[ \u00a0\u2009\u202f][0-9]{3})+")
 _WEIGHTED_HINT_RE = re.compile(r"\b(?:вес|весов\w*|на\s+развес)\b", re.IGNORECASE)
 
 _CONDITIONAL_PLUS_MARKERS: tuple[str, ...] = (
@@ -395,12 +396,15 @@ def parse_approval_rating(rating_obj: Any) -> tuple[int | None, int | None]:
 
 
 def _selling_quantum_g(weight_data: Mapping[str, Any]) -> int | None:
-    """A fractional gram count must not become a smaller, apparently confirmed step."""
+    """Only an unambiguous whole-gram count can corroborate the other alias."""
     grams = None
     for key in ("quantim_value_g", "quantum_value_g"):
         raw = weight_data.get(key)
         if raw is None:
             continue
+        # The general display-count parser can strip punctuation and concatenate unrelated numbers.
+        if isinstance(raw, str) and not _GRAM_COUNT_RE.fullmatch(raw.strip()):
+            return None
         if isinstance(raw, float) and not raw.is_integer():
             return None
         value = R.coerce_int(raw)
@@ -501,7 +505,8 @@ def _has_conditional_markers(item: Mapping[str, Any]) -> bool:
             if not parts:
                 continue
             entry_text = " ".join(parts)
-            if any(cb in entry_text for cb in _CASHBACK_MARKERS):
+            # A points-only Plus badge does not restrict the shelf price. A price can have both conditions.
+            if any(cb in entry_text for cb in _CASHBACK_MARKERS) and not re.search(r"\b(?:цена|скидка)\b", entry_text):
                 continue
             if any(m in entry_text for m in _CONDITIONAL_PLUS_MARKERS):
                 return True
