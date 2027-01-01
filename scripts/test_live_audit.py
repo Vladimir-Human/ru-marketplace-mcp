@@ -391,6 +391,66 @@ async def test_phase_b_unaffordable_pairs_have_ids_but_no_budget(
     assert not session.calls and not budget.ledger.load()
 
 
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-LIVE-AUDIT.runner")
+@pytest.mark.parametrize("scenario", ["skip", "pause", "spent", "late", "shared", "exact"])
+async def test_phase_b_uses_available_pairs(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scenario: str
+) -> None:
+    cases, ids = inputs(audit)
+    ids = {name: keys[:1] for name, keys in ids.items()}
+    ids["yandex_eda:card"] = [[ids["yandex_eda"][0], "shop/" + ids["yandex_eda"][0]]]
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    (tmp_path / ".live-ids.json").write_text(json.dumps(ids), encoding="utf-8")
+    ledger = live_budget.Ledger(tmp_path / "ledger.json")
+    total = 3 if scenario in {"skip", "pause", "shared"} else 36
+    budget = live_budget.Budget(total, 7, 3, ledger)
+    argv = ["--phase", "B", "--run", "9"]
+    if scenario == "skip":
+        argv += ["--skip", "lavka"]
+    elif scenario == "pause":
+        budget.note_pause("lavka", 300, "rate_limited")
+    elif scenario == "shared":
+        ledger.save([{"group": "lavka"}] * 6)
+        budget = live_budget.Budget(9, 7, 3, ledger)
+    elif scenario in {"spent", "exact"}:
+        ledger.save([{"group": "yandex_eda"}] * (5 if scenario == "spent" else 4))
+    visits = []
+
+    @asynccontextmanager
+    async def opener(*args: Any, **kwargs: Any) -> Any:
+        if scenario == "late":
+            ledger.save([{"group": "yandex_eda"}] * 5)
+        yield FakeSession(budget)
+
+    async def visit(call: dict[str, Any], *args: Any) -> dict[str, Any]:
+        visits.append((call["source"], call["kind"]))
+        group = audit._group(cases, call["source"])
+        ledger.save(ledger.load() + [{"group": group}] * sum(call["costs"].values()))
+        return {"state": "healthy"}
+
+    monkeypatch.setattr(audit, "open_session", opener)
+    monkeypatch.setattr(audit, "_tool_call", visit)
+    monkeypatch.setattr(audit, "_capture_call", visit)
+    start = Counter(entry["group"] for entry in ledger.load())
+    skip = {"lavka"} if scenario in {"skip", "pause"} else set()
+    preview = audit.plan_run(cases, ids, {}, "B", 9, guard=(budget.total, budget.per_source), spent=start, skipped=skip)
+    assert Counter(entry["group"] for entry in ledger.load()) == start
+    await audit.run(argv, budget)
+    rows = audit._cycle_records(1)
+    assert [row["key"] for row in rows] == [call["key"] for call in preview]
+    assert list(dict.fromkeys(row["source"] for row in rows)) == list(cases["fixed_queries"])[32:36]
+    eda = [kind for source, kind in visits if source == "yandex_eda"]
+    if scenario in {"spent", "late"}:
+        assert not eda
+        assert all(row["error_code"] == "budget_skipped" for row in rows if row["source"] == "yandex_eda")
+    else:
+        assert eda == ["card", "capture"]
+    if scenario in {"skip", "pause", "shared"}:
+        assert not any(source == "lavka" for source, _ in visits)
+        assert rows[0]["error_code"] == ("budget_skipped" if scenario == "shared" else "source_paused")
+        assert len(ledger.load()) == budget.total
+
+
 @pytest.mark.req("R-LIVE-AUDIT.runner")
 async def test_empty_listing_retires_prior_card_binding(
     audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -436,6 +496,22 @@ async def test_empty_group_records_each_missing_source(
     assert [r["source"] for r in rows] == list(cases["fixed_queries"])[32:36]
     assert all(r["error_code"] == "missing_dependency" and r["state"] == "skipped" for r in rows)
     assert not session.calls and not budget.ledger.load()
+
+
+@pytest.mark.req("R-LIVE-AUDIT.runner", "R-LIVE-AUDIT.plans")
+def test_interrupted_cost_survives_reloading_the_cycle(audit, tmp_path, monkeypatch):
+    cases, _ = inputs(audit)
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    tool = cases["fixed_queries"]["ozon"]["listing"]["tool"]
+    call = {"source": "ozon", "kind": "listing", "tool": tool}
+    interrupted = {**call, "requests": 4, "state": "skipped", "budget_refused": True}
+    skipped = {**call, "requests": 0, "state": "skipped"}
+    measured = {}
+    audit._observe_costs(call, interrupted, cases, measured)
+    assert measured["ozon", "listing"] == 5
+    assert audit._cost_table(cases, [interrupted, skipped])["ozon", "listing"] == 5
+    completed = {**call, "requests": 2, "state": "healthy"}
+    assert audit._cost_table(cases, [interrupted, completed])["ozon", "listing"] == 2
 
 
 @pytest.mark.req("R-LIVE-AUDIT.plans")

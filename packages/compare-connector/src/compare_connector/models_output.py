@@ -14,9 +14,10 @@ check before drawing conclusions.
 #        R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-OZON-CUSTOMS-DUTY; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-TOOL-SCHEMA;
 #        R-CDP-HOST-PAUSE; R-CHALLENGE-ACTION; R-COMPARE-SOURCE-SELECTION.descriptions; R-COMPARE-IMAGE-URL; R-COMPARE-PRICE-CONTEXT.
 #        M-COMPARE-FRESHNESS; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.compatibility.
+#        R-OFFER-FRESHNESS.verification; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# SaleTerms: Internal pack/weight and online quantity evidence; not part of the wire price.
+# SaleTerms: Internal pack, tier and stock evidence; a listing ceiling is not a confirmed card count.
 # OfferFreshness: Separate payload receipt, source times, cache age and independent card confirmations.
 # MarketOffer: Carry everyday/native prices and optional source price kind.
 # SourceOutcome: Report source access, diagnostics and recovery signals.
@@ -63,6 +64,12 @@ class SaleTerms:
     available: float | None = None  # native stock / order limit, in the same units as stock_step
     stock_step: float | None = 1  # how many native stock units one sale unit consumes
     online_tiers: tuple[tuple[float, float], ...] = ()  # (minimum packs, per-pack RUB)
+    listing_limit: float | None = None  # native ceiling retained only when the card did not confirm a count
+
+    @property
+    def stock_bound(self) -> float | None:
+        """For rejecting excess demand only. Only available can support a quantity or discount."""
+        return self.available if self.available is not None else self.listing_limit
 
 
 DataOrigin = Literal["search_result", "product_card", "api", "browser", "cache", "unknown"]

@@ -944,6 +944,52 @@ def test_a_marketplace_pause_refuses_requests_there_until_it_ends(
     assert [entry["group"] for entry in budget.ledger.load()] == ["ozon", "megamarket"]
 
 
+@pytest.mark.req("R-LIVE-PAUSE", "R-LIVE-BUDGET")
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("pause_s", [3, 45])
+def test_pause_added_during_wait_prevents_dispatch_but_keeps_the_booking(tmp_path, clock, asynchronous, pause_s):
+    other = _budget(tmp_path, clock)
+    sent = []
+
+    def interrupted_wait(seconds):
+        other.note_pause("ozon", pause_s, "rate_limited")
+        clock.sleep(seconds)
+
+    async def interrupted_async(seconds):
+        interrupted_wait(seconds)
+
+    def send(request):
+        sent.append(str(request.url))
+        return httpx.Response(200)
+
+    url = "https://www.ozon.ru/product/1"
+    meter = live_budget.Budget(
+        40, 8, 3, other.ledger, clock=clock, sleep_sync=interrupted_wait, sleep_async=interrupted_async
+    )
+    meter.reserve("mock", url)
+    live_budget.install(meter)
+
+    async def request_async():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as client:
+            await client.get(url)
+
+    def request():
+        if asynchronous:
+            asyncio.run(request_async())
+        else:
+            with httpx.Client(transport=httpx.MockTransport(send)) as client:
+                client.get(url)
+
+    if pause_s > meter.gap_s:
+        with pytest.raises(live_budget.PauseActive, match="rate_limited"):
+            request()
+        assert not sent and meter.paused == ["ozon"] and not meter.refused
+    else:
+        request()
+        assert sent == [url] and not meter.paused
+    assert clock.sleeps == [3] and len(meter.ledger.load()) == 2
+
+
 @pytest.mark.req("R-LIVE-PAUSE")
 def test_a_noted_pause_outlives_reset_and_binds_the_next_run(
     tmp_path: Path, clock: FakeClock, client: httpx.Client, fake_http: list[str], capsys: pytest.CaptureFixture[str]

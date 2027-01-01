@@ -13,7 +13,7 @@ START_MODULE_MAP
   load_cases           read the data-driven fixed-query/tool/response-field registry
   select_cases         validate --only/--skip without importing connectors
   _attempted_probe     filter skips and invalid historical error codes
-  _expected_cost       newest measured ledger cost, then the seed, then one request
+  _expected_cost       measured cost plus an unbooked attempt on interruption, otherwise seed or one
   _card_plan           remove costliest sources' cards until the expected plan fits
   _probe               re-read the ledger before and after the shared tool call
   _delta               compare integer RUB prices only with positively matched identity
@@ -210,7 +210,8 @@ def _expected_cost(history: list[dict[str, Any]], source: str, kind: str) -> int
             continue
         requests = probe.get("requests")
         if type(requests) is int and requests >= 0:
-            return _planned_cost(source, kind, requests)
+            # Count the refused hop in the forecast, never in the ledger or historical spend.
+            return _planned_cost(source, kind, requests + int(probe.get("error_code") == "budget_interrupted"))
     return SEED_COSTS.get((source, kind), 1)
 
 
@@ -491,7 +492,7 @@ def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | No
             continue
         left = _price(first, case.get("listing_price_field", "price_rub"))
         right = _price(item, case.get("card_price_field", "price_rub"))
-        if left is not None and right is not None and int(left) != int(right):
+        if left is not None and right is not None and left.is_integer() and right.is_integer() and left != right:
             return {"listing_rub": int(left), "card_rub": int(right)}
     return None
 

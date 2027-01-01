@@ -5,9 +5,11 @@ PURPOSE: Prove when price, stock and deal transitions are allowed, including re-
 SCOPE: Pure observations and immutable state, never marketplace access.
 DEPENDS: mcp_core.grocery_watch, watchlist; datetime; pytest.
 LINKS: M-GROCERY-WATCH; R-GROCERY-WATCH.transitions; R-GROCERY-WATCH.promotions.
+KEYWORDS: temporary filters, duplicate alerts, quiet period.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   test_*: Same listing across observations, explicit price basis, cooldown and promotion proof.
+  test_discount_filter_*, test_price_ceiling_*: Hiding an event does not arm another start or crossing.
 END_MODULE_MAP
 """
 
@@ -180,6 +182,80 @@ def test_promotions_need_positive_evidence_and_never_lower_shelf_price():
     assert event.current_price_rub == 800 and event.promotion_price_rub == 600
     assert set(event.conditions) == {"loyalty_card", "subscription", "first_order"}
     assert event.real_savings_rub is None
+
+
+@pytest.mark.req("R-GROCERY-WATCH.promotions")
+@pytest.mark.parametrize(
+    "thresholds, start",
+    [((10, 21, 10), 0), ((10, 10, 10), 0), ((21, 10, 10), 1)],
+)
+def test_discount_filter_is_not_a_campaign_denial(thresholds, start):
+    from mcp_core.grocery_watch import Promotion, TriggerPolicy
+
+    sale = Promotion(promotion_type="discount", old_price_rub=1000, price_rub=800, eligibility="eligible")
+    state = None
+    emitted = []
+    for index, threshold in enumerate(thresholds):
+        rule = TriggerPolicy(promotions_only=True, min_discount_pct=threshold)
+        step = _step(index * 70, 800, state, policy=rule, promo=sale)
+        emitted.append([event.event_type for event in step.events])
+        state = step.state
+    assert emitted == [["promotion_started"] if i == start else [] for i in range(3)]
+
+
+@pytest.mark.req("R-GROCERY-WATCH.transitions")
+def test_price_ceiling_is_not_a_new_target_crossing():
+    from mcp_core.grocery_watch import TriggerPolicy
+
+    reached = _step(0, 680)
+    assert _kinds(reached) == {"target_price_reached"}
+    hidden = _step(70, 680, reached.state, policy=TriggerPolicy(max_price_rub=650))
+    assert not hidden.events
+    visible = _step(140, 680, hidden.state)
+    assert not visible.events
+    above = _step(210, 710, visible.state)
+    assert "target_price_reached" in _kinds(_step(280, 680, above.state))
+
+
+@pytest.mark.req("R-GROCERY-WATCH.transitions")
+def test_a_still_valid_stock_clock_does_not_freeze_the_target_cooldown():
+    from mcp_core.grocery_watch import TriggerPolicy
+
+    rule = TriggerPolicy(suppression_s=180)
+
+    def quote(minute, price, previous=None):
+        priced = START + timedelta(minutes=minute)
+        return _step(0, price, previous, policy=rule, price_clock=priced, stock_clock=START)
+
+    first = quote(0, 690)
+    above = quote(1, 710, first.state)
+    quiet = quote(2, 690, above.state)
+    assert _kinds(first) == {"target_price_reached"} and not quiet.events
+    due = quote(3, 690, quiet.state)
+    assert _kinds(due) == {"target_price_reached"}
+    assert due.events[0].event_id != first.events[0].event_id
+    assert not quote(3, 690, due.state).events
+
+
+@pytest.mark.req("R-GROCERY-WATCH.promotions", "R-NO-FABRICATION")
+def test_campaign_memory_does_not_grant_current_eligibility_or_restart_on_its_return():
+    from mcp_core.grocery_watch import Promotion, TriggerPolicy
+
+    rule = TriggerPolicy(promotions_only=True, unconditional_only=False, loyalty_cards=["metro"])
+    sale = Promotion(
+        promotion_type="discount",
+        old_price_rub=1000,
+        price_rub=800,
+        eligibility="eligible",
+        conditions=("loyalty_card",),
+    )
+    start = _step(1, 1000, _step(0, 1000).state, promo=sale, policy=rule)
+    denied = sale.model_copy(update={"eligibility": "ineligible"})
+    lost = _step(2, 1000, start.state, promo=denied, policy=rule)
+    assert _kinds(start) == {"promotion_started"} and start.events[0].real_savings_rub == 200
+    assert _kinds(lost) == {"promotion_eligibility_changed"} and lost.events[0].real_savings_rub is None
+    restored = _step(3, 1000, lost.state, promo=sale, policy=rule)
+    assert _kinds(restored) == {"promotion_eligibility_changed"}
 
 
 @pytest.mark.req("R-GROCERY-WATCH.transitions")

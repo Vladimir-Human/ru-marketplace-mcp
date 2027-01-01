@@ -5,10 +5,12 @@ PURPOSE: Preserve independent prices that the ordinary comparison intentionally 
 SCOPE: Narrow projection of an already parsed search row. Never infer terms from a warning,
        title, cashback, offline minimum or the existence of a lower number alone.
 DEPENDS: mcp_core.resilience; compare_connector.deal_models, models_output, identity, grocery_pricing, promotion_rules.
-LINKS: M-COMPARE-DEAL-ADAPTERS; M-ADAPTERS-GROCERY; R-COMPARE-GROCERY-DEALS.roles; R-NO-FABRICATION.
+LINKS: M-COMPARE-DEAL-ADAPTERS; M-ADAPTERS-GROCERY; M-GROCERY-PRICING; R-COMPARE-GROCERY-DEALS.roles;
+       R-COMPARE-GROCERY-DEALS.eligibility; R-NO-FABRICATION.
+KEYWORDS: Х5 Клуб, combined minimum, restricted quotes, unconfirmed terms.
 END_MODULE_CONTRACT
 START_MODULE_MAP
-  native_terms: Project public, card, first-order and quantity quotes as independent rules.
+  native_terms: Project independent quotes without separating joint card and pack requirements.
   offer_candidate: Accept plain MarketOffer facts even without any native observation.
   collect_native / observe_native: Capture only normalized facts during a scoped deal search.
   transfer_native: Rebind each captured record to exactly one annotated copy, retaining its receipt.
@@ -28,7 +30,7 @@ from mcp_core.resilience import coerce_price
 from pydantic import BaseModel
 
 from compare_connector.deal_models import GROCERY, DealCandidate, DealTerms
-from compare_connector.grocery_pricing import native_promotions, native_scope
+from compare_connector.grocery_pricing import native_promotions, native_scope, x5_card_condition
 from compare_connector.identity import normalize_gtin
 from compare_connector.models_output import MarketOffer, OfferFreshness, SourceOutcome
 from compare_connector.promotion_rules import OfferPromotion
@@ -84,9 +86,15 @@ def _card(
             )
         if label == "от суммы корзины":
             return DealTerms(promotion_type="basket_threshold", conditional_price_rub=price, conditions=label)
-        if re.fullmatch(r"(?:по карте )?[ХX]5 Клуб", label or "", re.IGNORECASE):
+        club, packs = x5_card_condition(label)
+        if club:
             return DealTerms(
-                promotion_type="loyalty_price", conditional_price_rub=price, conditions=label, loyalty_program="x5"
+                promotion_type="loyalty_price",
+                conditional_price_rub=price,
+                conditions=label,
+                loyalty_program="x5",
+                min_quantity=packs,
+                quantity_unit="pcs" if packs is not None else None,
             )
     if source in {"globus", "magnit", "auchan", "av", "dixy"}:
         return DealTerms(

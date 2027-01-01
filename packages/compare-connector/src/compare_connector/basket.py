@@ -404,7 +404,9 @@ class _BasketStock(StockUse):
 
     def reserve(self, offer: MarketOffer, cost: Purchase | None = None) -> bool:
         if self._reports is None:
-            return cost is None or super().reserve(offer, cost)
+            if cost is None and (not offer.freshness or offer.freshness.verification_status != "card_verified"):
+                return True  # Preserve legacy string comparisons without a card check.
+            return super().reserve(offer, cost)
 
         key = (offer.source, offer.store_key, offer.product_id, offer.variant_id)
         prior = self._reports.setdefault(key, [])
@@ -413,12 +415,7 @@ class _BasketStock(StockUse):
         if needs_count and (available is None or None in prior):
             self.missing_count = True
             return False
-        if cost is not None:
-            if not super().reserve(offer, cost):
-                return False
-        elif any(n is not None and n < len(prior) + 1 for n in (*prior, available)):
-            # String baskets buy one listing per line and have no Purchase to reserve.
-            self.conflict = True
+        if not super().reserve(offer, cost):
             return False
         prior.append(available)
         return True

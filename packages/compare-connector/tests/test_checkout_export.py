@@ -3,16 +3,21 @@
 START_MODULE_CONTRACT
 PURPOSE: Bind human-readable checkout details to the same typed quote as the server response.
 SCOPE: Pure pricing and export calls on local domain inputs, plus malformed dictionary replays.
-DEPENDS: test_checkout helpers, compare_connector checkout, grocery_pricing, models_output, export, pytest.
+DEPENDS: test_checkout helpers, compare_connector checkout, grocery_pricing, models_output, export, pytest, json.
 LINKS: M-COMPARE-EXPORT; R-COMPARE-EXPORT.basket-formats; R-COMPARE-CHECKOUT.delivery; R-DSH-SHOPPING.
+       M-CHECKOUT-EXPORT; R-BASKET-PROMOTIONS.compatibility.
+KEYWORDS: quantity tier, replacement, discount basis, kopeck.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _item / _basket: Actual offer, quantity, promotion and tariff logic with controlled prices.
+  _tier_basket / test_*tier*: Distinguish quoted totals, replacement discounts and actual savings.
   test_*selection* / test_*split*: Follow exact line, point, SKU, price evidence and discount scope.
   test_*partial* / test_*unpriced* / test_*tampered*: Withhold unsupported claims and private fields.
   test_personalized_*: Keep everyday and personalized shelf ranks separate.
 END_MODULE_MAP
 """
+
+import json
 
 import pytest
 from compare_connector.basket_lines import BasketLine
@@ -29,7 +34,7 @@ from compare_connector.grocery_pricing import native_promotions
 from compare_connector.models_output import MarketOffer, OfferFreshness, SaleTerms
 from compare_connector.promotion_rules import ShopperProfile
 
-from .test_checkout import _inputs, _plan, _rate, _spend
+from .test_checkout import _inputs, _offer, _plan, _rate, _spend, _tea
 from .test_checkout_discounts import _coupon, _options
 
 BASKET_TEXT = (format_basket_markdown, format_basket_table)
@@ -50,6 +55,22 @@ def _item(sku, price, *, store="A", title="молоко", ml=None, **facts):
 
 def _basket(milk, tea, options, **kwargs):
     inputs = _inputs(milk, [_item("tea", tea, title="чай")], **kwargs)
+    basket = inputs[0]
+    basket.checkout = _plan(inputs, options=options)
+    return basket
+
+
+def _tier_basket(source, store, *, tiers=True, discount=70, delivery=False):
+    lines = [
+        BasketLine(query="молоко", unit="package", quantity=3),
+        BasketLine(query="чай", unit="package", quantity=1),
+    ]
+    terms = SaleTerms(available=5, online_tiers=((3, 80),))
+    milk = _offer("packs", 100, source=source, store=store, sale_terms=terms)
+    inputs = _inputs([milk], [_tea(source=source, store=store)], lines=lines, tiers=tiers)
+    options = {"profile": {}, "rules": [{**_spend(store, 250, discount), "source": source}]}
+    if delivery:
+        options["delivery"] = {"rates": [_rate(store, 5, source=source)]}
     basket = inputs[0]
     basket.checkout = _plan(inputs, options=options)
     return basket
@@ -149,6 +170,57 @@ def test_goods_only_selection_preserves_rounded_pack_quote_without_inventing_fee
         assert "Goods: 260 ₽" in text and "Delivery and fees: —" in text and "Total with fees" not in text
         assert "requested 2 l" in text and "purchased 2.7 l" in text and "surplus 0.7 l" in text
         assert "3 sale units" in text and "Applied wholesale: −90 ₽" in text and "300 ₽" in text
+
+
+# START_BLOCK_QUANTITY_TIERS
+@pytest.mark.req("R-COMPARE-EXPORT.basket-formats", "R-COMPARE-CHECKOUT.delivery", "R-BASKET-PROMOTIONS.compatibility")
+@pytest.mark.parametrize("render", BASKET_TEXT)
+@pytest.mark.parametrize(
+    ("source", "store", "delivery"), [("globus", "A", False), ("metro", "10", False), ("metro", "10", True)]
+)
+def test_tier_replacement_quotes_regular_lines_and_saves_only_the_difference(render, source, store, delivery):
+    ordinary = render(_tier_basket(source, store, tiers=False))
+    assert "Before discounts: 350 ₽" in ordinary and "Subtotal: 280 ₽" in ordinary
+    retained = render(_tier_basket(source, store, discount=60))
+    assert "Before discounts: 290 ₽" in retained and "Subtotal: 290 ₽" in retained and "Applied" not in retained
+
+    basket = _tier_basket(source, store, delivery=delivery)
+    wire = json.loads(basket.model_dump_json())
+    report = wire["checkout"]
+    assert (report["standard_goods_rub"], report["personalized_goods_rub"], report["goods_savings_rub"]) == (
+        290,
+        280,
+        10,
+    )
+    order = report["selected"][0]
+    assert order["base_goods_rub"] == 290 and order["lines"][0]["quoted_min_qty"] == 3
+    text = render(basket)
+    assert render(wire) == text
+    assert "Before discounts: 350 ₽" in text and "Before discounts: 290 ₽" not in text
+    assert "Applied threshold: −70 ₽" in text and "Subtotal: 280 ₽" in text
+    assert "Line: 300 ₽" in next(row for row in text.splitlines() if "packs" in row)
+    if delivery:
+        assert "Total with fees: 285 ₽" in text and "Saving vs standard checkout: 10 ₽" in text
+    else:
+        assert "Goods: 280 ₽" in text and "Standard goods: 290 ₽" in text and "Saving vs standard goods: 10 ₽" in text
+
+
+@pytest.mark.req("R-COMPARE-EXPORT.basket-formats", "R-COMPARE-CHECKOUT.delivery", "R-BASKET-PROMOTIONS.compatibility")
+def test_tampered_tier_receipt_cannot_stack_or_change_the_saving():
+    basket = _tier_basket("metro", "10")
+    # Even a matching subtotal and saving cannot authorize subtracting 70 from the 290 tier quote.
+    for total, saving, regular in ((220, 70, 300), (220, 70, 240), (279.99, 10.01, 300), (280, 70, 300)):
+        wire = basket.model_dump(mode="json")
+        report = wire["checkout"]
+        report.update(personalized_goods_rub=total, goods_savings_rub=saving)
+        order = report["selected"][0]
+        order["goods_rub"] = total
+        order["lines"][0]["regular_total_rub"] = regular
+        for render in BASKET_TEXT:
+            assert "Checkout unavailable" in render(wire)
+
+
+# END_BLOCK_QUANTITY_TIERS
 
 
 @pytest.mark.req("R-COMPARE-EXPORT.basket-formats", "R-COMPARE-CHECKOUT.delivery")

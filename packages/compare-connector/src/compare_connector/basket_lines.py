@@ -4,13 +4,14 @@ START_MODULE_CONTRACT
 PURPOSE: Validate a shopping plan and quote one compatible SKU in whole sale units before ranking.
 SCOPE: Explicit quantities, label constraints, weighed steps and isolated online quantity tiers.
         No I/O, currency conversion, inferred stock, promotion stacking or changes to sticker prices.
-DEPENDS: compare_connector.models_output, unit_price; Pydantic; decimal, math, re.
+DEPENDS: compare_connector.grocery_pricing, models_output, unit_price; Pydantic; decimal, math, re.
 LINKS: M-COMPARE-BASKET; R-COMPARE-BASKET.lines; R-NO-FABRICATION; R-COMPARE-CONDITIONAL-PRICE.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   BasketPlan / BasketLine: Strict quantity input beside unchanged single-offer string baskets.
   Purchase: A traceable amount, sale increment count, surplus and line cost.
   StockUse: Book the same SKU cumulatively within a single proposed checkout, never across alternatives.
+  _matches: Require the requested label itself, not an ingredient, negation or bound.
   _preferences: Require positive label evidence; return the names of unmet soft preferences.
   quote_line: Round quantities up, check known stock, then round money once per line.
 END_MODULE_MAP
@@ -25,6 +26,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from compare_connector.grocery_pricing import _available
 from compare_connector.models_output import MarketOffer
 from compare_connector.unit_price import extract_quantity, uncertain_pack_size
 
@@ -115,18 +117,21 @@ class StockUse:
         self._used: dict[tuple[str, str, str, str], tuple[int, int | None]] = {}
         self.conflict = False
 
-    def reserve(self, offer: MarketOffer, cost: Purchase) -> bool:
+    def reserve(self, offer: MarketOffer, cost: Purchase | None) -> bool:
         if not offer.product_id:
             return True
         key = (offer.source, offer.store_key, offer.product_id, offer.variant_id)
         used, old_limit = self._used.get(key, (0, None))
-        limit = cost.available_sale_units
+        units = cost.sale_units if cost else 1  # One checked listing per string query.
+        limit = cost.available_sale_units if cost else None
+        if limit is None:
+            limit = _available(offer, include_listing_limit=True)
         if old_limit is not None and (limit is None or old_limit < limit):
             limit = old_limit
-        if limit is not None and used + cost.sale_units > limit:
+        if limit is not None and used + units > limit:
             self.conflict = True
             return False
-        self._used[key] = (used + cost.sale_units, limit)
+        self._used[key] = (used + units, limit)
         return True
 
 
@@ -143,15 +148,24 @@ def _matches(key: Attribute, value: str, title: str, brand: str) -> bool:
     if key == "brand":
         return brand == value
     if key == "fat":
-        if re.search(r"\d\s*[-–—]\s*\d", title):
-            return False
-        stated = {Decimal(n.replace(",", ".")) for n in _PERCENT.findall(title)}
+        # A declared bound, range endpoint or negated value is not a fat percentage.
+        stated = set()
+        for match in _PERCENT.finditer(title):
+            before, after = title[: match.start()], title[match.end() :]
+            if re.search(
+                r"(?:\b(?:не|без|от|до|менее|более|меньше|больше)|[<>≤≥≈~]|\d\s*%?\s*(?:[-–—…]|\.{2,}))\s*$", before
+            ):
+                return False
+            if re.match(r"\s*(?:(?:[-–—…]|\.{2,})\s*\d|и\s+(?:ниже|выше|более|менее|меньше|больше)\b)", after):
+                return False
+            stated.add(Decimal(match[1].replace(",", ".")))
         return stated == {Decimal(value.rstrip("% ").replace(",", "."))}
     if key == "category":
-        return set(_GRADE.findall(title)) == {value[1]}
-    # A literal label only, never a nutrition, allergy or ingredient inference.
+        return set(_GRADE.findall(title)) == {value[1]} and not re.search(r"\b(?:не|без|not)\s+[сc][0123ов]\b", title)
+    # A type named only as an ingredient does not describe the product itself.
     phrase = rf"(?<!\w){re.escape(value)}(?!\w)"
-    return bool(re.search(phrase, title)) and not re.search(rf"(?:не|без|not)\s+{phrase}", title)
+    primary = re.split(r"\b(?:смесь|с добавлением|содержит|в составе|blend of|with added)\b", title, maxsplit=1)[0]
+    return bool(re.search(phrase, primary)) and not re.search(rf"\b(?:не|без|not)\s+{phrase}", title)
 
 
 def _preferences(line: BasketLine, offer: MarketOffer, size: tuple[str, Decimal] | None) -> list[str] | None:
@@ -270,6 +284,10 @@ def quote_line(line: BasketLine, offer: MarketOffer, *, use_online_tiers: bool) 
         available = int(_measure(terms.available) / _measure(stock_step))
         if count > available:
             return None
+    elif terms.listing_limit is not None:
+        ceiling = _available(offer, include_listing_limit=True)
+        if ceiling is None or count > ceiling:
+            return None  # Leave the confirmed count unknown for strict stock and tier checks.
 
     regular = Decimal(str(offer.price_rub))
     rate, threshold = _online_rate(offer, count, regular) if use_online_tiers else (regular, None)

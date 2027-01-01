@@ -7,10 +7,11 @@ SCOPE: One pre-ranked grocery sample. Reuse the authorized verifier, its refresh
        budget. No transport, extra lookups, logging or persistence.
 DEPENDS: compare_connector.deal_models, freshness, models_output, unit_price, url_compare.
 LINKS: M-COMPARE-DEAL-FRESHNESS; M-COMPARE-DEALS; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification;
-       R-COMPARE-GROCERY-DEALS.roles; R-NO-FABRICATION.
+       M-COMPARE-FRESHNESS; R-COMPARE-GROCERY-DEALS.roles; R-COMPARE-GROCERY-DEALS.eligibility; R-NO-FABRICATION.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   Quote: Keep each promotion with the exact source object until final serialization.
+  _matching_pack: Require all native and displayed card measures to repeat the advertised pack.
   verify_quotes: Bound card calls once for the filtered sample, not once per topic or role.
   qualify_quote: Retain exclusions as evidence and never verify a discount through a shelf price alone.
 END_MODULE_MAP
@@ -25,15 +26,19 @@ from datetime import datetime
 from typing import Any
 
 from compare_connector.deal_models import DealCandidate, DealRequest, DealTerms, Promotion
-from compare_connector.freshness import FreshnessPolicy, VerifyOffer, apply_freshness_policy, assess_freshness
+from compare_connector.freshness import (
+    FreshnessPolicy,
+    VerifyOffer,
+    _card_pack,
+    apply_freshness_policy,
+    assess_freshness,
+)
 from compare_connector.models_output import MarketOffer, OfferFreshness
 from compare_connector.unit_price import (
     _MULTIPACK_COUNT_FIRST,
     _MULTIPACK_PO,
     _MULTIPACK_UNIT_FIRST,
     _clean_text,
-    extract_quantities,
-    uncertain_pack_size,
 )
 from compare_connector.url_compare import unwrap_card_record
 
@@ -77,23 +82,16 @@ def _pack_counts(title: str) -> list[str]:
 def _matching_pack(row: Promotion, card: Mapping[str, Any]) -> bool:
     if row.sale_basis != "pack" or not row.package_quantity or not row.unit_price_unit:
         return False
-    title = card.get("title")
-    if title and (not isinstance(title, str) or uncertain_pack_size(title)):
+    pack = _card_pack(card)
+    if pack is None:
         return False
-    if _pack_counts(row.title) != _pack_counts(title or ""):
+    title, measures, native = pack
+    if _pack_counts(row.title) != _pack_counts(title):
         return False
-    measures = extract_quantities(title or "")
-    known = False
-    for field, unit in (("weight_g", "kg"), ("volume_ml", "l")):
-        value = card.get(field)
-        if value is None:
-            continue
-        if type(value) not in (int, float) or not 0 < value <= 1e12:
+    for unit, value in native.items():
+        if unit != row.unit_price_unit or not math.isclose(value, row.package_quantity):
             return False
-        if unit != row.unit_price_unit or not math.isclose(value / 1000, row.package_quantity):
-            return False
-        known = True
-    return measures == {row.unit_price_unit: row.package_quantity} if measures else known
+    return measures == {row.unit_price_unit: row.package_quantity} if measures else bool(native)
 
 
 def _repeated(row: Promotion, card: Mapping[str, Any]) -> bool:

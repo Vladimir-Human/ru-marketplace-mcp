@@ -3,7 +3,7 @@
 START_MODULE_CONTRACT
 PURPOSE: Check deal discovery against pure domain facts and explicit source interruptions.
 SCOPE: Offline; no seller payloads, clocks, configured buyer profiles, or history files.
-DEPENDS: compare_connector.deals, deal_models, models_output; mcp_core.price_history; pytest.
+DEPENDS: compare_connector.deals, deal_models, models_output, server; mcp_core.price_history; metro_connector.parser, models_output; pytest.
 LINKS: M-COMPARE-DEALS; R-COMPARE-GROCERY-DEALS; R-NO-FABRICATION; R-OFFLINE.
 END_MODULE_CONTRACT
 START_MODULE_MAP
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from compare_connector.decide import ANSWER_CHAR_LIMIT
@@ -462,6 +463,43 @@ async def test_search_requires_the_requested_multipack_not_just_its_total(monkey
     )
     assert {p.product_id for p in result.promotions} == {"reverse", "each"}
     assert not result.alternatives and result.total_matches == 2
+
+
+@pytest.mark.req("R-COMPARE-GROCERY-DEALS.request", "R-METRO-CONNECTOR.prices", "R-NO-FABRICATION")
+async def test_search_metro_multipack_uses_total_not_component_weight(monkeypatch):
+    from compare_connector import server
+    from compare_connector.deal_models import DealRequest
+    from compare_connector.deals import search_deals
+    from metro_connector.models_output import MetroSearchResponse
+    from metro_connector.parser import parse_search_payload
+
+    async def search(**kwargs):
+        titles = ["125 г × 2", "2 пачки по 0,125 кг", "250 г", "5×50 г", "125 г × 2 / 50 г × 5"]
+        prices = {"price": 80, "old_price": 100, "is_promo": True}
+        rows = [
+            {
+                "id": pid,
+                "name": f"Кофе {label}",
+                "packing": {"type": "шт"},
+                "stocks": [{"store_id": 10, "value": 3, "prices": prices}],
+            }
+            for pid, label in enumerate(titles, start=1)
+        ]
+        parsed = parse_search_payload({"data": {"search": {"products": {"products": rows}}}})
+        return MetroSearchResponse(store_id=10, returned=len(rows), items=parsed["items"])
+
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "metro")
+    monkeypatch.setattr(server, "SOURCES", {"metro": SimpleNamespace(metro_search=search)})
+    result = await search_deals(
+        DealRequest(query="кофе 2×125 г", sources=["metro"], in_stock_only=True, min_discount_pct=10),
+        history=lambda _: None,
+    )
+    assert result.offers_considered == 5 and not result.sources_failed
+    assert {p.product_id for p in result.promotions} == {"1", "2"}
+    assert result.total_matches == 2 and not result.alternatives
+    for row in result.promotions:
+        assert (row.store_key, row.in_stock, row.promotion_price_rub) == ("10", True, 80)
+        assert (row.package_quantity, row.unit_price_unit, row.promotion_unit_price_rub) == (0.25, "kg", 320)
 
 
 @pytest.mark.req("R-COMPARE-GROCERY-DEALS.request", "R-NO-FABRICATION")

@@ -35,7 +35,7 @@ START_MODULE_MAP
   PauseActive          raised before a request to a marketplace whose own pause has not passed
   REFUSED_PREFIX       start of the stderr line a refused request prints
   Ledger               in-memory or JSON-file request ledger
-  Budget               limits, reservation, gap waits, marketplace pauses and stderr lines
+  Budget               enforce caps at booking and recheck shared pauses after a gap wait
   source_group         marketplace group for a host
   retry_after          the (code, seconds) pause a tool error asks for
   is_loopback          local CDP hosts that are not counted
@@ -412,10 +412,7 @@ class Budget:
             pause = self.ledger.load_pauses().get(group)
             if isinstance(pause, dict) and float(pause.get("until", 0.0)) > self._clock():
                 paused = True
-                refusal = (
-                    f"{group} answered {pause.get('code')} with retry_after_s {pause.get('retry_after_s')} "
-                    f"at {pause.get('since_utc')} UTC: no request before {pause.get('until_utc')} UTC"
-                )
+                refusal = self._pause_reason(group, pause)
             elif len(entries) >= self.total:
                 refusal = f"live budget exhausted: {len(entries)}/{self.total} total (a new run starts after `python scripts/live_check.py reset`)"
             elif len(mine) >= self.per_source:
@@ -448,15 +445,33 @@ class Budget:
         sys.stderr.flush()
         return at - now
 
+    @staticmethod
+    def _pause_reason(group: str, pause: dict[str, Any]) -> str:
+        return (
+            f"{group} answered {pause.get('code')} with retry_after_s {pause.get('retry_after_s')} "
+            f"at {pause.get('since_utc')} UTC: no request before {pause.get('until_utc')} UTC"
+        )
+
+    def _after_gap(self, kind: str, url: str) -> None:
+        # A sibling may have received a refusal after this slot was booked. Never refund or rebook it.
+        group = source_group(urlsplit(url).hostname or "")
+        if pause := self.pause(group):
+            reason = self._pause_reason(group, pause)
+            self.paused.append(group)
+            print(f"{REFUSED_PREFIX}{group} {kind} {url[:160]}: {reason}", file=sys.stderr, flush=True)
+            raise PauseActive(reason)
+
     def reserve_sync(self, kind: str, url: str) -> None:
         wait = self.reserve(kind, url)
         if wait > 0:
             self._sleep_sync(wait)
+            self._after_gap(kind, url)
 
     async def reserve_async(self, kind: str, url: str) -> None:
         wait = self.reserve(kind, url)
         if wait > 0:
             await self._sleep_async(wait)
+            self._after_gap(kind, url)
 
 
 class _Installation:

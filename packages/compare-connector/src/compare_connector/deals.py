@@ -6,14 +6,15 @@ SCOPE: Registered searches, optional bounded card checks and scoped history. No 
 DEPENDS: mcp_core.source_selection, sources, resilience, kit; compare_connector.deal_models,
          deal_adapters, deal_freshness, deal_history, freshness, isolation, identity, unit_price, basket_lines, decide, models_output.
 LINKS: M-COMPARE-DEALS; M-COMPARE-DEAL-FRESHNESS; R-COMPARE-GROCERY-DEALS; R-COMPARE-SOURCE-SELECTION;
-       R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-NO-FABRICATION.
+       R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-NO-FABRICATION.
+KEYWORDS: duplicate markdown, late cache reply, shelf price, branch denial.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _product / _matches / matches_deal_query: Verify title, label, SKU, unit and requested multipack evidence.
-  _current_products: Resolve explicit same-listing denials before filtering the quotes.
+  _price_time / _newer_price / _current_products: Order repeated quotes and resolve denials by price evidence.
   _eligibility: Check geography, availability, validity and known buyer conditions independently.
   _history / _peer: Distinct, conservative historical and cross-store baselines.
-  rank_deals: Deterministic filters, ranking, deduplication and whole-row pagination.
+  rank_deals: Deduplicate before price and discount filters, then rank and page whole quotes.
   search_deals: Gather isolated source outcomes, capture receipts, apply scoped history only after coverage checks.
 END_MODULE_MAP
 """
@@ -658,10 +659,15 @@ def _price_time(c: DealCandidate, now: datetime, *, direct: bool) -> datetime | 
         # receipt can be ordered only by the actual payload clocks it still carries.
         clocks = [t for t in (info.price_observed_at or info.source_observed_at, info.fetched_at) if t is not None]
         return min(clocks) if clocks and all(t <= now for t in clocks) else None
-    # Direct rank_deals callers can supply a qualified observation without a dispatch envelope.
-    # In search_deals, candidate.observed_at is SourceOutcome.observed_at, not a payload clock.
+    # Only a qualified direct observation can stand in for a missing receipt, never a search response timestamp.
     observed = _utc(c.observed_at) if direct and c.fresh is True else None
     return observed if observed is not None and observed <= now else None
+
+
+def _newer_price(candidate: DealCandidate, prior: DealCandidate, now: datetime, *, direct: bool) -> bool:
+    current = _price_time(candidate, now, direct=direct)
+    previous = _price_time(prior, now, direct=direct)
+    return current is not None and (previous is None or current > previous)
 
 
 def _current_products(products: list[_Product], now: datetime, *, direct: bool) -> Iterable[_Product]:
@@ -735,15 +741,12 @@ def _samples(
             o.identity.model_dump_json(),
         )
         prior = products.get(key)
-        observed = _utc(c.observed_at)
-        if prior is None or (
-            observed and observed > (_utc(prior.candidate.observed_at) or datetime.min.replace(tzinfo=UTC))
-        ):
-            products[key] = replace(product, candidate=_at_time(c, now, req.freshness))
-    return list(products.values())
+        if prior is None or _newer_price(c, prior.candidate, now, direct=direct):
+            products[key] = product
+    return [replace(p, candidate=_at_time(p.candidate, now, req.freshness)) for p in products.values()]
 
 
-def _distinct(rows: Iterable[Quote]) -> list[Quote]:
+def _distinct(rows: Iterable[Quote], now: datetime, *, direct: bool) -> list[Quote]:
     # Rediscovery on another topic is not a new promotion. Never collapse two places or independent tiers.
     unique: dict[tuple[object, ...], Quote] = {}
     for quote in rows:
@@ -767,14 +770,14 @@ def _distinct(rows: Iterable[Quote]) -> list[Quote]:
             ),
         )
         prior = unique.get(key)
-        instant = _utc(row.observed_at)
-        if prior is None or (instant and instant > (_utc(prior.row.observed_at) or datetime.min.replace(tzinfo=UTC))):
+        if prior is None or _newer_price(quote.candidate, prior.candidate, now, direct=direct):
             unique[key] = quote
     return list(unique.values())
 
 
-def _ranked(req: DealRequest, products: list[_Product], now: datetime, notes: list[str]) -> list[Quote]:
-    matched = [q for q in _distinct(_quotes(req, products, now)) if _passes(req, q.row, now, notes)]
+def _ranked(req: DealRequest, sample: list[_Product], now: datetime, notes: list[str], *, direct: bool) -> list[Quote]:
+    quotes = _distinct(_quotes(req, sample, now), now, direct=direct)
+    matched = [q for q in quotes if _passes(req, q.row, now, notes)]
     return sorted(matched, key=lambda q: _sort_key(req, q.row))
 
 
@@ -859,7 +862,7 @@ def _result(
     if request.sort_by == "savings":
         notes.append("info:savings: sorted by absolute posted difference, not guaranteed savings")
     if ranked is None:
-        ranked = _ranked(request, products, now, notes)
+        ranked = _ranked(request, products, now, notes, direct=True)
     rows = []
     for quote in ranked:
         check = checks.get(quote.key) if checks else None
@@ -1164,7 +1167,7 @@ async def search_deals(
             replace(p, candidate=_at_time(p.candidate, moment, request.freshness)) if p.candidate.fresh is True else p
             for p in enriched
         ]
-    ranked = _ranked(request, enriched, moment, notes)
+    ranked = _ranked(request, enriched, moment, notes, direct=False)
     if deadline is not None:
         verification_timeout_s = min(verification_timeout_s, deadline - asyncio.get_running_loop().time())
     checks = await verify_quotes(

@@ -152,12 +152,18 @@ _SINGLE_QTY = re.compile(
 )
 
 # Guard against weight/capacity ranges ("0-18 кг", "11-16 кг", "до 7 кг", "нагрузка до 120 кг").
-_RANGE_BEFORE = re.compile(r"\d\s*[-–—]\s*$")
+# NFKC expands a single ellipsis to three dots. The optional abbreviation dot
+# on a preceding unit may already have consumed the first of them.
+_RANGE_BEFORE = re.compile(rf"\d\s*(?:(?:{_UNIT_ALT}|%)\.?)?\s*(?:[-–—]|\.{{2,}}|…)\s*$", re.IGNORECASE)
 _CAPACITY_BEFORE = re.compile(
     rf"(?<![{_EDGE}])(?:до|от|макс(?:имальн\w*)?|нагрузк\w*|выдержива\w*|загрузк\w*|грузопод[ъь][её]мност\w*|весом\s+до)\s+$",
     re.IGNORECASE,
 )
-_RANGE_AFTER = re.compile(rf"\s*[-–—]\s*{_NUM}\s*(?:{_UNIT_ALT})(?![{_EDGE}])", re.IGNORECASE)
+_RANGE_AFTER = re.compile(
+    rf"\s*(?:[-–—]\s*{_NUM}\s*(?:{_UNIT_ALT})(?![{_EDGE}])|(?:\.{{2,}}|…)\s*\d|и\s+(?:выше|ниже|более|менее|больше|меньше)\b)",
+    re.IGNORECASE,
+)
+_BOUND_BEFORE = re.compile(r"(?:[<>≤≥]|\b(?:не|менее|более|меньше|больше)\s+)\s*$", re.IGNORECASE)
 _YEAR_V_AFTER = re.compile(rf"^\.?\s*в\.?(?![{_EDGE}])", re.IGNORECASE)
 _HORSEPOWER_AFTER = re.compile(rf"^\.?\s*с(?:\.|(?![{_EDGE}]))", re.IGNORECASE)
 _COMPOUND_DENOM_AFTER = re.compile(
@@ -199,6 +205,7 @@ def _is_false_positive(
     after = text[end : end + 48]
     if (
         _RANGE_BEFORE.search(before)
+        or _BOUND_BEFORE.search(before)
         or _CAPACITY_BEFORE.search(before)
         or _RANGE_AFTER.match(after)
         or _COMPOUND_DENOM_AFTER.match(after)
@@ -352,7 +359,13 @@ def uncertain_pack_size(title: str) -> bool:
     for match in _SINGLE_QTY.finditer(text):
         has_measure = True
         before = text[max(0, match.start() - 64) : match.start()]
-        if _CAPACITY_BEFORE.search(before) or _APPROX_BEFORE.search(before) or _RANGE_AFTER.match(text[match.end() :]):
+        if (
+            _RANGE_BEFORE.search(before)
+            or _CAPACITY_BEFORE.search(before)
+            or _BOUND_BEFORE.search(before)
+            or _APPROX_BEFORE.search(before)
+            or _RANGE_AFTER.match(text[match.end() :])
+        ):
             return True
     return has_measure and not extract_quantities(text)
 

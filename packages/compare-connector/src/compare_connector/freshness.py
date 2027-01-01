@@ -6,7 +6,7 @@
 # DEPENDS: mcp_core.grocery_location,offer_context,resilience; compare_connector.decide,models_output,source_error,source_meta,unit_price,url_compare;
 #          Pydantic; stdlib asyncio,collections.abc,datetime,math,typing.
 # LINKS: M-COMPARE-FRESHNESS; M-COMPARE; M-COMPARE-UNIT-PRICE; M-OFFER-CONTEXT; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy;
-#        R-GROCERY-LOCATION.evidence; R-COMPARE-BASKET.store;
+#        M-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence; R-COMPARE-BASKET.store; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness;
 #        R-OFFER-FRESHNESS.verification; R-OFFER-FRESHNESS.compatibility; R-COMPARE-CONDITIONAL-PRICE.verify; R-NO-FABRICATION.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -15,6 +15,7 @@
 # annotate_offers: Attach one observed dispatch to copies, leaving the cached objects untouched.
 # recommendable: Additional freshness gate for a preselected candidate, never a replacement ranker.
 # _matches_requested_multipack: Require explicit count and total evidence for deal and watch queries.
+# _card_pack: Check title, separate pack labels and native fields together for comparison and deals.
 # _same_pack: Require a fixed grocery pack’s original known quantities and multipack structure on the card.
 # _card_evidence: Inspect a compare_verify_offer result for exact amount, identity, variant, store and stock.
 # observe_card_terms / _checked_offer: Bind and recheck hidden qualifications, stock limits and tier schedules.
@@ -31,7 +32,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
-from mcp_core.grocery_location import current_location, region_slug
+from mcp_core.grocery_location import GROCERY_CAPABILITIES, current_location, region_slug
 from mcp_core.offer_context import CacheObservation, OfferContext, observe_offers
 from mcp_core.resilience import coerce_price
 from pydantic import BaseModel, ConfigDict, Field
@@ -45,6 +46,7 @@ from compare_connector.unit_price import (
     _MULTIPACK_COUNT_FIRST,
     _MULTIPACK_PO,
     _MULTIPACK_UNIT_FIRST,
+    _UNIT_MAP,
     UNIT_PRIORITY,
     UnitName,
     _clean_text,
@@ -404,10 +406,42 @@ def _matches_requested_multipack(query: str, title: str) -> bool:
     return len(counts) == 1 and total is not None and total == extract_quantities(title).get(unit)
 
 
+def _card_pack(record: Mapping[str, Any]) -> tuple[str, dict[UnitName, float], dict[UnitName, float]] | None:
+    """Read the card’s own labels and fixed measures. A parsed endpoint or one part is not a pack."""
+    label = ""
+    shown: dict[UnitName, float] = {}
+    for field in ("title", "weight_text", "package_text"):
+        text = record.get(field)
+        if text is None or text == "":
+            continue
+        if not isinstance(text, str) or uncertain_pack_size(text):
+            return None
+        measures = extract_quantities(text)
+        if quantities_conflict(shown, measures):
+            return None
+        shown.update(measures)
+        if text.casefold() not in label.casefold():
+            label = f"{label} ({text})" if label else text
+
+    native: dict[UnitName, float] = {}
+    for key, token in (("weight_g", "g"), ("volume_ml", "ml"), ("pack_amount", record.get("pack_unit"))):
+        value = record.get(key)
+        if value is None:
+            continue
+        if type(value) not in (int, float) or not 0 < value <= 1e12 or token not in ("g", "kg", "ml", "l", "pcs"):
+            return None
+        unit, scale = _UNIT_MAP[token]
+        amount = value * scale
+        if unit in native and not math.isclose(native[unit], amount):
+            return None
+        native[unit] = amount
+    return None if quantities_conflict(shown, native) else (label, shown, native)
+
+
 def _same_pack(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:
     """Distinguish contrary pack evidence (False) from insufficient proof (None)."""
     terms = offer.sale_terms
-    if offer.source not in _COUNT_FIELD or terms.basis != "pack":
+    if offer.source not in GROCERY_CAPABILITIES or terms.basis != "pack":
         return True
     if (
         record.get("package_type") == "weight"
@@ -418,7 +452,6 @@ def _same_pack(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:
 
     quoted = extract_quantities(offer.title)
     native_quote: dict[UnitName, float] = {}
-    native_card: dict[UnitName, float] = {}
     fields: tuple[tuple[UnitName, str, float | None], ...] = (
         ("kg", "weight_g", terms.weight_g),
         ("l", "volume_ml", terms.volume_ml),
@@ -433,8 +466,6 @@ def _same_pack(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:
             return False  # Preserve the existing exact native-to-native check.
         if expected is not None and 0 < expected <= 1e12:
             native_quote[unit] = expected / 1000
-        if isinstance(observed, (int, float)) and not isinstance(observed, bool) and 0 < observed <= 1e12:
-            native_card[unit] = observed / 1000
     # Use the original normalized measure, not the rounded unit price or a size from the query.
     qty = offer.package_quantity
     for unit in UNIT_PRIORITY:
@@ -443,16 +474,10 @@ def _same_pack(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:
     if not (quoted or native_quote):
         return True  # There is no original pack size to recheck.
 
-    raw_title = record.get("title")
-    title = raw_title if isinstance(raw_title, str) else ""
-    shown = extract_quantities(title)
-    if (
-        uncertain_pack_size(offer.title)
-        or uncertain_pack_size(title)
-        or quantities_conflict(quoted, native_quote)
-        or quantities_conflict(shown, native_card)
-    ):
+    card = _card_pack(record)
+    if card is None or uncertain_pack_size(offer.title) or quantities_conflict(quoted, native_quote):
         return None
+    title, shown, native_card = card
     expected_pack, card_pack = native_quote | quoted, native_card | shown
     if quantities_conflict(expected_pack, card_pack):
         return False
@@ -511,15 +536,17 @@ def _checked_offer(
     if not evidence.price_verified or not evidence.stock_verified:
         record = {}
     available = _stock_limit(offer.source, record)
-    if available is not None and terms.available is not None:
-        available = min(terms.available, available)
+    if available is not None and terms.stock_bound is not None:
+        available = min(terms.stock_bound, available)
+    # A yes/no card cannot raise the old ceiling or turn it into a new quantity observation.
+    listing_limit = terms.stock_bound if available is None else None
     tiers = terms.online_tiers if terms.online_tiers and _same_online_tiers(offer, record) else ()
     promotions, lost = rechecked_promotions(offer, record, receipt.scope(offer.source, record))
     return offer.model_copy(
         update={
             "freshness": evidence,
             "promotions": promotions,
-            "sale_terms": replace(terms, available=available, online_tiers=tiers),
+            "sale_terms": replace(terms, available=available, listing_limit=listing_limit, online_tiers=tiers),
             "unconfirmed_sale_terms": lost or tiers != terms.online_tiers,
         }
     )

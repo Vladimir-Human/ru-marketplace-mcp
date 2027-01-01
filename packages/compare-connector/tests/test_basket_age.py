@@ -3,12 +3,14 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Keep earlier prices and card checks from outliving the requested age or defeating comparability.
 # SCOPE: In-process MCP basket calls; simulated listing, card and UTC clock; history disabled.
-# DEPENDS: compare_connector.basket, freshness, models_output, server; FastMCP, pytest, datetime.
+# DEPENDS: compare_connector.basket, freshness, grocery_pricing, models_output, server; FastMCP, pytest, datetime.
 # LINKS: M-COMPARE-BASKET; R-COMPARE-BASKET.freshness; R-OFFER-FRESHNESS.policy; R-COMPARE-COMPARABLE-OUTLIER.
+#        R-COMPARE-BASKET.lines; R-OFFER-FRESHNESS.verification; R-COMPARE-CHECKOUT.basket; R-GROCERY-PRICING.offer.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # test_*: Check age boundaries, eligible replacements, full-pool price floors and unit-family selection.
 # _verified_stock: Exercise strict card stock with multiple packs and aliases at independent branches.
+# _listing_limit: Separate the known listing ceiling from a card confirming only availability.
 # END_MODULE_MAP
 
 from datetime import UTC, datetime, timedelta
@@ -16,6 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 from compare_connector import basket, freshness, server
+from compare_connector.grocery_pricing import price_offer
 from compare_connector.models_output import MarketOffer, OfferFreshness, SaleTerms
 from fastmcp import Client
 
@@ -247,6 +250,99 @@ async def test_no_confirmed_count_gate_without_both_stock_and_card_checks(monkey
     data = await _verified_stock(monkeypatch, mode="multiple", available=None, verify=verify, stock_only=stock_only)
     assert data["best_single_store_total_rub"] == data["split_basket_total_rub"] == 250
     assert any(note.startswith("stock_unknown:") for note in data["warnings"])
+
+
+def _listing_limit(monkeypatch, listed):
+    async def search(query, limit):
+        if query == "чай":
+            return [_row(query, 50)]
+        milk = _row("молоко цельное", 100)
+        milk.sale_terms = SaleTerms(available=listed)
+        return [milk]
+
+    async def card(product_id_or_url):
+        return {
+            "product_id": product_id_or_url,
+            "store_id": 5011,
+            "price_rub": int(product_id_or_url),
+            "in_stock": True,
+            "stock_max": None if product_id_or_url == "100" else 10,
+        }
+
+    monkeypatch.setattr(server, "SOURCES", {"globus": SimpleNamespace(globus_card=card)})
+    monkeypatch.setattr(server, "_SEARCH_IMPLS", {"globus": search})
+
+
+@pytest.mark.req("R-COMPARE-BASKET.freshness", "R-COMPARE-BASKET.lines", "R-COMPARE-CHECKOUT.basket")
+@pytest.mark.parametrize(
+    ("mode", "listed", "strict", "total"),
+    [
+        ("multiple", 1, False, 50),
+        ("aliases", 1, False, 100),
+        ("strings", 1, False, 100),
+        ("multiple", 2, False, 250),
+        ("multiple", 2, True, 50),
+    ],
+)
+async def test_listing_limit_is_a_ceiling_not_card_count_proof(monkeypatch, clock, mode, listed, strict, total):
+    _listing_limit(monkeypatch, listed)
+    queries = ["молоко", "чай" if mode == "multiple" else "молоко цельное"]
+    items = [
+        {"query": q, "quantity": 2 if mode == "multiple" and q == "молоко" else 1, "unit": "package"} for q in queries
+    ]
+    options = {"freshness": {"verify_before_recommendation": True, "verify_top_n": 2}}
+    if listed == 2 or mode != "multiple":
+        options["checkout"] = {"profile": {}}
+    result = await server.compare_basket(
+        queries if mode == "strings" else items,
+        sources=["globus"],
+        in_stock_only=strict,
+        eur_rub_rate=100,
+        options=options,
+    )
+    (store,) = result.single_store_totals
+    assert result.split_basket_total_rub == store.total_rub == total
+    if total == 250:
+        assert result.split_complete and store.complete_coverage and result.best_single_store_total_rub == total
+        assert result.items[0].best_offer.purchase.available_sale_units is None
+        assert any(note.startswith("stock_unknown:") for note in result.warnings)
+    else:
+        missing = "молоко" if mode == "multiple" else "молоко цельное"
+        assert not result.split_complete and not store.complete_coverage and result.best_single_store_total_rub is None
+        assert result.split_missing_items == store.missing_items == [missing]
+    if "checkout" in options:
+        assert not result.checkout.complete and not result.checkout.selected
+        assert result.checkout.standard_goods_rub is result.checkout.personalized_goods_rub is None
+
+
+@pytest.mark.req("R-GROCERY-PRICING.offer", "R-OFFER-FRESHNESS.verification", "R-NO-FABRICATION")
+async def test_pricing_respects_the_listing_ceiling_without_reporting_it_as_fresh_stock(monkeypatch, clock):
+    _listing_limit(monkeypatch, 1)
+    result = await server.compare_prices(
+        "молоко", sources=["globus"], eur_rub_rate=100, options={"freshness": {"verify_before_recommendation": True}}
+    )
+    milk = result.cheapest_comparable
+    assert milk.freshness.stock_verified and milk.sale_terms.available is None
+    assert price_offer(milk, quantity=1).total_rub == 100
+    assert price_offer(milk, quantity=2).total_rub is None
+
+
+@pytest.mark.req("R-COMPARE-CHECKOUT.basket", "R-OFFER-FRESHNESS.verification")
+@pytest.mark.parametrize("legacy", [False, True])
+async def test_checkout_repricing_cannot_spend_the_listing_limit_twice(monkeypatch, clock, legacy):
+    from .test_checkout import _inputs, _plan
+
+    _listing_limit(monkeypatch, 1)
+    result = await server.compare_prices(
+        "молоко", sources=["globus"], eur_rub_rate=100, options={"freshness": {"verify_before_recommendation": True}}
+    )
+    milk = result.cheapest_comparable
+    assert milk.freshness.stock_verified and milk.sale_terms.available is None
+    # Reprice already checked rows without requesting another verification.
+    inputs = _inputs([milk], [milk], queries=("молоко", "молоко цельное"), legacy=legacy)
+    report = _plan(inputs)
+    assert report.standard_goods_rub is report.personalized_goods_rub is None
+    assert not report.selected and not report.complete
 
 
 # END_BLOCK_VERIFIED_COUNTS

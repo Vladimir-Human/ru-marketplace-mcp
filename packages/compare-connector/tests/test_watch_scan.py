@@ -5,9 +5,11 @@ PURPOSE: Verify the fresh-search workflow, conservative coverage checks and atom
 SCOPE: Temporary SQLite only. The METRO transport returns its pinned capture; domain cases use typed results.
 DEPENDS: compare_connector, mcp_core.watchlist, mcp_core.price_history, METRO, FastMCP, pytest.
 LINKS: M-WATCH-SCAN; M-WATCH-MODELS; R-GROCERY-WATCH; R-PRICE-WATCHLIST.
+KEYWORDS: unpublished page, temporary SQLite, retry receipt.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   test_*: Compatibility, freshness, failures, permission to query, restart, concurrency, events.
+  test_cancellation_*: A cancelled page leaves its first event available to the first successful retry.
 END_MODULE_MAP
 """
 
@@ -226,6 +228,64 @@ async def test_overlapping_calls_do_not_repeat_a_search_and_delete_during_io_can
     replacement = _save(path)
     accepted = await scan()
     assert [event.watch_id for event in accepted.events] == [replacement.watch_id]
+
+
+@pytest.mark.req("R-GROCERY-WATCH.storage", "R-GROCERY-WATCH.transitions")
+@pytest.mark.parametrize("interrupted", [False, True])
+async def test_cancellation_before_page_return_does_not_consume_an_earlier_event(tmp_path, interrupted):
+    from compare_connector.watch_scan import run_watchlist_scan
+
+    path = tmp_path / "batch.db"
+    first = _save(path)
+    second = _save(path, query="Кофе запас")
+    stamp = BASE
+    entered = asyncio.Event()
+    calls = []
+
+    async def search(**request):
+        query = request["query"]
+        calls.append(query)
+        if interrupted and len(calls) == 2:
+            entered.set()
+            await asyncio.Event().wait()
+        if query == second.query:
+            return _response(790, now=stamp, query=query, title="Кофе запас 500 г", product_id="other", url="")
+        return _response(680, now=stamp)
+
+    async def scan():
+        return await run_watchlist_scan(search, db_path=path, clock=lambda: stamp)
+
+    def receipt():
+        with closing(sqlite3.connect(path)) as db:
+            row = db.execute("SELECT state_json FROM price_watch_scan WHERE watch_id = ?", (first.watch_id,)).fetchone()
+        return json.loads(row[0])["receipts"]["target_price_reached"]["event_id"] if row else None
+
+    pages = []
+    if interrupted:
+        pending = asyncio.create_task(scan())
+        try:
+            await asyncio.wait_for(entered.wait(), timeout=5)
+            # The lease must not hold a write transaction during the second search.
+            with closing(sqlite3.connect(path, timeout=0)) as db:
+                db.execute("BEGIN IMMEDIATE")
+        finally:
+            pending.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await pending
+    else:
+        pages.append(await scan())
+    before_retry = receipt()
+    for _ in range(2):
+        stamp += timedelta(seconds=15)
+        pages.append(await scan())
+
+    assert calls == [first.query, second.query] * 3
+    assert all(page.complete and not page.warnings and page.next_after_watch_id is None for page in pages)
+    assert all([check.status for check in page.checks] == ["checked", "checked"] for page in pages)
+    assert [(e.watch_id, e.event_type) for e in pages[0].events] == [(first.watch_id, "target_price_reached")]
+    assert not any(page.events for page in pages[1:])
+    assert receipt() == pages[0].events[0].event_id
+    assert before_retry == (None if interrupted else receipt())
 
 
 @pytest.mark.req("R-GROCERY-WATCH.identity", "R-GROCERY-WATCH.coverage", "R-NO-FABRICATION")
@@ -508,6 +568,44 @@ async def test_real_search_and_capture_through_the_same_tool_without_manual_pric
         action="evaluate", watch_id=watch.watch_id, current_best_rub=119, current_source="metro"
     )
     assert old.alert.triggered and list_watches().watches == (watch,)
+
+
+@pytest.mark.req("R-GROCERY-WATCH.coverage", "R-GROCERY-WATCH.storage")
+async def test_event_budget_stops_reading_after_the_first_watch_that_does_not_fit(tmp_path):
+    from compare_connector.watch_scan import run_watchlist_scan
+
+    path = tmp_path / "page.db"
+    labels = ["арабика", "робуста", "крема", "мокко", "бразилия", "кения", "куба", "лунго", "эспрессо", "капучино"]
+    watches = [_save(path, query=f"Кофе {label}") for label in labels]
+    calls = []
+
+    async def search(query, **kwargs):
+        calls.append(query)
+        result = _response(query=query, title=f"{query} Бренд 500 г")
+        row = result.offers[0]
+        result.offers = [
+            row.model_copy(update={"product_id": f"beans{i}", "url": f"{LINK}/{i}/" + "beans-" * 90}) for i in range(5)
+        ]
+        result.total_offers = result.source_outcomes[0].offers_returned = len(result.offers)
+        return result
+
+    cursor = None
+    published = []
+    for _ in watches:
+        calls.clear()
+        page = await run_watchlist_scan(
+            search=search, db_path=path, clock=lambda: BASE, options={"brand": "Бренд", "after_watch_id": cursor}
+        )
+        assert page.checks and all(c.status == "checked" and c.matched == 5 for c in page.checks)
+        assert len(json.dumps(page.model_dump(mode="json"), ensure_ascii=False)) <= 40_000
+        assert len(calls) <= len(page.checks) + 1  # At most one read to learn that the next watch does not fit.
+        published.extend(e.watch_id for e in page.events)
+        if page.next_after_watch_id is None:
+            assert page.complete and cursor is not None
+            break
+        assert page.next_after_watch_id == page.checks[-1].watch_id and not page.complete
+        cursor = page.next_after_watch_id
+    assert published == [watch.watch_id for watch in watches for _ in range(5)]
 
 
 @pytest.mark.req("R-GROCERY-WATCH.coverage", "R-GROCERY-WATCH.storage")

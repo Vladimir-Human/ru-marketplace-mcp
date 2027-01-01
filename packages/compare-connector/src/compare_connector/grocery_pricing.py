@@ -5,10 +5,12 @@ PURPOSE: Explain why a conditional cash rate does or does not apply to the reque
 SCOPE: Pure, read-only domain inputs. No text scraping, account lookup, currency conversion or persistence.
 DEPENDS: conditional_summary, models_output, promotion_rules; stdlib collections.abc, dataclasses, decimal, math, re.
 LINKS: M-GROCERY-PRICING; M-COMPARE-CONDITIONAL-SUMMARY; R-GROCERY-PRICING.offer; R-GROCERY-PRICING.profile;
-       R-COMPARE-CONDITIONAL-PRICE; R-YANDEX-PAY-WORDING; R-NO-FABRICATION.
+       R-COMPARE-GROCERY-DEALS.roles; R-COMPARE-CONDITIONAL-PRICE; R-YANDEX-PAY-WORDING; R-NO-FABRICATION.
+KEYWORDS: Х5 Клуб, combined minimum, coupon suffix, pack stock.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   native_scope: Recover only supported complete native qualifiers; no deduction from matching numbers.
+  x5_card_condition: Decode the complete card and optional pack minimum for both checkout and deal discovery.
   native_promotions: Interpret only existing typed price roles or named, source-specific condition fields.
   rechecked_promotions: Reconfirm individual native prerequisites without replacing the observed price.
   Pack / pack_candidates: The same unit, stock, minimum and surplus arithmetic for an offer or a checkout.
@@ -65,20 +67,27 @@ def native_scope(source: str, row: object) -> str | None:
     return "unknown"
 
 
+def x5_card_condition(label: str | None) -> tuple[bool, int | None]:
+    """Require the whole card label. An unknown suffix or invalid minimum is not a card-only rate."""
+    if not isinstance(label, str) or len(label) > 250:
+        return False, None
+    match = re.fullmatch(r"(?:по карте )?[хx]5 клуб(?:; от ([1-9][0-9]{0,6}) шт)?", " ".join(label.casefold().split()))
+    if not match:
+        return False, None
+    minimum = int(match[1]) if match[1] else None
+    if minimum is not None and not 2 <= minimum <= MAX_UNITS:
+        return False, None
+    return True, minimum
+
+
 def _card(source: str, amount: float, condition: str | None) -> OfferPromotion:
-    badge = (condition or "").strip().casefold() if condition is None or isinstance(condition, str) else "unknown"
-    program = _CARDS.get(source) if not badge or badge == "по карте" else None
-    minimum = None
-    if source in ("pyaterochka", "perekrestok") and badge in ("х5 клуб", "x5 клуб"):
-        program = "x5_club"
-    elif (
-        source == "perekrestok"
-        and (match := re.fullmatch(r"[хx]5 клуб; от ([1-9][0-9]{0,6}) шт", badge))
-        and 2 <= (count := int(match[1])) <= MAX_UNITS
-    ):
-        # Only the complete combined label is supported, never a prefix with extra terms.
-        program = "x5_club"
-        minimum = count
+    if source in ("pyaterochka", "perekrestok"):
+        club, minimum = x5_card_condition(condition)
+        program: LoyaltyProgram | None = "x5_club" if club else None
+    else:
+        badge = (condition or "").strip().casefold() if condition is None or isinstance(condition, str) else "unknown"
+        program = _CARDS.get(source) if not badge or badge == "по карте" else None
+        minimum = None
     return OfferPromotion(
         promotion_id="native:card",
         kind="loyalty" if program else "conditional",
@@ -367,8 +376,11 @@ def _customs(offer: MarketOffer) -> bool:
     return offer.customs_duty_rub is not None or offer.landed_price_rub is not None or bool(offer.customs_regime)
 
 
-def _available(offer: MarketOffer) -> int | None:
-    stock, step = offer.sale_terms.available, offer.sale_terms.stock_step
+def _available(offer: MarketOffer, *, include_listing_limit: bool = False) -> int | None:
+    """Convert to whole sale units. Include an unconfirmed limit only to reject excess demand."""
+    terms = offer.sale_terms
+    stock = terms.stock_bound if include_listing_limit else terms.available
+    step = terms.stock_step
     if stock is None:
         return None
     if (
@@ -403,9 +415,10 @@ def price_offer(
     regular = (
         kopecks(offer.price_rub) if offer.currency == "rub" and offer.price_kind in (None, "", "regular") else None
     )
-    available = _available(offer)
-    invalid_stock = offer.sale_terms.available is not None and available is None
-    if invalid_stock or offer.in_stock is False or (available is not None and quantity > available):
+    limit = _available(offer, include_listing_limit=True)
+    available = limit if offer.sale_terms.available is not None else None
+    invalid_stock = offer.sale_terms.stock_bound is not None and limit is None
+    if invalid_stock or offer.in_stock is False or (limit is not None and quantity > limit):
         regular = None
     base = quantity * regular if regular is not None else None
     result = OfferPricing(

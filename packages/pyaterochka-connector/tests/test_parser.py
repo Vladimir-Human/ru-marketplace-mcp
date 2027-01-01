@@ -1,4 +1,17 @@
-"""Pure offline parser tests for Pyaterochka (5ka.ru) on real captured fixtures."""
+"""Pure offline parser tests for Pyaterochka (5ka.ru) on real captured fixtures.
+
+START_MODULE_CONTRACT
+PURPOSE: Check store identifiers, displayed price roles, complete qualifications and sale units.
+SCOPE: Offline fixture replays and isolated malformed inputs; no transport.
+DEPENDS: pyaterochka_connector.parser; stdlib copy, json, pathlib; pytest.
+LINKS: M-PYATEROCHKA-PARSER; R-PYATEROCHKA-CONNECTOR; R-NO-FABRICATION.
+KEYWORDS: Х5 Клуб, cart threshold, rebate, card signature.
+END_MODULE_CONTRACT
+START_MODULE_MAP
+  _load: Read the captured product or search payload.
+  test_*: Validate identifiers, search rows, card prices and invalid inputs through the public parsers.
+END_MODULE_MAP
+"""
 
 from __future__ import annotations
 
@@ -117,6 +130,35 @@ def test_parse_search_milk_fixture_matches_ground_truth_and_separates_multibuy()
     assert m3.card_price_rub == 76.78
     assert m3.promo_condition == "от 3 шт"
     assert m3.volume_ml == 925
+
+
+@pytest.mark.req("R-PYATEROCHKA-CONNECTOR.prices", "R-NO-FABRICATION")
+def test_x5_labels_do_not_erase_a_cart_threshold_or_an_unclear_minimum() -> None:
+    product = _load("search_milk.json")["products"][2]
+    product["cpd_labels"] = [{"label": "Х5 Клуб"}]
+    prices = product["prices"]
+    prices["cpd_promo_price_from_sum_cart"] = prices.pop("cpd_promo_price")
+    (item,) = parser.parse_search_products({"products": [product]})
+    assert item.price_rub == 99.99 and item.card_price_rub == 82.99
+    assert item.promo_condition == "Х5 Клуб; от 3 шт; от суммы корзины"
+
+    prices["cpd_promo_price"] = prices.pop("cpd_promo_price_from_sum_cart")
+    for minimum in (True, -1, 2.5, "2 или 3", 10**20):
+        product["promo"]["rebate"]["units_to_activate"] = minimum
+        (ambiguous,) = parser.parse_search_products({"products": [product]})
+        assert "минимальное количество не уточнено" in ambiguous.promo_condition
+
+
+@pytest.mark.req("R-PYATEROCHKA-CONNECTOR.prices", "R-NO-FABRICATION")
+def test_card_signature_does_not_replace_the_other_x5_conditions() -> None:
+    product = _load("card_promo_multibuy.json")
+    product["cpd_labels"] = [{"label": "Х5 Клуб"}]
+    card, warnings = parser.parse_card_product(
+        product, requested_id="3485660", canonical_url="https://5ka.ru/product/--3485660/", tier="cdp"
+    )
+    assert warnings == []
+    assert card.price_rub == 94.99 and card.card_price_rub == 76.78
+    assert card.promo_condition == "Х5 Клуб; от 3 шт"
 
 
 @pytest.mark.req("R-PYATEROCHKA-CONNECTOR.empty")

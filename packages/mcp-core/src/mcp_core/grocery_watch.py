@@ -6,10 +6,12 @@ SCOPE: Pure decisions and short local transactions. No marketplace access, sched
 DEPENDS: mcp_core.watchlist, price_history, sources; Pydantic; stdlib datetime, hashlib, sqlite3.
 LINKS: M-GROCERY-WATCH; R-GROCERY-WATCH.storage; R-GROCERY-WATCH.transitions; R-GROCERY-WATCH.promotions;
        R-PRICE-WATCHLIST.evaluate; R-PRICE-HISTORY; R-NO-FABRICATION.
+KEYWORDS: repeated alert, temporary filters, unchanged stock, simultaneous facts.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   Observation, Promotion, TriggerPolicy: Validated facts and opt-in thresholds. No user-supplied live price.
-  transition: Compare one observation with its prior scoped state. Never infer stock from search absence.
+  _deal_events: Distinguish an announced campaign from the current scan’s eligibility and filters.
+  transition: Validate individual clocks and retain target crossings independently of display filters.
   ScanLedger, scan_lease: Atomic state and deduplication, bounded mutual exclusion and source pauses.
 END_MODULE_MAP
 """
@@ -197,6 +199,7 @@ class _Campaign(_Strict):
     price_rub: Amount
     baseline_rub: Amount | None
     eligibility: Eligibility
+    # Keep the persisted key: this campaign has qualified before, not proof of current entitlement.
     qualifying: bool
     expiry_notified: AwareDatetime | None = None
 
@@ -243,14 +246,15 @@ def _stamp(when: datetime) -> str:
 # START_BLOCK_TRANSITIONS
 def _deal_events(
     item: Observation, prior: ScanState | None, rule: TriggerPolicy
-) -> tuple[_Campaign | None, list[EventType]]:
+) -> tuple[_Campaign | None, list[EventType], bool]:
+    """Return the campaign checkpoint, events and whether savings qualify for this scan alone."""
     previous = prior.campaign if prior else None
     deal = item.promotion
     if deal is None:
         # An adapter without promotion support says nothing about the previous deal.
-        return (None if item.promotion_checked else previous), []
+        return (None if item.promotion_checked else previous), [], False
     if deal.ends_at is not None and deal.ends_at <= item.observed_at:
-        return None, []
+        return None, [], False
     price = deal.price_rub
     if not item.in_stock or not item.price_rub or deal.old_price_rub <= price:
         raise WatchGap("unproven_deal")
@@ -260,7 +264,7 @@ def _deal_events(
     elif price != item.price_rub:
         raise WatchGap("regular_price_mismatch")
     if deal.eligibility == "unknown":
-        return previous, []
+        return previous, [], False
     key = _digest(deal.promotion_type, deal.campaign_id)
     terms = _digest(sorted(deal.conditions))
     same = previous if previous and previous.key == key else None
@@ -300,15 +304,16 @@ def _deal_events(
         ):
             types.append("promotion_expiring")
             expiry_notified = deal.ends_at
-    return _Campaign(
+    campaign = _Campaign(
         key=key,
         terms=terms,
         price_rub=price,
         eligibility=deal.eligibility,
         baseline_rub=baseline,
-        qualifying=qualifying,
+        qualifying=qualifying or (same is not None and same.qualifying),
         expiry_notified=expiry_notified,
-    ), types
+    )
+    return campaign, types, qualifying
 
 
 def _price_events(
@@ -333,8 +338,8 @@ def _price_events(
     return types
 
 
-def _suppress(kind: EventType, previous: _Receipt | None, item: Observation, rule: TriggerPolicy) -> bool:
-    if previous is None or item.observed_at - previous.at >= timedelta(seconds=rule.suppression_s):
+def _suppress(kind: EventType, previous: _Receipt | None, item: Observation, rule: TriggerPolicy, at: datetime) -> bool:
+    if previous is None or at - previous.at >= timedelta(seconds=rule.suppression_s):
         return False
     if kind.startswith("promotion_"):
         # The campaign machine already distinguishes genuine changes, including another expiry.
@@ -349,7 +354,7 @@ def _suppress(kind: EventType, previous: _Receipt | None, item: Observation, rul
 
 # START_CONTRACT: transition
 # PURPOSE: Compute receipts and a replacement checkpoint from one confirmed observation.
-# INPUTS: Legacy watch, verified pack, optional checkpoint and scan policy. Timestamps must be monotone.
+# INPUTS: Legacy watch, verified pack, optional checkpoint and scan policy. Each field clock must be monotone.
 # OUTPUTS: Step with new events only. Identity conflicts or conflicting simultaneous facts fail closed.
 # SIDE_EFFECTS: None; no unscoped history or marketplace access. evaluate_watch uses its own wall clock
 #               only for its legacy evaluated_at field, which is deliberately not used here.
@@ -387,14 +392,19 @@ def transition(watch: WatchItem, item: Observation, prior: ScanState | None, rul
             stock_clock == previous_stock_clock and item.in_stock != prior.in_stock
         ):
             raise WatchGap("conflicting_stock_observation")
+        # The joint minimum can stay fixed while one field advances. A repeated price on a newer
+        # clock can release a pending crossing; a replay of the same observation cannot.
+        price_advanced = price_clock is not None and price_clock > previous_price_clock
         if instant == prior.last_evaluated_at and snapshot == prior.observation_key:
-            # The joint minimum can stay fixed when just one field was observed
-            # later at the same value. Retain that evidence against older replays.
-            refreshed = prior.model_copy(
-                update={"price_clock": price_clock or prior.price_clock, "stock_clock": stock_clock}
-            )
-            return Step(refreshed, ())
-        if instant <= prior.last_evaluated_at:
+            if not price_advanced:
+                refreshed = prior.model_copy(
+                    update={"price_clock": price_clock or prior.price_clock, "stock_clock": stock_clock}
+                )
+                return Step(refreshed, ())
+        elif instant <= prior.last_evaluated_at and not (
+            (price_advanced and item.price_rub != prior.price_rub)
+            or (stock_clock > previous_stock_clock and item.in_stock != prior.in_stock)
+        ):
             raise WatchGap("conflicting_or_stale_observation")
     previous = prior.price_rub if prior else None
     minimum = prior.min_price_rub if prior else None
@@ -409,23 +419,29 @@ def transition(watch: WatchItem, item: Observation, prior: ScanState | None, rul
         current_title=item.title,
         historical_min_rub=round(minimum / item.quantity, 2) if unit_target and minimum else minimum,
     )
-    target_met = "below_target" in decision.reasons and (
-        rule.max_price_rub is None or (price is not None and price <= rule.max_price_rub)
-    )
+    # _price_events applies the scan ceiling. Only the saved target determines whether a crossing is armed.
+    target_met = "below_target" in decision.reasons
     types = _price_events(item, prior, rule, target_met, "new_all_time_low" in decision.reasons)
-    campaign, promoted = _deal_events(item, prior, rule)
+    campaign, promoted, qualifies_now = _deal_events(item, prior, rule)
     receipts = dict(prior.receipts) if prior else {}
     events: list[WatchEvent] = []
     for kind in [*types, *promoted]:
-        if _suppress(kind, receipts.get(kind), item, rule):
+        # Freshness uses the oldest evidence. Deduplication and cooldown belong to the signal itself.
+        if kind in {"offer_disappeared", "back_in_stock"}:
+            at = stock_clock
+        elif kind in promoted:
+            at = instant
+        else:
+            at = price_clock or instant
+        if _suppress(kind, receipts.get(kind), item, rule, at):
             continue
-        event_id = _digest(watch.watch_id, watch.created_at_utc, identity, kind, _stamp(instant), snapshot)
-        receipts[kind] = _Receipt(event_id=event_id, at=instant, price_rub=price)
+        event_id = _digest(watch.watch_id, watch.created_at_utc, identity, kind, _stamp(at), snapshot)
+        receipts[kind] = _Receipt(event_id=event_id, at=at, price_rub=price)
         promo = item.promotion if kind in promoted else None
         reference = campaign.baseline_rub if promo and campaign else previous
         cost = promo.price_rub if promo else price
         savings = round(reference - cost, 2) if reference and cost and cost < reference else None
-        if promo and (not campaign or not campaign.qualifying):
+        if promo and not qualifies_now:
             savings = None
         events.append(
             WatchEvent(
@@ -622,10 +638,17 @@ class ScanLedger:
     # START_CONTRACT: accept
     # PURPOSE: Check the watch again after I/O and commit all its new event IDs with the state or none.
     # INPUTS: Complete verified evidence for one watch, policy, allowed identity scope and remaining output budget.
-    # OUTPUTS: A committed step per listing. Ambiguity, stale evidence or overflow rolls back the entire watch.
-    # SIDE_EFFECTS: Only this watch’s compact SQLite checkpoint and the lease.
+    # OUTPUTS: One step per listing. Ambiguity, stale evidence or overflow rolls back the entire watch.
+    # SIDE_EFFECTS: A preview renews only the lease. Only final acceptance writes checkpoints and receipts.
     def accept(
-        self, watch: WatchItem, items: list[Observation], policy: TriggerPolicy, *, multiple: bool, remaining_chars: int
+        self,
+        watch: WatchItem,
+        items: list[Observation],
+        policy: TriggerPolicy,
+        *,
+        multiple: bool,
+        remaining_chars: int,
+        commit: bool = True,
     ) -> list[Step]:
         changes: dict[str, Step] = {}
         with self._write() as db:
@@ -655,6 +678,8 @@ class ScanLedger:
                 changes[slot] = step
             if len(stored.keys() | changes.keys()) > 200:
                 raise WatchGap("narrow_watch_scope")
+            if not commit:
+                return list(changes.values())
             db.executemany(
                 "INSERT OR REPLACE INTO price_watch_scan(watch_id, slot, state_json) VALUES (?, ?, ?)",
                 [(watch.watch_id, slot, step.state.model_dump_json()) for slot, step in changes.items()],

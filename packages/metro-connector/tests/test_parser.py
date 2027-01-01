@@ -83,6 +83,43 @@ def test_extract_item_rejects_fetch_only_off_host_and_malformed_inputs(raw: str)
 # ----------------------------------------------------------- search parser ----
 
 
+@pytest.mark.req("R-METRO-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    "label",
+    [
+        "125 г × 2",
+        "125г х 2 шт",
+        "2 пачки по 0,125 кг",
+        "2 уп. по 125 г",
+        "250 мл x 4",
+        "125 г × 2 / 50 г × 5",
+        "125 г × 2 / 300 г",
+        "2 пачки по 125 г + 50 г",
+        "2 пачки по 125 г, подарок 50 г",
+        "2 пачки по 125 г, 10 мл",
+    ],
+)
+def test_multipack_component_is_not_a_pack_measure(label: str) -> None:
+    assert parser.parse_pack_measure(label) == (None, None)
+    raw = {
+        "name": label,
+        "packing": {"type": "шт"},
+        "stocks": [{"store_id": 10, "value": 3, "prices": {"price": 80}}],
+    }
+    parsed = parser.parse_search_payload({"data": {"search": {"products": {"products": [raw]}}}})
+    (item,) = parsed["items"]
+    assert item.in_stock is True and item.price_rub == 80
+    assert item.unit_price_rub is None and not item.unit_price_basis
+
+
+@pytest.mark.req("R-METRO-CONNECTOR.prices", "R-NO-FABRICATION")
+def test_multipack_preserves_separately_stated_totals_and_plain_measures() -> None:
+    assert parser.parse_pack_measure("Кофе 250 г (2 пачки по 125 г)") == (250, None)
+    assert parser.parse_pack_measure("Кофе 125 г × 2, всего 250 г") == (250, None)
+    assert parser.parse_pack_measure("Кофе 0,125 кг") == (125, None)
+    assert parser.parse_pack_measure("Сок 250 мл") == (None, 250)
+
+
 @pytest.mark.req("R-NO-FABRICATION", "R-METRO-CONNECTOR", "R-METRO-CONNECTOR.prices")
 def test_parse_search_milk_separates_single_unit_from_wholesale_and_offline() -> None:
     parsed = parser.parse_search_payload(load_json("search_milk_live.json"))

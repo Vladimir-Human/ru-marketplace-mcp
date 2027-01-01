@@ -3,9 +3,14 @@
 START_MODULE_CONTRACT
 PURPOSE: Reject changed or unreported pack and location evidence, and stale deal receipts after history I/O.
 SCOPE: Synthetic catalog and card responses, in-memory history and a deterministic UTC clock.
-DEPENDS: compare_connector.deals, freshness, server; lenta_connector.models_output; metro_connector.models_output; pytest.
+DEPENDS: compare_connector.deals, freshness, server; Lavka, Lenta, METRO, Pyaterochka and Yandex Eda output models; pytest.
 LINKS: R-GROCERY-LOCATION.evidence; R-OFFER-FRESHNESS.verification; R-OFFER-FRESHNESS.policy; R-COMPARE-GROCERY-DEALS.ranking.
+       M-COMPARE-FRESHNESS; M-COMPARE-DEAL-FRESHNESS; R-COMPARE-GROCERY-DEALS.roles; R-COMPARE-GROCERY-DEALS.eligibility.
 END_MODULE_CONTRACT
+START_MODULE_MAP
+  _serve_pack / _compare_pack: Run typed listing and card controls through the comparison tool.
+  test_*: Prove the quoted pack, deal, location and final age before recommending.
+END_MODULE_MAP
 """
 
 from datetime import datetime, timedelta
@@ -16,11 +21,121 @@ from compare_connector import deals, freshness, server
 from compare_connector.deal_adapters import observe_native
 from compare_connector.deal_models import DealRequest
 from compare_connector.models_output import SourceOutcome
+from lavka_connector.models_output import LavkaCardResponse, LavkaSearchItemOut, LavkaSearchResponse
 from lenta_connector.models_output import LentaCardResponse, LentaProduct, LentaSearchResponse
 from mcp_core.grocery_location import current_location
 from metro_connector.models_output import MetroCardResponse, MetroProductOut, MetroSearchResponse
+from pyaterochka_connector.models_output import (
+    PyaterochkaCardResponse,
+    PyaterochkaSearchItemOut,
+    PyaterochkaSearchResponse,
+)
+from yandex_eda_connector.models_output import YandexEdaCardResponse, YandexEdaSearchItemOut, YandexEdaSearchResponse
 
 from .test_deal_policy import NOW, VERIFY, _card, _sale
+
+
+def _serve_pack(monkeypatch, source, page, answer):
+    calls = []
+
+    async def search(**kwargs):
+        calls.append("search")
+        return page
+
+    async def card(product_id_or_url, **kwargs):
+        calls.append(product_id_or_url)
+        return answer
+
+    shop = SimpleNamespace(**{f"{source}_search": search, f"{source}_card": card})
+    monkeypatch.setenv("MARKETPLACE_SOURCES", source)
+    monkeypatch.setenv("MCP_PRICE_HISTORY", "0")
+    monkeypatch.delenv("COMPARE_GROCERY_LOCATION", raising=False)
+    monkeypatch.setattr(server, "SOURCES", {source: shop})
+    monkeypatch.setattr(server, "try_record_observations", lambda _: None)
+    return calls
+
+
+async def _compare_pack(source, calls, verified):
+    result = await server.compare_prices(
+        "кофе", sources=[source], eur_rub_rate=100, in_stock_only=True, options={"freshness": VERIFY}
+    )
+    (row,) = result.offers
+    assert calls == ["search", row.product_id]
+    assert row.freshness.price_verified is row.freshness.stock_verified is verified
+    if verified:
+        assert result.cheapest == result.cheapest_comparable == row
+    else:
+        assert result.cheapest is result.cheapest_comparable is None
+        assert row.freshness.card_in_stock is None and not row.freshness.identity_verified
+    return row
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.verification", "R-OFFER-FRESHNESS.policy")
+@pytest.mark.parametrize("weight", [300, None, 500])
+async def test_pyaterochka_same_plu_and_price_do_not_prove_the_pack(monkeypatch, weight):
+    fields = {"product_id": "12345", "price_rub": 650, "is_available": True}
+    item = PyaterochkaSearchItemOut(title="Кофе 500 г", weight_g=500, **fields)
+    card = PyaterochkaCardResponse(title=f"Кофе {weight} г" if weight else "Кофе", weight_g=weight, **fields)
+    calls = _serve_pack(monkeypatch, "pyaterochka", PyaterochkaSearchResponse(items=[item], count=1), card)
+    row = await _compare_pack("pyaterochka", calls, weight == 500)
+    assert (row.title, row.price_rub, row.package_quantity, row.in_stock) == ("Кофе 500 г", 650, 0.5, True)
+    assert (
+        row.freshness.verification_status
+        == {300: "verification_mismatch", None: "verification_failed", 500: "card_verified"}[weight]
+    )
+
+
+def _express_pack(monkeypatch, source, title, text, amount):
+    common = {"product_id": "12345", "price_rub": 80, "old_price_rub": 100, "is_available": True}
+    listed = {"title": "Кофе 250 г", "weight_text": "250 г", "pack_amount": 250, "pack_unit": "g"}
+    checked = {"title": title, "weight_text": text, "pack_amount": amount, "pack_unit": "g" if amount else None}
+    if source == "yandex_eda":
+        common.update(place_slug="store_1", in_stock=2)
+        item = YandexEdaSearchItemOut(card_handle="store_1/12345", **common, **listed)
+        page = YandexEdaSearchResponse(items=[item], count=1)
+        answer = YandexEdaCardResponse(**common, **checked)
+    else:
+        page = LavkaSearchResponse(items=[LavkaSearchItemOut(**common, **listed)], count=1)
+        answer = LavkaCardResponse(**common, **checked)
+    return _serve_pack(monkeypatch, source, page, answer)
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.verification", "R-NO-FABRICATION")
+@pytest.mark.parametrize("source", ["yandex_eda", "lavka"])
+@pytest.mark.parametrize(
+    ("title", "text", "amount", "verified"),
+    [
+        ("Кофе 250 г", None, 500, False),
+        ("Кофе 250 г", "500 г", 250, False),
+        ("Кофе 250 г", "125–250 г", 250, False),
+        ("Кофе 250 г", "2 × 125 г", 250, False),
+        ("Кофе", None, 250, True),
+        ("Кофе", "0,25 кг", None, True),
+    ],
+)
+async def test_express_card_must_corroborate_the_pack_across_fields(monkeypatch, source, title, text, amount, verified):
+    calls = _express_pack(monkeypatch, source, title, text, amount)
+    row = await _compare_pack(source, calls, verified)
+    assert (row.title, row.price_rub, row.package_quantity) == ("Кофе 250 г", 80, 0.25)
+
+
+@pytest.mark.req(
+    "R-COMPARE-GROCERY-DEALS.roles", "R-COMPARE-GROCERY-DEALS.eligibility", "R-OFFER-FRESHNESS.verification"
+)
+@pytest.mark.parametrize(
+    ("title", "text", "amount", "verified"), [("Кофе 250 г", "500 г", 500, False), ("Кофе", None, 250, True)]
+)
+async def test_eda_deal_requires_the_same_native_pack(monkeypatch, title, text, amount, verified):
+    calls = _express_pack(monkeypatch, "yandex_eda", title, text, amount)
+    result = await deals.search_deals(DealRequest(query="кофе", sources=["yandex_eda"], freshness=VERIFY))
+    assert calls == ["search", "store_1/12345"]
+    (row,) = result.promotions + result.alternatives
+    assert (row.title, row.regular_price_rub, row.old_price_rub, row.package_quantity) == ("Кофе 250 г", 80, 100, 0.25)
+    assert row.promotion_verified is row.freshness.price_verified is row.freshness.stock_verified is verified
+    assert (row.eligibility == "eligible") is verified
+    assert bool(result.promotions) is verified
+    if not verified:
+        assert "promotion_unverified" in row.reasons
 
 
 @pytest.mark.req("R-OFFER-FRESHNESS.verification")

@@ -3,13 +3,16 @@
 START_MODULE_CONTRACT
 PURPOSE: Keep optional coupon choices until charges, global limits and one-use claims can be compared.
 SCOPE: Pure typed domain examples only. No I/O, upstream markup, buyer account, receipt or fake solver.
-DEPENDS: pytest, compare_connector checkout, grocery_pricing, promotion_rules, test_checkout domain helpers.
-LINKS: R-COMPARE-CHECKOUT.delivery; R-COMPARE-BASKET.delivery; R-COMPARE-CHECKOUT.budget;
-       R-BASKET-PROMOTIONS.compatibility; R-GROCERY-PRICING.profile; R-NO-FABRICATION.
+DEPENDS: pytest, compare_connector basket_lines, checkout, grocery_pricing, promotion_rules;
+         test_checkout and test_basket_promotions domain helpers.
+LINKS: M-COMPARE-CHECKOUT; M-BASKET-PROMOTIONS; R-COMPARE-CHECKOUT.basket; R-COMPARE-CHECKOUT.delivery;
+       R-COMPARE-BASKET.delivery; R-COMPARE-CHECKOUT.budget; R-BASKET-PROMOTIONS.compatibility;
+       R-GROCERY-PRICING.profile; R-NO-FABRICATION.
+KEYWORDS: storefront, tied packs, SKU renaming, delivered price, incomplete search.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _coupon / _options: Explicit terms and fees, never actual coupon codes.
-  test_*: Delivered versus goods-only optima, declined options, non-elective rules and skeptical controls.
+  test_*: Delivered versus goods-only optima, equal-price allocations, mandatory rules and search limits.
 END_MODULE_MAP
 """
 
@@ -21,6 +24,7 @@ from compare_connector.grocery_pricing import native_promotions
 from compare_connector.models_output import SaleTerms
 from compare_connector.promotion_rules import OfferPromotion, ShopperProfile
 
+from .test_basket_promotions import _tied_rules
 from .test_checkout import _inputs, _offer, _plan, _rate, _spend, _tea
 
 
@@ -44,6 +48,41 @@ def _options(rules, *rates, **delivery):
 
 def _applied(order):
     return {a.promotion_id: a.discount_rub for a in order.applications if a.applied}
+
+
+@pytest.mark.req(
+    "R-COMPARE-CHECKOUT.basket",
+    "R-COMPARE-CHECKOUT.delivery",
+    "R-COMPARE-CHECKOUT.budget",
+    "R-BASKET-PROMOTIONS.compatibility",
+)
+def test_checkout_prices_tied_groups_consistently_and_keeps_repeat_search_bounded():
+    from compare_connector.basket_lines import BasketLine
+
+    def cart(shared, units):
+        names = ("milk", "tea", "bread", "juice")
+        lines = [BasketLine(query=q, unit="package", quantity=units) for q in names]
+        offers = [
+            [_offer(pid, 100, title=q, store="1", sale_terms=SaleTerms(available=units))]
+            for pid, q in zip((shared, "b", "c", "d"), names, strict=True)
+        ]
+        rules = [{**rule.model_dump(), "max_applications": units} for rule in _tied_rules(shared)]
+        return _inputs(*offers, queries=names, lines=lines), rules
+
+    inputs, rules = cart("a", 64)  # 65 x 65 repeat counts, including declines, exceed the existing cap.
+    limited = _plan(inputs, options=_options(rules, _rate("1", 0)))
+    assert not limited.complete and "promotion_limit" in limited.gaps
+    assert limited.goods_savings_rub is limited.net_savings_rub is limited.delivery.recommendation is None
+
+    for shared in ("z", "a"):
+        inputs, rules = cart(shared, 1)
+        goods = _plan(inputs, options={"profile": {}, "rules": rules})
+        delivered = _plan(inputs, options=_options(rules[::-1], _rate("1", 0)))
+        assert goods.complete and delivered.complete and delivered.delivery.complete
+        assert goods.standard_goods_rub == delivered.standard_total_rub == 400
+        assert goods.personalized_goods_rub == delivered.personalized_goods_rub == delivered.total_rub == 280
+        assert goods.goods_savings_rub == delivered.net_savings_rub == 120
+        assert goods.selected == delivered.selected and _applied(delivered.selected[0]) == {"mix": 50, "bundle": 70}
 
 
 @pytest.mark.req("R-COMPARE-CHECKOUT.basket", "R-BASKET-PROMOTIONS.compatibility")

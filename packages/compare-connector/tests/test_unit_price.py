@@ -8,6 +8,7 @@ PURPOSE: Prove R-COMPARE-UNIT-PRICE: pure deterministic extraction of weight/vol
 SCOPE: Pure compare_connector.unit_price helpers and compare_prices / pick_card_candidate with stubbed sources; no network.
 DEPENDS: pytest; fastmcp.exceptions.ToolError; compare_connector.{decide, identity, models_output, server, unit_price}.
 LINKS: M-COMPARE; M-COMPARE-DECIDE; M-COMPARE-UNIT-PRICE; R-COMPARE-UNIT-PRICE; R-NO-FABRICATION.
+KEYWORDS: ellipsis, range endpoints, multipack, shrinkflation.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   test_extract_quantity_*: Verify weight, volume, pack counts, multipacks, tech-spec/range/year guards and ambiguity.
@@ -118,6 +119,16 @@ def test_extract_quantity_parses_weights_volumes_packs_and_multipacks(text: str,
 def test_extract_quantity_ignores_tech_specs_ranges_years_and_ambiguity(text: str) -> None:
     assert extract_quantity(text) is None
     assert extract_quantities(text) == {}
+
+
+@pytest.mark.req("R-COMPARE-UNIT-PRICE.extract", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    "measure",
+    ["150…250 г", "150 г...250 г", "0,25 кг … 0,35 кг", "150 г – 250 г", "менее 250 г", "250 г и более"],
+)
+def test_extract_quantity_ignores_both_endpoints_but_keeps_a_separate_count(measure: str) -> None:
+    assert extract_quantity(f"Чай {measure}") is None
+    assert extract_quantities(f"Подгузники {measure}, 44 шт") == {"pcs": 44.0}
 
 
 # END_BLOCK_PURE_EXTRACTION_TESTS

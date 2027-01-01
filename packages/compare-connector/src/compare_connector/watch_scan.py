@@ -7,8 +7,10 @@ SCOPE: Reuse the ordinary comparison path, selection, pacing, isolation and sour
 DEPENDS: mcp_core.grocery_watch, grocery_location, offer_context, watchlist, kit, source_selection, sources;
          compare_connector.server (lazy), offer_flow, freshness, basket_lines, decide, unit_price, watch_models, watch_groups, deals.
 LINKS: M-WATCH-SCAN; M-WATCH-MODELS; M-GROCERY-WATCH; M-COMPARE; R-GROCERY-WATCH.identity;
-       R-GROCERY-WATCH.coverage; R-GROCERY-WATCH.promotions; R-PRICE-WATCHLIST; R-READ-ONLY;
+       R-GROCERY-WATCH.coverage; R-GROCERY-WATCH.promotions; R-GROCERY-WATCH.storage;
+       R-GROCERY-WATCH.transitions; R-PRICE-WATCHLIST; R-READ-ONLY;
        R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy; R-GROCERY-LOCATION.evidence.
+KEYWORDS: cancellation, unpublished events, page budget, source pauses.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _sources, _coverage: Authorize before dispatch. Check coverage, freshness, structured failures and pauses.
@@ -17,7 +19,8 @@ START_MODULE_MAP
   _clocks: Reassess both field clocks and any requested card confirmation, without a second card lookup.
   _native_answer: Tie a retained promotion to its exact source answer, independently of payload age.
   _fetch: Same public comparison path as compare_prices; request-scoped freshness, optional native facts.
-  run_watchlist_scan: Serialize watches within a leased page; commit signals and receipts together.
+  _Batch.collect, _Batch.append: Persist pauses immediately, preview page capacity, then recheck age and commit receipts.
+  run_watchlist_scan: Collect then publish one bounded page under a single lease.
   compare_watchlist_scan: Compact public MCP boundary; no path, prices, source replies or scheduler inputs.
 END_MODULE_MAP
 """
@@ -30,8 +33,8 @@ import math
 import re
 import sqlite3
 from collections import Counter
-from collections.abc import Callable
-from contextlib import ExitStack
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -907,6 +910,20 @@ def _length(response: WatchScanResponse) -> int:
     return len(json.dumps(response.model_dump(mode="json"), ensure_ascii=False))
 
 
+@contextmanager
+def _diagnostics(check: WatchCheck) -> Iterator[None]:
+    """Keep failures local to one watch in both phases of the scan."""
+    try:
+        yield
+    except WatchGap as exc:
+        check.warnings.append(str(exc))
+    except (sqlite3.Error, OSError):
+        check.status = "error"
+        check.warnings.append("watchlist_db_error")
+    except (ValueError, TypeError, OverflowError, RecursionError):
+        check.warnings.append("invalid_evidence_or_checkpoint")
+
+
 @dataclass(slots=True)
 class _Batch:
     path: Path
@@ -929,7 +946,7 @@ class _Batch:
             check.paused_sources.update(failures)
             self.ledger.pause(failures)
 
-    async def check(self, watch: WatchItem, check: WatchCheck, response: WatchScanResponse) -> None:
+    async def collect(self, watch: WatchItem, check: WatchCheck) -> tuple[_Reply, dict[str, SourceOutcome]] | None:
         self.ledger.verify(watch)
         names = _sources(watch, self.opts, self.chosen)
         active = []
@@ -943,7 +960,7 @@ class _Batch:
                 active.append(name)
         if not active:
             check.status = "skipped"
-            return
+            return None
         cache_key = (watch.query, tuple(active))
         reply = self.cache.get(cache_key)
         if not reply or self.clock() - reply.started > _MAX_AGE:
@@ -958,12 +975,40 @@ class _Batch:
                 self._remember(failed, active, check)
                 check.status = "error"
                 check.source_errors.update({name: fields.get("error_code") or "search_failed" for name in active})
-                return
+                return None
             self._remember(reply.result.source_outcomes, active, check)
-        now = self.clock()
         outcomes = _coverage(reply, watch.query, active, check)
         self.cache[cache_key] = reply
-        matches = _observations(watch, self.opts, reply, outcomes, now)
+        return reply, outcomes
+
+    def append(
+        self,
+        watch: WatchItem,
+        check: WatchCheck,
+        response: WatchScanResponse,
+        ready: tuple[_Reply, dict[str, SourceOutcome]] | None,
+        *,
+        commit: bool,
+    ) -> bool:
+        if ready is not None:
+            with _diagnostics(check):
+                self._evaluate(watch, check, response, *ready, commit=commit)
+            if response.checks and "event_budget" in check.warnings:
+                return False
+        response.checks.append(check)
+        return True
+
+    def _evaluate(
+        self,
+        watch: WatchItem,
+        check: WatchCheck,
+        response: WatchScanResponse,
+        reply: _Reply,
+        outcomes: dict[str, SourceOutcome],
+        *,
+        commit: bool,
+    ) -> None:
+        matches = _observations(watch, self.opts, reply, outcomes, self.clock())
         check.unscoped_history_count = sum(history_count(self.path, item) for item in matches)
         # Keep room for diagnostics. Never discard an event after marking it delivered.
         steps = self.ledger.accept(
@@ -972,6 +1017,7 @@ class _Batch:
             _trigger_policy(self.opts),
             multiple=bool(self.opts.category or self.opts.brand),
             remaining_chars=36_000 - _length(response),
+            commit=commit,
         )
         response.events.extend(event for step in steps for event in step.events)
         check.matched = len(steps)
@@ -986,7 +1032,7 @@ class _Batch:
 # PURPOSE: One externally invoked, cursor-bounded pass. Never require an already computed price.
 # INPUTS: Optional strict watch id and filters; CLI-only local path; internal fresh search and promo callbacks.
 # OUTPUTS: New events and checks; complete=False on gaps, failed checks or another page.
-# SIDE_EFFECTS: Selected public reads and opt-in local state only. No background work or delivery.
+# SIDE_EFFECTS: Pauses survive cancellation. No checkpoint writes before the last search on this page.
 async def run_watchlist_scan(
     search: PriceSearch | None = None,
     *,
@@ -1031,24 +1077,29 @@ async def run_watchlist_scan(
         with scan_lease(path) as ledger:
             paused = ledger.pauses(clock(), opts.confirmed_pauses)
             batch = _Batch(path, ledger, opts, search, promotions, clock, chosen, paused, {})
-            for watch in watches:
-                if len(answer.checks) >= _BATCH_SIZE or _length(answer) >= 36_000:
-                    answer.next_after_watch_id = answer.checks[-1].watch_id
-                    break
+            pending = []
+            preview = WatchScanResponse(enabled=True, warnings=list(answer.warnings))
+            page = watches[:_BATCH_SIZE]
+            for watch in page:
                 check = WatchCheck(watch_id=watch.watch_id, status="inconclusive")
-                try:
-                    await batch.check(watch, check, answer)
-                except WatchGap as exc:
-                    if str(exc) == "event_budget" and answer.checks:
-                        answer.next_after_watch_id = answer.checks[-1].watch_id
+                ready = None
+                with _diagnostics(check):
+                    ready = await batch.collect(watch, check)
+                pending.append((watch, check, ready))
+                # Preview only while deciding whether to dispatch another search. An item that
+                # exceeds the event budget must remain available on the next page.
+                if len(pending) < len(page):
+                    if not batch.append(watch, check.model_copy(deep=True), preview, ready, commit=False):
                         break
-                    check.warnings.append(str(exc))
-                except (sqlite3.Error, OSError):
-                    check.status = "error"
-                    check.warnings.append("watchlist_db_error")
-                except (ValueError, TypeError, OverflowError, RecursionError):
-                    check.warnings.append("invalid_evidence_or_checkpoint")
-                answer.checks.append(check)
+                    if _length(preview) >= 36_000:
+                        break
+
+            # Reassess age and saved identity under the lease. No await after the first receipt.
+            for watch, check, ready in pending:
+                if _length(answer) >= 36_000 or not batch.append(watch, check, answer, ready, commit=True):
+                    break
+            if len(answer.checks) < len(watches):
+                answer.next_after_watch_id = answer.checks[-1].watch_id
         answer.complete = (
             not answer.warnings
             and answer.next_after_watch_id is None

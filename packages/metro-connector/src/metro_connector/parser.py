@@ -88,6 +88,9 @@ _PACK_MEASURE_RE = re.compile(
     re.IGNORECASE,
 )
 _MULTIPACK_RE = re.compile(r"\d+\s*[xх×*]\s*\d+", re.IGNORECASE)
+_COUNT_BEFORE_MEASURE = re.compile(r"\d+\s*(?:[а-яё]{1,12}\.?\s+)?по\s+$", re.IGNORECASE)
+_COUNT_AFTER_MEASURE = re.compile(r"\.?\s*[xх×*]\s*\d+", re.IGNORECASE)
+_PACK_TOTAL = re.compile(r"\b(?:всего|итого|общий вес|общая масса|общий объ[её]м|масса нетто)\s*:?\s*$", re.IGNORECASE)
 
 
 # START_BLOCK_INPUT_VALIDATION
@@ -230,7 +233,22 @@ def parse_pack_measure(text: str) -> tuple[int | None, int | None]:
     matches = list(_PACK_MEASURE_RE.finditer(cleaned))
     if not matches:
         return None, None
-    last = matches[-1]
+    # A component in “125 г × 2” or “2 пачки по 125 г” is not the sale unit.
+    # Keep a separately stated total, but never add or multiply ambiguous pack measures here.
+    standalone = [
+        m
+        for m in matches
+        if not _COUNT_BEFORE_MEASURE.search(cleaned[: m.start(1)]) and not _COUNT_AFTER_MEASURE.match(cleaned, m.end())
+    ]
+    if len(standalone) != len(matches):
+        if len(standalone) != 1 or len(matches) != 2:
+            return None, None
+        total = standalone[0]
+        # “250 г (2 пачки по 125 г)” or “125 г × 2, всего 250 г”, not the weight of a gift.
+        breakdown = total is matches[0] and cleaned[total.end() :].lstrip().startswith("(")
+        if not breakdown and not _PACK_TOTAL.search(cleaned[: total.start(1)]):
+            return None, None
+    last = standalone[-1]
     unit = last.group(2).lower()
     try:
         amount = float(last.group(1).replace(",", "."))

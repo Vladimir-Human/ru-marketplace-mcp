@@ -541,6 +541,9 @@ def test_matrix_accepts_ozon_product_slug_with_query() -> None:
     [
         (1000, 1050, "101", {"listing_rub": 1000, "card_rub": 1050}),
         (1000.0, 1050.0, "101", {"listing_rub": 1000, "card_rub": 1050}),
+        (94.99, 95.01, "101", None),
+        (94, 95.01, "101", None),
+        (94.99, 95, "101", None),
         (1000, 1000, "101", None),
         (None, 1050, "101", None),
         (1000, None, "101", None),
@@ -744,6 +747,14 @@ def test_a_marketplace_still_paused_is_skipped_without_a_call(
     assert skipped["listing"]["requests"] == 0 and skipped["card"] is None
     out = capsys.readouterr().out
     assert "megamarket: paused by the marketplace until 2026-11-17 16:51:36 UTC; listing probe skipped" in out
+
+
+@pytest.mark.req("R-LIVE-MATRIX.guard")
+def test_interrupted_probe_needs_at_least_one_more_request(matrix_edges):
+    row = _history_row("ozon", listing_requests=4)
+    row["listing"].update(error_code="budget_interrupted", state="inconclusive")
+    assert matrix_edges.matrix._expected_cost([row], "ozon", "listing") == 5
+    assert row["listing"]["requests"] == 4
 
 
 @pytest.mark.req("R-LIVE-PAUSE")

@@ -1,13 +1,16 @@
 """One source answer must remain one piece of evidence, even through a copied offer.
 
 START_MODULE_CONTRACT
-PURPOSE: Bind receipts to the correct search row and require scoped, opt-in price history.
-SCOPE: Simulated typed native adapter, actual receipt/cache flow, local temporary SQLite only.
+PURPOSE: Bind receipts to the correct search row, order repeat quotes by price evidence and require opt-in history.
+SCOPE: Simulated typed native adapter, actual receipt/cache flow and ranking, local temporary SQLite only.
 DEPENDS: compare_connector.deals, offer_flow, deal_adapters, watch_scan; mcp_core.price_history, cache, watchlist.
-LINKS: M-COMPARE-DEALS; M-COMPARE-DEAL-HISTORY; R-COMPARE-GROCERY-DEALS.history; R-OFFER-FRESHNESS.observation.
+LINKS: M-COMPARE-DEALS; M-COMPARE-DEAL-HISTORY; R-COMPARE-GROCERY-DEALS.history; R-COMPARE-GROCERY-DEALS.ranking;
+       R-COMPARE-GROCERY-DEALS.pagination; R-OFFER-FRESHNESS.observation; R-NO-FABRICATION.
+KEYWORDS: late cache reply, duplicate markdown, receipt age.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   test_metro_*: Separate contradictory single-pack evidence from confirmed quantity tiers and stock.
+  test_search_* / test_rank_*: Resolve same-listing denials and repeat quotes before discount filters.
   test_transfer_*: Keep terms on their exact annotated copy; never load again or borrow another row.
   test_receipt_*: The original load, not the answer clock, controls freshness.
   test_history_*: Compare only prior eligible observations from this branch, pack and channel.
@@ -254,6 +257,65 @@ def test_rank_resolves_direct_observations_in_both_orders_and_keeps_independent_
         result = rank_deals(request, candidates, now=START + timedelta(minutes=1))
         assert [row.promotion_price_rub for row in result.promotions] == ([80] if minutes < 0 else [])
         assert [row.conditional_price_rub for row in result.alternatives] == [65]
+
+
+@pytest.mark.req(
+    "R-COMPARE-GROCERY-DEALS.ranking", "R-COMPARE-GROCERY-DEALS.pagination", "R-OFFER-FRESHNESS.observation"
+)
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    ("cached_price", "fetched", "priced", "minimum", "expected"),
+    [
+        (610, 24, 24, None, [(650, 46)]),
+        (610, 24, 24, 20, []),  # Only the superseded price would clear 20% off 800.
+        (610, 50, 50, None, [(610, 50)]),
+        (610, 50, 24, None, [(650, 46)]),  # A later fetch and stock observation cannot renew the price.
+        (650, 24, 24, None, [(650, 46)]),  # Even identical prices must keep the newer receipt.
+    ],
+)
+def test_rank_rediscovered_sale_by_price_evidence_before_filters(
+    reverse, cached_price, fetched, priced, minimum, expected
+):
+    def sale(amount, loaded, observed, answered, *, cached):
+        stamp = START.replace(second=loaded)
+        offer = MarketOffer(
+            source="globus",
+            store_key="5011",
+            product_id="k",
+            title="Кофе 500 г",
+            price_rub=amount,
+            price_kind="regular",
+            in_stock=True,
+            sale_terms=SaleTerms(available=10),
+            freshness=OfferFreshness(
+                data_origin="cache" if cached else "search_result",
+                cache_hit=cached,
+                fetched_at=stamp,
+                price_observed_at=START.replace(second=observed),
+                stock_observed_at=stamp,
+            ),
+        )
+        return DealCandidate(
+            offer,
+            terms=(DealTerms(promotion_type="direct_discount", old_price_rub=800),),
+            observed_at=START.replace(second=answered).isoformat(),
+            region="R1",
+            fresh=True,
+        )
+
+    request = DealRequest(
+        query="кофе",
+        sources=["globus"],
+        in_stock_only=True,
+        freshness={"require_fresh": True, "max_age_s": 60},
+        min_discount_pct=minimum,
+    )
+    current = sale(650, 46, 46, 46, cached=False)
+    repeat = sale(cached_price, fetched, priced, 50, cached=True)
+    candidates = [repeat, current] if reverse else [current, repeat]
+    result = rank_deals(request, candidates, now=START.replace(second=51))
+    assert [(row.promotion_price_rub, row.freshness.fetched_at.second) for row in result.promotions] == expected
+    assert not result.alternatives and result.total_matches == len(expected)
 
 
 @pytest.fixture

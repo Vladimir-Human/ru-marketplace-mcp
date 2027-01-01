@@ -6,9 +6,11 @@ SCOPE: Offline quote_line, BasketOfferRef and StoreBasketTotal. No transport or 
 DEPENDS: compare_connector.basket, basket_lines, basket_promotions, models_output, promotion_rules; pytest.
 LINKS: M-BASKET-PROMOTIONS; R-BASKET-PROMOTIONS.groups; R-BASKET-PROMOTIONS.threshold;
        R-BASKET-PROMOTIONS.compatibility; R-BASKET-PROMOTIONS.safety; R-COMPARE-BASKET; R-NO-FABRICATION.
+KEYWORDS: equal prices, SKU renaming, shared stock, mandatory discounts.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _ref: Real quantity quote with optional internal evidence that is not a wire price.
+  _tied_rules: Two compatible groups competing for one of several equally priced packs.
   test_*: Store, group and delivery totals; eligibility, ambiguity, compatibility and spending limits.
 END_MODULE_MAP
 """
@@ -309,6 +311,68 @@ def test_two_fixed_replacements_may_not_spend_the_same_boxes_twice():
     one = _rule("pair", "multi_buy", groups=[_skus("a", quantity=2)], bundle_price_rub=120, stackability="stackable")
     two = _rule("mix", "bundle", groups=[_skus("a"), _skus("b")], bundle_price_rub=50, stackability="stackable")
     assert _price(items, one, two).total_rub == 150
+
+
+def _tied_rules(shared, *, name="mix", selection="cheapest"):
+    mix = _rule(
+        name,
+        "mix_match",
+        groups=[_skus(shared, "b", "c", quantity=2)],
+        selection=selection,
+        discount_rub=50,
+        stackability="stackable",
+    )
+    bundle = _rule("bundle", "bundle", groups=[_skus(shared), _skus("d")], discount_rub=70, stackability="stackable")
+    return mix, bundle
+
+
+@pytest.mark.req("R-BASKET-PROMOTIONS.groups", "R-BASKET-PROMOTIONS.compatibility", "R-BASKET-PROMOTIONS.safety")
+@pytest.mark.parametrize("name", ["any", "mix"])  # Before or after the fixed bundle in the solver.
+@pytest.mark.parametrize(("selection", "forced"), [("cheapest", 90), ("most_expensive", 110)])
+def test_tied_groups_use_distinct_packs_regardless_of_sku_spelling(name, selection, forced):
+    for shared in ("z", "a"):
+        items = {pid: _ref(pid, 100, stock=1) for pid in (shared, "b", "c", "d")}
+        mix, bundle = _tied_rules(shared, name=name, selection=selection)
+        # A strictly preferred pack cannot be exchanged, even for a better combined price.
+        strict = {**items, shared: _ref(shared, forced)}
+        assert _price(strict, mix, bundle).total_rub == 300 + forced - 70
+        assert _price(strict, mix.model_copy(update={"priority": 1}), bundle).total_rub == 300 + forced - 50
+        short = {key: item for key, item in items.items() if key != "c"}
+        assert _price(short, mix, bundle).total_rub == 230
+        unknown = _price({**items, "b": _ref("b", 100, 2, stock=None)}, mix, bundle)
+        assert unknown.total_rub == 500 and not any(app.applied for app in unknown.applications)
+
+        result = _price(items, mix, bundle)
+        assert result == _price(dict(reversed(items.items())), bundle, mix)
+        assert result.total_rub == 280 and not result.warnings
+        assert {
+            app.kind: sorted((p.product_id, p.sale_units) for p in app.participants)
+            for app in result.applications
+            if app.applied
+        } == {"mix_match": [("b", 1), ("c", 1)], "bundle": sorted([(shared, 1), ("d", 1)])}
+
+
+@pytest.mark.req("R-BASKET-PROMOTIONS.groups", "R-BASKET-PROMOTIONS.compatibility", "R-BASKET-PROMOTIONS.threshold")
+def test_two_tied_groups_can_each_move_one_pack_without_skipping_an_automatic_price():
+    items = {
+        "a": _ref("a", 100, 2, category="fruit"),
+        "b": _ref("b", 100, 2, category="fruit"),
+        "c": _ref("c", 100, category="other"),
+        "d": _ref("d", 100, category="other"),
+    }
+    common = {"stackability": "stackable"}
+    first = _rule("first", "mix_match", groups=[{"category": "fruit", "quantity": 2}], discount_rub=50, **common)
+    second = _rule("second", "mix_match", groups=[_skus("b", "c", quantity=2)], discount_rub=30, **common)
+    third = _rule("third", "bundle", groups=[_skus("a"), _skus("d")], discount_rub=70, **common)
+    post = _rule("post", min_spend_rub=480, spend_basis="after_discounts", discount_rub=100, **common)
+    # Moving a -> b requires moving b -> c. The actual net spend is then below 480.
+    result = _price(items, first, second, third, post)
+    assert result.total_rub == 450
+    assert {
+        app.promotion_id: sorted((p.product_id, p.sale_units) for p in app.participants)
+        for app in result.applications
+        if app.applied
+    } == {"first": [("a", 1), ("b", 1)], "second": [("b", 1), ("c", 1)], "third": [("a", 1), ("d", 1)]}
 
 
 @pytest.mark.req("R-BASKET-PROMOTIONS.safety", "R-GROCERY-PRICING.offer")

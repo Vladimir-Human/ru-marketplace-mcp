@@ -5,9 +5,11 @@ PURPOSE: Bind text output to the same order, fees and evidence as the checkout r
 SCOPE: Read-only projections for text and Markdown. Do not use ordinary picks to fill gaps in a quote.
 DEPENDS: checkout_context, delivery, stdlib math and re.
 LINKS: M-CHECKOUT-EXPORT; M-COMPARE-EXPORT; R-COMPARE-EXPORT.basket-formats; R-COMPARE-CHECKOUT.delivery.
+KEYWORDS: quantity tier, replacement discount, kopeck, savings.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _orders: Match every request line once and bind its order to the first charged plan.
+  _line_basis: Keep a quantity quote apart from the regular amounts used by replacement discounts.
   _line / _group: Project only the selected identifiers, amounts and evidence.
   checkout_text / shelf_text: Keep unavailable, partial, standard and personalized results separate.
 END_MODULE_MAP
@@ -51,9 +53,20 @@ def _point(order: DeliveryGroup | CheckoutOrder) -> str:
     return f"{_id(order.source)}:{_id(order.store_key)}"
 
 
+# START_BLOCK_SELECTED_ORDERS
+def _line_basis(row: CheckoutLine, order: CheckoutOrder) -> float:
+    # _orders retains only applied rules. They replace the entire tier quote, never stack with it.
+    return row.regular_total_rub if order.applications else row.line_total_rub
+
+
 def _line(row: CheckoutLine, order: CheckoutOrder, item: dict[str, Any]) -> str:
     _require(row.sale_units > 0 and row.in_stock is not False)
-    _require(all(_cents(n) > 0 for n in (row.price_rub, row.line_total_rub, row.regular_total_rub)))
+    price, quoted, regular = map(_cents, (row.price_rub, row.line_total_rub, row.regular_total_rub))
+    _require(min(price, quoted, regular) > 0 and (row.estimated or price * row.sale_units == regular))
+    if row.quoted_min_qty is None:
+        _require(quoted == regular)
+    else:
+        _require(not row.estimated and 2 <= row.quoted_min_qty <= row.sale_units and quoted <= regular)
     parts = [f"{row.line}. {_point(order)}", _id(row.product_id)]
     if row.variant_id:
         parts.append(_id(row.variant_id))
@@ -78,7 +91,7 @@ def _line(row: CheckoutLine, order: CheckoutOrder, item: dict[str, Any]) -> str:
             parts.append(f"{name} {qty:g} {unit}")
     else:
         _require(row.requested_quantity is None and row.purchased_quantity is None and row.sale_units == 1)
-    parts += [f"{row.sale_units} sale units", _money(row.price_rub), f"Line: {_money(row.line_total_rub)}"]
+    parts += [f"{row.sale_units} sale units", _money(row.price_rub), f"Line: {_money(_line_basis(row, order))}"]
     if row.estimated:
         parts.append("estimate")
     if row.substitutions:
@@ -101,10 +114,12 @@ def _line(row: CheckoutLine, order: CheckoutOrder, item: dict[str, Any]) -> str:
 
 def _group(order: CheckoutOrder, group: DeliveryGroup | None) -> list[str]:
     positions = sorted(line.line for line in order.lines)
-    result = [
-        f"{_point(order)} · lines {', '.join(map(str, positions))}",
-        f"Before discounts: {_money(order.base_goods_rub)}",
-    ]
+    result = [f"{_point(order)} · lines {', '.join(map(str, positions))}"]
+    quote = _cents(order.base_goods_rub)
+    basis = sum(_cents(_line_basis(row, order)) for row in order.lines)
+    if basis != quote:
+        result.append(f"Replaced tier quote: {_money(order.base_goods_rub)}")
+    result.append(f"Before discounts: {_money(basis / 100)}")
     participants = {(row.product_id, row.variant_id) for row in order.lines}
     reductions = 0
     for app in order.applications:
@@ -115,7 +130,8 @@ def _group(order: CheckoutOrder, group: DeliveryGroup | None) -> list[str]:
     if order.omitted_applications:
         result.append("Discount details omitted")
     else:
-        _require(_cents(order.base_goods_rub) - reductions == _cents(order.goods_rub))
+        paid = _cents(order.goods_rub)
+        _require(basis - reductions == paid and (not order.applications or paid < quote))
     result.append(f"Subtotal: {_money(order.goods_rub)}")
     if group:
         _require(
@@ -168,6 +184,9 @@ def _orders(data: dict[str, Any], report: dict[str, Any], plan: DeliveryPlan | N
     return [*map(rows.__getitem__, sorted(rows)), *totals], complete
 
 
+# END_BLOCK_SELECTED_ORDERS
+
+
 def _receipt(data: dict[str, Any]) -> list[str]:
     report = data["checkout"]
     delivery = report.get("delivery")
@@ -213,6 +232,13 @@ def _receipt(data: dict[str, Any]) -> list[str]:
                 result.append(f"Saving vs standard checkout: {_money(saving, signed=True)}")
     else:
         result += [f"Goods: {_money(report['personalized_goods_rub'])}", "Delivery and fees: —"]
+        if complete and (saving := report.get("goods_savings_rub")) is not None:
+            standard = report["standard_goods_rub"]
+            _require(_cents(standard) - _cents(report["personalized_goods_rub"]) == round(saving * 100))
+            result += [
+                f"Standard goods: {_money(standard)}",
+                f"Saving vs standard goods: {_money(saving, signed=True)}",
+            ]
     return result + rows
 
 

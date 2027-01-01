@@ -8,6 +8,7 @@ context manager alive; resuming never searches for tabs or navigates again.
 # SCOPE: Bounded process-local leases, immutable lifetime, idle expiry and snapshots.
 # DEPENDS: mcp_core.errors,transport.chrome_cdp,transport.lifecycle; stdlib asyncio,hashlib,json,time.
 # LINKS: M-BROWSER-HANDOFF; M-CHROME-CDP; M-ERRORS; M-RUNTIME; M-BROWSER-LIFECYCLE; R-MANAGED-LIFECYCLE.shutdown; R-NAV-HOSTS.invariant; R-EARLY-BLOCK-HANDOFF.handoff.
+# KEYWORDS: cleanup ownership, cancelled waiter, duplicate tab, idle deadline.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # HandoffBusyError: Distinguish concurrent reads from a full retention registry.
@@ -20,7 +21,7 @@ context manager alive; resuming never searches for tabs or navigates again.
 # get_handoff_id: Expose an opaque handle only for a live exact-operation lease.
 # _next_request: Bound each idle queue wait by the earlier idle/lifetime deadline.
 # _run: Own one page, service queued reads and settle callers on every exit.
-# _stop: Shield owned cleanup from repeated cancellation.
+# _stop: Wait for worker cleanup without swallowing cancellation of the waiting caller.
 # close_handoffs: Release all owned tabs during graceful shutdown.
 # handoff_diagnostics: Inspect registry budgets without browser operations.
 # snapshot_handoff: Capture only the calling client's live retained page.
@@ -382,14 +383,15 @@ async def _stop(lease: _Lease) -> None:
         if not lease.cleaning and not lease.task.cancelling():
             lease.task.cancel()
         try:
-            await asyncio.shield(lease.task)
-        except asyncio.CancelledError:
-            pass
+            # Wait for completion only: worker cancellation is expected, but
+            # cancelling the waiter must stop that caller without cancelling cleanup.
+            await asyncio.wait({lease.task})
+            if not lease.task.cancelled():
+                lease.task.result()
         finally:
             # A task cancelled before its first instruction never enters _run's
             # finally block. Remove only that lease, never its replacement.
-            # A second caller cancellation may interrupt this shield while
-            # transport cleanup continues; _run still owns that registry slot.
+            # If the wait was cancelled mid-cleanup, _run still owns the slot.
             if lease.task.done():
                 for key, registered in tuple(_leases.items()):
                     if registered is lease:

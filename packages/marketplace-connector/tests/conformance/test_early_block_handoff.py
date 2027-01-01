@@ -11,6 +11,7 @@ provider, cleaning-race failure, duplicate unblock tabs) and passes after the fi
 # SCOPE: Offline fakes at transport/browser boundaries only; real connector/error/handoff/CLI logic.
 # DEPENDS: pytest; FastMCP ToolError; workspace connectors; mcp_core errors/handoff; marketplace_connector cli.
 # LINKS: M-CHALLENGE; M-ERRORS; M-BROWSER-HANDOFF; M-UNBLOCK; R-EARLY-BLOCK-HANDOFF.
+# KEYWORDS: duplicate tab, late cancellation, refusal wall, parser drift.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _err: Parse a raised ToolError JSON envelope.
@@ -27,7 +28,7 @@ provider, cleaning-race failure, duplicate unblock tabs) and passes after the fi
 # test_cian_*: 200 HTML challenge, 429 rate_limited, card challenge title, selfcheck 200 captchaRequired.
 # test_detmir_*: 200 challenge HTML maps to challenge_required with non-broken user_action.
 # test_challenge_user_action_*: Non-unblock providers never emit broken `marketplace-mcp unblock <source>`.
-# test_handoff_*: Cleaning-lease race recovery and diagnostics challenge/reveal metadata.
+# test_handoff_*: Cleanup ownership, waiting caller cancellation and challenge/reveal metadata.
 # test_unblock_*: Reuse existing challenge tab when Chrome already running and surface rate-limited sources.
 # END_MODULE_MAP
 
@@ -903,6 +904,70 @@ async def test_handoff_cleaning_lease_waits_for_cleanup_and_opens_fresh_page(mon
     finally:
         release_cleanup.set()
         await handoff.close_handoffs()
+
+
+@pytest.mark.req("R-EARLY-BLOCK-HANDOFF.handoff")
+async def test_handoff_cancelled_waiter_does_not_replace_cleaning_lease(monkeypatch, tmp_path):
+    monkeypatch.setenv("CHROME_CHALLENGE_HANDOFF_S", "30")
+    monkeypatch.setattr(chrome_cdp, "SCRAPING_PROFILE", str(tmp_path / "test-browser"))
+    monkeypatch.setattr(chrome_cdp, "HEADLESS", False)
+    monkeypatch.setattr(chrome_cdp, "STEALTH", False)
+    monkeypatch.setattr(chrome_cdp, "reveal_owned_page", AsyncMock(return_value=True))
+    closing = asyncio.Event()
+    release = asyncio.Event()
+    waiting = asyncio.Event()
+    pages = []
+
+    @asynccontextmanager
+    async def open_page(url, wait_ms=0, *, allowed_hosts=None):
+        page = SimpleNamespace(url=url, closed=False)
+        pages.append(page)
+        try:
+            yield page
+        finally:
+            if page is pages[0]:
+                closing.set()
+                await release.wait()
+            page.closed = True
+
+    stop = handoff._stop
+
+    async def observe_stop(lease):
+        waiting.set()
+        await stop(lease)
+
+    monkeypatch.setattr(chrome_cdp, "open_page", open_page)
+    monkeypatch.setattr(handoff, "_stop", observe_stop)
+    operation = {"url": "https://shop.test/fixture", "scope": "cancel-clean", "operation": "search"}
+    key = handoff._key(**operation)
+
+    def call(reader):
+        return handoff.read_with_handoff(
+            **operation, wait_ms=0, read=reader, challenge=lambda p: p.get("challenge"), allowed_hosts={"shop.test"}
+        )
+
+    async with asyncio.timeout(2):
+        _, expiry = await call(AsyncMock(return_value={"challenge": "cloudflare"}))
+        assert expiry is not None
+        lease = handoff._leases[key]
+        worker = lease.task
+        assert worker is not None
+        try:
+            worker.cancel()
+            await closing.wait()
+            reader = AsyncMock(return_value={"products": ["fresh"]})
+            waiter = asyncio.create_task(call(reader))
+            await waiting.wait()
+            waiter.cancel()
+            await asyncio.gather(waiter, return_exceptions=True)
+            assert (waiter.cancelled(), len(pages), pages[0].closed) == (True, 1, False)
+            assert handoff._leases.get(key) is lease and not worker.done()
+            reader.assert_not_called()
+        finally:
+            release.set()
+            await asyncio.gather(worker, return_exceptions=True)
+        assert pages[0].closed and lease.requests.empty()
+        assert key not in handoff._leases
 
 
 # ------------------------------------ Negative Fixture Controls (No False Blocks) ----

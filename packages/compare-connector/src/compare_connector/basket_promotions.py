@@ -6,10 +6,12 @@ SCOPE: Pure and bounded by basket size, rule count and complete sets. Do not cho
 DEPENDS: basket (types only), grocery_pricing, promotion_rules; stdlib collections.abc, dataclasses, typing.
 LINKS: M-BASKET-PROMOTIONS; M-COMPARE-BASKET; R-BASKET-PROMOTIONS.groups; R-BASKET-PROMOTIONS.threshold;
        R-BASKET-PROMOTIONS.compatibility; R-BASKET-PROMOTIONS.safety; R-COMPARE-BASKET.store; R-NO-FABRICATION.
+KEYWORDS: SKU renaming, equal prices, tied packs, shared stock, merchant priority.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _order: Preserve quoted bases and pool confirmed units of exactly the same SKU only within one store.
-  _match / _basket_candidate: Check every required pool and price one group or entire basket, never allocate.
+  _match / _basket_candidate: Check every required pool and price its initial selection or the entire basket.
+  _assign_units: Resolve collisions only among equally priced members of the same selector.
   _select: Compare only proven combinations, with precedence, spend bases and explicit incompatibilities.
   checkout_choices: Reprice optional coupon submissions without changing automatic prices or stock.
   validate_promotion_rules: Reject untyped, conflicting and unbounded rule sets before any dispatch.
@@ -32,6 +34,7 @@ from compare_connector.promotion_rules import (
     Candidate,
     ExtraPurchase,
     Fact,
+    PromotionGroup,
     PromotionParticipant,
     ShopperProfile,
     assess,
@@ -44,6 +47,7 @@ if TYPE_CHECKING:
 _MAX_LINES = 15
 _MAX_COMBINATIONS = 1 << MAX_BASKET_RULES
 _MAX_SUBMISSIONS = 128  # Per distinct fixed-SKU group. The outer planner also meters total work.
+_Sku = tuple[str, str]
 
 
 # START_BLOCK_CHECKOUT
@@ -156,6 +160,13 @@ class _Match:
     extra_cost: int = 0
 
 
+def _pool(order: _Order, group: PromotionGroup) -> list[Pack]:
+    if group.category is not None:
+        return [p for p in order.packs if p.category == group.category]
+    keys = {(target.product_id, target.variant_id) for target in group.products}
+    return [p for p in order.packs if p.key in keys]
+
+
 def _match(order: _Order, term: BasketPromotionRule) -> _Match:
     """Count whole sets arithmetically. Never expand stock, infer categories or double-use a sale unit."""
     if not term.groups:
@@ -166,13 +177,8 @@ def _match(order: _Order, term: BasketPromotionRule) -> _Match:
     checks: list[Fact] = []
     count = term.max_applications
     for i, group in enumerate(term.groups):
-        if group.category is not None:
-            pool = [p for p in order.packs if p.category == group.category]
-            known = all(p.category for p in order.packs)
-        else:
-            keys = {(target.product_id, target.variant_id) for target in group.products}
-            pool = [p for p in order.packs if p.key in keys]
-            known = all(p.product_id for p in order.packs)
+        pool = _pool(order, group)
+        known = all(p.category if group.category is not None else p.product_id for p in order.packs)
         # Overlapping selectors do not specify which set consumes the shared SKU.
         if any(p.key in seen for p in pool):
             checks.append(("overlapping_groups", None))
@@ -191,6 +197,7 @@ def _match(order: _Order, term: BasketPromotionRule) -> _Match:
             checks.append(("selection_order", None))
             continue
         direction = -1 if term.selection == "most_expensive" else 1
+        # The key stabilizes a standalone receipt, not a claim on a particular tied unit.
         for pack in sorted(pool, key=lambda p: (direction * (p.price or 0), p.key)):
             taken = min(needed, pack.units)
             participants.append(pack.participant(taken))
@@ -334,26 +341,99 @@ def _conflict(left: Candidate, right: Candidate) -> str | None:
     return None
 
 
+# START_CONTRACT: _assign_units
+# PURPOSE: Find a joint allocation without changing the quantity at any selector or price.
+# INPUTS: Purchased packs and a fresh trial of compatible, individually qualified rules.
+# OUTPUTS: Whether the trial fits; each sale unit funds at most one pack/group discount.
+# SIDE_EFFECTS: Replace only the trial records that move, never the input offers or other trials.
+def _assign_units(order: _Order, trial: dict[int, Candidate]) -> bool:
+    free = {pack.key: pack.units for pack in order.packs}
+    for choice in trial.values():
+        if not _order_wide(choice):
+            for p in choice.record.participants:
+                free[p.product_id, p.variant_id] -= p.sale_units
+    if all(n >= 0 for n in free.values()):
+        return True
+    if sum(free.values()) < 0:
+        return False
+
+    # One fixed rule/count combination is a capacity problem, not a new search over
+    # permutations. Pack rates are immovable. Qualified selectors within a rule are disjoint.
+    used: dict[int, dict[_Sku, int]] = {}
+    moves: dict[_Sku, list[tuple[int, list[_Sku]]]] = {key: [] for key in free}
+    for i, choice in trial.items():
+        term = choice.term
+        if not isinstance(term, BasketPromotionRule) or not term.groups:
+            continue
+        used[i] = {(p.product_id, p.variant_id): p.sale_units for p in choice.record.participants}
+        for group in term.groups:
+            by_price: dict[int, list[_Sku]] = {}
+            for pack in _pool(order, group):
+                if pack.price is not None:
+                    by_price.setdefault(pack.price, []).append(pack.key)
+            for tied in by_price.values():
+                if len(tied) > 1:
+                    for key in tied:
+                        moves[key].append((i, tied))
+
+    def route(start: _Sku) -> list[tuple[int, _Sku, _Sku]]:
+        # Shortest residual path to a spare pack, possibly through several other rules.
+        paths: dict[_Sku, list[tuple[int, _Sku, _Sku]]] = {start: []}
+        pending = [start]
+        while pending:
+            source = pending.pop(0)
+            for index, tied in moves[source]:
+                if not used[index].get(source):
+                    continue
+                for target in tied:
+                    if target in paths:
+                        continue
+                    paths[target] = [*paths[source], (index, source, target)]
+                    if free[target] > 0:
+                        return paths[target]
+                    pending.append(target)
+        return []
+
+    changed: set[int] = set()
+    for key in free:
+        while free[key] < 0:
+            path = route(key)
+            if not path:
+                # Every reachable SKU is full and none of its claims can leave that set.
+                return False
+            end = path[-1][2]
+            # Transfer a whole bottleneck at once; never expand a quantity into individual packs.
+            amount = min(-free[key], free[end], *(used[i][source] for i, source, _ in path))
+            free[key] += amount
+            free[end] -= amount
+            for i, source, target in path:
+                used[i][source] -= amount
+                used[i][target] = used[i].get(target, 0) + amount
+                changed.add(i)
+    for i in changed:
+        parts = [pack.participant(used[i][pack.key]) for pack in order.packs if used[i].get(pack.key)]
+        choice = trial[i]
+        trial[i] = replace(choice, record=choice.record.model_copy(update={"participants": parts}))
+    return True
+
+
+# END_CONTRACT: _assign_units
+
+
 def _combine_discounts(
     order: _Order,
-    current: list[Candidate],
+    current: dict[int, Candidate],
     saved: int,
+    index: int,
     choice: Candidate,
-) -> tuple[Candidate | None, str]:
-    for prior in current:
+) -> tuple[dict[int, Candidate] | None, str]:
+    for prior in current.values():
         conflict = _conflict(prior, choice)
         if conflict:
             return None, conflict
-    if not _order_wide(choice):
-        units = {p.key: p.units for p in order.packs}
-        for promotion in [*current, choice]:
-            if _order_wide(promotion):
-                continue
-            for participant in promotion.record.participants:
-                key = participant.product_id, participant.variant_id
-                units[key] -= participant.sale_units
-                if units[key] < 0:
-                    return None, "units_already_used"
+    trial = {**current, index: choice}
+    if not _order_wide(choice) and not _assign_units(order, trial):
+        return None, "units_already_used"
     term = choice.term
     remaining = order.regular - saved
     if term.spend_basis == "after_discounts":
@@ -363,9 +443,10 @@ def _combine_discounts(
     if isinstance(term, BasketPromotionRule) and not term.groups:
         basis = remaining if term.spend_basis == "after_discounts" else order.regular
         choice = replace(choice, subtotal=remaining, discount=_discount(term, basis))
+        trial[index] = choice
     if not 0 < choice.discount < remaining:
         return None, "unsupported_combined_amount"
-    return choice, "alternative_checkout"
+    return trial, "alternative_checkout"
 
 
 def _skips_automatic_price(
@@ -381,7 +462,7 @@ def _skips_automatic_price(
         # Check capacity and exclusions against the entire selection. Only predecessors
         # can affect the amount on which this automatic rule itself would be assessed.
         before = sum(c.discount for i, c in selected.items() if i < index)
-        additional, _ = _combine_discounts(order, list(selected.values()), before, choice)
+        additional, _ = _combine_discounts(order, selected, before, index, choice)
         if additional is not None:
             return True
     return False
@@ -453,13 +534,12 @@ def _select(order: _Order, choices: list[Candidate], profile: ShopperProfile) ->
                 return
             i = stackable[pos]
             for variant in variants[i]:
-                option, _ = _combine_discounts(order, list(selected.values()), saved, variant)
-                if option is None:
+                trial, _ = _combine_discounts(order, selected, saved, i, variant)
+                if trial is None:
                     continue
-                selected[i] = option
-                consider(selected, saved + option.discount)
-                visit(pos + 1, selected, saved + option.discount)
-                del selected[i]
+                total_saved = saved + trial[i].discount
+                consider(trial, total_saved)
+                visit(pos + 1, trial, total_saved)
 
     visit(0, {}, 0)
     return best, warnings
@@ -604,7 +684,7 @@ def _receipt(option: CheckoutChoice) -> BasketPricing:
         else:
             reason = "quoted_tier_preferred"
             if best and choice.eligible:
-                _, reason = _combine_discounts(order, list(best.values()), saved, choice)
+                _, reason = _combine_discounts(order, best, saved, index, choice)
                 if reason == "exclusive" and any(a.term.priority > choice.term.priority for a in best.values()):
                     reason = "higher_priority"
             applications.append(choice.declined(paid, reason))

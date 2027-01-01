@@ -7,9 +7,11 @@ DEPENDS: basket (lazy), basket_lines, basket_promotions, checkout_context, decid
          freshness, grocery_pricing, models_output, promotion_rules, query_norm, mcp_core.redact; dataclasses, itertools, math.
 LINKS: M-COMPARE-CHECKOUT; M-COMPARE-BASKET; R-COMPARE-CHECKOUT.shelf; R-COMPARE-CHECKOUT.basket;
        R-COMPARE-CHECKOUT.delivery; R-COMPARE-CHECKOUT.budget; R-COMPARE-BASKET.store; R-NO-FABRICATION.
+KEYWORDS: conflicting pack size, storefront, merchandise minima.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   personalized_shelf: Independent buyer order on the same comparable everyday candidates.
+  _Pick.detail: Bind the receipt to the selected SKU without reviving a disputed measurement.
   _line_options / _catalog: Keep SKU alternatives until whole-pack, stock, store and fee checks.
   _Quotes: Price one distinct group once through the shared promotion engine.
   _Scenario: Independent standard and buyer results using the delivery solver for actual SKU assignments.
@@ -199,8 +201,11 @@ class _Pick:
         item, quote = self.ref, self.ref.purchase
         if item.price_rub is None:
             raise ValueError("checkout lost its everyday reference price")
-        # Size comes from the selected SKU and the same unambiguous units used to price it.
-        measure = _size(self.offer) if self.offer.sale_terms.basis == "pack" else None
+        quantity, unit = item.package_quantity, item.unit_price_unit
+        if self.offer.sale_terms.basis == "pack":
+            # _size already considered the title. A conflict still allows a pack count, not a size.
+            measure = _size(self.offer)
+            quantity, unit = (float(measure[1]), measure[0]) if measure else (None, None)
         return CheckoutLine(
             line=self.line,
             product_id=item.product_id,
@@ -211,8 +216,8 @@ class _Pick:
             in_stock=item.in_stock,
             price_rub=item.price_rub,
             freshness=item.freshness.model_dump(mode="json") if item.freshness else None,
-            package_quantity=float(measure[1]) if measure else item.package_quantity,
-            unit_price_unit=measure[0] if measure else item.unit_price_unit,
+            package_quantity=quantity,
+            unit_price_unit=unit,
             available_sale_units=self.stock_limit,
             regular_total_rub=quote.regular_total_rub if quote else item.price_rub,
             quoted_min_qty=quote.applied_min_qty if quote else None,
@@ -430,8 +435,15 @@ def _stock_ok(picks: tuple[_Pick, ...], gaps: set[str], require_counts: bool) ->
     # All picks belong to one storefront. Every reported limit constrains the full SKU count.
     for rows in aliases.values():
         units = sum(p.ref.purchase.sale_units if p.ref.purchase else 1 for p in rows)
-        if any(p.stock_limit is not None and units > p.stock_limit for p in rows):
-            return False
+        for pick in rows:
+            limit = pick.stock_limit
+            if limit is None and pick.offer.sale_terms.listing_limit is not None:
+                # A prior maximum can veto a plan, never prove current availability.
+                limit = _available(pick.offer, include_listing_limit=True)
+                if limit is None:
+                    return False
+            if limit is not None and units > limit:
+                return False
         if units > 1 and any(p.stock_limit is None for p in rows):
             gaps.add("stock_unknown")
             if require_counts:

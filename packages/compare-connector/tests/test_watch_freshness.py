@@ -6,10 +6,13 @@ SCOPE: One pinned Globus listing, real TTL lookups, typed age/checkout scenarios
 DEPENDS: compare_connector.watch_scan, offer_flow, deal_adapters, deal_models, models_output; mcp_core.cache,
          grocery_location, watchlist; pytest. No card or marketplace requests.
 LINKS: M-WATCH-SCAN; R-GROCERY-WATCH.coverage; R-GROCERY-WATCH.identity; R-GROCERY-WATCH.promotions;
-       R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy; R-GROCERY-LOCATION.evidence.
+       R-GROCERY-WATCH.storage; R-GROCERY-WATCH.transitions; R-OFFER-FRESHNESS.observation;
+       R-OFFER-FRESHNESS.policy; R-GROCERY-LOCATION.evidence.
+KEYWORDS: field timestamps, delayed publication, retained stock, replay.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   test_globus_*: Captured direct/card prices through the native parser, public ranker and scoped cache.
+  test_fresh_*, test_page_*: Independent field clocks and final age checks on a multi-watch page.
   test_*: Strict checks including stale fields, conflicting selectors, failed confirmations and replay.
 END_MODULE_MAP
 """
@@ -431,6 +434,83 @@ async def test_a_repeated_value_still_advances_its_individual_observation_clock(
     reversed_price = _listing(650, clocks={"price_observed_at": NOW - timedelta(seconds=25)})
     rejected = await _check(local, reversed_price)
     assert not rejected.complete and not rejected.events
+
+
+@pytest.mark.req("R-GROCERY-WATCH.transitions", "R-GROCERY-WATCH.coverage", "R-OFFER-FRESHNESS.observation")
+@pytest.mark.parametrize("advance_stock", [False, True])
+async def test_fresh_price_crosses_the_target_with_a_still_valid_stock_clock(local, advance_stock):
+    _saved(local, target=630)
+    now = NOW.replace(second=51)
+
+    async def quote(price, priced, stocked):
+        clocks = {"price_observed_at": NOW.replace(second=priced), "stock_observed_at": NOW.replace(second=stocked)}
+        return await _check(local, _listing(price, at=max(clocks.values()), clocks=clocks), now=now)
+
+    stock = 50 if advance_stock else 46
+    first = await quote(800, 43, 43)
+    drop = await quote(650, 46, 46)
+    crossed = await quote(610, 50, stock)
+    repeated = await quote(610, 50, stock)
+    assert first.complete and not first.events
+    assert drop.complete and {e.event_type for e in drop.events} == {"price_drop", "historical_low"}
+    assert crossed.complete and {e.event_type for e in crossed.events} == {
+        "target_price_reached",
+        "price_drop",
+        "historical_low",
+    }
+    assert all((e.previous_price_rub, e.current_price_rub) == (650, 610) for e in crossed.events)
+    assert repeated.complete and not repeated.events
+    for price, priced, stocked, field in (
+        (600, 49, 51, "price"),
+        (600, 50, 51, "price"),
+        (600, 51, stock - 1, "stock"),
+        (None, 51, stock, "stock"),
+    ):
+        rejected = await quote(price, priced, stocked)
+        assert not rejected.complete and not rejected.events
+        assert rejected.checks[0].warnings == [f"conflicting_{field}_observation"]
+
+
+@pytest.mark.req("R-GROCERY-WATCH.transitions", "R-OFFER-FRESHNESS.observation")
+async def test_fresh_stock_return_does_not_need_a_new_price_for_the_same_amount(local):
+    _saved(local)
+    price_time = NOW - timedelta(seconds=30)
+    before = await _check(local, _listing(800, at=price_time))
+    gone = await _check(local, _listing(None, at=NOW - timedelta(seconds=15)))
+    assert before.complete and not before.events
+    assert gone.complete and [e.event_type for e in gone.events] == ["offer_disappeared"]
+    restored = _listing(800, clocks={"price_observed_at": price_time, "stock_observed_at": NOW})
+    back = await _check(local, restored)
+    assert back.complete and [e.event_type for e in back.events] == ["back_in_stock"]
+    assert back.events[0].previous_price_rub == back.events[0].current_price_rub == 800
+    repeated = await _check(local, restored)
+    assert repeated.complete and not repeated.events
+
+
+@pytest.mark.req("R-GROCERY-WATCH.storage", "R-GROCERY-WATCH.coverage", "R-OFFER-FRESHNESS.policy")
+@pytest.mark.parametrize("delay", [20, 21])
+async def test_page_checks_the_age_of_the_first_quote_after_the_last_search(local, delay):
+    _saved(local)
+    _saved(local, query="Кофе запас")
+    now = NOW
+
+    async def search(**request):
+        nonlocal now
+        if request["query"] == "Кофе":
+            return _listing(680, at=now)
+        now += timedelta(seconds=delay)
+        reply = _listing(790, pid="other", at=now)
+        reply.query = "Кофе запас"
+        reply.offers[0].title = "Кофе запас 500 г"
+        return reply
+
+    page = await run_watchlist_scan(search, db_path=local, clock=lambda: now, options={"freshness": {"max_age_s": 20}})
+    assert page.checks[1].status == "checked"
+    assert page.complete is (delay == 20)
+    assert [e.event_type for e in page.events] == (["target_price_reached"] if delay == 20 else [])
+    retry = await run_watchlist_scan(search, db_path=local, clock=lambda: now, watch_id=page.checks[0].watch_id)
+    assert retry.complete
+    assert [e.event_type for e in retry.events] == ([] if delay == 20 else ["target_price_reached"])
 
 
 @pytest.mark.req("R-GROCERY-WATCH.coverage", "R-GROCERY-LOCATION.evidence")
