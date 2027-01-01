@@ -9,8 +9,8 @@ search and public seller disclosures. Only log structured diagnostics to stderr.
 # INVARIANTS: Require a dict widgetStates before any success; keep later-page drift partial; preserve valid empty containers.
 # DEPENDS: FastMCP; httpx; curl_cffi; mcp_core process/CDP/kit; models_output; settings; shape_reference; M-OZON-SELLER-TOOL; M-OZON-OPEN-CARD.
 # LINKS: R-OZON-SELLER; R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; M-OZON; M-KIT; M-COMPARE; M-MARKETPLACE; R-OZON-SEARCH-NUMERIC; R-OZON-CDP-FAILURE-HINT; R-OZON-CUSTOMS-DUTY; R-OZON-CHROME-COMPAT; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; packages/ozon-connector/tests; M-SOURCES; R-NAV-HOSTS.invariant; R-CDP-QUEUE-CREDIT;
-#        R-OZON-REVIEW-ITEM-ID; R-CACHE-AND-FAULT-ISOLATION.cache; R-OFFER-FRESHNESS.cache; R-GUIDE-CONTRACTS.
-# KEYWORDS: customs payment, stale refresh, missing attribution, first page tier.
+#        R-OZON-REVIEW-ITEM-ID; M-CACHE; R-CACHE-AND-FAULT-ISOLATION.cache; R-OFFER-FRESHNESS.cache; R-GUIDE-CONTRACTS.
+# KEYWORDS: customs payment, stale refresh, missing attribution, first page tier, page expiry.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _sync_call_in_process: Bound synchronous work in a scrubbed, terminable child.
@@ -24,7 +24,7 @@ search and public seller disclosures. Only log structured diagnostics to stderr.
 # _parse_search_tile: Preserve identity/stock; coerce RUB prices, rating and count with raw-value warnings.
 # ozon_card: Read a validated SKU/product path with a required widgetStates object.
 # ozon_reviews: Keep the first page tier even on later failure; warn on item_id loss.
-#               Cache pages together only for healthy, non-partial results; a failed refresh keeps the prior batch.
+#               Admit only new pages with original expiry after a healthy, complete batch; keep prior entries on failure.
 # ozon_search: Search and normalize composer result tiles from a required widgetStates object,
 #              publish count as the number of returned items, name the parsed total
 #              separately and warn when the 30-item cap cut the page; a runtime
@@ -912,7 +912,7 @@ async def _ozon_reviews_impl(
 
     MAX_PAGES = 10  # 10 * 30 ≈ 300 reviews ceiling regardless of limit
     collected: list[dict[str, Any]] = []
-    pending_cache: list[tuple[str, str]] = []
+    pending_cache: list[Callable[[], None]] = []
     pool_variants: dict[str, str] = {}
     seen_uuids: set[str] = set()
     score_first: dict[str, Any] = {}
@@ -948,6 +948,8 @@ async def _ozon_reviews_impl(
                 stop_reason = "http"
                 last_error = {"type": "http", "code": status_code, "tier": tier, "preview": _redact(body[:200])}
             break
+        if tier != "cache":
+            pending_cache.append(_cache.defer_set(next_path, (status_code, body)))
         try:
             payload = json.loads(body)
         except json.JSONDecodeError:
@@ -1003,7 +1005,6 @@ async def _ozon_reviews_impl(
                 seen_uuids.add(uuid)
             collected.append(_parse_review_item(r))
 
-        pending_cache.append((next_path, body))
         if len(collected) >= limit:
             # Enough texts: the next page will not be fetched, so its cursor is
             # not validated either — a cursor we never follow is not a partial.
@@ -1086,9 +1087,8 @@ async def _ozon_reviews_impl(
         )
     )
     if result.meta.healthy and not result.partial:
-        for cache_path, cache_body in pending_cache:
-            if _cache.get(cache_path) is None:
-                _cache.set(cache_path, (200, cache_body))
+        for admit in pending_cache:
+            admit()
     return result
 
 

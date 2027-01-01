@@ -334,6 +334,7 @@
     <test file="packages/mvideo-connector/tests/test_server.py" name="test_request_json_timeout_and_host_cooldown_propagation" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_nix_http_helpers_respect_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_customs_warnings_do_not_hide_a_repaired_card" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_review_pages_expire_from_receipt_not_batch_completion" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/perekrestok-connector/tests/test_server.py" name="test_429_host_cooldown_fast_fails_before_cdp_and_pacer_recovers" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_429_records_host_cooldown_and_fast_fails_before_opening_chrome" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/priceru-connector/tests/test_server.py" name="test_request_raw_respects_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
@@ -3836,6 +3837,7 @@
     <test file="packages/mcp-core/tests/test_cache_observations.py" name="test_read_hook_receives_only_hit_and_age_for_counted_lookups" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/mcp-core/tests/test_cache_observations.py" name="test_refresh_is_scoped_and_only_a_validated_load_replaces_the_last_good_card" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_failed_page_two_refresh_does_not_mix_review_batches" requirements="R-OFFER-FRESHNESS.cache" />
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_review_pages_expire_from_receipt_not_batch_completion" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_unhealthy_refresh_keeps_the_last_good_entry" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_search_shape_loss_cannot_seed_or_replace_the_page" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_batch_preserves_original_per_page_lifetime" requirements="R-OFFER-FRESHNESS.cache" />

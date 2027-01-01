@@ -1,7 +1,7 @@
 """Ozon web calls through the real composer cache, with synthetic transport replies."""
 # START_MODULE_CONTRACT
-# PURPOSE: Reject unhealthy cards and review batches, retain good entries and report the first review tier.
-# SCOPE: Public calls; in-memory cache with a frozen clock; HTTP and CDP fakes below the cache.
+# PURPOSE: Reject unhealthy cards and review batches, preserve page expiry and report the first review tier.
+# SCOPE: Public calls; in-memory cache with a controlled clock; HTTP and CDP fakes below the cache.
 # DEPENDS: pytest; unittest.mock; mcp_core.cache,offer_context; ozon_connector.server.
 # LINKS: M-OZON; R-CACHE-VALIDATED.recovery; R-CACHE-AND-FAULT-ISOLATION.cache; R-OFFER-FRESHNESS.cache;
 #        R-OZON-CUSTOMS-DUTY.card; R-OZON-REVIEW-ITEM-ID; R-GUIDE-CONTRACTS.
@@ -9,7 +9,7 @@
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # tiers: Supply both transport seams without a browser, network, credentials or a real clock.
-# test_*: Observe recovery, healthy reuse, rejected refresh and mixed-tier pagination via public tools.
+# test_*: Observe recovery, per-page expiry, rejected refresh and mixed-tier pagination via public tools.
 # END_MODULE_MAP
 
 import json
@@ -130,6 +130,40 @@ async def test_failed_page_two_refresh_does_not_mix_review_batches(tiers):
     retained = await server.ozon_reviews("123", limit=2)
     assert [r.item_id for r in retained.reviews] == [123, 456]
     assert (http.await_count, cdp.await_count) == (4, 1)
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cache", "R-OFFER-FRESHNESS.cache")
+@pytest.mark.parametrize("first_tier", ["cache", "curl_cffi"])
+async def test_review_pages_expire_from_receipt_not_batch_completion(tiers, monkeypatch, first_tier):
+    http, cdp = tiers
+    now = 0.0
+    monkeypatch.setattr(server, "_cache", TTLCache(ttl_s=10, clock=lambda: now))
+
+    def fetch(*args, **kwargs):
+        nonlocal now
+        if http.await_count == 1:
+            return 200, _reviews(123, more=True)
+        if http.await_count == 2:
+            now = 11.0  # Page one expires while page two is in flight.
+            return 200, _reviews(456)
+        return 200, _reviews(789, more=True)
+
+    http.side_effect = fetch
+    if first_tier == "cache":
+        initial = await server.ozon_reviews("123", limit=1)
+        assert (initial.tier_used, initial.reviews[0].item_id) == ("curl_cffi", 123)
+        now = 9.0
+
+    batch = await server.ozon_reviews("123", limit=2)
+    assert batch.tier_used == first_tier and batch.meta.healthy and not batch.partial
+    assert [r.item_id for r in batch.reviews] == [123, 456]
+
+    now = 12.0
+    refreshed = await server.ozon_reviews("123", limit=1)
+    assert (refreshed.tier_used, refreshed.reviews[0].item_id) == ("curl_cffi", 789)
+    repeat = await server.ozon_reviews("123", limit=2)
+    assert [r.item_id for r in repeat.reviews] == [789, 456]
+    assert (http.await_count, cdp.await_count) == (3, 0)
 
 
 @pytest.mark.req("R-GUIDE-CONTRACTS")
