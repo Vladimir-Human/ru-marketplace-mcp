@@ -3,10 +3,11 @@
 No network, browser, environment or filesystem I/O lives here.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Normalize Ozon card widgets and review items into plain dicts without fabricating prices or author PII.
+# PURPOSE: Normalize Ozon card widgets and collect review pages without fabricating prices or author PII.
 # SCOPE: Pure JSON/dict transformations shared by ozon_connector.server.
-# DEPENDS: M-OZON-SELLER; mcp_core.resilience; stdlib datetime,json,typing.
+# DEPENDS: M-OZON-SELLER; mcp_core.resilience; stdlib dataclasses,datetime,json,typing.
 # LINKS: R-OZON-SELLER; M-OZON-PARSE; M-OZON; M-RESILIENCE; R-NO-FABRICATION; R-NO-PERSONAL-DATA; R-OZON-REVIEW-ITEM-ID.
+# KEYWORDS: pooled variants, first score, duplicate UUIDs, paging total.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _price_str_to_float: Parse an Ozon price string via shared R.coerce_price.
@@ -14,12 +15,14 @@ No network, browser, environment or filesystem I/O lives here.
 # _ts_to_iso: Convert unix-seconds timestamps to UTC ISO-8601 strings.
 # _coerce_review_item_id: Normalize positive int or ASCII decimal-string review itemId to int.
 # _parse_review_item: Normalize review text, score and variant item_id without author identity.
+# _parse_review_page: Accumulate reviews and pool metadata in source order; return paging for the server.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
 import datetime
 import json
+from dataclasses import dataclass, field
 from typing import Any
 
 from mcp_core import resilience as R
@@ -170,3 +173,85 @@ def _parse_review_item(r: dict) -> dict[str, Any]:
 
 
 # END_BLOCK_WIDGET_AND_REVIEW_PARSERS
+
+
+# START_BLOCK_REVIEW_PAGES
+
+
+@dataclass(frozen=True)
+class _ReviewBatch:
+    collected: list[dict[str, Any]] = field(default_factory=list)
+    pool_variants: dict[str, str] = field(default_factory=dict)
+    seen_uuids: set[str] = field(default_factory=set)
+    score_first: dict[str, Any] = field(default_factory=dict)
+    total_from_paging: Any = None
+
+
+# START_CONTRACT: _parse_review_page
+# PURPOSE: Collect one page in source order, keeping the first occurrence of each usable UUID across pages.
+# INPUTS: Validated widgets, the preceding batch and the requested review limit.
+# OUTPUTS: Updated batch and this page's paging object for the server's continuation decision.
+# SIDE_EFFECTS: None; only the new batch's containers are modified.
+# END_CONTRACT: _parse_review_page
+def _parse_review_page(
+    widgets: dict[str, Any], previous: _ReviewBatch, limit: int
+) -> tuple[_ReviewBatch, dict[str, Any]]:
+    def _widget(widgets: dict, prefix: str) -> dict:
+        for k, v in widgets.items():
+            if k.startswith(prefix):
+                try:
+                    parsed = json.loads(v) if isinstance(v, str) else v
+                except (json.JSONDecodeError, TypeError):
+                    return {}
+                # a drifted widget body (null/list/scalar) must yield {} so the
+                # caller's .get() chain can't crash (audit wave-2 DRIFT).
+                return parsed if isinstance(parsed, dict) else {}
+        return {}
+
+    collected = previous.collected.copy()
+    pool_variants = previous.pool_variants.copy()
+    seen_uuids = previous.seen_uuids.copy()
+    score_first = previous.score_first
+    total_from_paging = previous.total_from_paging
+    if not score_first:
+        score_first = _widget(widgets, "webReviewProductScore")
+
+    list_w = _widget(widgets, "webListReviews")
+    # products maps every SKU sharing this pool to its name, which is what
+    # turns a foreign item_id into something a caller can act on.
+    raw_products = list_w.get("products")
+    if isinstance(raw_products, dict):
+        for variant_sku, info in raw_products.items():
+            if isinstance(info, dict) and isinstance(info.get("name"), str):
+                pool_variants.setdefault(str(variant_sku), info["name"][:200])
+    paging = list_w.get("paging")
+    if not isinstance(paging, dict):
+        paging = {}  # a non-dict paging drift must not crash the nested .get
+    if total_from_paging is None:
+        total_from_paging = paging.get("total")
+
+    reviews_list = list_w.get("reviews")
+    for r in reviews_list if isinstance(reviews_list, list) else []:
+        if len(collected) >= limit:
+            break
+        if not isinstance(r, dict):
+            continue
+        raw_uuid = r.get("uuid")
+        uuid = str(raw_uuid) if isinstance(raw_uuid, (str, int)) and not isinstance(raw_uuid, bool) else ""
+        if uuid and uuid in seen_uuids:
+            continue
+        if uuid:
+            seen_uuids.add(uuid)
+        collected.append(_parse_review_item(r))
+
+    batch = _ReviewBatch(
+        collected=collected,
+        pool_variants=pool_variants,
+        seen_uuids=seen_uuids,
+        score_first=score_first,
+        total_from_paging=total_from_paging,
+    )
+    return batch, paging
+
+
+# END_BLOCK_REVIEW_PAGES
