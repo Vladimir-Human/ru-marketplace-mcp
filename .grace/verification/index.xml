@@ -1067,6 +1067,8 @@
     <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_restriction_belongs_to_the_chosen_sku_not_the_branch" requirements="R-COMPARE-BASKET.delivery" />
     <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_retained_basket_keeps_the_same_method_restriction" requirements="R-COMPARE-BASKET.delivery" />
     <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_unpriced_pickup_does_not_make_delivery_an_alternative" requirements="R-COMPARE-BASKET.delivery" />
+    <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_eda_display_weight_preserves_only_proven_amounts" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_eda_selling_step_on_both_reads" requirements="R-COMPARE-BASKET.lines" title="A 500 g label and a matching rate do not establish what the 100 RUB price buys." />
     <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_verified_weight_step" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_card_limit_takes_precedence_in_quantity_and_delivery_checks" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_metro_tier_requires_matching_online_channel_minimum_and_pack_price" requirements="R-COMPARE-BASKET.lines" />
@@ -1632,6 +1634,8 @@
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_sort_by_unit_price_falls_back_cleanly_when_no_offer_has_quantity_and_rejects_bad_sort" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.sort-by" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_sort_by_unit_price_warns_on_incompatible_units_and_never_mixes_kg_vs_pcs" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.sort-by" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_unit_price_handles_invisible_chars_extreme_inputs_and_upstream_unit_price" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.extract,R-COMPARE-UNIT-PRICE.offer-fields" />
+    <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_eda_display_weight_preserves_only_proven_amounts" requirements="R-COMPARE-UNIT-PRICE.offer-fields" />
+    <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_eda_selling_step_on_both_reads" requirements="R-COMPARE-UNIT-PRICE.offer-fields" title="A 500 g label and a matching rate do not establish what the 100 RUB price buys." />
   </requirement>
   <requirement id="R-COMPARE-VARIANT-IDENTITY" kind="requirement" state="tested" gaps="G-COMPARE-VARIANT-EXECUTION">
     <test file="packages/compare-connector/tests/test_deals.py" name="test_peer_advantage_uses_next_cheapest_exact_in_stock_pack_not_shared_words" requirements="R-COMPARE-VARIANT-IDENTITY" />
@@ -3934,6 +3938,7 @@
     <test file="packages/compare-connector/tests/test_url_freshness.py" name="test_url_reselection_does_not_restore_a_previously_excluded_outlier" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_url_freshness.py" name="test_verification_refreshes_the_source_once_and_does_not_recheck_the_nested_results" requirements="R-OFFER-FRESHNESS.cache,R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_displayed_mass_alone_cannot_verify_a_weighed_quote" requirements="R-OFFER-FRESHNESS.verification" title="Lavka reports the same display amount as Eda, but not an identified price step." />
+    <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_eda_selling_step_on_both_reads" requirements="R-OFFER-FRESHNESS.verification" title="A 500 g label and a matching rate do not establish what the 100 RUB price buys." />
     <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_verified_weight_step" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_a_serialized_price_without_its_internal_qualifiers_never_reuses_prior_proof" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_boolean_stock_cannot_prove_a_missing_bulk_quantity_or_overrule_zero" requirements="R-OFFER-FRESHNESS.verification" />
@@ -5149,6 +5154,7 @@
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_conflicting_place_is_not_an_unreported_place" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_routing_survives_without_a_returned_store" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_eda_strict_ranking_requires_item_stock" requirements="R-YANDEX-EDA-CONNECTOR.prices" />
+    <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_eda_display_weight_preserves_only_proven_amounts" requirements="R-YANDEX-EDA-CONNECTOR.prices" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weighted_stock_counts_sale_quanta_not_kilograms" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_card_fetch_js_returns_json_string_and_enforces_utf8_byte_cap_in_node" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_card_strict_id_and_place_mismatch" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />

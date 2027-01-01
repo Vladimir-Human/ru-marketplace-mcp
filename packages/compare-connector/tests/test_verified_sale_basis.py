@@ -6,11 +6,14 @@ SCOPE: Synthetic native JSON at the transport boundary; real search, card, compa
 DEPENDS: compare_connector.server, mcp_core.cache, pytest, json.
 LINKS: M-ADAPTERS-GROCERY; M-COMPARE-FRESHNESS; M-COMPARE-BASKET; R-COMPARE-BASKET.lines;
        R-OFFER-FRESHNESS.verification; R-COMPARE-BASKET.freshness.
+       M-YANDEX-EDA-PARSER; R-YANDEX-EDA-CONNECTOR.prices; R-COMPARE-UNIT-PRICE.offer-fields.
 KEYWORDS: selling quantum, per kg, pack size, stock ceiling.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _shop: Keep the product, store and price; vary the native sale unit independently on each read.
   test_verified_weight_step: Exercise compare_prices and compare_basket with a second, unchanged line.
+  test_eda_selling_step_on_both_reads: Require a real Eda quantum on each side of a weighed quote.
+  test_eda_display_weight_preserves_only_proven_amounts: Keep labels and rates independent of pack size.
   test_displayed_mass_alone_cannot_verify_a_weighed_quote: Do not invent a step from a display label.
 END_MODULE_MAP
 """
@@ -60,6 +63,8 @@ def _shop(monkeypatch, source, listed, returned, *, net=None):
             }
         if source == "yandex_eda":
             row = {"name": name, "public_id": _APPLE_ID if apples else _TEA_ID, "price": price, "inStock": 2}
+            if isinstance(grams, dict):  # Vary Eda’s displayed weight independently of its selling quantum.
+                return {**row, **grams}
             if not fixed:
                 row["weight_data"] = {"quantum_value_g": grams} if grams else {"price_per_kg": 200}
             return row
@@ -171,6 +176,99 @@ async def test_verified_weight_step(monkeypatch, source, net, listed, returned, 
     expected = 100 if source == "auchan" and listed == 500 else 200
     assert purchase.line_total_rub == expected
     assert basket.best_single_store_total_rub == basket.split_basket_total_rub == expected + 50
+
+
+@pytest.mark.req("R-COMPARE-BASKET.lines", "R-OFFER-FRESHNESS.verification", "R-COMPARE-UNIT-PRICE.offer-fields")
+@pytest.mark.parametrize(
+    ("listed", "returned", "status"),
+    [
+        ("step", "display", "verification_failed"),
+        ("display", "step", "verification_failed"),
+        ("display", "display", "verification_failed"),
+        ("display", "missing", "verification_failed"),
+        ("missing", "display", "verification_failed"),
+        ("display", "pack", "verification_mismatch"),
+        ("pack", "display", "verification_mismatch"),
+        ("step", "native", "card_verified"),
+        ("native", "step", "card_verified"),
+        ("pack", "pack", "card_verified"),
+    ],
+)
+async def test_eda_selling_step_on_both_reads(monkeypatch, listed, returned, status):
+    """A 500 g label and a matching rate do not establish what the 100 RUB price buys."""
+    weights = {
+        "step": {"weight_data": {"quantum_value_g": 500}},
+        "native": {"weight": "500 г", "weight_data": {"quantim_value_g": 500}},
+        "display": {"weight": "500 г", "weight_data": {"price_per_kg": 200}},
+        "missing": {"weight_data": {"price_per_kg": 200}},
+        "pack": {"weight": "500 г"},
+    }
+    _shop(monkeypatch, "yandex_eda", weights[listed], weights[returned])
+    args = {
+        "sources": ["yandex_eda"],
+        "eur_rub_rate": 100,
+        "in_stock_only": True,
+        "options": {
+            "location": {"stores": {"yandex_eda": "shop_a"}},
+            "freshness": {"verify_before_recommendation": True},
+        },
+    }
+    result = await server.compare_prices("яблоки", **args)
+    (row,) = result.offers
+    items = [{"query": "яблоки", "quantity": 1, "unit": "kg"}, {"query": "чай", "quantity": 1, "unit": "package"}]
+    basket = await server.compare_basket(items, **args)
+    assert row.price_rub == 100 and row.in_stock is True and row.store_key == "shop_a"
+    verified = status == "card_verified"
+    proof = row.freshness
+    assert (proof.verification_status, proof.price_verified, proof.stock_verified, basket.split_complete) == (
+        status,
+        verified,
+        verified,
+        verified,
+    )
+    assert (result.cheapest_comparable is not None) is verified
+    assert row.sale_terms.step_kg == (0.5 if listed in ("step", "native") else None)
+    assert row.package_quantity == (None if listed in ("display", "missing") else 0.5)
+    assert basket.split_basket_total_rub == (250 if verified else 50)
+    assert basket.best_single_store_total_rub == (250 if verified else None)
+    if verified:
+        purchase = basket.items[0].best_offer.purchase
+        assert purchase.estimated is (listed != "pack")
+        assert purchase.sale_units == purchase.available_sale_units == 2
+    else:
+        assert basket.items[0].best_offer is None and basket.split_missing_items == ["яблоки"]
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices", "R-COMPARE-BASKET.lines", "R-COMPARE-UNIT-PRICE.offer-fields")
+@pytest.mark.parametrize(
+    ("fields", "weighted", "amount", "rate"),
+    [
+        pytest.param({"weight_data": {"price_per_kg": 230}}, True, None, 230, id="native-rate"),
+        pytest.param({"weight_data": {"quantim_value_g": 0}}, True, None, None, id="zero-step"),
+        pytest.param({"name": "Яблоки на развес"}, True, None, None, id="weighed-title"),
+        pytest.param({"weight_data": {"quantim_value_g": 500}}, True, 500, 200, id="native-step"),
+        pytest.param({}, False, 500, 200, id="fixed-pack"),
+    ],
+)
+async def test_eda_display_weight_preserves_only_proven_amounts(monkeypatch, fields, weighted, amount, rate):
+    raw = {"weight": "500 г", **fields}
+    _shop(monkeypatch, "yandex_eda", raw, raw)
+    shop = server.SOURCES["yandex_eda"]
+    page = await shop.yandex_eda_search("яблоки", place_slug="shop_a")
+    (item,) = page.items
+    card = await shop.yandex_eda_card(item.card_handle)
+    for product in (item, card):
+        assert product.weight_text == "500 г" and product.is_weighted is weighted
+        assert product.price_rub == 100 and product.in_stock == 2 and product.is_available is True
+        assert (product.pack_amount, product.pack_unit) == (amount, "g" if amount else None)
+        assert (product.unit_price_rub, product.unit_price_unit) == (rate, "₽/кг" if rate else None)
+    result = await server.compare_prices(
+        "яблоки", sources=["yandex_eda"], eur_rub_rate=100, options={"location": {"stores": {"yandex_eda": "shop_a"}}}
+    )
+    (offer,) = result.offers
+    assert "500 г" in offer.title and offer.price_rub == 100 and offer.in_stock is True
+    assert offer.package_quantity == (amount / 1000 if amount else None)
+    assert (offer.unit_price_rub, offer.unit_price_unit) == (rate, "kg" if rate else None)
 
 
 @pytest.mark.req("R-OFFER-FRESHNESS.verification")

@@ -4,21 +4,23 @@
 # PURPOSE: Adapt the 12 grocery and express-delivery connectors' native search tools into MarketOffer batches.
 # SCOPE: Per-source _search_* adapters for VkusVill, Globus, Magnit, Lenta, Auchan, Metro, Pyaterochka, Perekrestok, AV, Dixy, Lavka and Yandex Eda Retail.
 # REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-COMPARE-BASKET; R-GROCERY-LOCATION; R-OFFER-FRESHNESS.verification; R-TRACING.stages.
-# DEPENDS: compare_connector.adapt, adapters (_host), decide, grocery_location (verified rows and keys), grocery_pricing, identity, models_output.
+# DEPENDS: compare_connector.adapt, adapters (_host), decide, grocery_location (verified rows and keys), grocery_pricing, identity, models_output; dataclasses.
 # LINKS: M-ADAPTERS-GROCERY; M-COMPARE; M-COMPARE-GROCERY-LOCATION; M-COMPARE-ISOLATION; M-COMPARE-DECIDE; M-VKUSVILL; M-GLOBUS; M-MAGNIT; M-LENTA; M-AUCHAN; M-METRO; M-PYATEROCHKA; M-PEREKRESTOK; M-AV; M-DIXY; M-LAVKA; M-YANDEX-EDA.
 #        M-GROCERY-PRICING; R-AUCHAN-CONNECTOR.prices; R-COMPARE-BASKET.lines; R-COMPARE-UNIT-PRICE.offer-fields.
-# KEYWORDS: range endpoints, conflicting labels, package_display.
+# KEYWORDS: range endpoints, conflicting labels, package_display, selling quantum.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _sale_terms: Share weight-step normalization with verification; retain rejected sizes, stock units and online tiers.
 # _search_vkusvill/_search_globus/_search_magnit/_search_lenta/_search_auchan/_search_metro: Grocery search adapters.
-# _search_pyaterochka/_search_perekrestok/_search_av/_search_dixy/_search_lavka/_search_yandex_eda: Grocery search adapters.
+# _search_pyaterochka/_search_perekrestok/_search_av/_search_dixy/_search_lavka: Grocery search adapters.
+# _search_yandex_eda: Keep display weights and native rates without inferring an unreported selling step.
 # GROCERY_SEARCH_IMPLS: Canonical grocery source-name -> adapter dispatch table merged into adapters._SEARCH_IMPLS.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import Any
 
 from compare_connector import adapters as _adapters
@@ -528,11 +530,20 @@ async def _search_yandex_eda(query: str, limit: int) -> list[MarketOffer]:
         title = item.title or ""
         if item.weight_text and item.weight_text.lower() not in title.lower():
             title = f"{title} ({item.weight_text})" if title else item.weight_text
+        terms = _sale_terms(item, "yandex_eda")
+        rate = None
+        if terms.basis != "pack" and terms.step_kg is None:
+            # Title enrichment must not turn the display label back into a pack or a calculated rate.
+            terms = replace(terms, ambiguous_pack=True)
+            if decision.rank_price_rub is not None and item.unit_price_unit == "₽/кг":
+                rate = _as_price(item.unit_price_rub)
         batch.append(
             MarketOffer(
                 source="yandex_eda",
                 store_key=store_key,
-                sale_terms=_sale_terms(item, "yandex_eda"),
+                sale_terms=terms,
+                unit_price_rub=rate,
+                unit_price_unit="kg" if rate is not None else None,
                 product_id=pid,
                 title=title,
                 brand="",

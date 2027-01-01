@@ -20,9 +20,10 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # START_MODULE_CONTRACT
 # PURPOSE: Pure URL/host/port validation, SmartCaptcha detection, CDP JS fetch script generation and retail JSON parsing for Yandex Eda.
 # SCOPE: Offline parsing, normalization and extractor source generation only; zero network, async, env, clock or filesystem I/O.
-# KEYWORDS: routing fallback, unconfirmed storefront, menu identity, malformed place, false empty result
+# KEYWORDS: routing fallback, unconfirmed storefront, menu identity, malformed place, false empty result, selling quantum
 # DEPENDS: mcp_core.challenge, mcp_core.resilience; models_output; stdlib json,math,re,typing,urllib.parse.
 # LINKS: M-YANDEX-EDA; M-YANDEX-EDA-PARSER; M-CHALLENGE; M-RESILIENCE; R-YANDEX-EDA-CONNECTOR; R-NO-FABRICATION; R-NO-PERSONAL-DATA; R-NAV-HOSTS.invariant; R-GROCERY-LOCATION.evidence; R-OFFER-FRESHNESS.verification.
+#        R-YANDEX-EDA-CONNECTOR.prices; R-COMPARE-BASKET.lines.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ALLOWED_HOSTS: Strict storefront hosts accepted by yandex_eda_card URL inputs.
@@ -33,7 +34,7 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # build_card_fetch_js: Build an async JS in-page fetch extractor returning JSON.stringify with UTF-8 byte cap.
 # detect_smartcaptcha: Detect positive Yandex SmartCaptcha signals via header, URL, payload or HTML body.
 # parse_approval_rating: Parse Yandex Eda approval string ('92% (1785)') into (approval_percent, review_count).
-# parse_pack_weight: Parse pack/quantum weight text and weight_data into typed amount, unit and weighted flag.
+# parse_pack_weight: Keep display text, but require a native selling quantum to size a weighed item.
 # parse_fts_search_response: Flag unreadable places and shop slugs, but skip restaurants and no-results suggestions.
 # _fts_item_to_out: A closed shop rules out a sale; an open shop alone cannot confirm item stock.
 # _has_conditional_markers: First-order, Pay and Plus prices are conditional, not proof of a specific method.
@@ -409,8 +410,9 @@ def parse_pack_weight(
             return weight_text or f"{quantum_g / 1000:g} кг", quantum_g / 1000.0, "kg", True
         return weight_text or f"{quantum_g} г", float(quantum_g), "g", True
 
-    if not weight_text:
-        return None, None, None, is_weighted
+    # A label can size a fixed pack, but cannot establish a missing sale step for weighed produce.
+    if is_weighted or not weight_text:
+        return weight_text, None, None, is_weighted
     match = _PACK_RE.search(weight_text)
     if not match:
         return weight_text, None, None, is_weighted
