@@ -13,11 +13,12 @@ what it returns or how it fails.
 
 START_MODULE_CONTRACT
 PURPOSE: Capture the compare adapters' raw search payload per compare call and store it as a replayable recording.
-SCOPE: Adapter fields including images, city-free URLs, scrubbed diagnostics and regions, the recording document, cancellation-safe capture and the child launcher.
+SCOPE: Adapter fields including images, currency and availability, city-free URLs, scrubbed diagnostics and regions, the recording document, cancellation-safe capture and the child launcher.
 DEPENDS: mcp_core.sources (the registry), mcp_core.errors, mcp_core.redact; FastMCP ToolError; stdlib argparse,datetime,importlib,json,os,pathlib,re,runpy,urllib.parse.
 LINKS: M-COMPARE-RECORDING, M-COMPARE, M-LIVE-AUDIT, R-COMPARE-BENCHMARK-REPLAY.
+KEYWORDS: reserved listings, foreign prices, sparse rows, schema 1.
 START_MODULE_MAP
-  SOURCE_PLANS: The fields each compare adapter reads, per source.
+  SOURCE_PLANS: Each adapter's field allowlist, including sparse fields absent from older recordings.
   _recorded_url: Remove Avito city paths and location queries without losing item/image identity.
   cut_response: One source's typed search response cut down to those fields, with URLs and text scrubbed.
   cut_card: The card fields an adapter reads after its search (Ozon's everyday and card price).
@@ -69,7 +70,8 @@ class SourcePlan:
     ``item_fields`` are the attributes the adapter reads, one by one, off every
     item of the search response - nothing else is stored. ``extra_fields`` keep
     supplemental adapter reads (Yandex's image) in the same field plan.
-    ``region_fields`` name the response
+    ``sparse_fields`` store only explicitly supplied values so a re-cut of a
+    legacy row does not gain the model's defaults. ``region_fields`` name the
     attributes that say which region the answer is for. ``card_tool`` is a card
     tool the adapter calls after its search (Ozon's cheapest tile) and
     ``card_fields`` the card attributes it reads; those answers are recorded
@@ -86,6 +88,7 @@ class SourcePlan:
     card_tool: str = ""
     card_fields: tuple[str, ...] = ()
     card_model: str = ""
+    sparse_fields: tuple[str, ...] = ()
 
 
 # START_BLOCK_FIELD_PLAN
@@ -131,6 +134,7 @@ SOURCE_PLANS: dict[str, SourcePlan] = {
         response_model="yandex_connector.models_output:YandexSearchResponse",
         item_model="yandex_connector.models_output:YandexProduct",
         extra_fields=("image",),
+        sparse_fields=("currency",),
     ),
     "ozon": SourcePlan(
         source="ozon",
@@ -149,6 +153,7 @@ SOURCE_PLANS: dict[str, SourcePlan] = {
         response_model="avito_connector.models_output:AvitoSearchResponse",
         item_model="avito_connector.models_output:AvitoSearchItemOut",
         region_fields=("location_id",),
+        sparse_fields=("availability",),
     ),
     "taobao": SourcePlan(
         source="taobao",
@@ -290,8 +295,17 @@ def cut_response(source: str, response: Any) -> dict[str, Any]:
             value = _recorded_url(source, value, image=name != "url")
         return redact_error_text(value, len(value)) if isinstance(value, str) else value
 
+    def cut_item(item: Any) -> dict[str, Any]:
+        row = {name: field(item, name) for name in fields}
+        # Rebuilding a legacy row fills RUR or unknown without the recording having said either.
+        supplied = getattr(item, "model_fields_set", plan.sparse_fields)
+        for name in plan.sparse_fields:
+            if name in supplied and (value := field(item, name)) is not None:
+                row[name] = value
+        return row
+
     return {
-        "items": [{name: field(item, name) for name in fields} for item in items],
+        "items": [cut_item(item) for item in items],
         "meta": {
             "healthy": _meta_field(meta, "healthy", None),
             "warnings": [redact_error_text(str(warning)) for warning in (_meta_field(meta, "warnings", []) or [])],
