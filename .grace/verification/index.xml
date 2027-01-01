@@ -567,9 +567,11 @@
     <test file="packages/mcp-core/tests/test_chrome_cdp_dom_parsed.py" name="test_parsed_dom_without_load_events_yields_owned_page" requirements="R-CDP-NAV-TIMEOUT.dom-parsed" />
     <test file="packages/mcp-core/tests/test_chrome_cdp_dom_parsed.py" name="test_unparsed_dom_is_bounded_and_never_yielded" requirements="R-CDP-NAV-TIMEOUT.dom-parsed" />
     <test file="packages/mcp-core/tests/test_chrome_cdp_dom_parsed.py" name="test_unparsed_dom_timeout_says_the_page_was_still_parsing" requirements="R-CDP-NAV-TIMEOUT.dom-parsed" />
+    <test file="packages/mcp-core/tests/test_chrome_cdp_raw_deadline.py" name="test_raw_fallback_finishes_close_confirmation_before_detach" requirements="R-CDP-NAV-TIMEOUT" title="Cancel inside getTargets, after a successful read and a close Chrome ignored." />
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_403_response_waits_for_commit_and_antibot_recheck" requirements="R-CDP-NAV-TIMEOUT.antibot-recheck" />
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_shielded_cleanup_completes_target_close_when_caller_cancels" requirements="R-CDP-NAV-TIMEOUT.qrator-429" />
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_stalled_429_fails_fast_before_commit_and_confirms_target_close" requirements="R-CDP-NAV-TIMEOUT.qrator-429" />
+    <test file="packages/mcp-core/tests/test_raw_owned_popup.py" name="test_owned_popup_observes_document_during_final_frame_tree" requirements="R-CDP-NAV-TIMEOUT" title="A Document event precedes the last frame-tree reply, after responseStatus said 200." />
   </requirement>
   <requirement id="R-CDP-PORT-FALLBACK" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_cli_cdp_port_owner.py" name="test_cli_start_status_doctor_and_health_reuse_persisted_fallback_port" requirements="R-CDP-PORT-FALLBACK.persisted-reuse" title="CLI browser start/status, doctor, and marketplace_health all follow a READY persisted fallback port." />
@@ -662,6 +664,7 @@
     <test file="packages/mcp-core/tests/sim/test_scenarios.py" name="test_s4_429_fail_fast" requirements="R-CDP-SIM-S4" title="S4: A 429 whose body never finishes is refused before parsing/settling, within 12 seconds, and its tab closes." />
     <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s9_cancelled_hanging_navigation_closes_tab_and_recovers" requirements="R-CDP-SIM-S4" title="S9/S4: Cancelling an in-flight hung navigation tears down its owned tab, frees the permit and recovers." />
     <test file="packages/mcp-core/tests/test_chrome_cdp.py" name="test_raw_page_close_confirms_and_retries_when_chrome_keeps_the_tab" requirements="R-CDP-SIM-S4" title="R-CDP-SIM-S4: _RawCdpPage.close() re-checks Target.getTargets and closes again if Chrome kept the tab." />
+    <test file="packages/mcp-core/tests/test_chrome_cdp_raw_deadline.py" name="test_raw_fallback_finishes_close_confirmation_before_detach" requirements="R-CDP-SIM-S4" title="Cancel inside getTargets, after a successful read and a close Chrome ignored." />
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_403_response_waits_for_commit_and_antibot_recheck" requirements="R-CDP-SIM-S4" />
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_shielded_cleanup_completes_target_close_when_caller_cancels" requirements="R-CDP-SIM-S4" />
     <test file="packages/mcp-core/tests/test_chrome_cdp_s4_playwright.py" name="test_playwright_stalled_429_fails_fast_before_commit_and_confirms_target_close" requirements="R-CDP-SIM-S4" />

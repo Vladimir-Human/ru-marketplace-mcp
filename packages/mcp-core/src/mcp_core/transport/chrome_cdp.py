@@ -12,6 +12,7 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 # START_MODULE_CONTRACT
 # PURPOSE: Drive owned tabs in the operator's authenticated Chrome over CDP.
 # SCOPE: Guarded provider dispatch; dedicated-profile autostart, fallback port reuse, Playwright/raw CDP, host policy, snapshots and opt-in Ozon OS identity.
+# KEYWORDS: ignored close, repeated cancellation, late document refusal, child frame.
 # DEPENDS: Optional Playwright and websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,lifecycle,providers,raw_targets; stdlib.
 # LINKS: M-CHROME-CDP; M-CDP-PORT; M-BROWSER-LIFECYCLE; R-MANAGED-LIFECYCLE; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4; M-PROVIDERS; R-BROWSER-PROVIDER; R-TRACING.stages.
 # END_MODULE_CONTRACT
@@ -49,9 +50,9 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 # open_tabs: Open pages in new tabs over browser-level CDP; never navigates or closes an existing tab.
 # _validate_ozon_compat_url: Limit opt-in OS identity to exact HTTPS Ozon origins, initially and before handback.
 # _windows_chrome_ua_override: Derive Windows OS presentation from Chrome's actual UA, preserving native brands/version.
-# _raw_cdp_page: Create, attach, navigate and finally close one exact raw target.
+# _raw_cdp_page: Keep the browser attached through bounded close confirmation, even on repeated cancellation.
 # open_owned_popup: Open a raw-CDP popup from an owned page, attribute it by openerId and close only it.
-# _raw_owned_popup: Budget, open, status- and host-check one owned popup; the live-budget hook point.
+# _raw_owned_popup: Live-budget hook; check the final host and latest main-document status before yielding.
 # _acquire_navigation_permit: Take a navigation permit; an open host breaker is rate_limited.
 # _new_tab: Claim a created target ID and close it if cancellation prevents handback.
 # _playwright_page: Open, early-fail stalled 429s before commit, and shield/confirm tab closure on Playwright.
@@ -1602,9 +1603,7 @@ async def _raw_cdp_page(
         if not isinstance(target_id, str) or not target_id:
             raise RuntimeError("CDP Target.createTarget returned no targetId")
 
-        # Keep the browser connection alive until the owned target is closed.
-        # Discovery and page attachment may fail before there is a page socket
-        # through which to clean up, so ownership starts at createTarget.
+        # Ownership starts at createTarget, before discovery or page attachment can fail.
         try:
             import urllib.request
 
@@ -1648,13 +1647,22 @@ async def _raw_cdp_page(
                     await asyncio.to_thread(_hide_chrome_windows)
                 yield page
         finally:
-            try:
-                # Chrome may answer the first close with success and keep the tab (R-CDP-SIM-S4).
-                await asyncio.wait_for(
-                    close_target(browser._send, target_id, timeout_s=_RAW_CONNECT_TIMEOUT_S), timeout=_TAB_OP_TIMEOUT_S
-                )
-            except Exception:
-                pass
+            # Chrome can ignore a close. Keep one deadline through every cancellation until confirmed or exhausted.
+            close = close_target(browser._send, target_id, timeout_s=_RAW_CONNECT_TIMEOUT_S)
+            cleanup = asyncio.create_task(asyncio.wait_for(close, timeout=_TAB_OP_TIMEOUT_S))
+            cancelled: asyncio.CancelledError | None = None
+            while True:
+                try:
+                    await asyncio.shield(cleanup)
+                    break
+                except asyncio.CancelledError as exc:
+                    if cleanup.cancelled():
+                        raise
+                    cancelled = cancelled or exc
+                except Exception:
+                    break
+            if cancelled is not None:
+                raise cancelled
             # Closing the tab un-hides the app again; tuck it away between calls.
             if STEALTH and sys.platform in ("win32", "darwin"):
                 await asyncio.to_thread(_hide_chrome_windows)
@@ -1732,13 +1740,10 @@ async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
     * The URL is host-checked before the open. The open takes a
       ``navigation_budget`` permit for the URL's host, as ``open_page`` does,
       and gives it back once the document is up (before the yield) or on error.
-    * The main document's HTTP status is observed (``Network.responseReceived``
-      for the main frame, else the document's own navigation timing); a
-      refusing status raises ``NavBlocked`` and is reported to the breaker, so a
-      403/429 page is a transport refusal, not content to parse.
-    * The main-frame URL is host-checked while it loads, again right before
-      the yield (a redirect may land while ``readyState`` is awaited) and once
-      more on exit.
+    * The latest main-frame Document response through the final URL check
+      takes precedence over navigation timing. A refusal raises ``NavBlocked``
+      and is reported to the breaker before the caller can extract content.
+    * Host checks cover loading, the last redirect before yield and exit.
     * Cleanup always looks for owned targets at least once, then closes them;
       discovery and closing share one deadline. It also covers a popup that
       arrives after a failed or cancelled open.
@@ -1846,18 +1851,14 @@ async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
                                 if await page.evaluate("() => document.readyState") == "complete":
                                     break
                             await asyncio.sleep(0.1)
-                        timing = None
-                        if page._document_status is None:
-                            # The document may have arrived before Network was
-                            # enabled on this freshly attached target.
-                            timing = await page.evaluate(_NAVIGATION_STATUS_JS)
+                        # The response may predate Network.enable on a new popup.
+                        timing = await page.evaluate(_NAVIGATION_STATUS_JS) if page._document_status is None else None
+                        # The final frame-tree read can deliver both a redirect and a newer document status.
+                        final = await current_page_url(page)
+                        _check_final_host(final, allowed_hosts)
                         status = page._document_status
                         if status is None and isinstance(timing, int) and not isinstance(timing, bool) and timing > 0:
                             status = timing
-                        # A redirect can land while readyState or timing is awaited:
-                        # the URL checked above is not necessarily the page we yield.
-                        final = await current_page_url(page)
-                        _check_final_host(final, allowed_hosts)
                     if status in _NAV_FAIL_STATUSES:
                         raise NavBlocked(status, final)
                     permit.ok()

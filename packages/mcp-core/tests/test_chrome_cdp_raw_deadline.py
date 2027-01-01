@@ -9,6 +9,16 @@ The command deadline is therefore absolute: it is set once, and every wait
 uses only the time that is left. Matching responses and frame URL events still
 correlate exactly as before.
 """
+# START_MODULE_CONTRACT
+# PURPOSE: Exercise raw command deadlines and owned cleanup with synthetic socket replies.
+# SCOPE: Noisy sockets, blocked sends and cancellation during close confirmation.
+# DEPENDS: mcp_core.transport.chrome_cdp,cdp_budget; pytest; stdlib asyncio,contextlib,json,time,urllib.
+# LINKS: M-CHROME-CDP, M-RAW-TARGETS, R-CDP-COMMAND-DEADLINE, R-CDP-NAV-TIMEOUT, R-CDP-SIM-S4.
+# END_MODULE_CONTRACT
+# START_MODULE_MAP
+# _install_raw_lifecycle_transport: Force the public attach-timeout fallback onto fake browser and page sockets.
+# test_raw_fallback_finishes_close_confirmation_before_detach: Check repeated cancellation and bounded retries.
+# END_MODULE_MAP
 
 from __future__ import annotations
 
@@ -297,3 +307,82 @@ async def test_public_raw_fallback_still_navigates_and_closes_only_its_target(mo
 
 
 # END_BLOCK_PUBLIC_RAW_OUTBOUND_DEADLINE
+
+
+# START_BLOCK_RAW_CLOSE_CONFIRMATION
+@pytest.mark.req("R-CDP-SIM-S4", "R-CDP-NAV-TIMEOUT")
+@pytest.mark.parametrize(
+    ("cancellations", "ignored", "attempts"),
+    [(0, 1, 2), (1, 1, 2), (2, 1, 2), (2, 4, 4)],
+    ids=["no-cancel", "cancel", "cancel-again", "never-disappears"],
+)
+async def test_raw_fallback_finishes_close_confirmation_before_detach(
+    monkeypatch, tmp_path, cancellations, ignored, attempts
+):
+    """Cancel inside getTargets, after a successful read and a close Chrome ignored."""
+    from contextlib import asynccontextmanager
+
+    cdp, commands, browser, _ = _install_raw_lifecycle_transport(monkeypatch)
+    monkeypatch.setattr(cdp, "SCRAPING_PROFILE", str(tmp_path))
+    connect, recv = cdp._websockets.connect, browser.recv
+    events = []
+
+    @asynccontextmanager
+    async def track_detach(url, **options):
+        async with connect(url, **options) as socket:
+            try:
+                yield socket
+            finally:
+                if socket is browser:
+                    events.append("detached")
+
+    async def confirm():
+        reply = json.loads(await recv())
+        if "targetInfos" in reply["result"]:
+            attempt = len(events) + 1
+            if attempt <= cancellations:
+                # Deliver each cancellation on a distinct pending confirmation.
+                owner.cancel()
+                answer = asyncio.Event()
+                asyncio.get_running_loop().call_soon(answer.set)
+                await answer.wait()
+            infos = [{"targetId": "unrelated-user-target"}]
+            if attempt <= ignored:
+                infos.append({"targetId": OWNED_TARGET})
+            reply["result"]["targetInfos"] = infos
+            events.append("present" if attempt <= ignored else "gone")
+        return json.dumps(reply)
+
+    monkeypatch.setattr(cdp._websockets, "connect", track_detach)
+    monkeypatch.setattr(browser, "recv", confirm)
+
+    async def read():
+        async with cdp.open_page("https://example.com/item", wait_ms=0, allowed_hosts={"example.com"}) as page:
+            assert page.url == "https://example.com/item"
+
+    owner = asyncio.create_task(read())
+    if cancellations:
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(owner, timeout=3)
+        assert owner.cancelled()
+    else:
+        await asyncio.wait_for(owner, timeout=3)
+
+    assert events == ["present"] * ignored + (["gone"] if attempts > ignored else []) + ["detached"]
+    assert owner.cancelling() == cancellations
+    cleanup = [
+        (channel, cmd["method"], cmd["params"])
+        for channel, cmd in commands
+        if cmd["method"] in {"Target.closeTarget", "Target.getTargets"}
+    ]
+    assert (
+        cleanup
+        == [
+            ("browser", "Target.closeTarget", {"targetId": OWNED_TARGET}),
+            ("browser", "Target.getTargets", {}),
+        ]
+        * attempts
+    )
+
+
+# END_BLOCK_RAW_CLOSE_CONFIRMATION

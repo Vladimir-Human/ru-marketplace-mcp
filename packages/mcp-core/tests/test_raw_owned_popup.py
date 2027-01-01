@@ -1,6 +1,17 @@
 """open_owned_popup: attribution by openerId and bounded owned-only cleanup (fake raw CDP)."""
+# START_MODULE_CONTRACT
+# PURPOSE: Verify public popup attribution, status checks and bounded cleanup without a browser.
+# SCOPE: Owned targets, redirects, navigation permits, early and late document events.
+# DEPENDS: mcp_core.transport.chrome_cdp,cdp_budget; pytest; stdlib asyncio,contextlib,json,types.
+# LINKS: M-CHROME-CDP, M-CDP-BUDGET, M-RAW-TARGETS, R-CDP-HOST-PAUSE, R-CDP-NAV-TIMEOUT, R-CDP-SIM-S4.
+# END_MODULE_CONTRACT
+# START_MODULE_MAP
+# _fake_cdp: Simulate popup discovery, navigation and target closure.
+# test_owned_popup_observes_document_during_final_frame_tree: Drive actual event correlation over socket doubles.
+# END_MODULE_MAP
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -439,3 +450,87 @@ def test_owned_popup_cleanup_retries_close_when_chrome_keeps_the_popup(monkeypat
         "Target.closeTarget",
         "Target.getTargets",
     ]
+
+
+# START_BLOCK_FINAL_POPUP_RESPONSE
+@pytest.mark.req("R-CDP-NAV-TIMEOUT")
+@pytest.mark.parametrize("frame", ["main", "child"])
+async def test_owned_popup_observes_document_during_final_frame_tree(monkeypatch, tmp_path, frame):
+    """A Document event precedes the last frame-tree reply, after responseStatus said 200."""
+    budget = _Budget()
+    events, closes = [], []
+
+    class Socket:
+        def __init__(self):
+            self.messages = []
+
+        async def send(self, raw):
+            command = json.loads(raw)
+            method, params = command["method"], command["params"]
+            result = {}
+            if method == "Target.getTargets":
+                infos = [{"targetId": "foreign", "openerId": "operator", "url": ITEM}]
+                if "popup" not in closes:
+                    infos.append({"targetId": "popup", "openerId": "landing", "url": ITEM})
+                result = {"targetInfos": infos}
+            elif method == "Target.closeTarget":
+                closes.append(params["targetId"])
+                result = {"success": True}
+            elif method == "Runtime.evaluate":
+                expression = params["expression"]
+                if "window.open" in expression:
+                    value = True
+                elif "readyState" in expression:
+                    events.append("ready")
+                    value = "complete"
+                elif "responseStatus" in expression:
+                    events.append("timing:200")
+                    value = 200
+                else:
+                    events.append("extract")
+                    value = "card"
+                result = {"result": {"value": value}}
+            elif method == "Page.getFrameTree":
+                if events == ["ready", "timing:200"]:
+                    events.append("response:429")
+                    self.messages.append(
+                        {
+                            "method": "Network.responseReceived",
+                            "params": {"type": "Document", "frameId": frame, "response": {"status": 429}},
+                        }
+                    )
+                result = {"frameTree": {"frame": {"id": "main", "url": ITEM}}}
+            self.messages.append({"id": command["id"], "result": result})
+
+        async def recv(self):
+            return json.dumps(self.messages.pop(0))
+
+    @asynccontextmanager
+    async def connect(url, **kwargs):
+        yield Socket()
+
+    monkeypatch.setattr(c, "SCRAPING_PROFILE", str(tmp_path))
+    monkeypatch.setattr(c, "_browser_ws_url", lambda: "ws://127.0.0.1/devtools/browser/test")
+    monkeypatch.setattr(c, "_websockets", SimpleNamespace(connect=connect))
+    monkeypatch.setattr(c, "navigation_budget", lambda: budget)
+
+    async def read():
+        opener = c._RawCdpPage(Socket(), "landing")
+        async with c.open_owned_popup(opener, ITEM, allowed_hosts={"aliexpress.ru"}) as page:
+            return await page.evaluate("() => document.title")
+
+    before_yield = ["ready", "timing:200", "response:429"]
+    if frame == "main":
+        with pytest.raises(c.NavBlocked) as caught:
+            await read()
+        assert (caught.value.status, caught.value.final_url) == (429, ITEM)
+        assert events == before_yield
+        assert budget.events == [("acquire", "aliexpress.ru"), ("refused", 429), ("release",)]
+    else:
+        assert await read() == "card"
+        assert events == [*before_yield, "extract"]
+        assert budget.events == [("acquire", "aliexpress.ru"), ("ok",), ("release",)]
+    assert closes == ["popup"]
+
+
+# END_BLOCK_FINAL_POPUP_RESPONSE
