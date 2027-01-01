@@ -21,11 +21,11 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Pure PLU/URL validation, ServicePipe detection and customer API JSON parsing for perekrestok.ru.
-# KEYWORDS: trace clearance, repeated headings, clipped warnings, display values, priceTag, grossPrice, discountMinimumAmount.
+# KEYWORDS: trace clearance, repeated headings, clipped warnings, display values, disputed labels, priceTag, grossPrice, discountMinimumAmount.
 # SCOPE: Pure parsing and validation only; no browser, HTTP, cache, env or filesystem I/O.
 # DEPENDS: mcp_core.kit, mcp_core.resilience, mcp_core.text_norm; models_output; stdlib math,re,typing,urllib.parse.
 # LINKS: M-PEREKRESTOK; M-PEREKRESTOK-PARSER; M-KIT; M-RESILIENCE; R-PEREKRESTOK-CONNECTOR; R-NO-FABRICATION; R-INPUT-TRUST; R-NO-PERSONAL-DATA.
-#        M-TEXT-NORM; R-GROCERY-ADVISOR.exclusions.
+#        M-TEXT-NORM; R-GROCERY-ADVISOR.evidence; R-GROCERY-ADVISOR.exclusions.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # extract_product_id: Validate positive 2..12-digit PLU or PAGE_HOSTS perekrestok.ru product URL.
@@ -36,7 +36,7 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 # resolve_price_tag: Separate everyday, old and restricted prices in both priceTag layouts; clear on OOS.
 # parse_master_data: Resolve unit ('шт'/'кг'/'100 г'), is_weighted, weight_g, volume_ml and package_text.
 # parse_search_feed: Parse /catalog/product/feed JSON into (items, has_next_page).
-# _extract_brand_and_features: Keep bounded repeated warnings and withhold incomplete trace-free claims.
+# _extract_brand_and_features: Bound native rows, retain repeated risks, and omit conflicting product claims.
 # parse_card_payload: Parse /catalog/product/plu<plu> JSON into (PerekrestokCardResponse, warnings).
 # END_MODULE_MAP
 
@@ -468,12 +468,22 @@ def parse_search_feed(
     return out, has_next
 
 
+_FEATURE_ROWS_LIMIT = 20
 _DISPLAY_VALUES_LIMIT = 4
 _DISPLAY_ITEM_CHARS = 80
+# Only explicit ingredient or warning headings can accumulate values from different rows.
+# Joining conflicting descriptions (e.g. two coffee varieties) would invent a single fact.
+_DECLARATION_HEADING = re.compile(
+    r"(?:полный )?состав|ингредиенты|ingredients|аллергены|allergens|"
+    r"возможные? следы|следы аллергенов|possible traces|возможно (?:наличие|присутствие)(?: следов)?|"
+    r"может содержать в незначительных количествах|"
+    r"(?:содержит|(?:может|могут) (?:также )?содержать)(?: следы(?: аллергенов)?)?|"
+    r"(?:contains|(?:may|might|can) (?:also )?contain)(?: traces of)?"
+)
 
 
 # START_CONTRACT: _extract_brand_and_features
-# PURPOSE: Do not let a bounded feature map turn missed or conflicting warnings into evidence of absence.
+# PURPOSE: Never promote disputed attributes or turn missed or conflicting warnings into evidence of absence.
 # INPUTS: Native card content with grouped feature items.
 # OUTPUTS: Brand, public features and whether any declarations were lost or disputed.
 # SIDE_EFFECTS: None.
@@ -503,13 +513,21 @@ def _extract_brand_and_features(content: dict[str, Any]) -> tuple[str | None, di
 
     labels: dict[str, tuple[str, list[str]]] = {}
     groups = content.get("features")
+    remaining = _FEATURE_ROWS_LIMIT
     if isinstance(groups, list):
         for group in groups:
+            if not remaining:
+                incomplete = True
+                break
             items = group.get("items") if isinstance(group, dict) else None
             if not isinstance(items, list) or not items:
                 incomplete = True
                 continue
-            for entry in items:
+            # Count native rows before collapsing duplicates or deriving the brand.
+            if len(items) > remaining:
+                incomplete = True
+            for entry in items[:remaining]:
+                remaining -= 1
                 if not isinstance(entry, dict):
                     incomplete = True
                     continue
@@ -525,27 +543,29 @@ def _extract_brand_and_features(content: dict[str, Any]) -> tuple[str | None, di
                 if not key or not values:
                     incomplete = True
                     continue
-                if key.lower() == "бренд" and brand is None:
-                    brand = ", ".join(values)
                 # Match the advisor’s heading normalization, including a trailing colon.
                 name = " ".join(normalize_text(key).casefold().replace("ё", "е").split()).removesuffix(":").rstrip()
                 if name in labels:
                     original, previous = labels[name]
-                    if previous != values:
-                        incomplete = True
-                        # Repeated headings share the same display budget. Never overwrite an earlier risk.
-                        combined = (previous + values)[:_DISPLAY_VALUES_LIMIT]
-                        labels[name] = original, [v[:_DISPLAY_ITEM_CHARS] for v in combined]
-                elif len(labels) < 20:
-                    labels[name] = key, values
-                else:
+                    if previous == values:
+                        continue
                     incomplete = True
+                    if not _DECLARATION_HEADING.fullmatch(name):
+                        # Keep the empty slot so a third occurrence cannot revive a disputed fact.
+                        labels[name] = original, []
+                        continue
+                    key = original
+                    combined = (previous + values)[:_DISPLAY_VALUES_LIMIT]
+                    values = [v[:_DISPLAY_ITEM_CHARS] for v in combined]
+                labels[name] = key, values
 
     # The card can be consumed without its separate warnings. Remove only the negative
     # declaration at the point of loss, independent of which of the groups came first.
     if incomplete:
         labels.pop("не содержит следов", None)
-    features = {key: ", ".join(values) for key, values in labels.values()}
+    features = {key: ", ".join(values) for key, values in labels.values() if values}
+    if brand is None:
+        brand = next((value for key, value in features.items() if key.lower() == "бренд"), None)
     return brand, features, incomplete
 
 

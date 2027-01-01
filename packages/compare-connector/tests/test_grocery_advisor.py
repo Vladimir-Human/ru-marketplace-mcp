@@ -12,6 +12,7 @@
 # Exclusion tests: Missing, contradictory and positive evidence cannot leak into any pick.
 # _fixture / _coffee: Reuse pinned captures and actual registry models without inventing markup.
 # _perekrestok_coffee: Exercise repeated, incomplete and complete native display values before exclusion screening.
+# _perekrestok_evidence: Check scoring conflicts, native row bounds and warning aliases through the public model.
 # Source tests: Replay native search/card through the public adapters and isolate interrupted reads.
 # END_MODULE_MAP
 
@@ -410,6 +411,84 @@ def test_perekrestok_partial_features_stay_bounded_without_echoing_unreadable_va
     assert negative not in card["features"] and card["features"]["Состав"] == "кофе"
     assert card["features"]["Может содержать"] == "соя" and len(card["features"]["Аллергены"]) <= 80
     assert notes and "not-public" not in json.dumps([card, notes])
+
+
+def _perekrestok_evidence(card: dict) -> ProductEvidence:
+    offer = MarketOffer(source="perekrestok", product_id=card["product_id"], title=card["title"])
+    return card_evidence(offer, card)
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.evidence", "R-GROCERY-ADVISOR.ranking", "R-OFFLINE")
+@pytest.mark.parametrize("other", ["Сорт кофе", "СОРТ КОФЕ:"], ids=["same", "normalized"])
+def test_perekrestok_disputed_variety_is_not_a_recommendation_fact(other: str) -> None:
+    composition = ("Состав", ["кофе"])
+    variety = ("Сорт кофе", "100% арабика")
+    # A third row cannot resurrect a disputed claim. Identical duplicates remain usable.
+    conflicted, notes = _perekrestok_coffee("1234567", [composition, variety, (other, "100% робуста"), variety])
+    clean, clean_notes = _perekrestok_coffee("1234568", [composition, variety, variety])
+    result = evaluate_products(
+        AdvisorRequest(query="кофе"), [_perekrestok_evidence(conflicted), _perekrestok_evidence(clean)]
+    )
+    rows = {item.product_id: item for item in result.products}
+    rejected, accepted = rows["1234567"], rows["1234568"]
+    assert (rejected.decision, rejected.quality_score) == ("unknown", 1)
+    assert rejected.facts == {"ingredients": "кофе"} and rejected.compare_query is None
+    assert conflicted["features"] == {"Состав": "кофе"} and notes
+    assert accepted.facts["coffee_variety"] == "100% арабика" and not clean_notes
+    assert result.best_quality == result.best_budget == accepted.ref and result.best_value is None
+    assert not accepted.alternatives and rejected.alternatives == [accepted.ref]
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.evidence", "R-GROCERY-ADVISOR.exclusions", "R-INPUT-TRUST")
+@pytest.mark.parametrize(
+    ("second", "late", "next_group"),
+    [
+        ("Артикул", "Производитель", False),
+        ("ПРОИЗВОДИТЕЛЬ:", "Степень обжарки", True),
+        ("Артикул", "Бренд", True),
+    ],
+    ids=["repeat", "collapsed", "brand"],
+)
+def test_perekrestok_twenty_native_rows_do_not_admit_a_late_value(second: str, late: str, next_group: bool) -> None:
+    native = import_module(BY_NAME["perekrestok"].module)
+    titles = ["Производитель", second, *(f"Поле {i}" for i in range(16))]
+    items = [{"title": title, "displayValues": ["A"]} for title in titles]
+    items.append({"title": "Не содержит следов", "displayValues": ["арахис"]})
+    items.append({"title": "Сорт кофе", "displayValues": ["Арабика"]})
+    extra = {"title": late, "displayValues": ["outside-limit"]}
+    groups = [{"items": items}, {"items": [extra]}] if next_group else [{"items": [*items, extra]}]
+    content = {"plu": "1234567", "title": "Кофе", "features": groups}
+    card, notes = native.parser.parse_card_payload({"content": content}, requested_id="1234567", tier="cdp")
+    assert "outside-limit" not in json.dumps([card.model_dump(mode="json"), notes])
+    assert card.features["Производитель"] == "A" and card.features["Сорт кофе"] == "Арабика"
+    assert "Не содержит следов" not in card.features and any(n.startswith("info:incomplete_labels:") for n in notes)
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions", "R-GROCERY-ADVISOR.ranking", "R-OFFLINE")
+@pytest.mark.parametrize(
+    ("warning", "other", "value", "reverse"),
+    [
+        ("Может содержать", "Возможны следы", "соя", False),
+        ("Может содержать", "Возможны следы", "соя", True),
+        ("Аллергены", "Allergens", "молоко", True),
+        ("Может содержать", "Возможны следы", "а" * 81, False),
+    ],
+    ids=["first", "last", "allergens", "clipped-sibling"],
+)
+def test_perekrestok_warning_aliases_preserve_named_risk(warning: str, other: str, value: str, reverse: bool) -> None:
+    base = [("Состав", ["кофе"]), ("Сорт кофе", ["Арабика"]), ("Не содержит следов", ["арахис", "кунжут"])]
+    warnings = [(warning, ["арахис"]), (other, [value])]
+    if reverse:
+        warnings.reverse()
+    card, _ = _perekrestok_coffee("1234567", [*base, *warnings])
+    request = AdvisorRequest(query="кофе", exclude_ingredients=["арахис", "кунжут"])
+    result = evaluate_products(request, [_perekrestok_evidence(card)])
+    [row] = result.products
+    assert (row.restriction.status, row.decision) == ("excluded", "avoid")
+    assert row.restriction.matched == ["арахис"] and row.restriction.unknown == ["кунжут"]
+    assert "арахис" in (row.facts.get("possible_traces") or row.facts.get("allergens") or "")
+    assert "trace_free" not in row.facts and row.facts["coffee_variety"] == "Арабика"
+    assert result.best_quality is result.best_budget is result.best_value is row.compare_query is None
 
 
 @pytest.mark.req("R-GROCERY-ADVISOR.evidence", "R-NO-FABRICATION")

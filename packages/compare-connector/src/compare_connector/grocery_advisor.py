@@ -2,7 +2,7 @@
 
 # START_MODULE_CONTRACT
 # PURPOSE: Explain category-specific grocery choices and veto exclusions before making any pick.
-# KEYWORDS: store selector, unconfirmed stock, routing slug
+# KEYWORDS: store selector, unconfirmed stock, routing slug, warning aliases, positive veto
 # SCOPE: Pure card projection and evaluation, plus a bounded shell over injected public catalog callbacks.
 #        No connector imports, raw requests, user profiles, price comparison, medical or nutritional inference.
 # REQUIREMENTS: R-GROCERY-ADVISOR; R-NO-FABRICATION; R-INPUT-TRUST; R-INTERFACE-GUARDS.output-size.
@@ -11,7 +11,7 @@
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _same_store / card_evidence: Keep label facts but withhold branch price and stock for routing-only handles.
-# _facts: Unresolved label fields invalidate negative trace evidence, not unrelated rubric facts.
+# _facts: Unresolved fields invalidate negative trace evidence, not named risks or unrelated rubric facts.
 # screen_ingredients: Independent veto, even when a warning is not itself usable as a composition.
 # _assess / evaluate_products: Apply one rubric, explain its coverage and derive eligible picks and alternatives.
 # _fit: Bound the answer without cutting evidence strings or returning dangling references.
@@ -114,6 +114,7 @@ _PRESENCE = re.compile(
     r"возможно (?:наличие|присутствие)(?: следов)?|"
     r"(?:contains|(?:may|might|can) (?:also )?contain)(?: traces of)?"
 )
+_POSITIVE_WARNINGS = {"allergens", "possible_traces"}
 _NON_INGREDIENT_FIELDS = {
     "артикул",
     "бренд",
@@ -179,8 +180,14 @@ def _facts(card: Mapping[str, Any]) -> dict[Fact, str]:
                 record("possible_traces", value)
             return
         text = " ".join(value.split())
-        if fold(facts.setdefault(key, text)) != fold(text):
+        previous = facts.setdefault(key, text)
+        if fold(previous) != fold(text):
             disputed.add(key)
+            if key in _POSITIVE_WARNINGS:
+                # Keep distinct warnings as separate clauses, never cut a declaration to fit.
+                combined = f"{previous}; {text}"
+                if _usable(key, combined):
+                    facts[key] = combined
 
     def attribute(label: object, value: object, *, ceiling: int) -> None:
         name = fold(label).removesuffix(":").rstrip() if isinstance(label, str) else ""
@@ -221,7 +228,8 @@ def _facts(card: Mapping[str, Any]) -> dict[Fact, str]:
                 attribute(spec.get("label"), spec.get("value"), ceiling=300)
     if disputed.intersection({"ingredients", "allergens", "possible_traces"}):
         disputed.add("trace_free")
-    return {key: text for key, text in facts.items() if key not in disputed}
+    # An incomplete sibling cannot clear a term or erase a complete warning that vetoes it.
+    return {key: text for key, text in facts.items() if key not in disputed or key in _POSITIVE_WARNINGS}
 
 
 def _check_handle(source: str, offer: MarketOffer) -> None:
