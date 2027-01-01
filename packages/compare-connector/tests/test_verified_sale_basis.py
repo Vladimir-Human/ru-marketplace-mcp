@@ -14,6 +14,7 @@ START_MODULE_MAP
   test_verified_weight_step: Exercise compare_prices and compare_basket with a second, unchanged line.
   test_eda_selling_step_on_both_reads: Require a real Eda quantum on each side of a weighed quote.
   test_eda_display_weight_preserves_only_proven_amounts: Keep labels and rates independent of pack size.
+  test_eda_rate_and_basket_follow_the_selling_quantum: Distinguish the display weight, priced step and quoted rate.
   test_displayed_mass_alone_cannot_verify_a_weighed_quote: Do not invent a step from a display label.
 END_MODULE_MAP
 """
@@ -269,6 +270,48 @@ async def test_eda_display_weight_preserves_only_proven_amounts(monkeypatch, fie
     assert "500 г" in offer.title and offer.price_rub == 100 and offer.in_stock is True
     assert offer.package_quantity == (amount / 1000 if amount else None)
     assert (offer.unit_price_rub, offer.unit_price_unit) == (rate, "kg" if rate else None)
+
+
+@pytest.mark.req(
+    "R-YANDEX-EDA-CONNECTOR.prices",
+    "R-COMPARE-UNIT-PRICE.offer-fields",
+    "R-COMPARE-BASKET.lines",
+    "R-OFFER-FRESHNESS.verification",
+)
+@pytest.mark.parametrize(
+    ("weight_data", "step", "rate"),
+    [
+        pytest.param({"quantum_value_g": 250}, 0.25, 400, id="per-step"),
+        pytest.param({"quantim_value_g": 250.0, "price_per_kg": 399}, 0.25, 399, id="quoted-rate"),
+        pytest.param({"quantum_value_g": 250.5}, None, None, id="fractional-step"),
+        pytest.param({"quantim_value_g": 250, "quantum_value_g": 500}, None, None, id="conflicting-steps"),
+    ],
+)
+async def test_eda_rate_and_basket_follow_the_selling_quantum(monkeypatch, weight_data, step, rate):
+    """A 500 g label is neither the priced step nor a reason to override a quoted rate."""
+    raw = {"weight": "500 г", "weight_data": weight_data}
+    _shop(monkeypatch, "yandex_eda", raw, raw)
+    args = {
+        "sources": ["yandex_eda"],
+        "eur_rub_rate": 100,
+        "options": {
+            "location": {"stores": {"yandex_eda": "shop_a"}},
+            "freshness": {"verify_before_recommendation": True},
+        },
+    }
+    (offer,) = (await server.compare_prices("яблоки", sort_by="unit_price", **args)).offers
+    assert "500 г" in offer.title and offer.price_rub == 100
+    assert (offer.sale_terms.step_kg, offer.package_quantity) == (step, step)
+    assert (offer.unit_price_rub, offer.unit_price_unit) == (rate, "kg" if rate is not None else None)
+    assert offer.freshness.price_verified is (step is not None)
+
+    items = [{"query": "яблоки", "quantity": 0.5, "unit": "kg"}, {"query": "чай", "quantity": 1, "unit": "package"}]
+    basket = await server.compare_basket(items, **args)
+    if step is None:
+        assert basket.items[0].best_offer is None and basket.split_missing_items == ["яблоки"]
+    else:
+        purchase = basket.items[0].best_offer.purchase
+        assert (purchase.sale_units, purchase.purchased_quantity, purchase.line_total_rub) == (2, 0.5, 200)
 
 
 @pytest.mark.req("R-OFFER-FRESHNESS.verification")

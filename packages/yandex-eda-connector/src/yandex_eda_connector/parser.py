@@ -34,6 +34,7 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # build_card_fetch_js: Build an async JS in-page fetch extractor returning JSON.stringify with UTF-8 byte cap.
 # detect_smartcaptcha: Detect positive Yandex SmartCaptcha signals via header, URL, payload or HTML body.
 # parse_approval_rating: Parse Yandex Eda approval string ('92% (1785)') into (approval_percent, review_count).
+# _selling_quantum_g: Require the native aliases to agree on an exact whole-gram step.
 # parse_pack_weight: Keep display text, but require a native selling quantum to size a weighed item.
 # parse_fts_search_response: Flag unreadable places and shop slugs, but skip restaurants and no-results suggestions.
 # _fts_item_to_out: A closed shop rules out a sale; an open shop alone cannot confirm item stock.
@@ -393,6 +394,22 @@ def parse_approval_rating(rating_obj: Any) -> tuple[int | None, int | None]:
     return pct, votes
 
 
+def _selling_quantum_g(weight_data: Mapping[str, Any]) -> int | None:
+    """A fractional gram count must not become a smaller, apparently confirmed step."""
+    grams = None
+    for key in ("quantim_value_g", "quantum_value_g"):
+        raw = weight_data.get(key)
+        if raw is None:
+            continue
+        if isinstance(raw, float) and not raw.is_integer():
+            return None
+        value = R.coerce_int(raw)
+        if value is None or value <= 0 or (grams is not None and grams != value):
+            return None
+        grams = value
+    return grams
+
+
 def parse_pack_weight(
     weight_raw: Any,
     weight_data: Mapping[str, Any] | None = None,
@@ -404,8 +421,8 @@ def parse_pack_weight(
     wd = weight_data if isinstance(weight_data, Mapping) else {}
     is_weighted = bool(wd) or bool(title and _WEIGHTED_HINT_RE.search(title))
 
-    quantum_g = R.coerce_int(wd.get("quantim_value_g") or wd.get("quantum_value_g"))
-    if quantum_g is not None and quantum_g > 0:
+    quantum_g = _selling_quantum_g(wd)
+    if quantum_g is not None:
         if quantum_g >= 1000 and quantum_g % 100 == 0:
             return weight_text or f"{quantum_g / 1000:g} кг", quantum_g / 1000.0, "kg", True
         return weight_text or f"{quantum_g} г", float(quantum_g), "g", True
