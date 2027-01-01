@@ -6,11 +6,13 @@
  * DEPENDS: Node built-ins; optional installed DSH public exports and jsdom; dsh-native/shopping.
  * LINKS: M-DSH-SHOPPING; R-DSH-SHOPPING; R-COMPARE-BASKET.request; R-INPUT-TRUST; R-NO-FABRICATION.
  *        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon.
- * KEYWORDS: Wildberries, legacy receipts, checkout evidence, payment conditions, import duty.
+ *        R-COMPARE-CHECKOUT.delivery; R-GROCERY-LOCATION.evidence; R-YANDEX-PRICE-ROLE.
+ * KEYWORDS: Wildberries, legacy receipts, tier replacement, currency, branch, import duty.
  * END_MODULE_CONTRACT
  * START_MODULE_MAP
  * projectionCases: Quotes, variant evidence, stock, partial results, old messages and untrusted strings.
- * receiptEvidence: Collect product text and projected evidence for initial and replayed quotes without a DOM.
+ * receiptEvidence: Collect item and whole-quote text on initial display and replay without a DOM.
+ * recheck: Return the actual Host card request and its visible command receipt.
  * hostCases: Tool permissions, action scope, replay, denial, failure and stale or concurrent commands.
  * catalogChecks: Capture compare_verify_offer requests for the catalog’s selected rows.
  * fromMcp: Consume real FastMCP responses passed by pytest and send the edited request back to that client.
@@ -932,7 +934,7 @@ function checkoutDom(render, main) {
 
 // START_BLOCK_RECEIPT_EVIDENCE
 // Capture text children of the registered views on their first render. No events, DOM or installed DSH.
-function articleText(key, props) {
+function articleText(key, props, frames = []) {
   const articles = [];
   const mount = clientBoot(ui.factory(() => ({
     useMemo: read => read(), useRef: current => ({ current }),
@@ -941,6 +943,7 @@ function articleText(key, props) {
       if (typeof type === "function") return type(fields);
       const text = children.flat().join("");
       if (type === "article") articles.push(text);
+      if (fields?.className === "rm-frame") frames.push(text);
       return text;
     },
   })));
@@ -949,10 +952,19 @@ function articleText(key, props) {
   return articles;
 }
 
-function receiptEvidence({ tool, raw, saved, selected, shelf }) {
+async function recheck({ plan, listing, verification }) {
+  const host = harness(verification);
+  host.emit(prices, plan, listing);
+  const outcome = await host.run({ v: 1, from: "call:initial", action: "verify", index: 0 });
+  assert.equal(host.calls.length, 1);
+  assert.equal(host.calls[0].name, verify);
+  const node = { name: command, commandId: "check", outcome };
+  return { request: host.calls[0].args, kind: outcome.kind, rows: articleText(command, { node }) };
+}
+
+function receiptEvidence({ tool, raw, saved, selected, shelf, args }) {
   const key = ui.names[tool];
-  let args;
-  if (key === basket) {
+  if (key === basket && raw == null) {
     const fixture = thresholdFixture();
     fixture.lines[0].freshness = selected;
     fixture.data.items[0].best_offer.freshness = shelf;
@@ -962,7 +974,8 @@ function receiptEvidence({ tool, raw, saved, selected, shelf }) {
   const props = toolProps(key, raw, args);
   const text = JSON.stringify(saved ?? readTool(props));
   const node = { name: command, commandId: "receipt", outcome: { kind: "success", text } };
-  return { initial: saved ? [] : articleText(key, props), replay: articleText(command, { node }),
+  const frames = [];
+  return { initial: saved ? [] : articleText(key, props, frames), replay: articleText(command, { node }, frames), frames,
     data: readCommand(text).data, bytes: new TextEncoder().encode(text).length };
 }
 // END_BLOCK_RECEIPT_EVIDENCE
@@ -970,6 +983,8 @@ function receiptEvidence({ tool, raw, saved, selected, shelf }) {
 const mode = process.argv[2];
 if (mode === "--receipt") {
   process.stdout.write(JSON.stringify(receiptEvidence(JSON.parse(readFileSync(0, "utf8")))));
+} else if (mode === "--recheck") {
+  process.stdout.write(JSON.stringify(await recheck(JSON.parse(readFileSync(0, "utf8")))));
 } else if (mode === "--verify") {
   process.stdout.write(JSON.stringify(await catalogChecks(JSON.parse(readFileSync(0, "utf8")))));
 } else if (mode === "--selection") {

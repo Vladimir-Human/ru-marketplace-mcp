@@ -5,11 +5,12 @@
  *        No private Session API, connector transport, checkout, persisted drafts, direct tool bodies or grants.
  * DEPENDS: DSH commands, tools, tools/result; the shared v1 projector in client.cjs.
  * LINKS: M-DSH-SHOPPING; R-DSH-SHOPPING; R-READ-ONLY; R-INPUT-TRUST; R-COMPARE-BASKET.request.
- *        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon.
- * KEYWORDS: import duty, item price, conditional quotes, registry permissions.
+ *        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon; R-GROCERY-LOCATION.evidence.
+ * KEYWORDS: import duty, compact basket, item price, Lenta branch, registry permissions.
  * END_MODULE_CONTRACT
  * START_MODULE_MAP
  * cardQuoteRub: Select only a known everyday item amount for a card check, not a landed estimate.
+ * visibleResult: Bind both results to the observed Lenta store without inventing a new selector.
  * requestFor: Validate a bounded, versioned edit against one of this Agent’s recent actual tool calls.
  * dispatch: Invoke the selected root registry with the same Agent, signal and ordinary permission checks.
  * apply: Observe settled MCP values; pair nested results with their own command, never the latest response.
@@ -67,23 +68,24 @@ function editBasket({ args, view }, edit) {
   return { ...args, items, ...(edit.source ? { sources: [edit.source] } : {}) };
 }
 
-function cardQuoteRub(offer) {
+function cardQuoteRub(offer, legacyBasket) {
   // The projector clears price_rub on conditional and foreign rows. Never promote their native amount.
   if (offer.price_rub == null) return null;
-  if (offer.landed_price_rub != null && ["aliexpress", "ozon"].includes(offer.source)) {
+  // A compact BasketOfferRef drops the duty fields even when its ranking amount includes duty.
+  if ((legacyBasket || offer.landed_price_rub != null) && ["aliexpress", "ozon"].includes(offer.source)) {
     return offer.currency === "rub" ? offer.price_native : null;
   }
   return offer.price_rub;
 }
 
-function verifyArgs(offer, location) {
+function verifyArgs(offer, location, legacyBasket) {
   if (!offer || !(offer.product_id || offer.url)) return null;
   // These native cards take a slug, not necessarily the numeric listing id (compare_connector.source_meta).
   const bySlug = ["vkusvill", "auchan", "dixy"].includes(offer.source);
   const target = bySlug && offer.url ? offer.url : offer.product_id || offer.url;
   const args = { source: offer.source, product_id_or_url: target };
   if (location != null) args.location = location;
-  const expected = cardQuoteRub(offer);
+  const expected = cardQuoteRub(offer, legacyBasket);
   if (expected != null) args.expected_price_rub = expected;
   if (offer.source === "yandex_market" && offer.variant_id) args.expected_variant_id = offer.variant_id;
   if (Object.keys(offer.identity).length) args.expected_identity = offer.identity;
@@ -104,7 +106,9 @@ function requestFor(snapshot, edit) {
     case "verify": {
       if (!validIndex || !only(edit, [...common, "index"])) return null;
       const row = data.offers?.[i] ?? data.items?.[i]?.best_offer;
-      return { name: names.verify, args: verifyArgs(row, args.options?.location) };
+      const legacyBasket = tool === names.basket && typeof args.items[i] === "string";
+      return { name: names.verify, args: verifyArgs(row, args.options?.location, legacyBasket),
+        lentaStore: row?.source === "lenta" ? row.store_key : "" };
     }
     case "alternatives": {
       if (tool !== names.basket || !validIndex || !only(edit, [...common, "index"])) return null;
@@ -146,12 +150,21 @@ function corresponds(view, args, source) {
 // START_BLOCK_REGISTRY
 // A canonical MCP value is not authorization to reveal data a post-execute policy filtered from its text.
 // Require the same projected evidence on both surfaces. Never parse an arbitrary program’s inspect output.
-function visibleResult(name, result, args) {
+function visibleResult(name, result, args, lentaStore) {
   const content = result?.content;
   if (result?.isError !== false || content?.length !== 1 || content[0]?.type !== "text") return null;
-  const visible = project(name, parse(content[0].text), args);
+  const payload = parse(content[0].text);
+  const structured = result.value?.structuredContent;
+  // A region can serve several Lenta branches. Compare the actual quote before projection drops
+  // store_id; this evidence is neither a request argument nor a new field in a saved receipt.
+  if (lentaStore && ![payload, structured].every(raw => {
+    const branch = raw?.card?.store_id;
+    return (Number.isSafeInteger(branch) || typeof branch === "string")
+      && /^[1-9][0-9]{0,11}$/u.test(lentaStore) && String(branch) === lentaStore;
+  })) return null;
+  const visible = project(name, payload, args);
   if (!visible) return null;
-  const canonical = project(name, result.value?.structuredContent, args);
+  const canonical = project(name, structured, args);
   return JSON.stringify(visible) === JSON.stringify(canonical) ? canonical : null;
 }
 
@@ -171,7 +184,7 @@ async function dispatch(tools, { agent, signal }, call) {
   }] });
   const settled = results[0];
   if (signal.aborted || settled?.callId !== id || settled.result.isError !== false) return null;
-  return native ? visibleResult(name, settled.result, call.args) : call.nested;
+  return native ? visibleResult(name, settled.result, call.args, call.lentaStore) : call.nested;
 }
 
 export function apply(ctx) {
@@ -192,7 +205,7 @@ export function apply(ctx) {
     if (current && current.id === exec.rootCallId) {
       if (current.name === exec.name && !result.isError && exec.callId !== current.id
           && JSON.stringify(exec.arguments) === JSON.stringify(current.args)) {
-        current.nested = visibleResult(exec.name, result, current.args);
+        current.nested = visibleResult(exec.name, result, current.args, current.lentaStore);
       }
       return;
     }

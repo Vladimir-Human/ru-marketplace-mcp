@@ -4,14 +4,17 @@
  * SCOPE: DSH’s own tool-call and command ConversationNodeDefinition instances pair and order the events.
  *        Register their keyed views only. No raw HTML, model prompts, ambient image loads or client pricing.
  *        Keep article-bound stock and selected-line checks on replay; name Pay only for Market.
+ *        Preserve reported currency and distinguish a replaced quantity quote from the discount basis.
  * DEPENDS: DSH Web module table (React), locale, slots, remote.commands; no runtime npm dependencies.
  * LINKS: M-DSH-SHOPPING; R-DSH-SHOPPING; R-COMPARE-BASKET; R-NO-FABRICATION; R-INPUT-TRUST.
- *        R-COMPARE-CHECKOUT.basket; R-YANDEX-PAY-WORDING.text.
- * KEYWORDS: Wildberries, legacy receipts, checkout evidence, Yandex Pay, first order.
+ *        R-COMPARE-CHECKOUT.basket; R-COMPARE-CHECKOUT.delivery; R-YANDEX-PAY-WORDING.text; R-YANDEX-PRICE-ROLE.
+ * KEYWORDS: Wildberries, legacy receipts, Yandex Pay, RUR, tier replacement, kopecks.
  * END_MODULE_CONTRACT
  * START_MODULE_MAP
  * project / readTool / readCommand: One allowlisted v1 contract shared by the Host and the Web bundle.
+ * quoteCurrency: Separate ruble quote eligibility from price conditions on the listing and card.
  * verification: Retain only consistent, article-bound Wildberries quantity evidence across v1 reads.
+ * selectedOrder: Reconcile the server’s selected lines, tier alternative and applied reductions.
  * checkoutSelection: Bind the selected checkout, discounts, displayed rows and verification targets to the same SKUs.
  * winner: Locate the server’s comparable pick, never re-rank or equate variants.
  * Offers / Basket / Verification: Saved data only; form fields are a separate unpriced draft.
@@ -135,22 +138,30 @@
       substitutions: list(p.substitutions).filter(s => ["brand", "type", "category", "fat", "package_size"].includes(s)).slice(0, 5) };
   }
 
+  // Match adapt._quote_currency: RUR is a Yandex Market alias, not a universal currency code.
+  // Legacy RUB fields may have no currency, but never infer the currency of a bare price_native.
+  function quoteCurrency(source, value) {
+    const code = typeof value === "string" ? value.trim().toLowerCase() : "";
+    const currency = source === "yandex_market" && code === "rur" ? "rub" : /^[a-z]{3}$/u.test(code) ? code : "";
+    const rubles = currency === "rub" || (source !== "taobao" && (value == null || value === ""));
+    return { currency, rubles };
+  }
+
   function offer(row, observed = "") {
     if (!record(row) || !sourceId(row.source)) return null;
-    const currency = typeof row.currency === "string" && /^[a-z]{3}$/u.test(row.currency) ? row.currency : "";
+    const { currency, rubles } = quoteCurrency(row.source, row.currency);
     const unit = ["kg", "l", "pcs"].includes(row.unit_price_unit) ? row.unit_price_unit : null;
     const condition = label(row.price_kind, 40);
-    const everyday = (row.price_kind == null || row.price_kind === "" || row.price_kind === "regular")
-      && (row.currency == null || row.currency === "" || row.currency === "rub");
+    const everyday = rubles && (row.price_kind == null || row.price_kind === "" || row.price_kind === "regular");
     return { source: row.source, store_key: token(row.store_key), product_id: token(row.product_id),
       title: label(row.title, 320), brand: label(row.brand, 100), variant_id: token(row.variant_id),
       url: safeUrl(row.source, row.url), image_url: safeUrl(row.source, row.image_url, true),
       price_rub: everyday ? price(row.price_rub) : null, price_native: price(row.price_native), currency,
-      landed_price_rub: price(row.landed_price_rub), price_kind: condition,
-      price_with_subscription_rub: price(row.price_with_subscription_rub),
+      landed_price_rub: rubles ? price(row.landed_price_rub) : null, price_kind: condition,
+      price_with_subscription_rub: rubles ? price(row.price_with_subscription_rub) : null,
       unit_price_rub: everyday && unit ? price(row.unit_price_rub) : null, unit_price_unit: unit,
       package_quantity: unit ? price(row.package_quantity) : null, in_stock: flag(row.in_stock),
-      identity: identity(row.identity), purchase: purchase(row.purchase), freshness: freshness(row.freshness),
+      identity: identity(row.identity), purchase: rubles ? purchase(row.purchase) : null, freshness: freshness(row.freshness),
       observed_at: timestamp(row.observed_at) || timestamp(row.evidence?.observed_at) || timestamp(observed),
     };
   }
@@ -226,12 +237,29 @@
     return { complete: raw.complete === true, plans, unpriced: deliveryPlan(raw.unpriced, true) };
   }
 
+  // Reconcile existing amounts only, in exact kopecks. Never round a malformed quote into agreement,
+  // price the basket locally, or derive a missing amount from a discount or saving.
+  function kopecks(value) {
+    const n = Number.isFinite(value) ? Math.round(value * 100) : NaN;
+    return Number.isSafeInteger(n) && n / 100 === value ? n : NaN;
+  }
+
+  function sumKopecks(rows, field) {
+    const sum = rows.reduce((total, row) => total + kopecks(row[field]), 0);
+    return Number.isSafeInteger(sum) ? sum : NaN;
+  }
+
   // A CheckoutLine is intentionally flat. It quotes sale units *before* order reductions and does not
   // assert a purchase basis. Do not borrow a title, stock, unit price or badge from the shelf winner.
   function selectedLine(raw, order, expected) {
     if (!record(raw) || !Number.isInteger(raw.line) || !price(raw.price_rub) || !price(raw.line_total_rub)
         || !price(raw.regular_total_rub) || !Number.isSafeInteger(raw.sale_units) || raw.sale_units < 1
         || !token(raw.product_id) || (raw.variant_id && !token(raw.variant_id)) || raw.in_stock === false) return null;
+    const minimum = raw.quoted_min_qty;
+    if (raw.estimated !== true && kopecks(raw.price_rub) * raw.sale_units !== kopecks(raw.regular_total_rub)) return null;
+    if (minimum == null ? raw.line_total_rub !== raw.regular_total_rub
+      : raw.estimated !== false || !Number.isSafeInteger(minimum) || minimum < 2 || minimum > raw.sale_units
+        || raw.line_total_rub > raw.regular_total_rub) return null;
     const quoted = raw.unit == null ? null : purchase(raw, true);
     if (raw.unit != null && (!quoted || !quoted.purchased_quantity)) return null;
     if (!quoted && (raw.requested_quantity != null || raw.purchased_quantity != null || raw.sale_units !== 1)) return null;
@@ -274,7 +302,15 @@
     if (lines.includes(null)) return null;
     const applications = reductions(order, lines);
     if (!applications) return null;
-    return { source: order.source, store_key: order.store_key, lines, applications,
+    // As in checkout_export._line_basis, applied rules replace the entire quantity-tier quote.
+    // Require their scope before showing a different basis, and retain the original lines for replay.
+    const quote = sumKopecks(lines, "line_total_rub");
+    const basis = applications.length ? sumKopecks(lines, "regular_total_rub") : quote;
+    const paid = kopecks(order.goods_rub);
+    if (quote !== kopecks(order.base_goods_rub) || basis - sumKopecks(applications, "discount_rub") !== paid
+        || (applications.length && paid >= quote) || (basis !== quote && (order.omitted_applications
+          || applications.some(entry => !entry.participants.length)))) return null;
+    return { source: order.source, store_key: order.store_key, lines, applications, before_discounts_rub: basis / 100,
       base_goods_rub: order.base_goods_rub, goods_rub: order.goods_rub, omitted_applications: cost(order.omitted_applications) };
   }
 
@@ -312,13 +348,18 @@
     }
     if (positions.size !== items.length) return withdrawn;
     const goods = plan ? plan.goods_rub : price(raw.personalized_goods_rub);
-    if (!goods || (selected.length === 1 && selected[0].goods_rub !== goods)) return withdrawn;
+    if (!goods || sumKopecks(selected, "goods_rub") !== kopecks(goods)) return withdrawn;
     const complete = basketComplete && items.every(item => !item.sources_failed.length)
       && raw.complete === true && raw.cost_status !== "partial" && !list(raw.gaps).length
       && (!charged || delivery.complete) && !selected.some(order => order.omitted_applications);
+    // A delivery winner need not be the cheapest merchandise basket. Compare like totals only.
+    const standard = price(charged ? raw.standard_total_rub : raw.standard_goods_rub);
+    const saving = charged ? raw.net_savings_rub : raw.goods_savings_rub;
+    const confirmed = complete && standard && kopecks(standard) - kopecks(plan?.total_rub ?? goods) === kopecks(saving);
     return { complete, cost_status: complete ? raw.cost_status : "partial", selected,
       personalized_goods_rub: charged ? null : goods, total_rub: plan?.total_rub ?? null,
-      net_savings_rub: complete && charged && Number.isFinite(raw.net_savings_rub) ? raw.net_savings_rub : null };
+      standard_goods_rub: confirmed && !charged ? standard : null, goods_savings_rub: confirmed && !charged ? saving : null,
+      standard_total_rub: confirmed && charged ? standard : null, net_savings_rub: confirmed && charged ? saving : null };
   }
 
   function basketResult(raw, input) {
@@ -336,9 +377,11 @@
       for (const line of order.lines) {
         const product = offer({ ...line, source: order.source, store_key: order.store_key });
         product.store_key = order.store_key;
-        product.purchase = purchase(line, true);
+        const basis = order.applications.length
+          ? { ...line, line_total_rub: line.regular_total_rub, quoted_min_qty: null } : line;
+        product.purchase = purchase(basis, true);
         product.sale_units = line.sale_units;
-        product.line_total_rub = line.line_total_rub;
+        product.line_total_rub = basis.line_total_rub;
         items[line.line - 1].best_offer = product;
       }
     }
@@ -389,8 +432,8 @@
     }
     const check = raw.price_verification;
     const condition = label(check?.price_kind || card.price_kind, 40);
-    const regular = [check?.price_kind, card.price_kind].every(kind => kind == null || kind === "" || kind === "regular")
-      && (card.currency == null || card.currency === "" || card.currency === "rub");
+    const { currency, rubles } = quoteCurrency(source, card.currency);
+    const regular = rubles && [check?.price_kind, card.price_kind].every(kind => kind == null || kind === "" || kind === "regular");
     const sticker = price(source === "ozon" ? card.price ?? card.price_rub : card.price_rub);
     const observed = regular ? price(check?.observed_price_rub) : null;
     const expected = price(check?.expected_price_rub);
@@ -403,12 +446,14 @@
       else if (check.matches === true && delta === 0 && sticker === expected) matches = true;
     }
     // A conditional card amount is evidence of that condition, not confirmation of the ordinary offer.
-    const conditionalRub = regular ? null : price(card.price_rub);
+    const conditionalRub = rubles && !regular ? price(card.price_rub) : null;
+    const foreignSticker = source === "yandex_market" && currency && !rubles ? sticker : null;
     const status = raw.identity_verification?.match?.status;
     const offerCard = offer({ source, title: card.title || card.name, brand: card.brand,
       product_id: article || token(product), variant_id: card.variant_id || card.sku_id,
       price_rub: regular ? sticker : null,
-      price_kind: condition, price_native: conditionalRub ?? card.price_native, currency: conditionalRub ? "rub" : card.currency,
+      price_kind: condition, price_native: conditionalRub ?? card.price_native ?? foreignSticker,
+      currency: conditionalRub ? "rub" : card.currency,
       price_with_subscription_rub: card.price_with_subscription_rub ?? card.price_with_plus,
       image_url: card.image_url || card.image, url: card.url || product,
       in_stock: source === "pyaterochka" ? card.is_available ?? card.in_stock : card.in_stock,
@@ -428,7 +473,7 @@
     if (source === "pyaterochka") {
       // A multi-buy or loyalty quote is display-only, never the sticker used for exact verification.
       const promo = label(card.promo_condition);
-      offerCard.card_price_rub = promo && offerCard.in_stock !== false ? price(card.card_price_rub) : null;
+      offerCard.card_price_rub = rubles && promo && offerCard.in_stock !== false ? price(card.card_price_rub) : null;
       offerCard.promo_condition = offerCard.card_price_rub == null ? "" : promo;
     }
     return { source, product_id_or_url: product, card: offerCard,
@@ -558,6 +603,9 @@
     ["selected","Selected quote","Выбранный расчёт","所选报价"],
     ["notSelected","No unambiguous checkout. Request a new quote.","Состав заказа не подтверждён. Запросите новый расчёт.","无法确认所选订单，请重新询价。"],
     ["baseGoods","Before basket discounts","До скидок на корзину","购物篮折扣前"],
+    ["replacedTier","Replaced tier quote","Цена за количество не применена","未采用的阶梯价"],
+    ["standardGoods","Standard goods","Стандартная стоимость товаров","标准商品金额"],
+    ["vsStandardGoods","Saving vs standard goods","Экономия на товарах","比标准商品金额节省"],
     ["discount","Applied discount","Применённая скидка","已用折扣"],
     ["promo_loyalty","Loyalty","Карта лояльности","会员"],
     ["promo_subscription","Subscription","Подписка","订阅"],
@@ -772,7 +820,7 @@
       row.card_price_rub == null ? null : box("meta", gap([t("conditional"), row.promo_condition, rub(t, row.card_price_rub)])),
       row.unit_price_rub == null ? null : box("meta", `${rub(t, row.unit_price_rub)} / ${t(row.unit_price_unit)}`),
       row.price_with_subscription_rub == null ? null : box("meta", `${subscription} · ${rub(t, row.price_with_subscription_rub)}`),
-      displayNative ? box("meta", gap([condition === "regular" ? "" : note, quoted])) : null,
+      displayNative ? box("meta", gap([condition && condition !== "regular" ? note : "", quoted])) : null,
       row.landed_price_rub == null ? null : box("meta", `${t("landed")} · ${rub(t, row.landed_price_rub)}`));
   }
 
@@ -847,6 +895,8 @@
     return h(React.Fragment, null,
       box("summary", figure(t("beforeFees"), goods),
         plan ? figure(t("withFees"), checkout.total_rub) : null,
+        checkout.standard_goods_rub == null ? null : figure(t("standardGoods"), checkout.standard_goods_rub),
+        checkout.goods_savings_rub == null ? null : figure(t("vsStandardGoods"), checkout.goods_savings_rub),
         checkout.net_savings_rub == null ? null : figure(t("vsStandard"), checkout.net_savings_rub)),
       box("note", box("wrap", badge(t("selected")), checkout.complete ? null : badge(t("partialPlan"), "warn"),
         meta(plan ? t("lineQuotes") : gap([t("lineQuotes"), t("before")])))));
@@ -854,7 +904,9 @@
 
   function discounts(t, order) {
     if (!order.applications.length && order.base_goods_rub === order.goods_rub && !order.omitted_applications) return null;
-    return box("rich", stat(t("baseGoods"), rub(t, order.base_goods_rub)),
+    return box("rich",
+      order.before_discounts_rub === order.base_goods_rub ? null : stat(t("replacedTier"), rub(t, order.base_goods_rub)),
+      stat(t("baseGoods"), rub(t, order.before_discounts_rub)),
       ...order.applications.map(entry => {
         const participants = entry.participants.map(p => `${gap([p.product_id, p.variant_id])} × ${p.sale_units}`);
         return box("info", stat(gap([t("discount"), t(`promo_${entry.kind}`)]), `−${rub(t, entry.discount_rub)}`),
