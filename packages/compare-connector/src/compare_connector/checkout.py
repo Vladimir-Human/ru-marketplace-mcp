@@ -711,11 +711,13 @@ class _Planning:
         )
 
     def result(self) -> CheckoutReport:
-        gaps = self.quotes.gaps
+        goods_gaps = self.quotes.gaps.copy()
         if self.standard.goods is None:
-            gaps.add("stock_conflict" if self.quotes.stock_conflict else "incomplete_items")
-        complete_goods = not gaps
-        gaps.update(self.standard.search.coverage_gaps, self.active.search.coverage_gaps)
+            goods_gaps.add("stock_conflict" if self.quotes.stock_conflict else "incomplete_items")
+
+        # Missing fees block net and per-store savings, not the basket’s goods-only comparison.
+        gaps = goods_gaps.union(self.standard.search.coverage_gaps, self.active.search.coverage_gaps)
+        checkout_complete = not gaps
         baseline = self.standard.report(gaps)
         charged = self.buyer.report(gaps) if self.buyer else baseline
         standard_total = baseline.plans[0].total_rub if baseline and baseline.plans else None
@@ -725,14 +727,14 @@ class _Planning:
         chosen = self.active.merchandise
         if charged is not None:
             chosen = self.active.winners[len(charged.plans[0].groups)] if charged.plans else ()
-        stores = [self.store(key, not gaps) for key in self.minima]
+        stores = [self.store(key, checkout_complete) for key in self.minima]
         stores.sort(key=_store_rank)
         selected = [order.detail(self.buyer is not None) for order in chosen]
         has_extras = any(
             a.extra_purchases for o in [*selected, *(s.personalized for s in stores)] if o for a in o.applications
         )
         return CheckoutReport(
-            complete=not gaps,
+            complete=checkout_complete,
             gaps=sorted(gaps),
             cost_status="unpriced" if not chosen else "partial" if gaps else "estimate" if charged else "goods_only",
             explanation=(
@@ -750,10 +752,10 @@ class _Planning:
             stores=stores,
             standard_goods_rub=standard_goods,
             personalized_goods_rub=personal_goods,
-            goods_savings_rub=_difference(standard_goods, personal_goods, complete_goods),
+            goods_savings_rub=_difference(standard_goods, personal_goods, not goods_gaps),
             standard_total_rub=standard_total,
             total_rub=total,
-            net_savings_rub=_difference(standard_total, total, self.buyer is not None and not gaps),
+            net_savings_rub=_difference(standard_total, total, self.buyer is not None and checkout_complete),
             selected=selected,
             delivery=charged,
             standard_delivery=baseline if self.buyer else None,
