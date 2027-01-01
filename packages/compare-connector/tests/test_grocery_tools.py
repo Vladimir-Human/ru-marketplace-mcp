@@ -202,6 +202,43 @@ async def test_guides_and_optional_callbacks_are_confined_to_their_own_server(ho
     assert not list(tmp_path.iterdir()) and not host.cards and not host.searches
 
 
+@pytest.mark.req("R-GROCERY-TOOLS.guides", "R-PRICE-WATCHLIST.opt-in", "R-GROCERY-WATCH.storage")
+@pytest.mark.parametrize("name", ["compare_watchlist", SCAN])
+@pytest.mark.parametrize("share", ["0", "1"])
+async def test_watch_guides_match_local_history_consent(name, share, host, monkeypatch, tmp_path):
+    from compare_connector.grocery_tools import register_grocery_tools
+    from compare_connector.watch_scan import compare_watchlist_scan
+    from mcp_core.watchlist import resolve_watchlist_db_path
+
+    for key in ("HOME", "USERPROFILE", "LOCALAPPDATA", "XDG_DATA_HOME"):
+        monkeypatch.setenv(key, str(tmp_path))
+    for key in ("MCP_PRICE_HISTORY_DB", "MARKETPLACE_PRICE_HISTORY_DB"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("MCP_PRICE_HISTORY", "1")
+    monkeypatch.setenv("MARKETPLACE_DSH_WATCHLIST_HISTORY", share)
+    path = resolve_watchlist_db_path()
+    if share == "1":
+        assert path is not None and path.is_relative_to(tmp_path)
+    else:
+        assert path is None
+
+    app = FastMCP("watch-guide-test")
+    app.tool(name="compare_watchlist")(server.compare_watchlist)
+    register_grocery_tools(app, host, watch_scan=compare_watchlist_scan)
+    apply_compact_output_schemas(app)
+    register_reference_resources(app)
+    async with Client(app) as client:
+        answer = (await client.call_tool(name, {})).structured_content
+        assert answer["enabled"] is (share == "1")
+        assert not answer["checks" if name == SCAN else "watches"]
+        [part] = await client.read_resource(guide_uri(name))
+    assert not list(tmp_path.iterdir()) and not host.searches and not host.cards
+    assert "MARKETPLACE_DSH_WATCHLIST_HISTORY=1" in part.text
+    assert "MARKETPLACE_GROCERY_TOOLS=1" in part.text and "MCP_PRICE_HISTORY=1" in part.text
+    assert "MARKETPLACE_PRICE_HISTORY_DB" in part.text and "MCP_PRICE_HISTORY_DB" in part.text
+    assert "history alone" in part.text.lower() and str(tmp_path) not in part.text
+
+
 @pytest.mark.req("R-GROCERY-TOOLS.guides", "R-TOOL-SCHEMA", "R-FEEDBACK.privacy")
 async def test_compact_feedback_arguments_stay_closed_and_the_guide_carries_all_validation_details(
     host, monkeypatch, tmp_path

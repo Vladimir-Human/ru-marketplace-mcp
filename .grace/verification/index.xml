@@ -2504,10 +2504,12 @@
     <test file="packages/compare-connector/tests/test_grocery_tools.py" name="test_feedback_requires_active_storage_and_returns_only_an_opaque_receipt" requirements="R-GROCERY-TOOLS.dispatch,R-GROCERY-TOOLS.opt-in" />
     <test file="packages/compare-connector/tests/test_grocery_tools.py" name="test_guides_and_optional_callbacks_are_confined_to_their_own_server" requirements="R-GROCERY-TOOLS.guides,R-GROCERY-TOOLS.opt-in" />
     <test file="packages/compare-connector/tests/test_grocery_tools.py" name="test_strict_rejections_are_typed_and_precede_any_source_read" requirements="R-GROCERY-TOOLS.dispatch" />
+    <test file="packages/compare-connector/tests/test_grocery_tools.py" name="test_watch_guides_match_local_history_consent" requirements="R-GROCERY-TOOLS.guides" />
   </requirement>
   <requirement id="R-GROCERY-WATCH" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_metro_conflicting_sale_is_neither_a_discount_nor_a_denial" requirements="R-GROCERY-WATCH.promotions" />
     <test file="packages/compare-connector/tests/test_grocery_requests.py" name="test_operator_commands_are_discoverable_without_storage_or_network" requirements="R-GROCERY-WATCH.cli" />
+    <test file="packages/compare-connector/tests/test_grocery_tools.py" name="test_watch_guides_match_local_history_consent" requirements="R-GROCERY-WATCH.storage" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_a_recent_price_cannot_date_a_stock_gap_or_backdate_a_known_price" requirements="R-GROCERY-WATCH.transitions" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_a_repeated_value_still_advances_its_individual_observation_clock" requirements="R-GROCERY-WATCH.transitions" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_a_selector_or_conflicting_location_is_not_the_priced_store" requirements="R-GROCERY-WATCH.identity" />
@@ -4135,6 +4137,7 @@
   </requirement>
   <requirement id="R-PRICE-WATCHLIST" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_history_separate_prior_days_preserve_legacy_rows_and_never_apply_conditional_price" requirements="R-PRICE-WATCHLIST.crud-and-coexist" />
+    <test file="packages/compare-connector/tests/test_grocery_tools.py" name="test_watch_guides_match_local_history_consent" requirements="R-PRICE-WATCHLIST.opt-in" />
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_bool_fails_before_local_read_or_write" requirements="R-PRICE-WATCHLIST.validation" />
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_boolean_remove_cannot_delete_watch_one" requirements="R-PRICE-WATCHLIST.crud-and-coexist,R-PRICE-WATCHLIST.evaluate" />
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_oversized_watch_id_is_rejected_before_sqlite" requirements="R-PRICE-WATCHLIST.validation" />

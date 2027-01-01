@@ -5,17 +5,23 @@ into :data:`mcp_core.guides.GUIDES` so callers see one mapping.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Hold Wave S2 and compare_basket per-tool behavioral guide text merged into mcp_core.guides.GUIDES.
-# SCOPE: Static markdown guidance text for M.Video, Eldorado, Price.ru, Youla, KNS, NIX, OnlineTrade and compare_basket.
+# SCOPE: Static markdown guidance text for M.Video, Eldorado, Price.ru, Youla, KNS, NIX, OnlineTrade and comparison tools.
 # DEPENDS: none (pure string table).
-# LINKS: M-RESOURCES; M-COMPARE-BASKET; R-TOOL-RESOURCES; R-GUIDE-CONTRACTS; R-COMPARE-BASKET.
+# LINKS: M-RESOURCES; M-COMPARE-BASKET; R-TOOL-RESOURCES; R-GUIDE-CONTRACTS; R-COMPARE-BASKET; R-PRICE-WATCHLIST.opt-in.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# WATCHLIST_STORAGE: Shared consent rules for listing and scanning saved watches.
 # GUIDES_EXTRA: Additional per-tool reference text keyed by tool name.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
 # START_BLOCK_GUIDES_EXTRA
+WATCHLIST_STORAGE = """The watchlist uses `MARKETPLACE_PRICE_HISTORY_DB` first, then `MCP_PRICE_HISTORY_DB`.
+When neither is set, DSH can share a valid local history path only with `MARKETPLACE_DSH_WATCHLIST_HISTORY=1`,
+`MARKETPLACE_GROCERY_TOOLS=1` and `MCP_PRICE_HISTORY=1`. History alone does not grant watchlist access.
+Without an opted-in path, list and scan return `enabled=false` and create no files."""
+
 GUIDES_EXTRA: dict[str, str] = {
     "mvideo_search": """## Return Format
 
@@ -328,19 +334,19 @@ and negation-guarded recurring defect counts (7 topics). Exposes raw counts/rati
 ## Error Format
 
 Validation error if `reviews` exceeds 1000 items or has invalid schema.""",
-    "compare_watchlist": """## Return Format
+    "compare_watchlist": f"""## Return Format
 
 WatchlistResponse; serialized fields are generated below.
 Opt-in local SQLite price-drop watchlist (`price_watchlist` table, coexisting with
-`price_observations` in WAL mode). Performs ZERO disk writes unless
-`MCP_PRICE_HISTORY_DB` or `MARKETPLACE_PRICE_HISTORY_DB` is set; 100% read-only toward marketplaces.
+`price_observations` in WAL mode). This tool never writes to marketplaces.
+{WATCHLIST_STORAGE}
 `action='evaluate'` returns `alert` (`triggered`, `reasons`, `delta_to_target_rub`,
 `drop_from_history_pct`) without mutating everyday `compare_prices` ranking.
 
 ## Error Format
 
 ToolError: BadRequestError on missing required arguments, non-positive/NaN/inf/bool target prices,
-unknown marketplace sources, invalid `sort_by`, unknown `watch_id`, or non-public/credentialed/IP links.
+control characters in queries, unknown sources, invalid `sort_by`, unknown `watch_id`, or non-public/credentialed/IP links.
 Corrupt or unreadable SQLite files never crash and return a redacted `warning` with OS paths stripped.""",
 }
 # END_BLOCK_GUIDES_EXTRA

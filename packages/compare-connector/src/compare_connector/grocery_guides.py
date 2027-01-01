@@ -4,7 +4,7 @@
 # PURPOSE: Keep detailed examples, constraints and serialization schemas off the paid tools/list path.
 # SCOPE: Static notes and on-demand model schemas; never input values, seller text or storage contents.
 # REQUIREMENTS: R-GROCERY-TOOLS.guides; R-TOOL-RESOURCES; R-GUIDE-CONTRACTS.
-# DEPENDS: FastMCP, Pydantic, mcp_core.resources, grocery input models, json, typing.
+# DEPENDS: FastMCP, Pydantic, mcp_core.resources/guides_extra, grocery input models, json, typing.
 # LINKS: M-GROCERY-GUIDES; M-GROCERY-TOOLS; M-RESOURCES.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -21,6 +21,7 @@ from typing import Any, get_type_hints
 
 from fastmcp import FastMCP
 from mcp_core.feedback import FeedbackInput
+from mcp_core.guides_extra import WATCHLIST_STORAGE
 from mcp_core.resources import REFERENCE_POINTER, guide_uri
 from pydantic import BaseModel, TypeAdapter
 
@@ -87,9 +88,9 @@ Example: `{"feedback":{"source":"globus","operation":"card","category":"incorrec
 
 `bad_request`: check the structured report and its IDs. `permission_denied`: local storage is disabled or
 unavailable. Only the operator configures the dedicated absolute `MCP_FEEDBACK_DB` file; never pass a path.""",
-    "compare_watchlist_scan": """Run one check of saved watches; never a scheduler or notification sender.
-Without `MARKETPLACE_PRICE_HISTORY_DB` or `MCP_PRICE_HISTORY_DB`, `enabled` is false. The configured
-local database can retain observations, scan checkpoints, event IDs and pauses, not a buyer profile.
+    "compare_watchlist_scan": f"""Run one check of saved watches; never a scheduler or notification sender.
+{WATCHLIST_STORAGE}
+The local database can retain observations, scan checkpoints, event IDs and pauses, not a buyer profile.
 Use `watch_id` for a single saved watch, or omit it for up to ten. Continue with `options.after_watch_id`
 from `next_after_watch_id`. Check `enabled`, `complete`, `checks` and `warnings` before interpreting `events`.
 Incomplete checks do not establish a price drop or its absence.
@@ -97,7 +98,7 @@ Incomplete checks do not establish a price drop or its absence.
 For this scan only, `options.location`, `options.freshness` and `options.checkout.profile` follow
 `guide://compare/compare_prices`. Scans require fresh observations at most 300 seconds old; you can
 tighten this limit. No delivery or basket rules. Do not combine a profile with `loyalty_cards`,
-`subscriptions` or `first_order_sources`. Example: `{"watch_id":7,"options":{"min_drop_pct":5}}`.
+`subscriptions` or `first_order_sources`. Example: `{{"watch_id":7,"options":{{"min_drop_pct":5}}}}`.
 
 Optional scan filters: `product_id`, `variant_id`, `store_key`, `region`, `brand`, `category`, `package_size`,
 `required_attributes`, `unit` (kg, l or pcs for unit prices), `max_price_rub`, `min_drop_rub`, `min_drop_pct`,
