@@ -7,7 +7,7 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Compare marketplace offers, multi-item baskets and verify shortlisted source-native cards (R-COMPARE-FOREIGN-DETAIL).
-# SCOPE: Read-only sources; everyday RUB and unit-price ranking; @category presets; basket totals; Unicode relevance with bounded bundle-prefix modifiers/suffix phrases and direct negation; identity.
+# SCOPE: Read-only sources; everyday RUB (including Yandex RUR) and unit-price ranking; @category presets; basket totals; Unicode relevance with bounded bundle-prefix modifiers/suffix phrases and direct negation; identity.
 # REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-UNIT-PRICE; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT; R-CACHE-AND-FAULT-ISOLATION.
 # DEPENDS: FastMCP; mcp_core runtime/source_selection/sources/fx_cbr/price_history; basket (multi-item aggregation + bounded concurrency); customs (RF duty math); decide (the ranking decision); isolation (pre-flight cooldown fast-fail and isolated task gather); review_signals; source_error; url_compare; identity; models_output; unit_price; vision_policy; source servers.
 # SCHEMA: R-COMPARE-SOURCE-SELECTION.descriptions names only registry sources supporting comparison text search.
@@ -26,7 +26,7 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 # compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
 # compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
 # compare_review_signals: Compute pure statistical review authenticity and recurring defect signals.
-# compare_verify_offer: Reject boolean expected prices before MCP coercion, then re-read a card and compare evidence.
+# compare_verify_offer: Reject boolean expected prices before MCP coercion; verify only everyday RUB card amounts (R-YANDEX-PRICE-ROLE).
 # compare_sources: Report searchable/installed/deselected source capabilities, categories and @category presets.
 # compare_browser_snapshot: Deliver a controlled browser snapshot using vision policy.
 # END_MODULE_MAP
@@ -96,6 +96,7 @@ from compare_connector.adapt import (  # noqa: F401
     _as_count,
     _as_price,
     _numeric_card_id,
+    _quote_currency,
     _stock_from_label,
     _wb_product_url,
 )
@@ -976,9 +977,7 @@ async def compare_verify_offer(
             price_kind = record.get("price_kind")
             if not isinstance(price_kind, str):
                 price_kind = ""
-            # A Yandex card without an everyday price carries only the subscriber
-            # (Plus) amount: certifying it would confirm a price most buyers cannot
-            # get, so the kind is reported instead of the comparison being made.
+            # A Yandex Pay-only amount cannot confirm an everyday price.
             if (
                 not price_kind
                 and name == "yandex_market"
@@ -987,9 +986,7 @@ async def compare_verify_offer(
             ):
                 price_kind = "subscription"
             if isinstance(price_kind, str) and price_kind and price_kind != "regular":
-                # A conditional amount (WB Wallet, subscription) is not the everyday
-                # price, so certifying it against expected_price_rub would confirm a
-                # price most buyers cannot get. Report the kind and refuse to compare.
+                # Report Wallet and other conditions without certifying a restricted price.
                 verification = {
                     "expected_price_rub": expected_price_rub,
                     "observed_price_rub": None,
@@ -999,6 +996,8 @@ async def compare_verify_offer(
                 }
             else:
                 observed = R.coerce_price(record.get(price_field))
+                if name == "yandex_market" and _quote_currency(name, record.get("currency")) != "rub":
+                    observed = None
                 if observed is not None:
                     delta = round(observed - expected_price_rub, 2)
                     verification = {

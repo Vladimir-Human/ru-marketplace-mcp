@@ -8,10 +8,11 @@ well below the architecture file-size cap as new marketplace sources are added.
 # PURPOSE: Store behavioral Return/Error guide prose keyed by public MCP tool name.
 # SCOPE: Pure static string mapping; zero runtime I/O or connector imports.
 # DEPENDS: stdlib __future__.
-# LINKS: M-RESOURCES; R-TOOL-RESOURCES; R-GUIDE-CONTRACTS.
+# LINKS: M-RESOURCES; R-TOOL-RESOURCES; R-GUIDE-CONTRACTS; R-COMPARE-LANDED-DUTY.aliexpress; R-YANDEX-PRICE-ROLE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # GUIDES: Per-tool behavioral reference notes keyed by tool name.
+# compare_verify_offer: Identify the pre-duty AliExpress amount and Yandex ruble aliases.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -306,6 +307,10 @@ nothing here touches the network.""",
 JSON object: `{source, product_id_or_url, card, price_verification}`.
 card preserves the source-native fields, but serializes Python model names:
 its metadata is card.meta, even when the standalone card tool uses _meta.
+For AliExpress offers with landed_price_rub, pass price_native as expected_price_rub:
+the card shows the item price before the estimated import charge.
+Yandex Market RUR and RUB both mean rubles. Other Yandex currencies stay on
+the native card but cannot confirm a ruble price.
 price_verification is always present: null without expected_price_rub;
 otherwise it carries expected_price_rub, observed_price_rub, delta_rub and
 matches. Values are rubles; delta_rub = observed minus expected, rounded to

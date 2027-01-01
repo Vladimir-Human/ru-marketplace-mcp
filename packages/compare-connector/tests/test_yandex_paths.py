@@ -14,6 +14,18 @@ produce:
 * **R04 — an honest empty answer is healthy.** The page's own "nothing found"
   banner makes the source an ok, complete answer; a damaged empty answer
   stays unhealthy and the comparison stays incomplete.
+
+START_MODULE_CONTRACT
+PURPOSE: Keep Yandex price roles, currency and health evidence consistent in comparison tools.
+SCOPE: Synthetic upstream pages, offline fixtures and typed native responses for currency variations.
+DEPENDS: pytest; compare_connector.server; yandex_connector; citilink_connector.models_output.
+LINKS: M-COMPARE; M-URL-COMPARE; R-YANDEX-PRICE-ROLE; R-COMPARE-FROM-URL.canonical-and-compare; R-NO-FABRICATION.
+END_MODULE_CONTRACT
+START_MODULE_MAP
+_serve_yandex: Exercise real page parsing for money, verification and empty results.
+_serve_yandex_prices: Supply the same native amounts to search and card tools plus a RUB alternative.
+test_yandex_currency_*: Prove URL savings, ranking and verification respect the native code and Pay role.
+END_MODULE_MAP
 """
 
 from __future__ import annotations
@@ -21,10 +33,13 @@ from __future__ import annotations
 import html
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from citilink_connector.models_output import CitilinkSearchItemOut, CitilinkSearchResponse
 from compare_connector import server as compare_server
 from yandex_connector import server as yandex_server
+from yandex_connector.models_output import YandexCardResponse, YandexProduct, YandexSearchResponse
 
 FIXTURES = Path(__file__).parents[2] / "yandex-connector/tests/fixtures"
 
@@ -144,6 +159,96 @@ async def test_verify_offer_measures_the_delta_against_the_explicit_regular_pric
     assert plus["price_verification"]["observed_price_rub"] == 1200.0
     assert plus["price_verification"]["delta_rub"] == 300.0
     assert plus["price_verification"]["matches"] is False
+
+
+# START_BLOCK_YANDEX_CURRENCY
+def _serve_yandex_prices(monkeypatch, currency, regular=1200):
+    row = {
+        "product_id": "123456",
+        "title": "ACME X100",
+        "price_rub": regular,
+        "price_with_plus": 900,
+        "currency": currency,
+    }
+
+    async def search(**kwargs):
+        return YandexSearchResponse(items=[YandexProduct(**row)])
+
+    async def card(*, product_id, include_reviews):
+        assert product_id == row["product_id"]
+        return YandexCardResponse(**row)
+
+    async def alternative(**kwargs):
+        return CitilinkSearchResponse(
+            items=[CitilinkSearchItemOut(product_id="2001", title="ACME X100", price_rub=1100)]
+        )
+
+    monkeypatch.setattr(
+        compare_server,
+        "SOURCES",
+        {
+            "yandex_market": SimpleNamespace(yandex_search=search, yandex_card=card),
+            "citilink": SimpleNamespace(citilink_search=alternative),
+        },
+    )
+
+
+@pytest.mark.req("R-COMPARE-FROM-URL.canonical-and-compare", "R-YANDEX-PRICE-ROLE")
+@pytest.mark.parametrize(
+    "code,regular,currency,price,savings",
+    [
+        ("RUR", 1200, "rub", 1200, 100),
+        ("RUB", 1200, "rub", 1200, 100),
+        ("RUR", None, "rub", None, None),
+        ("USD", 1200, "usd", None, None),
+        ("USD", None, "usd", None, None),
+    ],
+)
+async def test_yandex_currency_url_savings(monkeypatch, code, regular, currency, price, savings):
+    _serve_yandex_prices(monkeypatch, code, regular)
+    result = await compare_server.compare_from_url("https://market.yandex.ru/product/123456", sources=["citilink"])
+    assert result.best_alternative.price_rub == 1100
+    assert (result.source_currency, result.source_price_rub, result.source_price_native) == (
+        currency,
+        price,
+        regular or 900,
+    )
+    assert result.savings_rub == savings
+    assert result.cheaper_comparable_offers == ([result.best_alternative] if savings else [])
+    assert any("source_foreign_currency:" in w for w in result.warnings) is (currency != "rub")
+    if regular is None:
+        assert result.source_price_kind == "subscription"
+
+
+@pytest.mark.req("R-YANDEX-PRICE-ROLE", "R-COMPARE-CONDITIONAL-PRICE.adapters", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    "code,regular,currency,price",
+    [("RUR", 1200, "rub", 1200), ("RUB", 1200, "rub", 1200), ("USD", 1200, "usd", None), ("CNY", None, "cny", None)],
+)
+async def test_yandex_currency_ranking(monkeypatch, code, regular, currency, price):
+    _serve_yandex_prices(monkeypatch, code, regular)
+    result = await compare_server.compare_prices("ACME X100", sources=["yandex_market"])
+    [offer] = result.offers
+    assert (offer.currency, offer.price_rub, offer.price_native) == (currency, price, regular or 900)
+    assert offer.price_kind == ("regular" if regular else "subscription")
+    assert offer.price_with_subscription_rub == (900 if currency == "rub" else None)
+    assert any(f"900 {currency.upper()}" in w and "Yandex Pay" in w for w in result.warnings)
+    assert result.cheapest == result.cheapest_comparable == (offer if price else None)
+
+
+@pytest.mark.req("R-YANDEX-PRICE-ROLE", "R-NO-FABRICATION")
+@pytest.mark.parametrize("code,observed", [("RUR", 1200), ("RUB", 1200), ("USD", None)])
+async def test_yandex_currency_card_verification(monkeypatch, code, observed):
+    _serve_yandex_prices(monkeypatch, code)
+    result = await compare_server.compare_verify_offer("yandex_market", "123456", expected_price_rub=1200)
+    assert result["card"]["currency"] == code
+    check = result["price_verification"]
+    assert check["observed_price_rub"] == observed
+    assert check["matches"] is (True if observed else None)
+    assert check["delta_rub"] == (0 if observed else None)
+
+
+# END_BLOCK_YANDEX_CURRENCY
 
 
 # ------------------------------------------------------------------- R04 ------

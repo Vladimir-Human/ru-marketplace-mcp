@@ -8,14 +8,15 @@ every handler can be unit-tested cleanly without capturing globals.
 # PURPOSE: Implement config generation, offline local doctor, structured compare/basket export and opt-in local watchlist CLI verbs without stdout writes.
 # SCOPE: Lazy imports only so marketplace-mcp --help stays fast; returns (stdout_text, stderr_text, exit_code) printed by marketplace_connector.cli.
 # DEPENDS: mcp_core.client_config,doctor,watchlist (lazy); compare_connector.export,server (lazy); stdlib argparse,asyncio,dataclasses,io,json,pathlib,sys,typing.
-# LINKS: M-MARKETPLACE; M-CLIENT-CONFIG; M-DOCTOR; M-COMPARE-EXPORT; M-PRICE-WATCHLIST; R-CLI-CLIENT-CONFIG; R-CLI-DOCTOR; R-COMPARE-EXPORT; R-PRICE-WATCHLIST.
+# LINKS: M-MARKETPLACE-CLI-DX; M-MARKETPLACE; M-CLIENT-CONFIG; M-DOCTOR; M-COMPARE-EXPORT; M-PRICE-WATCHLIST; R-CLI-CLIENT-CONFIG; R-CLI-DOCTOR; R-COMPARE-EXPORT; R-COMPARE-EXPORT.cli-input; R-PRICE-WATCHLIST.
+# KEYWORDS: omitted option, empty path, source selection, dispatch limits.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _QuietParser: ArgumentParser capturing help/error output instead of printing directly to stdout/stderr.
 # _parse_args: Parse argv with _QuietParser and return (Namespace | None, stdout_text, stderr_text, exit_code).
 # run_config_cli: One-command client config generator (`marketplace-mcp config --client ...`).
 # run_local_doctor_cli: Fast read-only local fleet diagnostics (`marketplace-mcp doctor --local [--json] [--no-cdp]`).
-# run_compare_cli: Run string baskets or a bounded CLI-only quantity plan and format as markdown/csv/table/json.
+# run_compare_cli: Check paths, selection and 1..20 limit before dispatching single, basket or quantity queries.
 # run_watchlist_cli: Opt-in local SQLite watchlist list/add/remove CLI (`marketplace-mcp watchlist ...`).
 # END_MODULE_MAP
 
@@ -95,13 +96,12 @@ def run_config_cli(argv: list[str]) -> tuple[str, str, int]:
     if opts is None:
         return out, err, code
 
-    raw_sources = [s.strip() for s in opts.sources.split(",") if s.strip()] if opts.sources else None
     try:
         rendered = render_client_config(
             opts.client,
             runner=opts.runner,
             profile=opts.profile,
-            sources=raw_sources,
+            sources=opts.sources,
             http_port=opts.http_port,
             cors=opts.cors,
             cdp_port=opts.cdp_port,
@@ -207,17 +207,22 @@ def run_compare_cli(argv: list[str]) -> tuple[str, str, int]:
     if opts is None:
         return out, err, code
 
+    for flag, path in (("--from-json", opts.from_json), ("--basket-lines", opts.basket_lines)):
+        if path is not None and not path.strip():
+            return "", f"compare: {flag} requires a non-empty path\n", 2
+    if not 1 <= opts.limit <= 20:
+        return "", "compare: --limit must be in 1..20\n", 2
+    source_list = None
+    if opts.sources is not None:
+        source_list = [s.strip() for s in opts.sources.split(",") if s.strip()]
+        if not source_list:
+            return "", "compare: --sources requires at least one source or preset\n", 2
+
     compare_mod = _load_compare_module()
     payload: Any
     is_basket = opts.basket or opts.basket_lines is not None
     if opts.basket_lines is not None:
-        if (
-            opts.queries
-            or opts.basket
-            or opts.from_json is not None
-            or opts.sort_by != "price"
-            or not 1 <= opts.limit <= 20
-        ):
+        if opts.queries or opts.basket or opts.from_json is not None or opts.sort_by != "price":
             return "", "invalid basket: use --basket-lines alone with --sort-by price and --limit 1..20\n", 2
         try:
             plan = _read_basket_plan(opts.basket_lines, compare_mod)
@@ -227,9 +232,8 @@ def run_compare_cli(argv: list[str]) -> tuple[str, str, int]:
                 "invalid basket: expected a JSON plan with 2..15 distinct queries, positive quantities and valid units\n",
                 2,
             )
-        selection = "@grocery" if opts.sources is None else opts.sources
-        sources = [s.strip() for s in selection.split(",") if s.strip()]
-        if not sources or any(s not in (*CATEGORY_PRESETS["grocery"], "@grocery") for s in sources):
+        sources = ["@grocery"] if source_list is None else source_list
+        if any(s not in (*CATEGORY_PRESETS["grocery"], "@grocery") for s in sources):
             return "", "invalid basket: choose grocery sources or @grocery\n", 2
         try:
             payload = asyncio.run(
@@ -239,7 +243,7 @@ def run_compare_cli(argv: list[str]) -> tuple[str, str, int]:
             from mcp_core.redact import redact_error_text
 
             return "", f"compare failed: {redact_error_text(str(exc))}\n", 1
-    elif opts.from_json:
+    elif opts.from_json is not None:
         try:
             raw = pathlib.Path(opts.from_json).read_text(encoding="utf-8")
             payload = json.loads(raw)
@@ -252,7 +256,6 @@ def run_compare_cli(argv: list[str]) -> tuple[str, str, int]:
             return "", "compare --basket requires at least 2 item queries\n", 2
         if not is_basket and not opts.queries:
             return "", "compare requires a product query (or --from-json PATH)\n", 2
-        source_list = [s.strip() for s in opts.sources.split(",") if s.strip()] if opts.sources else None
         try:
             if is_basket:
                 payload = asyncio.run(

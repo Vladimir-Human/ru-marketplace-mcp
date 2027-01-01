@@ -8,6 +8,7 @@
 # LINKS: M-COMPARE-FRESHNESS; M-COMPARE; M-COMPARE-UNIT-PRICE; M-OFFER-CONTEXT; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy;
 #        M-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence; R-COMPARE-BASKET.store; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness;
 #        R-OFFER-FRESHNESS.verification; R-OFFER-FRESHNESS.compatibility; R-COMPARE-CONDITIONAL-PRICE.verify; R-NO-FABRICATION.
+#        R-COMPARE-LANDED-DUTY.aliexpress.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # FreshnessPolicy: Validate policy bounds with no implicit card fan-out.
@@ -17,6 +18,7 @@
 # _matches_requested_multipack: Require explicit count and total evidence for deal and watch queries.
 # _card_pack: Check title, separate pack labels and native fields together for comparison and deals.
 # _same_pack: Require a fixed grocery pack’s original known quantities and multipack structure on the card.
+# _card_quote_rub: Verify the AliExpress item amount, not the import-inclusive ranking estimate.
 # _card_evidence: Inspect a compare_verify_offer result for exact amount, identity, variant, store and stock.
 # observe_card_terms / _checked_offer: Bind and recheck hidden qualifications, stock limits and tier schedules.
 # apply_freshness_policy: Re-read only the requested leading candidates, preserving order and failed quotes.
@@ -637,6 +639,14 @@ def _same_listing(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:
     return offer.product_id in reported if reported else None
 
 
+def _card_quote_rub(offer: MarketOffer) -> float | None:
+    # AliExpress quotes the item alone. Only comparison applies the duty estimate;
+    # an unchanged base keeps that exact rate/regime and the original landed rank.
+    if offer.source == "aliexpress" and offer.landed_price_rub is not None:
+        return offer.price_native
+    return offer.price_rub
+
+
 def _card_evidence(
     offer: MarketOffer,
     response: Mapping[str, Any],
@@ -696,9 +706,10 @@ def _card_evidence(
     price = _mapping(response.get("price_verification"))
     observed = coerce_price(price.get("observed_price_rub"))
     expected = coerce_price(price.get("expected_price_rub"))
+    quote = _card_quote_rub(offer)
     regular = price.get("price_kind") in (None, "", "regular") and observed is not None
-    changed = regular and (price.get("matches") is False or observed != offer.price_rub)
-    if not regular or changed or price.get("matches") is not True or expected != offer.price_rub:
+    changed = regular and (price.get("matches") is False or observed != quote)
+    if not regular or changed or price.get("matches") is not True or expected != quote:
         # Keep the old amount and its age. A separate, explicitly observed stock
         # value may still be current for this same listing, even at a new price.
         prior = _unconfirmed(offer, mismatch=changed)
@@ -804,7 +815,7 @@ async def apply_freshness_policy(
                         response = await verify_offer(
                             source=offer.source,
                             product_id_or_url=_target(offer),
-                            expected_price_rub=offer.price_rub,
+                            expected_price_rub=_card_quote_rub(offer),
                             expected_identity=offer.identity,
                             expected_variant_id=variant,
                         )

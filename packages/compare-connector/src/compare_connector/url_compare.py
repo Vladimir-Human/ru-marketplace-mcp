@@ -10,9 +10,9 @@ comparable offers across other stores with transparent provenance.
 # PURPOSE: Resolve product URLs to registered sources safely, extract canonical search queries from card data, and find cheaper comparable offers across other stores.
 # SCOPE: Pure URL host validation against mcp_core.sources.SOURCES, pure card query extraction without MPN/GTIN fabrication, and async compare_from_url orchestration.
 # DEPENDS: pydantic; mcp_core.errors,kit,logging,resilience,source_selection,sources; compare_connector.decide,identity,models_output; lazy compare_connector.server dispatch.
-#          mcp_core.offer_context; compare_connector.freshness,offer_flow.
+#          mcp_core.offer_context; compare_connector.adapt,freshness,offer_flow.
 # LINKS: M-URL-COMPARE; M-COMPARE; M-COMPARE-DECIDE; M-SOURCES; M-KIT; R-COMPARE-FROM-URL; R-NAV-HOSTS.invariant; R-NO-FABRICATION; R-COMPARE-CONDITIONAL-PRICE.
-#        M-OFFER-FLOW; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification.
+#        M-OFFER-FLOW; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-YANDEX-PRICE-ROLE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ResolvedProductUrl: Validated marketplace source, host and card tool resolved from a product URL.
@@ -20,6 +20,7 @@ comparable offers across other stores with transparent provenance.
 # UrlCompareResponse: Full URL-to-compare output with source provenance, comparison, cheaper comparable alternatives and savings.
 # resolve_product_url: Pure strict URL -> SourceSpec resolver using page_hosts + url_on_hosts (zero SSRF).
 # unwrap_card_record: Extract the single product record from WB/Detmir/flat card payloads.
+# _extract_source_prices: Preserve conditional and foreign amounts as native only; treat Yandex RUR as RUB.
 # extract_canonical_query: Pure canonical search-query and variant extractor stripping promo spam without inventing MPN/GTIN.
 # _source_confirmed/_alternatives: Require an honest savings baseline and reuse qualified rows without more I/O.
 # compare_from_url: Async URL-to-compare entry point resolving URL, fetching card, and comparing across other stores.
@@ -43,6 +44,7 @@ from mcp_core.source_selection import SourceSelectionError, canonical, resolve_t
 from mcp_core.sources import BY_NAME, COMPARE_SOURCES, SOURCES
 from pydantic import BaseModel, Field
 
+from compare_connector.adapt import _quote_currency
 from compare_connector.decide import _ranks_in_rubles, _select_comparable, _split_comparable_outliers
 from compare_connector.freshness import FreshnessPolicy, annotate_offers, assess_freshness
 from compare_connector.identity import (
@@ -342,10 +344,7 @@ def _extract_source_prices(
     *,
     source: str,
 ) -> tuple[float | None, float | None, str, str | None, float | None]:
-    spec = BY_NAME.get(source)
-    raw_currency = record.get("currency")
-    rec_currency = raw_currency.strip().lower() if isinstance(raw_currency, str) and raw_currency.strip() else ""
-    currency = rec_currency or (spec.currency.lower() if spec and spec.currency else "rub")
+    currency = _quote_currency(source, record.get("currency"))
     raw_kind = record.get("price_kind")
     price_kind = raw_kind.strip().lower() if isinstance(raw_kind, str) and raw_kind.strip() else None
 
@@ -353,12 +352,16 @@ def _extract_source_prices(
         return None, None, currency, price_kind, None
 
     if currency != "rub":
-        native = R.coerce_price(
-            R.first_present(record, f"price_{currency}", "price_cny", "price_native", "price", default=None)
+        # Yandex stores the regular amount in price_rub even when its currency says otherwise.
+        raw_price = R.first_present(
+            record,
+            f"price_{currency}",
+            "price_cny",
+            "price_native",
+            "price",
+            default=record.get("price_rub") if source == "yandex_market" else None,
         )
-        return None, native, currency, price_kind, None
-
-    if source == "ozon":
+    elif source == "ozon":
         raw_price = R.first_present(record, "price", "price_rub", default=None)
     else:
         raw_price = R.first_present(record, "price_rub", "price", default=None)
@@ -372,7 +375,9 @@ def _extract_source_prices(
     ):
         price_kind = "subscription"
         native_cond = R.coerce_price(record.get("price_with_plus"))
-        return None, native_cond, "rub", price_kind, None
+        return None, native_cond, currency, price_kind, None
+    if currency != "rub":
+        return None, parsed_price, currency, price_kind, None
 
     old_price = R.coerce_price(
         R.first_present(

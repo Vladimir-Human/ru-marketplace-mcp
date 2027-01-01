@@ -5,6 +5,17 @@ Every step is faked at its seam: detection is a temporary config folder or
 ``_run_selfchecks`` and unblock is ``cmd_unblock``. No config outside the
 temporary paths, no Chrome, no marketplace request.
 """
+# START_MODULE_CONTRACT
+# PURPOSE: Verify setup, including the config writer shared with install.
+# SCOPE: Temporary client files only; a malformed target must not prevent configuring another client.
+# DEPENDS: marketplace_connector.cli; pytest; stdlib json, types.
+# LINKS: M-MARKETPLACE; R-CLI-SETUP; R-CLI-INSTALL.
+# KEYWORDS: null entry, missing section, backup, client detection.
+# END_MODULE_CONTRACT
+# START_MODULE_MAP
+# test_install_rejects_malformed_target_before_backup: Refuse corrupt entries even when replacement is requested.
+# test_setup_*: Exercise client selection, config merging, skipped clients and offline health steps.
+# END_MODULE_MAP
 
 from __future__ import annotations
 
@@ -179,6 +190,43 @@ def test_setup_succeeds_when_one_of_two_configs_was_written(claude_config, curso
 
     assert rc == 0
     assert json.loads(cursor_config.read_text(encoding="utf-8"))["mcpServers"]["marketplace"]
+
+
+@pytest.mark.req("R-CLI-INSTALL")
+@pytest.mark.parametrize("extra", [[], ["--force"]])
+@pytest.mark.parametrize(
+    "broken",
+    [
+        b'{"mcpServers":null}',
+        b'{"mcpServers":{"marketplace":null}}',
+        b'{"mcpServers":{"marketplace":{"command":"uv","args":7}}}',
+        b'{"mcpServers":{"marketplace":{"command":"uv","args":null}}}',
+    ],
+)
+def test_install_rejects_malformed_target_before_backup(claude_config, broken, extra, capsys):
+    claude_config.parent.mkdir()
+    claude_config.write_bytes(broken)
+    assert cli.main(["install", "claude", "--write", *extra]) == 2
+    assert "refusing to change" in capsys.readouterr().err
+    assert claude_config.read_bytes() == broken
+    assert list(claude_config.parent.glob("*.bak-*")) == []
+
+
+@pytest.mark.req("R-CLI-SETUP", "R-CLI-INSTALL")
+def test_setup_skips_null_entry_and_installs_into_absent_section(claude_config, cursor_config, capsys):
+    claude_config.parent.mkdir()
+    cursor_config.parent.mkdir()
+    broken = b'{"mcpServers":{"marketplace":null}}'
+    claude_config.write_bytes(broken)
+    cursor_config.write_bytes(b'{"setting":true}')
+
+    assert cli.main(["setup", "--client", "claude", "--client", "cursor", "--no-browser", "--no-doctor"]) == 0
+    assert "config skipped (exit 2)" in capsys.readouterr().err
+    assert claude_config.read_bytes() == broken
+    assert list(claude_config.parent.glob("*.bak-*")) == []
+    installed = json.loads(cursor_config.read_bytes())
+    assert installed["setting"] is True
+    assert installed["mcpServers"]["marketplace"]["args"][-1] == "compare-mcp"
 
 
 def test_setup_no_browser_no_doctor_does_not_call_them(claude_config, no_claude_code, monkeypatch, capfd):

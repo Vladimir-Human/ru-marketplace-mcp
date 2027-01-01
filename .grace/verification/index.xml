@@ -827,6 +827,8 @@
   </requirement>
   <requirement id="R-CLI-CLIENT-CONFIG" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_cli_config_renders_valid_json" requirements="R-CLI-CLIENT-CONFIG.schemas" />
+    <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_config_empty_selection_is_not_an_omitted_filter" requirements="R-CLI-CLIENT-CONFIG.validation" />
+    <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_config_http_server_hint_keeps_selection_out_of_client" requirements="R-CLI-CLIENT-CONFIG.no-live-secrets,R-CLI-CLIENT-CONFIG.schemas" />
     <test file="packages/mcp-core/tests/test_client_config.py" name="test_aliases_runners_profiles_and_to_dict_supported" requirements="R-CLI-CLIENT-CONFIG.schemas" />
     <test file="packages/mcp-core/tests/test_client_config.py" name="test_category_preset_normalizes_hyphens_and_accepts_books" requirements="R-CLI-CLIENT-CONFIG.schemas" />
     <test file="packages/mcp-core/tests/test_client_config.py" name="test_claude_code_renders_cli_add_command" requirements="R-CLI-CLIENT-CONFIG.schemas" />
@@ -872,6 +874,8 @@
     <test file="packages/marketplace-connector/tests/test_cli.py" name="test_install_write_refuses_malformed_json" requirements="R-CLI-INSTALL" title="A config the tool cannot understand is never rewritten (audit S4-F19)." />
     <test file="packages/marketplace-connector/tests/test_clients_and_wb_dom_cli.py" name="test_install_write_vscode_uses_servers_root_and_stdio_type" requirements="R-CLI-INSTALL" />
     <test file="packages/marketplace-connector/tests/test_clients_and_wb_dom_cli.py" name="test_install_write_windsurf_antigravity_gemini_and_codex_command" requirements="R-CLI-INSTALL" />
+    <test file="packages/marketplace-connector/tests/test_setup.py" name="test_install_rejects_malformed_target_before_backup" requirements="R-CLI-INSTALL" />
+    <test file="packages/marketplace-connector/tests/test_setup.py" name="test_setup_skips_null_entry_and_installs_into_absent_section" requirements="R-CLI-INSTALL" />
   </requirement>
   <requirement id="R-CLI-INSTALL-PROFILE" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_cli.py" name="test_install_profile_selects_the_entry_script" requirements="R-CLI-INSTALL-PROFILE" />
@@ -884,6 +888,7 @@
   <requirement id="R-CLI-SETUP" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_clients_and_wb_dom_cli.py" name="test_setup_multi_client_with_claude_code_reminds_to_run_mcp_add" requirements="R-CLI-SETUP" />
     <test file="packages/marketplace-connector/tests/test_setup.py" name="test_setup_detects_a_claude_desktop_folder_and_writes_the_compare_profile" requirements="R-CLI-SETUP" />
+    <test file="packages/marketplace-connector/tests/test_setup.py" name="test_setup_skips_null_entry_and_installs_into_absent_section" requirements="R-CLI-SETUP" />
     <test file="packages/marketplace-connector/tests/test_setup.py" name="test_setup_tty_no_skips_the_unblock_pages" requirements="R-CLI-SETUP" title="Answering &quot;no&quot; must not open the pages and must name the command (audit S4-F20)." />
   </requirement>
   <requirement id="R-CLI-UNBLOCK" kind="requirement" state="tested">
@@ -1204,6 +1209,7 @@
     <test file="packages/compare-connector/tests/test_ozon_card_read.py" name="test_no_card_read_starts_when_the_source_timeout_is_nearly_spent" requirements="R-COMPARE-CONDITIONAL-PRICE,R-COMPARE-CONDITIONAL-PRICE.ozon-card" />
     <test file="packages/compare-connector/tests/test_ozon_card_read.py" name="test_one_card_ranks_one_tile_even_when_its_sku_repeats" requirements="R-COMPARE-CONDITIONAL-PRICE,R-COMPARE-CONDITIONAL-PRICE.ozon-card" />
     <test file="packages/compare-connector/tests/test_ozon_card_read.py" name="test_the_card_read_goes_to_the_cheapest_tile_that_could_be_the_product" requirements="R-COMPARE-CONDITIONAL-PRICE,R-COMPARE-CONDITIONAL-PRICE.ozon-card" />
+    <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_ranking" requirements="R-COMPARE-CONDITIONAL-PRICE.adapters" />
     <test file="packages/ozon-connector/tests/test_search_parser_live.py" name="test_only_a_card_price_tile_is_marked_as_a_card_price" requirements="R-COMPARE-CONDITIONAL-PRICE.adapters" title="R-COMPARE-CONDITIONAL-PRICE.adapters: the card price is named, other styles are not." />
   </requirement>
   <requirement id="R-COMPARE-CONDITIONAL-SUMMARY" kind="requirement" state="tested">
@@ -1262,6 +1268,8 @@
     <test file="packages/compare-connector/tests/test_export.py" name="test_partial_shelf_exports_without_a_top_level_coverage_flag" requirements="R-COMPARE-EXPORT.basket-formats" />
     <test file="packages/compare-connector/tests/test_export.py" name="test_shelf_totals_distinguish_item_coverage_from_source_coverage" requirements="R-COMPARE-EXPORT.basket-formats" />
     <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_cli_compare_from_json_exports_all_formats" requirements="R-COMPARE-EXPORT.compare-formats,R-COMPARE-EXPORT.security-escaping" />
+    <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_compare_empty_option_never_dispatches" requirements="R-COMPARE-EXPORT.cli-input" />
+    <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_compare_limit_before_dispatch" requirements="R-COMPARE-EXPORT.cli-input" />
   </requirement>
   <requirement id="R-COMPARE-FOREIGN-DETAIL" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_server.py" name="test_foreign_source_detail_counts_native_prices_without_changing_ranking" requirements="R-COMPARE-FOREIGN-DETAIL" title="R-COMPARE-FOREIGN-DETAIL: 20 CNY prices are visible, never ranked as RUB." />
@@ -1289,6 +1297,7 @@
     <test file="packages/compare-connector/tests/test_url_freshness.py" name="test_options_propagate_once_and_only_eligible_other_stores_can_save_money" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
     <test file="packages/compare-connector/tests/test_url_freshness.py" name="test_unconfirmed_source_amount_stays_visible_but_not_a_savings_baseline" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
     <test file="packages/compare-connector/tests/test_url_freshness.py" name="test_verification_refreshes_the_source_once_and_does_not_recheck_the_nested_results" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
+    <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_url_savings" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
   </requirement>
   <requirement id="R-COMPARE-GROCERY-DEALS" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/benchmark/test_grocery_costs.py" name="test_a_repeated_result_is_not_another_distinct_promotion" requirements="R-COMPARE-GROCERY-DEALS.coverage" />
@@ -1398,6 +1407,7 @@
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_from_2027_applies_22_percent_vat_without_eur_rate" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.aliexpress" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_pre_2027_with_rate_ranks_by_landed_price_above_and_below_threshold" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.aliexpress" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_pre_2027_without_rate_keeps_price_and_warns_unestimated" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.aliexpress" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_verifies_item_price" requirements="R-COMPARE-LANDED-DUTY.aliexpress" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_customs_math_and_rate_parser_reject_invalid_values" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.math" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_customs_math_from_2027_uses_22_percent_vat_without_eur_rate" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.math" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_customs_math_pre_2027_threshold_formula_and_no_rate_fabrication" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.math" />
@@ -3332,6 +3342,8 @@
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_first_fragment_of_an_unknown_condition_does_not_prove_a_combined_discount" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_only_confirmed_stock_quantity_and_membership_unlock_the_combined_rate" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_pyaterochka_extra_coupon_label_is_never_dropped" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_card_verification" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_ranking" requirements="R-NO-FABRICATION" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_detects_out_of_stock_text" requirements="R-NO-FABRICATION" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_motherboard_multi_day_availability" requirements="R-NO-FABRICATION" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_never_substitutes_cash_price_into_price_rub" requirements="R-NO-FABRICATION" />
@@ -3547,6 +3559,7 @@
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_pricing_respects_the_listing_ceiling_without_reporting_it_as_fresh_stock" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_stale_litres_do_not_promote_the_unranked_kilograms" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_verified_stock_requires_evidence_for_every_additional_sale_unit" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_verifies_item_price" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_history_missing_or_degraded_proof_does_not_write_or_count" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_rank_rediscovered_sale_by_price_evidence_before_filters" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_receipt_explicit_offer_expiry_is_a_negative_not_an_unknown" requirements="R-OFFER-FRESHNESS.policy" />
@@ -4794,6 +4807,9 @@
   </requirement>
   <requirement id="R-YANDEX-PRICE-ROLE" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_verify_offer_refuses_to_certify_a_plus_only_card" requirements="R-YANDEX-PRICE-ROLE" title="R02: a card with only the subscriber price certifies nothing." />
+    <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_card_verification" requirements="R-YANDEX-PRICE-ROLE" />
+    <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_ranking" requirements="R-YANDEX-PRICE-ROLE" />
+    <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_url_savings" requirements="R-YANDEX-PRICE-ROLE" />
     <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_card_never_borrows_the_plus_price_as_the_everyday_price" requirements="R-YANDEX-PRICE-ROLE" title="R02: a card with only the subscriber price has no everyday price." />
     <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_native_preferred_discount_is_refused_without_reference_fallback" requirements="R-YANDEX-PRICE-ROLE" title="R-YANDEX-MONEY-PARSING/R-YANDEX-PRICE-ROLE (owner, 2026-11-03)." />
   </requirement>
