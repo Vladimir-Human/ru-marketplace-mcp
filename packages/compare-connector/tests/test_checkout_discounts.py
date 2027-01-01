@@ -2,8 +2,8 @@
 
 START_MODULE_CONTRACT
 PURPOSE: Keep optional coupon choices until charges, global limits and one-use claims can be compared.
-SCOPE: Pure typed domain examples only. No I/O, upstream markup, buyer account, receipt or fake solver.
-DEPENDS: pytest, compare_connector basket_lines, checkout, grocery_pricing, promotion_rules;
+SCOPE: Typed offers and simulated search. No external I/O, upstream markup, buyer account, receipt or fake solver.
+DEPENDS: pytest, compare_connector basket_lines, checkout, grocery_pricing, promotion_rules, server;
          test_checkout and test_basket_promotions domain helpers.
 LINKS: M-COMPARE-CHECKOUT; M-BASKET-PROMOTIONS; R-COMPARE-CHECKOUT.basket; R-COMPARE-CHECKOUT.delivery;
        R-COMPARE-BASKET.delivery; R-COMPARE-CHECKOUT.budget; R-BASKET-PROMOTIONS.compatibility;
@@ -12,6 +12,7 @@ KEYWORDS: storefront, tied packs, SKU renaming, delivered price, incomplete sear
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _coupon / _options: Explicit terms and fees, never actual coupon codes.
+  test_online_tier_*: Resolve merchant priority before comparing the optional tier through compare_basket.
   test_*: Delivered versus goods-only optima, equal-price allocations, mandatory rules and search limits.
 END_MODULE_MAP
 """
@@ -101,6 +102,43 @@ def test_goods_only_can_decline_an_exclusive_coupon_in_favor_of_an_automatic_dis
     assert _applied(selected) == {"spend": 60}
     declined = next(a for a in selected.applications if a.promotion_id == "priority")
     assert not declined.applied and declined.eligibility == "eligible" and "coupon_declined" in declined.reasons
+
+
+@pytest.mark.req("R-COMPARE-CHECKOUT.basket", "R-BASKET-PROMOTIONS.compatibility")
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("discount", [10, 60])
+async def test_online_tier_cannot_unlock_a_lower_priority_automatic_discount(monkeypatch, reverse, discount):
+    from compare_connector import server
+
+    async def search(query, limit):
+        milk = query == "milk"
+        terms = SaleTerms(available=5, online_tiers=((3, 80),) if milk else ())
+        return [_offer(query, 100 if milk else 50, source="metro", store="10", title=query, sale_terms=terms)]
+
+    monkeypatch.delenv("MARKETPLACE_SOURCES", raising=False)
+    monkeypatch.delenv("COMPARE_GROCERY_LOCATION", raising=False)
+    monkeypatch.setenv("MCP_PRICE_HISTORY", "0")
+    monkeypatch.setattr(server, "_SEARCH_IMPLS", {"metro": search})
+    monkeypatch.setattr(server, "SOURCES", {"metro": object()})
+    lines = [{"query": q, "quantity": n, "unit": "package"} for q, n in (("milk", 3), ("tea", 1))]
+    high = {**_spend("10", 200, discount), "source": "metro", "stackability": "exclusive", "priority": 10}
+    low = {**high, "promotion_id": "larger", "discount_rub": 120, "priority": 1}
+    options = {"checkout": {"profile": {}, "rules": [low, high] if reverse else [high, low]}}
+
+    # The store resolves the same conflict even when its winner loses or ties the 3 x 80 + 50 quote.
+    for tiers, base, paid in ((False, 350, 350 - discount), (True, 290, 290)):
+        basket = await server.compare_basket(
+            lines, sources=["metro"], use_online_tiers=tiers, options=options, eur_rub_rate=100
+        )
+        report = basket.checkout
+        assert report.complete
+        (order,) = report.selected
+        assert {a.promotion_id for a in order.applications if a.eligibility == "eligible"} == {"spend", "larger"}
+        assert basket.best_single_store_total_rub == report.standard_goods_rub == order.base_goods_rub == base
+        assert report.personalized_goods_rub == order.goods_rub == paid
+        assert report.goods_savings_rub == report.stores[0].savings_rub == base - paid
+        assert _applied(order) == ({} if tiers else {"spend": discount})
+        assert all(a.discount_rub is None for a in order.applications if not a.applied)
 
 
 @pytest.mark.req("R-COMPARE-CHECKOUT.basket", "R-BASKET-PROMOTIONS.groups", "R-BASKET-PROMOTIONS.safety")

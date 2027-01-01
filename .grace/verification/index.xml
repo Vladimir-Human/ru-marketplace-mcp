@@ -153,6 +153,7 @@
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_extra_spend_is_marked_goods_only_even_in_an_individual_pack_application" requirements="R-BASKET-PROMOTIONS.groups" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_goods_only_can_decline_an_exclusive_coupon_in_favor_of_an_automatic_discount" requirements="R-BASKET-PROMOTIONS.compatibility" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_no_coupon_is_an_actual_opt_in_choice_for_minimums_waivers_and_surcharges" requirements="R-BASKET-PROMOTIONS.threshold" />
+    <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_online_tier_cannot_unlock_a_lower_priority_automatic_discount" requirements="R-BASKET-PROMOTIONS.compatibility" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_optional_after_discount_coupon_cannot_skip_a_mandatory_compatible_pack_rate_to_meet_its_minimum" requirements="R-BASKET-PROMOTIONS.threshold" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_repeated_sku_eligibility_and_stock_are_checked_on_the_same_order_for_every_coupon_choice" requirements="R-BASKET-PROMOTIONS.groups" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_text_and_quantity_baskets_pick_the_same_store_with_confirmed_shared_sku_stock" requirements="R-BASKET-PROMOTIONS.groups,R-BASKET-PROMOTIONS.safety" />
@@ -1154,6 +1155,7 @@
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_extra_pack_difference_is_explicitly_goods_only_not_an_estimate_of_added_delivery_cost" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_goods_only_can_decline_an_exclusive_coupon_in_favor_of_an_automatic_discount" requirements="R-COMPARE-CHECKOUT.basket" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_no_coupon_is_an_actual_opt_in_choice_for_minimums_waivers_and_surcharges" requirements="R-COMPARE-CHECKOUT.delivery" />
+    <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_online_tier_cannot_unlock_a_lower_priority_automatic_discount" requirements="R-COMPARE-CHECKOUT.basket" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_optional_after_discount_coupon_cannot_skip_a_mandatory_compatible_pack_rate_to_meet_its_minimum" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_repeated_sku_eligibility_and_stock_are_checked_on_the_same_order_for_every_coupon_choice" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_same_source_coupon_can_be_released_for_the_other_store_even_when_local_prices_tie" requirements="R-COMPARE-CHECKOUT.delivery" />

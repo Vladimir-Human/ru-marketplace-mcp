@@ -12,7 +12,7 @@ START_MODULE_MAP
   _order: Preserve quoted bases and pool confirmed units of exactly the same SKU only within one store.
   _match / _basket_candidate: Check every required pool and price its initial selection or the entire basket.
   _assign_units: Resolve collisions only among equally priced members of the same selector.
-  _select: Compare only proven combinations, with precedence, spend bases and explicit incompatibilities.
+  _select: Resolve precedence among feasible combinations before comparing the original online quote.
   checkout_choices: Reprice optional coupon submissions without changing automatic prices or stock.
   validate_promotion_rules: Reject untyped, conflicting and unbounded rule sets before any dispatch.
   price_group / price_store / promotion_total: Explain a selected order or quote a delivery solver subset.
@@ -471,18 +471,20 @@ def _skips_automatic_price(
 def _select(order: _Order, choices: list[Candidate], profile: ShopperProfile) -> tuple[dict[int, Candidate], list[str]]:
     """Compare feasible subsets, not independently advertised savings. Prefer the existing quote on ties."""
     best: dict[int, Candidate] = {}
-    best_discount = order.regular - order.quoted
+    best_discount = 0
+    tier_discount = order.regular - order.quoted
     stackable: list[int] = []
     warnings: list[str] = []
     automatic: list[tuple[int, Candidate]] = []
     if any(c.eligible and c.term.spend_basis == "after_discounts" for c in choices):
         automatic = [(i, c) for i, c in enumerate(choices) if c.eligible and c.term.kind != "coupon"]
 
+    def settle() -> tuple[dict[int, Candidate], list[str]]:
+        # Even a rule that loses to the tier can block a larger discount of lower priority.
+        return (best if best_discount > tier_discount else {}), warnings
+
     def consider(selected: dict[int, Candidate], saved: int) -> None:
         nonlocal best, best_discount
-        # The original tiered offer is a separate checkout, not an additive source of savings.
-        if order.regular - saved >= order.quoted:
-            return
         if automatic and _skips_automatic_price(order, automatic, selected):
             return
         # Compare precedence only between competing rules, never count a shared one twice.
@@ -504,7 +506,7 @@ def _select(order: _Order, choices: list[Candidate], profile: ShopperProfile) ->
             stackable.append(i)
 
     if len(stackable) < 2:
-        return best, warnings
+        return settle()
     # The cap permits fewer applications. A second pair can consume stock needed for a better
     # mixed set. Bound the product of choices (including declining each rule), not just the IDs.
     states = 1
@@ -512,7 +514,7 @@ def _select(order: _Order, choices: list[Candidate], profile: ShopperProfile) ->
         states *= choices[i].count + 1
         if states > _MAX_COMBINATIONS:
             warnings.append("promotion_limit: too many stackable alternatives; compared standalone rules only")
-            return best, warnings
+            return settle()
     variants: dict[int, list[Candidate]] = {}
     for i in stackable:
         current = choices[i]
@@ -530,7 +532,7 @@ def _select(order: _Order, choices: list[Candidate], profile: ShopperProfile) ->
 
     def visit(start: int, selected: dict[int, Candidate], saved: int) -> None:
         for pos in range(start, len(stackable)):
-            if not has_priorities and saved + suffix[pos] <= best_discount:
+            if not has_priorities and saved + suffix[pos] <= max(best_discount, tier_discount):
                 return
             i = stackable[pos]
             for variant in variants[i]:
@@ -542,7 +544,7 @@ def _select(order: _Order, choices: list[Candidate], profile: ShopperProfile) ->
                 visit(pos + 1, trial, total_saved)
 
     visit(0, {}, 0)
-    return best, warnings
+    return settle()
 
 
 def _candidates(order: _Order, profile: ShopperProfile | None, rules: Sequence[BasketPromotionRule]) -> list[Candidate]:
