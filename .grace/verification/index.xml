@@ -403,6 +403,7 @@
     <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_search_shape_loss_cannot_seed_or_replace_the_page" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_priceless_card_is_never_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_priceless_search_is_never_cached" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/pyaterochka-connector/tests/test_server.py" name="test_servicepipe_wall_evicts_only_a_cached_wall_not_a_healthy_receipt" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_card_warns_then_recovers_before_caching" requirements="R-CACHE-VALIDATED" title="The same item must be read again until a single current CNY amount is available." />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_unhealthy_search_and_card_responses_are_not_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/uteka-connector/tests/test_uteka.py" name="test_unhealthy_or_drift_response_never_cached" requirements="R-CACHE-VALIDATED" />
@@ -2813,6 +2814,7 @@
     <test file="packages/lenta-connector/tests/test_parser.py" name="test_parse_search_empty_returns_zero_items" requirements="R-LENTA-CONNECTOR" />
     <test file="packages/lenta-connector/tests/test_parser.py" name="test_parse_search_milk_separates_regular_from_karta_nomer_1" requirements="R-LENTA-CONNECTOR,R-LENTA-CONNECTOR.prices" />
     <test file="packages/lenta-connector/tests/test_parser.py" name="test_parse_search_weighted_apples_preserves_quantum_and_per_kg_prices" requirements="R-LENTA-CONNECTOR,R-LENTA-CONNECTOR.prices,R-LENTA-CONNECTOR.weighted" />
+    <test file="packages/lenta-connector/tests/test_parser.py" name="test_piece_discount_requires_an_exact_minimum" requirements="R-LENTA-CONNECTOR.prices" />
     <test file="packages/lenta-connector/tests/test_parser.py" name="test_wholesale_bulk_tier_and_zero_prices_stay_separate" requirements="R-LENTA-CONNECTOR,R-LENTA-CONNECTOR.prices" />
     <test file="packages/lenta-connector/tests/test_server.py" name="test_all_oos_and_card_only_searches_are_healthy_and_cached" requirements="R-LENTA-CONNECTOR,R-LENTA-CONNECTOR.prices" />
     <test file="packages/lenta-connector/tests/test_server.py" name="test_lenta_card_rejects_foreign_url_and_mismatched_sku" requirements="R-LENTA-CONNECTOR,R-LENTA-CONNECTOR.privacy-and-isolation" />
@@ -3537,6 +3539,7 @@
     <test file="packages/lenta-connector/tests/test_parser.py" name="test_parse_search_empty_returns_zero_items" requirements="R-NO-FABRICATION" />
     <test file="packages/lenta-connector/tests/test_parser.py" name="test_parse_search_milk_separates_regular_from_karta_nomer_1" requirements="R-NO-FABRICATION" />
     <test file="packages/lenta-connector/tests/test_parser.py" name="test_parse_search_weighted_apples_preserves_quantum_and_per_kg_prices" requirements="R-NO-FABRICATION" />
+    <test file="packages/lenta-connector/tests/test_parser.py" name="test_piece_discount_requires_an_exact_minimum" requirements="R-NO-FABRICATION" />
     <test file="packages/lenta-connector/tests/test_parser.py" name="test_wholesale_bulk_tier_and_zero_prices_stay_separate" requirements="R-NO-FABRICATION" />
     <test file="packages/lenta-connector/tests/test_server.py" name="test_all_oos_and_card_only_searches_are_healthy_and_cached" requirements="R-NO-FABRICATION" />
     <test file="packages/lenta-connector/tests/test_server.py" name="test_lenta_search_empty_is_healthy_with_info_note" requirements="R-NO-FABRICATION" />
@@ -4293,6 +4296,7 @@
     <test file="packages/pyaterochka-connector/tests/test_server.py" name="test_selfcheck_healthy_chains_search_and_card_and_bypasses_cache" requirements="R-PYATEROCHKA-CONNECTOR.drift-and-selfcheck" />
     <test file="packages/pyaterochka-connector/tests/test_server.py" name="test_selfcheck_priceless_search_is_drift_via_price_gate" requirements="R-PYATEROCHKA-CONNECTOR.drift-and-selfcheck" />
     <test file="packages/pyaterochka-connector/tests/test_server.py" name="test_selfcheck_servicepipe_wall_is_inconclusive_not_drift" requirements="R-PYATEROCHKA-CONNECTOR.drift-and-selfcheck" />
+    <test file="packages/pyaterochka-connector/tests/test_server.py" name="test_servicepipe_wall_evicts_only_a_cached_wall_not_a_healthy_receipt" requirements="R-PYATEROCHKA-CONNECTOR.cache,R-PYATEROCHKA-CONNECTOR.walls" />
     <test file="packages/pyaterochka-connector/tests/test_server.py" name="test_validate_search_items_bounds_warnings_to_ten" requirements="R-PYATEROCHKA-CONNECTOR.drift-and-selfcheck" />
     <test file="packages/pyaterochka-connector/tests/test_shape_reference.py" name="test_card_fixture_matches_required_keys_and_output_shape" requirements="R-PYATEROCHKA-CONNECTOR.drift-and-selfcheck" />
     <test file="packages/pyaterochka-connector/tests/test_shape_reference.py" name="test_search_fixture_matches_required_keys_and_output_shape" requirements="R-PYATEROCHKA-CONNECTOR.drift-and-selfcheck" />

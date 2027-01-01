@@ -180,6 +180,53 @@ async def test_search_servicepipe_wall_raises_challenge_required_never_drift(
     assert not server._cache._data
 
 
+@pytest.mark.req("R-PYATEROCHKA-CONNECTOR.cache", "R-PYATEROCHKA-CONNECTOR.walls", "R-CACHE-VALIDATED.recovery")
+@pytest.mark.parametrize("card", [False, True])
+async def test_servicepipe_wall_evicts_only_a_cached_wall_not_a_healthy_receipt(
+    monkeypatch: pytest.MonkeyPatch, card: bool
+) -> None:
+    from mcp_core.offer_context import observe_offers
+
+    if card:
+        key = server.parser.build_card_url("4333821")
+        good = _wrap_card_payload(_load("card_milk.json"))
+    else:
+        key = server.parser.build_search_url("milk")
+        good = _wrap_search_payload(_load("search_milk.json"))
+    wall = {**good, "servicepipe_wall": True}  # Even parseable product data must not be served.
+    replies = iter((good, wall, good))
+    seen = _patch_render(monkeypatch, lambda _: next(replies))
+
+    async def read():
+        return await server.pyaterochka_card("4333821") if card else await server.pyaterochka_search("milk")
+
+    async def expect_wall() -> None:
+        with pytest.raises(ToolError) as exc:
+            await read()
+        error = json.loads(str(exc.value))
+        assert error["error"] == "challenge_required" and error["challenge_type"] == "servicepipe"
+        assert error["requires_user_action"] is True
+
+    server._cache.set(key, wall)
+    await expect_wall()
+    assert not seen and server._cache.get(key) is None
+
+    with observe_offers() as loaded:
+        first = await read()
+    assert first.meta.healthy and first.tier_used == "cdp"
+    assert loaded.observation is not None and loaded.observation.cache_expires_at is not None
+    with observe_offers(refresh=True) as failed:
+        await expect_wall()
+    assert failed.observation is None
+    with observe_offers() as reused:
+        hit = await read()
+    assert hit.tier_used == "cache" and hit.meta.healthy and len(seen) == 2
+    assert hit.price_rub == first.price_rub if card else hit.items == first.items
+    assert reused.observation is not None and reused.observation.cache_hit is True
+    assert reused.observation.fetched_at == loaded.observation.fetched_at
+    assert reused.observation.cache_expires_at == loaded.observation.cache_expires_at
+
+
 @pytest.mark.req("R-PYATEROCHKA-CONNECTOR.drift-and-selfcheck")
 async def test_search_missing_next_data_raises_parser_drift(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_render(

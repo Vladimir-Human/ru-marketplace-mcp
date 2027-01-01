@@ -26,7 +26,8 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
 # PURPOSE: Parse Lenta api-gateway v1 search and card JSON into normalized dicts with grocery price/weight truth.
 # SCOPE: Host/ID validation, challenge detection, kopeck-to-RUB coercion, regular/card/wholesale/weight parsing, zero PII.
 # DEPENDS: stdlib math,re,typing; mcp_core.kit, mcp_core.resilience.
-# LINKS: M-LENTA; M-LENTA-PARSER; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS; R-NO-PERSONAL-DATA.
+# LINKS: M-LENTA; M-LENTA-PARSER; M-RESILIENCE; M-KIT; R-LENTA-CONNECTOR.prices; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS; R-NO-PERSONAL-DATA.
+# KEYWORDS: bulk discount, fractional threshold, sale quantum.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # extract_product_id: Validate a numeric Lenta item ID or host-checked lenta.com /product/<slug>-<id>/ URL.
@@ -35,6 +36,7 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
 # looks_like_challenge: Detect Qrator or WAF HTML challenge shells on non-JSON replies.
 # parse_search: Parse POST /api-gateway/v1/catalog/items JSON into normalized items and totals.
 # parse_card: Parse GET /api-gateway/v1/catalog/items/{id} JSON into card detail and warnings (zero PII).
+# _parse_wholesale: Keep the lowest tier with an exact whole-unit minimum, separate from the weight quantum.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -212,8 +214,12 @@ def _parse_wholesale(raw_item: dict[str, Any], *, in_stock: bool | None) -> tupl
         for tier in _as_list(raw_item.get(key)):
             if not isinstance(tier, dict):
                 continue
-            qty = R.coerce_int(R.first_present(tier, "quantity", "minQuantity", "fromQuantity"))
+            raw_qty = R.first_present(tier, "quantity", "minQuantity", "fromQuantity")
             price = _parse_kopecks(R.first_present(tier, "price", "cost", "pricePerUnit"))
+            # coerce_int truncates floats. Never qualify fewer units by rounding a tier down.
+            if isinstance(raw_qty, float) and not raw_qty.is_integer():
+                continue
+            qty = R.coerce_int(raw_qty)
             if qty is None or qty < 2 or price is None:
                 continue
             if best_price is None or price < best_price:

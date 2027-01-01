@@ -21,10 +21,11 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # SCOPE: Paced CDP or controlled public projections, per-grant cache admission, ServicePipe guards and FastMCP.
 # DEPENDS: FastMCP; mcp_core providers/CDP/cache/errors/kit/logging/output_schema/pacing/redact/resilience/resources; parser; models_output; settings; shape_reference.
 # LINKS: M-PYATEROCHKA; M-PYATEROCHKA-PARSER; M-KIT; M-PROVIDERS; M-COMPARE; M-MARKETPLACE; R-PYATEROCHKA-CONNECTOR; R-NO-FABRICATION; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NAV-HOSTS.invariant.
+# KEYWORDS: cache hit, rejected refresh, challenge receipt.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _polite_wait: Enforce this connector's live pacing floor via mcp_core.kit.polite_wait.
-# _reject_servicepipe_wall: Invalidate cached walls, record refusal and raise ChallengeRequiredError.
+# _reject_servicepipe_wall: Evict only a cached wall; refuse both fresh and cached challenges.
 # _catalog_read, _cdp_render: Preserve the actual read channel and scope the cache to its provider grant.
 # _raise_nav_blocked: Map main-document HTTP 404/429/4xx/5xx blocks onto typed ToolErrors and host cooldowns.
 # _validate_search_items: Validate parsed search items, gating no_prices_on_page on in-stock rows.
@@ -142,11 +143,11 @@ def _validation_row(row: dict[str, Any]) -> dict[str, Any]:
     return copy_row
 
 
-def _reject_servicepipe_wall(payload: dict[str, Any], key: Hashable | None) -> None:
-    """Guard fresh and cached payloads against ServicePipe challenge walls."""
+def _reject_servicepipe_wall(payload: dict[str, Any], *, cached_key: Hashable | None = None) -> None:
+    """A refresh bypasses a healthy entry without invalidating it, even on a challenge."""
     if parser.is_servicepipe_wall(payload):
-        if key is not None:
-            _cache.invalidate(key)
+        if cached_key is not None:
+            _cache.invalidate(cached_key)
         _pacer.record_refusal()
         raise_tool_error(
             ChallengeRequiredError(
@@ -197,7 +198,7 @@ async def _catalog_read(
     key, projected = catalog_cache_route("pyaterochka", url)
     cached = _cache.get(key) if key is not None else None
     if cached is not None:
-        _reject_servicepipe_wall(cached, key)
+        _reject_servicepipe_wall(cached, cached_key=key)
         return cached, "cache", key
     _check_cooldown()
     try:
@@ -210,7 +211,7 @@ async def _catalog_read(
     snapshot = isinstance(payload, CatalogSnapshot)
     if snapshot != projected or (key, projected) != catalog_cache_route("pyaterochka", url):
         key = None
-    _reject_servicepipe_wall(payload, key)
+    _reject_servicepipe_wall(payload)
     if not snapshot:
         _mark_cdp_ok()
     return payload, "snapshot" if snapshot else "cdp", key
