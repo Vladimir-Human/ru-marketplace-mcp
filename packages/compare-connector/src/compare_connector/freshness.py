@@ -465,7 +465,7 @@ def _same_pack(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:
         weighted, grams = record.get("is_weighted"), record.get("weight_g")
         if weighted is False:
             return False
-        if weighted is not True or type(grams) not in (int, float) or not 0 < grams <= 1e12:
+        if weighted is not True or (type(grams) is not int and type(grams) is not float) or not 0 < grams <= 1e12:
             return None
         return grams / 1000 == terms.step_kg
     if offer.source not in GROCERY_CAPABILITIES or terms.basis != "pack":
