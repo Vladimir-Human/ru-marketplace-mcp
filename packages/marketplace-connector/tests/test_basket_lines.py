@@ -3,14 +3,15 @@
 START_MODULE_CONTRACT
 PURPOSE: Test quantity, eligibility, fulfilment and RUB totals at the consumer boundary.
 SCOPE: Explicit arithmetic inputs plus captured, provenance-pinned METRO and Auchan searches.
-DEPENDS: marketplace_connector.cli_dx; compare_connector; native parsers and models; fastmcp; pytest.
+DEPENDS: marketplace_connector.cli, cli_dx; compare_connector; native parsers and models; fastmcp; pytest.
 LINKS: M-COMPARE-BASKET; M-COMPARE-CHECKOUT; M-MARKETPLACE; R-COMPARE-BASKET.lines; R-COMPARE-CHECKOUT.basket;
-       R-OFFLINE; R-FIXTURES; R-NO-FABRICATION.
-KEYWORDS: Extra Virgin, ingredient, percentage, range endpoint, delivery.
+       M-MARKETPLACE-CLI-DX; R-GROCERY-LOCATION; R-OFFLINE; R-FIXTURES; R-NO-FABRICATION.
+KEYWORDS: Extra Virgin, ingredient, percentage, range endpoint, delivery, default store, zone allowlist.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _run: Exercise the real compare CLI and JSON formatter.
   _shops: Deterministic arithmetic inputs in place of remote search only.
+  BLOCK_CLI_LOCATION: Check each requested point and zero reads for invalid or unlisted destinations.
   BLOCK_LABEL_EVIDENCE: Hold strict label requirements through basket selection and delivery.
   test_*: Checkout, validation, constraints and native retail evidence.
 END_MODULE_MAP
@@ -24,7 +25,7 @@ import pytest
 from compare_connector import server
 from compare_connector.models_output import MarketOffer, SaleTerms
 from fastmcp import Client
-from marketplace_connector import cli_dx
+from marketplace_connector import cli, cli_dx
 
 PACKAGES = Path(__file__).resolve().parents[2]
 
@@ -171,6 +172,65 @@ def test_invalid_lines_stop_before_search(tmp_path, monkeypatch, change):
     out, err, code = cli_dx.run_compare_cli(["--basket-lines", str(path), "--sources", "metro"])
     assert code == 2 and "invalid basket" in err and not out
     assert not calls
+
+
+# START_BLOCK_CLI_LOCATION
+@pytest.fixture
+def metro_basket_cli(tmp_path, monkeypatch):
+    """Exercise CLI parsing, scope binding and the real adapter. Replace only the connector search."""
+    from metro_connector.models_output import MetroSearchResponse
+
+    calls = []
+
+    async def search(query, *, page, limit, **selectors):
+        calls.append((query, selectors.get("store_id"), limit))
+        return MetroSearchResponse(query=query, page=page, **selectors)
+
+    monkeypatch.setattr(server, "SOURCES", {"metro": SimpleNamespace(metro_search=search)})
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "metro")
+    monkeypatch.setenv("COMPARE_AUTO_CBR_FX", "0")
+    for key in ("COMPARE_EUR_RUB_RATE", "MCP_PRICE_HISTORY", "MCP_PRICE_HISTORY_DB", "MARKETPLACE_PRICE_HISTORY_DB"):
+        monkeypatch.delenv(key, raising=False)
+    zones = {"A": {"bounds": [1, 1, 2, 2], "stores": {"magnit": "992301"}}}
+    monkeypatch.setenv("COMPARE_GROCERY_ZONES", json.dumps(zones))
+    path = tmp_path / "basket.json"
+    items = [{"query": q, "quantity": 1, "unit": "package"} for q in ("tea", "coffee")]
+    path.write_text(json.dumps({"items": items}), encoding="utf-8")
+    return ["compare", "--basket-lines", str(path), "--sources=metro", "--limit=7", "--format=json"], calls
+
+
+@pytest.mark.req("R-GROCERY-LOCATION.routing", "R-GROCERY-LOCATION.evidence")
+def test_cli_basket_lines_route_each_search_to_default_store(metro_basket_cli, monkeypatch, capsys):
+    args, calls = metro_basket_cli
+    monkeypatch.setenv("COMPARE_GROCERY_LOCATION", '{"stores":{"metro":11}}')
+    assert cli.main(args) == 0
+    assert sorted(calls) == [("coffee", 11, 7), ("tea", 11, 7)]
+    location = json.loads(capsys.readouterr().out)["locations"]["metro"]
+    assert (location["origin"], location["selected_id"], location["store_keys"]) == ("default", "11", [])
+
+
+@pytest.mark.req("R-GROCERY-LOCATION.input", "R-GROCERY-LOCATION.zones")
+@pytest.mark.parametrize("target", ['{"stores":{"metro":0}}', '{"zone":"B"}'])
+def test_cli_basket_lines_reject_invalid_default_before_search(metro_basket_cli, monkeypatch, capsys, target):
+    args, calls = metro_basket_cli
+    monkeypatch.setenv("COMPARE_GROCERY_LOCATION", target)
+    rc = cli.main(args)
+    output = capsys.readouterr()
+    assert calls == []
+    assert rc == 1 and not output.out and "bad_request" in output.err
+
+
+@pytest.mark.req("R-GROCERY-LOCATION.zones", "R-GROCERY-LOCATION.routing")
+def test_cli_basket_lines_do_not_query_unlisted_zone_source(metro_basket_cli, monkeypatch, capsys):
+    args, calls = metro_basket_cli
+    monkeypatch.setenv("COMPARE_GROCERY_LOCATION", '{"zone":"A"}')
+    assert cli.main(args) == 0
+    assert calls == []
+    data = json.loads(capsys.readouterr().out)
+    assert not data["complete"] and data["locations"]["metro"]["reason"] == "configured_zone_source_unlisted"
+
+
+# END_BLOCK_CLI_LOCATION
 
 
 def _native(monkeypatch, source, files):

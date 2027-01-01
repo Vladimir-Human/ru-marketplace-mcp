@@ -2461,6 +2461,9 @@
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_eda_native_handle_needs_matching_observed_place_and_exact_product_link" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_globus_preexisting_cache_is_refreshed_once_and_confirmed_terms_survive_copies" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_only_the_public_comparer_may_check_cards_and_unknown_or_unverified_stock_fails" requirements="R-GROCERY-LOCATION.privacy" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_cli_basket_lines_do_not_query_unlisted_zone_source" requirements="R-GROCERY-LOCATION.routing,R-GROCERY-LOCATION.zones" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_cli_basket_lines_reject_invalid_default_before_search" requirements="R-GROCERY-LOCATION.input,R-GROCERY-LOCATION.zones" />
+    <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_cli_basket_lines_route_each_search_to_default_store" requirements="R-GROCERY-LOCATION.evidence,R-GROCERY-LOCATION.routing" />
     <test file="packages/mcp-core/tests/test_grocery_location.py" name="test_capabilities_cover_actual_grocers_only" requirements="R-GROCERY-LOCATION,R-GROCERY-LOCATION.routing" />
     <test file="packages/mcp-core/tests/test_grocery_location.py" name="test_concurrent_locations_restore_on_exception_and_cancellation" requirements="R-GROCERY-LOCATION.privacy,R-GROCERY-LOCATION.routing" />
     <test file="packages/mcp-core/tests/test_grocery_location.py" name="test_duplicate_or_broken_configuration_is_not_last_write_wins" requirements="R-GROCERY-LOCATION.input,R-GROCERY-LOCATION.privacy" />

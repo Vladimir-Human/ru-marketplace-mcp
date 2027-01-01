@@ -8,15 +8,15 @@ every handler can be unit-tested cleanly without capturing globals.
 # PURPOSE: Implement config generation, offline local doctor, structured compare/basket export and opt-in local watchlist CLI verbs without stdout writes.
 # SCOPE: Lazy imports only so marketplace-mcp --help stays fast; returns (stdout_text, stderr_text, exit_code) printed by marketplace_connector.cli.
 # DEPENDS: mcp_core.client_config,doctor,watchlist (lazy); compare_connector.export,server (lazy); stdlib argparse,asyncio,dataclasses,io,json,pathlib,sys,typing.
-# LINKS: M-MARKETPLACE-CLI-DX; M-MARKETPLACE; M-CLIENT-CONFIG; M-DOCTOR; M-COMPARE-EXPORT; M-PRICE-WATCHLIST; R-CLI-CLIENT-CONFIG; R-CLI-DOCTOR; R-COMPARE-EXPORT; R-COMPARE-EXPORT.cli-input; R-PRICE-WATCHLIST.
-# KEYWORDS: omitted option, empty path, source selection, dispatch limits.
+# LINKS: M-MARKETPLACE-CLI-DX; M-MARKETPLACE; M-CLIENT-CONFIG; M-DOCTOR; M-COMPARE; M-COMPARE-EXPORT; M-PRICE-WATCHLIST; R-CLI-CLIENT-CONFIG; R-CLI-DOCTOR; R-COMPARE-BASKET.lines; R-GROCERY-LOCATION.routing; R-COMPARE-EXPORT; R-COMPARE-EXPORT.cli-input; R-PRICE-WATCHLIST.
+# KEYWORDS: omitted option, empty path, source selection, dispatch limits, default store, zone allowlist.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _QuietParser: ArgumentParser capturing help/error output instead of printing directly to stdout/stderr.
 # _parse_args: Parse argv with _QuietParser and return (Namespace | None, stdout_text, stderr_text, exit_code).
 # run_config_cli: One-command client config generator (`marketplace-mcp config --client ...`).
 # run_local_doctor_cli: Fast read-only local fleet diagnostics (`marketplace-mcp doctor --local [--json] [--no-cdp]`).
-# run_compare_cli: Check paths, selection and 1..20 limit before dispatching single, basket or quantity queries.
+# run_compare_cli: Check paths, selection and 1..20 limit; use compare_basket for location binding on both basket forms.
 # run_watchlist_cli: Opt-in local SQLite watchlist list/add/remove CLI (`marketplace-mcp watchlist ...`).
 # END_MODULE_MAP
 
@@ -237,7 +237,15 @@ def run_compare_cli(argv: list[str]) -> tuple[str, str, int]:
             return "", "invalid basket: choose grocery sources or @grocery\n", 2
         try:
             payload = asyncio.run(
-                compare_mod.basket_request(plan, sources, opts.limit, opts.in_stock_only, "price", opts.eur_rub_rate)
+                compare_mod.compare_basket(
+                    items=plan.items,
+                    sources=sources,
+                    per_source_limit=opts.limit,
+                    in_stock_only=opts.in_stock_only,
+                    sort_by=opts.sort_by,
+                    eur_rub_rate=opts.eur_rub_rate,
+                    use_online_tiers=plan.use_online_tiers,
+                )
             )
         except Exception as exc:
             from mcp_core.redact import redact_error_text
