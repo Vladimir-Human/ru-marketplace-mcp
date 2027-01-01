@@ -13,6 +13,7 @@
 # _legacy_evidence: Supply unknown facts for unobserved rows without changing any historical decision.
 # eligible_offer: Additional policy gate for comparison and URL alternatives.
 # qualify: Reuse existing identity, unit and outlier rules; keep all evidence separate from qualified winners.
+# at_publication: Reapply the same selection to aged receipts after a potentially blocking history write.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -35,13 +36,14 @@ from compare_connector.freshness import (
     apply_freshness_policy,
     assess_freshness,
     observe_offers,
+    reassess_offers,
     recommendable,
 )
 from compare_connector.grocery_location import location_evidence
 from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
 from compare_connector.unit_price import SortBy, extract_quantities
 
-__all__ = ["eligible_offer", "observed_source", "qualify"]
+__all__ = ["at_publication", "eligible_offer", "observed_source", "qualify"]
 
 _SourceReply = tuple[SourceOutcome, list[MarketOffer]]
 _OBSERVATION_ONLY = FreshnessPolicy()
@@ -146,6 +148,26 @@ async def qualify(
     if policy is None:
         return _legacy_evidence(response)
 
+    pool, outliers, candidates = _shortlist(response, in_stock_only, sort_by)
+    rows = await apply_freshness_policy(
+        response.offers, policy, candidates=candidates, verify_offer=verify_offer, timeout_s=timeout_s
+    )
+    return _project(response, rows, policy, in_stock_only, pool, outliers, candidates)
+
+
+def at_publication(
+    response: CompareResponse, policy: FreshnessPolicy, in_stock_only: bool, sort_by: SortBy
+) -> CompareResponse:
+    """Age existing receipts only. Never issue another card request or reset its outcome."""
+    rows = reassess_offers(response.offers, policy)
+    if all(old.freshness == new.freshness for old, new in zip(response.offers, rows, strict=True)):
+        return response
+    return _project(response, rows, policy, in_stock_only, *_shortlist(response, in_stock_only, sort_by))
+
+
+def _shortlist(
+    response: CompareResponse, in_stock_only: bool, sort_by: SortBy
+) -> tuple[list[MarketOffer], list[MarketOffer], list[MarketOffer]]:
     # Establish the unit family and the outlier floor on the original evidence. Removing
     # stale rows cannot make a different unit or an already suspected replica comparable.
     _, _, pool, _, basis, _ = _rank_priced_offers(
@@ -156,9 +178,18 @@ async def qualify(
     )
     comparable, _ = _select_comparable(response.query, pool)
     outliers, candidates = _split_comparable_outliers(comparable, sort_by=basis)
-    rows = await apply_freshness_policy(
-        response.offers, policy, candidates=candidates, verify_offer=verify_offer, timeout_s=timeout_s
-    )
+    return pool, outliers, candidates
+
+
+def _project(
+    response: CompareResponse,
+    rows: list[MarketOffer],
+    policy: FreshnessPolicy,
+    in_stock_only: bool,
+    pool: list[MarketOffer],
+    outliers: list[MarketOffer],
+    candidates: list[MarketOffer],
+) -> CompareResponse:
     # Project by original row, never by SKU alone: distinct variants and storefronts
     # must not borrow each other’s successful card check.
     approved = {

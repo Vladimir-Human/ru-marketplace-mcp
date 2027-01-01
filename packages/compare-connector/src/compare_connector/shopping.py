@@ -8,14 +8,15 @@ LINKS: M-COMPARE-SHOPPING; R-COMPARE-CHECKOUT; R-OFFER-FRESHNESS; R-GROCERY-LOCA
 END_MODULE_CONTRACT
 START_MODULE_MAP
   scenario: Validate once and release all context on cancellation, validation failure or return.
-  priced: Qualify full results before truncation. Optional pricing never rewrites a standard offer.
+  priced: Qualify before truncation, record the displayed rows once and age all quotes after history I/O.
+  _display: Fit the report and any personalized pricing from the same current set of receipts.
   retain_terms: Preserve structured quote roles before adapters discard native item details.
 END_MODULE_MAP
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Annotated, Any
@@ -30,7 +31,7 @@ from compare_connector.freshness import FreshnessPolicy, VerifyOffer, observe_ca
 from compare_connector.grocery_location import card_check_location, grocery_location, located_card
 from compare_connector.grocery_pricing import native_promotions, native_scope
 from compare_connector.models_output import CompareResponse, MarketOffer
-from compare_connector.offer_flow import observed_source, qualify
+from compare_connector.offer_flow import at_publication, observed_source, qualify
 from compare_connector.unit_price import SortBy
 
 __all__ = [
@@ -88,11 +89,23 @@ async def priced(
     stock: bool,
     order: SortBy,
     fit: bool,
+    record: Callable[[CompareResponse], None],
 ) -> CompareResponse:
     settings = current()
     response = await qualify(
         response, policy=settings.freshness, verify_offer=verify, in_stock_only=stock, timeout_s=timeout, sort_by=order
     )
+    preview = _display(response, settings, stock, fit)
+    # Keep the historical sample (including its size cut), but never rank only those clipped rows.
+    record(preview)
+    if settings.freshness is not None:
+        final = at_publication(response, settings.freshness, stock, order)
+        if final is not response:
+            return _display(final, settings, stock, fit)
+    return preview
+
+
+def _display(response: CompareResponse, settings: ComparisonOptions, stock: bool, fit: bool) -> CompareResponse:
     if not fit:
         return response  # basket needs every candidate, not a truncated or per-item report
     if settings.checkout is not None and settings.checkout.profile is not None:

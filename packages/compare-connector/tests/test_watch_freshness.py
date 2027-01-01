@@ -488,6 +488,71 @@ async def test_fresh_stock_return_does_not_need_a_new_price_for_the_same_amount(
 
 
 @pytest.mark.req("R-GROCERY-WATCH.storage", "R-GROCERY-WATCH.coverage", "R-OFFER-FRESHNESS.policy")
+@pytest.mark.parametrize("edge", ["history", "writer"])
+@pytest.mark.parametrize("delay", [20, 21])
+async def test_watch_publication_clock_after_history_and_writer_wait(local, monkeypatch, edge, delay):
+    from contextlib import contextmanager
+
+    from compare_connector import watch_scan
+
+    _saved(local)
+    now = NOW
+    history_read = False
+    original = watch_scan.ScanLedger._write
+
+    def count(path, item):
+        nonlocal now, history_read
+        history_read = True
+        if edge == "history":
+            now = NOW + timedelta(seconds=delay)
+        return 1
+
+    @contextmanager
+    def delayed_write(self):
+        nonlocal now
+        with original(self) as connection:
+            if edge == "writer" and history_read:
+                now = NOW + timedelta(seconds=delay)
+            yield connection
+
+    async def search(**kwargs):
+        return _listing(680, at=NOW)
+
+    monkeypatch.setattr(watch_scan, "history_count", count)
+    monkeypatch.setattr(watch_scan.ScanLedger, "_write", delayed_write)
+    page = await run_watchlist_scan(search, db_path=local, clock=lambda: now, options={"freshness": {"max_age_s": 20}})
+    assert history_read and now == NOW + timedelta(seconds=delay)
+    assert page.complete is (delay == 20)
+    assert [e.event_type for e in page.events] == (["target_price_reached"] if delay == 20 else [])
+    assert (page.checks[0].last_evaluated_at is not None) is (delay == 20)
+    retry = await _check(local, _listing(680, at=now), now=now)
+    assert retry.complete
+    assert [e.event_type for e in retry.events] == ([] if delay == 20 else ["target_price_reached"])
+
+
+@pytest.mark.req("R-GROCERY-WATCH.storage", "R-OFFER-FRESHNESS.policy")
+@pytest.mark.parametrize("cutoff", [20, 21])
+async def test_watch_publication_clock_honors_explicit_offer_expiry(local, monkeypatch, cutoff):
+    from compare_connector import watch_scan
+
+    _saved(local)
+    now = NOW
+
+    def count(path, item):
+        nonlocal now
+        now = NOW + timedelta(seconds=20)
+        return 1
+
+    async def search(**kwargs):
+        return _listing(680, at=NOW, clocks={"offer_expires_at": NOW + timedelta(seconds=cutoff)})
+
+    monkeypatch.setattr(watch_scan, "history_count", count)
+    page = await run_watchlist_scan(search, db_path=local, clock=lambda: now, options={"freshness": {"max_age_s": 20}})
+    assert page.complete is (cutoff == 21)
+    assert [e.event_type for e in page.events] == (["target_price_reached"] if cutoff == 21 else [])
+
+
+@pytest.mark.req("R-GROCERY-WATCH.storage", "R-GROCERY-WATCH.coverage", "R-OFFER-FRESHNESS.policy")
 @pytest.mark.parametrize("delay", [20, 21])
 async def test_page_checks_the_age_of_the_first_quote_after_the_last_search(local, delay):
     _saved(local)

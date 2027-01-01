@@ -12,7 +12,7 @@ START_MODULE_MAP
   Observation, Promotion, TriggerPolicy: Validated facts and opt-in thresholds. No user-supplied live price.
   _deal_events: Distinguish an announced campaign from the current scan’s eligibility and filters.
   transition: Validate individual clocks and retain target crossings independently of display filters.
-  ScanLedger, scan_lease: Atomic state and deduplication, bounded mutual exclusion and source pauses.
+  ScanLedger, scan_lease: Atomic state, final receipt check after writer acquisition, deduplication and pauses.
 END_MODULE_MAP
 """
 
@@ -22,7 +22,7 @@ import hashlib
 import json
 import re
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -126,6 +126,7 @@ class Observation(_Strict):
     in_stock: bool
     price_rub: Amount | None
     observed_at: AwareDatetime
+    expires_at: AwareDatetime | None = Field(default=None, exclude=True)
     price_clock: AwareDatetime | None = None
     stock_clock: AwareDatetime | None = None
     promotion: Promotion | None = None
@@ -649,6 +650,7 @@ class ScanLedger:
         multiple: bool,
         remaining_chars: int,
         commit: bool = True,
+        before_commit: Callable[[], None] | None = None,
     ) -> list[Step]:
         changes: dict[str, Step] = {}
         with self._write() as db:
@@ -680,6 +682,8 @@ class ScanLedger:
                 raise WatchGap("narrow_watch_scope")
             if not commit:
                 return list(changes.values())
+            if before_commit is not None:
+                before_commit()  # Fail before writing any event ID, even if acquiring the writer took time.
             db.executemany(
                 "INSERT OR REPLACE INTO price_watch_scan(watch_id, slot, state_json) VALUES (?, ?, ?)",
                 [(watch.watch_id, slot, step.state.model_dump_json()) for slot, step in changes.items()],

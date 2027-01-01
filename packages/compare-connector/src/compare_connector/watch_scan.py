@@ -546,6 +546,12 @@ def _verified(
         raise WatchGap("promotion_evidence_mismatch")
     if opts.promotions_only and row.in_stock and proof is None:
         raise WatchGap("promotion_evidence_missing")
+    # Absolute deadlines are exclusive, independently of the inclusive maximum age.
+    expiry = [proof.ends_at if isinstance(proof, WatchPromotion) else None]
+    if (receipt := assessed.freshness) is not None:
+        expiry.append(receipt.offer_expires_at)
+        if receipt.cache_hit or receipt.data_origin == "cache":
+            expiry.append(receipt.cache_expires_at)
     return Observation(
         source=row.source,
         product_id=row.product_id,
@@ -561,6 +567,7 @@ def _verified(
         unit=unit,
         quantity=float(quantity),
         observed_at=observed,
+        expires_at=min((stamp for stamp in expiry if stamp is not None), default=None),
         price_clock=price_clock,
         stock_clock=stock_clock,
         promotion=proof if isinstance(proof, WatchPromotion) else None,
@@ -1010,6 +1017,17 @@ class _Batch:
     ) -> None:
         matches = _observations(watch, self.opts, reply, outcomes, self.clock())
         check.unscoped_history_count = sum(history_count(self.path, item) for item in matches)
+
+        def still_current() -> None:
+            # The history read and the wait for SQLite may have consumed the remaining lifetime.
+            now = self.clock()
+            for item in matches:
+                age = (now - item.observed_at).total_seconds()
+                if not 0 <= age <= self.opts.policy.max_age_s:
+                    raise WatchGap("stale_observation")
+                if item.expires_at is not None and now >= item.expires_at:
+                    raise WatchGap("stale_observation")
+
         # Keep room for diagnostics. Never discard an event after marking it delivered.
         steps = self.ledger.accept(
             watch,
@@ -1018,6 +1036,7 @@ class _Batch:
             multiple=bool(self.opts.category or self.opts.brand),
             remaining_chars=36_000 - _length(response),
             commit=commit,
+            before_commit=still_current,
         )
         response.events.extend(event for step in steps for event in step.events)
         check.matched = len(steps)

@@ -68,6 +68,7 @@ __all__ = [
     "assess_freshness",
     "observe_card_terms",
     "observe_offers",
+    "reassess_offers",
     "recommendable",
 ]
 
@@ -225,6 +226,12 @@ def assess_freshness(offer: MarketOffer, policy: FreshnessPolicy, *, now: dateti
 
 def _assessed(offer: MarketOffer, policy: FreshnessPolicy, moment: datetime) -> MarketOffer:
     return offer.model_copy(update={"freshness": assess_freshness(offer, policy, now=moment)})
+
+
+def reassess_offers(offers: list[MarketOffer], policy: FreshnessPolicy) -> list[MarketOffer]:
+    """Use one post-I/O instant without requesting or discarding a card check."""
+    moment = datetime.now(UTC)
+    return [_assessed(row, policy, moment) for row in offers]
 
 
 def annotate_offers(

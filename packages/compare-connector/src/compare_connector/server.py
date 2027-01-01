@@ -21,7 +21,7 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 # adapters.py: Per-source _search_* adapters, _read_ozon_card and _SEARCH_IMPLS (moved out of this file).
 # _run_source: Bound each source query; report native price counts and structured partial failures.
 # _call_card_tool: Dispatch validated source-native card arguments.
-# compare_prices: Validate the query, gather the sources and hand the results to the decision module.
+# compare_prices, _record_prices: Preserve the history sample and publish only after a final age check.
 # compare_basket / basket_request: One bounded path for string and quantity plans.
 # compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
 # compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
@@ -445,11 +445,14 @@ async def _compare_prices_core(
         response = build_response(search_text, results, options)
     with span("response.build"):
         response = await shopping.priced(
-            response, compare_verify_offer, SOURCE_TIMEOUT_S, in_stock_only, sort_by, fit_answer
+            response, compare_verify_offer, SOURCE_TIMEOUT_S, in_stock_only, sort_by, fit_answer, _record_prices
         )
-        response = enrich_compare_response(
+        return enrich_compare_response(
             response, query_analysis, detected_code, in_stock_only=in_stock_only, fit_answer=fit_answer
         )
+
+
+def _record_prices(response: CompareResponse) -> None:
     observed_by_source = {so.source: so.observed_at for so in response.source_outcomes}
     try_record_observations(
         [
@@ -465,13 +468,10 @@ async def _compare_prices_core(
                 observed_at=observed_by_source.get(o.source, ""),
             )
             for o in response.offers
-            if o.currency == "rub"
-            and o.price_rub is not None
-            and o.price_kind in (None, "", "regular")
-            and o.in_stock is not False
+            if o.currency == "rub" and o.price_rub is not None
+            if o.price_kind in (None, "", "regular") and o.in_stock is not False
         ]
     )
-    return response
 
 
 _MAX_SQLITE_WATCH_ID = 2**63 - 1

@@ -1160,7 +1160,7 @@ async def search_deals(
     verify = request.freshness is not None and request.freshness.verify_before_recommendation
     if history is None and covered and not verify:
         enriched = await _local_history(enriched, request, moment, notes)
-    if request.freshness and request.freshness.require_fresh and not verify:
+    if request.freshness and not verify:
         # Age eligible rows before computing savings: a peer may have expired during the same wait.
         moment = now or datetime.now(UTC)
         enriched = [

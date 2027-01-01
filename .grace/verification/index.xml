@@ -1390,6 +1390,7 @@
     <test file="packages/compare-connector/tests/test_deals.py" name="test_search_metro_multipack_uses_total_not_component_weight" requirements="R-COMPARE-GROCERY-DEALS.request" />
     <test file="packages/compare-connector/tests/test_deals.py" name="test_search_requires_the_requested_multipack_not_just_its_total" requirements="R-COMPARE-GROCERY-DEALS.ranking,R-COMPARE-GROCERY-DEALS.request" />
     <test file="packages/compare-connector/tests/test_deals.py" name="test_search_topic_constraints_before_dispatch_and_honest_empty" requirements="R-COMPARE-GROCERY-DEALS.coverage" />
+    <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_advisory_deal_publication_clock_after_history" requirements="R-COMPARE-GROCERY-DEALS.ranking" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_deal_receipt_ages_during_history_read" requirements="R-COMPARE-GROCERY-DEALS.ranking" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_eda_deal_requires_the_same_native_pack" requirements="R-COMPARE-GROCERY-DEALS.eligibility,R-COMPARE-GROCERY-DEALS.roles" />
     <test file="packages/compare-connector/tests/test_grocery_tools.py" name="test_deals_search_uses_native_terms_and_reports_partial_pages" requirements="R-COMPARE-GROCERY-DEALS.coverage,R-COMPARE-GROCERY-DEALS.roles" />
@@ -2491,6 +2492,8 @@
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_strict_scan_defaults_cannot_be_loosened_by_a_permissive_compare_policy" requirements="R-GROCERY-WATCH.coverage" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_subscription_needs_exact_eligibility_and_cannot_replace_ordinary_price" requirements="R-GROCERY-WATCH.promotions" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_unrelated_cache_activity_must_not_overwrite_failed_verification" requirements="R-GROCERY-WATCH.coverage" />
+    <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_watch_publication_clock_after_history_and_writer_wait" requirements="R-GROCERY-WATCH.coverage,R-GROCERY-WATCH.storage" />
+    <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_watch_publication_clock_honors_explicit_offer_expiry" requirements="R-GROCERY-WATCH.storage" />
     <test file="packages/compare-connector/tests/test_watch_partial.py" name="test_disjoint_pages_cannot_swap_sources_or_multiply_requested_card_checks" requirements="R-GROCERY-WATCH.coverage" />
     <test file="packages/compare-connector/tests/test_watch_partial.py" name="test_group_error_keeps_an_independent_challenge_without_echoing_raw_text" requirements="R-GROCERY-WATCH.coverage" />
     <test file="packages/compare-connector/tests/test_watch_partial.py" name="test_host_qualifies_one_whole_pool_before_size_cut_without_duplicating_sources" requirements="R-GROCERY-WATCH.coverage" />
@@ -3639,11 +3642,13 @@
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_menu_selector_does_not_establish_the_priced_store" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_standalone_price_check_cannot_match_a_routing_slug" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_url_savings_need_a_confirmed_source_place" requirements="R-OFFER-FRESHNESS.policy" />
+    <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_advisory_deal_publication_clock_after_history" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_deal_receipt_ages_during_history_read" requirements="R-OFFER-FRESHNESS.policy,R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_eda_deal_requires_the_same_native_pack" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_express_card_must_corroborate_the_pack_across_fields" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_lenta_region_must_still_match_when_rechecking_without_branch" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_metro_card_must_corroborate_the_normalized_search_pack" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_price_publication_clock_after_history" requirements="R-OFFER-FRESHNESS.policy,R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_pyaterochka_same_plu_and_price_do_not_prove_the_pack" requirements="R-OFFER-FRESHNESS.policy,R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_freshness.py" name="test_a_reused_payload_cannot_override_its_own_cache_hit" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_freshness.py" name="test_age_is_field_specific_and_only_explicit_offer_end_means_expired" requirements="R-OFFER-FRESHNESS.observation,R-OFFER-FRESHNESS.policy" />
@@ -3710,6 +3715,8 @@
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_strict_scan_defaults_cannot_be_loosened_by_a_permissive_compare_policy" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_subscription_needs_exact_eligibility_and_cannot_replace_ordinary_price" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_unrelated_cache_activity_must_not_overwrite_failed_verification" requirements="R-OFFER-FRESHNESS.observation" />
+    <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_watch_publication_clock_after_history_and_writer_wait" requirements="R-OFFER-FRESHNESS.policy" />
+    <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_watch_publication_clock_honors_explicit_offer_expiry" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_watch_partial.py" name="test_disjoint_pages_cannot_swap_sources_or_multiply_requested_card_checks" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_watch_partial.py" name="test_host_qualifies_one_whole_pool_before_size_cut_without_duplicating_sources" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_watch_partial.py" name="test_partial_store_exclusion_keeps_all_other_guards" requirements="R-OFFER-FRESHNESS.observation" />

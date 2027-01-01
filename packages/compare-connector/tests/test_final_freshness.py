@@ -231,6 +231,84 @@ async def test_lenta_region_must_still_match_when_rechecking_without_branch(monk
     assert changed.cheapest is changed.cheapest_comparable is None
 
 
+@pytest.mark.req("R-OFFER-FRESHNESS.policy", "R-OFFER-FRESHNESS.verification")
+@pytest.mark.parametrize("verify", [False, True])
+@pytest.mark.parametrize("delay", [20, 21])
+async def test_price_publication_clock_after_history(monkeypatch, verify, delay):
+    class Clock(datetime):
+        instant = NOW
+
+        @classmethod
+        def now(cls, tz):
+            return cls.instant
+
+    offer = _sale(age=0)
+    calls = []
+
+    async def search(name, query, limit):
+        calls.append("search")
+        return SourceOutcome(source=name, status="ok", offers_returned=1, observed_at=NOW.isoformat()), [offer]
+
+    async def card(name, target):
+        calls.append("card")
+        return _card(offer)
+
+    def history(rows):
+        calls.append("history")
+        assert [row.product_id for row in rows] == [offer.product_id]
+        Clock.instant += timedelta(seconds=delay)
+
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "globus")
+    monkeypatch.setattr(freshness, "datetime", Clock)
+    monkeypatch.setattr(server, "_run_source", search)
+    monkeypatch.setattr(server, "_call_card_tool", card)
+    monkeypatch.setattr(server, "try_record_observations", history)
+    policy = {"max_age_s": 20, "require_fresh": True, "verify_before_recommendation": verify}
+    result = await server.compare_prices(
+        "Coffee", sources=["globus"], eur_rub_rate=100, in_stock_only=True, options={"freshness": policy}
+    )
+    assert calls == (["search", "card", "history"] if verify else ["search", "history"])
+    (row,) = result.offers
+    assert row.price_rub == 80 and row.freshness.fetched_at == NOW
+    assert row.freshness.status == ("fresh" if delay == 20 else "stale")
+    assert row.freshness.price_verified is (verify and delay == 20)
+    assert row.freshness.stock_verified is (verify and delay == 20)
+    assert result.cheapest == result.cheapest_comparable == (row if delay == 20 else None)
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.policy", "R-COMPARE-GROCERY-DEALS.ranking")
+@pytest.mark.parametrize("delay", [20, 21])
+async def test_advisory_deal_publication_clock_after_history(monkeypatch, delay):
+    class Clock(datetime):
+        instant = NOW
+
+        @classmethod
+        def now(cls, tz):
+            return cls.instant
+
+    offer = _sale(age=0)
+
+    async def search(name, query, limit):
+        observe_native(offer, SimpleNamespace(price_rub=80, old_price_rub=100))
+        return SourceOutcome(source=name, status="ok", offers_returned=1, observed_at=NOW.isoformat()), [offer]
+
+    async def history(inputs, **kwargs):
+        Clock.instant += timedelta(seconds=delay)
+        return {}
+
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "globus")
+    monkeypatch.setattr(deals, "datetime", Clock)
+    monkeypatch.setattr(freshness, "datetime", Clock)
+    monkeypatch.setattr(deals, "deal_history", history)
+    request = DealRequest(query="Coffee", sources=["globus"], freshness={"max_age_s": 20})
+    result = await deals.search_deals(request, run_source=search)
+    assert Clock.instant == NOW + timedelta(seconds=delay)
+    (row,) = result.promotions + result.alternatives
+    assert row.fresh is (delay == 20)
+    assert row.freshness.status == ("fresh" if delay == 20 else "stale")
+    assert (row.eligibility == "eligible") is (delay == 20)
+
+
 @pytest.mark.req("R-OFFER-FRESHNESS.policy", "R-OFFER-FRESHNESS.verification", "R-COMPARE-GROCERY-DEALS.ranking")
 @pytest.mark.parametrize("verify", [False, True])
 async def test_deal_receipt_ages_during_history_read(monkeypatch, verify):
