@@ -2,25 +2,29 @@
 
 START_MODULE_CONTRACT
 PURPOSE: Prove quote provenance through native, comparison, URL, label and saved-watch tools.
-SCOPE: One synthetic retail listing and product; replace only store I/O and the unrelated URL alternative.
-DEPENDS: compare_connector.server, grocery_tools, watch_scan, FastMCP, mcp_core.cache, pytest.
+SCOPE: Synthetic store replies; use both native parsers for the Eda and Metro URL comparison.
+DEPENDS: compare_connector.server, url_compare, grocery_tools, watch_scan, FastMCP, mcp_core.cache, pytest.
 LINKS: M-YANDEX-EDA-PARSER; M-COMPARE; M-COMPARE-FRESHNESS; M-GROCERY-ADVISOR; M-URL-COMPARE;
        M-COMPARE-GROCERY-LOCATION; M-WATCH-SCAN; R-GROCERY-WATCH.identity; R-GROCERY-WATCH.transitions;
        R-YANDEX-EDA-CONNECTOR.hosts-and-identity; R-GROCERY-LOCATION.evidence; R-OFFER-FRESHNESS.verification;
-       R-GROCERY-ADVISOR.evidence; R-OFFER-FRESHNESS.policy.
+       R-GROCERY-ADVISOR.evidence; R-OFFER-FRESHNESS.policy; R-GROCERY-LOCATION.routing; R-COMPARE-FROM-URL; R-ERRORS.
 KEYWORDS: menu route, shop slug, price crossing.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _shop: Vary only the response place; the request, product, price and stock stay fixed.
+  test_eda_url_*: Reject conflicting links before reads and require a confirmed store for savings.
   test_eda_watch_*: Scan a saved fixed-pack watch at a requested branch through a price crossing and replay.
   test_*: Require independent place evidence without losing routed retrieval or search observations.
 END_MODULE_MAP
 """
 
+import json
+
 import pytest
 from compare_connector import server
 from compare_connector.grocery_tools import register_grocery_tools
 from compare_connector.models_output import CompareResponse
+from compare_connector.url_compare import UrlCompareResponse
 from compare_connector.watch_scan import compare_watchlist_scan
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
@@ -219,6 +223,54 @@ async def test_eda_url_savings_need_a_confirmed_source_place(monkeypatch, return
     assert result.source_price_rub == 120 and result.best_alternative.price_rub == 90
     assert result.savings_rub == (30 if returned else None)
     assert bool(result.cheaper_comparable_offers) is bool(returned)
+
+
+@pytest.mark.req(
+    "R-COMPARE-FROM-URL.canonical-and-compare", "R-GROCERY-LOCATION.routing", "R-OFFER-FRESHNESS.policy", "R-ERRORS"
+)
+@pytest.mark.parametrize("query", ["placeSlug=branch_b", "place_slug=branch%5Fb"])
+@pytest.mark.parametrize("reported", [True, False])
+async def test_eda_url_cannot_override_a_selected_store(monkeypatch, query, reported):
+    shop, metro = server.SOURCES[SOURCE], server.SOURCES["metro"]
+    calls = []
+
+    async def card(place_slug, product_public_id, ctx):
+        calls.append((SOURCE, place_slug))
+        item = {"public_id": PID, "name": "Milk", "price": 120, "available": True, "inStock": 3}
+        return {"place": {"slug": place_slug} if reported else {}, "menu_item": item}
+
+    async def search(method, url, *, json_body):
+        calls.append(("metro", json_body["variables"]["storeId"]))
+        stock = {"store_id": 10, "value": 3, "prices": {"price": 90}}
+        row = {"id": 1, "name": "Milk", "slug": "milk", "stocks": [stock]}
+        return 200, json.dumps({"data": {"search": {"products": {"products": [row], "total": 1}}}})
+
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "yandex_eda,metro")
+    monkeypatch.setenv("COMPARE_AUTO_CBR_FX", "0")
+    monkeypatch.delenv("COMPARE_GROCERY_ZONES", raising=False)
+    monkeypatch.setattr(server, "try_record_observations", lambda _: None)
+    monkeypatch.setattr(shop, "_cache", TTLCache(ttl_s=60))
+    monkeypatch.setattr(metro, "_cache", TTLCache(ttl_s=60))
+    monkeypatch.setattr(shop, "_cdp_fetch_card", card)
+    monkeypatch.setattr(metro, "_request_raw", search)
+    url = f"https://eda.yandex.ru/retail/market/product/{PID}"
+    options = {"location": {"stores": {SOURCE: STORE, "metro": 10}}, "freshness": {"require_fresh": True}}
+    args = {"sources": ["metro"], "options": options}
+    async with Client(server.mcp) as client:
+        rejected = await client.call_tool("compare_from_url", {**args, "url": f"{url}?{query}"}, raise_on_error=False)
+        assert not calls
+        assert rejected.is_error and rejected.structured_content is None
+        error = json.loads(rejected.content[0].text)
+        assert error["error"] == "bad_request" and error["retryable"] is False
+        assert STORE not in rejected.content[0].text and "branch_b" not in rejected.content[0].text
+
+        accepted = await client.call_tool("compare_from_url", {**args, "url": f"{url}?placeSlug={STORE}"})
+    result = UrlCompareResponse.model_validate(accepted.structured_content)
+    assert calls == [(SOURCE, STORE), ("metro", 10)]
+    assert result.source_price_rub == 120 and result.best_alternative.price_rub == 90
+    assert result.best_alternative.store_key == "10"
+    assert (result.savings_rub, result.savings_pct) == ((30, 25) if reported else (None, None))
+    assert result.cheaper_comparable_offers == ([result.best_alternative] if reported else [])
 
 
 @pytest.mark.req("R-GROCERY-ADVISOR.evidence", "R-GROCERY-LOCATION.evidence")

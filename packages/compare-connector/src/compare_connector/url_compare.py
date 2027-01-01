@@ -8,11 +8,13 @@ comparable offers across other stores with transparent provenance.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Resolve product URLs to registered sources safely, extract canonical search queries from card data, and find cheaper comparable offers across other stores.
+# KEYWORDS: storefront conflict, grocery selector, routing slug
 # SCOPE: Pure URL host validation against mcp_core.sources.SOURCES, pure card query extraction without MPN/GTIN fabrication, and async compare_from_url orchestration.
 # DEPENDS: pydantic; mcp_core.errors,kit,logging,resilience,source_selection,sources; compare_connector.decide,identity,models_output; lazy compare_connector.server dispatch.
 #          mcp_core.offer_context; compare_connector.adapt,freshness,grocery_location,offer_flow.
 # LINKS: M-URL-COMPARE; M-COMPARE; M-COMPARE-DECIDE; M-SOURCES; M-KIT; R-COMPARE-FROM-URL; R-NAV-HOSTS.invariant; R-NO-FABRICATION; R-COMPARE-CONDITIONAL-PRICE.
 #        M-OFFER-FLOW; M-COMPARE-GROCERY-LOCATION; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-YANDEX-PRICE-ROLE.
+#        R-GROCERY-LOCATION.routing.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ResolvedProductUrl: Validated marketplace source, host and card tool resolved from a product URL.
@@ -22,6 +24,7 @@ comparable offers across other stores with transparent provenance.
 # unwrap_card_record: Extract the single product record from WB/Detmir/flat card payloads.
 # _extract_source_prices: Preserve conditional and foreign amounts as native only; treat Yandex RUR as RUB.
 # extract_canonical_query: Pure canonical search-query and variant extractor stripping promo spam without inventing MPN/GTIN.
+# _check_eda_store: Reject a link to another branch before the native card can override the requested store.
 # _source_confirmed/_alternatives: Require a reported Eda place under a policy; reuse qualified rows without more I/O.
 # compare_from_url: Async URL-to-compare entry point resolving URL, fetching card, and comparing across other stores.
 # END_MODULE_MAP
@@ -33,7 +36,7 @@ import re
 import unicodedata
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 from mcp_core import resilience as R
 from mcp_core.errors import BadRequestError
@@ -47,7 +50,7 @@ from pydantic import BaseModel, Field
 from compare_connector.adapt import _quote_currency
 from compare_connector.decide import _ranks_in_rubles, _select_comparable, _split_comparable_outliers
 from compare_connector.freshness import FreshnessPolicy, annotate_offers, assess_freshness
-from compare_connector.grocery_location import quoted_eda_place
+from compare_connector.grocery_location import card_arguments, quoted_eda_place
 from compare_connector.identity import (
     ProductIdentity,
     extract_color_tokens,
@@ -600,6 +603,16 @@ def _comparison_options(
     return options, policy
 
 
+def _check_eda_store(url: str) -> None:
+    """The Eda card parser prefers the URL store over the supplied place_slug."""
+    requested = card_arguments("yandex_eda").get("place_slug")
+    if not requested:
+        return
+    for key, slug in parse_qsl(urlsplit(url).query):
+        if key in ("placeSlug", "place_slug") and slug.strip().lower() != requested.lower():
+            raise BadRequestError("yandex_eda: URL store conflicts with the selected location")
+
+
 def _source_confirmed(
     source: str,
     product_id: str,
@@ -695,7 +708,7 @@ def _alternatives(
 # INPUTS: url, optional sources/per_source_limit/in_stock_only/eur_rub_rate/exclude_source_store, optional card_fetcher/price_comparer.
 #         Optional shared comparison options and their validated freshness policy; no new public registration here.
 # OUTPUTS: UrlCompareResponse with source provenance, full CompareResponse, best alternative, cheaper offers and honest savings.
-# SIDE_EFFECTS: Delegates read-only source card read and cross-store comparison; validates URL host strictly before any I/O.
+# SIDE_EFFECTS: Validate the host and Eda store before reading the source card or comparing other stores.
 async def compare_from_url(
     url: str,
     *,
@@ -723,6 +736,8 @@ async def compare_from_url(
             raise BadRequestError("eur_rub_rate must be a finite positive number") from exc
         if not math.isfinite(rate_val) or rate_val <= 0:
             raise BadRequestError("eur_rub_rate must be a finite positive number")
+    if resolved.source == "yandex_eda":
+        _check_eda_store(resolved.url)
 
     fetcher = _default_card_fetcher() if card_fetcher is None else card_fetcher
     comparer = _default_price_comparer() if price_comparer is None else price_comparer
