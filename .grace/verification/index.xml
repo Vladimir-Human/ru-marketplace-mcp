@@ -977,6 +977,7 @@
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_card_age_at_basket_decision_includes_later_items" requirements="R-COMPARE-BASKET.freshness" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_line_floor_compares_the_requested_amount_not_a_sticker" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_listing_limit_is_a_ceiling_not_card_count_proof" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
+    <test file="packages/compare-connector/tests/test_basket_age.py" name="test_magnit_basket_card_must_confirm_the_priced_shelf_step" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_no_confirmed_count_gate_without_both_stock_and_card_checks" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_stale_litres_do_not_promote_the_unranked_kilograms" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_verified_alias_can_use_independent_stock_at_another_branch" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines,R-COMPARE-BASKET.store" />
@@ -3704,6 +3705,7 @@
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_card_age_at_basket_decision_includes_later_items" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_checkout_repricing_cannot_spend_the_listing_limit_twice" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_line_floor_compares_the_requested_amount_not_a_sticker" requirements="R-OFFER-FRESHNESS.policy" />
+    <test file="packages/compare-connector/tests/test_basket_age.py" name="test_magnit_basket_card_must_confirm_the_priced_shelf_step" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_no_confirmed_count_gate_without_both_stock_and_card_checks" requirements="R-OFFER-FRESHNESS.compatibility" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_pricing_respects_the_listing_ceiling_without_reporting_it_as_fresh_stock" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_stale_litres_do_not_promote_the_unranked_kilograms" requirements="R-OFFER-FRESHNESS.policy" />

@@ -3,13 +3,14 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Keep earlier prices and card checks from outliving the requested age or defeating comparability.
 # SCOPE: In-process MCP basket calls; simulated listing, card and UTC clock; history disabled.
-# DEPENDS: compare_connector.basket, freshness, grocery_pricing, models_output, server; FastMCP, pytest, datetime.
+# DEPENDS: compare_connector.basket, freshness, grocery_pricing, models_output, server; Magnit models; FastMCP, pytest, datetime.
 # LINKS: M-COMPARE-BASKET; R-COMPARE-BASKET.freshness; R-OFFER-FRESHNESS.policy; R-COMPARE-COMPARABLE-OUTLIER.
 #        R-COMPARE-BASKET.lines; R-OFFER-FRESHNESS.verification; R-COMPARE-CHECKOUT.basket; R-GROCERY-PRICING.offer.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # test_*: Check age boundaries, eligible replacements, full-pool price floors and unit-family selection.
 # _verified_stock: Exercise strict card stock with multiple packs and aliases at independent branches.
+# test_magnit_basket_card_must_confirm_the_priced_shelf_step: Distinguish a per-step quote from its numeric price.
 # _listing_limit: Separate the known listing ceiling from a card confirming only availability.
 # END_MODULE_MAP
 
@@ -21,6 +22,7 @@ from compare_connector import basket, freshness, server
 from compare_connector.grocery_pricing import price_offer
 from compare_connector.models_output import MarketOffer, OfferFreshness, SaleTerms
 from fastmcp import Client
+from magnit_connector.models_output import MagnitCardResponse, MagnitProduct, MagnitSearchResponse
 
 _START = datetime(2026, 10, 1, 12, tzinfo=UTC)
 _QUERIES = ["молоко", "чай"]
@@ -250,6 +252,65 @@ async def test_no_confirmed_count_gate_without_both_stock_and_card_checks(monkey
     data = await _verified_stock(monkeypatch, mode="multiple", available=None, verify=verify, stock_only=stock_only)
     assert data["best_single_store_total_rub"] == data["split_basket_total_rub"] == 250
     assert any(note.startswith("stock_unknown:") for note in data["warnings"])
+
+
+@pytest.mark.req("R-COMPARE-BASKET.lines", "R-OFFER-FRESHNESS.verification")
+@pytest.mark.parametrize(
+    ("grams", "weighted", "status"),
+    [
+        (250, True, "verification_mismatch"),
+        (None, True, "verification_failed"),
+        (500, False, "verification_mismatch"),
+        (500, True, "card_verified"),
+    ],
+)
+async def test_magnit_basket_card_must_confirm_the_priced_shelf_step(monkeypatch, clock, grams, weighted, status):
+    branch = {"store_code": "5011", "quoted_store_code": "5011", "in_stock": True, "price_kind": "regular"}
+    apples = {**branch, "product_id": "12345", "title": "Яблоки", "price_rub": 100, "quantity": 2000}
+    tea = {**branch, "product_id": "67890", "title": "Чай", "price_rub": 50, "quantity": 10}
+
+    async def search(query, **kwargs):
+        if query == "яблоки":
+            item = MagnitProduct(**apples, is_weighted=True, weight_g=500, unit="500г")
+        else:
+            item = MagnitProduct(**tea)
+        return MagnitSearchResponse(query=query, store_code="5011", items=[item])
+
+    async def card(product_id_or_url, **kwargs):
+        if product_id_or_url == apples["product_id"]:
+            unit = f"{grams}г" if grams else "вес"
+            return MagnitCardResponse(**apples, is_weighted=weighted, weight_g=grams, unit=unit if weighted else "шт")
+        return MagnitCardResponse(**tea)
+
+    shop = SimpleNamespace(magnit_search=search, magnit_card=card)
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "magnit,compare")
+    monkeypatch.delenv("COMPARE_GROCERY_LOCATION", raising=False)
+    monkeypatch.setattr(server, "SOURCES", {"magnit": shop})
+    args = {
+        "sources": ["magnit"],
+        "eur_rub_rate": 100,
+        "in_stock_only": True,
+        "options": {"freshness": {"verify_before_recommendation": True}},
+    }
+    items = [{"query": "яблоки", "quantity": 1, "unit": "kg"}, {"query": "чай", "quantity": 1, "unit": "package"}]
+    result = await server.compare_basket(items, **args)
+    (store,) = result.single_store_totals
+    verified = status == "card_verified"
+    if verified:
+        assert result.best_single_store_total_rub == result.split_basket_total_rub == 250
+        purchase = result.items[0].best_offer.purchase
+        assert purchase.estimated and purchase.line_total_rub == 200
+        assert (purchase.sale_units, purchase.available_sale_units) == (2, 4)
+    else:
+        assert result.best_single_store_total_rub is None and result.items[0].best_offer is None
+        assert not result.split_complete and not store.complete_coverage
+        assert result.split_missing_items == store.missing_items == ["яблоки"]
+        assert result.split_basket_total_rub == store.total_rub == 50
+
+    (row,) = (await server.compare_prices("яблоки", **args)).offers
+    assert (row.store_key, row.price_rub, row.sale_terms.step_kg) == ("5011", 100, 0.5)
+    assert row.freshness.verification_status == status
+    assert row.freshness.price_verified is row.freshness.stock_verified is verified
 
 
 def _listing_limit(monkeypatch, listed):

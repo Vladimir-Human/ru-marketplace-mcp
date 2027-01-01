@@ -17,7 +17,7 @@
 # recommendable: Additional freshness gate for a preselected candidate, never a replacement ranker.
 # _matches_requested_multipack: Require explicit count and total evidence for deal and watch queries.
 # _card_pack: Check title, separate pack labels and native fields together for comparison and deals.
-# _same_pack: Require a fixed grocery pack’s original known quantities and multipack structure on the card.
+# _same_pack: Confirm the quoted Magnit shelf step or the known size and structure of a fixed grocery pack.
 # _card_quote_rub: Verify the AliExpress item amount, not the import-inclusive ranking estimate.
 # _same_listing: An Eda card must report the store; echoing the requested handle is not evidence.
 # _card_evidence: Inspect a compare_verify_offer result for exact amount, identity, variant, store and stock.
@@ -460,6 +460,14 @@ def _card_pack(record: Mapping[str, Any]) -> tuple[str, dict[UnitName, float], d
 def _same_pack(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:
     """Distinguish contrary pack evidence (False) from insufficient proof (None)."""
     terms = offer.sale_terms
+    if offer.source == "magnit" and terms.basis == "weighed_pack":
+        # The price is per shelf step, not per kg. Stock in grams cannot confirm that step.
+        weighted, grams = record.get("is_weighted"), record.get("weight_g")
+        if weighted is False:
+            return False
+        if weighted is not True or type(grams) not in (int, float) or not 0 < grams <= 1e12:
+            return None
+        return grams / 1000 == terms.step_kg
     if offer.source not in GROCERY_CAPABILITIES or terms.basis != "pack":
         return True
     if (
