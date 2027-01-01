@@ -27,7 +27,8 @@ NEVER use print() in stdio MCP — corrupts JSON-RPC. Use log_event (stderr).
 # PURPOSE: Expose Wildberries catalog, reviews, questions and seller reads.
 # SCOPE: Read-only MCP tools; paced HTTP/CDN access, optional DOM card/search with API-refusal fallback and transport-aware selfchecks.
 # DEPENDS: FastMCP; httpx; curl_cffi; mcp_core; models_output; settings; dom_transport; shape_reference.
-# LINKS: R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; R-SELFCHECK-GATES-PRICE; R-WB-CATEGORY-SELECTOR; M-WB; M-KIT; M-COMPARE; M-MARKETPLACE; R-WB-SELFCHECK-DOM; R-WB-DOM-FALLBACK; R-EMPTY-NOT-SUCCESS; R-CACHE-VALIDATED; R-WB-CARD-INTEGRITY; R-WB-CARD-COOLDOWN; packages/wb-connector/tests.
+# LINKS: R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; R-SELFCHECK-GATES-PRICE; R-WB-CATEGORY-SELECTOR; M-WB; M-OFFER-CONTEXT; M-KIT; M-COMPARE; M-MARKETPLACE; R-WB-SELFCHECK-DOM; R-WB-DOM-FALLBACK; R-EMPTY-NOT-SUCCESS; R-CACHE-VALIDATED; R-OFFER-FRESHNESS.cache; R-WB-CARD-INTEGRITY; R-WB-CARD-COOLDOWN; packages/wb-connector/tests.
+# KEYWORDS: pagination, page wrap, payload age.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _safe_get_text: Apply bounded HTTP reads, refusal handling and transport fallback.
@@ -42,7 +43,7 @@ NEVER use print() in stdio MCP — corrupts JSON-RPC. Use log_event (stderr).
 # wb_root_info: Read root identity, variants and specifications from basket CDN.
 # wb_reviews: Read product review pools with sorting and pagination.
 # wb_questions: Read buyer questions from the questions endpoint.
-# wb_search: Search products with bounded result/page handling,
+# wb_search: Search products with bounded results and isolated pagination fingerprints,
 #            plus a runtime shape-drift warning when a required key family vanishes.
 # wb_seller: Read seller metadata from static seller endpoints.
 # wb_categories: Read and filter the category menu tree.
@@ -85,6 +86,7 @@ from mcp_core.errors import (
 from mcp_core.http import parse_retry_after
 from mcp_core.kit import polite_wait
 from mcp_core.logging import log_event
+from mcp_core.offer_context import observe_offers
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.pacing import Pacer, host_cooldowns
 from mcp_core.redact import redact_error_text as _redact
@@ -1577,13 +1579,15 @@ async def wb_search(
         # the documented contract — a page past the end is "no results" — instead
         # of handing back duplicates dressed as a new page.
         fingerprint = _page_fingerprint(products)
-        fp_key = (query.strip().lower(), dest)
-        if page == 1:
-            if fingerprint:
-                _page1_fingerprints.set(fp_key, fingerprint)
-        elif fingerprint and _page1_fingerprints.get(fp_key) == fingerprint:
-            log_event("wb_search.page_wrapped", query=query[:100], page=page)
-            return WbNoResultsResponse(query=query, page=page, total_ids=total_found)
+        if fingerprint:
+            fp_key = (query.strip().lower(), dest)
+            # Isolate pagination metadata: a second receipt makes the payload age ambiguous.
+            with observe_offers():
+                if page == 1:
+                    _page1_fingerprints.set(fp_key, fingerprint)
+                elif _page1_fingerprints.get(fp_key) == fingerprint:
+                    log_event("wb_search.page_wrapped", query=query[:100], page=page)
+                    return WbNoResultsResponse(query=query, page=page, total_ids=total_found)
 
         page_size = 100 if not fallback_used else 30
         item_dicts: list[dict[str, Any]] = []

@@ -3810,6 +3810,9 @@
     <test file="packages/compare-connector/tests/test_watch_receipts.py" name="test_native_direct_read_uses_the_same_uncached_proof_for_shelf_and_promotion" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_watch_receipts.py" name="test_native_promotion_is_bound_to_its_own_answer_and_emitted_at_the_load" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_watch_receipts.py" name="test_native_timing_mismatch_never_authorizes_or_consumes_a_deal" requirements="R-OFFER-FRESHNESS.observation" />
+    <test file="packages/compare-connector/tests/test_wb_search_freshness.py" name="test_wb_fingerprint_alone_cannot_make_an_unvalidated_quote_fresh" requirements="R-OFFER-FRESHNESS.cache,R-OFFER-FRESHNESS.observation,R-OFFER-FRESHNESS.policy" />
+    <test file="packages/compare-connector/tests/test_wb_search_freshness.py" name="test_wb_page_one_keeps_the_v9_receipt_on_load_and_reuse" requirements="R-OFFER-FRESHNESS.cache,R-OFFER-FRESHNESS.observation,R-OFFER-FRESHNESS.policy" />
+    <test file="packages/compare-connector/tests/test_wb_search_freshness.py" name="test_wb_pagination_reads_are_not_offer_receipts" requirements="R-OFFER-FRESHNESS.cache,R-OFFER-FRESHNESS.observation" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_half_ruble_difference_is_not_an_exact_card_match" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/mcp-core/tests/test_cache.py" name="test_deferred_entry_keeps_load_order_and_time_even_when_published_later" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/mcp-core/tests/test_cache_observations.py" name="test_concurrent_refresh_still_shares_a_single_load_and_isolates_the_waiter" requirements="R-OFFER-FRESHNESS.cache" />
