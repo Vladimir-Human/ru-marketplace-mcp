@@ -2,9 +2,10 @@
 
 START_MODULE_CONTRACT
 PURPOSE: Prove R-GRACE-INDEX static traceability and R-GRACE-INDEX.evidence tree-bound checks.
-SCOPE: Small planted trees and real temporary Git repos; real CI gate-list drift scan.
-DEPENDS: pytest, Git; standard-library json, pathlib, re, runpy, subprocess, sys, textwrap, xml.etree.
-LINKS: R-GRACE-INDEX, R-GRACE-INDEX.evidence; M-GRACE-INDEX.
+SCOPE: Temporary trees, tracked checkout inputs, offline profile launches and real CI gate-list drift scan.
+DEPENDS: pytest, Git, Node, uv, hatchling, FastMCP; stdlib json, pathlib, re, runpy, shutil, subprocess, sys, textwrap, xml.etree.
+LINKS: R-GRACE-INDEX, R-GRACE-INDEX.evidence, R-GRACE-INDEX.snapshot-runtime; M-GRACE-INDEX.
+KEYWORDS: isolated interpreter, console scripts, DSH prerequisites, editable installs.
 END_MODULE_CONTRACT
 
 START_MODULE_MAP
@@ -14,6 +15,7 @@ _cli: Exercise the generator's public CLI with file-backed output.
 _index: Read direct requirement groups from the generated XML.
 _evidence_tree: Commit a real Git tree with explicit identity and LF configuration.
 _evidence_cli: Use a small gate catalog and make any rerun in check mode a hard failure.
+test_gate_checkout_runs_snapshot_profiles: Start the real local settings check and all three launchers.
 test_*: Assert the brief's observable behavior independently of implementation.
 END_MODULE_MAP
 """
@@ -23,6 +25,7 @@ from __future__ import annotations
 import json
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 import textwrap
@@ -542,6 +545,70 @@ def test_gate_interpreters_import_the_snapshot_including_isolated_mode(tmp_path:
     code, output = _evidence_cli(root, "--evidence", gates)
     assert code == 0, output
     assert _evidence(root)["gates"][0]["summary"] == "found local package"
+
+
+@pytest.mark.req("R-GRACE-INDEX.snapshot-runtime")
+def test_gate_checkout_runs_snapshot_profiles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The settings check needs native launchers; the public reader imports under -I without PYTHONPATH."""
+    repo = SCRIPT.resolve().parents[1]
+    snapshot = tmp_path / "gate checkout"
+    namespace = runpy.run_path(str(SCRIPT))
+    inputs = [
+        "pyproject.toml",
+        "uv.lock",
+        "packages/*/pyproject.toml",  # uv validates workspace references even for a no-deps build.
+        "packages/mcp-core/src",
+        "packages/compare-connector/src",
+        "packages/marketplace-connector/src",
+        "dsh-native",
+        "scripts/test_dsh_settings.mjs",
+    ]
+    tracked = namespace["git_output"](repo, ["ls-files", "-z", "--", *inputs])
+    for relative in tracked.decode("utf-8").split("\0"):
+        if relative:
+            target = snapshot / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(repo / relative, target)
+
+    monkeypatch.setenv("GATE_PARENT_CANARY", "not for gate children")
+    probe = textwrap.dedent(
+        """
+        import os, shutil, subprocess, sys
+        from pathlib import Path
+        from fastmcp import FastMCP  # Import the server stack including Windows' nested pywin32 modules.
+        import compare_connector, marketplace_connector, mcp_core
+
+        checkout = Path.cwd()
+        assert Path(sys.prefix) == checkout / ".venv", "expected checkout interpreter"
+        assert Path(os.environ["UV_PROJECT_ENVIRONMENT"]) == checkout / ".venv"
+        assert "GATE_PARENT_CANARY" not in os.environ
+        for package in (compare_connector, marketplace_connector, mcp_core):
+            assert Path(package.__file__).resolve().is_relative_to(checkout / "packages"), package.__name__
+        for name in ("compare-mcp", "decision-mcp", "marketplace-mcp"):
+            exe = shutil.which(name)
+            assert exe and Path(exe).parent == Path(sys.executable).parent, name
+            result = subprocess.run([exe, "--help"], cwd=checkout.parent, capture_output=True, timeout=30)
+            assert result.returncode == 0 and name.encode() in result.stdout, (name, result.stderr)
+        """
+    )
+    run = namespace["run_gates"]
+    run.__globals__["GATES"] = {
+        "DSH settings": ["node", "scripts/test_dsh_settings.mjs"],
+        "checkout runtime": [sys.executable, "-I", "-c", probe],
+    }
+    records = run(snapshot)
+    assert [record["exit"] for record in records] == [0, 0], records
+
+
+@pytest.mark.req("R-GRACE-INDEX.snapshot-runtime")
+def test_gate_setup_refuses_an_existing_venv(tmp_path: Path) -> None:
+    local = tmp_path / ".venv"
+    local.mkdir()
+    run = runpy.run_path(str(SCRIPT))["run_gates"]
+    run.__globals__["GATES"] = {"Python": [sys.executable, "--version"]}
+    with pytest.raises(FileExistsError):
+        run(tmp_path)
+    assert not list(local.iterdir())
 
 
 @pytest.mark.req("R-GRACE-INDEX.evidence")

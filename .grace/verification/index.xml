@@ -2280,7 +2280,9 @@
     <test file="scripts/test_grace_index.py" name="test_evidence_then_check_passes_and_records_only_machine_facts" requirements="R-GRACE-INDEX.evidence" />
     <test file="scripts/test_grace_index.py" name="test_failed_gate_is_recorded_and_both_evidence_modes_fail" requirements="R-GRACE-INDEX.evidence" />
     <test file="scripts/test_grace_index.py" name="test_function_method_and_class_markers_union_without_importing_tests" requirements="R-GRACE-INDEX" />
+    <test file="scripts/test_grace_index.py" name="test_gate_checkout_runs_snapshot_profiles" requirements="R-GRACE-INDEX.snapshot-runtime" title="The settings check needs native launchers; the public reader imports under -I without PYTHONPATH." />
     <test file="scripts/test_grace_index.py" name="test_gate_interpreters_import_the_snapshot_including_isolated_mode" requirements="R-GRACE-INDEX.evidence" />
+    <test file="scripts/test_grace_index.py" name="test_gate_setup_refuses_an_existing_venv" requirements="R-GRACE-INDEX.snapshot-runtime" />
     <test file="scripts/test_grace_index.py" name="test_gates_find_their_basetemp_parent" requirements="R-GRACE-INDEX.evidence" title="pytest makes --basetemp but not its parent: run_gates must create .tmp/evidence first." />
     <test file="scripts/test_grace_index.py" name="test_gates_read_tracked_working_copy_without_transient_edits" requirements="R-GRACE-INDEX.evidence" />
     <test file="scripts/test_grace_index.py" name="test_gates_reject_change_to_original_while_running" requirements="R-GRACE-INDEX.evidence" />

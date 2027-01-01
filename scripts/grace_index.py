@@ -6,9 +6,10 @@ PURPOSE: Generate deterministic AST traceability and tree-bound local gate evide
 SCOPE: --write/--check keep the static index contract; --evidence runs local CI gates
        in a private tracked snapshot; --check-evidence checks the exact catalog, exits
        and the filtered tracked working-tree digest without running gates or comparing dates.
-DEPENDS: Git, local gate tools, version_sites.root_version; standard-library argparse,
+DEPENDS: Git, uv with the synced hatchling backend, local gate tools, version_sites.root_version; stdlib argparse,
          ast, dataclasses, datetime, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, venv, xml.
-LINKS: M-GRACE-INDEX, R-GRACE-INDEX, R-GRACE-INDEX.evidence.
+LINKS: M-GRACE-INDEX, R-GRACE-INDEX, R-GRACE-INDEX.evidence, R-GRACE-INDEX.snapshot-runtime.
+KEYWORDS: tracked checkout, isolated Python, native console scripts, editable redirects.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   read_registry: Map every declared ID to its requirement or rule parent.
@@ -17,7 +18,8 @@ START_MODULE_MAP
   generate: Compute requirement states, minimal gap references and sorted XML bytes.
   tree_digest: Hash sorted tracked modes, filtered working-tree blobs and raw paths.
   _copy_inputs: Isolate tracked inputs without losing unstaged changes or touching the original index.
-  _gate_environment: Resolve workspace packages from the snapshot before editable installations.
+  _gate_launchers: Build the tracked profiles offline and retain only their snapshot-bound entry points.
+  _gate_environment: Create the checkout-local Python environment for gates and their isolated children.
   run_gates: Execute the ordered local CI steps and record bounded output summaries.
   write_evidence: Write schema-2 gate results, version, digest and index counts.
   _check_gate_records: Compare ordered names, normalized commands and exits to the local gate catalog.
@@ -382,21 +384,66 @@ def _copy_inputs(root: Path, snapshot: Path, digest: str) -> None:
         raise ValueError("tracked inputs changed while preparing the evidence snapshot")
 
 
+def _gate_launchers(root: Path, python: str, env: dict[str, str]) -> None:
+    """Generate native scripts with the snapshot interpreter, never copy a synced checkout's launchers."""
+    members = [root / "packages" / name for name in ("compare-connector", "marketplace-connector")]
+    if not any(member.is_dir() for member in members):
+        return
+    # Stage non-editable builds outside the venv: only take the entry points, not
+    # duplicate packages that would shadow the tracked sources in isolated mode.
+    with tempfile.TemporaryDirectory(dir=root / ".tmp", prefix="profiles-") as prefix:
+        command = ["uv", "pip", "install", "--offline", "--no-deps", "--python", python, "--prefix", prefix]
+        result = subprocess.run(
+            [*command, *map(str, members)],
+            cwd=root,
+            env={**env, "UV_NO_BUILD_ISOLATION": "1"},
+            stdin=subprocess.DEVNULL,
+            check=False,
+        )
+        if result.returncode:
+            raise ValueError(f"offline snapshot launcher build failed: uv exited {result.returncode}")
+        scripts = Path(python).parent
+        for name in ("compare-mcp", "decision-mcp", "marketplace-mcp"):
+            filename = name + (".exe" if os.name == "nt" else "")
+            shutil.copy(Path(prefix) / scripts.name / filename, scripts)
+
+
+# START_CONTRACT: _gate_environment
+# PURPOSE: Provide the checkout runtime used by DSH, isolated Python workers and uv run.
+# INPUTS: Fresh tracked snapshot and the existing frozen environment's third-party libraries.
+# OUTPUTS: Snapshot interpreter and a private, offline child environment.
+# SIDE_EFFECTS: Create .venv and scratch directories; refuse to reuse a pre-existing environment.
 def _gate_environment(root: Path) -> tuple[str, dict[str, str]]:
-    """Use the snapshot even for children started with -I, which ignores PYTHONPATH."""
-    venv_dir = root / ".tmp" / "gate-env"
+    venv_dir = root / ".venv"
+    venv_dir.mkdir()  # Never reconfigure an existing checkout venv, even on a direct run_gates call.
     builder = venv.EnvBuilder(with_pip=False)
     builder.create(str(venv_dir))
     context = builder.ensure_directories(str(venv_dir))
     sources = [str(path) for path in sorted((root / "packages").glob("*/src"))]
-    # Use installed dependencies, not their editable .pth redirects into the original checkout.
-    libraries = [p for p in sys.path if {"site-packages", "dist-packages"}.intersection(Path(p).parts)]
+    # Plain paths work under -I without executing host .pth redirects. Keep installed subdirectories
+    # too: on Windows the MCP server imports pywintypes from site-packages/win32/lib.
+    sites = [Path(p).resolve() for p in sys.path if Path(p).name in {"site-packages", "dist-packages"}]
+    libraries = [p for p in sys.path if any(Path(p).resolve().is_relative_to(site) for site in sites)]
     paths = "\n".join([*sources, *libraries, ""])
     (Path(context.lib_path) / "snapshot.pth").write_text(paths, encoding="utf-8")
-    env = os.environ.copy()
-    # uv launches existing entry points with their own interpreter. Keep those offline and on the same sources.
-    env["PYTHONPATH"] = os.pathsep.join(sources)
-    env.update(UV_PROJECT_ENVIRONMENT=sys.prefix, UV_NO_SYNC="1", UV_OFFLINE="1")
+
+    home = root / ".tmp" / "home"
+    home.mkdir(parents=True)
+    # A gate needs system tools, not the operator's credentials, settings or Python overrides.
+    env = {k: os.environ[k] for k in ("SystemRoot", "COMSPEC", "PATHEXT", "LANG", "LC_ALL") if k in os.environ}
+    for key in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMP", "TEMP", "TMPDIR"):
+        env[key] = str(home)
+    env.update(
+        PATH=os.pathsep.join((context.bin_path, os.environ.get("PATH", os.defpath))),
+        VIRTUAL_ENV=str(venv_dir),
+        UV_PROJECT_ENVIRONMENT=str(venv_dir),
+        UV_CACHE_DIR=str(home / "uv-cache"),
+        UV_NO_CONFIG="1",
+        UV_NO_SYNC="1",
+        UV_OFFLINE="1",
+        PYTHONUTF8="1",
+    )
+    _gate_launchers(root, context.env_exec_cmd, env)
     return context.env_exec_cmd, env
 
 
