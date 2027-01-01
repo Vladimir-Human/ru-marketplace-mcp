@@ -81,12 +81,14 @@ def test_card_extractor_reads_the_captured_modules():
     assert payload.get("price_texts") is not None
 
 
+@pytest.mark.live
 @pytest.mark.cdp
+@pytest.mark.req("R-LIVE-BUDGET", "R-LIVE-PREFLIGHT.cdp", "R-ALIEXPRESS-SEARCH-RENDERED")
 def test_live_cdp_reads_a_real_grid_and_card():
     """The whole two-hop flow against the operator's Chrome.
 
-    Excluded from CI (no Chrome there). Run locally with CDP on port 9222:
-        uv run pytest packages/aliexpress-connector/tests/test_parser_live.py -m cdp -s
+    Manual only. Set CHROME_CHALLENGE_HANDOFF_S=0 and check the shared ledger first:
+        uv run pytest packages/aliexpress-connector/tests/test_parser_live.py -m "cdp and live" -s
 
     The card assertion is deliberately softer than the search one: measured on
     this very session, x5sec quietly strips the client-rendered price module
@@ -95,29 +97,23 @@ def test_live_cdp_reads_a_real_grid_and_card():
     fake number). A total render failure — no title either — stays a failure.
     """
     import asyncio
-    import os
 
-    async def _cdp_alive() -> bool:
-        port = int(os.environ.get("CHROME_CDP_PORT", "9222"))
-        _reader, writer = await asyncio.wait_for(asyncio.open_connection("127.0.0.1", port), timeout=3)
-        writer.close()
-        await writer.wait_closed()
-        return True
-
-    try:
-        alive = asyncio.run(_cdp_alive())
-    except Exception:
-        alive = False
-    if not alive:
-        pytest.skip("CDP is not listening — start the scraping Chrome (scripts/start_chrome_cdp) first")
+    import live_check
 
     async def probe():
-        search = await server._cdp_render_search(f"{server.SEARCH_URL}?SearchText={'умные часы'}", ctx=None)
+        # The grid can be retried once; the detail page needs a landing page and its own popup.
+        await live_check.guard_browser_probe("aliexpress", 4, initial=True)
+        search = await live_check._call_tool(
+            server.__name__, "_cdp_render_search", {"url": f"{server.SEARCH_URL}?SearchText=умные часы", "ctx": None}
+        )
         items = [t for t in (search.get("items") or []) if isinstance(t, dict)]
         assert items, "no tiles on the live grid"
         parsed = server._item_from_payload(items[0])
         assert parsed.title, "live tile title did not parse"
-        card = await server._cdp_card(f"{server.SITE_BASE}/item/{parsed.item_id}.html", ctx=None)
+        await live_check.guard_browser_probe("aliexpress", 2, initial=False)
+        card = await live_check._call_tool(
+            server.__name__, "_cdp_card", {"url": f"{server.SITE_BASE}/item/{parsed.item_id}.html", "ctx": None}
+        )
         title = card.get("title")
         price, _old = server._card_prices(card)
         assert title, "live card rendered no title at all — hard shape break"

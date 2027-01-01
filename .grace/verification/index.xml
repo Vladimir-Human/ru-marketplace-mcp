@@ -7,6 +7,7 @@
     <test file="packages/aliexpress-connector/tests/test_tile_and_card_truth.py" name="test_tile_and_card_prices_ignore_delivery_and_plus_delta_leaves" requirements="R-ALIEXPRESS-LONG-TITLE" />
   </requirement>
   <requirement id="R-ALIEXPRESS-SEARCH-RENDERED" kind="requirement" state="tested">
+    <test file="packages/aliexpress-connector/tests/test_parser_live.py" name="test_live_cdp_reads_a_real_grid_and_card" requirements="R-ALIEXPRESS-SEARCH-RENDERED" title="The whole two-hop flow against the operator's Chrome." />
     <test file="packages/aliexpress-connector/tests/test_search_render_ready.py" name="test_a_challenge_is_neither_polled_nor_reopened" requirements="R-ALIEXPRESS-SEARCH-RENDERED" title="x5sec is the operator's to pass: the page is read once and left alone." />
     <test file="packages/aliexpress-connector/tests/test_search_render_ready.py" name="test_an_empty_grid_is_opened_once_more_and_then_drifted" requirements="R-ALIEXPRESS-SEARCH-RENDERED" title="A grid that stays empty is read from one more page, then answers drift." />
     <test file="packages/aliexpress-connector/tests/test_search_render_ready.py" name="test_the_drift_message_names_an_empty_result_notice" requirements="R-ALIEXPRESS-SEARCH-RENDERED" title="A page that says «nothing found» is a different case than an empty grid." />
@@ -2770,6 +2771,7 @@
     <test file="scripts/test_live_check.py" name="test_live_entrypoints_reject_relaxed_limits_before_dispatch" requirements="R-LIVE-AUDIT.child" />
   </requirement>
   <requirement id="R-LIVE-BUDGET" kind="requirement" state="tested">
+    <test file="packages/aliexpress-connector/tests/test_parser_live.py" name="test_live_cdp_reads_a_real_grid_and_card" requirements="R-LIVE-BUDGET" title="The whole two-hop flow against the operator's Chrome." />
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_composer_reraises_budget_exhausted_and_omits_empty_last_error" requirements="R-LIVE-BUDGET" title="_fetch_composer never swallows live_budget.BudgetExhausted; err_limit=0 omits trailing Last error." />
     <test file="packages/wb-connector/tests/test_search_refusal.py" name="test_impersonated_get_closes_stream_and_reraises_budget_exhausted" requirements="R-LIVE-BUDGET" title="Streamed curl_cffi responses close on all paths; BudgetExhausted never triggers a second HTTP call." />
     <test file="scripts/test_dsh_public_reader.py" name="test_piped_card_matches_capture" requirements="R-LIVE-BUDGET" />
@@ -2805,6 +2807,8 @@
     <test file="scripts/test_live_budget.py" name="test_yandex_eda_card_fetch_is_reserved_before_evaluation" requirements="R-LIVE-BUDGET" title="The real generated card extractor reserves its relative POST separately from the navigation." />
     <test file="scripts/test_live_budget.py" name="test_yandex_eda_card_fetch_matching_is_narrow" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_check.py" name="test_live_entrypoints_reject_relaxed_limits_before_dispatch" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_check.py" name="test_manual_ali_probe_selects_the_live_budget" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_check.py" name="test_manual_ali_probe_uses_shared_guards" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_conftest.py" name="test_a_live_selection_installs_the_budget_on_the_repository_ledger" requirements="R-LIVE-BUDGET" title="The live branch must count the requests it makes (audit S4-F13)." />
     <test file="scripts/test_live_conftest.py" name="test_a_live_test_the_budget_refused_is_reported_skipped" requirements="R-LIVE-BUDGET" title="A doctor run can spend the budget on the shared ledger, so a live test" />
     <test file="scripts/test_live_conftest.py" name="test_an_offline_selection_imports_no_budget" requirements="R-LIVE-BUDGET" />
@@ -2893,17 +2897,20 @@
     <test file="scripts/test_live_budget.py" name="test_reset_keeps_uncertain_ledger_or_pauses" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_budget.py" name="test_retry_after_reads_only_a_positive_finite_pause" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_check.py" name="test_a_tool_error_with_retry_after_pauses_the_marketplaces_the_call_used" requirements="R-LIVE-PAUSE" />
+    <test file="scripts/test_live_check.py" name="test_manual_ali_probe_uses_shared_guards" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_matrix.py" name="test_a_marketplace_still_paused_is_skipped_without_a_call" requirements="R-LIVE-PAUSE" title="The 2026-11-17 rerun went to Megamarket 17 minutes into its 1200 s pause; the matrix now skips it." />
     <test file="scripts/test_live_matrix.py" name="test_a_skipped_probe_never_becomes_the_measured_cost" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_provider_budget.py" name="test_bridge_rate_limit_stops_even_a_fresh_install" requirements="R-LIVE-PAUSE" />
   </requirement>
   <requirement id="R-LIVE-PREFLIGHT" kind="requirement" state="tested">
+    <test file="packages/aliexpress-connector/tests/test_parser_live.py" name="test_live_cdp_reads_a_real_grid_and_card" requirements="R-LIVE-PREFLIGHT.cdp" title="The whole two-hop flow against the operator's Chrome." />
     <test file="scripts/test_live_check.py" name="test_cdp_artifact_failure_after_both_fixes_stops_before_budget" requirements="R-LIVE-PREFLIGHT.cdp" title="R-LIVE-PREFLIGHT.cdp: nothing left to try → both commands printed, ledger untouched." />
     <test file="scripts/test_live_check.py" name="test_cdp_artifact_failure_moves_temp_into_the_repo_first" requirements="R-LIVE-PREFLIGHT.cdp" title="R-LIVE-PREFLIGHT.cdp: a writable-for-Python %TEMP% that node may not use" />
     <test file="scripts/test_live_check.py" name="test_cdp_artifact_failure_then_tries_system_node" requirements="R-LIVE-PREFLIGHT.cdp" title="R-LIVE-PREFLIGHT.cdp: when the repo temp alone does not help, system node is next." />
     <test file="scripts/test_live_check.py" name="test_failed_driver_uses_system_node_before_tool" requirements="R-LIVE-PREFLIGHT.driver" title="R-LIVE-PREFLIGHT.driver: retry the real preflight with PATH's system node." />
     <test file="scripts/test_live_check.py" name="test_failed_system_driver_stops_before_budget" requirements="R-LIVE-PREFLIGHT.driver" title="R-LIVE-PREFLIGHT.driver: a failed retry is setup failure, not a spent request." />
     <test file="scripts/test_live_check.py" name="test_failed_temp_repair_stops_before_budget" requirements="R-LIVE-PREFLIGHT.temp" title="R-LIVE-PREFLIGHT.temp: both unwritable locations leave the ledger untouched." />
+    <test file="scripts/test_live_check.py" name="test_manual_ali_probe_uses_shared_guards" requirements="R-LIVE-PREFLIGHT.cdp" />
     <test file="scripts/test_live_check.py" name="test_preflight_alone_reports_its_result_and_installs_no_budget" requirements="R-LIVE-PREFLIGHT" title="`preflight` runs the setup checks, prints them as they are, and spends nothing." />
     <test file="scripts/test_live_check.py" name="test_unreachable_cdp_stops_before_budget" requirements="R-LIVE-PREFLIGHT.cdp" title="R-LIVE-PREFLIGHT.cdp: attach only, no autostart or connector/budget code." />
     <test file="scripts/test_live_check.py" name="test_unwritable_temp_is_repaired_before_tool_code" requirements="R-LIVE-PREFLIGHT.temp" title="R-LIVE-PREFLIGHT.temp: the repo fallback takes effect before driver/tool I/O." />
@@ -3759,6 +3766,7 @@
     <test file="packages/wb-connector/tests/test_dom_provider_without_sdk.py" name="test_granted_wb_dom_reader_without_playwright" requirements="R-OFFLINE" />
     <test file="scripts/test_grocery_benchmark.py" name="test_gate_names_the_broken_capture_and_stage_when_an_adapter_disappears" requirements="R-OFFLINE" />
     <test file="scripts/test_grocery_benchmark.py" name="test_gate_reports_a_specific_bad_checkout_and_an_undefined_metric_is_not_perfect" requirements="R-OFFLINE" />
+    <test file="scripts/test_live_check.py" name="test_manual_ali_probe_selects_the_live_budget" requirements="R-OFFLINE" />
     <test file="scripts/test_replay_fields.py" name="test_pinned_replay_flags" requirements="R-OFFLINE" />
   </requirement>
   <requirement id="R-OLD-BUILD-INFO" kind="requirement" state="tested">

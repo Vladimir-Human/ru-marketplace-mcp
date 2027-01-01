@@ -45,6 +45,7 @@ START_MODULE_MAP
   _check_driver        start/stop Playwright, retrying with system node on failure
   _check_cdp           bare attach/detach; on artifact EPERM: repo temp, then system node; never navigate/autostart
   _preflight           print one result per check and stop before budget/connector imports
+  guard_browser_probe  require a shared live ledger, preflight and plan headroom for a manual browser test
   _dump                JSON-shaped result for a model, structured content or plain value
   _quiet_diagnostics   suppress raw prints and prebound logs for matrix; restore logging afterward
   _call_tool           one shared connector invocation for call and matrix; records a marketplace's own pause
@@ -268,6 +269,26 @@ async def _preflight() -> bool:
         if result.status == "failed":
             return False
     return True
+
+
+async def guard_browser_probe(group: str, forecast: int, *, initial: bool) -> None:
+    """Refuse a manual browser probe before navigation, even with a selected live test."""
+    import live_matrix
+
+    budget = live_budget.installed_budget()
+    if budget is None or budget.ledger.path is None:
+        raise RuntimeError("manual browser probe requires the shared live budget")
+    if os.environ.get("CHROME_CHALLENGE_HANDOFF_S") != "0":
+        raise RuntimeError("set CHROME_CHALLENGE_HANDOFF_S=0 for a manual browser probe")
+    if budget.pause(group) is not None:
+        raise live_budget.PauseActive(f"{group}: marketplace pause active")
+    total, count = live_matrix._counts(budget, group)
+    if total + forecast > min(budget.total, live_matrix.PLAN_LIMIT) or count + forecast > min(
+        budget.per_source, live_matrix.SOURCE_LIMIT
+    ):
+        raise live_budget.BudgetExhausted(f"{group}: browser probe does not fit the live plan")
+    if initial and not await _preflight():
+        raise RuntimeError("manual browser preflight failed")
 
 
 # END_BLOCK_PREFLIGHT
