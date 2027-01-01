@@ -1448,6 +1448,7 @@
   </requirement>
   <requirement id="R-COMPARE-LANDED-DUTY" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_from_2027_applies_22_percent_vat_without_eur_rate" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.aliexpress" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_landed_price_preserves_variant_eligibility" requirements="R-COMPARE-LANDED-DUTY.aliexpress" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_pre_2027_with_rate_ranks_by_landed_price_above_and_below_threshold" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.aliexpress" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_pre_2027_without_rate_keeps_price_and_warns_unestimated" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.aliexpress" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_verifies_item_price" requirements="R-COMPARE-LANDED-DUTY.aliexpress" />
@@ -1461,6 +1462,7 @@
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_mcp_eur_rub_rate_rejects_bool_before_dispatch" requirements="R-COMPARE-LANDED-DUTY.validation" title="JSON booleans must never coerce to 1.0/0.0 EUR/RUB rate over MCP." />
     <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_a_duty_of_unknown_amount_also_leaves_the_offer_unranked" requirements="R-COMPARE-LANDED-DUTY" />
     <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_an_offer_with_a_customs_duty_ranks_by_landed_price_and_says_the_total" requirements="R-COMPARE-LANDED-DUTY" />
+    <test file="packages/compare-connector/tests/test_source_warnings.py" name="test_coupon_warning_keeps_regular_price_and_does_not_claim_failure" requirements="R-COMPARE-LANDED-DUTY.aliexpress" />
   </requirement>
   <requirement id="R-COMPARE-LOCAL-NUMBERS" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_bool_fails_before_local_read_or_write" requirements="R-COMPARE-LOCAL-NUMBERS" />
@@ -1470,6 +1472,7 @@
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_oversized_watch_id_is_rejected_before_sqlite" requirements="R-COMPARE-LOCAL-NUMBERS" />
   </requirement>
   <requirement id="R-COMPARE-MODEL-LIST" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_landed_price_preserves_variant_eligibility" requirements="R-COMPARE-MODEL-LIST" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_compact_slash_model_lists_are_detected_without_false_positives" requirements="R-COMPARE-MODEL-LIST" />
     <test file="packages/compare-connector/tests/test_model_list.py" name="test_a_query_that_lists_models_itself_keeps_such_titles_comparable" requirements="R-COMPARE-MODEL-LIST" />
     <test file="packages/compare-connector/tests/test_model_list.py" name="test_a_title_naming_several_models_of_one_family_names_no_one_product" requirements="R-COMPARE-MODEL-LIST" />
@@ -1513,6 +1516,7 @@
     <test file="packages/compare-connector/tests/test_relevance_markers.py" name="test_compare_mcp_relevance_markers" requirements="R-COMPARE-RELEVANCE-BOUNDARIES" title="R-COMPARE-RELEVANCE-BOUNDARIES: no false drops; real unrequested markers still drop." />
   </requirement>
   <requirement id="R-COMPARE-SIZE-LIST" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_landed_price_preserves_variant_eligibility" requirements="R-COMPARE-SIZE-LIST" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_4x_hyphen_storage_ranges_and_slash_ram_rom_mismatches_never_win_cheapest_comparable" requirements="R-COMPARE-SIZE-LIST" />
     <test file="packages/compare-connector/tests/test_deep_compare_traps.py" name="test_aliexpress_ram_rom_and_range_size_lists_are_detected" requirements="R-COMPARE-SIZE-LIST" />
     <test file="packages/compare-connector/tests/test_size_list.py" name="test_a_title_listing_several_sizes_names_no_one_variant" requirements="R-COMPARE-SIZE-LIST" />

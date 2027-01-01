@@ -354,6 +354,57 @@ async def test_aliexpress_from_2027_applies_22_percent_vat_without_eur_rate(monk
     assert any(w.startswith("info:customs_duty_estimated:") and "rf_2027_vat22" in w for w in result.warnings)
 
 
+@pytest.mark.req("R-COMPARE-LANDED-DUTY.aliexpress", "R-COMPARE-MODEL-LIST", "R-COMPARE-SIZE-LIST")
+@pytest.mark.parametrize(
+    "query, listed, quoted, landed, single, domestic, comparable",
+    [
+        (
+            "dyson v15 detect",
+            "Пылесос Dyson V12 / V15 Detect Slim",
+            39990,
+            48787.8,
+            "Пылесос Dyson V15 Detect Absolute",
+            69990,
+            "citilink",
+        ),
+        (
+            "dyson v12/v15 detect",
+            "Пылесос Dyson V12 / V15 Detect Slim",
+            39990,
+            48787.8,
+            "Пылесос Dyson V15 Detect Absolute",
+            69990,
+            "aliexpress",
+        ),
+        (
+            "iphone 16 256gb",
+            "Смартфон Apple iPhone 16 128GB/256GB/512GB",
+            52990,
+            64647.8,
+            "Смартфон Apple iPhone 16 256 ГБ, черный",
+            79990,
+            "citilink",
+        ),
+    ],
+)
+async def test_aliexpress_landed_price_preserves_variant_eligibility(
+    monkeypatch, query, listed, quoted, landed, single, domestic, comparable
+):
+    monkeypatch.delenv("COMPARE_EUR_RUB_RATE", raising=False)
+    monkeypatch.delenv("COMPARE_AUTO_CBR_FX", raising=False)
+    _stub_ali_vs_citilink(
+        monkeypatch, [("100500123456", listed, quoted)], [("2001", single, domestic)], as_of=POST_2027
+    )
+    result = await server.compare_prices(query, sources=["aliexpress", "citilink"])
+    assert (result.cheapest.source, result.cheapest.price_native, result.cheapest.price_rub) == (
+        "aliexpress",
+        quoted,
+        landed,
+    )
+    assert result.cheapest.customs_regime == REGIME_RF_2027_VAT22
+    assert result.cheapest_comparable.source == comparable
+
+
 @pytest.mark.req("R-COMPARE-LANDED-DUTY.aliexpress", "R-OFFER-FRESHNESS.verification")
 @pytest.mark.parametrize(
     "as_of,base,duty,card_price,verified",

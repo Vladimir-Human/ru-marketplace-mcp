@@ -55,6 +55,7 @@ def test_one_size_a_ram_storage_pair_or_one_size_in_two_units_is_no_list(title: 
     assert not lists_sizes(title)
 
 
+@pytest.mark.usefixtures("ali_quote_without_fx")
 @pytest.mark.req("R-COMPARE-SIZE-LIST")
 async def test_compare_prices_skips_a_size_list_for_cheapest_comparable_but_keeps_it_cheapest(monkeypatch) -> None:
     async def aliexpress_search(**kwargs):

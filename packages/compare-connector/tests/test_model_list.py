@@ -71,6 +71,7 @@ def _sources(monkeypatch: pytest.MonkeyPatch, listed_title: str) -> None:
     monkeypatch.setitem(server.SOURCES, "citilink", SimpleNamespace(citilink_search=citilink_search))
 
 
+@pytest.mark.usefixtures("ali_quote_without_fx")
 @pytest.mark.req("R-COMPARE-MODEL-LIST")
 async def test_compare_prices_skips_a_model_list_for_cheapest_comparable_but_keeps_it_cheapest(monkeypatch) -> None:
     _sources(monkeypatch, "Пылесос Dyson V12 / V15 Detect Slim")
@@ -81,6 +82,7 @@ async def test_compare_prices_skips_a_model_list_for_cheapest_comparable_but_kee
     assert (result.cheapest_comparable.source, result.cheapest_comparable.product_id) == ("citilink", "2001")
 
 
+@pytest.mark.usefixtures("ali_quote_without_fx")
 @pytest.mark.req("R-COMPARE-MODEL-LIST")
 async def test_a_query_that_lists_models_itself_keeps_such_titles_comparable(monkeypatch) -> None:
     _sources(monkeypatch, "Пылесос Dyson V12 / V15 Detect Slim")
