@@ -20,10 +20,10 @@ retrying a rate limit deepens the hole — and neither does any other 4xx, since
 repeat request cannot change a client error.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Read public endpoints politely with byte caps, bounded retries, strict no-retry on 429, and shared host cooldown propagation.
+# PURPOSE: Read public endpoints politely with byte caps, bounded retries, strict no-retry on 4xx, and shared host cooldown propagation.
 # SCOPE: Anonymous HTTP clients; simple gateway retries or whole-operation budgets; fast-fail active host cooldowns.
 # DEPENDS: httpx; mcp_core.errors,http,pacing,tracing; stdlib asyncio,contextlib,os,time,dataclasses,typing,urllib.parse.
-# LINKS: M-HTTP-TIER; M-TRANSPORT; M-HTTP; M-PACING; M-TRACING; R-TRACING.stages; R-CACHE-AND-FAULT-ISOLATION.no-retry-429; R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation.
+# LINKS: M-HTTP-TIER; M-TRANSPORT; M-HTTP; M-PACING; M-TRACING; R-TRACING.stages; R-TRANSPORT; R-CACHE-AND-FAULT-ISOLATION.no-retry-429; R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation.
 # KEYWORDS: Retry-After, rate limit, truncated body, gateway failure.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -32,13 +32,14 @@ repeat request cannot change a client error.
 # RateLimiter: Serialize configured inter-request gaps.
 # BodyTooLargeError: Report a streamed body beyond its byte cap.
 # HttpResponse: Hold bounded raw bytes, encoding, status, and normalized response headers.
-# read_capped_bytes: Buffer raw response chunks only within the supplied byte limit.
+# _finish_interrupted_read: Keep a close failure from masking a refusal, cancellation or byte cap.
+# read_capped_bytes: Bound response bytes; discard partial 4xx bodies without losing the status.
 # read_capped_text: Buffer decoded chunks only within the supplied byte limit.
 # http_attempt: Observe attempts, including custom retry loops, without the URL, headers or body.
 # _ObservedClient: Observe direct sends outside a measured retry loop, without guessing retries.
-# request_with_retries: Bound HTTP reads and retain 429 headers even when the response body breaks.
-# get_text_with_retries: Return status/text; never retry 429; enforce and record host cooldowns.
-# get_text_budgeted: Return status/text/error under one deadline; a broken body never overrides a 429.
+# request_with_retries: Bound HTTP reads and retain 4xx headers even when the response body breaks.
+# get_text_with_retries: Return status/text; never retry 4xx; enforce and record host cooldowns.
+# get_text_budgeted: Return status/text/error under one deadline; a broken body never overrides a 4xx.
 # build_client: Construct an httpx client with redirect-following disabled by default.
 # END_MODULE_MAP
 
@@ -48,7 +49,7 @@ import asyncio
 import os
 import time
 from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 from urllib.parse import urlsplit
@@ -65,8 +66,8 @@ from mcp_core.tracing import Span, current_trace, span
 # retrying a rate limit makes it worse. 4xx are absent because a repeat request
 # cannot change a client error.
 RETRYABLE_STATUSES = frozenset({502, 503, 504})
-# Hard guard: 429 is stripped even if a caller passes a custom retry_statuses set.
-NON_RETRYABLE_STATUSES = frozenset({429})
+# Explicit retry overrides may select e.g. a redirect, never a client error.
+NON_RETRYABLE_STATUSES = frozenset(range(400, 500))
 
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -152,15 +153,30 @@ class HttpResponse:
         return self.headers.get("location") or ""
 
 
+async def _finish_interrupted_read(response: httpx.Response, error: BaseException) -> bool:
+    """Close the interrupted stream. Return True only for a known refusal with a broken body."""
+    # A second transport error during the caller's cleanup must not replace the first outcome,
+    # especially cancellation or a byte cap. Some stream-only adapters own cleanup themselves.
+    if hasattr(response, "aclose"):
+        with suppress(httpx.TransportError):
+            await response.aclose()
+    return isinstance(error, httpx.TransportError) and response.status_code in NON_RETRYABLE_STATUSES
+
+
 async def read_capped_bytes(response: httpx.Response, max_bytes: int) -> bytes:
-    """Stream ``response`` into raw bytes, refusing to buffer past ``max_bytes``."""
+    """Enforce the byte cap. On transport failure after a 4xx, keep the refusal but no partial bytes."""
     chunks: list[bytes] = []
     total = 0
-    async for chunk in response.aiter_bytes():
-        total += len(chunk)
-        if total > max_bytes:
-            raise BodyTooLargeError(max_bytes)
-        chunks.append(chunk)
+    try:
+        async for chunk in response.aiter_bytes():
+            total += len(chunk)
+            if total > max_bytes:
+                raise BodyTooLargeError(max_bytes)
+            chunks.append(chunk)
+    except (asyncio.CancelledError, BodyTooLargeError, httpx.TransportError) as exc:
+        if not await _finish_interrupted_read(response, exc):
+            raise
+        return b""
     return b"".join(chunks)
 
 
@@ -240,9 +256,9 @@ def http_attempt(attempt: int | None = None, provider: str | None = None) -> Ite
 
 
 # START_CONTRACT: request_with_retries
-# PURPOSE: Execute a bounded HTTP request (GET/POST/etc.) with strict 429 no-retry, HostCooldowns, and timeout mapping.
+# PURPOSE: Execute a bounded HTTP request (GET/POST/etc.) with strict 4xx no-retry, HostCooldowns, and timeout mapping.
 # INPUTS: AsyncClient, method, URL, byte caps, optional params/json/data/headers, retry/backoff, limiter, cooldowns, provider/label.
-# OUTPUTS: HttpResponse (empty bytes for an interrupted 429); raises RateLimitedError on active host cooldown, UpstreamTimeoutError on exhausted timeout (when map_timeout=True), BodyTooLargeError, or httpx.TransportError.
+# OUTPUTS: HttpResponse (empty bytes for an interrupted 4xx); raises RateLimitedError on active host cooldown, UpstreamTimeoutError on exhausted timeout (when map_timeout=True), BodyTooLargeError, or httpx.TransportError.
 # SIDE_EFFECTS: Check/update host cooldowns, send HTTP requests, consume/close responses, wait on limiter and retry backoff.
 # END_CONTRACT: request_with_retries
 async def request_with_retries(
@@ -268,7 +284,7 @@ async def request_with_retries(
 ) -> HttpResponse:
     """Send ``method`` to ``url`` and return a bounded ``HttpResponse``.
 
-    Centralises tier-1 retry, byte-cap, strict 429 no-retry, ``HostCooldowns``
+    Centralises tier-1 retry, byte-cap, strict 4xx no-retry, ``HostCooldowns``
     enforcement/propagation, and ``TimeoutException -> UpstreamTimeoutError``
     mapping across GET/POST JSON, form, and raw-byte connectors.
     """
@@ -306,13 +322,7 @@ async def request_with_retries(
                         limit = min(max_bytes, error_body_max_bytes)
                     else:
                         limit = max_bytes
-                    try:
-                        raw = await read_capped_bytes(response, limit)
-                    except httpx.TransportError:
-                        # The headers already refused the request. Discard partial bytes, not the refusal.
-                        if response.status_code != 429:
-                            raise
-                        raw = b""
+                    raw = await read_capped_bytes(response, limit)
                     result = HttpResponse(
                         status_code=response.status_code,
                         raw_bytes=raw,
@@ -348,7 +358,7 @@ async def request_with_retries(
 
 
 # START_CONTRACT: get_text_with_retries
-# PURPOSE: Fetch capped text with bounded transport and configured status retries, strict no-retry on 429, and host cooldown propagation.
+# PURPOSE: Fetch capped text with bounded transport and configured status retries, strict no-retry on 4xx, and host cooldown propagation.
 # INPUTS: AsyncClient, URL, byte caps, retry/backoff policy, optional limiter/headers, and optional HostCooldowns registry.
 # OUTPUTS: Status/text tuple; raises RateLimitedError on active host cooldown, body-cap, or exhausted transport errors.
 # SIDE_EFFECTS: Check/update host cooldowns, send GETs, consume/close responses, wait on limiter and retry backoff.
@@ -393,7 +403,7 @@ async def get_text_with_retries(
 # START_CONTRACT: get_text_budgeted
 # PURPOSE: Bound all GET attempts and retry waits by one wall-clock deadline with host cooldown propagation.
 # INPUTS: AsyncClient, URL, positive byte cap, operation budget, optional retry gate, and optional HostCooldowns registry.
-# OUTPUTS: Status/text/error tuple; an interrupted 429 returns (429, None, None); active host cooldown raises RateLimitedError before I/O.
+# OUTPUTS: Status/text/error tuple; an interrupted 4xx returns (status, None, None); active host cooldown raises RateLimitedError before I/O.
 # SIDE_EFFECTS: Check/update host cooldowns, stream/close responses and wait on transport backoff; gate runs before retries only.
 # END_CONTRACT: get_text_budgeted
 async def get_text_budgeted(
@@ -463,12 +473,14 @@ async def get_text_budgeted(
                 async for chunk in response.aiter_bytes(chunk_size=chunk_size):
                     total += len(chunk)
                     if total > max_bytes:
-                        return response.status_code, None, f"body exceeds {max_bytes} bytes"
+                        raise BodyTooLargeError(max_bytes)
                     chunks.append(chunk)
-            except httpx.TransportError:
-                if response.status_code != 429:
-                    raise
-                return 429, None, None
+            except (asyncio.CancelledError, BodyTooLargeError, httpx.TransportError) as exc:
+                if await _finish_interrupted_read(response, exc):
+                    return response.status_code, None, None
+                if isinstance(exc, BodyTooLargeError):
+                    return response.status_code, None, f"body exceeds {max_bytes} bytes"
+                raise
             raw = b"".join(chunks)
             try:
                 text = raw.decode(response.encoding or "utf-8", errors="replace")

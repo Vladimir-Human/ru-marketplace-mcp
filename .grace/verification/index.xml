@@ -315,6 +315,9 @@
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_host_cooldowns_record_expire_never_shorten_and_match_wildcards" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_http_tier_429_retry_after_records_cooldown_and_fast_fails" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_http_tier_broken_body_preserves_429_but_retries_ordinary_read_error" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation,R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_http_tier_direct_reader_discards_interrupted_429_but_not_other_errors" requirements="R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_http_tier_failed_close_cannot_override_cancellation_or_byte_limit" requirements="R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_http_tier_interrupted_4xx_and_close_failure_never_trigger_another_send" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation,R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_http_tier_never_retries_429_even_if_caller_passes_429_in_retry_statuses" requirements="R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_normalize_cache_key_is_deterministic" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_single_flight_coalesces_same_key_and_runs_distinct_keys_in_parallel" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
@@ -3814,6 +3817,7 @@
     <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_official_private_seller_name_is_nulled_and_auto_mode_falls_back" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
     <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_selfcheck_bypasses_official_mode" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
     <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_settings_ignores_dotenv_and_handles_mode_variants" requirements="R-OFFICIAL-API-OPTIN.keyless-default,R-OFFICIAL-API-OPTIN.secret-hygiene" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_request_json_interrupted_4xx_preserves_status_and_does_not_retry" requirements="R-OFFICIAL-API-OPTIN.read-only-and-hosts" />
     <test file="packages/mcp-core/tests/test_official_api.py" name="test_bypass_official_forces_web_path" requirements="R-OFFICIAL-API-OPTIN.honest-routing" />
     <test file="packages/mcp-core/tests/test_official_api.py" name="test_mode_and_secret_resolution" requirements="R-OFFICIAL-API-OPTIN.keyless-default" />
     <test file="packages/mcp-core/tests/test_official_api.py" name="test_oauth2_cache_mints_caches_refreshes_and_never_leaks_secret" requirements="R-OFFICIAL-API-OPTIN.secret-hygiene" />
@@ -4662,6 +4666,10 @@
     <test file="packages/mcp-core/tests/test_browser_bridge.py" name="test_cancel_and_timeout_release_the_host_and_its_permit" requirements="R-TRANSPORT" />
     <test file="packages/mcp-core/tests/test_browser_bridge.py" name="test_rate_limit_records_the_real_budget_and_never_switches" requirements="R-TRANSPORT" />
     <test file="packages/mcp-core/tests/test_browser_dispatch.py" name="test_cancelled_reader_releases_budget_and_gauge" requirements="R-TRANSPORT" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_http_tier_direct_reader_discards_interrupted_429_but_not_other_errors" requirements="R-TRANSPORT" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_http_tier_explicit_retry_statuses_cannot_reenable_client_errors" requirements="R-TRANSPORT" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_http_tier_failed_close_cannot_override_cancellation_or_byte_limit" requirements="R-TRANSPORT" />
+    <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_http_tier_interrupted_4xx_and_close_failure_never_trigger_another_send" requirements="R-TRANSPORT" />
     <test file="packages/mcp-core/tests/test_facades.py" name="test_lazy_facades_do_not_eagerly_import_fastmcp_or_httpx" requirements="R-TRANSPORT" title="PEP 562 lazy facades keep CLI --help and pure imports off fastmcp/httpx/playwright." />
     <test file="packages/mcp-core/tests/test_facades.py" name="test_transport_facade_exports_and_imports_without_optional_browser_packages" requirements="R-TRANSPORT" />
     <test file="packages/mcp-core/tests/test_http.py" name="test_get_timeout_options_and_cache_behavior" requirements="R-TRANSPORT" />
