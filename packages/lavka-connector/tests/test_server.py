@@ -50,6 +50,81 @@ async def test_lavka_version_tools_and_docstrings() -> None:
         assert tool.annotations.destructiveHint is False
 
 
+@pytest.mark.req("R-LAVKA-CONNECTOR.transport-cache-selfcheck", "R-CACHE-VALIDATED.recovery")
+@pytest.mark.parametrize("kind", ["renamed", "unknown", "partial", "empty", "out_of_stock"])
+async def test_lavka_structural_search_recovers_inside_ttl(monkeypatch, kind):
+    good = _load("search_milk.json")
+    changed = copy.deepcopy(good)
+    if kind == "renamed":
+        for product in changed["cacheProducts"]:
+            product["new_id"] = product.pop("id")
+    elif kind == "unknown":
+        changed["layoutItems"] = [{"type": "good", "id": "missing"}]
+    elif kind == "partial":
+        changed["layoutItems"][0].pop("id")
+    elif kind == "empty":
+        changed["layoutItems"] = []
+    else:
+        for product in changed["cacheProducts"]:
+            product["available"] = False
+    replies = [changed, good]
+
+    async def post(url, label, body):
+        return replies.pop(0)
+
+    monkeypatch.setattr(server, "_post_json", post)
+
+    async def read():
+        return await server.lavka_search(query="молоко", limit=10)
+
+    if kind in {"empty", "out_of_stock"}:
+        first = await read()
+        assert first.meta.healthy and first.count == (0 if kind == "empty" else 3)
+        assert all(item.is_available is False for item in first.items)
+        assert (await read()).tier_used == "cache" and len(replies) == 1
+        return
+    if kind == "partial":
+        partial = await read()
+        assert partial.count == 2 and not partial.meta.healthy
+        assert any(w.startswith("shape_drift:") for w in partial.meta.warnings)
+    else:
+        with pytest.raises(ToolError) as exc:
+            await read()
+        assert _err(exc.value)["error"] == "parser_drift"
+    repaired = await read()
+    assert repaired.meta.healthy and repaired.tier_used == "http_json" and repaired.count == 3
+    assert (await read()).tier_used == "cache" and not replies
+
+
+@pytest.mark.req("R-LAVKA-CONNECTOR.transport-cache-selfcheck", "R-CACHE-VALIDATED.recovery")
+@pytest.mark.parametrize("card", [False, True])
+async def test_failed_structural_refresh_retains_good_response(monkeypatch, card):
+    from mcp_core.offer_context import observe_offers
+
+    good = _load("card_milk.json" if card else "search_milk.json")
+    replies = [good, {}]
+
+    async def fetch(*args, **kwargs):
+        return replies.pop(0)
+
+    monkeypatch.setattr(server, "_post_json", fetch)
+
+    async def read():
+        if card:
+            return await server.lavka_card(good["product"]["deepLink"])
+        return await server.lavka_search("молоко")
+
+    first = await read()
+    assert first.meta.healthy
+    with observe_offers(refresh=True), pytest.raises(ToolError) as exc:
+        await read()
+    assert _err(exc.value)["error"] == "parser_drift"
+    assert not replies
+    reused = await read()
+    assert reused.tier_used == "cache" and reused.meta.healthy
+    assert reused.items == first.items if not card else reused.price_rub == first.price_rub
+
+
 @pytest.mark.req("R-LAVKA-CONNECTOR.transport-cache-selfcheck")
 async def test_lavka_search_caches_healthy_and_never_caches_drift(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = 0

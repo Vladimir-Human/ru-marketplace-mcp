@@ -34,7 +34,7 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # detect_smartcaptcha: Detect positive Yandex SmartCaptcha signals via header, URL, payload or HTML body.
 # parse_approval_rating: Parse Yandex Eda approval string ('92% (1785)') into (approval_percent, review_count).
 # parse_pack_weight: Parse pack/quantum weight text and weight_data into typed amount, unit and weighted flag.
-# parse_fts_search_response: Parse /eats/v1/full-text-search/v1/search JSON strictly for retail shops.
+# parse_fts_search_response: Ignore restaurants and explicit no-results suggestions, not broken shop records.
 # _has_conditional_markers: First-order, Pay and Plus prices are conditional, not proof of a specific method.
 # _reported_place: Match an independent place.slug; a routing argument alone never establishes the quoted store.
 # parse_place_search_response / parse_card_response: Keep handles usable, mark absent evidence and reject mismatches.
@@ -606,10 +606,16 @@ def _fts_item_to_out(
     return item, conditional_only
 
 
-def _validate_search_items(parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]]) -> list[str]:
+def _validate_search_items(parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]], *, malformed: bool) -> list[str]:
+    if not parsed_rows:
+        if malformed:
+            raise ValueError("Yandex Eda retail product records were unreadable")
+        return []
     items = [it for it, _ in parsed_rows]
     conditional_only_count = sum(1 for _, cond_only in parsed_rows if cond_only)
     warnings: list[str] = []
+    if malformed:
+        warnings.append("shape_drift: some Yandex Eda retail product records were unreadable")
     all_oos = all(it.is_available is False for it in items)
     all_cond = conditional_only_count == len(items)
     if all_oos:
@@ -648,11 +654,13 @@ def parse_fts_search_response(
 
     parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]] = []
     stores_seen: set[str] = set()
+    malformed = False
     for block in blocks:
         if not isinstance(block, Mapping) or block.get("type") != "places":
             continue
         places = block.get("payload")
         if not isinstance(places, list):
+            malformed = True
             continue
         for place in places:
             if not isinstance(place, Mapping) or place.get("business") != "shop":
@@ -665,10 +673,12 @@ def parse_fts_search_response(
             b_slug = (_scalar_str(brand_obj.get("slug")) or None) if isinstance(brand_obj, Mapping) else None
             store_avail = place.get("available") if isinstance(place.get("available"), bool) else None
             raw_items = place.get("items")
-            if not isinstance(raw_items, list) or not raw_items:
+            if not isinstance(raw_items, list):
+                malformed = True
                 continue
             for raw_it in raw_items:
                 if not isinstance(raw_it, Mapping):
+                    malformed = True
                     continue
                 item, cond_only = _fts_item_to_out(
                     raw_it,
@@ -686,9 +696,8 @@ def parse_fts_search_response(
         if len(parsed_rows) >= limit:
             break
 
-    if not parsed_rows:
-        return [], 0, [], True
-    return [it for it, _ in parsed_rows], len(stores_seen), _validate_search_items(parsed_rows), False
+    warnings = _validate_search_items(parsed_rows, malformed=malformed)
+    return [it for it, _ in parsed_rows], len(stores_seen), warnings, not parsed_rows
 
 
 _UNCONFIRMED_PLACE = "info:place_unconfirmed: place_slug is the requested route; the store was not reported"
@@ -717,6 +726,7 @@ def parse_place_search_response(
 
     reported = _reported_place(payload.get("place"), place_slug)
     parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]] = []
+    malformed = False
     for block in blocks:
         if not isinstance(block, Mapping):
             continue
@@ -724,10 +734,14 @@ def parse_place_search_response(
         if not isinstance(pl, Mapping):
             continue
         products = pl.get("products")
+        if "products" not in pl:
+            continue  # Other menu blocks carry no product collection.
         if not isinstance(products, list):
+            malformed = True
             continue
         for raw in products:
             if not isinstance(raw, Mapping):
+                malformed = True
                 continue
             item, cond_only = _menu_item_to_search_out(raw, place_slug=place_slug)
             item.quoted_place_slug = reported
@@ -737,9 +751,9 @@ def parse_place_search_response(
         if len(parsed_rows) >= limit:
             break
 
+    warnings = _validate_search_items(parsed_rows, malformed=malformed)
     if not parsed_rows:
         return [], [], True
-    warnings = _validate_search_items(parsed_rows)
     if reported is None:
         warnings.insert(0, _UNCONFIRMED_PLACE)
     return [it for it, _ in parsed_rows], warnings, False

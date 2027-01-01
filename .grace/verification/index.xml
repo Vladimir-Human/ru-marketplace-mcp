@@ -363,6 +363,8 @@
     <test file="packages/kns-connector/tests/test_server.py" name="test_rejected_card_is_not_cached_and_recovered_card_is_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/kns-connector/tests/test_server.py" name="test_search_redirect_to_oos_vs_instock_priceless_card_cache_consistency" requirements="R-CACHE-VALIDATED" />
     <test file="packages/lamoda-connector/tests/test_server.py" name="test_search_nav_blocked_403_preserves_status_code_and_unhealthy_responses_skip_cache" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/lavka-connector/tests/test_server.py" name="test_failed_structural_refresh_retains_good_response" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_structural_search_recovers_inside_ttl" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/lenta-connector/tests/test_server.py" name="test_all_oos_and_card_only_searches_are_healthy_and_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/lenta-connector/tests/test_server.py" name="test_priceless_search_is_never_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/magnit-connector/tests/test_server.py" name="test_all_out_of_stock_search_is_healthy_and_cached" requirements="R-CACHE-VALIDATED" />
@@ -411,6 +413,9 @@
     <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_search_reloads_after_rejected_or_unhealthy_page" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_tile_needs_a_positive_article" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_card_without_everyday_price_never_seeds_or_replaces_cache" requirements="R-CACHE-VALIDATED.recovery" title="A Pay-only page is useful to this caller, not reusable as a verified card." />
+    <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_structural_search_recovers_inside_ttl" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_failed_structural_refresh_retains_good_response" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_place_structural_search_rejects_unreadable_products" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/youla-connector/tests/test_server.py" name="test_card_rejects_foreign_listing_before_cache" requirements="R-CACHE-VALIDATED.recovery" title="A well-formed listing for another ID must neither escape nor replace a verified card." />
     <test file="packages/zdravcity-connector/tests/test_zdravcity.py" name="test_drift_response_never_cached" requirements="R-CACHE-VALIDATED" />
   </requirement>
@@ -2725,11 +2730,13 @@
     <test file="packages/lavka-connector/tests/test_parser.py" name="test_lavka_oos_zero_plus_cashback_and_conditional_only_truth" requirements="R-LAVKA-CONNECTOR.prices" />
     <test file="packages/lavka-connector/tests/test_parser.py" name="test_lavka_search_fixture_separates_beginner_promo_and_regular_prices" requirements="R-LAVKA-CONNECTOR.prices" />
     <test file="packages/lavka-connector/tests/test_parser.py" name="test_lavka_smartcaptcha_and_csrf_detection" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
+    <test file="packages/lavka-connector/tests/test_server.py" name="test_failed_structural_refresh_retains_good_response" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
     <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_card_rejects_bad_host_and_id_mismatch" requirements="R-LAVKA-CONNECTOR.hosts-and-identity" />
     <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_http_429_cooldown_no_retry_and_smartcaptcha_and_success_clear" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
     <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_search_caches_healthy_and_never_caches_drift" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
     <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_selfcheck_bypasses_cache_and_gates_on_price" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
     <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_selfcheck_picks_priced_canary_and_gates_on_health_warnings" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
+    <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_structural_search_recovers_inside_ttl" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
     <test file="packages/lavka-connector/tests/test_server.py" name="test_lavka_version_tools_and_docstrings" requirements="R-LAVKA-CONNECTOR.hosts-and-identity" />
     <test file="packages/lavka-connector/tests/test_server.py" name="test_public_mcp_guest_bootstrap" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" title="A real public MCP call over a synthetic transport; never contacts the shop." />
     <test file="packages/lavka-connector/tests/test_server.py" name="test_public_mcp_guides_document_guest_bootstrap" requirements="R-LAVKA-CONNECTOR.transport-cache-selfcheck" />
@@ -4905,7 +4912,10 @@
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_search_caches_healthy_and_rejects_drift_from_cache" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_selfcheck_bypasses_cache_and_gates_on_price" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_selfcheck_picks_priced_canary_and_gates_on_health_warnings" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
+    <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_structural_search_recovers_inside_ttl" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_version_tools_and_docstrings" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
+    <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_failed_structural_refresh_retains_good_response" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
+    <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_place_structural_search_rejects_unreadable_products" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
   </requirement>
   <requirement id="R-YANDEX-HONEST-EMPTY" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_an_explicit_empty_result_is_a_healthy_source" requirements="R-YANDEX-HONEST-EMPTY" title="R04: the page's own &quot;nothing found&quot; banner is an honest answer." />

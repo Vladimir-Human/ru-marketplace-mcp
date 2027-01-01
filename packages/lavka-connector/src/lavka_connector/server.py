@@ -24,6 +24,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # _bootstrap_session: Acquire anonymous CSRF tokens and guest cookies from GET https://lavka.yandex.ru/.
 # _post_json: Execute one paced, capped, retry-bounded HTTPS POST with SmartCaptcha/429/cooldown handling.
 # lavka_search: Read the request-local search point and scope the in-memory cache to its exact value.
+# Cache admission: Evict malformed cache hits, never the last valid response on a failed refresh.
 # lavka_card: Public MCP tool for single Yandex Lavka product card with strict ID/slug verification and nutrition facts.
 # lavka_selfcheck: Uncached tri-state CLI canary chaining search into card and gated on R.price_gate.
 # END_MODULE_MAP
@@ -425,7 +426,8 @@ async def lavka_search(
         try:
             items, warnings, is_empty = parser.parse_search_response(payload, limit=limit)
         except ValueError as exc:
-            _cache.invalidate(cache_key)
+            if tier == "cache":
+                _cache.invalidate(cache_key)
             raise_tool_error(ParserDriftError(f"lavka_search: {exc}", provider="lavka"))
 
         if is_empty:
@@ -526,7 +528,8 @@ async def lavka_card(
         try:
             card, warnings = parser.parse_card_response(payload, requested_id=identifier, tier=tier)
         except ValueError as exc:
-            _cache.invalidate(cache_key)
+            if tier == "cache":
+                _cache.invalidate(cache_key)
             raise_tool_error(ParserDriftError(f"lavka_card: {exc}", provider="lavka"))
 
         drift = R.shape_drift_warning(payload, CARD_REQUIRED_KEYS, source="lavka_card")

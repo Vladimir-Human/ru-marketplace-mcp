@@ -28,6 +28,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # _post_json: Execute one paced, capped, retry-bounded HTTPS POST with SmartCaptcha/429/cooldown handling.
 # _cdp_fetch_card: Run same-origin /api/v2/menu/product fetch via mcp_core.kit.render_json with SmartCaptcha/429/cap checks.
 # yandex_eda_search: Read the request-local search point and scope the in-memory cache to its exact value.
+# Cache admission: Evict malformed cache hits, never the last valid response on a failed refresh.
 # yandex_eda_card: Public MCP tool for one retail store product card with strict ID/store verification and nutrition.
 # yandex_eda_selfcheck: Uncached tri-state CLI canary chaining Tier-1 search into card check and gated on R.price_gate.
 # END_MODULE_MAP
@@ -485,7 +486,8 @@ async def yandex_eda_search(
             else:
                 items, stores_count, warnings, is_empty = parser.parse_fts_search_response(payload, limit=limit)
         except ValueError as exc:
-            _cache.invalidate(cache_key)
+            if tier == "cache":
+                _cache.invalidate(cache_key)
             raise_tool_error(ParserDriftError(f"yandex_eda_search: {exc}", provider="yandex_eda"))
 
         if is_empty:
@@ -610,7 +612,8 @@ async def yandex_eda_card(
                 tier=tier,
             )
         except ValueError as exc:
-            _cache.invalidate(cache_key)
+            if tier == "cache":
+                _cache.invalidate(cache_key)
             raise_tool_error(ParserDriftError(f"yandex_eda_card: {exc}", provider="yandex_eda"))
 
         drift = R.shape_drift_warning(payload, CARD_REQUIRED_KEYS, source="yandex_eda_card")
