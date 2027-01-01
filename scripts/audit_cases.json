@@ -232,7 +232,8 @@
       "item_id_field": "product_id",
       "card_id_field": "product_id",
       "listing_price_field": "price_cash_rub",
-      "card_price_field": "price_rub"
+      "card_price_field": "price_rub",
+      "delta_price_field": "price_cash_rub"
     },
     "bit28": {
       "module": "bit28_connector.server",
@@ -294,7 +295,8 @@
       "item_id_field": "item_id",
       "card_id_field": "item_id",
       "listing_price_field": "min_price_rub",
-      "card_price_field": "price_rub"
+      "card_price_field": "price_rub",
+      "delta_price_field": "min_price_rub"
     },
     "youla": {
       "module": "youla_connector.server",
@@ -553,7 +555,8 @@
       "item_id_field": "product_id",
       "card_id_field": "product_id",
       "listing_price_field": "min_price_rub",
-      "card_price_field": "price_rub"
+      "card_price_field": "price_rub",
+      "delta_price_field": "min_price_rub"
     },
     "zdravcity": {
       "module": "zdravcity_connector.server",

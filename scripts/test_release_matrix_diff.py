@@ -515,6 +515,51 @@ def test_matrix_yandex_delta_respects_both_offer_currencies(
     assert (PRICE_REVIEW in output) is (expected is not None)
 
 
+@pytest.mark.req("R-LIVE-MATRIX.delta", "R-LIVE-MATRIX.release_diff")
+@pytest.mark.parametrize(
+    "source,quote_field",
+    [("compday", "price_cash_rub"), ("priceru", "min_price_rub"), ("uteka", "min_price_rub")],
+)
+@pytest.mark.parametrize(
+    "card_price,card_quote,expected",
+    [
+        (1250, 1000, None),
+        (1000, 900, {"listing_rub": 1000, "card_rub": 900}),
+        (1250, None, None),
+        (None, 900, {"listing_rub": 1000, "card_rub": 900}),
+    ],
+    ids=["same-quote", "changed-quote", "no-quote", "no-regular-or-concrete-price"],
+)
+def test_matrix_delta_compares_cash_or_minimum_quotes_without_repricing_health(
+    matrix_edges: MatrixEdges,
+    capsys: pytest.CaptureFixture[str],
+    source: str,
+    quote_field: str,
+    card_price: int | None,
+    card_quote: int | None,
+    expected: dict[str, int] | None,
+) -> None:
+    edge = matrix_edges
+    listing = _native_listing(source, (1000,))
+    listing["items"][0]["price_rub"] = None
+    card = _native_card(source, card_price)
+    card[quote_field] = card_quote
+    edge.results[source, "listing"] = listing
+    edge.results[source, "card"] = card
+
+    assert edge.run("--only", source) == 0
+    (row,) = edge.rows()
+    healthy = card_price is not None
+    assert len(edge.calls) == 2 and row["listing"]["priced"] == 1
+    assert row["card"]["priced"] == int(healthy)
+    assert row["state"] == row["card"]["state"] == ("healthy" if healthy else "drift")
+    assert row["listing_card_delta"] == expected
+    assert release_matrix_diff._classify(source, [_history_row(source)], [row]) == (0 if healthy else 1)
+    output = capsys.readouterr().out
+    assert ("; price_delta=yes" in output) is (expected is not None)
+    assert (PRICE_REVIEW in output) is (healthy and expected is not None)
+
+
 # END_BLOCK_MATRIX_EVIDENCE
 def _record_candidate_history(
     edge: MatrixEdges, monkeypatch: pytest.MonkeyPatch, *, measured_candidate: bool = True

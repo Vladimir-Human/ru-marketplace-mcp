@@ -3,14 +3,14 @@
 
 START_MODULE_CONTRACT
 PURPOSE: Probe fixed listings and their first cards through the shared call path and ledger.
-SCOPE: Sequential guarded calls, catalogue states including partial listing drift, same-id RUB deltas,
+SCOPE: Sequential guarded calls, catalogue states including partial listing drift, like-for-like same-id RUB deltas,
        whitelisted local history, first-three audit ids, measured-cost planning and previous-release stdout diff;
        no publishing.
 DEPENDS: live_check._call_tool,_quiet_diagnostics; live_budget; mcp_core errors,sources,resilience,version;
          Git; stdlib asyncio,datetime,json,os,re,stat,subprocess,time,pathlib,urllib.parse.
 LINKS: M-LIVE-MATRIX, R-LIVE-MATRIX, R-LIVE-MATRIX.whitelist, R-LIVE-MATRIX.guard, R-LIVE-PAUSE,
        R-LIVE-MATRIX.delta, R-LIVE-MATRIX.probes, R-LIVE-MATRIX.snapshot.
-KEYWORDS: readable siblings, structural warning, native currency, release regression.
+KEYWORDS: readable siblings, structural warning, native currency, cash discount, range minimum, release regression.
 START_MODULE_MAP
   _commit              full clean revision and local file stamps, never serialized together
   load_cases           read the data-driven fixed-query/tool/response-field registry
@@ -22,7 +22,7 @@ START_MODULE_MAP
   _probe               re-read the ledger before and after the shared tool call
   _place_unconfirmed   distinguish an echoed routing token from observed store identity
   _listing_shape_drift  distinguish structural damage from informational notes on a priced page
-  _delta               compare matched integer RUB prices only when neither native quote contradicts RUB
+  _delta               compare matched integer RUB prices on the same basis only when neither native quote contradicts RUB
   _diff_waves          single previous-release commit or one same-commit fallback run
   _measured            exclude skipped probes and untested cards from the diff
   _print_diff          latest measured pair or listing failure per source across bounded waves
@@ -582,11 +582,14 @@ def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | No
     if not listed:
         return None
     first = listed[0]
+    # A regular or concrete offer can establish card health, but cannot replace a missing cash or minimum quote.
+    listing_field = case.get("delta_price_field", case.get("listing_price_field", "price_rub"))
+    card_field = case.get("delta_price_field", case.get("card_price_field", "price_rub"))
     for item in _items(card, case, "card"):
         if not _matches_card(source, case, first, item):
             continue
-        left = _rub_price(first, case.get("listing_price_field", "price_rub"))
-        right = _rub_price(item, case.get("card_price_field", "price_rub"))
+        left = _rub_price(first, listing_field)
+        right = _rub_price(item, card_field)
         if left is not None and right is not None and left.is_integer() and right.is_integer() and left != right:
             return {"listing_rub": int(left), "card_rub": int(right)}
     return None
