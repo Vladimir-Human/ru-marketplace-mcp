@@ -70,6 +70,7 @@
     <test file="packages/auchan-connector/tests/test_server.py" name="test_skills_parity_and_byte_identity" requirements="R-AUCHAN-CONNECTOR" />
     <test file="packages/auchan-connector/tests/test_server.py" name="test_timeout_transport_429_404_waf_and_drift_errors" requirements="R-AUCHAN-CONNECTOR.isolation" />
     <test file="packages/compare-connector/tests/test_ingredient_evidence.py" name="test_auchan_search_and_card_replay_never_equates_a_merchant_and_a_stock_node" requirements="R-AUCHAN-CONNECTOR.prices" />
+    <test file="packages/compare-connector/tests/test_native_price_units.py" name="test_auchan_only_an_unambiguous_measure_can_price_a_litre" requirements="R-AUCHAN-CONNECTOR.prices" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_category_and_weight_step_do_not_prove_a_pack" requirements="R-AUCHAN-CONNECTOR.prices" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weight_step_is_an_estimate_not_a_one_kg_pack" requirements="R-AUCHAN-CONNECTOR.prices" />
   </requirement>
@@ -992,6 +993,8 @@
     <test file="packages/compare-connector/tests/test_local_zones.py" name="test_a_configured_branch_cannot_overrule_actual_conflicting_stock" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_local_zones.py" name="test_one_area_does_not_merge_two_eda_places_and_nearby_points_keep_distinct_caches" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_local_zones.py" name="test_public_prices_and_basket_choose_same_merchant_but_retain_stock_node" requirements="R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/test_native_price_units.py" name="test_auchan_only_an_unambiguous_measure_can_price_a_litre" requirements="R-COMPARE-BASKET.lines" />
+    <test file="packages/compare-connector/tests/test_native_price_units.py" name="test_domlenta_price_basis_controls_unit_ranking" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_offer_flow.py" name="test_gather_keeps_quoted_store_separate_from_selector_and_tracks_the_actual_cache_hit" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_card_limit_takes_precedence_in_quantity_and_delivery_checks" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_metro_tier_requires_matching_online_channel_minimum_and_pack_price" requirements="R-COMPARE-BASKET.lines" />
@@ -1499,6 +1502,8 @@
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_stale_litres_do_not_promote_the_unranked_kilograms" requirements="R-COMPARE-UNIT-PRICE.sort-by" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_history_contradictory_unit_rate_does_not_seed_a_pack" requirements="R-COMPARE-UNIT-PRICE" />
     <test file="packages/compare-connector/tests/test_deals.py" name="test_filters_require_positive_brand_category_price_quantity_and_stock_evidence" requirements="R-COMPARE-UNIT-PRICE" />
+    <test file="packages/compare-connector/tests/test_native_price_units.py" name="test_auchan_only_an_unambiguous_measure_can_price_a_litre" requirements="R-COMPARE-UNIT-PRICE.offer-fields" />
+    <test file="packages/compare-connector/tests/test_native_price_units.py" name="test_domlenta_price_basis_controls_unit_ranking" requirements="R-COMPARE-UNIT-PRICE.offer-fields,R-COMPARE-UNIT-PRICE.sort-by" />
     <test file="packages/compare-connector/tests/test_offer_flow.py" name="test_freshness_does_not_switch_the_unit_family_or_promote_the_unranked_tail" requirements="R-COMPARE-UNIT-PRICE.sort-by" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_all_caps_apu_models_are_not_parsed_as_kg_or_stripped_from_model_tokens" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.conflict,R-COMPARE-UNIT-PRICE.extract" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_extract_quantity_ignores_both_endpoints_but_keeps_a_separate_count" requirements="R-COMPARE-UNIT-PRICE.extract" />
@@ -1687,6 +1692,7 @@
     <test file="packages/marketplace-connector/tests/test_next_step_first_run.py" name="test_without_a_reachable_browser_source_the_doc_link_stays" requirements="R-DOCTOR-NEXT-STEP" />
   </requirement>
   <requirement id="R-DOMLENTA-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_native_price_units.py" name="test_domlenta_price_basis_controls_unit_ranking" requirements="R-DOMLENTA-CONNECTOR.prices" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_429_records_cooldown_fast_fails_and_recovers_on_200" requirements="R-DOMLENTA-CONNECTOR.cooldown" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_all_oos_search_stays_healthy_and_drift_stays_uncached" requirements="R-DOMLENTA-CONNECTOR.cache" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_card_live_fixture_not_found_and_id_mismatch_drift" requirements="R-DOMLENTA-CONNECTOR.card" />
@@ -3322,6 +3328,7 @@
     <test file="packages/compare-connector/tests/test_grocery_pricing.py" name="test_malformed_stock_may_not_count_as_confirmed_even_for_one_pack" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_grocery_pricing.py" name="test_no_cash_value_for_points_or_an_unexplained_native_difference" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_ingredient_evidence.py" name="test_explicit_selection_does_not_replace_missing_or_conflicting_quote" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_native_price_units.py" name="test_auchan_only_an_unambiguous_measure_can_price_a_litre" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_offer_flow.py" name="test_legacy_stock_and_winners_stay_unchanged_and_unanswered_sources_get_no_store" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_promotion_evidence.py" name="test_separate_card_qualifier_in_comments_cannot_turn_a_tier_into_an_open_price" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_replay_fields.py" name="test_reviewed_flag" requirements="R-NO-FABRICATION" />

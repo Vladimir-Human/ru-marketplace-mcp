@@ -18,6 +18,8 @@ architecture gate's pure list.
 # REQUIREMENTS: R-COMPARE-UNIT-PRICE; R-NO-FABRICATION.
 # DEPENDS: compare_connector.models_output (MarketOffer); stdlib collections.abc, dataclasses, math, re, typing, unicodedata.
 # LINKS: M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-COMPARE; R-COMPARE-UNIT-PRICE; R-NO-FABRICATION.
+#        R-COMPARE-BASKET.lines; M-ADAPTERS-GROCERY.
+# KEYWORDS: range endpoints, conflicting labels, native rate, shrinkflation.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # QuantitySpec: Canonical positive package quantity and unit ('kg', 'l', or 'pcs').
@@ -27,7 +29,7 @@ architecture gate's pure list.
 # strip_quantity_tokens: Blank valid quantity expressions before model-token extraction so '1 кг' matches '1000 г'.
 # quantities_conflict: Positive-evidence-on-both-sides quantity contradiction check across shared unit families.
 # format_quantities: Compact sorted label for identity_mismatch warnings.
-# enrich_offers_unit_price: Populate unit_price_rub/unit_price_unit/package_quantity on MarketOffer rows without fabrication.
+# enrich_offers_unit_price: Keep native rates and never restore a rejected pack size from its title.
 # rank_offers_by_unit_price: Rank eligible RUB offers by unit_price_rub within one unit family with warnings.
 # END_MODULE_MAP
 
@@ -443,7 +445,7 @@ def _everyday_ruble(offer: MarketOffer) -> bool:
 # START_CONTRACT: enrich_offers_unit_price
 # PURPOSE: R-COMPARE-UNIT-PRICE.offer-fields: populate package_quantity, unit_price_unit and unit_price_rub without fabrication.
 # INPUTS: Offer list and optional preferred_unit (from query) when an offer states multiple unit families.
-# OUTPUTS: New list of MarketOffer instances with unit fields filled only when explicit quantity exists (and price_rub for unit_price_rub).
+# OUTPUTS: Preserve native rates; derive unit fields only for an unambiguous title quantity.
 # SIDE_EFFECTS: None; never mutates input offers.
 def enrich_offers_unit_price(
     offers: list[MarketOffer],
@@ -458,7 +460,7 @@ def enrich_offers_unit_price(
         qty: float | None = offer.package_quantity if _valid_positive(offer.package_quantity) else None
         unit: str | None = preset_unit
 
-        if qty is None or unit is None:
+        if (qty is None or unit is None) and not offer.sale_terms.ambiguous_pack:
             spec = extract_quantity(offer.title, preferred_unit=preferred_unit)
             if spec is not None:
                 if unit is None:

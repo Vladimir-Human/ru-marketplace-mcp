@@ -6,9 +6,11 @@
 # REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-COMPARE-BASKET; R-GROCERY-LOCATION; R-TRACING.stages.
 # DEPENDS: compare_connector.adapt, adapters (_host), decide, grocery_location (verified rows and keys), models_output.
 # LINKS: M-ADAPTERS-GROCERY; M-COMPARE; M-COMPARE-GROCERY-LOCATION; M-COMPARE-ISOLATION; M-COMPARE-DECIDE; M-VKUSVILL; M-GLOBUS; M-MAGNIT; M-LENTA; M-AUCHAN; M-METRO; M-PYATEROCHKA; M-PEREKRESTOK; M-AV; M-DIXY; M-LAVKA; M-YANDEX-EDA.
+#        R-AUCHAN-CONNECTOR.prices; R-COMPARE-BASKET.lines; R-COMPARE-UNIT-PRICE.offer-fields.
+# KEYWORDS: range endpoints, conflicting labels, package_display.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# _sale_terms: Keep prices per pack separate from weight steps and conditional online tiers.
+# _sale_terms: Keep rejected pack evidence, weight steps and conditional online tiers separate.
 # _search_vkusvill/_search_globus/_search_magnit/_search_lenta/_search_auchan/_search_metro: Grocery search adapters.
 # _search_pyaterochka/_search_perekrestok/_search_av/_search_dixy/_search_lavka/_search_yandex_eda: Grocery search adapters.
 # GROCERY_SEARCH_IMPLS: Canonical grocery source-name -> adapter dispatch table merged into adapters._SEARCH_IMPLS.
@@ -78,6 +80,7 @@ def _sale_terms(item: Any, source: str) -> SaleTerms:
     return SaleTerms(
         weight_g=getattr(item, "weight_g", None),
         volume_ml=getattr(item, "volume_ml", None),
+        ambiguous_pack=source == "auchan" and getattr(item, "ambiguous_pack", False),
         available=available,
         category=category,
         online_tiers=tiers,
