@@ -8,7 +8,7 @@ generic agent tool call or session handle. No credentials or profile are accepte
 # START_MODULE_CONTRACT
 # PURPOSE: Admit an explicitly authorized anonymous public catalog projection, never a browser session.
 # SCOPE: Controlled host port, bounded Pyaterochka search/card projection, typed failure and cancellation.
-# DEPENDS: M-BROWSER-PROVIDER; M-SOURCES; M-KIT; M-REDACT; M-CHALLENGE; M-ERRORS; M-TRACING; stdlib.
+# DEPENDS: M-BROWSER-PROVIDER; M-SOURCES; M-URL-POLICY; M-REDACT; M-CHALLENGE; M-ERRORS; M-TRACING; stdlib.
 # LINKS: M-BROWSER-BRIDGE; R-BROWSER-BRIDGE; R-BROWSER-BRIDGE.cooldown; R-CREDENTIALS; R-READ-ONLY;
 #        R-NAV-HOSTS; R-CHALLENGE-ACTION; R-TRACING.stages.
 # KEYWORDS: 429, Retry-After, ServicePipe, public catalog.
@@ -40,11 +40,11 @@ from mcp_core.errors import (
     TransportDownError,
     UpstreamTimeoutError,
 )
-from mcp_core.kit import url_on_hosts
 from mcp_core.redact import redact_error_text
 from mcp_core.sources import BY_NAME
 from mcp_core.tracing import span
 from mcp_core.transport.browser_provider import BRIDGE_CAPABILITIES, SNAPSHOT_SOURCES, ProviderStatus
+from mcp_core.url_policy import url_on_hosts
 
 
 class PublicReader(Protocol):

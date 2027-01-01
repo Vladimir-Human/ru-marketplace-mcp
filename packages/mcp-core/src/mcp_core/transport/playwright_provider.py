@@ -2,7 +2,7 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Run an existing connector extractor inside an owned, non-persistent browser context.
 # SCOPE: No remote connection, persistent directory, inherited browser state, credential API or retry.
-# DEPENDS: M-BROWSER-PROVIDER; M-CHROME-CDP and optional Playwright lazily; M-NAV-GUARD; M-KIT;
+# DEPENDS: M-BROWSER-PROVIDER; M-CHROME-CDP and optional Playwright lazily; M-NAV-GUARD; M-URL-POLICY;
 #          M-ERRORS; M-CHALLENGE; M-LOGGING; stdlib asyncio, contextlib, importlib, typing, urllib.parse.
 # LINKS: M-PLAYWRIGHT-PROVIDER; R-BROWSER-PROVIDER; R-READ-ONLY; R-CDP-REDIRECT-GUARD; R-CDP-NAV-TIMEOUT.
 # END_MODULE_CONTRACT
@@ -24,7 +24,6 @@ from urllib.parse import urlsplit
 
 from mcp_core.challenge import detect_challenge_html, detect_challenge_url, detect_rate_limit_html
 from mcp_core.errors import ChallengeRequiredError, TransportDownError
-from mcp_core.kit import url_on_hosts
 from mcp_core.logging import log_event
 from mcp_core.sources import BY_NAME
 from mcp_core.transport import nav_guard
@@ -37,6 +36,7 @@ from mcp_core.transport.browser_provider import (
     restrict_hosts,
     source_for_policy,
 )
+from mcp_core.url_policy import url_on_hosts
 
 if TYPE_CHECKING:
     from playwright.async_api import BrowserContext, Page, Response, Route

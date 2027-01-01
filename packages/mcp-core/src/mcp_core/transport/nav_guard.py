@@ -15,8 +15,8 @@ tab are not paused.
 # START_MODULE_CONTRACT
 # PURPOSE: Refuse a main-frame document request to a host outside the caller's policy before Chrome sends it.
 # SCOPE: CDP Fetch interception of main-frame documents: enable, decide, answer, disable; both CDP transports.
-# DEPENDS: mcp_core.kit url_on_hosts; mcp_core.logging log_event; mcp_core.transport.chrome_cdp NavigationPolicyError (deferred, to keep the import one-way); stdlib asyncio,collections.abc,contextlib,typing.
-# LINKS: M-NAV-GUARD; M-CHROME-CDP; M-KIT; R-CDP-REDIRECT-GUARD.
+# DEPENDS: mcp_core.url_policy url_on_hosts; mcp_core.logging log_event; mcp_core.transport.chrome_cdp NavigationPolicyError (deferred, to keep the import one-way); stdlib asyncio,collections.abc,contextlib,typing.
+# LINKS: M-NAV-GUARD; M-CHROME-CDP; M-URL-POLICY; R-CDP-REDIRECT-GUARD.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # NavGuard: One navigation's interception: the paused-request decision and the CDP answers.
@@ -31,8 +31,8 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapp
 from contextlib import asynccontextmanager
 from typing import Any
 
-from mcp_core.kit import url_on_hosts
 from mcp_core.logging import log_event
+from mcp_core.url_policy import url_on_hosts
 
 Send = Callable[[str, dict[str, Any]], Awaitable[Any]]
 

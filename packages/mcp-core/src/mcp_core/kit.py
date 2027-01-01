@@ -26,13 +26,13 @@ a connector test that patches its module's ``cffi.get`` on the seam it knows.
 # START_MODULE_CONTRACT
 # PURPOSE: Provide the shared connector assembly — pacing, refusal errors, capped reads and paced CDP extraction.
 # SCOPE: Mechanism only; per-source state stays in each connector, curl_cffi arrives as an argument and chrome_cdp imports lazily.
-# DEPENDS: mcp_core.challenge,pacing,errors,tracing; M-ATTEMPT-DEADLINE; stdlib asyncio,json,re,urllib.parse; the caller's curl_cffi get; M-CHROME-CDP and M-PROVIDERS inside render_json.
-# LINKS: M-KIT; M-CHALLENGE; M-PACING; M-ERRORS; M-TRACING; M-ATTEMPT-DEADLINE; M-CHROME-CDP; R-TRACING.stages; R-TRANSPORT; R-INPUT-TRUST; R-CDP-NAV-TIMEOUT.dom-parsed; R-CDP-QUEUE-CREDIT; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs; R-OUTPUT-PAGE-URLS; M-PROVIDERS; R-BROWSER-PROVIDER; R-BROWSER-BRIDGE.
+# DEPENDS: mcp_core.challenge,pacing,errors,tracing,url_policy; M-ATTEMPT-DEADLINE; stdlib asyncio,json,re,urllib.parse; the caller's curl_cffi get; M-CHROME-CDP and M-PROVIDERS inside render_json.
+# LINKS: M-KIT; M-URL-POLICY; M-CHALLENGE; M-PACING; M-ERRORS; M-TRACING; M-ATTEMPT-DEADLINE; M-CHROME-CDP; R-TRACING.stages; R-TRANSPORT; R-INPUT-TRUST; R-CDP-NAV-TIMEOUT.dom-parsed; R-CDP-QUEUE-CREDIT; R-NAV-HOSTS.invariant; R-NAV-HOSTS.kept-inputs; R-OUTPUT-PAGE-URLS; M-PROVIDERS; R-BROWSER-PROVIDER; R-BROWSER-BRIDGE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # polite_wait: Enforce this source's pacing gap, reading the connector's live min_gap.
 # blocked_error: Build the refusal error, with the operator's rotation hint and a bounded detail.
-# url_on_hosts: Share exact/leading-dot source-host matching; explicit schemeless opt-in for input parsers only.
+# url_on_hosts: Re-export the shared URL policy for connector inputs.
 # page_link: A page link for a tool answer: site-relative path made full, https on page hosts kept, else empty.
 # host_checked_id: Extract an id from a URL only when its host is ours; bare ids pass.
 # on_bot_check_page: Tell whether a page URL is the shared anti-bot check (/xpvnsulc/).
@@ -55,6 +55,7 @@ from mcp_core.errors import ParserDriftError, TransportDownError, raise_tool_err
 from mcp_core.pacing import Pacer
 from mcp_core.tracing import span
 from mcp_core.transport.attempt_deadline import bounded_attempt
+from mcp_core.url_policy import _has_control_chars, url_on_hosts
 
 __all__ = [
     "BOT_CHECK_PATH",
@@ -99,51 +100,6 @@ def blocked_error(message: str, *, pacer: Pacer, detail: str = "", status_code: 
 
 
 # START_BLOCK_HOST_POLICY
-
-
-def _has_control_chars(text: str) -> bool:
-    return any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text)
-
-
-def url_on_hosts(url: str, hosts: Collection[str], *, allow_schemeless: bool = False) -> bool:
-    """HTTP(S) on an exact host; only a leading-dot entry admits subdomains.
-
-    Input checks and navigation share this rule (R-NAV-HOSTS.invariant).
-    Malformed authorities, userinfo, control chars, leading/empty DNS labels,
-    and browser-significant backslashes fail closed. Only input parsers may
-    opt into HTTPS for links with no scheme and no //; navigation keeps
-    requiring an explicit HTTP(S) scheme.
-    """
-    if not isinstance(url, str) or not url or _has_control_chars(url):
-        return False
-    try:
-        parts = urllib.parse.urlsplit(url)
-        if allow_schemeless and not parts.scheme and "//" not in url:
-            parts = urllib.parse.urlsplit("https://" + url)
-        _ = parts.port
-        raw_host = (parts.hostname or "").lower()
-    except ValueError:
-        return False
-    if (
-        not raw_host
-        or raw_host.startswith(".")
-        or ".." in raw_host
-        or parts.username is not None
-        or parts.password is not None
-        or "@" in parts.netloc
-        or "\\" in parts.netloc
-    ):
-        return False
-    host = raw_host[:-1] if raw_host.endswith(".") else raw_host
-    allowed = {item.lower().removesuffix(".") for item in hosts}
-    return (
-        parts.scheme in {"http", "https"}
-        and bool(host)
-        and (
-            host in allowed
-            or any(item.startswith(".") and len(host) > len(item) and host.endswith(item) for item in allowed)
-        )
-    )
 
 
 def page_link(raw: object, site: str, hosts: Collection[str]) -> str:

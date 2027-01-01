@@ -8,7 +8,7 @@ is selected from metadata only; there is no retry loop around either operation.
 # PURPOSE: Select one compatible direct browser or one authorized public snapshot provider.
 # SCOPE: Task-scoped registration and environment policy, redacted diagnostics and guarded dispatch.
 # DEPENDS: M-BROWSER-PROVIDER; M-PLAYWRIGHT-PROVIDER; M-BROWSER-BRIDGE; M-CHROME-CDP lazily;
-#          M-BROWSER-LIFECYCLE; M-TRACING; M-SOURCES; M-ERRORS; M-LOGGING; M-KIT; M-REDACT; stdlib.
+#          M-BROWSER-LIFECYCLE; M-TRACING; M-SOURCES; M-ERRORS; M-LOGGING; M-URL-POLICY; M-REDACT; stdlib.
 # LINKS: M-PROVIDERS; R-BROWSER-PROVIDER; R-BROWSER-BRIDGE; R-NAV-HOSTS; R-TRANSPORT; R-CDP-NAV-TIMEOUT; R-MANAGED-LIFECYCLE.shutdown; R-TRACING.stages.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -44,7 +44,6 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from mcp_core.errors import PermissionDeniedError, RateLimitedError, TransportDownError
-from mcp_core.kit import url_on_hosts
 from mcp_core.logging import log_event
 from mcp_core.redact import redact_error_text
 from mcp_core.sources import BY_NAME, source_route
@@ -68,6 +67,7 @@ from mcp_core.transport.browser_provider import (
     source_for_policy,
 )
 from mcp_core.transport.playwright_provider import PlaywrightProvider
+from mcp_core.url_policy import url_on_hosts
 
 if TYPE_CHECKING:
     from mcp_core.transport.chrome_cdp import PageLike
