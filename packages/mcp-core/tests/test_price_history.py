@@ -9,6 +9,7 @@ from __future__ import annotations
 import concurrent.futures
 import math
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -117,7 +118,7 @@ class TestSqliteStorageRetentionAndSafety:
         assert written == 2
 
         # Verify schema carries zero PII columns.
-        with sqlite3.connect(str(db_path)) as conn:
+        with closing(sqlite3.connect(str(db_path))) as conn:
             cols = {row[1].lower() for row in conn.execute("PRAGMA table_info(price_observations)")}
         assert cols.isdisjoint({"author", "seller", "phone", "email", "user", "username", "address", "ip"})
 
