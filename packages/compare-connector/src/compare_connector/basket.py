@@ -12,10 +12,10 @@ runner fans out 2..15 items under bounded concurrency through ``compare_prices``
 #          optimal split-store totals/savings, and bound serialized JSON under ANSWER_CHAR_LIMIT.
 # SCOPE: Typed BasketResponse models, pure validation/aggregation/size-fitting math, and bounded asyncio runner;
 #        no direct HTTP/CDP calls, no connector imports, no stdout.
-# KEYWORDS: manual confirmation, cached search, queued card.
-# REQUIREMENTS: R-COMPARE-BASKET; R-COMPARE-BASKET.freshness; R-NO-FABRICATION; R-INTERFACE-GUARDS.output-size.
+# KEYWORDS: manual confirmation, cached search, queued card, legacy store quote, pickup only.
+# REQUIREMENTS: R-COMPARE-BASKET; R-COMPARE-BASKET.freshness; R-COMPARE-BASKET.delivery; R-NO-FABRICATION; R-INTERFACE-GUARDS.output-size.
 # DEPENDS: compare_connector.basket_lines (plan/quotes/stock); compare_connector.decide; compare_connector.models_output;
-#          compare_connector.unit_price, freshness, grocery_pricing, offer_flow, shopping; Pydantic; stdlib asyncio, contextlib, contextvars, datetime, json, math, os.
+#          compare_connector.unit_price, delivery, freshness, grocery_pricing, offer_flow, shopping; Pydantic; stdlib asyncio, contextlib, contextvars, datetime, json, math, os.
 # LINKS: M-COMPARE-BASKET; M-COMPARE-DECIDE; M-COMPARE; R-COMPARE-BASKET; R-NO-FABRICATION; R-INTERFACE-GUARDS.output-size;
 #        M-COMPARE-FRESHNESS; R-COMPARE-BASKET.interruption; R-CHALLENGE-ACTION.
 # END_MODULE_CONTRACT
@@ -26,7 +26,7 @@ runner fans out 2..15 items under bounded concurrency through ``compare_prices``
 # _at_basket_time: Reassess the full evidence at one decision instant without repeating any source or card call.
 # _BasketStock: Enforce verified sale counts per checkout, including aliases of one listing.
 # _line_quotes / line_cards: Rank whole purchases for both the optional card shortlist and final selection.
-# aggregate_basket: Source + storefront totals, coverage ranking, split selection and compatible savings.
+# aggregate_basket: Storefront totals and pickup restrictions, coverage ranking, split selection and compatible savings.
 # prepare_basket / basket_source: Validate explicit plans and gate both searches and requested cards per shop.
 # fit_basket_response: Bound BasketResponse JSON under ANSWER_CHAR_LIMIT without corrupting totals.
 # run_compare_basket: Execute per-item comparisons under an asyncio.Semaphore and aggregate results.
@@ -46,12 +46,13 @@ from datetime import UTC, datetime
 from mcp_core.grocery_location import LocationEvidence
 from mcp_core.sources import CATEGORY_PRESETS
 from mcp_core.tracing import span
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
 from compare_connector import shopping
 from compare_connector.basket_lines import BasketItems, BasketLine, BasketPlan, Purchase, StockUse, quote_line
 from compare_connector.checkout_context import CheckoutReport
 from compare_connector.decide import ANSWER_CHAR_LIMIT, basket_candidates, comparable_offers, comparable_price_floor
+from compare_connector.delivery import _requires_pickup
 from compare_connector.freshness import FreshnessPolicy, assess_freshness, needs_confirmation
 from compare_connector.grocery_location import basket_locations
 from compare_connector.grocery_pricing import _available
@@ -200,6 +201,9 @@ class StoreBasketTotal(BaseModel):
     item_offers: dict[str, BasketOfferRef] = Field(
         default_factory=dict, description="Per-line checkout choices for a quantity plan."
     )
+    # A string basket exposes only the split winner, which may be a different store or even a different SKU.
+    # None means no retained decision; an empty set means this store reserved no pickup-only lines.
+    _legacy_pickup_items: frozenset[str] | None = PrivateAttr(default=None)
 
     @field_validator("total_rub", mode="before")
     @classmethod
@@ -657,18 +661,19 @@ def aggregate_basket(
         missing = [query for query in items if query not in prices]
         raw_total = sum(prices[query] for query in matched) if matched else None
         total = round(raw_total, 2) if raw_total is not None and math.isfinite(raw_total) and raw_total > 0 else None
-        store_totals.append(
-            StoreBasketTotal(
-                source=source,
-                store_key=store_key,
-                complete_coverage=(len(missing) == 0 and len(matched) == len(items)),
-                matched_items=matched,
-                missing_items=missing,
-                total_rub=total,
-                item_prices_rub={query: prices[query] for query in matched},
-                item_offers=offers_map if plan else {},
-            )
+        row = StoreBasketTotal(
+            source=source,
+            store_key=store_key,
+            complete_coverage=(len(missing) == 0 and len(matched) == len(items)),
+            matched_items=matched,
+            missing_items=missing,
+            total_rub=total,
+            item_prices_rub={query: prices[query] for query in matched},
+            item_offers=offers_map if plan else {},
         )
+        if plan is None:
+            row._legacy_pickup_items = frozenset(q for q, ref in offers_map.items() if _requires_pickup(ref))
+        store_totals.append(row)
 
     # Full-coverage stores rank first by lowest total_rub; partial stores rank by most matched items then lowest total_rub.
     store_totals.sort(

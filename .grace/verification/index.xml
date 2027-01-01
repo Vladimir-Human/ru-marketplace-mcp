@@ -1053,6 +1053,15 @@
     <test file="packages/compare-connector/tests/test_native_price_units.py" name="test_auchan_only_an_unambiguous_measure_can_price_a_litre" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_native_price_units.py" name="test_domlenta_price_basis_controls_unit_ranking" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_offer_flow.py" name="test_gather_keeps_quoted_store_separate_from_selector_and_tracks_the_actual_cache_hit" requirements="R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/test_pickup_legacy.py" name="test_retained_legacy_basket_keeps_pickup_on_the_nonwinning_store_line" requirements="R-COMPARE-BASKET.delivery,R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/test_pickup_legacy.py" name="test_same_store_split_winner_does_not_override_the_reserved_sku" requirements="R-COMPARE-BASKET.delivery,R-COMPARE-BASKET.store" />
+    <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_delivery_cannot_bypass_a_pickup_minimum" requirements="R-COMPARE-BASKET.delivery" />
+    <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_either_uses_eligible_pickup_even_when_delivery_is_cheaper" requirements="R-COMPARE-BASKET.delivery" />
+    <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_only_an_explicit_pickup_restriction_vetoes_the_delivered_order" requirements="R-COMPARE-BASKET.delivery,R-COMPARE-BASKET.lines" />
+    <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_pickup_is_not_stock_confirmation" requirements="R-COMPARE-BASKET.delivery" />
+    <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_restriction_belongs_to_the_chosen_sku_not_the_branch" requirements="R-COMPARE-BASKET.delivery" />
+    <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_retained_basket_keeps_the_same_method_restriction" requirements="R-COMPARE-BASKET.delivery" />
+    <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_unpriced_pickup_does_not_make_delivery_an_alternative" requirements="R-COMPARE-BASKET.delivery" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_card_limit_takes_precedence_in_quantity_and_delivery_checks" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_metro_tier_requires_matching_online_channel_minimum_and_pack_price" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_two_queries_cannot_borrow_a_single_boolean_card_stock_confirmation" requirements="R-COMPARE-BASKET.lines" />
@@ -1194,6 +1203,10 @@
     <test file="packages/compare-connector/tests/test_checkout_receipts.py" name="test_selected_pack_does_not_restore_a_conflicting_title_measurement" requirements="R-COMPARE-CHECKOUT.basket" />
     <test file="packages/compare-connector/tests/test_checkout_receipts.py" name="test_selected_sku_keeps_its_own_size_price_evidence_and_minimum" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_grocery_requests.py" name="test_public_member_quote_never_replaces_the_base_comparison" requirements="R-COMPARE-CHECKOUT.basket,R-COMPARE-CHECKOUT.delivery" />
+    <test file="packages/compare-connector/tests/test_pickup_legacy.py" name="test_retained_legacy_basket_keeps_pickup_on_the_nonwinning_store_line" requirements="R-COMPARE-CHECKOUT.delivery" />
+    <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_either_uses_eligible_pickup_even_when_delivery_is_cheaper" requirements="R-COMPARE-CHECKOUT.delivery" />
+    <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_only_an_explicit_pickup_restriction_vetoes_the_delivered_order" requirements="R-COMPARE-CHECKOUT.delivery" />
+    <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_restriction_belongs_to_the_chosen_sku_not_the_branch" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_promotion_evidence.py" name="test_explicit_max_age_cannot_resurrect_stale_offers_for_buyer_or_checkout" requirements="R-COMPARE-CHECKOUT.basket,R-COMPARE-CHECKOUT.shelf" />
     <test file="packages/compare-connector/tests/test_promotion_evidence.py" name="test_stale_only_evidence_is_not_a_selected_or_discounted_order" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_a_serialized_price_without_its_internal_qualifiers_never_reuses_prior_proof" requirements="R-COMPARE-CHECKOUT.shelf" />
@@ -3826,6 +3839,7 @@
     <test file="packages/compare-connector/tests/test_offer_flow.py" name="test_only_comparable_rows_are_verified_and_the_next_match_becomes_the_winner" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_offer_flow.py" name="test_response_clock_does_not_date_unobserved_search_data_or_overwrite_shop_time" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_offer_flow.py" name="test_strict_policy_recomputes_both_winners_and_spread_without_erasing_old_quotes" requirements="R-OFFER-FRESHNESS.policy" />
+    <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_pickup_is_not_stock_confirmation" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_promotion_evidence.py" name="test_explicit_max_age_cannot_resurrect_stale_offers_for_buyer_or_checkout" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_promotion_evidence.py" name="test_stale_only_evidence_is_not_a_selected_or_discounted_order" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_recheck_location.py" name="test_auchan_recheck_uses_only_the_exact_quoted_stock_node" requirements="R-OFFER-FRESHNESS.verification" />

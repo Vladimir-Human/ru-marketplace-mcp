@@ -6,7 +6,7 @@ SCOPE: Pure, request-local and bounded; price existing evidence only, never requ
 DEPENDS: basket (lazy), basket_lines, basket_promotions, checkout_context, decide, delivery, delivery_options,
          freshness, grocery_pricing, models_output, promotion_rules, query_norm, mcp_core.redact; dataclasses, itertools, math.
 LINKS: M-COMPARE-CHECKOUT; M-COMPARE-BASKET; R-COMPARE-CHECKOUT.shelf; R-COMPARE-CHECKOUT.basket;
-       R-COMPARE-CHECKOUT.delivery; R-COMPARE-CHECKOUT.budget; R-COMPARE-BASKET.store; R-NO-FABRICATION.
+       R-COMPARE-CHECKOUT.delivery; R-COMPARE-CHECKOUT.budget; R-COMPARE-BASKET.store; R-COMPARE-BASKET.delivery; R-NO-FABRICATION.
 KEYWORDS: conflicting pack size, storefront, merchandise minima.
 END_MODULE_CONTRACT
 START_MODULE_MAP
@@ -14,7 +14,7 @@ START_MODULE_MAP
   _Pick.detail: Bind the receipt to the selected SKU without reviving a disputed measurement.
   _line_options / _catalog: Keep SKU alternatives until whole-pack, stock, store and fee checks.
   _Quotes: Price one distinct group once through the shared promotion engine.
-  _Scenario: Independent standard and buyer results using the delivery solver for actual SKU assignments.
+  _Scenario: Apply pickup restrictions to the actual SKU assignment in both standard and buyer delivery searches.
   plan_checkout: Bounded storefront and split search; conditional explanations beside untouched ordinary totals.
 END_MODULE_MAP
 """
@@ -564,7 +564,10 @@ class _Scenario:
         for order in orders:
             prices[order.key] = order.buyer / 100
             branch = delivery._Branch(
-                _store_row(order.picks), {p.line: p.standard for p in order.picks}, self.branches[order.key].rates
+                _store_row(order.picks),
+                {p.line: p.standard for p in order.picks},
+                self.branches[order.key].rates,
+                {p.line for p in order.picks if delivery._requires_pickup(p.ref)},
             )
             assignment.append((branch, tuple(p.line for p in order.picks)))
 
@@ -575,12 +578,12 @@ class _Scenario:
         adjust = subtotal if self.personalized else None
         count = len(orders)
         before = self.search.by_count.get(count)
-        self.search.consider(assignment, self.queries, adjust, self.options.max_extra_rub)
+        self.search.consider(assignment, self.queries, adjust, self.options)
         if self.search.by_count.get(count) is not before:
             self.winners[count] = orders
         if count == 1:
             branch_search = self.singles.setdefault(orders[0].key, delivery._Search())
-            branch_search.consider(assignment, self.queries, adjust, self.options.max_extra_rub)
+            branch_search.consider(assignment, self.queries, adjust, self.options)
 
     @property
     def goods_rub(self) -> float | None:
@@ -709,7 +712,7 @@ class _Planning:
         if self.standard.goods is None:
             gaps.add("stock_conflict" if self.quotes.stock_conflict else "incomplete_items")
         complete_goods = not gaps
-        gaps.update(self.standard.search.gaps, self.active.search.gaps)
+        gaps.update(self.standard.search.coverage_gaps, self.active.search.coverage_gaps)
         baseline = self.standard.report(gaps)
         charged = self.buyer.report(gaps) if self.buyer else baseline
         standard_total = baseline.plans[0].total_rub if baseline and baseline.plans else None

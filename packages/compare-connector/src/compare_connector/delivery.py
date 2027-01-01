@@ -6,12 +6,14 @@ SCOPE: Pure planning over retained per-store line choices. Never pool branches, 
        item at zero, mutate the item-only ranking or claim an optimum from incomplete evidence.
 DEPENDS: compare_connector.basket (types only), delivery_options; Pydantic; dataclasses, itertools, typing.
 LINKS: M-COMPARE-BASKET; R-COMPARE-BASKET.delivery; R-COMPARE-BASKET.store; R-NO-FABRICATION.
+KEYWORDS: pickup only, tariff eligibility, missing charges, assigned lines.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   DeliveryReport / DeliveryPlan / DeliveryGroup: Bounded comparison, signed deltas and order breakdown.
-  _branches: Join exact source and native point; validate prices against retained checkout quotes.
+  _branches: Join exact source and native point; bind prices and pickup restrictions to the retained lines.
   _assignments: Enumerate whole-line assignments with an independent work budget per store count.
-  _quote: Enforce spend and conditional tariffs after pricing each assigned group, never the whole basket.
+  _quote: Check compatible tariffs and spend for the assigned group only, never the whole basket.
+  _Search: Reject incompatible assignments without ruling out an eligible alternative.
   plan_delivery: Keep the lowest delivered cost per store count and the goods-only split counterfactual.
 END_MODULE_MAP
 """
@@ -99,11 +101,17 @@ def _goods(value: float | None, maximum: float) -> int | None:
     return _kopecks(value)
 
 
+def _requires_pickup(offer: BasketOfferRef) -> bool:
+    card = offer.freshness
+    return card is not None and card.price_verified and card._card_pickup_only is True
+
+
 @dataclass(slots=True)
 class _Branch:
     row: StoreBasketTotal
     prices: dict[int, int]  # One-based line number -> checkout price in kopecks.
     rates: list[DeliveryRate]
+    pickup_lines: set[int]
     adjusted: dict[tuple[int, ...], int | None] = field(default_factory=dict)
 
     def subtotal(self, lines: tuple[int, ...], queries: list[str], group_total: GroupTotal | None) -> int | None:
@@ -153,6 +161,8 @@ def _branches(
     for key in keys[:_MAX_BRANCHES]:
         row = rows[key]
         prices = {}
+        pickup_lines = set()
+        legacy_pickups = row._legacy_pickup_items
         for line, query in enumerate(queries, 1):
             if query not in row.item_prices_rub:
                 if query in row.matched_items or query in row.item_offers:
@@ -176,8 +186,15 @@ def _branches(
                 gaps.add("invalid_offer")
                 continue
             prices[line] = cents
+            # The split winner still guards stock and price, but cannot choose the method for another reserved SKU.
+            if legacy_pickups is not None:
+                pickup_only = query in legacy_pickups
+            else:
+                pickup_only = offer is not None and _requires_pickup(offer)
+            if pickup_only:
+                pickup_lines.add(line)
         if prices:
-            result.append(_Branch(row, prices, rates.get(key, [])))
+            result.append(_Branch(row, prices, rates.get(key, []), pickup_lines))
     return result
 
 
@@ -252,12 +269,16 @@ def _group(branch: _Branch, lines: tuple[int, ...], goods: int, charge: _Charge)
     )
 
 
-def _quote(branch: _Branch, lines: tuple[int, ...], goods: int) -> tuple[DeliveryGroup, DeliveryGroup | None] | None:
+def _quote(
+    branch: _Branch, lines: tuple[int, ...], goods: int, *, pickup_only: bool
+) -> tuple[DeliveryGroup, DeliveryGroup | None] | None:
     """Choose the lowest independent branch charge, retaining evidence of an unpriced alternative."""
     subtotal = goods / 100
-    choices = [_charge(r, subtotal) for r in branch.rates if subtotal >= r.min_order_rub]
+    # Only an eligible rate can reject this group on spend. A missing pickup rate is an unknown cost.
+    rates = [r for r in branch.rates if not pickup_only or r.method == "pickup"]
+    choices = [_charge(r, subtotal) for r in rates if subtotal >= r.min_order_rub]
     if not choices:
-        if branch.rates:
+        if rates:
             return None  # Only a known minimum can disqualify this order.
         choices = [_Charge(None, None, None, None)]
     best = min(choices, key=lambda c: float("inf") if c.extra is None else c.extra)
@@ -274,29 +295,41 @@ def _rank(plan: DeliveryPlan) -> tuple[float, int, float]:
 class _Search:
     gaps: set[str] = field(default_factory=set)
     evaluated: int = 0
+    pickup_rejections: int = 0
     minimum_rejections: int = 0
     budget_rejections: int = 0
     by_count: dict[int, DeliveryPlan] = field(default_factory=dict)
     goods_split: DeliveryPlan | None = None
     unpriced: DeliveryPlan | None = None
 
+    @property
+    def coverage_gaps(self) -> set[str]:
+        # A known method conflict cannot undercut another SKU that can actually be delivered.
+        if self.evaluated and self.pickup_rejections == self.evaluated:
+            return self.gaps | {"pickup_only"}
+        return self.gaps
+
     def consider(
         self,
         assignment: list[tuple[_Branch, tuple[int, ...]]],
         queries: list[str],
         group_total: GroupTotal | None,
-        cap: float | None,
+        options: DeliveryOptions,
     ) -> None:
         self.evaluated += 1
         groups = []
         example = []
         goods = 0
         for branch, lines in assignment:
+            pickup_only = not branch.pickup_lines.isdisjoint(lines)
+            if pickup_only and options.method == "delivery":
+                self.pickup_rejections += 1
+                return
             subtotal = branch.subtotal(lines, queries, group_total)
             if subtotal is None:
                 self.gaps.add("unknown_subtotal")
                 return
-            quote = _quote(branch, lines, subtotal)
+            quote = _quote(branch, lines, subtotal, pickup_only=pickup_only)
             if quote is None:
                 self.minimum_rejections += 1
                 return
@@ -316,6 +349,7 @@ class _Search:
             return
         total = sum(totals)
         extra = (total - goods) / 100
+        cap = options.max_extra_rub
         if cap is not None and extra > cap:
             self.budget_rejections += 1
             return
@@ -339,7 +373,8 @@ class _Search:
                     plan.net_savings_rub = (_kopecks(single.total_rub) - _kopecks(plan.total_rub)) / 100
 
         recommendation: Literal["single", "split"] | None = None
-        if self.gaps:
+        gaps = self.coverage_gaps
+        if gaps:
             explanation = "Incomplete checkout comparison; only fully priced assignments are ranked. See gaps."
         elif not plans:
             explanation = "No full assignment meets the store count, order minimums and total fee cap."
@@ -352,8 +387,8 @@ class _Search:
             recommendation = "split"
             explanation = "The first split costs less after fees than the lowest eligible one-store estimate."
         return DeliveryReport(
-            complete=not self.gaps,
-            gaps=sorted(self.gaps),
+            complete=not gaps,
+            gaps=sorted(gaps),
             evaluated=self.evaluated,
             minimum_rejections=self.minimum_rejections,
             budget_rejections=self.budget_rejections,
@@ -402,7 +437,7 @@ def plan_delivery(
     rows = _branches(basket, options, queries, need_refs, gaps)
     for count in range(1, min(options.max_stores, len(rows), len(queries)) + 1):
         for assignment in _assignments(rows, len(queries), count, gaps):
-            search.consider(assignment, queries, group_total, options.max_extra_rub)
+            search.consider(assignment, queries, group_total, options)
     return search.report()
 
 

@@ -14,12 +14,12 @@ check before drawing conclusions.
 #        R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-OZON-CUSTOMS-DUTY; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-TOOL-SCHEMA;
 #        R-CDP-HOST-PAUSE; R-CHALLENGE-ACTION; R-COMPARE-SOURCE-SELECTION.descriptions; R-COMPARE-IMAGE-URL; R-COMPARE-PRICE-CONTEXT.
 #        M-COMPARE-FRESHNESS; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.compatibility.
-#        R-OFFER-FRESHNESS.verification; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness.
+#        R-OFFER-FRESHNESS.verification; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness; R-COMPARE-BASKET.delivery.
 # KEYWORDS: native pack evidence, conflicting labels, order increment, listing ceiling.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # SaleTerms: Retain rejected pack sizes, tiers and stock evidence; a listing ceiling is not a confirmed count.
-# OfferFreshness: Separate payload receipt, source times, cache age and independent card confirmations.
+# OfferFreshness: Separate payload receipt, source times, cache age, card confirmations and private pickup restrictions.
 # MarketOffer: Carry everyday/native prices and optional source price kind.
 # SourceOutcome: Report source access, diagnostics and recovery signals.
 # CompareResponse: Return eligible winners, the ranked offers (whole offers cut past 40,000 characters) and warnings.
@@ -146,6 +146,8 @@ class OfferFreshness(BaseModel):
     warnings: list[str] = Field(
         default_factory=list, description="Limitations on using this quote for a recommendation."
     )
+    # The matched card can restrict the method without confirming stock. Never infer delivery from its absence.
+    _card_pickup_only: bool | None = PrivateAttr(default=None)
 
     @field_validator(
         "fetched_at",

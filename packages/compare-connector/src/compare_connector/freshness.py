@@ -9,7 +9,7 @@
 # LINKS: M-COMPARE-FRESHNESS; M-COMPARE; M-COMPARE-UNIT-PRICE; M-OFFER-CONTEXT; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy;
 #        M-GROCERY-LOCATION; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence; R-COMPARE-BASKET.store; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness;
 #        R-OFFER-FRESHNESS.verification; R-OFFER-FRESHNESS.compatibility; R-COMPARE-CONDITIONAL-PRICE.verify; R-NO-FABRICATION.
-#        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon; R-COMPARE-BASKET.interruption; R-CHALLENGE-ACTION.
+#        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon; R-COMPARE-BASKET.interruption; R-CHALLENGE-ACTION; R-COMPARE-BASKET.delivery.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # FreshnessPolicy: Validate policy bounds with no implicit card fan-out.
@@ -21,7 +21,7 @@
 # _same_pack: Require a native Magnit step on both sides or the known size and structure of a fixed grocery pack.
 # _card_quote_rub: Verify the AliExpress or Ozon Global item amount, not its import-inclusive ranking estimate.
 # _same_listing: An Eda card must report the store; echoing the requested handle is not evidence.
-# _card_evidence: Inspect a compare_verify_offer result for exact amount, identity, variant, store and stock.
+# _card_evidence: Match amount, identity, variant and store before retaining stock and method evidence separately.
 # observe_card_terms / _checked_offer: Bind and recheck hidden qualifications, stock limits and tier schedules.
 # CardGate / needs_confirmation: Admit one lazy read and recognize typed pauses, not exception text.
 # _read_card: Decode one card result before releasing the basket shop gate.
@@ -774,6 +774,8 @@ def _card_evidence(
         card.verification_status = "card_verified"
         card.verified_at = card.fetched_at
         card.price_verified = True
+        if offer.source == "magnit" and isinstance(pickup_only := record.get("pickup_only"), bool):
+            card._card_pickup_only = pickup_only
     return card
 
 
