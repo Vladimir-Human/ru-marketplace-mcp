@@ -15,7 +15,7 @@ START_MODULE_MAP
   test_s7_ten_refusals_open_breaker: Ten actual refused navigations open the shared breaker; later calls send no request.
   test_s8_foreign_tab_untouched: An independently owned tab never navigates/closes or changes identity, URL or title.
   test_s9_cancelled_hanging_navigation_closes_tab_and_recovers: Cancelling a hung navigation closes its tab and frees the permit.
-  test_s9_navigation_deadline_expiration_leaves_no_orphan_tab: Start the short attempt on a connected browser and require a real pending request.
+  test_s9_navigation_deadline_expiration_leaves_no_orphan_tab: Prove the origin received a hanging request before the attempt expired.
   test_s10_closed_target_between_calls: Close the first owned transport target externally; the next tool call is bounded.
   test_s10_target_closed_mid_read_fails_cleanly_and_recovers: Mid-read external target loss fails boundedly and the next search recovers.
 END_MODULE_MAP
@@ -32,7 +32,7 @@ import pytest
 from fastmcp import Client
 from mcp_core.pacing import Pacer
 from mcp_core.transport import cdp_budget, chrome_cdp
-from mcp_core.transport.attempt_deadline import bounded_attempt
+from mcp_core.transport.attempt_deadline import bounded_attempt, current_attempt_credit
 
 from .chrome import assert_targets_settle
 from .fixture_server import Reply
@@ -422,10 +422,26 @@ async def test_s9_cancelled_hanging_navigation_closes_tab_and_recovers(cdp_sim, 
 @pytest.mark.req("R-CDP-SIM-S9", "R-CDP-SIM-S9.attempt", "R-CDP-QUEUE-CREDIT")
 async def test_s9_navigation_deadline_expiration_leaves_no_orphan_tab(cdp_sim):
     """S9: A bounded_attempt deadline expiring during a hung navigation aborts fast with zero leaked tabs or permits."""
-    arrived = threading.Event()
+    clock = asyncio.get_running_loop().time
+
+    class Arrival(threading.Event):
+        # Record in the server thread, not after cancellation and browser cleanup.
+        first_seen: float | None = None
+
+        def set(self) -> None:
+            if self.first_seen is None:
+                self.first_seen = clock()
+            super().set()
+
+    arrived = Arrival()
+    deadline: asyncio.Timeout | None = None
     cdp_sim.server.route("www.citilink.ru", "/search/", Reply("citilink_search", hang=True, arrived=arrived))
 
     async def _attempt() -> None:
+        nonlocal deadline
+        credit = current_attempt_credit()
+        assert credit is not None
+        deadline = credit.timeout
         async with chrome_cdp.open_page(
             "https://www.citilink.ru/search/?text=deadline",
             wait_ms=0,
@@ -448,6 +464,11 @@ async def test_s9_navigation_deadline_expiration_leaves_no_orphan_tab(cdp_sim):
     elapsed = asyncio.get_running_loop().time() - start
     assert elapsed < 10.0, f"bounded_attempt took {elapsed:.2f}s instead of expiring around 1.5s"
     assert arrived.is_set(), "Chrome must have actually initiated the hanging navigation"
+    assert deadline is not None and deadline.expired(), "the bounded attempt itself must time out"
+    expiry = deadline.when()
+    assert expiry is not None and arrived.first_seen is not None and arrived.first_seen < expiry, (
+        "the simulator must receive the hanging request before the attempt expires"
+    )
     cdp_sim.server.reset()
     cdp_sim.targets_checked_by_test = True
     await assert_targets_settle(cdp_sim, cdp_sim.before)
