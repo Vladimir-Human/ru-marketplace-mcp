@@ -6,14 +6,16 @@ SCOPE: Narrow projection of an already parsed search row. Never infer terms from
        title, cashback, offline minimum or the existence of a lower number alone.
 DEPENDS: mcp_core.resilience; compare_connector.deal_models, models_output, identity, grocery_pricing, promotion_rules.
 LINKS: M-COMPARE-DEAL-ADAPTERS; M-ADAPTERS-GROCERY; M-GROCERY-PRICING; R-COMPARE-GROCERY-DEALS.roles;
-       R-COMPARE-GROCERY-DEALS.eligibility; R-NO-FABRICATION.
+       R-COMPARE-GROCERY-DEALS.eligibility; R-GROCERY-PRICING.offer; R-NO-FABRICATION.
 KEYWORDS: Х5 Клуб, combined minimum, restricted quotes, unconfirmed terms.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   native_terms: Project independent quotes without separating joint card and pack requirements.
   offer_candidate: Accept plain MarketOffer facts even without any native observation.
+  checkout_promotions: Project typed terms for the exact listing supplied by a profile checkout.
   collect_native / observe_native: Capture only normalized facts during a scoped deal search.
   transfer_native: Rebind each captured record to exactly one annotated copy, retaining its receipt.
+  observed_candidate: Look up only the supplied offer object, falling back to its ordinary facts.
 END_MODULE_MAP
 """
 
@@ -274,6 +276,19 @@ def collect_native() -> Iterator[dict[int, DealCandidate]]:
         records.clear()
 
 
+def checkout_promotions(offer: MarketOffer, native: object) -> tuple[OfferPromotion, ...]:
+    """Checkout uses the adapter row directly; deal evidence has separate binding checks below."""
+    return native_promotions(
+        offer,
+        card_price_rub=getattr(native, "card_price_rub", None),
+        promo_condition=getattr(native, "promo_condition", None),
+        promotion_scope=native_scope(offer.source, native),
+        wholesale_price_rub=getattr(native, "wholesale_price_rub", None),
+        wholesale_min_qty=getattr(native, "wholesale_min_qty", None),
+        first_order_price_rub=getattr(native, "first_order_price_rub", None),
+    )
+
+
 def _bound_promotions(offer: MarketOffer, item: object) -> tuple[OfferPromotion, ...]:
     """Use the same typed evidence as the checkout, never a card-like field or display label alone."""
     if not isinstance(item, BaseModel):
@@ -382,6 +397,17 @@ def transfer_native(outcome: SourceOutcome, original: list[MarketOffer], annotat
             region=outcome.region,
             location=getattr(outcome, "location", None),
         )
+
+
+def observed_candidate(native: dict[int, DealCandidate], offer: MarketOffer, outcome: SourceOutcome) -> DealCandidate:
+    """The record holds its offer alive. Only transfer_native can move the binding to an annotated copy."""
+    candidate = native.get(id(offer)) or offer_candidate(offer)
+    return replace(
+        candidate,
+        observed_at=outcome.observed_at,
+        region=outcome.region,
+        location=getattr(outcome, "location", None),
+    )
 
 
 # END_BLOCK_OBSERVER

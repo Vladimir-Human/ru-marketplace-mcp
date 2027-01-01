@@ -3,7 +3,7 @@
 START_MODULE_CONTRACT
 PURPOSE: Share optional eligibility, freshness and location settings without changing the standard price.
 SCOPE: One request and its child tasks. Never record a profile, personal coordinates or payment details.
-DEPENDS: checkout_context, freshness, grocery_location, offer_flow, models_output and mcp_core.errors.
+DEPENDS: checkout_context, deal_adapters, freshness, grocery_location, offer_flow, models_output and mcp_core.errors.
 LINKS: M-COMPARE-SHOPPING; R-COMPARE-CHECKOUT; R-OFFER-FRESHNESS; R-GROCERY-LOCATION; R-COMPARE-BASKET.interruption; R-COMPARE-BASKET.freshness.
 KEYWORDS: gated card, search coverage, checkout scope.
 END_MODULE_CONTRACT
@@ -11,7 +11,7 @@ START_MODULE_MAP
   scenario: Validate once and release all context on cancellation, validation failure or return.
   priced: Pass the source gate and basket shortlist to verification before fitting; record once and recheck age.
   _display: Fit the report and any personalized pricing from the same current set of receipts.
-  retain_terms: Preserve structured quote roles before adapters discard native item details.
+  retain_terms: Observe deals independently; attach checkout promotions only for a requested profile.
 END_MODULE_MAP
 """
 
@@ -26,11 +26,10 @@ from mcp_core.errors import BadRequestError, raise_tool_error
 from pydantic import BaseModel, ConfigDict, Field
 
 from compare_connector.checkout_context import CheckoutRequest, parse_checkout
-from compare_connector.deal_adapters import observe_native
+from compare_connector.deal_adapters import checkout_promotions, observe_native
 from compare_connector.decide import _fit_answer
 from compare_connector.freshness import CardGate, FreshnessPolicy, VerifyOffer, observe_card_terms
 from compare_connector.grocery_location import card_check_location, grocery_location, located_card
-from compare_connector.grocery_pricing import native_promotions, native_scope
 from compare_connector.models_output import CompareResponse, MarketOffer
 from compare_connector.offer_flow import CardShortlist, at_publication, observed_source, qualify
 from compare_connector.unit_price import SortBy
@@ -135,12 +134,4 @@ def retain_terms(offer: MarketOffer, native: Any) -> None:
     settings = _current.get()
     if settings is None or settings.checkout is None or settings.checkout.profile is None:
         return
-    offer.promotions = native_promotions(
-        offer,
-        card_price_rub=getattr(native, "card_price_rub", None),
-        promo_condition=getattr(native, "promo_condition", None),
-        promotion_scope=native_scope(offer.source, native),
-        wholesale_price_rub=getattr(native, "wholesale_price_rub", None),
-        wholesale_min_qty=getattr(native, "wholesale_min_qty", None),
-        first_order_price_rub=getattr(native, "first_order_price_rub", None),
-    )
+    offer.promotions = checkout_promotions(offer, native)
