@@ -1213,6 +1213,7 @@
     <test file="packages/compare-connector/tests/test_checkout_receipts.py" name="test_different_native_package_units_are_not_equivalent" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_receipts.py" name="test_selected_pack_does_not_restore_a_conflicting_title_measurement" requirements="R-COMPARE-CHECKOUT.basket" />
     <test file="packages/compare-connector/tests/test_checkout_receipts.py" name="test_selected_sku_keeps_its_own_size_price_evidence_and_minimum" requirements="R-COMPARE-CHECKOUT.delivery" />
+    <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_compare_prices_keeps_the_requested_outlier_pool_before_checkout_excludes_unavailable_offers" requirements="R-COMPARE-CHECKOUT.shelf" />
     <test file="packages/compare-connector/tests/test_grocery_requests.py" name="test_public_member_quote_never_replaces_the_base_comparison" requirements="R-COMPARE-CHECKOUT.basket,R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_pickup_legacy.py" name="test_retained_legacy_basket_keeps_pickup_on_the_nonwinning_store_line" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_either_uses_eligible_pickup_even_when_delivery_is_cheaper" requirements="R-COMPARE-CHECKOUT.delivery" />
@@ -1257,6 +1258,7 @@
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_age_shortlist_cannot_launder_an_outlier_by_removing_the_rest_of_the_pool" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_shelf_excludes_non_prices_unavailable_outliers_and_mismatched_quantities_before_member_ranking" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_a_cheap_true_match_or_a_thin_set_is_kept" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
+    <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_compare_prices_keeps_the_requested_outlier_pool_before_checkout_excludes_unavailable_offers" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_compare_prices_names_the_skipped_outlier_which_stays_cheapest" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_comparable_outlier.py" name="test_leading_offers_under_a_quarter_of_the_median_are_split_off" requirements="R-COMPARE-COMPARABLE-OUTLIER" />
     <test file="packages/compare-connector/tests/test_offer_flow.py" name="test_freshness_filter_does_not_resurrect_a_suspicious_comparable_outlier" requirements="R-COMPARE-COMPARABLE-OUTLIER" />

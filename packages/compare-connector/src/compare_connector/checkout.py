@@ -5,12 +5,14 @@ PURPOSE: Compare like-for-like merchandise and full charged alternatives while r
 SCOPE: Pure, request-local and bounded; price existing evidence only, never request or infer terms.
 DEPENDS: basket (lazy), basket_lines, basket_promotions, checkout_context, decide, delivery, delivery_options,
          freshness, grocery_pricing, models_output, promotion_rules, query_norm, mcp_core.redact; dataclasses, itertools, math.
-LINKS: M-COMPARE-CHECKOUT; M-COMPARE-BASKET; R-COMPARE-CHECKOUT.shelf; R-COMPARE-CHECKOUT.basket;
-       R-COMPARE-CHECKOUT.delivery; R-COMPARE-CHECKOUT.budget; R-COMPARE-BASKET.store; R-COMPARE-BASKET.delivery; R-NO-FABRICATION.
-KEYWORDS: conflicting pack size, storefront, merchandise minima.
+LINKS: M-COMPARE-CHECKOUT; M-COMPARE-BASKET; R-COMPARE-CHECKOUT.shelf; R-COMPARE-COMPARABLE-OUTLIER;
+       R-COMPARE-CHECKOUT.basket; R-COMPARE-CHECKOUT.delivery; R-COMPARE-CHECKOUT.budget;
+       R-COMPARE-BASKET.store; R-COMPARE-BASKET.delivery; R-NO-FABRICATION.
+KEYWORDS: conflicting pack size, storefront, merchandise minima, sold-out price.
 END_MODULE_CONTRACT
 START_MODULE_MAP
-  personalized_shelf: Independent buyer order on the same comparable everyday candidates.
+  _reported: Bound the evidence and record coverage gaps without filtering stock.
+  personalized_shelf: Apply the ordinary outlier check before excluding unavailable offers from both ranks.
   _Pick.detail: Bind the receipt to the selected SKU without reviving a disputed measurement.
   _line_options / _catalog: Keep SKU alternatives until whole-pack, stock, store and fee checks.
   _Quotes: Price one distinct group once through the shared promotion engine.
@@ -75,7 +77,7 @@ def _reported(response: CompareResponse, gaps: set[str]) -> list[MarketOffer]:
         or any(w.startswith("info:offers_omitted:") for w in response.warnings)
     ):
         gaps.add("offers_omitted")
-    return [offer for offer in response.offers[:_MAX_ALTERNATIVES] if offer.in_stock is not False]
+    return response.offers[:_MAX_ALTERNATIVES]
 
 
 def _usable(offer: MarketOffer, in_stock_only: bool, freshness: FreshnessPolicy | None, gaps: set[str]) -> bool:
@@ -124,8 +126,9 @@ def personalized_shelf(
     gaps: set[str] = set()
     candidates = _reported(response, gaps)
     rows: list[ShelfOffer] = []
+    # A sold-out price can establish the ordinary outlier floor unless the caller requested stock only.
     for offer in comparable_offers(response.query, candidates, in_stock_only=in_stock_only):
-        if not _usable(offer, in_stock_only, freshness, gaps):
+        if offer.in_stock is False or not _usable(offer, in_stock_only, freshness, gaps):
             continue
         price = price_offer(offer, profile=profile)
         if price.effective_price_rub is None:
@@ -352,7 +355,7 @@ def _catalog(
 ) -> _Catalog:
     choices: _Catalog = {}
     for position, (query, response) in enumerate(zip(queries, responses, strict=True), 1):
-        rows = _reported(response, gaps)
+        rows = [offer for offer in _reported(response, gaps) if offer.in_stock is not False]
         for pick in _line_options(position, query, rows, plan, request.profile, in_stock_only, freshness, gaps):
             choices.setdefault(pick.key, {}).setdefault(position, []).append(pick)
     rated = {(r.source, r.store_key) for r in request.delivery.rates} if request.delivery else set()
