@@ -6,6 +6,7 @@
 # SCOPE: Pure domain examples, committed native captures, and offline callback boundaries only.
 # DEPENDS: pytest, fastmcp, pydantic, mcp_core registry/errors, compare_connector and registered native parsers.
 # LINKS: M-GROCERY-ADVISOR; M-ADVISOR-MODELS; M-PEREKRESTOK-PARSER; R-GROCERY-ADVISOR; R-OFFLINE; R-INPUT-TRUST.
+#        M-MAGNIT-PARSER; M-LENTA-PARSER; R-GROCERY-ADVISOR.evidence; R-GROCERY-ADVISOR.exclusions.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # Request and ranking tests: Validate strict inputs and distinguish label merit, coverage and pack costs.
@@ -13,6 +14,7 @@
 # _fixture / _coffee: Reuse pinned captures and actual registry models without inventing markup.
 # _perekrestok_coffee: Exercise repeated, incomplete and complete native display values before exclusion screening.
 # _perekrestok_evidence: Check scoring conflicts, native row bounds and warning aliases through the public model.
+# _mapped_coffee: Compare ordered native feature maps, same-value controls, losses and conflicting declarations.
 # Source tests: Replay native search/card through the public adapters and isolate interrupted reads.
 # END_MODULE_MAP
 
@@ -565,6 +567,167 @@ def test_mismatched_card_is_not_evidence(change: dict) -> None:
 
 
 # END_BLOCK_NATIVE_EVIDENCE
+
+
+# START_BLOCK_NATIVE_LABEL_MAPS
+def _mapped_coffee(
+    source: str, rows: list[tuple], pid: str = "1234567"
+) -> tuple[ProductEvidence, dict[str, str], list[str]]:
+    """Project ordered native rows through the public card, without relying on separate parser notices."""
+    store = ""
+    if source == "perekrestok":
+        card, notes = _perekrestok_coffee(pid, [(k, v if isinstance(v, list) else [v]) for k, v in rows])
+        fields = card["features"]
+    else:
+        native = import_module(BY_NAME[source].module)
+        attrs = [{"name": title, "value": value} for title, value in rows]
+        raw = {"id": pid, "name": "Кофе зерновой, 250 г"}
+        if source == "magnit":
+            store = "992301"
+            table = {"type": "tableType", "name": "Характеристики", "parameters": attrs[1:]}
+            raw.update(storeCode=store, price=49900, quantity=1, details=[attrs[0], table])
+            parsed, notes = native.parser.parse_card(raw, product_id=pid, store_code=store)
+            card = native.MagnitCardResponse(**parsed).model_dump(mode="json")
+            fields = card["characteristics"]
+        else:
+            assert source == "lenta"
+            raw.update(prices={"price": 49900}, count=1, attributes=attrs)
+            parsed, notes = native.parser.parse_card(raw, product_id=pid)
+            card = native.LentaCardResponse(**parsed).model_dump(mode="json")
+            fields = card["attributes"]
+    offer = MarketOffer(source=source, product_id=pid, title=card["title"], store_key=store)
+    return card_evidence(offer, card), fields, notes
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.evidence", "R-GROCERY-ADVISOR.ranking", "R-OFFLINE")
+@pytest.mark.parametrize("source", ["magnit", "lenta"])
+@pytest.mark.parametrize("repeat", [False, True], ids=["conflict", "normalized-third-row"])
+def test_mapped_product_conflict_cannot_score_or_be_revived(source: str, repeat: bool) -> None:
+    base = [("Состав", "кофе"), ("Сорт кофе", "100% арабика")]
+    other = ("СОРТ КОФЕ:" if repeat else "Сорт кофе", "100% робуста")
+    bad, fields, notes = _mapped_coffee(source, [*base, other, *([base[1]] if repeat else [])])
+    control, _, clean = _mapped_coffee(source, [*base, base[1]], "1234568")
+    result = evaluate_products(AdvisorRequest(query="кофе"), [bad, control])
+    rows = {item.product_id: item for item in result.products}
+    rejected, accepted = rows[bad.product_id], rows[control.product_id]
+    assert (rejected.decision, rejected.quality_score, rejected.facts) == ("unknown", 1, {"ingredients": "кофе"})
+    assert not fields.keys() - {"Состав"} and any(note.startswith("info:incomplete_labels:") for note in notes)
+    assert accepted.quality_score == 3 and accepted.facts["coffee_variety"] == "100% арабика" and not clean
+    assert result.best_quality == result.best_budget == accepted.ref and rejected.compare_query is None
+    assert not accepted.alternatives and rejected.alternatives == [accepted.ref]
+
+
+_COFFEE_LABELS = [("Состав", "кофе"), ("Сорт кофе", "Арабика"), ("Не содержит следов", "арахис")]
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions", "R-GROCERY-ADVISOR.ranking", "R-OFFLINE")
+@pytest.mark.parametrize(
+    ("heading", "next_value"), [("Может содержать", "соя"), ("Аллергены", "соя"), ("Состав", "кофе")]
+)
+def test_lenta_repeated_declaration_cannot_erase_peanut(heading: str, next_value: str) -> None:
+    rows = [*_COFFEE_LABELS, (heading, "арахис"), (heading, next_value)]
+    warned, fields, notes = _mapped_coffee("lenta", rows)
+    result = evaluate_products(AdvisorRequest(query="кофе", exclude_ingredients=["арахис"]), [warned])
+    [row] = result.products
+    assert (row.decision, row.restriction.status, row.restriction.matched) == ("avoid", "excluded", ["арахис"])
+    assert "арахис" in fields[heading] and next_value in fields[heading] and "Не содержит следов" not in fields
+    assert any(note.startswith("info:incomplete_labels:") for note in notes)
+    assert row.facts["coffee_variety"] == "Арабика" and "trace_free" not in row.facts
+    assert result.best_quality is result.best_budget is result.best_value is row.compare_query is None
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions", "R-GROCERY-ADVISOR.ranking", "R-OFFLINE")
+@pytest.mark.parametrize(("source", "size"), [("perekrestok", 81), ("magnit", 181), ("lenta", 181)])
+@pytest.mark.parametrize("reverse", [False, True], ids=["readable-first", "readable-last"])
+def test_mapped_warning_survives_clipped_same_heading(source: str, size: int, reverse: bool) -> None:
+    base = [*_COFFEE_LABELS[:2], ("Не содержит следов", "арахис, кунжут")]
+    warnings = [("Аллергены", "арахис"), ("Аллергены", "а" * size)]
+    if reverse:
+        warnings.reverse()
+    bad, _, notes = _mapped_coffee(source, [*base, *warnings])
+    good, _, clean = _mapped_coffee(source, [*base, base[-1], ("Аллергены", "соя"), ("Аллергены", "соя")], "1234568")
+    request = AdvisorRequest(query="кофе", exclude_ingredients=["арахис", "кунжут"])
+    result = evaluate_products(request, [bad, good])
+    accepted, rejected = result.products
+    assert (rejected.decision, rejected.restriction.status) == ("avoid", "excluded")
+    assert rejected.restriction.matched == ["арахис"] and rejected.restriction.unknown == ["кунжут"]
+    assert rejected.facts["allergens"] == "арахис" and "trace_free" not in rejected.facts
+    assert rejected.facts["coffee_variety"] == "Арабика" and rejected.compare_query is None and notes
+    assert accepted.restriction.status == "no_match" and accepted.facts["allergens"] == "соя" and not clean
+    assert result.best_quality == result.best_budget == accepted.ref and result.best_value in (None, accepted.ref)
+    assert not accepted.alternatives and rejected.alternatives == [accepted.ref]
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions", "R-INPUT-TRUST", "R-OFFLINE")
+@pytest.mark.parametrize(
+    "extra",
+    [
+        [("Может содержать", "")],
+        [("Может содержать", ["соя", "арахис"])],
+        [("НЕ СО\u200bДЕРЖИТ СЛЕДОВ:", "соя"), ("Не содержит следов", "арахис")],
+        [*((f"Поле {i}", "A") for i in range(22)), ("Аллергены", "outside-limit")],
+    ],
+    ids=["empty", "partial", "conflicting-negative", "overflow"],
+)
+def test_lenta_loss_never_leaves_a_trace_free_claim(extra: list[tuple[str, object]]) -> None:
+    product, fields, notes = _mapped_coffee("lenta", [*_COFFEE_LABELS, *extra])
+    result = evaluate_products(AdvisorRequest(query="кофе", exclude_ingredients=["арахис"]), [product])
+    [row] = result.products
+    assert (row.decision, row.restriction.status, row.restriction.unknown) == ("unknown", "unknown", ["арахис"])
+    assert "trace_free" not in row.facts and "Не содержит следов" not in fields and notes
+    assert len(fields) <= 25 and "outside-limit" not in json.dumps([fields, notes])
+    assert row.quality_score == 3 and result.best_quality is result.best_budget is result.best_value is None
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions", "R-INPUT-TRUST", "R-OFFLINE")
+@pytest.mark.parametrize("source", ["magnit", "lenta"])
+def test_mapped_container_heading_is_not_an_explicit_negative(source: str) -> None:
+    ambiguous = (["Не содержит следов", "Аллергены"], "арахис")
+    product, fields, notes = _mapped_coffee(source, [*_COFFEE_LABELS[:2], ambiguous])
+    result = evaluate_products(AdvisorRequest(query="кофе", exclude_ingredients=["арахис"]), [product])
+    [row] = result.products
+    assert row.decision == row.restriction.status == "unknown"
+    assert "Не содержит следов" not in fields and "trace_free" not in row.facts and notes
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions", "R-INPUT-TRUST", "R-OFFLINE")
+@pytest.mark.parametrize("source", ["magnit", "lenta", "perekrestok"])
+def test_mapped_unreadable_sibling_cannot_hide_a_readable_warning(source: str) -> None:
+    rows = [*_COFFEE_LABELS, ("Может содержать", "арахис"), ("Может содержать", "со\x00я")]
+    product, _, notes = _mapped_coffee(source, rows)
+    result = evaluate_products(AdvisorRequest(query="кофе", exclude_ingredients=["арахис"]), [product])
+    [row] = result.products
+    assert (row.decision, row.restriction.matched) == ("avoid", ["арахис"])
+    assert row.facts["possible_traces"] == "арахис" and "trace_free" not in row.facts and notes
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.evidence", "R-OFFLINE")
+@pytest.mark.parametrize(
+    ("source", "heading", "fact"),
+    [
+        ("magnit", "Производитель", "manufacturer"),
+        ("lenta", "Страна", "origin"),
+        ("lenta", "Условия хранения", "storage"),
+    ],
+)
+def test_mapped_direct_field_cannot_restore_a_dispute(source: str, heading: str, fact: str) -> None:
+    rows = [("Состав", "кофе"), (heading, "A"), (heading, "B"), (heading, "A")]
+    product, fields, notes = _mapped_coffee(source, rows)
+    [row] = evaluate_products(AdvisorRequest(query="кофе"), [product]).products
+    assert fact not in row.facts and heading not in fields and notes
+    assert row.quality_score == 1 and row.decision == "unknown"
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions", "R-OFFLINE")
+def test_mapped_one_display_list_cannot_discard_a_whole_warning() -> None:
+    rows = [*_COFFEE_LABELS, ("Аллергены", ["арахис", "а" * 81])]
+    product, fields, notes = _mapped_coffee("perekrestok", rows)
+    [row] = evaluate_products(AdvisorRequest(query="кофе", exclude_ingredients=["арахис"]), [product]).products
+    assert row.restriction.matched == ["арахис"] and row.decision == "avoid"
+    assert fields["Аллергены"] == "арахис" and "Не содержит следов" not in fields and notes
+
+
+# END_BLOCK_NATIVE_LABEL_MAPS
 
 
 # START_BLOCK_SOURCES

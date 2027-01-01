@@ -4,13 +4,14 @@
 # PURPOSE: Keep user constraints, untrusted catalog facts and derived advice distinct.
 # SCOPE: Validate the grocery vocabulary and bounds; no I/O, nutrition inference or price comparison.
 # REQUIREMENTS: R-GROCERY-ADVISOR.request; R-GROCERY-ADVISOR.evidence; R-GROCERY-LOCATION.input; R-INPUT-TRUST.
-# DEPENDS: Pydantic, mcp_core.grocery_location, source_selection, sources, text_norm; compare_connector.models_output.
-# LINKS: M-ADVISOR-MODELS; M-GROCERY-ADVISOR; M-SOURCES; M-TEXT-NORM.
+# DEPENDS: Pydantic, mcp_core.grocery_labels, grocery_location, source_selection, sources; compare_connector.models_output.
+# LINKS: M-ADVISOR-MODELS; M-GROCERY-ADVISOR; M-GROCERY-LABELS; M-SOURCES.
+# KEYWORDS: native headings, rubric evidence, veto terms.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # fold / categories: Shared literal RU/EN catalog matching, not a general natural-language interpreter.
 # AdvisorRequest: Validate grocery sources and separate private exclusions from the public search terms.
-# ProductEvidence: Strict projection of one identified card; no ratings, descriptions, or arbitrary fields.
+# ProductEvidence: Strict projection of one identified card using the shared label vocabulary.
 # Restriction / ProductAdvice / AdvisorResponse: Separate the hard veto, rubric and optional price picks.
 # END_MODULE_MAP
 
@@ -19,39 +20,17 @@ from __future__ import annotations
 import re
 from typing import Annotated, Any, Literal, Self
 
+from mcp_core.grocery_labels import Fact as Fact
+from mcp_core.grocery_labels import fold as fold
 from mcp_core.grocery_location import normalize_location
 from mcp_core.source_selection import canonical
 from mcp_core.sources import CATEGORY_PRESETS
-from mcp_core.text_norm import normalize_text
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from compare_connector.models_output import SourceOutcome
 
 Category = Literal["olive_oil", "coffee", "cheese", "dairy"]
 Decision = Literal["recommended", "avoid", "unknown", "over_budget", "unavailable", "not_relevant"]
-Fact = Literal[
-    "ingredients",
-    "allergens",
-    "possible_traces",
-    "trace_free",
-    "origin",
-    "manufacturer",
-    "packaging",
-    "storage",
-    "shelf_life",
-    "grade",
-    "harvest",
-    "region",
-    "acidity",
-    "coffee_variety",
-    "roast",
-    "roast_date",
-    "cheese_type",
-    "milk_type",
-    "aging",
-    "starter",
-    "processing",
-]
 Positive = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 Ingredient = Annotated[
     str, Field(min_length=1, max_length=60, pattern=r"^[a-zA-Zа-яА-ЯёЁ0-9]+(?:[ -][a-zA-Zа-яА-ЯёЁ0-9]+)*$")
@@ -63,10 +42,6 @@ _CATEGORIES: dict[Category, str] = {
     "cheese": r"\b(?:сыр|cheese)\b",
     "dairy": r"\b(?:молоко|кефир|йогурт|ряженка|творог|сметана|сливки|milk|yogurt|kefir)\b",
 }
-
-
-def fold(text: str) -> str:
-    return " ".join(normalize_text(text).casefold().replace("ё", "е").split())
 
 
 def categories(text: str) -> set[Category]:

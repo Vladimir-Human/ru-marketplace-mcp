@@ -2385,6 +2385,8 @@
   </requirement>
   <requirement id="R-GROCERY-ADVISOR" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_advisor_conflicts.py" name="test_conflict_cannot_become_a_pick_or_alternative" requirements="R-GROCERY-ADVISOR.exclusions,R-GROCERY-ADVISOR.ranking" />
+    <test file="packages/compare-connector/tests/test_advisor_conflicts.py" name="test_readable_composition_survives_clipped_duplicate" requirements="R-GROCERY-ADVISOR.exclusions" />
+    <test file="packages/compare-connector/tests/test_advisor_conflicts.py" name="test_standalone_and_table_composition_share_the_same_veto" requirements="R-GROCERY-ADVISOR.exclusions" />
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_advisor_retains_labels_but_only_prices_at_the_returned_place" requirements="R-GROCERY-ADVISOR.evidence" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_a_lookalike_in_a_grade_is_not_a_confirmed_class" requirements="R-GROCERY-ADVISOR.evidence" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_absent_price_validation_warnings_do_not_discard_usable_ingredients" requirements="R-GROCERY-ADVISOR.evidence" />
@@ -2400,7 +2402,15 @@
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_invalid_request_rejected_before_dispatch" requirements="R-GROCERY-ADVISOR.request" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_large_sample_omits_whole_items_and_keeps_references_valid" requirements="R-GROCERY-ADVISOR.ranking" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_lavka_allergen_tags_prove_a_mention_not_absence_of_other_traces" requirements="R-GROCERY-ADVISOR.evidence,R-GROCERY-ADVISOR.exclusions" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_lenta_loss_never_leaves_a_trace_free_claim" requirements="R-GROCERY-ADVISOR.exclusions" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_lenta_repeated_declaration_cannot_erase_peanut" requirements="R-GROCERY-ADVISOR.exclusions,R-GROCERY-ADVISOR.ranking" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_magnit_public_warning_overrides_trace_free_claim" requirements="R-GROCERY-ADVISOR.exclusions,R-GROCERY-ADVISOR.ranking" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_container_heading_is_not_an_explicit_negative" requirements="R-GROCERY-ADVISOR.exclusions" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_direct_field_cannot_restore_a_dispute" requirements="R-GROCERY-ADVISOR.evidence" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_one_display_list_cannot_discard_a_whole_warning" requirements="R-GROCERY-ADVISOR.exclusions" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_product_conflict_cannot_score_or_be_revived" requirements="R-GROCERY-ADVISOR.evidence,R-GROCERY-ADVISOR.ranking" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_unreadable_sibling_cannot_hide_a_readable_warning" requirements="R-GROCERY-ADVISOR.exclusions" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_warning_survives_clipped_same_heading" requirements="R-GROCERY-ADVISOR.exclusions,R-GROCERY-ADVISOR.ranking" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mismatched_card_is_not_evidence" requirements="R-GROCERY-ADVISOR.sources" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_native_coffee_trace_warning_cannot_grant_clearance" requirements="R-GROCERY-ADVISOR.exclusions" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_native_feature_ceiling_and_unconfirmed_price_basis_fail_closed" requirements="R-GROCERY-ADVISOR.exclusions" />
@@ -2738,6 +2748,9 @@
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_coffee_uses_structured_bean_and_roast_not_popularity_or_description" requirements="R-INPUT-TRUST" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_dispatch_never_follows_an_unrequested_source_or_a_seller_url" requirements="R-INPUT-TRUST" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_invalid_request_rejected_before_dispatch" requirements="R-INPUT-TRUST" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_lenta_loss_never_leaves_a_trace_free_claim" requirements="R-INPUT-TRUST" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_container_heading_is_not_an_explicit_negative" requirements="R-INPUT-TRUST" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_unreadable_sibling_cannot_hide_a_readable_warning" requirements="R-INPUT-TRUST" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mismatched_card_is_not_evidence" requirements="R-INPUT-TRUST" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_only_selected_store_handles_are_admissible_even_for_pure_evaluation" requirements="R-INPUT-TRUST" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_perekrestok_partial_features_stay_bounded_without_echoing_unreadable_values" requirements="R-INPUT-TRUST" />
@@ -4010,6 +4023,8 @@
     <test file="packages/compare-connector/tests/benchmark/test_grocery.py" name="test_capture_coverage_is_distinct_from_domain_and_whole_catalog_coverage" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/benchmark/test_grocery_costs.py" name="test_discovery_filters_actual_promotions_not_native_badges" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_advisor_conflicts.py" name="test_conflict_cannot_become_a_pick_or_alternative" requirements="R-OFFLINE" />
+    <test file="packages/compare-connector/tests/test_advisor_conflicts.py" name="test_readable_composition_survives_clipped_duplicate" requirements="R-OFFLINE" />
+    <test file="packages/compare-connector/tests/test_advisor_conflicts.py" name="test_standalone_and_table_composition_share_the_same_veto" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_deal_adapters.py" name="test_metro_real_registry_and_search_use_online_tier_not_offline_minimum" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_deal_adapters.py" name="test_observer_is_call_local_and_not_needed_for_regular_offers" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_search_resolves_confirmed_promotion_denial_before_filters" requirements="R-OFFLINE" />
@@ -4018,7 +4033,15 @@
     <test file="packages/compare-connector/tests/test_deals.py" name="test_search_does_not_read_local_history_for_rejected_or_repeated_products" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_deals.py" name="test_search_history_failure_does_not_discard_public_prices_or_expose_raw_detail" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_feedback_replay.py" name="test_approved_magnit_replay_preserves_exact_pack_at_one_store_and_enters_grocery_suite" requirements="R-OFFLINE" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_lenta_loss_never_leaves_a_trace_free_claim" requirements="R-OFFLINE" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_lenta_repeated_declaration_cannot_erase_peanut" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_magnit_public_warning_overrides_trace_free_claim" requirements="R-OFFLINE" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_container_heading_is_not_an_explicit_negative" requirements="R-OFFLINE" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_direct_field_cannot_restore_a_dispute" requirements="R-OFFLINE" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_one_display_list_cannot_discard_a_whole_warning" requirements="R-OFFLINE" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_product_conflict_cannot_score_or_be_revived" requirements="R-OFFLINE" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_unreadable_sibling_cannot_hide_a_readable_warning" requirements="R-OFFLINE" />
+    <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_mapped_warning_survives_clipped_same_heading" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_native_public_callbacks_read_only_search_and_one_card" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_perekrestok_disputed_variety_is_not_a_recommendation_fact" requirements="R-OFFLINE" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_perekrestok_native_warning_loss_vetoes_picks_and_alternatives" requirements="R-OFFLINE" />

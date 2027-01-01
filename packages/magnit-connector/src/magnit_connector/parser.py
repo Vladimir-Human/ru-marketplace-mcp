@@ -24,10 +24,10 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
 # START_MODULE_CONTRACT
 # PURPOSE: Parse Magnit webgate v2 search and card JSON into normalized dicts with grocery price/weight truth.
 # SCOPE: Host/ID/store-code validation, challenge detection, kopeck-to-RUB coercion, loyalty/weight/unit parsing.
-# DEPENDS: stdlib decimal,math,re,typing; mcp_core.kit, mcp_core.resilience, mcp_core.text_norm.
+# DEPENDS: stdlib decimal,math,re,typing; mcp_core.grocery_labels, mcp_core.kit, mcp_core.resilience, mcp_core.text_norm.
 # LINKS: M-MAGNIT; M-MAGNIT-PARSER; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS.
-#        R-MAGNIT-CONNECTOR.weighted.
-# KEYWORDS: shelf step, table weight, fractional grams.
+#        M-GROCERY-LABELS; R-MAGNIT-CONNECTOR.weighted; R-GROCERY-ADVISOR.evidence; R-GROCERY-ADVISOR.exclusions.
+# KEYWORDS: shelf step, table weight, fractional grams, disputed headings, warning clauses.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # extract_product_id: Validate a numeric Magnit goods ID or host-checked magnit.ru /product/<id> URL.
@@ -37,7 +37,7 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
 # looks_like_challenge: Detect ServicePipe or WAF HTML challenge shells on non-JSON replies.
 # _shelf_step_g: Keep only explicit whole grams that agree with the reported shelf mass.
 # parse_search: Keep the observed storeCode separate from the request fallback (R-GROCERY-LOCATION.evidence).
-# _parse_details_blocks: Preserve label conflicts without certifying incomplete exclusions (R-GROCERY-ADVISOR.exclusions).
+# _parse_details_blocks: Preserve named risks while suppressing disputed properties and incomplete negatives.
 # parse_card: Parse GET /webgate/v2/goods/{id}/stores/{storeCode} JSON into card detail and warnings.
 # END_MODULE_MAP
 
@@ -49,6 +49,14 @@ from decimal import Decimal
 from typing import Any
 
 from mcp_core import resilience as R
+from mcp_core.grocery_labels import (
+    COMPOSITION_LIMIT,
+    INGREDIENT_LIMIT,
+    LabelMap,
+    label_fact,
+    label_name,
+    whole_declarations,
+)
 from mcp_core.kit import host_checked_id, page_link, url_on_hosts
 from mcp_core.text_norm import normalize_text
 
@@ -408,9 +416,7 @@ def parse_search(payload: Any, *, store_code: str) -> dict[str, Any]:
     }
 
 
-_COMPOSITION_LIMIT = 1000
 _CHARACTERISTICS_LIMIT = 25
-_TRACE_FREE = "не содержит следов"
 # Only known group titles are structural. An unfamiliar group can itself be an
 # empty warning, even if the block uses a table rather than a string value.
 _DETAIL_GROUPS = {
@@ -420,78 +426,50 @@ _DETAIL_GROUPS = {
 }
 
 
-def _label_name(name: str) -> str:
-    # Match the spelling seen by the advisor, including whitespace and a trailing colon.
-    return " ".join(normalize_text(name).casefold().replace("ё", "е").split()).removesuffix(":").rstrip()
-
-
-def _join_declarations(previous: str, value: str) -> str:
-    """Keep distinct risk statements in separate clauses, within the composition display budget."""
-    if len(previous) >= _COMPOSITION_LIMIT:
-        return previous[:_COMPOSITION_LIMIT]
-    prefix = previous + "; " if previous else ""
-    return (prefix + value[:_COMPOSITION_LIMIT])[:_COMPOSITION_LIMIT]
-
-
 def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
     """Extract description, composition, nutrition_per_100g, brand, manufacturer, characteristics, and kg weight."""
     description = ""
     composition = ""
     brand = ""
-    manufacturer = ""
+    manufacturer_key = ""
     weight_from_table_g: int | None = None
     nutrition: dict[str, str] = {}
-    characteristics: dict[str, str] = {}
-    incomplete = False
-
-    def record_label(name: str, value: object) -> None:
-        nonlocal incomplete
-        # flatten_text selects a single element from a list/object. A partial declaration
-        # cannot support a negative claim, even beside a separate, complete composition.
-        if not name or not isinstance(value, str) or not (text := value.strip()):
-            incomplete = True
-            return
-        if len(text) > _COMPOSITION_LIMIT:
-            incomplete = True
-            text = text[:_COMPOSITION_LIMIT]
-        previous = characteristics.get(name)
-        if previous is None:
-            if len(characteristics) >= _CHARACTERISTICS_LIMIT:
-                incomplete = True
-                return
-            characteristics[name] = text
-        elif previous != text:
-            incomplete = True
-            # Keep named risks visible to the veto. Never union different trace-free lists.
-            if _label_name(name) != _TRACE_FREE:
-                characteristics[name] = _join_declarations(previous, text)
+    labels = LabelMap(_CHARACTERISTICS_LIMIT, retain_unknown=True)
 
     for block in _as_list(raw_details):
         if not isinstance(block, dict):
+            labels.incomplete = True
             continue
-        bname = (R.flatten_text(block.get("name")) or "").strip()
+        raw_name = block.get("name")
+        if raw_name is not None and not isinstance(raw_name, str):
+            labels.incomplete = True
+        bname = raw_name.strip() if isinstance(raw_name, str) else ""
         raw_btype = block.get("type")
         btype = raw_btype.strip() if isinstance(raw_btype, str) else ""
         bval = (R.flatten_text(block.get("value")) or "").strip()
-        label = _label_name(bname)
+        label = label_name(bname)
 
         if label == "описание":
             if bval and not description:
                 description = bval[:1500]
         elif label == "состав":
             if not isinstance(block.get("value"), str) or not bval:
-                incomplete = True
+                labels.incomplete = True
             elif composition != bval:
-                if composition or len(bval) > _COMPOSITION_LIMIT:
-                    incomplete = True
-                composition = _join_declarations(composition, bval)
+                if composition or len(bval) > COMPOSITION_LIMIT:
+                    labels.incomplete = True
+                composition = (
+                    whole_declarations([composition, bval], "; ", INGREDIENT_LIMIT)
+                    if composition
+                    else bval[:COMPOSITION_LIMIT]
+                )
         elif "value" in block or label not in _DETAIL_GROUPS.get(btype, set()):
             # The advisor, not the parser, interprets unfamiliar standalone declarations.
             # Do not promote a standalone negative into a new source of clearance.
-            if label == _TRACE_FREE:
-                incomplete = True
+            if label_fact(label) == "trace_free":
+                labels.incomplete = True
             else:
-                record_label(bname, block.get("value"))
+                labels.add(bname, block.get("value"), limit=COMPOSITION_LIMIT)
 
         if btype == "nutritionFactsType":
             for p in _as_list(block.get("parameters")):
@@ -503,24 +481,24 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
                     nutrition[pn] = pv
         elif btype == "tableType":
             for p in _as_list(block.get("parameters")):
-                if not isinstance(p, dict):
+                if not isinstance(p, dict) or not isinstance(p.get("name"), str):
+                    labels.incomplete = True
                     continue
-                pn = R.flatten_text(p.get("name")) or ""
+                pn = p["name"].strip()
                 # Never use last-wins or flatten a potential declaration, even if its
                 # heading does not use the usual words for traces or allergens.
                 low_pn = pn.lower()
-                if low_pn not in {"бренд", "производитель", "вес, кг"}:
-                    record_label(pn, p.get("value"))
+                if low_pn not in {"бренд", "вес, кг"}:
+                    labels.add(pn, p.get("value"), limit=COMPOSITION_LIMIT)
+                    if low_pn == "производитель" and not manufacturer_key:
+                        manufacturer_key = pn
                     continue
                 pv = R.flatten_text(p.get("value")) or ""
                 if not pn or not pv:
                     continue
-                if len(characteristics) < _CHARACTERISTICS_LIMIT:
-                    characteristics[pn] = pv
+                labels.add(pn, pv)
                 if low_pn == "бренд" and not brand:
                     brand = pv
-                elif low_pn == "производитель" and not manufacturer:
-                    manufacturer = pv
                 elif low_pn == "вес, кг" and weight_from_table_g is None:
                     try:
                         kg = float(pv.replace(",", "."))
@@ -529,17 +507,15 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
                     except ValueError:
                         pass
 
-    # The public card is a bounded mapping, not a multimap. Once evidence is lost or
-    # disputed, no spelling of the negative field may survive as independent clearance.
-    if incomplete:
-        characteristics = {k: v for k, v in characteristics.items() if _label_name(k) != _TRACE_FREE}
-
+    # Reconcile both public copies before an unreadable sibling can erase a named risk.
+    composition = labels.merge_direct("Состав", composition)
+    characteristics = labels.project()
     return {
         "description": description,
         "composition": composition,
-        "incomplete_labels": incomplete,
+        "incomplete_labels": labels.incomplete,
         "brand": brand,
-        "manufacturer": manufacturer,
+        "manufacturer": characteristics.get(manufacturer_key, ""),
         "weight_from_table_g": weight_from_table_g,
         "nutrition_per_100g": nutrition,
         "characteristics": characteristics,

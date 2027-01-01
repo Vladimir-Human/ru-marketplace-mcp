@@ -6,12 +6,13 @@
 # SCOPE: Pure card projection and evaluation, plus a bounded shell over injected public catalog callbacks.
 #        No connector imports, raw requests, user profiles, price comparison, medical or nutritional inference.
 # REQUIREMENTS: R-GROCERY-ADVISOR; R-NO-FABRICATION; R-INPUT-TRUST; R-INTERFACE-GUARDS.output-size.
-# DEPENDS: advisor_models, grocery_location, ingredient_evidence, models_output, source_error, decide; mcp_core errors/location/resilience.
+# DEPENDS: advisor_models, grocery_location, ingredient_evidence, models_output, source_error, decide; mcp_core errors/grocery_labels/location/resilience.
 # LINKS: M-GROCERY-ADVISOR; M-INGREDIENT-EVIDENCE; M-ADVISOR-MODELS; M-COMPARE; M-ADAPTERS-GROCERY; M-COMPARE-SOURCE-ERROR; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence.
+#        M-GROCERY-LABELS; R-GROCERY-ADVISOR.evidence; R-GROCERY-ADVISOR.exclusions.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _same_store / card_evidence: Keep label facts but withhold branch price and stock for routing-only handles.
-# _facts: Unresolved fields invalidate negative trace evidence, not named risks or unrelated rubric facts.
+# _facts: Apply the native heading vocabulary; unresolved fields invalidate negatives, not named risks.
 # screen_ingredients: Independent veto, even when a warning is not itself usable as a composition.
 # _assess / evaluate_products: Apply one rubric, explain its coverage and derive eligible picks and alternatives.
 # _fit: Bound the answer without cutting evidence strings or returning dangling references.
@@ -28,6 +29,15 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
 
 from mcp_core.errors import BadRequestError, ParserDriftError, UpstreamTimeoutError
+from mcp_core.grocery_labels import (
+    FEATURE_ITEM_CHARS,
+    INGREDIENT_LIMIT,
+    POSITIVE_WARNINGS,
+    SHORT_FACT_LIMIT,
+    label_fact,
+    label_name,
+    readable_label,
+)
 from mcp_core.grocery_location import store_token
 from mcp_core.resilience import bound_warnings, coerce_price
 from pydantic import ValidationError
@@ -66,55 +76,6 @@ _DIRECT: dict[str, Fact] = {
     "storage_temp": "storage",
     "storage_conditions": "storage",
 }
-_SPEC: dict[str, Fact] = {
-    "состав": "ingredients",
-    "полный состав": "ingredients",
-    "ингредиенты": "ingredients",
-    "ingredients": "ingredients",
-    "allergens": "allergens",
-    "может содержать в незначительных количествах": "possible_traces",
-    "возможны следы": "possible_traces",
-    "possible traces": "possible_traces",
-    "аллергены": "allergens",
-    "возможные следы": "possible_traces",
-    "следы аллергенов": "possible_traces",
-    "не содержит следов": "trace_free",
-    "страна происхождения": "origin",
-    "производитель": "manufacturer",
-    "вид упаковки": "packaging",
-    "упаковка": "packaging",
-    "условия хранения": "storage",
-    "срок годности": "shelf_life",
-    "класс масла": "grade",
-    "категория масла": "grade",
-    "вид масла": "grade",
-    "сорт масла": "grade",
-    "классификация": "grade",
-    "год урожая": "harvest",
-    "дата сбора урожая": "harvest",
-    "регион происхождения": "region",
-    "кислотность": "acidity",
-    "кислотность, %": "acidity",
-    "сорт кофе": "coffee_variety",
-    "степень обжарки": "roast",
-    "дата обжарки": "roast_date",
-    "вид сыра": "cheese_type",
-    "тип молока": "milk_type",
-    "срок созревания": "aging",
-    "срок выдержки": "aging",
-    "вид закваски": "starter",
-    "тип обработки": "processing",
-    "способ обработки": "processing",
-    "способ термической обработки": "processing",
-}
-# Only a whole, unambiguous heading turns its value into positive evidence. Nothing
-# depends on recognizing every possible wording: unknown fields withhold clearance.
-_PRESENCE = re.compile(
-    r"(?:содержит|(?:может|могут) (?:также )?содержать)(?: следы(?: аллергенов)?)?|"
-    r"возможно (?:наличие|присутствие)(?: следов)?|"
-    r"(?:contains|(?:may|might|can) (?:also )?contain)(?: traces of)?"
-)
-_POSITIVE_WARNINGS = {"allergens", "possible_traces"}
 _NON_INGREDIENT_FIELDS = {
     "артикул",
     "бренд",
@@ -150,10 +111,8 @@ _OIL_DECLARATION = re.compile(
 
 def _usable(key: Fact, text: str) -> bool:
     # Do not rely on a connector-truncated ingredients list for an exclusion decision.
-    if len(text) >= (800 if key == "ingredients" else 180) or "..." in text or "…" in text:
-        return False
-    value = fold(text)
-    if not value.isprintable() or not any(c.isalnum() for c in value) or value.strip(" .") in _UNKNOWN:
+    value = readable_label(text, INGREDIENT_LIMIT if key == "ingredients" else SHORT_FACT_LIMIT)
+    if value is None or value.strip(" .") in _UNKNOWN:
         return False
     if key == "grade":
         return value.removesuffix(" olive oil") in _GRADE_BONUS
@@ -176,24 +135,27 @@ def _facts(card: Mapping[str, Any]) -> dict[Fact, str]:
         if not isinstance(value, str) or not _usable(key, value):
             disputed.add(key)
             # A stand-alone “may contain” cannot earn composition credit, but can still veto.
-            if key == "ingredients" and isinstance(value, str) and len(value) < 180 and warning_only(value):
+            if (
+                key == "ingredients"
+                and isinstance(value, str)
+                and len(value) < SHORT_FACT_LIMIT
+                and warning_only(value)
+            ):
                 record("possible_traces", value)
             return
         text = " ".join(value.split())
         previous = facts.setdefault(key, text)
         if fold(previous) != fold(text):
             disputed.add(key)
-            if key in _POSITIVE_WARNINGS:
+            if key in POSITIVE_WARNINGS:
                 # Keep distinct warnings as separate clauses, never cut a declaration to fit.
                 combined = f"{previous}; {text}"
                 if _usable(key, combined):
                     facts[key] = combined
 
     def attribute(label: object, value: object, *, ceiling: int) -> None:
-        name = fold(label).removesuffix(":").rstrip() if isinstance(label, str) else ""
-        key = _SPEC.get(name)
-        if _PRESENCE.fullmatch(name):
-            key = "possible_traces"
+        name = label_name(label) if isinstance(label, str) else ""
+        key = label_fact(name)
         if key is None:
             if name not in _NON_INGREDIENT_FIELDS:
                 disputed.add("trace_free")
@@ -219,7 +181,7 @@ def _facts(card: Mapping[str, Any]) -> dict[Fact, str]:
         if isinstance(fields, Mapping):
             for label, value in fields.items():
                 # Perekrestok features can clip each display value at 80 characters.
-                attribute(label, value, ceiling=80 if name == "features" else 800)
+                attribute(label, value, ceiling=FEATURE_ITEM_CHARS if name == "features" else INGREDIENT_LIMIT)
     specs = card.get("specs")
     if isinstance(specs, list):
         for spec in specs:
@@ -229,7 +191,7 @@ def _facts(card: Mapping[str, Any]) -> dict[Fact, str]:
     if disputed.intersection({"ingredients", "allergens", "possible_traces"}):
         disputed.add("trace_free")
     # An incomplete sibling cannot clear a term or erase a complete warning that vetoes it.
-    return {key: text for key, text in facts.items() if key not in disputed or key in _POSITIVE_WARNINGS}
+    return {key: text for key, text in facts.items() if key not in disputed or key in POSITIVE_WARNINGS}
 
 
 def _check_handle(source: str, offer: MarketOffer) -> None:

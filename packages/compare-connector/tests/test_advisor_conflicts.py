@@ -3,12 +3,14 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Never turn incomplete declarations into exclusion clearance or alternative picks.
 # SCOPE: Offline, controlled label mutations on a captured Magnit card.
+# KEYWORDS: whole composition, clipped sibling, peanut warning.
 # DEPENDS: pytest; mcp_core registry; Magnit card parser/model; compare_connector grocery advisor.
 # LINKS: M-MAGNIT-PARSER; M-GROCERY-ADVISOR; R-GROCERY-ADVISOR.exclusions; R-OFFLINE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _oil: Use the native card serialization boundary before collecting evidence.
 # Conflict tests: Check explicit vetoes, missing evidence, all picks and alternatives.
+# Composition duplicates: Preserve explicit risks in either order beside unreadable declarations.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -88,6 +90,32 @@ def test_conflict_cannot_become_a_pick_or_alternative(labels, rows, expected) ->
     assert accepted.product_id == control.product_id and accepted.restriction.status == "no_match"
     assert combined.best_quality == combined.best_budget == accepted.ref
     assert not accepted.alternatives and rejected.alternatives == [accepted.ref]
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions", "R-OFFLINE")
+@pytest.mark.parametrize("reverse", [False, True])
+def test_readable_composition_survives_clipped_duplicate(reverse: bool) -> None:
+    labels = [("Состав", "оливки, арахис"), ("Состав", "а" * 1001)]
+    if reverse:
+        labels.reverse()
+    product = _oil("8000008410", labels, _SPECS)
+    request = AdvisorRequest(query="оливковое масло", exclude_ingredients=["арахис"])
+    [row] = evaluate_products(request, [product]).products
+    assert (row.decision, row.restriction.matched) == ("avoid", ["арахис"])
+    assert "trace_free" not in row.facts and row.compare_query is None
+
+
+@pytest.mark.req("R-GROCERY-ADVISOR.exclusions", "R-OFFLINE")
+@pytest.mark.parametrize("reverse", [False, True])
+def test_standalone_and_table_composition_share_the_same_veto(reverse: bool) -> None:
+    readable = ("Состав", "оливки, арахис")
+    clipped = ("СОСТАВ:", "а" * 1001)
+    block, table = (clipped, readable) if reverse else (readable, clipped)
+    product = _oil("8000008410", [block], [*_SPECS, table])
+    request = AdvisorRequest(query="оливковое масло", exclude_ingredients=["арахис"])
+    [row] = evaluate_products(request, [product]).products
+    assert (row.decision, row.restriction.matched) == ("avoid", ["арахис"])
+    assert "trace_free" not in row.facts and row.compare_query is None
 
 
 # END_BLOCK_MAGNIT

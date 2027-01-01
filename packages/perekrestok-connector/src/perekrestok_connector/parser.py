@@ -23,9 +23,9 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 # PURPOSE: Pure PLU/URL validation, ServicePipe detection and customer API parsing with distinct sale and restricted prices.
 # KEYWORDS: trace clearance, repeated headings, clipped warnings, display values, disputed labels, priceTag, grossPrice, discountMinimumAmount.
 # SCOPE: Pure parsing and validation only; no browser, HTTP, cache, env or filesystem I/O.
-# DEPENDS: mcp_core.kit, mcp_core.resilience, mcp_core.text_norm; models_output; stdlib math,re,typing,urllib.parse.
+# DEPENDS: mcp_core.grocery_labels, mcp_core.kit, mcp_core.resilience; models_output; stdlib math,re,typing,urllib.parse.
 # LINKS: M-PEREKRESTOK; M-PEREKRESTOK-PARSER; M-KIT; M-RESILIENCE; R-PEREKRESTOK-CONNECTOR; R-NO-FABRICATION; R-INPUT-TRUST; R-NO-PERSONAL-DATA.
-#        M-TEXT-NORM; R-GROCERY-ADVISOR.evidence; R-GROCERY-ADVISOR.exclusions.
+#        M-GROCERY-LABELS; R-GROCERY-ADVISOR.evidence; R-GROCERY-ADVISOR.exclusions.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # extract_product_id: Validate positive 2..12-digit PLU or PAGE_HOSTS perekrestok.ru product URL.
@@ -37,7 +37,7 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 # resolve_price_tag: Separate everyday, old and restricted prices in both priceTag layouts; clear on OOS.
 # parse_master_data: Resolve unit ('шт'/'кг'/'100 г'), is_weighted, weight_g, volume_ml and package_text.
 # parse_search_feed: Parse /catalog/product/feed JSON into (items, has_next_page).
-# _extract_brand_and_features: Bound native rows, retain repeated risks, and omit conflicting product claims.
+# _extract_brand_and_features: Bound native rows before projecting whole warnings and undisputed product facts.
 # parse_card_payload: Parse /catalog/product/plu<plu> JSON into (PerekrestokCardResponse, warnings).
 # END_MODULE_MAP
 
@@ -49,8 +49,8 @@ import urllib.parse
 from typing import Any
 
 from mcp_core import resilience as R
+from mcp_core.grocery_labels import FEATURE_ITEM_CHARS, LabelMap
 from mcp_core.kit import on_bot_check_page, page_link, url_on_hosts
-from mcp_core.text_norm import normalize_text
 
 from perekrestok_connector.models_output import PerekrestokCardResponse, PerekrestokSearchItemOut
 
@@ -490,16 +490,6 @@ def parse_search_feed(
 
 _FEATURE_ROWS_LIMIT = 20
 _DISPLAY_VALUES_LIMIT = 4
-_DISPLAY_ITEM_CHARS = 80
-# Only explicit ingredient or warning headings can accumulate values from different rows.
-# Joining conflicting descriptions (e.g. two coffee varieties) would invent a single fact.
-_DECLARATION_HEADING = re.compile(
-    r"(?:полный )?состав|ингредиенты|ingredients|аллергены|allergens|"
-    r"возможные? следы|следы аллергенов|possible traces|возможно (?:наличие|присутствие)(?: следов)?|"
-    r"может содержать в незначительных количествах|"
-    r"(?:содержит|(?:может|могут) (?:также )?содержать)(?: следы(?: аллергенов)?)?|"
-    r"(?:contains|(?:may|might|can) (?:also )?contain)(?: traces of)?"
-)
 
 
 # START_CONTRACT: _extract_brand_and_features
@@ -522,71 +512,47 @@ def _extract_brand_and_features(content: dict[str, Any]) -> tuple[str | None, di
                     break
 
     # Do not flatten a nested object into one apparently complete (or private) display value.
-    incomplete = False
+    labels = LabelMap(_FEATURE_ROWS_LIMIT, display_items=_DISPLAY_VALUES_LIMIT)
 
     def feature_text(raw: object, limit: int) -> str:
-        nonlocal incomplete
         text = " ".join(raw.split()) if isinstance(raw, str) else ""
         if not text or len(text) > limit:
-            incomplete = True
+            labels.incomplete = True
         return text[:limit]
 
-    labels: dict[str, tuple[str, list[str]]] = {}
     groups = content.get("features")
     remaining = _FEATURE_ROWS_LIMIT
     if isinstance(groups, list):
         for group in groups:
             if not remaining:
-                incomplete = True
+                labels.incomplete = True
                 break
             items = group.get("items") if isinstance(group, dict) else None
             if not isinstance(items, list) or not items:
-                incomplete = True
+                labels.incomplete = True
                 continue
             # Count native rows before collapsing duplicates or deriving the brand.
             if len(items) > remaining:
-                incomplete = True
+                labels.incomplete = True
             for entry in items[:remaining]:
                 remaining -= 1
                 if not isinstance(entry, dict):
-                    incomplete = True
+                    labels.incomplete = True
                     continue
                 key = feature_text(entry.get("title"), 60)
                 disp = entry.get("displayValues")
                 if isinstance(disp, list):
                     if len(disp) > _DISPLAY_VALUES_LIMIT:
-                        incomplete = True
-                    values = [feature_text(v, _DISPLAY_ITEM_CHARS) for v in disp[:_DISPLAY_VALUES_LIMIT]]
+                        labels.incomplete = True
+                    values = [feature_text(v, FEATURE_ITEM_CHARS) for v in disp[:_DISPLAY_VALUES_LIMIT]]
                 else:
                     values = [feature_text(disp, 120)]
-                values = [v for v in values if v]
-                if not key or not values:
-                    incomplete = True
-                    continue
-                # Match the advisor’s heading normalization, including a trailing colon.
-                name = " ".join(normalize_text(key).casefold().replace("ё", "е").split()).removesuffix(":").rstrip()
-                if name in labels:
-                    original, previous = labels[name]
-                    if previous == values:
-                        continue
-                    incomplete = True
-                    if not _DECLARATION_HEADING.fullmatch(name):
-                        # Keep the empty slot so a third occurrence cannot revive a disputed fact.
-                        labels[name] = original, []
-                        continue
-                    key = original
-                    combined = (previous + values)[:_DISPLAY_VALUES_LIMIT]
-                    values = [v[:_DISPLAY_ITEM_CHARS] for v in combined]
-                labels[name] = key, values
+                labels.add_values(key, [v for v in values if v])
 
-    # The card can be consumed without its separate warnings. Remove only the negative
-    # declaration at the point of loss, independent of which of the groups came first.
-    if incomplete:
-        labels.pop("не содержит следов", None)
-    features = {key: ", ".join(values) for key, values in labels.values() if values}
+    features = labels.project()
     if brand is None:
         brand = next((value for key, value in features.items() if key.lower() == "бренд"), None)
-    return brand, features, incomplete
+    return brand, features, labels.incomplete
 
 
 def parse_card_payload(
