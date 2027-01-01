@@ -1771,7 +1771,9 @@
     <test file="scripts/test_gen_tools_doc.py" name="test_dsh_readme_counts_skill_catalog_entries_dynamically" requirements="R-DOCS-TOOLS" title="Adding a new skill directory must update the dsh README skill count instead of hardcoding 14." />
     <test file="scripts/test_gen_tools_doc.py" name="test_every_tool_of_each_profile_appears_exactly_once" requirements="R-DOCS-TOOLS" />
     <test file="scripts/test_gen_tools_doc.py" name="test_generated_docs_are_deterministic_between_runs" requirements="R-DOCS-TOOLS" />
+    <test file="scripts/test_gen_tools_doc.py" name="test_generator_ignores_local_profile_switches_in_fresh_processes" requirements="R-DOCS-TOOLS" title="Exercise writing and checking in new interpreters, before either server is imported." />
     <test file="scripts/test_gen_tools_doc.py" name="test_parameter_rendering_covers_required_default_enum_and_array" requirements="R-DOCS-TOOLS" />
+    <test file="scripts/test_gen_tools_doc.py" name="test_profile_summary_uses_the_same_measurements_as_the_generated_block" requirements="R-DOCS-TOOLS" />
     <test file="scripts/test_gen_tools_doc.py" name="test_profile_table_uses_the_measured_payload_and_stated_token_rule" requirements="R-DOCS-TOOLS" />
     <test file="scripts/test_gen_tools_doc.py" name="test_readme_cost_blocks_are_rewritten_and_checked" requirements="R-DOCS-TOOLS" />
     <test file="scripts/test_gen_tools_doc.py" name="test_the_printed_token_numbers_follow_the_stated_rule" requirements="R-DOCS-TOOLS" title="The published cost must be the rule's result, not the estimator's echo (audit S4-F18)." />

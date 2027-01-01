@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate docs/TOOLS.md and the README context-cost blocks from the tool schemas.
 
-The tables in ``README.md`` describe tools by hand, so they drift from the surface a
-client actually pays for. This script imports the three MCP profiles in-process,
+The published tables describe the default installation. This script imports
+the three MCP profiles in-process without personal source or tool switches,
 calls their public ``list_tools()`` (after output-schema compaction), and renders:
 
 * every tool exactly once, grouped by its name prefix, with parameters taken from
@@ -15,7 +15,7 @@ calls their public ``list_tools()`` (after output-schema compaction), and render
 
 The output is deterministic: sorted tools and groups, no timestamps, no paths, no
 Python-version-specific text, and LF line endings. ``--check`` regenerates in
-memory and fails when either file differs; CI runs that mode.
+memory and fails when any file differs; CI runs that mode.
 
 Run: uv run python scripts/gen_tools_doc.py [--check]
 """
@@ -23,7 +23,7 @@ Run: uv run python scripts/gen_tools_doc.py [--check]
 # START_MODULE_CONTRACT
 # PURPOSE: Generate docs/TOOLS.md and the README cost blocks from the three MCP profiles.
 # SCOPE: Offline in-process list_tools introspection; JSON-schema parameter rendering; deterministic output.
-# DEPENDS: FastMCP servers; stdlib argparse, asyncio, importlib, json, re; no network.
+# DEPENDS: FastMCP servers; stdlib argparse, asyncio, importlib, json, os, re, subprocess; no network.
 # LINKS: M-TOOLSDOC; M-MARKETPLACE; M-COMPARE; M-OUTPUT-SCHEMA; R-DOCS-TOOLS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -34,9 +34,9 @@ Run: uv run python scripts/gen_tools_doc.py [--check]
 # first_paragraph: Take the first description paragraph and make it table-safe.
 # render_resources: Render a profile's served resource URIs for the generated docs.
 # render_docs: Render the complete docs/TOOLS.md text.
-# render_readme: Replace one README's cost block with measured figures in its language.
-# render_outputs: Collect measurements and render both output files under a root.
-# check_outputs: Compare both files on disk with a fresh in-memory generation.
+# render_readme: Replace one README's summary and cost block with measured figures in its language.
+# render_outputs: Collect measurements and render the four output files under a root.
+# check_outputs: Compare all four files on disk with a fresh in-memory generation.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -45,7 +45,9 @@ import argparse
 import asyncio
 import importlib
 import json
+import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -127,6 +129,10 @@ def collect_profile(profile: Profile) -> Measurement:
     # names its guide, and the shared error reference lives at one URI. Sorted by
     # URI so the generated file is deterministic.
     resources = tuple(sorted(str(resource.uri) for resource in asyncio.run(module.mcp.list_resources())))
+    return _measurement(profile, tools, resources)
+
+
+def _measurement(profile: Profile, tools: list[dict[str, Any]], resources: tuple[str, ...]) -> Measurement:
     payload = json.dumps(
         {"tools": tools},
         ensure_ascii=False,
@@ -136,8 +142,35 @@ def collect_profile(profile: Profile) -> Measurement:
     return Measurement(profile=profile, tools=tuple(tools), resources=resources, payload=payload)
 
 
+_PROFILE_OVERRIDES = {"MARKETPLACE_SOURCES", "MARKETPLACE_GROCERY_TOOLS", "MCP_FEEDBACK_DB"}
+
+
 def collect_profiles() -> tuple[Measurement, ...]:
-    return tuple(collect_profile(profile) for profile in PROFILES)
+    """Measure the shipped defaults, not the profile of the person regenerating the docs."""
+    if not _PROFILE_OVERRIDES.intersection(os.environ):
+        return tuple(collect_profile(profile) for profile in PROFILES)
+
+    # Servers register tools at import. Do not mutate os.environ or reload an active server.
+    clean = {key: value for key, value in os.environ.items() if key not in _PROFILE_OVERRIDES}
+    probe = subprocess.run(
+        [sys.executable, "-c", "import gen_tools_doc as gen; gen._emit_profiles()"],
+        cwd=Path(__file__).resolve().parent,
+        env=clean,
+        stdout=subprocess.PIPE,
+        check=True,
+        timeout=120,
+    )
+    profiles = json.loads(probe.stdout)
+    return tuple(
+        _measurement(profile, data["tools"], tuple(data["resources"]))
+        for profile, data in zip(PROFILES, profiles, strict=True)
+    )
+
+
+def _emit_profiles() -> None:
+    """Return public schemas and URIs only; no process settings or server objects."""
+    rows = [{"tools": m.tools, "resources": m.resources} for m in map(collect_profile, PROFILES)]
+    sys.stdout.buffer.write(json.dumps(rows, ensure_ascii=False).encode("utf-8"))
 
 
 def format_tokens(tokens: int) -> str:
@@ -282,9 +315,9 @@ def render_docs(measurements: tuple[Measurement, ...]) -> str:
         "# Tool reference",
         "",
         "This file is generated from the in-process `list_tools()` surface of the three",
-        "MCP profiles — the same schemas a client receives after output-schema",
+        "default MCP profiles, without local source or tool overrides, after schema",
         "compaction. Regenerate it with `uv run python scripts/gen_tools_doc.py`; CI",
-        "runs the same command with `--check` and fails when this file or the README",
+        "runs the same command with `--check` and fails when this file or a README",
         "cost block is stale.",
         "",
         "`tools/list` bytes are the UTF-8 length of the compact, key-sorted",
@@ -304,29 +337,34 @@ def render_cost_block(language: str, measurements: tuple[Measurement, ...]) -> s
     tokens = {measurement.profile.name: format_tokens(measurement.token_estimate) for measurement in measurements}
     if language == "ru":
         body = (
-            "Так сделано потому, что смонтированный сервер платится в каждом запросе:\n"
-            f"рекомендуемый режим сравнения цен стоит ≈{tokens['compare']} токенов, режим с инспекцией\n"
-            f"карточки — ≈{tokens['decision']}, полный набор — ≈{tokens['full']} (оценка по `tools/list`;\n"
-            "подробности в [docs/TOOLS.md](docs/TOOLS.md))."
+            "Так сделано потому, что описания инструментов занимают место в контексте.\n"
+            f"Для сравнения цен это ≈{tokens['compare']} токенов, для режима с инспекцией\n"
+            f"карточки — ≈{tokens['decision']}, для полного набора — ≈{tokens['full']}. Это оценка\n"
+            "размера `tools/list`, а не счёт за запрос. [Методика](docs/TOOLS.md)."
         )
     else:
         body = (
-            "A mounted server is paid on every request — "
-            f"≈{tokens['compare']} tokens for the\n"
-            "recommended price-comparison profile, "
-            f"≈{tokens['decision']} for the decision profile and\n"
-            f"≈{tokens['full']} for the full set (estimated from `tools/list`; details in\n"
-            "[docs/TOOLS.md](docs/TOOLS.md)) — so opting in is left to you."
+            "A mounted server adds tool descriptions to the model context. Their estimated size is\n"
+            f"≈{tokens['compare']} tokens for price comparison, ≈{tokens['decision']} for the decision profile\n"
+            f"and ≈{tokens['full']} for the full set. These [tools/list estimates](docs/TOOLS.md)\n"
+            "are not a measure of billed usage."
         )
     return f"<!-- tools-cost:start -->\n{body}\n<!-- tools-cost:end -->"
 
 
 def render_readme(readme: str, measurements: tuple[Measurement, ...], language: str = "ru") -> str:
-    """Rewrite the one marked block in place: README.md is Russian, README.en.md English."""
+    """Rewrite the summary figures and the marked block in place: README.md is Russian, README.en.md English."""
     matches = COST_BLOCK.findall(readme)
     if len(matches) != 1:
         name = README_EN_PATH if language == "en" else README_PATH
         raise ValueError(f"{name} must contain exactly one tools-cost block, found {len(matches)}")
+    # Only the size cell is generated; preserve the descriptions and the single-source row.
+    unit = "инстр." if language == "ru" else "tools"
+    for item in measurements:
+        script = re.escape(item.profile.script)
+        row = re.compile(rf"^([|] `{item.profile.name}`[^|\n]*<br>`{script}` [|] )[^|\n]*(?=[|])", re.MULTILINE)
+        size = f"{item.tool_count} {unit} · ≈{format_tokens(item.token_estimate)} "
+        readme = row.sub(r"\g<1>" + size, readme)
     return COST_BLOCK.sub(lambda _match: render_cost_block(language, measurements), readme)
 
 
@@ -377,7 +415,7 @@ def render_dsh_readme(readme: str, measurements: tuple[Measurement, ...], *, ski
 
 # START_BLOCK_IO
 def render_outputs(root: Path) -> dict[Path, str]:
-    """Render both generated files for ``root`` without writing anything."""
+    """Render all four generated files for ``root`` without writing anything."""
     measurements = collect_profiles()
     readme = (root / README_PATH).read_text(encoding="utf-8")
     readme_en = (root / README_EN_PATH).read_text(encoding="utf-8")
@@ -397,7 +435,7 @@ def write_outputs(outputs: dict[Path, str]) -> None:
 
 
 def check_outputs(root: Path) -> list[str]:
-    """Return stale-file messages; an empty list means both files are current."""
+    """Return stale-file messages; an empty list means all four files are current."""
     problems: list[str] = []
     expected = render_outputs(root)
     for path, text in expected.items():
@@ -417,7 +455,7 @@ def check_outputs(root: Path) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="fail instead of writing when either file is stale")
+    parser.add_argument("--check", action="store_true", help="fail instead of writing when any file is stale")
     args = parser.parse_args(argv)
 
     if args.check:

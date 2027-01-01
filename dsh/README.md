@@ -27,11 +27,11 @@ requesting grocery tools on the native server connection.
 
 ## Why off by default
 
-An MCP row that is always mounted is paid on **every request**, because the
-harness registers the schema of every tool in the session context. Estimated
-from each server's `tools/list` by `scripts/gen_tools_doc.py` (the estimate
-`scripts/mcp_wire.py` uses; CI fails when this table is stale, details in
-[docs/TOOLS.md](../docs/TOOLS.md)):
+The table estimates the context used when a client sends the complete set of
+tool schemas with a request. It does not measure billed usage.
+`scripts/gen_tools_doc.py` measures the default `tools/list` for each mode,
+using the same token estimate as `scripts/mcp_wire.py`. CI checks this table
+against [the generated reference](../docs/TOOLS.md).
 
 <!-- tools-cost-dsh:start -->
 | Mode | Cost while mounted | Model-facing tools |

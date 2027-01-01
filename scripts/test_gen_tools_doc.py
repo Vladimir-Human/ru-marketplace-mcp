@@ -7,8 +7,11 @@ the documented measurement rule, not from a checked-in copy of the table.
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -54,6 +57,54 @@ def _seed_dsh_readme(root: Path) -> Path:
 @pytest.fixture(scope="module")
 def measurements() -> tuple[gen.Measurement, ...]:
     return gen.collect_profiles()
+
+
+@pytest.mark.req("R-DOCS-TOOLS")
+def test_generator_ignores_local_profile_switches_in_fresh_processes(tmp_path: Path) -> None:
+    """Exercise writing and checking in new interpreters, before either server is imported."""
+    paths = (gen.DOCS_PATH, gen.README_PATH, gen.README_EN_PATH, gen.DSH_README_PATH)
+    for relative in paths[1:]:
+        dest = tmp_path / relative
+        dest.parent.mkdir(exist_ok=True)
+        dest.write_bytes((gen.REPO_ROOT / relative).read_bytes())
+
+    clean = os.environ.copy()
+    for key in ("MARKETPLACE_GROCERY_TOOLS", "MARKETPLACE_SOURCES", "MCP_FEEDBACK_DB"):
+        clean.pop(key, None)
+    configured = dict(clean, MARKETPLACE_GROCERY_TOOLS="1", MARKETPLACE_SOURCES="wb")
+    # Use the real CLI, substituting only a private destination for the published files.
+    command = [
+        sys.executable,
+        "-c",
+        "import gen_tools_doc as gen,sys; from pathlib import Path; "
+        "gen.REPO_ROOT=Path(sys.argv.pop(1)); raise SystemExit(gen.main())",
+        str(tmp_path),
+    ]
+    cwd = Path(gen.__file__).parent
+    subprocess.run(command, cwd=cwd, env=clean, check=True, timeout=120)
+    expected = {path: (tmp_path / path).read_bytes() for path in paths}
+    subprocess.run(command, cwd=cwd, env=configured, check=True, timeout=120)
+    changed = [str(path) for path, data in expected.items() if (tmp_path / path).read_bytes() != data]
+    assert not changed, f"Local profile switches changed published files: {changed}"
+    subprocess.run([*command, "--check"], cwd=cwd, env=configured, check=True, timeout=120)
+
+
+@pytest.mark.req("R-DOCS-TOOLS")
+@pytest.mark.parametrize(("path", "lang"), [(gen.README_PATH, "ru"), (gen.README_EN_PATH, "en")])
+def test_profile_summary_uses_the_same_measurements_as_the_generated_block(
+    path: Path, lang: str, measurements: tuple[gen.Measurement, ...]
+) -> None:
+    readme = (gen.REPO_ROOT / path).read_text(encoding="utf-8")
+    label = "инстр." if lang == "ru" else "tools"
+    # An independent changed measurement exposes hand-written numbers even after the initial sync.
+    changed = tuple(replace(m, tools=m.tools[:-1]) for m in measurements)
+    for sample in (measurements, changed):
+        rendered = gen.render_readme(readme, sample, lang)
+        for m in sample:
+            prefix = f"| `{m.profile.name}`"
+            (row,) = (line for line in rendered.splitlines() if line.startswith(prefix))
+            assert f"| {m.tool_count} {label} · ≈{gen.format_tokens(m.token_estimate)} |" in row
+        assert gen.render_readme(rendered, sample, lang) == rendered
 
 
 @pytest.mark.req("R-DOCS-TOOLS")

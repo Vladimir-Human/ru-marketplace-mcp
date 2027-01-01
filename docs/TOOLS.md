@@ -2,9 +2,9 @@
 # Tool reference
 
 This file is generated from the in-process `list_tools()` surface of the three
-MCP profiles — the same schemas a client receives after output-schema
+default MCP profiles, without local source or tool overrides, after schema
 compaction. Regenerate it with `uv run python scripts/gen_tools_doc.py`; CI
-runs the same command with `--check` and fails when this file or the README
+runs the same command with `--check` and fails when this file or a README
 cost block is stale.
 
 `tools/list` bytes are the UTF-8 length of the compact, key-sorted
