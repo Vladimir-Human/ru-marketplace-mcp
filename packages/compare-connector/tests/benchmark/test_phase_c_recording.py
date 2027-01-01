@@ -414,6 +414,34 @@ async def test_numeric_context_does_not_redact_prices_or_result_counts(audit, tm
 
 
 @pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record", "R-COMPARE-BENCHMARK-REPLAY.replay")
+async def test_numeric_region_preceding_counts_keeps_the_rest_of_the_diagnostic(audit, tmp_path, monkeypatch) -> None:
+    """Only the labelled id is numeric context, even before another key or a multi-word city."""
+    warnings = [
+        "info: region_id=1 page=1 priced_offers=1 price_rub=490",
+        "region_id=1 city=1 Test Town",
+        "1 Test Town: delivery unknown",
+    ]
+    search = PriceRuSearchResponse(
+        region_id=1,
+        items=[{"item_id": "offer:71", "item_type": "offer", "title": QUERY, "price_rub": 490}],
+        meta={"warnings": warnings},
+    )
+    original, recording = await _record(audit, tmp_path, monkeypatch, {"priceru": search}, {})
+    expected = [
+        "info: region_id=R1 page=1 priced_offers=1 price_rub=490",
+        "region_id=R1 city=R2",
+        "R2: delivery unknown",
+    ]
+    payload = recording["sources"]["priceru"]["response"]
+    assert payload["meta"]["warnings"] == expected
+    assert payload["region"] == "R1"
+    result = await replay.replay(recording)
+    assert result.source_outcomes[0].region == "R1"
+    assert result.source_outcomes[0].warnings == expected
+    assert result.offers[0].price_rub == original.offers[0].price_rub == 490
+
+
+@pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record", "R-COMPARE-BENCHMARK-REPLAY.replay")
 async def test_classified_links_do_not_retain_private_keys_or_point_at_other_items(
     audit, tmp_path, monkeypatch
 ) -> None:

@@ -22,7 +22,7 @@ START_MODULE_MAP
   _recorded_url: Remove city paths and location queries without losing item/image identity.
   cut_response: One source's typed search response cut down to those fields, with URLs and text scrubbed.
   card_key / cut_card: Bind a card to the requested id; retain only price, identity, availability and duty evidence.
-  scrub_regions: Replace regions with R1, R2, ... and their diagnostic mentions with the same placeholders.
+  scrub_regions: Mask region fields and mentions consistently, preserving adjacent counts and prices.
   build_recording: One recording document: the query, the capture time, the sources.
   assemble_recording: One recording document from the captured sources and the compare outcomes.
   write_recording: Write one recording file.
@@ -537,7 +537,6 @@ def scrub_regions(document: dict[str, Any]) -> dict[str, Any]:
     # Discover names before numbering them: a warning may precede the region
     # field that identifies its otherwise unlabeled mention.
     label = r"\b(?:region|city|location)(?:_id)?\s*[:=]\s*"
-    diagnostic_region = re.compile(label + r"([^;,\n]+)", re.IGNORECASE)
     before_id = re.compile(label + "$", re.IGNORECASE)
     # Price.ru identifiers can be as small as 1. Only a labelled 1 is a region,
     # not a price, result count or page number elsewhere in the comparison.
@@ -546,6 +545,13 @@ def scrub_regions(document: dict[str, Any]) -> dict[str, Any]:
         for source, entry in document.get("sources", {}).items()
         if source in SOURCE_PLANS and SOURCE_PLANS[source].numeric_region
     }
+    # Stop a known id before the next key=value pair. An ordinary space can be
+    # part of a private name, e.g. "city=1 Test Town", so keep the full name otherwise.
+    ids = "|".join(re.escape(value) for value in numeric_ids if isinstance(value, str) and value.isdecimal())
+    region_value = r"[^;,\n]+"
+    if ids:
+        region_value = rf"(?:{ids})(?=\s+\w+\s*=)|{region_value}"
+    diagnostic_region = re.compile(label + f"({region_value})", re.IGNORECASE)
 
     def diagnostic_placeholder(match: re.Match[str]) -> str:
         name = match.group(0)
