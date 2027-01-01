@@ -5,14 +5,14 @@
 # KEYWORDS: unreported store, routing slug, quoted branch
 # SCOPE: One existing native listing call per selected source, inside the existing timeout and basket gates.
 # DEPENDS: mcp_core.grocery_location, grocery_zones, errors, resilience; compare_connector.isolation; compare_connector.adapt, models_output; stdlib os, contextlib.
-# LINKS: M-COMPARE-GROCERY-LOCATION; M-ADAPTERS-GROCERY; M-GROCERY-LOCATION; M-GROCERY-ZONES; R-GROCERY-LOCATION.zones; R-COMPARE-BASKET.store; R-GROCERY-LOCATION.evidence; R-YANDEX-EDA-CONNECTOR.hosts-and-identity.
+# LINKS: M-COMPARE-GROCERY-LOCATION; M-ADAPTERS-GROCERY; M-GROCERY-LOCATION; M-GROCERY-ZONES; R-GROCERY-LOCATION.zones; R-COMPARE-BASKET.store; R-GROCERY-LOCATION.evidence; R-YANDEX-EDA-CONNECTOR.hosts-and-identity; R-GROCERY-WATCH.identity.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # grocery_location: Resolve optional local zone rules once before binding a price or basket target.
 # _selection / _arguments / card_arguments: Reject unsupported targets before I/O; never write to browser or connector settings.
 # card_check_location / located_card: Keep independent card checks scoped to the same catalog.
 # quoted_eda_place: Never promote a routing-only slug after public card serialization.
-# _store_key / _located_rows: Keep observed stock nodes separate from requested selectors and filter conflicts.
+# _store_key / _located_rows: Keep observed stores distinct from selectors, including explicit Eda menu routes.
 # located_search / location_evidence: Carry evidence through isolation; missing replies do not acquire a store.
 # basket_locations: Summarize independent observations, not a claim of single-store checkout.
 # END_MODULE_MAP
@@ -124,10 +124,11 @@ def quoted_eda_place(card: Mapping[str, Any]) -> str:
     return store_token("yandex_eda", card.get("quoted_place_slug", card.get("place_slug")))
 
 
-def _store_key(source: str, item: Any, response: Any) -> str:
+def _store_key(source: str, item: Any, response: Any, *, selected: str = "") -> str:
     if source == "yandex_eda":
-        if "quoted_place_slug" in getattr(item, "model_fields_set", ()):
-            return store_token(source, item.quoted_place_slug)
+        # A menu item keeps the requested route even if serialization drops the private quote.
+        if selected or "quoted_place_slug" in getattr(item, "model_fields_set", ()):
+            return store_token(source, getattr(item, "quoted_place_slug", None))
         return store_token(source, getattr(item, "place_slug", None))
     if source == "magnit":
         # Public store_code historically falls back to the request. Only quoted_store_code is evidence.
@@ -231,7 +232,10 @@ def _located_rows(
     elif source == "globus" and key and key != catalog:
         rejected = "store_mismatch" if catalog else "store_unreported"
 
-    rows = [(item, _store_key(source, item, response)) for item in (getattr(response, "items", None) or [])[:take]]
+    rows = [
+        (item, _store_key(source, item, response, selected=selected))
+        for item in (getattr(response, "items", None) or [])[:take]
+    ]
     stores = list(dict.fromkeys(store for _, store in rows if store))
     if catalog and not stores:
         stores.append(catalog)
@@ -266,7 +270,7 @@ def _located_rows(
         evidence.status = "observed"
     if stores:
         evidence.price_scope = "store"
-        evidence.status = "selected" if source == "yandex_eda" and selected else "observed"
+        evidence.status = "observed"
         if not rejected and any(not store for _, store in rows):
             evidence.status = "partial"
             evidence.reason = "some_stores_unreported"

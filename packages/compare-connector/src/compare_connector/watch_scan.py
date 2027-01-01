@@ -10,10 +10,11 @@ LINKS: M-WATCH-SCAN; M-WATCH-MODELS; M-GROCERY-WATCH; M-COMPARE; R-GROCERY-WATCH
        R-GROCERY-WATCH.coverage; R-GROCERY-WATCH.promotions; R-GROCERY-WATCH.storage;
        R-GROCERY-WATCH.transitions; R-PRICE-WATCHLIST; R-READ-ONLY;
        R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy; R-GROCERY-LOCATION.evidence.
-KEYWORDS: cancellation, unpublished events, page budget, source pauses.
+KEYWORDS: cancellation, unpublished events, page budget, source pauses, menu route.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _sources, _coverage: Authorize before dispatch. Check coverage, freshness, structured failures and pauses.
+  _checkout: Require the observed store to agree with selectors, the Eda handle and any product link.
   _match, _observations: Identify one fixed pack at a proven checkout. Bind optional promotion evidence.
   _text_picks: A generic query can choose a qualifying pack, not substitute it for a different saved SKU.
   _clocks: Reassess both field clocks and any requested card confirmation, without a second card lookup.
@@ -334,8 +335,9 @@ def _checkout(row: MarketOffer, outcome: SourceOutcome, opts: WatchScanOptions) 
         ):
             return False
     if source == "yandex_eda":
+        # The selector was checked against the observed store above. The handle must agree independently.
         handle = _EDA_HANDLE.fullmatch(row.product_id)
-        if place.selected_id or not handle or handle[1] != key:
+        if not handle or handle[1] != key:
             return False
         if row.url:
             parsed = urlsplit(row.url)

@@ -1,15 +1,18 @@
 """A routed Yandex Eda request is not a returned storefront.
 
 START_MODULE_CONTRACT
-PURPOSE: Prove quote provenance through native, comparison, URL and label tools.
+PURPOSE: Prove quote provenance through native, comparison, URL, label and saved-watch tools.
 SCOPE: One synthetic retail listing and product; replace only store I/O and the unrelated URL alternative.
-DEPENDS: compare_connector.server, grocery_tools, FastMCP, mcp_core.cache, pytest.
+DEPENDS: compare_connector.server, grocery_tools, watch_scan, FastMCP, mcp_core.cache, pytest.
 LINKS: M-YANDEX-EDA-PARSER; M-COMPARE; M-COMPARE-FRESHNESS; M-GROCERY-ADVISOR; M-URL-COMPARE;
+       M-COMPARE-GROCERY-LOCATION; M-WATCH-SCAN; R-GROCERY-WATCH.identity; R-GROCERY-WATCH.transitions;
        R-YANDEX-EDA-CONNECTOR.hosts-and-identity; R-GROCERY-LOCATION.evidence; R-OFFER-FRESHNESS.verification;
        R-GROCERY-ADVISOR.evidence; R-OFFER-FRESHNESS.policy.
+KEYWORDS: menu route, shop slug, price crossing.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _shop: Vary only the response place; the request, product, price and stock stay fixed.
+  test_eda_watch_*: Scan a saved fixed-pack watch at a requested branch through a price crossing and replay.
   test_*: Require independent place evidence without losing routed retrieval or search observations.
 END_MODULE_MAP
 """
@@ -18,6 +21,7 @@ import pytest
 from compare_connector import server
 from compare_connector.grocery_tools import register_grocery_tools
 from compare_connector.models_output import CompareResponse
+from compare_connector.watch_scan import compare_watchlist_scan
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 from mcp_core.cache import TTLCache
@@ -94,6 +98,24 @@ async def test_eda_menu_selector_does_not_establish_the_priced_store(monkeypatch
         assert not result.offers and result.cheapest is None
 
 
+@pytest.mark.req("R-GROCERY-LOCATION.evidence")
+async def test_eda_menu_route_cannot_replace_missing_quote_metadata(monkeypatch):
+    shop = _shop(monkeypatch, None)
+    native_search = shop.yandex_eda_search
+
+    async def public_reply(**kwargs):
+        page = await native_search(**kwargs)
+        # The public model retains the requested route but excludes the private per-row quote.
+        return type(page).model_validate(page.model_dump())
+
+    monkeypatch.setattr(shop, "yandex_eda_search", public_reply)
+    result = await server.compare_prices("молоко", sources=[SOURCE], options={"location": LOCATION})
+    (report,) = result.source_outcomes
+    assert report.location.selected_id == STORE
+    assert report.location.status == "unresolved" and not report.location.store_keys
+    assert not result.offers and result.cheapest is None
+
+
 @pytest.mark.req("R-YANDEX-EDA-CONNECTOR.hosts-and-identity", "R-GROCERY-LOCATION.evidence")
 async def test_eda_conflicting_place_is_not_an_unreported_place(monkeypatch):
     shop = _shop(monkeypatch, "branch_b")
@@ -102,6 +124,45 @@ async def test_eda_conflicting_place_is_not_an_unreported_place(monkeypatch):
     with pytest.raises(ToolError, match="parser_drift"):
         await shop.yandex_eda_search("молоко", place_slug=STORE)
     assert not len(shop._cache)
+
+
+@pytest.mark.req("R-GROCERY-LOCATION.evidence", "R-GROCERY-WATCH.identity", "R-GROCERY-WATCH.transitions")
+@pytest.mark.parametrize("returned", [STORE, None, "branch_b"])
+async def test_eda_watch_crosses_once_only_at_the_returned_place(tmp_path, monkeypatch, returned):
+    shop = server.SOURCES[SOURCE]
+    monkeypatch.setenv("MARKETPLACE_PRICE_HISTORY_DB", str(tmp_path / "watch.db"))
+    monkeypatch.setenv("MARKETPLACE_SOURCES", SOURCE)
+    monkeypatch.setenv("COMPARE_AUTO_CBR_FX", "0")
+    for name in ("MCP_PRICE_HISTORY_DB", "COMPARE_GROCERY_ZONES", "COMPARE_EUR_RUB_RATE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(shop, "_cache", TTLCache(ttl_s=60))
+    saved = server.compare_watchlist(action="add", query="молоко", sources=[SOURCE], target_price_rub=100)
+    assert saved.ok and saved.watch
+    options = {"location": LOCATION, "store_key": STORE, "product_id": HANDLE}
+
+    async def scan(slug, price):
+        async def menu(url, label, body):
+            assert url == shop.PLACE_SEARCH_URL and body["place_slug"] == STORE
+            item = {"public_id": PID, "name": "Молоко 1 л", "price": price, "available": True, "inStock": 3}
+            place = {} if slug is None else {"slug": slug}
+            return {"place": place, "blocks": [{"payload": {"products": [item]}}]}
+
+        monkeypatch.setattr(shop, "_post_json", menu)
+        return await compare_watchlist_scan(watch_id=saved.watch.watch_id, options=options)
+
+    above = await scan(STORE, 120)
+    assert above.complete and above.checks[0].matched == 1 and not above.events
+    below = await scan(returned, 90)
+    if returned != STORE:
+        assert not below.complete and not below.events and below.checks[0].matched == 0
+        return
+    assert below.complete
+    hits = [e for e in below.events if e.event_type == "target_price_reached"]
+    assert [(e.store_key, e.product_id, e.previous_price_rub, e.current_price_rub) for e in hits] == [
+        (STORE, HANDLE, 120, 90)
+    ]
+    repeat = await scan(STORE, 90)
+    assert repeat.complete and not repeat.events
 
 
 @pytest.mark.req("R-OFFER-FRESHNESS.verification", "R-GROCERY-LOCATION.evidence")

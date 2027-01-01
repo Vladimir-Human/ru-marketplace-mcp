@@ -2409,9 +2409,11 @@
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_conflicting_place_is_not_an_unreported_place" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_explicit_location_requires_a_returned_place" requirements="R-GROCERY-LOCATION.evidence,R-GROCERY-LOCATION.routing" />
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_freshness_needs_the_card_to_repeat_the_listing_place" requirements="R-GROCERY-LOCATION.evidence" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_menu_route_cannot_replace_missing_quote_metadata" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_menu_selector_does_not_establish_the_priced_store" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_routing_survives_without_a_returned_store" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_standalone_price_check_cannot_match_a_routing_slug" requirements="R-GROCERY-LOCATION.evidence" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_watch_crosses_once_only_at_the_returned_place" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_lenta_region_must_still_match_when_rechecking_without_branch" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_adjacent_coordinates_do_not_share_a_rounded_cache_entry" requirements="R-GROCERY-LOCATION.privacy,R-GROCERY-LOCATION.routing" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_auchan_merchant_and_stock_store_have_different_namespaces" requirements="R-GROCERY-LOCATION.evidence" />
@@ -2538,6 +2540,7 @@
   </requirement>
   <requirement id="R-GROCERY-WATCH" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_metro_conflicting_sale_is_neither_a_discount_nor_a_denial" requirements="R-GROCERY-WATCH.promotions" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_watch_crosses_once_only_at_the_returned_place" requirements="R-GROCERY-WATCH.identity,R-GROCERY-WATCH.transitions" />
     <test file="packages/compare-connector/tests/test_grocery_requests.py" name="test_operator_commands_are_discoverable_without_storage_or_network" requirements="R-GROCERY-WATCH.cli" />
     <test file="packages/compare-connector/tests/test_grocery_tools.py" name="test_watch_guides_match_local_history_consent" requirements="R-GROCERY-WATCH.storage" />
     <test file="packages/compare-connector/tests/test_watch_freshness.py" name="test_a_recent_price_cannot_date_a_stock_gap_or_backdate_a_known_price" requirements="R-GROCERY-WATCH.transitions" />
