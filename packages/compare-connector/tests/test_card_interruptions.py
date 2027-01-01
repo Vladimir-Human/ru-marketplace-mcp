@@ -32,6 +32,7 @@ from fastmcp import Client
 from lenta_connector.models_output import LentaCardResponse, LentaProduct, LentaSearchResponse
 from mcp_core.cache import TTLCache
 from mcp_core.errors import ChallengeRequiredError, RateLimitedError, TransportDownError, raise_tool_error
+from mcp_core.tracing import metrics_snapshot
 from mcp_core.watchlist import add_watch
 from metro_connector.models_output import MetroCardResponse, MetroProductOut, MetroSearchResponse
 
@@ -171,11 +172,15 @@ async def test_one_card_pause_does_not_count_as_two_more_refused_searches(shops,
     if reason == "rate_limited":
         lenta.lenta_card = limited
     request = {"items": ["сыр", "чай", "кофе"], "sources": ["lenta", "metro"], "options": VERIFY}
+    counts = metrics_snapshot()["sources"].get("lenta", {}).get("statuses", {})
     async with Client(server.mcp) as client:
         reply = (await client.call_tool("compare_basket", request)).structured_content
     assert not reply["complete"] and reply["split_complete"] and reply["split_basket_total_rub"] == 180
     assert all(row["sources_failed"] == ["lenta"] for row in reply["items"])
     assert calls == [("search", "сыр"), ("card", "101")]
+    after = metrics_snapshot()["sources"]["lenta"]["statuses"]
+    assert after.get("skipped", 0) - counts.get("skipped", 0) == 2
+    assert after.get("blocked", 0) == counts.get("blocked", 0)  # the single real search succeeded
     (path,) = tmp_path.glob("mcp-trace-*.json")
     trace = path.read_text(encoding="utf-8")
     assert "private card detail" not in trace and "synthetic_handle_42" not in trace
