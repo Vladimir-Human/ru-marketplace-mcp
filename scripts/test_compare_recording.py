@@ -5,6 +5,7 @@ PURPOSE: Prove city-free recordings and honest cancellation through the capture 
 SCOPE: Synthetic typed search answers, record-time scrubbing and compare timeouts; no live I/O.
 DEPENDS: compare_recording, compare_connector.server; connector output models; pytest; stdlib asyncio,json,pathlib,types.
 LINKS: M-COMPARE-RECORDING, R-COMPARE-BENCHMARK-REPLAY.record.
+KEYWORDS: adjacent counters, repeated names, diagnostic fields.
 START_MODULE_MAP
   test_*: Requirement-derived recording regressions.
 END_MODULE_MAP
@@ -22,6 +23,7 @@ from types import SimpleNamespace
 import pytest
 from avito_connector.models_output import AvitoSearchItemOut, AvitoSearchResponse
 from compare_connector import server
+from priceru_connector.models_output import PriceRuSearchResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import compare_recording as recording
@@ -109,6 +111,64 @@ def test_warning_only_regions_are_numbered_in_order_of_appearance() -> None:
 
     assert payload["meta"]["warnings"] == ["city=R1; region=R2", "R1: delivery unknown"]
     assert payload["region"] == "R2"
+
+
+@pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record")
+@pytest.mark.parametrize(
+    ("warning", "masked"),
+    [
+        ("region_id=1 city=1 Test Town page=1", "region_id=R1 city=R2 page=1"),
+        (
+            "REGION_ID : 1\tcity : 1 Test Town  price_rub = 1, count=1",
+            "REGION_ID : R1\tcity : R2  price_rub = 1, count=1",
+        ),
+        ("region_id=1 location: 1 Test Town page: 1", "region_id=R1 location: R2 page: 1"),
+        ("region_id=1 city=1 Test Town: no delivery", "region_id=R1 city=R2: no delivery"),
+    ],
+    ids=["page", "spaced-price", "colon-count", "colon-text"],
+)
+def test_named_region_before_a_field_also_masks_its_unlabelled_repeat(warning: str, masked: str) -> None:
+    """The city starts with the region id and ends before the counter, which can equal that id too."""
+    response = PriceRuSearchResponse(
+        region_id=1, items=[], meta={"warnings": [warning, "1 Test Town: delivery unknown"]}
+    )
+    cut = recording.cut_response("priceru", response)
+    document = recording.build_recording("kettle", "2026-11-16T10:00:00Z", {"priceru": {"response": cut}})
+    payload = document["sources"]["priceru"]["response"]
+
+    assert payload["meta"]["warnings"] == [masked, "R2: delivery unknown"]
+    assert payload["region"] == "R1"
+
+
+@pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record")
+def test_region_id_in_warnings_alone_does_not_replace_equal_counts() -> None:
+    """An explicit count or price is not a region mention even when the response omits its region field."""
+    warnings = ["region_id=1 city=1 Test Town page=1", "1 Test Town: delivery unknown; price_rub = 1, count: 1"]
+    response = PriceRuSearchResponse(items=[], meta={"warnings": warnings})
+    cut = recording.cut_response("priceru", response)
+    document = recording.build_recording("kettle", "2026-11-16T10:00:00Z", {"priceru": {"response": cut}})
+    payload = document["sources"]["priceru"]["response"]
+
+    assert payload["meta"]["warnings"] == [
+        "region_id=R1 city=R2 page=1",
+        "R2: delivery unknown; price_rub = 1, count: 1",
+    ]
+    assert "region" not in payload
+
+
+@pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record")
+def test_error_only_region_names_stop_before_adjacent_fields() -> None:
+    """No numeric region field is needed to recognise two overlapping names in the same diagnostic."""
+    message = (
+        "location=Test-Port East priced_offers=1, region: Test-Port East Bay price_rub=490;\n"
+        "Test-Port East Bay, Test-Port East"
+    )
+    error = {"code": "transport_down", "message": message}
+    document = recording.build_recording("kettle", "2026-11-16T10:00:00Z", {"ozon": {"error": error}})
+
+    assert document["sources"]["ozon"]["error"]["message"] == (
+        "location=R1 priced_offers=1, region: R2 price_rub=490;\nR2, R1"
+    )
 
 
 @pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record")

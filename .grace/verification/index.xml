@@ -1117,8 +1117,11 @@
     <test file="scripts/test_compare_recording.py" name="test_a_compare_timeout_records_the_outcomes_timeout_not_a_cancelled_capture" requirements="R-COMPARE-BENCHMARK-REPLAY.record" />
     <test file="scripts/test_compare_recording.py" name="test_an_avito_city_url_is_scrubbed_before_the_recording_is_written" requirements="R-COMPARE-BENCHMARK-REPLAY.record" />
     <test file="scripts/test_compare_recording.py" name="test_control_flow_exceptions_write_no_capture_and_still_raise" requirements="R-COMPARE-BENCHMARK-REPLAY.record" />
+    <test file="scripts/test_compare_recording.py" name="test_error_only_region_names_stop_before_adjacent_fields" requirements="R-COMPARE-BENCHMARK-REPLAY.record" title="No numeric region field is needed to recognise two overlapping names in the same diagnostic." />
+    <test file="scripts/test_compare_recording.py" name="test_named_region_before_a_field_also_masks_its_unlabelled_repeat" requirements="R-COMPARE-BENCHMARK-REPLAY.record" title="The city starts with the region id and ends before the counter, which can equal that id too." />
     <test file="scripts/test_compare_recording.py" name="test_recorded_image_urls_drop_location_queries_and_keep_rendering_parameters" requirements="R-COMPARE-BENCHMARK-REPLAY.record" />
     <test file="scripts/test_compare_recording.py" name="test_recorded_page_urls_drop_region_queries_without_losing_item_identity" requirements="R-COMPARE-BENCHMARK-REPLAY.record" />
+    <test file="scripts/test_compare_recording.py" name="test_region_id_in_warnings_alone_does_not_replace_equal_counts" requirements="R-COMPARE-BENCHMARK-REPLAY.record" title="An explicit count or price is not a region mention even when the response omits its region field." />
     <test file="scripts/test_compare_recording.py" name="test_warning_only_regions_are_numbered_in_order_of_appearance" requirements="R-COMPARE-BENCHMARK-REPLAY.record" />
     <test file="scripts/test_compare_recording.py" name="test_warnings_are_redacted_and_regions_use_the_payload_placeholder" requirements="R-COMPARE-BENCHMARK-REPLAY.record" />
     <test file="scripts/test_live_audit.py" name="test_a_failing_source_is_recorded_as_its_error_and_still_raises" requirements="R-COMPARE-BENCHMARK-REPLAY.record" title="An errored source is stored as its error, and the error still reaches the caller." />

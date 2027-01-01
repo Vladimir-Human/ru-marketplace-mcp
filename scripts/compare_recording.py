@@ -16,13 +16,13 @@ PURPOSE: Capture the compare adapters' raw search payload per compare call and s
 SCOPE: Phase C field plans with sparse currency and availability, anonymous region and URL handling, bound card evidence, cancellation-safe capture and the child launcher.
 DEPENDS: mcp_core.sources, mcp_core.kit, mcp_core.errors, mcp_core.redact; registry connector parsers; FastMCP ToolError; stdlib.
 LINKS: M-COMPARE-RECORDING, M-COMPARE, M-LIVE-AUDIT, R-COMPARE-BENCHMARK-REPLAY.
-KEYWORDS: reserved listings, foreign prices, sparse rows, schema 1.
+KEYWORDS: reserved listings, foreign prices, sparse rows, schema 1, repeated region names.
 START_MODULE_MAP
   SOURCE_PLANS: Whitelist adapter reads and native model types for every Phase C search.
   _recorded_url: Remove city paths and location queries without losing item/image identity.
   cut_response: One source's typed search response cut down to those fields, with URLs and text scrubbed.
   card_key / cut_card: Bind a card to the requested id; retain only price, identity, availability and duty evidence.
-  scrub_regions: Mask region fields and mentions consistently, preserving adjacent counts and prices.
+  scrub_regions: Mask complete names and ids across fields and diagnostics without swallowing adjacent counts or prices.
   build_recording: One recording document: the query, the capture time, the sources.
   assemble_recording: One recording document from the captured sources and the compare outcomes.
   write_recording: Write one recording file.
@@ -538,6 +538,7 @@ def scrub_regions(document: dict[str, Any]) -> dict[str, Any]:
     # field that identifies its otherwise unlabeled mention.
     label = r"\b(?:region|city|location)(?:_id)?\s*[:=]\s*"
     before_id = re.compile(label + "$", re.IGNORECASE)
+    before_field = re.compile(r"\b\w+\s*[:=]\s*$")
     # Price.ru identifiers can be as small as 1. Only a labelled 1 is a region,
     # not a price, result count or page number elsewhere in the comparison.
     numeric_ids = {
@@ -545,18 +546,19 @@ def scrub_regions(document: dict[str, Any]) -> dict[str, Any]:
         for source, entry in document.get("sources", {}).items()
         if source in SOURCE_PLANS and SOURCE_PLANS[source].numeric_region
     }
-    # Stop a known id before the next key=value pair. An ordinary space can be
-    # part of a private name, e.g. "city=1 Test Town", so keep the full name otherwise.
-    ids = "|".join(re.escape(value) for value in numeric_ids if isinstance(value, str) and value.isdecimal())
-    region_value = r"[^;,\n]+"
-    if ids:
-        region_value = rf"(?:{ids})(?=\s+\w+\s*=)|{region_value}"
-    diagnostic_region = re.compile(label + f"({region_value})", re.IGNORECASE)
+    # A space can belong to a name ("1 Test Town"). Stop both names and ids
+    # before the next field: including "page=1" would leave a bare repeat
+    # unmasked. A colon starts a count in "page: 1" but ends "Town: no delivery".
+    next_field = rf"\s+(?:{label}|\w+\s*(?:=|:\s*\d))"
+    diagnostic_region = re.compile(rf"{label}([^;,:\r\n]+?)(?={next_field}|[;,:\r\n]|$)", re.IGNORECASE)
 
     def diagnostic_placeholder(match: re.Match[str]) -> str:
         name = match.group(0)
-        if name in numeric_ids and name.isdecimal() and not before_id.search(match.string, 0, match.start()):
-            return name
+        if name.isdecimal():
+            # Even without a response region, a number assigned to another key is not a region mention.
+            prefix = match.string[: match.start()]
+            if not before_id.search(prefix) and (name in numeric_ids or before_field.search(prefix)):
+                return name
         return placeholder(name)
 
     names: set[str] = set()
