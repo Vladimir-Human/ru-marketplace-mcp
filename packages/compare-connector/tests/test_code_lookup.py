@@ -11,6 +11,7 @@
 # test_detect_product_code_positive_and_negative: Prove barcode/MPN detection and zero false positives on Russian/specs/dates.
 # test_extract_offer_codes_from_fields_and_title: Prove non-fabricating extraction from MarketOffer, dicts and extra_fields.
 # test_classify_code_matches_exact_mismatch_unverified: Prove cross-format matching, edition conflict warnings and immutability.
+# test_mpn_scan_stops_at_the_code_limit_without_losing_the_next_model: Bound lookahead for compound part numbers.
 # test_adversarial_redos_and_chaos_inputs: Prove <50ms linear runtime on 5000+ char strings, zero-width chars and bad types.
 # END_MODULE_MAP
 
@@ -403,6 +404,30 @@ def test_repeated_offer_text_scanned_once_without_losing_field_rules(monkeypatch
     # A bare store ID is suppressed, but the same value in the title is evidence.
     codes = extract_offer_codes(dict.fromkeys(fields, "036000291452"))
     assert [(code.kind, code.field) for code in codes] == [("upca", "title")]
+
+
+@pytest.mark.req("R-COMPARE-CODE-LOOKUP.detect", "R-COMPARE-CODE-LOOKUP.extract")
+def test_mpn_scan_stops_at_the_code_limit_without_losing_the_next_model(monkeypatch):
+    from compare_connector import code_lookup
+
+    pattern = code_lookup._MPN_TOKEN_RE
+    visited = 0
+
+    class Tokens:
+        @staticmethod
+        def finditer(text):
+            nonlocal visited
+            for match in pattern.finditer(text):
+                visited += 1
+                yield match
+
+    monkeypatch.setattr(code_lookup, "_MPN_TOKEN_RE", Tokens)
+    # The first prefix is standalone; the next one owns the space-separated suffix.
+    prefix = ["GV-N5070GAMING", "GV-N5060GAMING OC-12GD"]
+    models = [f"BX8071{i:05}K" for i in range(400)]
+    codes = extract_offer_codes({"title": " ".join(prefix + models)})
+    assert [c.raw for c in codes] == prefix + models[:30]
+    assert visited <= 34  # 32 models, one compound suffix and at most one lookahead
 
 
 # END_BLOCK_EXTRACT_AND_CLASSIFY_TESTS
