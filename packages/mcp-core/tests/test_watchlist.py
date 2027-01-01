@@ -239,6 +239,34 @@ def test_strict_validation_rejects_invalid_urls(tmp_path, bad_url):
     assert alert.current_url == ""
 
 
+@pytest.mark.req("R-PRICE-WATCHLIST.validation", "R-PRICE-WATCHLIST.opt-in")
+@pytest.mark.parametrize("query", ["Ко\x01фе", "Ко\x7fфе", "Ко\x9fфе", "\tкофе", "кофе\x85", "Ко\nфе"])
+def test_query_controls_fail_before_creating_a_watchlist(tmp_path, query):
+    db = tmp_path / "missing" / "watch.sqlite3"
+    with pytest.raises(ValueError, match="control characters"):
+        add_watch(db, query=query, target_price_rub=100)
+    assert not db.parent.exists()
+
+
+@pytest.mark.req("R-PRICE-WATCHLIST.validation", "R-PRICE-WATCHLIST.crud-and-coexist")
+def test_query_controls_do_not_rewrite_existing_watches_or_ban_spaces(tmp_path):
+    db = tmp_path / "history.sqlite3"
+    for query in ("Кофе молотый", "Кофе\u00a0молотый"):
+        result = add_watch(db, query=query, target_price_rub=100)
+        assert result.ok and result.watch and result.watch.query == query
+    conn = sqlite3.connect(db)
+    try:
+        with conn:
+            conn.execute("UPDATE price_watchlist SET query = ? WHERE id = ?", ("Ко\x01фе", result.watch.watch_id))
+    finally:
+        conn.close()
+    before = list_watches(db).watches
+    assert len(before) == 2 and any(w.query == "Ко\x01фе" for w in before)
+    with pytest.raises(ValueError, match="control characters"):
+        add_watch(db, query="ча\x08й", target_price_rub=100)
+    assert list_watches(db).watches == before
+
+
 @pytest.mark.req("R-PRICE-WATCHLIST.validation")
 def test_strict_validation_rejects_bad_sources_query_sort_and_watch_id(tmp_path):
     """Unknown sources, bare string sources, invalid sort_by, blank queries and bad watch_id raise ValueError."""

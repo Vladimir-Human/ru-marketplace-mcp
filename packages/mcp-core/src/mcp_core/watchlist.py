@@ -210,7 +210,8 @@ def _validate_target_price(value: Any) -> float:
 
 
 def _validate_query(query: Any) -> str:
-    if not isinstance(query, str) or any(ch in query for ch in ("\x00", "\r", "\n")):
+    # Reject C0/DEL/C1 before strip() can silently remove them. Other spaces are not controls.
+    if not isinstance(query, str) or re.search(r"[\x00-\x1f\x7f-\x9f]", query):
         raise ValueError("query must be a single-line string without control characters")
     cleaned = query.strip()
     if not (_MIN_QUERY_LEN <= len(cleaned) <= _MAX_QUERY_LEN):
