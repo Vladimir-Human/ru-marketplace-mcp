@@ -20,8 +20,9 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # START_MODULE_CONTRACT
 # PURPOSE: Pure URL/host/port validation, SmartCaptcha detection, CDP JS fetch script generation and retail JSON parsing for Yandex Eda.
 # SCOPE: Offline parsing, normalization and extractor source generation only; zero network, async, env, clock or filesystem I/O.
+# KEYWORDS: routing fallback, unconfirmed storefront, menu identity
 # DEPENDS: mcp_core.challenge, mcp_core.resilience; models_output; stdlib json,math,re,typing,urllib.parse.
-# LINKS: M-YANDEX-EDA; M-YANDEX-EDA-PARSER; M-CHALLENGE; M-RESILIENCE; R-YANDEX-EDA-CONNECTOR; R-NO-FABRICATION; R-NO-PERSONAL-DATA; R-NAV-HOSTS.invariant.
+# LINKS: M-YANDEX-EDA; M-YANDEX-EDA-PARSER; M-CHALLENGE; M-RESILIENCE; R-YANDEX-EDA-CONNECTOR; R-NO-FABRICATION; R-NO-PERSONAL-DATA; R-NAV-HOSTS.invariant; R-GROCERY-LOCATION.evidence; R-OFFER-FRESHNESS.verification.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ALLOWED_HOSTS: Strict storefront hosts accepted by yandex_eda_card URL inputs.
@@ -34,8 +35,8 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # parse_approval_rating: Parse Yandex Eda approval string ('92% (1785)') into (approval_percent, review_count).
 # parse_pack_weight: Parse pack/quantum weight text and weight_data into typed amount, unit and weighted flag.
 # parse_fts_search_response: Parse /eats/v1/full-text-search/v1/search JSON strictly for retail shops.
-# parse_place_search_response: Parse /api/v1/menu/search JSON for a single retail store.
-# parse_card_response: Parse /api/v2/menu/product JSON with strict product_public_id/place_slug verification.
+# _reported_place: Match an independent place.slug; a routing argument alone never establishes the quoted store.
+# parse_place_search_response / parse_card_response: Keep handles usable, mark absent evidence and reject mismatches.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -578,6 +579,7 @@ def _fts_item_to_out(
         card_handle=f"{place_slug}/{pub_id}" if (place_slug and pub_id) else None,
         slug=slug,
         place_slug=place_slug,
+        quoted_place_slug=place_slug,
         store_title=store_title,
         brand_slug=brand_slug,
         title=title,
@@ -688,6 +690,17 @@ def parse_fts_search_response(
     return [it for it, _ in parsed_rows], len(stores_seen), _validate_search_items(parsed_rows), False
 
 
+_UNCONFIRMED_PLACE = "info:place_unconfirmed: place_slug is the requested route; the store was not reported"
+
+
+def _reported_place(place: object, requested: str) -> str | None:
+    raw = place.get("slug") if isinstance(place, Mapping) else None
+    reported = _scalar_str(raw)
+    if reported and reported.lower() != requested.strip().lower():
+        raise ValueError(f"Yandex Eda place_slug mismatch: requested {requested!r}, got {reported!r}")
+    return validate_place_slug(raw)
+
+
 def parse_place_search_response(
     payload: Any,
     *,
@@ -701,6 +714,7 @@ def parse_place_search_response(
     if not isinstance(blocks, list):
         raise ValueError("Yandex Eda store search response missing 'blocks' array")
 
+    reported = _reported_place(payload.get("place"), place_slug)
     parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]] = []
     for block in blocks:
         if not isinstance(block, Mapping):
@@ -715,6 +729,7 @@ def parse_place_search_response(
             if not isinstance(raw, Mapping):
                 continue
             item, cond_only = _menu_item_to_search_out(raw, place_slug=place_slug)
+            item.quoted_place_slug = reported
             parsed_rows.append((item, cond_only))
             if len(parsed_rows) >= limit:
                 break
@@ -723,7 +738,10 @@ def parse_place_search_response(
 
     if not parsed_rows:
         return [], [], True
-    return [it for it, _ in parsed_rows], _validate_search_items(parsed_rows), False
+    warnings = _validate_search_items(parsed_rows)
+    if reported is None:
+        warnings.insert(0, _UNCONFIRMED_PLACE)
+    return [it for it, _ in parsed_rows], warnings, False
 
 
 def _extract_menu_item_prices(
@@ -891,7 +909,7 @@ def parse_card_response(
     requested_public_id: str,
     tier: str,
 ) -> tuple[YandexEdaCardResponse, list[str]]:
-    """Parse /api/v2/menu/product JSON with strict product_public_id and place_slug verification."""
+    """Require the requested product and reject a contrary place; keep a missing place unconfirmed."""
     if not isinstance(payload, Mapping):
         raise ValueError("Yandex Eda card response is not a JSON object")
     raw = payload.get("menu_item")
@@ -904,11 +922,7 @@ def parse_card_response(
 
     raw_place = payload.get("place")
     place: Mapping[str, Any] = raw_place if isinstance(raw_place, Mapping) else {}
-    returned_place = _scalar_str(place.get("slug"))
-    if returned_place and returned_place.lower() != requested_place_slug.strip().lower():
-        raise ValueError(
-            f"Yandex Eda card place_slug mismatch: requested {requested_place_slug!r}, got {returned_place!r}"
-        )
+    returned_place = _reported_place(place, requested_place_slug)
 
     store_title = clean_display_text(place.get("name"))
     brand_obj = place.get("brand")
@@ -940,6 +954,8 @@ def parse_card_response(
 
     img_url = detail_img or sanitize_image_url(raw.get("picture"))
     warnings: list[str] = []
+    if returned_place is None:
+        warnings.append(_UNCONFIRMED_PLACE)
     if is_avail is False:
         warnings.append("info:out_of_stock: product is currently out of stock in the selected store")
     elif cond_only:
@@ -953,6 +969,7 @@ def parse_card_response(
         sku_id=_scalar_str(raw.get("sku_id")) or None,
         slug=_scalar_str(raw.get("slug")) or None,
         place_slug=returned_place or requested_place_slug,
+        quoted_place_slug=returned_place,
         store_title=store_title,
         brand_slug=brand_slug,
         title=title,

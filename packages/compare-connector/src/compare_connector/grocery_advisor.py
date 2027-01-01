@@ -2,14 +2,15 @@
 
 # START_MODULE_CONTRACT
 # PURPOSE: Explain category-specific grocery choices and veto exclusions before making any pick.
+# KEYWORDS: store selector, unconfirmed stock, routing slug
 # SCOPE: Pure card projection and evaluation, plus a bounded shell over injected public catalog callbacks.
 #        No connector imports, raw requests, user profiles, price comparison, medical or nutritional inference.
 # REQUIREMENTS: R-GROCERY-ADVISOR; R-NO-FABRICATION; R-INPUT-TRUST; R-INTERFACE-GUARDS.output-size.
-# DEPENDS: advisor_models, ingredient_evidence, models_output, source_error, decide; mcp_core errors/location/resilience.
-# LINKS: M-GROCERY-ADVISOR; M-INGREDIENT-EVIDENCE; M-ADVISOR-MODELS; M-COMPARE; M-ADAPTERS-GROCERY; M-COMPARE-SOURCE-ERROR.
+# DEPENDS: advisor_models, grocery_location, ingredient_evidence, models_output, source_error, decide; mcp_core errors/location/resilience.
+# LINKS: M-GROCERY-ADVISOR; M-INGREDIENT-EVIDENCE; M-ADVISOR-MODELS; M-COMPARE; M-ADAPTERS-GROCERY; M-COMPARE-SOURCE-ERROR; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# _same_store / card_evidence: Bind a native card to its handle, keeping stock nodes separate from selectors.
+# _same_store / card_evidence: Keep label facts but withhold branch price and stock for routing-only handles.
 # _facts: Unresolved label fields invalidate negative trace evidence, not unrelated rubric facts.
 # screen_ingredients: Independent veto, even when a warning is not itself usable as a composition.
 # _assess / evaluate_products: Apply one rubric, explain its coverage and derive eligible picks and alternatives.
@@ -45,6 +46,7 @@ from compare_connector.advisor_models import (
     valid_handle,
 )
 from compare_connector.decide import ANSWER_CHAR_LIMIT
+from compare_connector.grocery_location import quoted_eda_place
 from compare_connector.ingredient_evidence import has_composition, screen_ingredients, warning_only
 from compare_connector.models_output import MarketOffer, SourceOutcome
 from compare_connector.source_error import _source_error
@@ -243,6 +245,9 @@ def _card_handle(source: str, raw: Mapping[str, Any]) -> object:
 def _same_store(offer: MarketOffer, card: Mapping[str, Any]) -> bool | None:
     """A missing stock node neither proves nor disproves a match."""
     source = offer.source
+    if source == "yandex_eda":
+        place = quoted_eda_place(card)
+        return place == offer.store_key if place and offer.store_key else None
     if source == "auchan" or (source == "metro" and "quoted_store_id" in card):
         # Auchan merchantId selects a catalog, not stock.storeId. Even identical digits cannot bind them.
         node = card.get("quoted_store_id")
@@ -257,7 +262,7 @@ def _same_store(offer: MarketOffer, card: Mapping[str, Any]) -> bool | None:
     # Fall back to an older METRO/Magnit response only when the private key is not present.
     if not offer.store_key:
         return None if source in ("metro", "magnit") else True
-    key = {"magnit": "store_code", "yandex_eda": "place_slug"}.get(source, "store_id")
+    key = "store_code" if source == "magnit" else "store_id"
     return str(card.get(key) or "") == offer.store_key
 
 

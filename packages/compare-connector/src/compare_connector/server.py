@@ -9,9 +9,9 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 # PURPOSE: Compare marketplace offers, multi-item baskets and verify shortlisted source-native cards (R-COMPARE-FOREIGN-DETAIL).
 # SCOPE: Read-only sources; everyday RUB (including Yandex RUR) and unit-price ranking; @category presets; basket totals; Unicode relevance with bounded bundle-prefix modifiers/suffix phrases and direct negation; identity.
 # REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-UNIT-PRICE; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT; R-CACHE-AND-FAULT-ISOLATION.
-# DEPENDS: FastMCP; mcp_core runtime/source_selection/sources/fx_cbr/price_history; basket (multi-item aggregation + bounded concurrency); customs (RF duty math); decide (the ranking decision); isolation (pre-flight cooldown fast-fail and isolated task gather); review_signals; source_error; url_compare; identity; models_output; unit_price; vision_policy; source servers.
+# DEPENDS: FastMCP; mcp_core runtime/source_selection/sources/fx_cbr/price_history; basket (multi-item aggregation + bounded concurrency); customs (RF duty math); decide (the ranking decision); isolation (pre-flight cooldown fast-fail and isolated task gather); review_signals; source_error; grocery_location; url_compare; identity; models_output; unit_price; vision_policy; source servers.
 # SCHEMA: R-COMPARE-SOURCE-SELECTION.descriptions names only registry sources supporting comparison text search.
-# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-VERIFY-PRICE-TYPE; R-COMPARE-LOCAL-NUMBERS; R-COMPARE-UNIT-PRICE; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; M-COMPARE; M-COMPARE-BASKET; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-COMPARE-ISOLATION; M-FX-CBR; M-PRICE-HISTORY; M-URL-COMPARE; M-REVIEW-SIGNALS; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
+# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-VERIFY-PRICE-TYPE; R-COMPARE-LOCAL-NUMBERS; R-COMPARE-UNIT-PRICE; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; M-COMPARE; M-COMPARE-BASKET; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-COMPARE-ISOLATION; M-FX-CBR; M-PRICE-HISTORY; M-URL-COMPARE; M-REVIEW-SIGNALS; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _available_sources: Apply selection before defensive imports; report unavailable connectors.
@@ -26,7 +26,7 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 # compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
 # compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
 # compare_review_signals: Compute pure statistical review authenticity and recurring defect signals.
-# compare_verify_offer: Reject boolean expected prices before MCP coercion; verify only everyday RUB card amounts (R-YANDEX-PRICE-ROLE).
+# compare_verify_offer: Reject boolean expected prices before MCP coercion; verify only everyday RUB card amounts, never a route-only Eda quote (R-YANDEX-PRICE-ROLE).
 # compare_sources: Report searchable/installed/deselected source capabilities, categories and @category presets.
 # compare_browser_snapshot: Deliver a controlled browser snapshot using vision policy.
 # END_MODULE_MAP
@@ -149,6 +149,7 @@ from compare_connector.decide import (  # noqa: F401
     pick_card_candidate,
 )
 from compare_connector.freshness import grocery_card as _call_grocery_card  # noqa: F401
+from compare_connector.grocery_location import quoted_eda_place
 from compare_connector.identity import ProductIdentity, identity_from_mapping, match_product_identity
 from compare_connector.intel_hooks import (  # noqa: F401
     WatchlistResponse,
@@ -956,9 +957,10 @@ async def compare_verify_offer(
                     )
                 )
         record = payload if isinstance(payload, dict) else {}
-        if name == "wildberries":
-            # Price and identity must describe the same requested row, never an
-            # arbitrary first item from a batch envelope.
+        if name == "yandex_eda" and not quoted_eda_place(record):
+            record = {}  # Preserve the public card, but do not certify a route.
+        elif name == "wildberries":
+            # Price and identity must describe the same requested row, never an arbitrary first item.
             items = record.get("items")
             candidates = (
                 [item for item in items if isinstance(item, dict) and str(item.get("nm_id")) == requested_numeric_id]

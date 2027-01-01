@@ -1280,6 +1280,7 @@
     <test file="packages/compare-connector/tests/test_server.py" name="test_rouble_source_detail_still_counts_only_rouble_prices" requirements="R-COMPARE-FOREIGN-DETAIL" title="R-COMPARE-FOREIGN-DETAIL: missing RUB prices do not change the old detail." />
   </requirement>
   <requirement id="R-COMPARE-FROM-URL" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_url_savings_need_a_confirmed_source_place" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
     <test file="packages/compare-connector/tests/test_url_compare.py" name="TestCompareFromUrl::test_bad_url_fails_before_invoking_card_fetcher" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
     <test file="packages/compare-connector/tests/test_url_compare.py" name="TestCompareFromUrl::test_exclude_source_store_and_more_expensive_alternative_report_no_negative_savings" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
     <test file="packages/compare-connector/tests/test_url_compare.py" name="TestCompareFromUrl::test_exclude_source_store_respects_marketplace_sources_env" requirements="R-COMPARE-FROM-URL.canonical-and-compare" />
@@ -2238,6 +2239,7 @@
   </requirement>
   <requirement id="R-GROCERY-ADVISOR" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_advisor_conflicts.py" name="test_conflict_cannot_become_a_pick_or_alternative" requirements="R-GROCERY-ADVISOR.exclusions,R-GROCERY-ADVISOR.ranking" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_advisor_retains_labels_but_only_prices_at_the_returned_place" requirements="R-GROCERY-ADVISOR.evidence" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_a_lookalike_in_a_grade_is_not_a_confirmed_class" requirements="R-GROCERY-ADVISOR.evidence" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_absent_price_validation_warnings_do_not_discard_usable_ingredients" requirements="R-GROCERY-ADVISOR.evidence" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_cheese_uses_native_specs_but_not_a_per_100g_quote_for_a_package" requirements="R-GROCERY-ADVISOR.evidence" />
@@ -2322,6 +2324,13 @@
     <test file="packages/compare-connector/tests/test_checkout_receipts.py" name="test_unidentified_grocery_points_cannot_make_one_checkout" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_location_binding_replaces_the_default_and_reaches_the_private_advisor_card" requirements="R-GROCERY-LOCATION.privacy,R-GROCERY-LOCATION.routing" />
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_location_invalid_default_and_explicit_target_are_private_before_io" requirements="R-GROCERY-LOCATION.input,R-GROCERY-LOCATION.privacy" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_advisor_retains_labels_but_only_prices_at_the_returned_place" requirements="R-GROCERY-LOCATION.evidence" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_conflicting_place_is_not_an_unreported_place" requirements="R-GROCERY-LOCATION.evidence" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_explicit_location_requires_a_returned_place" requirements="R-GROCERY-LOCATION.evidence,R-GROCERY-LOCATION.routing" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_freshness_needs_the_card_to_repeat_the_listing_place" requirements="R-GROCERY-LOCATION.evidence" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_menu_selector_does_not_establish_the_priced_store" requirements="R-GROCERY-LOCATION.evidence" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_routing_survives_without_a_returned_store" requirements="R-GROCERY-LOCATION.evidence" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_standalone_price_check_cannot_match_a_routing_slug" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_lenta_region_must_still_match_when_rechecking_without_branch" requirements="R-GROCERY-LOCATION.evidence" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_adjacent_coordinates_do_not_share_a_rounded_cache_entry" requirements="R-GROCERY-LOCATION.privacy,R-GROCERY-LOCATION.routing" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_auchan_merchant_and_stock_store_have_different_namespaces" requirements="R-GROCERY-LOCATION.evidence" />
@@ -3588,6 +3597,10 @@
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_policy_two_branches_with_the_same_id_are_not_the_same_quote" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_policy_verifies_only_top_filtered_results_and_preserves_receipt" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_policy_verifies_the_requested_page_without_changing_cursor_membership" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_freshness_needs_the_card_to_repeat_the_listing_place" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_menu_selector_does_not_establish_the_priced_store" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_standalone_price_check_cannot_match_a_routing_slug" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_url_savings_need_a_confirmed_source_place" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_deal_receipt_ages_during_history_read" requirements="R-OFFER-FRESHNESS.policy,R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_eda_deal_requires_the_same_native_pack" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_final_freshness.py" name="test_express_card_must_corroborate_the_pack_across_fields" requirements="R-OFFER-FRESHNESS.verification" />
@@ -4435,6 +4448,7 @@
     <test file="packages/auchan-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
     <test file="packages/avito-connector/tests/test_item_photos.py" name="test_the_advertised_photos_argument_is_capped_at_three_and_off_by_default" requirements="R-TOOL-SCHEMA" title="Review #199: the cap is 3, not 5; the description is short and points to the guide." />
     <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_mcp_amounts_are_opt_in_and_legacy_stickers_stay_unchanged" requirements="R-TOOL-SCHEMA" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_routing_survives_without_a_returned_store" requirements="R-TOOL-SCHEMA" />
     <test file="packages/compare-connector/tests/test_feedback.py" name="test_submission_schema_and_receipt_only" requirements="R-TOOL-SCHEMA" />
     <test file="packages/compare-connector/tests/test_freshness.py" name="test_legacy_offer_validates_unchanged_and_serialization_declares_every_field" requirements="R-TOOL-SCHEMA" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_auchan_merchant_and_stock_store_have_different_namespaces" requirements="R-TOOL-SCHEMA" />
@@ -4776,6 +4790,8 @@
     <test file="packages/yandex-connector/tests/test_zone_discount_badge.py" name="test_yandex_search_names_the_rows_whose_discounted_price_is_missing" requirements="R-YANDEX-DISCOUNT-BADGE" />
   </requirement>
   <requirement id="R-YANDEX-EDA-CONNECTOR" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_conflicting_place_is_not_an_unreported_place" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
+    <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_routing_survives_without_a_returned_store" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weighted_stock_counts_sale_quanta_not_kilograms" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_card_fetch_js_returns_json_string_and_enforces_utf8_byte_cap_in_node" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_card_strict_id_and_place_mismatch" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />

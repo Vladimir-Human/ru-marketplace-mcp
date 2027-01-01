@@ -10,9 +10,9 @@ comparable offers across other stores with transparent provenance.
 # PURPOSE: Resolve product URLs to registered sources safely, extract canonical search queries from card data, and find cheaper comparable offers across other stores.
 # SCOPE: Pure URL host validation against mcp_core.sources.SOURCES, pure card query extraction without MPN/GTIN fabrication, and async compare_from_url orchestration.
 # DEPENDS: pydantic; mcp_core.errors,kit,logging,resilience,source_selection,sources; compare_connector.decide,identity,models_output; lazy compare_connector.server dispatch.
-#          mcp_core.offer_context; compare_connector.adapt,freshness,offer_flow.
+#          mcp_core.offer_context; compare_connector.adapt,freshness,grocery_location,offer_flow.
 # LINKS: M-URL-COMPARE; M-COMPARE; M-COMPARE-DECIDE; M-SOURCES; M-KIT; R-COMPARE-FROM-URL; R-NAV-HOSTS.invariant; R-NO-FABRICATION; R-COMPARE-CONDITIONAL-PRICE.
-#        M-OFFER-FLOW; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-YANDEX-PRICE-ROLE.
+#        M-OFFER-FLOW; M-COMPARE-GROCERY-LOCATION; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-YANDEX-PRICE-ROLE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ResolvedProductUrl: Validated marketplace source, host and card tool resolved from a product URL.
@@ -22,7 +22,7 @@ comparable offers across other stores with transparent provenance.
 # unwrap_card_record: Extract the single product record from WB/Detmir/flat card payloads.
 # _extract_source_prices: Preserve conditional and foreign amounts as native only; treat Yandex RUR as RUB.
 # extract_canonical_query: Pure canonical search-query and variant extractor stripping promo spam without inventing MPN/GTIN.
-# _source_confirmed/_alternatives: Require an honest savings baseline and reuse qualified rows without more I/O.
+# _source_confirmed/_alternatives: Require a reported Eda place under a policy; reuse qualified rows without more I/O.
 # compare_from_url: Async URL-to-compare entry point resolving URL, fetching card, and comparing across other stores.
 # END_MODULE_MAP
 
@@ -47,6 +47,7 @@ from pydantic import BaseModel, Field
 from compare_connector.adapt import _quote_currency
 from compare_connector.decide import _ranks_in_rubles, _select_comparable, _split_comparable_outliers
 from compare_connector.freshness import FreshnessPolicy, annotate_offers, assess_freshness
+from compare_connector.grocery_location import quoted_eda_place
 from compare_connector.identity import (
     ProductIdentity,
     extract_color_tokens,
@@ -618,6 +619,8 @@ def _source_confirmed(
     if cached is not None and not isinstance(cached, bool):
         return False
     record = unwrap_card_record(card, source=source, product_id=product_id)
+    if source == "yandex_eda" and not quoted_eda_place(record):
+        return False
     if product_id and source in ("wildberries", "detsky_mir", "yandex_market"):
         identifier = "nm_id" if source == "wildberries" else "product_id"
         if str(record.get(identifier) or "") != product_id:

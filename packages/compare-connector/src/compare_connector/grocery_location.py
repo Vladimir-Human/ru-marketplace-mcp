@@ -2,14 +2,16 @@
 
 # START_MODULE_CONTRACT
 # PURPOSE: Dispatch only supported grocery selections. Do not rank known conflicts or invent delivery coverage.
+# KEYWORDS: unreported store, routing slug, quoted branch
 # SCOPE: One existing native listing call per selected source, inside the existing timeout and basket gates.
 # DEPENDS: mcp_core.grocery_location, grocery_zones, errors, resilience; compare_connector.isolation; compare_connector.adapt, models_output; stdlib os, contextlib.
-# LINKS: M-COMPARE-GROCERY-LOCATION; M-ADAPTERS-GROCERY; M-GROCERY-LOCATION; M-GROCERY-ZONES; R-GROCERY-LOCATION.zones; R-COMPARE-BASKET.store.
+# LINKS: M-COMPARE-GROCERY-LOCATION; M-ADAPTERS-GROCERY; M-GROCERY-LOCATION; M-GROCERY-ZONES; R-GROCERY-LOCATION.zones; R-COMPARE-BASKET.store; R-GROCERY-LOCATION.evidence; R-YANDEX-EDA-CONNECTOR.hosts-and-identity.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # grocery_location: Resolve optional local zone rules once before binding a price or basket target.
 # _selection / _arguments / card_arguments: Reject unsupported targets before I/O; never write to browser or connector settings.
 # card_check_location / located_card: Keep independent card checks scoped to the same catalog.
+# quoted_eda_place: Never promote a routing-only slug after public card serialization.
 # _store_key / _located_rows: Keep observed stock nodes separate from requested selectors and filter conflicts.
 # located_search / location_evidence: Carry evidence through isolation; missing replies do not acquire a store.
 # basket_locations: Summarize independent observations, not a claim of single-store checkout.
@@ -18,7 +20,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Awaitable, Callable, Iterable, Iterator
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any
 
@@ -113,8 +115,19 @@ class _LocatedOffers(OfferBatch):
     location: LocationEvidence
 
 
+def quoted_eda_place(card: Mapping[str, Any]) -> str:
+    """A native quote takes precedence; a serialized card retains the routing-only warning."""
+    meta = card.get("meta") or card.get("_meta") or {}
+    warnings = meta.get("warnings", []) if isinstance(meta, Mapping) else []
+    if not isinstance(warnings, list) or any(str(w).startswith("info:place_unconfirmed:") for w in warnings):
+        return ""
+    return store_token("yandex_eda", card.get("quoted_place_slug", card.get("place_slug")))
+
+
 def _store_key(source: str, item: Any, response: Any) -> str:
     if source == "yandex_eda":
+        if "quoted_place_slug" in getattr(item, "model_fields_set", ()):
+            return store_token(source, item.quoted_place_slug)
         return store_token(source, getattr(item, "place_slug", None))
     if source == "magnit":
         # Public store_code historically falls back to the request. Only quoted_store_code is evidence.

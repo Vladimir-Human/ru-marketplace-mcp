@@ -3,10 +3,10 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Distinguish connector loads, shop times and explicit card checks; retain unconfirmed quotes with warnings.
 # SCOPE: One source observation at a time; pure age/eligibility rules and bounded, injected compare_verify_offer calls.
-# DEPENDS: mcp_core.grocery_location,offer_context,resilience; compare_connector.decide,models_output,source_error,source_meta,unit_price,url_compare;
+# DEPENDS: mcp_core.grocery_location,offer_context,resilience; compare_connector.decide,grocery_location,models_output,source_error,source_meta,unit_price,url_compare;
 #          Pydantic; stdlib asyncio,collections.abc,datetime,math,typing.
 # LINKS: M-COMPARE-FRESHNESS; M-COMPARE; M-COMPARE-UNIT-PRICE; M-OFFER-CONTEXT; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy;
-#        M-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence; R-COMPARE-BASKET.store; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness;
+#        M-GROCERY-LOCATION; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence; R-COMPARE-BASKET.store; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness;
 #        R-OFFER-FRESHNESS.verification; R-OFFER-FRESHNESS.compatibility; R-COMPARE-CONDITIONAL-PRICE.verify; R-NO-FABRICATION.
 #        R-COMPARE-LANDED-DUTY.aliexpress.
 # END_MODULE_CONTRACT
@@ -19,6 +19,7 @@
 # _card_pack: Check title, separate pack labels and native fields together for comparison and deals.
 # _same_pack: Require a fixed grocery pack’s original known quantities and multipack structure on the card.
 # _card_quote_rub: Verify the AliExpress item amount, not the import-inclusive ranking estimate.
+# _same_listing: An Eda card must report the store; echoing the requested handle is not evidence.
 # _card_evidence: Inspect a compare_verify_offer result for exact amount, identity, variant, store and stock.
 # observe_card_terms / _checked_offer: Bind and recheck hidden qualifications, stock limits and tier schedules.
 # apply_freshness_policy: Re-read only the requested leading candidates, preserving order and failed quotes.
@@ -40,6 +41,7 @@ from mcp_core.resilience import coerce_price
 from pydantic import BaseModel, ConfigDict, Field
 
 from compare_connector.decide import _ranks_in_rubles
+from compare_connector.grocery_location import quoted_eda_place
 from compare_connector.grocery_pricing import native_scope, rechecked_promotions
 from compare_connector.models_output import DataOrigin, FreshnessStatus, MarketOffer, OfferFreshness
 from compare_connector.source_error import _source_error
@@ -293,7 +295,15 @@ def recommendable(offer: MarketOffer, policy: FreshnessPolicy | None, *, require
 VerifyOffer = Callable[..., Awaitable[dict[str, Any]]]
 
 
-_ROLE_FIELDS = ("product_id", "store_id", "price_rub", "card_price_rub", "wholesale_price_rub", "wholesale_min_qty")
+_ROLE_FIELDS = (
+    "product_id",
+    "store_id",
+    "place_slug",
+    "price_rub",
+    "card_price_rub",
+    "wholesale_price_rub",
+    "wholesale_min_qty",
+)
 
 
 @dataclass(slots=True, repr=False)
@@ -345,8 +355,8 @@ def observe_card_terms(name: str, result: object) -> None:
     current = _CURRENT_CARD.get()
     if current is None:
         return
-    if name in ("auchan", "metro", "magnit"):
-        field = "quoted_store_code" if name == "magnit" else "quoted_store_id"
+    if name in ("auchan", "metro", "magnit", "yandex_eda"):
+        field = {"magnit": "quoted_store_code", "yandex_eda": "quoted_place_slug"}.get(name, "quoted_store_id")
         if current.node_field:
             current.quoted_node = None  # Two native records cannot prove which branch supplied the quote.
         elif field in getattr(result, "model_fields_set", ()):
@@ -629,7 +639,7 @@ def _same_listing(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:
     if not offer.product_id:
         return None
     if offer.source == "yandex_eda" and "/" in offer.product_id:
-        place = _identifier(record.get("place_slug"))
+        place = quoted_eda_place(record)
         product = _identifier(record.get("product_id"))
         return f"{place}/{product}" == offer.product_id if place and product else None
     fields = _ALTERNATE_IDS.get(offer.source)
