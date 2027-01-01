@@ -157,6 +157,7 @@
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_optional_after_discount_coupon_cannot_skip_a_mandatory_compatible_pack_rate_to_meet_its_minimum" requirements="R-BASKET-PROMOTIONS.threshold" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_repeated_sku_eligibility_and_stock_are_checked_on_the_same_order_for_every_coupon_choice" requirements="R-BASKET-PROMOTIONS.groups" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_text_and_quantity_baskets_pick_the_same_store_with_confirmed_shared_sku_stock" requirements="R-BASKET-PROMOTIONS.groups,R-BASKET-PROMOTIONS.safety" />
+    <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_tied_alternative_cannot_hide_precedence_within_a_stack" requirements="R-BASKET-PROMOTIONS.compatibility" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_goods_only_selection_preserves_rounded_pack_quote_without_inventing_fees" requirements="R-BASKET-PROMOTIONS.groups" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_tampered_tier_receipt_cannot_stack_or_change_the_saving" requirements="R-BASKET-PROMOTIONS.compatibility" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_tier_replacement_quotes_regular_lines_and_saves_only_the_difference" requirements="R-BASKET-PROMOTIONS.compatibility" />
@@ -1191,6 +1192,7 @@
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_same_source_coupon_can_be_released_for_the_other_store_even_when_local_prices_tie" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_text_and_quantity_baskets_pick_the_same_store_with_confirmed_shared_sku_stock" requirements="R-COMPARE-CHECKOUT.basket" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_the_fee_budget_applies_to_the_combined_order_not_the_cheapest_local_discounts" requirements="R-COMPARE-CHECKOUT.delivery" />
+    <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_tied_alternative_cannot_hide_precedence_within_a_stack" requirements="R-COMPARE-CHECKOUT.basket,R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_unpriced_discounted_assignment_does_not_hide_a_fully_priced_no_coupon_choice" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_discounts.py" name="test_unverified_coupon_is_not_counted_or_claimed_as_an_optimized_saving" requirements="R-COMPARE-CHECKOUT.budget,R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_checkout_export.py" name="test_goods_only_selection_preserves_rounded_pack_quote_without_inventing_fees" requirements="R-COMPARE-CHECKOUT.basket" />

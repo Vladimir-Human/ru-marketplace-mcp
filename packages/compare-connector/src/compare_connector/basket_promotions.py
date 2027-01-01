@@ -12,7 +12,8 @@ START_MODULE_MAP
   _order: Preserve quoted bases and pool confirmed units of exactly the same SKU only within one store.
   _match / _basket_candidate: Check every required pool and price its initial selection or the entire basket.
   _assign_units: Resolve collisions only among equally priced members of the same selector.
-  _select: Resolve precedence among feasible combinations before comparing the original online quote.
+  _priority_winner: Discard combinations beaten by any feasible competitor, not just the current cheapest.
+  _select: Compare the legal winner of a bounded search with the original online quote.
   checkout_choices: Reprice optional coupon submissions without changing automatic prices or stock.
   validate_promotion_rules: Reject untyped, conflicting and unbounded rule sets before any dispatch.
   price_group / price_store / promotion_total: Explain a selected order or quote a delivery solver subset.
@@ -468,10 +469,68 @@ def _skips_automatic_price(
     return False
 
 
+# START_CONTRACT: _priority_winner
+# PURPOSE: Resolve all competing rule sets before using price to break ties.
+# INPUTS: Submitted rules, bounded stackable indices and the best feasible payment per rule mask.
+# OUTPUTS: Savings and applications for the cheapest set not beaten on merchant priority.
+# SIDE_EFFECTS: None. No new checkout, repeat or coupon trials.
+def _priority_winner(
+    choices: list[Candidate], stackable: list[int], plans: dict[int, tuple[int, dict[int, Candidate]]]
+) -> tuple[int, dict[int, Candidate]]:
+    # required[subset] is the intersection of all feasible sets containing that subset.
+    # Propagate down one rule at a time, not all pairs of plans. Only stackable rules
+    # form combinations, so their subsets fit the same bound as the repeat search.
+    required = {mask: mask for mask in plans}
+    for i in stackable:
+        bit = 1 << i
+        for mask in tuple(required):
+            if mask & bit:
+                subset = mask ^ bit
+                required[subset] = required.get(subset, required[mask]) & required[mask]
+
+    # A challenger must add a rule, keep every selected rule of equal or higher
+    # priority, and drop at least one lower rule. A pure extension competes on price:
+    # fitting an extra rule can require fewer applications of a shared one.
+    # Non-stackable rules share nothing with any other set: only their highest
+    # priority can block a plan. This keeps the scan to at most one more than
+    # the bounded number of stackable rules, even with many per-pack rates.
+    strongest_single = max(
+        (i for i, c in enumerate(choices) if c.term.stackability != "stackable" and 1 << i in plans),
+        key=lambda i: choices[i].term.priority,
+        default=None,
+    )
+    challengers = stackable if strongest_single is None else [*stackable, strongest_single]
+    blockers = []
+    for i in challengers:
+        priority = choices[i].term.priority
+        if priority and 1 << i in required:
+            peers = sum(1 << j for j, other in enumerate(choices) if other.term.priority >= priority)
+            blockers.append((1 << i, peers))
+
+    best: dict[int, Candidate] = {}
+    best_discount = 0
+    for mask, (saved, selected) in plans.items():
+        if saved <= best_discount:
+            continue
+        for bit, peers in blockers:
+            if mask & bit:
+                continue
+            # A missing bit witnesses a feasible challenger that drops a lower rule.
+            shared = required.get((mask & peers) | bit)
+            if shared is not None and mask & ~shared:
+                break
+        else:
+            best, best_discount = selected, saved
+    return best_discount, best
+
+
+# END_CONTRACT: _priority_winner
+
+
 def _select(order: _Order, choices: list[Candidate], profile: ShopperProfile) -> tuple[dict[int, Candidate], list[str]]:
     """Compare feasible subsets, not independently advertised savings. Prefer the existing quote on ties."""
     best: dict[int, Candidate] = {}
-    best_discount = 0
+    best_priority = best_discount = 0
     tier_discount = order.regular - order.quoted
     stackable: list[int] = []
     warnings: list[str] = []
@@ -479,29 +538,32 @@ def _select(order: _Order, choices: list[Candidate], profile: ShopperProfile) ->
     if any(c.eligible and c.term.spend_basis == "after_discounts" for c in choices):
         automatic = [(i, c) for i, c in enumerate(choices) if c.eligible and c.term.kind != "coupon"]
 
+    # The standalone pass supplies both the fallback winner and the singleton competitors
+    # for a later ranked search. Unranked stacks only need the running price bound.
+    plans: dict[int, tuple[int, dict[int, Candidate]]] = {}
+    has_priorities = False
+
     def settle() -> tuple[dict[int, Candidate], list[str]]:
         # Even a rule that loses to the tier can block a larger discount of lower priority.
         return (best if best_discount > tier_discount else {}), warnings
 
-    def consider(selected: dict[int, Candidate], saved: int) -> None:
-        nonlocal best, best_discount
+    def consider(selected: dict[int, Candidate], saved: int, priority: int = 0) -> None:
+        nonlocal best, best_priority, best_discount
         if automatic and _skips_automatic_price(order, automatic, selected):
             return
-        # Compare precedence only between competing rules, never count a shared one twice.
-        # At equal top priority the actual checkout wins, not the number of lesser discounts.
-        added = selected.keys() - best.keys()
-        removed = best.keys() - selected.keys()
-        precedence = 0
-        if added and removed:
-            precedence = max(choices[i].term.priority for i in added) - max(choices[i].term.priority for i in removed)
-        if precedence > 0 or (precedence == 0 and saved > best_discount):
-            best, best_discount = selected.copy(), saved
+        if has_priorities or len(selected) == 1:
+            # Counts affect savings and feasibility, not the identity of a competing rule.
+            mask = sum(1 << i for i in selected)
+            if mask not in plans or saved > plans[mask][0]:
+                plans[mask] = saved, selected
+        if not has_priorities and (priority, saved) > (best_priority, best_discount):
+            best, best_priority, best_discount = selected, priority, saved
 
     for i, choice in enumerate(choices):
         standalone = _standalone(order, choice, profile)
         if not standalone.eligible:
             continue
-        consider({i: standalone}, standalone.discount)
+        consider({i: standalone}, standalone.discount, standalone.term.priority)
         if choice.term.stackability == "stackable":
             stackable.append(i)
 
@@ -544,6 +606,8 @@ def _select(order: _Order, choices: list[Candidate], profile: ShopperProfile) ->
                 visit(pos + 1, trial, total_saved)
 
     visit(0, {}, 0)
+    if has_priorities:
+        best_discount, best = _priority_winner(choices, stackable, plans)
     return settle()
 
 

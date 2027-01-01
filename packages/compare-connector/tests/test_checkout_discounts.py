@@ -12,7 +12,7 @@ KEYWORDS: storefront, tied packs, SKU renaming, delivered price, incomplete sear
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _coupon / _options: Explicit terms and fees, never actual coupon codes.
-  test_online_tier_*: Resolve merchant priority before comparing the optional tier through compare_basket.
+  test_online_tier_* / test_tied_alternative_*: Resolve merchant priority across alternatives before tier pricing.
   test_*: Delivered versus goods-only optima, equal-price allocations, mandatory rules and search limits.
 END_MODULE_MAP
 """
@@ -138,6 +138,66 @@ async def test_online_tier_cannot_unlock_a_lower_priority_automatic_discount(mon
         assert report.personalized_goods_rub == order.goods_rub == paid
         assert report.goods_savings_rub == report.stores[0].savings_rub == base - paid
         assert _applied(order) == ({} if tiers else {"spend": discount})
+        assert all(a.discount_rub is None for a in order.applications if not a.applied)
+
+
+@pytest.mark.req("R-COMPARE-CHECKOUT.basket", "R-COMPARE-CHECKOUT.delivery", "R-BASKET-PROMOTIONS.compatibility")
+@pytest.mark.parametrize("alternative", ["exclusive", "stackable"])
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("tiers", [False, True])
+@pytest.mark.parametrize("fee", [None, 20])
+async def test_tied_alternative_cannot_hide_precedence_within_a_stack(monkeypatch, alternative, reverse, tiers, fee):
+    from compare_connector import server
+
+    async def search(query, limit):
+        milk = query == "milk"
+        terms = SaleTerms(available=5, online_tiers=((3, 80),) if milk else ())
+        return [_offer(query, 100 if milk else 50, source="metro", store="10", title=query, sale_terms=terms)]
+
+    monkeypatch.delenv("MARKETPLACE_SOURCES", raising=False)
+    monkeypatch.delenv("COMPARE_GROCERY_LOCATION", raising=False)
+    monkeypatch.setenv("MCP_PRICE_HISTORY", "0")
+    monkeypatch.setattr(server, "_SEARCH_IMPLS", {"metro": search})
+    monkeypatch.setattr(server, "SOURCES", {"metro": object()})
+    lines = [{"query": q, "quantity": n, "unit": "package"} for q, n in (("milk", 3), ("tea", 1))]
+    common = {**_spend("10", 100, 10), "source": "metro", "stackability": "stackable", "spend_basis": "regular"}
+    outer = {**common, "promotion_id": "outer", "priority": 10}
+    solo = {**common, "promotion_id": "solo", "priority": 10, "discount_rub": 50, "stackability": alternative}
+    high = {**common, "promotion_id": "high", "priority": 5, "excludes": ["low"]}
+    low = {**common, "promotion_id": "low", "priority": 1, "discount_rub": 120}
+
+    # Resolve high vs low within each stack before comparing the tied top rules.
+    winner = (300, {"solo": 50})
+    if alternative == "stackable":
+        solo["excludes"] = ["outer"]
+        winner = (290, {"solo": 50, "high": 10})  # Ties the separate tier quote.
+    for rules, paid, applied in (
+        ([outer, high, low], 330, {"outer": 10, "high": 10}),
+        ([outer, solo, high], *winner),
+        ([outer, solo, high, low], *winner),
+    ):
+        checkout = {"profile": {}, "rules": rules[::-1] if reverse else rules}
+        if fee is not None:
+            checkout["delivery"] = {"rates": [_rate("10", fee, source="metro")]}
+        basket = await server.compare_basket(
+            lines, sources=["metro"], use_online_tiers=tiers, options={"checkout": checkout}, eur_rub_rate=100
+        )
+        report = basket.checkout
+        assert report.complete
+        (order,) = report.selected
+        assert {a.promotion_id for a in order.applications if a.eligibility == "eligible"} == {
+            rule["promotion_id"] for rule in rules
+        }
+        base = 290 if tiers else 350
+        if tiers:
+            paid, applied = 290, {}
+        assert basket.best_single_store_total_rub == report.standard_goods_rub == order.base_goods_rub == base
+        assert (report.personalized_goods_rub, report.total_rub, _applied(order)) == (
+            paid,
+            paid + fee if fee is not None else None,
+            applied,
+        )
+        assert order.goods_rub == paid and report.goods_savings_rub == base - paid
         assert all(a.discount_rub is None for a in order.applications if not a.applied)
 
 
