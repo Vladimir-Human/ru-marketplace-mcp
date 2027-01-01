@@ -2914,7 +2914,10 @@
     <test file="scripts/test_live_audit.py" name="test_phase_a_runs_keep_their_split_when_run_one_measures_other_costs" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" title="History says WB search and card cost 3; the fake books 1. Run 2 must still take exactly the rest." />
     <test file="scripts/test_live_audit.py" name="test_phase_a_schema_catalogue_guide_pii_and_hosts" requirements="R-LIVE-AUDIT.checks" />
     <test file="scripts/test_live_audit.py" name="test_phase_b_covers_registry_once_including_final_partial_group" requirements="R-LIVE-AUDIT.plans" />
+    <test file="scripts/test_live_audit.py" name="test_phase_b_later_bound_id_can_take_the_last_pair" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" title="The first listing lacks a native argument; the second has one and fits exactly." />
+    <test file="scripts/test_live_audit.py" name="test_phase_b_reloads_card_cost_by_finish_time" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" title="The newer native or winner measurement decides whether the pair fits after four Ozon bookings." />
     <test file="scripts/test_live_audit.py" name="test_phase_b_unaffordable_pairs_have_ids_but_no_budget" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" />
+    <test file="scripts/test_live_audit.py" name="test_phase_b_unbound_card_leaves_room_for_next_source" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" title="With three requests left, a missing Eda handle cannot crowd out a Uteka pair." />
     <test file="scripts/test_live_audit.py" name="test_phase_b_uses_available_pairs" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_audit.py" name="test_phase_c_excludes_pauses_before_the_plan_guard" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_audit.py" name="test_real_stdio_client_with_wrapped_fake_server" requirements="R-LIVE-AUDIT.child" />

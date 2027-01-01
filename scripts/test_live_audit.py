@@ -9,6 +9,7 @@ KEYWORDS: budget_refused, dropped_sources, source_paused, restart.
 START_MODULE_MAP
   audit: Import the new implementation inside each test, retaining individual pre-implementation failures.
   recorder: The recorder module, imported inside each test the same way.
+  _run_card_group: Check fixed phase B forecasts and reloads through dispatch with fake card and capture edges.
   test_interrupted_winner_* / test_phase_c_excludes_*: Check restart and strict guard behavior with fake ledgers.
   test_*: Requirement-derived acceptance checks with isolated temporary files and I/O edges.
 END_MODULE_MAP
@@ -486,6 +487,137 @@ async def test_phase_b_uses_available_pairs(
         assert not any(source == "lavka" for source, _ in visits)
         assert rows[0]["error_code"] == ("budget_skipped" if scenario == "shared" else "source_paused")
         assert len(ledger.load()) == budget.total
+
+
+async def _run_card_group(
+    audit: Any,
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    run: int,
+    ids: dict[str, Any],
+    spent: list[str],
+    card: dict[str, Any],
+    *,
+    skip: str = "",
+) -> tuple[list[dict[str, Any]], list[tuple[str, dict[str, Any]]], list[str]]:
+    """Use the fixed plan and real dispatch; only the MCP and navigation edges book simulated requests."""
+    monkeypatch.setattr(audit, "REPO_ROOT", root)
+    (root / ".live-ids.json").write_text(json.dumps(ids), encoding="utf-8")
+    ledger = live_budget.Ledger(root / "ledger.json")
+    prior = [{"group": group} for group in spent]
+    ledger.save(prior)
+    budget = live_budget.Budget(40, 8, 3, ledger, clock=lambda: 1000.0)
+
+    class CardSession(FakeSession):
+        async def list_tools(self, **kwargs: Any) -> Any:
+            cases = audit.load_cases()["fixed_queries"]
+            return SimpleNamespace(tools=[SimpleNamespace(name=c["card"]["tool"]) for c in cases.values()])
+
+        async def call_tool(self, tool: str, arguments: dict[str, Any]) -> Any:
+            self.calls.append((tool, arguments))
+            budget.reserve("card", card["url"])
+            return SimpleNamespace(structured_content=card)
+
+    session = CardSession(budget)
+
+    @asynccontextmanager
+    async def opener(*args: Any, **kwargs: Any) -> Any:
+        assert ledger.load() == prior
+        yield session
+
+    async def capture(url: str, *args: Any) -> dict[str, Any]:
+        budget.reserve("navigation", url)
+        return {"final_url": url}
+
+    monkeypatch.setattr(audit, "open_session", opener)
+    monkeypatch.setattr(audit, "capture_card", capture)
+    argv = ["--phase", "B", "--run", str(run)]
+    if skip:
+        argv += ["--skip", skip]
+    assert await audit.run(argv, budget) == 0
+    path = root / ".live-audit" / "1" / f"B{run}" / "audit.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))["calls"]
+    entries = ledger.load()
+    assert entries[: len(prior)] == prior
+    assert len(entries) == len(prior) + sum(row["requests"] for row in rows)
+    return rows, session.calls, [entry["group"] for entry in entries[len(prior) :]]
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-LIVE-AUDIT.runner")
+async def test_phase_b_unbound_card_leaves_room_for_next_source(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With three requests left, a missing Eda handle cannot crowd out a Uteka pair."""
+    ids = {"lavka": ["100"], "yandex_eda": ["101"], "uteka": ["102"]}
+    spent = [f"other-{n // 7}" for n in range(33)]
+    card = {"product_id": "102", "url": "https://uteka.ru/product/102/", "price_rub": 125}
+    rows, calls, booked = await _run_card_group(audit, tmp_path, monkeypatch, 9, ids, spent, card, skip="lavka")
+    assert [(r["tool"], r["error_code"], r["requests"]) for r in rows] == [
+        ("lavka_card", "source_paused", 0),
+        ("yandex_eda_card", "missing_dependency", 0),
+        ("uteka_card", None, 1),
+        ("capture", None, 1),
+        ("zdravcity_card", "missing_dependency", 0),
+    ]
+    assert calls == [("uteka_card", {"product_id_or_url": "102"})]
+    assert booked == ["uteka", "uteka"]
+    plan = audit.plan_run(audit.load_cases(), ids, {}, "B", 9, spent=Counter(spent), skipped={"lavka"})
+    assert sum(sum(call["costs"].values()) for call in plan) == 2
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-LIVE-AUDIT.runner")
+@pytest.mark.parametrize(
+    ("run", "source", "argument", "native", "domain", "prior"),
+    [
+        (7, "metro", "item_id_or_url", "116033", "metro-cc.ru", 34),
+        (9, "yandex_eda", "product_id_or_url", "shop/102", "eda.yandex.ru", 33),
+    ],
+)
+async def test_phase_b_later_bound_id_can_take_the_last_pair(
+    audit, tmp_path, monkeypatch, run, source, argument, native, domain, prior
+):
+    """The first listing lacks a native argument; the second has one and fits exactly."""
+    ids = {source: ["101", "102"], source + ":card": [["102", native]]}
+    card = {"product_id": "102", "url": f"https://{domain}/102", "price_rub": 125}
+    if source == "yandex_eda":
+        ids[source + ":place_slug"] = [["102", "shop"]]
+        card["place_slug"] = "shop"
+    else:
+        card["article"] = native
+    spent = [f"other-{n // 7}" for n in range(prior)]
+    rows, calls, booked = await _run_card_group(audit, tmp_path, monkeypatch, run, ids, spent, card)
+    assert calls == [(source + "_card", {argument: native})]
+    assert [(r["error_code"], r["requests"]) for r in rows if r["source"] == source] == [
+        ("missing_dependency", 0),
+        (None, 1),
+        (None, 1),
+    ]
+    assert booked == [source, source]  # The Eda forecast is two, but the fake card only used one.
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-LIVE-AUDIT.runner")
+async def test_phase_b_reloads_card_cost_by_finish_time(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The newer native or winner measurement decides whether the pair fits after four Ozon bookings."""
+    base = {"source": "ozon", "state": "healthy"}
+    card = {"url": "https://www.ozon.ru/product/102/", "price": 125}
+    for newest, native_time, winner_time in [("A", 20.5, 20), ("C", 20, 20.5)]:
+        root = tmp_path / newest
+        cycle = root / ".live-audit" / "1"
+        native = {**base, "tool": "ozon_card", "requests": 3, "finished_epoch": native_time}
+        winner = {**base, "tool": "compare_verify_offer", "requests": 1, "finished_epoch": winner_time}
+        audit._write_audit(cycle / "A1", "A", [native])
+        audit._write_audit(cycle / "C1", "C", [winner])
+        rows, calls, booked = await _run_card_group(audit, root, monkeypatch, 1, {"ozon": ["102"]}, ["ozon"] * 4, card)
+        ozon = [(r["error_code"], r["requests"]) for r in rows if r["source"] == "ozon"]
+        if newest == "A":
+            assert ozon == [("budget_skipped", 0)]
+            assert calls == booked == []
+        else:
+            assert ozon == [(None, 1), (None, 1)]
+            assert calls == [("ozon_card", {"sku_or_path": "102"})]
+            assert booked == ["ozon", "ozon"]
 
 
 @pytest.mark.req("R-LIVE-AUDIT.runner")

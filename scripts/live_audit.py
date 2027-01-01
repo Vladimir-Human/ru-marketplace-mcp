@@ -14,7 +14,9 @@ KEYWORDS: budget_refused, source_paused, dropped_sources, winner verification, r
 START_MODULE_MAP
   load_cases: Read audit additions while reusing matrix fixed-query validation.
   plan_run: Pure cost-aware run slice with unresolved compare-winner slots.
+  _phase_b: Forecast pairs only for resolvable cards, retaining explicit missing-input skips.
   _phase_c_sources / _phase_c: Forecast listings and winners only for eligible, unpaused sources.
+  _cycle_records: Replay timed calls in finish order without moving untimed skips or legacy rows.
   _cost_table / _observe_costs: Restore interrupted-call bounds, including verified offers as card reads.
   _paused_sources / _filter_paused_compare: Combine planning exclusions with pauses found at dispatch.
   _pause_from: Replay explicit deadlines and keep challenges blocked for the cycle.
@@ -129,6 +131,10 @@ def _card_args(cases: dict[str, Any], source: str, item_id: Any) -> dict[str, An
     return {card["id_argument"]: value}
 
 
+def _has_card_input(case: dict[str, Any], args: dict[str, Any]) -> bool:
+    return args != {case["card"]["id_argument"]: "$id"}
+
+
 def _call(
     key: str, tool: str, source: str, kind: str, args: dict[str, Any], costs: dict[str, int], **extra: Any
 ) -> dict[str, Any]:
@@ -233,25 +239,29 @@ def _phase_b(
             available = 0
         offers = min(3 if cost < 2 else 2, available // (cost + 1))
         case = cases["fixed_queries"][source]
-        # Preserve a valid id even when no card + capture pair fits. This is a
-        # budget refusal, not a missing dependency, and must book no requests.
-        keys = _unique(ids.get(source) or [])[: max(1, offers)]
+        # A listing may lack its article or store handle. Keep the diagnostic,
+        # but count only dispatchable cards against the pair limit and budget.
+        keys = _unique(ids.get(source) or [])
         for index, item_id in enumerate(keys or [None]):
             key = f"B:{source}:{index}"
             native = _card_input(cases, ids, source, item_id)
+            args = _card_args(cases, source, native)
+            bound = _has_card_input(case, args)
             plan.append(
                 _call(
                     key + ":card",
-                    cases["fixed_queries"][source]["card"]["tool"],
+                    case["card"]["tool"],
                     source,
                     "card",
-                    _card_args(cases, source, native),
-                    {group: cost if item_id is not None and offers else 0},
-                    pair_unaffordable=not offers,
+                    args,
+                    {group: cost if bound and offers else 0},
+                    pair_unaffordable=bound and not offers,
                 )
             )
-            if item_id is None or not offers:
+            if not bound:
                 continue
+            if not offers:
+                break  # One known but unaffordable card records a zero-request budget skip.
             remaining -= cost + 1
             allocated[group] += cost + 1
             identity = {
@@ -273,6 +283,9 @@ def _phase_b(
                     identity=identity,
                 )
             )
+            offers -= 1
+            if not offers:
+                break
     if sum(sum(c["costs"].values()) for c in plan) > guard[0]:
         raise ValueError("phase B cannot fit the guard")
     return plan
@@ -823,7 +836,7 @@ def _resolved(
         if call["key"].startswith("A:"):
             item_id = (ids.get(source) or [None])[0]
             resolved["args"] = _card_args(cases, source, _card_input(cases, ids, source, item_id))
-        if resolved["args"] == {cases["fixed_queries"][source]["card"]["id_argument"]: "$id"}:
+        if not _has_card_input(cases["fixed_queries"][source], resolved["args"]):
             return None
     else:
         resolved["args"] = _resolve_args(resolved["args"], source, ids, context)
@@ -1310,6 +1323,12 @@ def _cycle_records(cycle: int) -> list[dict[str, Any]]:
     for path in sorted((REPO_ROOT / ".live-audit" / str(cycle)).glob("*/audit.json")):
         data = _load(path, {})
         rows.extend(data.get("calls", []))
+    # Run names reflect the plan, not completion order. Leave untimed skips
+    # and legacy rows in their original slots; ties retain checkpoint order.
+    timed = [i for i, row in enumerate(rows) if type(row.get("finished_epoch")) in (int, float)]
+    ordered = sorted((rows[i] for i in timed), key=lambda row: row["finished_epoch"])
+    for index, row in zip(timed, ordered, strict=True):
+        rows[index] = row
     return rows
 
 
