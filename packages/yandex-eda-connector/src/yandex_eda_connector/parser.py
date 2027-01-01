@@ -38,7 +38,7 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # parse_pack_weight: Keep display text, but require a native selling quantum to size a weighed item.
 # parse_fts_search_response: Flag unreadable places and shop slugs, but skip restaurants and no-results suggestions.
 # _fts_item_to_out: A closed shop rules out a sale; an open shop alone cannot confirm item stock.
-# _has_conditional_markers: Check exact price and reward types first; scope legacy labels to the price clause.
+# _has_conditional_markers: Honor explicit price conditions even when a badge also describes rewards.
 # _reported_place: Match an independent place.slug; a routing argument alone never establishes the quoted store.
 # parse_place_search_response / parse_card_response: Keep handles usable, mark absent evidence and reject mismatches.
 # END_MODULE_MAP
@@ -471,12 +471,14 @@ def compute_unit_price(
     return None, None
 
 
-def _legacy_price_condition(fields: tuple[Any, ...]) -> bool:
-    """A program named in the points clause need not qualify the price."""
+def _legacy_price_condition(fields: tuple[Any, ...], *, reward_type: bool) -> bool:
+    """A badge type can describe points and its text can independently qualify the price."""
     labels = [text.lower() for value in fields if (text := clean_display_text(value))]
+    if any(_PRICE_CONDITION_RE.search(label) for label in labels):
+        return True
+    if reward_type:
+        return False  # A program or amount alone can refer to the reward.
     for label in labels:
-        if _PRICE_CONDITION_RE.search(label):
-            return True
         # A bare amount must stand on its own: “10 ₽ с Плюсом” can also be part of a cashback promise.
         if any(_QUALIFIED_AMOUNT_RE.fullmatch(part.strip()) for part in re.split(r"\+|\bи\b", label)):
             return True
@@ -493,6 +495,7 @@ def _has_conditional_markers(item: Mapping[str, Any]) -> bool:
         if not isinstance(entries, list):
             continue
         for entry in entries:
+            reward_type = False
             if isinstance(entry, str):
                 fields: tuple[Any, ...] = (entry,)
             elif isinstance(entry, Mapping):
@@ -502,8 +505,7 @@ def _has_conditional_markers(item: Mapping[str, Any]) -> bool:
                 # A reward type such as yandex_plus_cashback is not a Plus price type.
                 if roles & _CONDITIONAL_PRICE_TYPES:
                     return True
-                if any(_CASHBACK_RE.search(role) for role in roles):
-                    continue
+                reward_type = any(_CASHBACK_RE.search(role) for role in roles)
                 payload = entry.get("payload")
                 text = payload.get("text") if isinstance(payload, Mapping) else None
                 fields = (
@@ -513,7 +515,7 @@ def _has_conditional_markers(item: Mapping[str, Any]) -> bool:
                 )
             else:
                 continue
-            if _legacy_price_condition(fields):
+            if _legacy_price_condition(fields, reward_type=reward_type):
                 return True
     return False
 

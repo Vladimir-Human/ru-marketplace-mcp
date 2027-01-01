@@ -479,6 +479,38 @@ def test_eda_badge_distinguishes_price_eligibility_from_cashback(badge, prices):
     assert (item.price_rub, item.unit_price_rub, item.plus_price_rub, item.plus_cashback_points) == (*prices, 10)
 
 
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices")
+@pytest.mark.parametrize("route", ["search", "menu", "card"])
+def test_cashback_type_cannot_cancel_an_explicit_price_condition(route):
+    """The price is qualified in the text even when the badge type describes the reward."""
+    item = {
+        "public_id": "apple-123",
+        "name": "Яблоки",
+        "weight_data": {"quantum_value_g": 250, "price_per_kg": 400, "promo_price_per_kg": 200},
+        "badges": [{"type": "yandex_plus_cashback", "text": "Цена с Плюсом + 10 баллов"}],
+        "cashback": 10,
+    }
+    place = {"slug": "store_one", "business": "shop", "title": "Store", "available": True}
+    if route == "search":
+        place["items"] = [dict(item, price=50, old_price=100, in_stock=2)]
+        rows, *_ = parser.parse_fts_search_response({"blocks": [{"type": "places", "payload": [place]}]})
+        (row,) = rows
+    else:
+        product = dict(item, price=100, promoPrice=50, inStock=2)
+        if route == "menu":
+            (row,), _, _ = parser.parse_place_search_response(
+                {"place": place, "blocks": [{"payload": {"products": [product]}}]}, place_slug="store_one"
+            )
+        else:
+            row, _ = parser.parse_card_response(
+                {"place": place, "menu_item": product},
+                requested_place_slug="store_one",
+                requested_public_id="apple-123",
+                tier="cdp_fetch",
+            )
+    assert (row.price_rub, row.unit_price_rub, row.plus_price_rub, row.plus_cashback_points) == (100, 400, 50, 10)
+
+
 @pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices", "R-YANDEX-PAY-WORDING.text")
 @pytest.mark.parametrize("kind", ["listing", "card"])
 def test_first_order_only_price_must_not_be_described_as_pay(kind):
