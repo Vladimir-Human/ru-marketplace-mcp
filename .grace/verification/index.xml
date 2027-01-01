@@ -219,6 +219,7 @@
     <test file="packages/mcp-core/tests/test_browser_dispatch.py" name="test_renderer_accepts_only_a_paced_projection_with_trace_and_no_script" requirements="R-BROWSER-BRIDGE" />
     <test file="packages/mcp-core/tests/test_dsh_provider.py" name="test_an_advertisement_without_a_reader_method_is_not_a_browser" requirements="R-BROWSER-BRIDGE" />
     <test file="packages/mcp-core/tests/test_dsh_provider.py" name="test_reader_available_only_to_the_explicitly_bound_task" requirements="R-BROWSER-BRIDGE" />
+    <test file="packages/pyaterochka-connector/tests/test_snapshot_cache.py" name="test_revocation_during_read_discards_only_the_late_success" requirements="R-BROWSER-BRIDGE" />
     <test file="scripts/test_dsh_public_reader.py" name="test_piped_card_matches_capture" requirements="R-BROWSER-BRIDGE" />
     <test file="scripts/test_dsh_public_reader.py" name="test_worker_rejects_an_extra_request_field_before_writing" requirements="R-BROWSER-BRIDGE" />
     <test file="scripts/test_dsh_reader_command.py" name="test_command_contract" requirements="R-BROWSER-BRIDGE" />
@@ -1791,6 +1792,7 @@
     <test file="packages/pyaterochka-connector/tests/test_snapshot_cache.py" name="test_native_page_and_reader_do_not_override_each_other" requirements="R-DSH-BROWSER" />
     <test file="packages/pyaterochka-connector/tests/test_snapshot_cache.py" name="test_readers_own_their_cache_and_report_the_real_tier" requirements="R-DSH-BROWSER" />
     <test file="packages/pyaterochka-connector/tests/test_snapshot_cache.py" name="test_rebinding_same_adapter_does_not_reuse_prior_grant" requirements="R-DSH-BROWSER" />
+    <test file="packages/pyaterochka-connector/tests/test_snapshot_cache.py" name="test_revocation_during_read_discards_only_the_late_success" requirements="R-DSH-BROWSER" />
     <test file="packages/pyaterochka-connector/tests/test_snapshot_cache.py" name="test_wire_keeps_the_string_tier_and_proves_the_channel" requirements="R-DSH-BROWSER" />
     <test file="scripts/test_dsh_public_reader.py" name="test_no_implicit_host" requirements="R-DSH-BROWSER" />
     <test file="scripts/test_dsh_public_reader.py" name="test_piped_card_matches_capture" requirements="R-DSH-BROWSER" />
@@ -4246,6 +4248,7 @@
     <test file="packages/pyaterochka-connector/tests/test_snapshot_cache.py" name="test_native_page_and_reader_do_not_override_each_other" requirements="R-PYATEROCHKA-CONNECTOR.cache" />
     <test file="packages/pyaterochka-connector/tests/test_snapshot_cache.py" name="test_readers_own_their_cache_and_report_the_real_tier" requirements="R-PYATEROCHKA-CONNECTOR.cache" />
     <test file="packages/pyaterochka-connector/tests/test_snapshot_cache.py" name="test_rebinding_same_adapter_does_not_reuse_prior_grant" requirements="R-PYATEROCHKA-CONNECTOR.cache" />
+    <test file="packages/pyaterochka-connector/tests/test_snapshot_cache.py" name="test_revocation_during_read_discards_only_the_late_success" requirements="R-PYATEROCHKA-CONNECTOR.cache" />
     <test file="packages/pyaterochka-connector/tests/test_snapshot_cache.py" name="test_wire_keeps_the_string_tier_and_proves_the_channel" requirements="R-PYATEROCHKA-CONNECTOR.cache" />
     <test file="scripts/test_dsh_public_reader.py" name="test_piped_card_matches_capture" requirements="R-PYATEROCHKA-CONNECTOR.prices" />
     <test file="scripts/test_dsh_reader_command.py" name="test_command_contract" requirements="R-PYATEROCHKA-CONNECTOR.prices" />

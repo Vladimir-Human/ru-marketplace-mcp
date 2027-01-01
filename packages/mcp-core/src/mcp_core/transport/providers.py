@@ -21,7 +21,7 @@ is selected from metadata only; there is no retry loop around either operation.
 # prepare_provider_page, PreparedPage: Choose once before taking the provider-specific lease or queuing.
 # enter_provider_page: Direct dispatch on the caller’s exit stack inside its CDP navigation budget.
 # open_provider_page: Context manager when a caller owns no exit stack.
-# read_public_snapshot: Optional controlled semantic read under the same budget and deadlines.
+# read_public_snapshot: Check the scoped grant before the read and again before accepting a projection.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -509,7 +509,7 @@ async def open_provider_page(
 # START_CONTRACT: read_public_snapshot
 # PURPOSE: Substitute a strictly authorized semantic snapshot for one compatible connector extraction.
 # INPUTS: No extractor, credentials, browser address or session id. The connector already paced this read.
-# OUTPUTS: Checked JSON, or None only when no bridge call was made. Failure is always terminal.
+# OUTPUTS: Checked JSON under the original grant, or None only when no bridge call was made. Failure is always terminal.
 # SIDE_EFFECTS: A single cancellation-aware host read, charged to the shared navigation budget.
 # END_CONTRACT: read_public_snapshot
 async def read_public_snapshot(
@@ -550,6 +550,10 @@ async def read_public_snapshot(
             result = await provider.read_public_page(
                 source, url, wait_ms=wait_ms, timeout_ms=timeout_ms, max_body_bytes=max_body_bytes
             )
+            # A child task can outlive its grant. A discarded success must not clear
+            # a concurrent cooldown; real refusals and cancellation keep their own paths.
+            if not _bound(provider) or provider.status(source).status == "disabled":
+                raise PermissionDeniedError("Public browser grant ended during the read")
         permit.ok()
         return result
     except RateLimitedError as exc:

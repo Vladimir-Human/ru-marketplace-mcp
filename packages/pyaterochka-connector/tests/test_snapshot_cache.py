@@ -4,14 +4,16 @@
 # PURPOSE: Ensure one public reader never supplies a different grant or the native page cache.
 # SCOPE: Synthetic approved product fields, empty lists, one test-only page seam and no real browser.
 # DEPENDS: mcp_core browser providers and TTL cache, pyaterochka server, pytest.
-# LINKS: R-PYATEROCHKA-CONNECTOR.cache; R-BROWSER-PROVIDER; R-DSH-BROWSER.
+# LINKS: R-PYATEROCHKA-CONNECTOR.cache; R-BROWSER-PROVIDER; R-DSH-BROWSER; R-BROWSER-BRIDGE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # Reader: Return one controlled public projection and track actual reads.
 # test_*: Check grant lifetime, empty responses, disabled TTL and native cache boundaries.
 # END_MODULE_MAP
 
+import asyncio
 import json
+from contextlib import ExitStack
 
 import pytest
 from fastmcp.exceptions import ToolError
@@ -107,6 +109,44 @@ async def test_rebinding_same_adapter_does_not_reuse_prior_grant(kind):
     with use_browser_provider(adapter):
         assert (await _read(kind))[1] == 101
     assert reader.calls == [kind, kind]
+
+
+@pytest.mark.parametrize("kind", ["search", "card"])
+@pytest.mark.parametrize("revocation", ["scope_exit", "reader_disabled"])
+@pytest.mark.req("R-BROWSER-BRIDGE", "R-DSH-BROWSER", "R-PYATEROCHKA-CONNECTOR.cache")
+async def test_revocation_during_read_discards_only_the_late_success(monkeypatch, kind, revocation):
+    reader = Reader(123)
+    started = asyncio.Event()
+    resume = asyncio.Event()
+    read = reader.read
+
+    async def held(request):
+        result = await read(request)
+        started.set()
+        await resume.wait()
+        return result
+
+    monkeypatch.setattr(reader, "read", held)
+    budget = chrome_cdp.navigation_budget()
+    async with asyncio.timeout(3):
+        with ExitStack() as scope:
+            scope.enter_context(reader.bind())
+            pending = asyncio.create_task(_read(kind))
+            await started.wait()
+            assert budget.snapshot()["in_flight"] == 1
+            if revocation == "scope_exit":
+                scope.close()
+            else:
+                reader.state = "disabled"
+            # A concurrent refusal must not be cleared by this unusable reply.
+            budget.record_cooldown("5ka.ru", 60)
+            resume.set()
+            with pytest.raises(ToolError) as exc:
+                await pending
+    assert json.loads(str(exc.value))["error"] == "permission_denied"
+    assert reader.calls == [kind] and len(server._cache) == 0
+    assert budget.snapshot()["in_flight"] == 0
+    assert budget.active_pause_for_hosts(("5ka.ru",), source="pyaterochka") is not None
 
 
 @pytest.mark.req("R-PYATEROCHKA-CONNECTOR.cache", "R-BROWSER-PROVIDER", "R-DSH-BROWSER")
