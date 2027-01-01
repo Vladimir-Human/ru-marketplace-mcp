@@ -25,7 +25,7 @@
 # _same_listing: An Eda card must report the store; echoing the requested handle is not evidence.
 # _card_evidence: Match amount, identity, variant and store before retaining stock and method evidence separately.
 # observe_card_terms / _checked_offer: Bind and recheck hidden qualifications, stock limits and tier schedules.
-# CardGate / needs_confirmation: Admit one lazy read and recognize human challenges, not exception text.
+# CardGate / needs_confirmation / needs_cooldown: Gate one read; distinguish human checks from typed delays.
 # observe_card_pauses / _report_card_pause: Deliver typed pauses to this request immediately, without card details.
 # _read_card: Decode one card result before releasing the basket shop gate.
 # apply_freshness_policy: Keep failed quotes and report source pauses separately from listing mismatches.
@@ -322,6 +322,10 @@ def needs_confirmation(outcome: SourceOutcome) -> bool:
     return outcome.requires_user_action or outcome.error_code == "challenge_required"
 
 
+def needs_cooldown(outcome: SourceOutcome) -> bool:
+    return outcome.error_code == "rate_limited" or (outcome.retryable and (outcome.retry_after_s or 0) > 0)
+
+
 _PAUSE_OBSERVER: ContextVar[Callable[[SourceOutcome], None] | None] = ContextVar("card_pause_observer", default=None)
 
 
@@ -338,7 +342,7 @@ def observe_card_pauses(observer: Callable[[SourceOutcome], None]) -> Iterator[N
 def _report_card_pause(outcome: SourceOutcome, interruptions: dict[str, SourceOutcome] | None) -> None:
     if needs_confirmation(outcome):
         detail = "card verification paused for user confirmation"
-    elif outcome.error_code == "rate_limited" or (outcome.retryable and (outcome.retry_after_s or 0) > 0):
+    elif needs_cooldown(outcome):
         detail = "card verification paused by the source"
     else:
         return  # A failed lookup alone is not a source-wide retry instruction.

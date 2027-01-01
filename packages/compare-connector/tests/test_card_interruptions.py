@@ -12,6 +12,7 @@ KEYWORDS: verified shortlist, paused checkout, in-flight lookup, human confirmat
 END_MODULE_CONTRACT
 START_MODULE_MAP
   shops: Supply only the native connector boundaries, leaving selection, verification and outcomes intact.
+  test_timed_basket_*: Exercise both directions of the search/card gate without priming a cache or host cooldown.
   test_*: Check partial comparisons and deals, request-local serialization and durable pauses before cancellation.
 END_MODULE_MAP
 """
@@ -27,7 +28,7 @@ from compare_connector import server
 from compare_connector.deal_models import DealResult
 from compare_connector.watch_scan import run_watchlist_scan
 from fastmcp import Client
-from lenta_connector.models_output import LentaProduct, LentaSearchResponse
+from lenta_connector.models_output import LentaCardResponse, LentaProduct, LentaSearchResponse
 from mcp_core.cache import TTLCache
 from mcp_core.errors import ChallengeRequiredError, RateLimitedError, TransportDownError, raise_tool_error
 from mcp_core.watchlist import add_watch
@@ -153,6 +154,56 @@ async def test_refusal_stops_before_cached_search_and_keeps_healthy_basket(shops
 
 
 @pytest.mark.req("R-COMPARE-BASKET.interruption", "R-OFFER-FRESHNESS.verification")
+@pytest.mark.parametrize("queued", ["card", "search"])
+async def test_timed_basket_card_pauses_later_reads_without_affecting_another_basket(shops, monkeypatch, queued):
+    calls, lenta, metro = shops
+    if queued == "search":
+        monkeypatch.setenv("COMPARE_BASKET_CONCURRENCY", "1")
+    else:
+        monkeypatch.delenv("COMPARE_BASKET_CONCURRENCY", raising=False)
+    refused = asyncio.Event()
+    checked = []
+    healthy = metro.metro_card
+
+    async def limited(product_id_or_url):
+        calls.append(("card", product_id_or_url))
+        if product_id_or_url == "101":
+            refused.set()
+            raise RateLimitedError("lenta", retry_after_s=600, message="private card detail")
+        return LentaCardResponse(product_id="102", title="чай", store_id=42, region="R1", price_rub=70, in_stock=True)
+
+    async def sibling(item_id_or_url):
+        if item_id_or_url == "102":
+            await refused.wait()  # METRO ranks first on line two; its Lenta card would run after the refusal.
+        checked.append(item_id_or_url)
+        return await healthy(item_id_or_url)
+
+    lenta.lenta_card, metro.metro_card = limited, sibling
+    queries, sources = ["сыр", "чай"], ["lenta", "metro"]
+    async with asyncio.timeout(5):
+        result = await server.compare_basket(queries, sources=sources, options=VERIFY)
+    first = calls.copy()
+    assert sorted(checked) == ["101", "102"]
+    assert result.best_single_store == "metro" and result.best_single_store_total_rub == 120
+    assert all(row.best_offer.freshness.verification_status == "card_verified" for row in result.items)
+
+    # No host cooldown was supplied by search. A skipped read must not install one for the next basket.
+    calls.clear()
+    independent = await server.compare_basket(queries, sources=sources)
+    assert calls == [("search", "сыр"), ("search", "чай")]
+    assert independent.complete and independent.split_basket_total_rub == 110
+    assert not any(note.startswith("source_paused:") for note in independent.warnings)
+
+    searches = [("search", "сыр")] if queued == "search" else [("search", "сыр"), ("search", "чай")]
+    assert first == [*searches, ("card", "101")], (first, checked, result.warnings)
+    assert not result.complete and result.split_complete and result.split_basket_total_rub == 120
+    assert all(not row.complete and row.sources_failed == ["lenta"] for row in result.items)
+    [notice] = [note for note in result.warnings if note.startswith("source_paused:")]
+    assert "lenta" in notice and "rate_limited" in notice and "retry" in notice and "600" in notice
+    assert "confirmation" not in notice and "private card detail" not in result.model_dump_json()
+
+
+@pytest.mark.req("R-COMPARE-BASKET.interruption", "R-OFFER-FRESHNESS.verification")
 @pytest.mark.parametrize("queued", ["search", "card"])
 async def test_grocery_gate_covers_card_and_queued_call_but_not_other_stores(shops, monkeypatch, queued):
     calls, lenta, metro = shops
@@ -227,6 +278,73 @@ async def test_challenged_search_stops_a_card_for_an_already_returned_listing(sh
     assert all(not row.complete and row.sources_failed == ["lenta"] for row in result.items)
     assert result.best_single_store == "metro" and result.split_complete
     assert sum(ACTION in note for note in result.warnings) == 1
+
+
+@pytest.mark.req("R-COMPARE-BASKET.interruption", "R-OFFER-FRESHNESS.verification")
+async def test_timed_basket_search_stops_a_card_for_an_already_returned_listing(shops, monkeypatch):
+    calls, lenta, metro = shops
+    monkeypatch.setenv("COMPARE_BASKET_CONCURRENCY", "2")
+    refused = asyncio.Event()
+    healthy = metro.metro_search
+
+    async def search(query, **kwargs):
+        calls.append(("search", query))
+        if query == "чай":
+            refused.set()
+            raise_tool_error(TransportDownError("store unavailable", provider="lenta", retry_after_s=12.5))
+        return _listing(query)
+
+    async def delayed(query, **kwargs):
+        await refused.wait()  # The first Lenta listing is ready, but its card has not started yet.
+        return await healthy(query, **kwargs)
+
+    lenta.lenta_search, metro.metro_search = search, delayed
+    async with asyncio.timeout(5):
+        result = await server.compare_basket(["сыр", "чай"], sources=["lenta", "metro", "magnit"], options=VERIFY)
+    assert calls == [("search", "сыр"), ("search", "чай")], (calls, result.warnings)
+    assert not result.complete and result.split_complete and result.best_single_store_total_rub == 120
+    assert all(not row.complete and row.sources_failed == ["lenta", "magnit"] for row in result.items)
+    [notice] = [note for note in result.warnings if note.startswith("source_paused:")]
+    assert "lenta" in notice and "transport_down" in notice and "12.5" in notice and "confirmation" not in notice
+
+
+@pytest.mark.req("R-COMPARE-BASKET.interruption", "R-CHALLENGE-ACTION", "R-OFFER-FRESHNESS.verification")
+async def test_basket_reports_timed_and_human_recovery_separately_in_one_notice(shops, monkeypatch):
+    calls, _, metro = shops
+    monkeypatch.setenv("COMPARE_BASKET_CONCURRENCY", "1")
+
+    async def unavailable(item_id_or_url):
+        calls.append(("metro", item_id_or_url))
+        raise_tool_error(TransportDownError("private card detail", provider="metro", retry_after_s=90))
+
+    metro.metro_card = unavailable
+    result = await server.compare_basket(["сыр", "чай"], sources=["lenta", "metro"], options=VERIFY)
+    [notice] = [note for note in result.warnings if note.startswith("source_paused:")]
+    assert "lenta" in notice and "login" in notice and notice.count(ACTION) == 1 and "confirmation" in notice
+    assert "metro" in notice and "transport_down" in notice and "retry" in notice and "90" in notice
+    assert calls == [("search", "сыр"), ("card", "101"), ("metro", "101")]
+    assert not result.complete and not result.split_complete and result.best_single_store_total_rub is None
+    assert all(row.sources_failed == ["lenta", "metro"] for row in result.items)
+    assert "private card detail" not in result.model_dump_json()
+
+
+@pytest.mark.req("R-COMPARE-BASKET.interruption", "R-OFFER-FRESHNESS.verification")
+async def test_basket_preserves_each_retry_delay_without_rounding_down(shops, monkeypatch):
+    _, lenta, metro = shops
+    monkeypatch.setenv("COMPARE_BASKET_CONCURRENCY", "1")
+
+    async def limited(product_id_or_url):
+        raise RateLimitedError("lenta", retry_after_s=600.0001)
+
+    async def unavailable(item_id_or_url):
+        raise TransportDownError(provider="metro", retry_after_s=12.5)
+
+    lenta.lenta_card, metro.metro_card = limited, unavailable
+    result = await server.compare_basket(["сыр", "чай"], sources=["lenta", "metro"], options=VERIFY)
+    [notice] = [note for note in result.warnings if note.startswith("source_paused:")]
+    assert any("lenta" in part and "600.0001" in part for part in notice.split(";")), notice
+    assert any("metro" in part and "12.5" in part for part in notice.split(";")), notice
+    assert "confirmation" not in notice
 
 
 @pytest.mark.req("R-GROCERY-WATCH.coverage", "R-CHALLENGE-ACTION", "R-OFFER-FRESHNESS.verification")

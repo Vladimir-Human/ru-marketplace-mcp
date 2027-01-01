@@ -739,6 +739,7 @@
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_playwright_punish_popup_raises_challenge_and_foreign_popup_is_not_evaluated" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_a_single_source_pause_does_not_block_healthy_shops_or_leak_into_another_basket" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_parallel_first_wave_is_local_to_each_basket_and_only_pauses_the_affected_shop" requirements="R-CHALLENGE-ACTION" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_basket_reports_timed_and_human_recovery_separately_in_one_notice" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_card_challenge_keeps_listing_facts_and_other_source_failures" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_challenged_search_stops_a_card_for_an_already_returned_listing" requirements="R-CHALLENGE-ACTION" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_deals_report_card_pause_once_with_listing_evidence_and_verified_sibling" requirements="R-CHALLENGE-ACTION" />
@@ -1002,9 +1003,13 @@
     <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_a_single_source_pause_does_not_block_healthy_shops_or_leak_into_another_basket" requirements="R-COMPARE-BASKET.interruption,R-COMPARE-BASKET.tool" />
     <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_mcp_amounts_are_opt_in_and_legacy_stickers_stay_unchanged" requirements="R-COMPARE-BASKET.lines,R-COMPARE-BASKET.request" />
     <test file="packages/compare-connector/tests/test_basket_requests.py" name="test_parallel_first_wave_is_local_to_each_basket_and_only_pauses_the_affected_shop" requirements="R-COMPARE-BASKET.interruption" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_basket_preserves_each_retry_delay_without_rounding_down" requirements="R-COMPARE-BASKET.interruption" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_basket_reports_timed_and_human_recovery_separately_in_one_notice" requirements="R-COMPARE-BASKET.interruption" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_challenged_search_stops_a_card_for_an_already_returned_listing" requirements="R-COMPARE-BASKET.interruption" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_grocery_gate_covers_card_and_queued_call_but_not_other_stores" requirements="R-COMPARE-BASKET.interruption" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_refusal_stops_before_cached_search_and_keeps_healthy_basket" requirements="R-COMPARE-BASKET.interruption" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_timed_basket_card_pauses_later_reads_without_affecting_another_basket" requirements="R-COMPARE-BASKET.interruption" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_timed_basket_search_stops_a_card_for_an_already_returned_listing" requirements="R-COMPARE-BASKET.interruption" />
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_accepted_online_tiers_and_profile_alternatives_do_not_compound" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_another_sources_same_named_products_do_not_match_the_requested_basket" requirements="R-COMPARE-BASKET.store" />
     <test file="packages/compare-connector/tests/test_checkout.py" name="test_basket_wide_discount_is_rechecked_on_each_split_group" requirements="R-COMPARE-BASKET.store" />
@@ -3867,10 +3872,14 @@
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_pricing_respects_the_listing_ceiling_without_reporting_it_as_fresh_stock" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_stale_litres_do_not_promote_the_unranked_kilograms" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_verified_stock_requires_evidence_for_every_additional_sale_unit" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_basket_preserves_each_retry_delay_without_rounding_down" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_basket_reports_timed_and_human_recovery_separately_in_one_notice" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_card_challenge_keeps_listing_facts_and_other_source_failures" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_deals_report_card_pause_once_with_listing_evidence_and_verified_sibling" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_grocery_gate_covers_card_and_queued_call_but_not_other_stores" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_refusal_stops_before_cached_search_and_keeps_healthy_basket" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_timed_basket_card_pauses_later_reads_without_affecting_another_basket" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_timed_basket_search_stops_a_card_for_an_already_returned_listing" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_timed_card_pause_keeps_the_quote_and_healthy_winner_without_a_human_step" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_timed_card_pause_starts_at_receipt_not_after_sibling_verification" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_card_interruptions.py" name="test_verification_pause_survives_watch_batches_until_matching_confirmation" requirements="R-OFFER-FRESHNESS.verification" />
