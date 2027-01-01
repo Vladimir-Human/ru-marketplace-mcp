@@ -8,11 +8,11 @@ well below the architecture file-size cap as new marketplace sources are added.
 # PURPOSE: Store behavioral Return/Error guide prose keyed by public MCP tool name.
 # SCOPE: Pure static string mapping; zero runtime I/O or connector imports.
 # DEPENDS: stdlib __future__.
-# LINKS: M-RESOURCES; R-TOOL-RESOURCES; R-GUIDE-CONTRACTS; R-COMPARE-LANDED-DUTY.aliexpress; R-YANDEX-PRICE-ROLE.
+# LINKS: M-RESOURCES; R-TOOL-RESOURCES; R-COMPARE-VERIFY-BEFORE-QUOTE; R-GUIDE-CONTRACTS; R-COMPARE-LANDED-DUTY.aliexpress; R-YANDEX-PRICE-ROLE.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # GUIDES: Per-tool behavioral reference notes keyed by tool name.
-# compare_verify_offer: Identify the pre-duty AliExpress amount and Yandex ruble aliases.
+# compare_prices / compare_verify_offer: Distinguish a cached card check from a refresh and compare item prices.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -276,9 +276,11 @@ Optional grocery comparison (illustrative store code):
   compares eligible terms separately; it does not replace the ordinary winners.
 
 Before quoting the winner's price or calling it the cheapest, call
-compare_verify_offer on that row: it re-reads the card and reports whether the
-price, identity and stock still hold. A search title alone does not prove the
-same model; read identity_verification before saying it is.
+compare_verify_offer on that row. Check the returned card for price and stock.
+The source may reuse a cached card; a match does not prove a new store read.
+For a fresh card check, set `options.freshness.verify_before_recommendation`
+in compare_prices and inspect the selected row’s verification status.
+A search title alone does not prove the same model; read identity_verification before saying it is.
 Offers without image URLs: wildberries, avito, taobao, lamoda, citilink.
 Search answers without price regions: wildberries, yandex_market, ozon, taobao, megamarket, lamoda, dns, citilink, aliexpress.
 
@@ -307,6 +309,8 @@ nothing here touches the network.""",
 JSON object: `{source, product_id_or_url, card, price_verification}`.
 card preserves the source-native fields, but serializes Python model names:
 its metadata is card.meta, even when the standalone card tool uses _meta.
+The source may reuse a cached card. A price match compares the returned
+amount with your expectation, not the age of the observation.
 For AliExpress offers with landed_price_rub, pass price_native as expected_price_rub:
 the card shows the item price before the estimated import charge.
 Yandex Market RUR and RUB both mean rubles. Other Yandex currencies stay on
