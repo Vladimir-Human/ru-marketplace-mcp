@@ -2023,9 +2023,11 @@
     <test file="packages/mcp-core/tests/test_feedback_variant.py" name="test_runner_scope_survives_reopen_and_cannot_be_changed_or_erased" requirements="R-FEEDBACK.privacy,R-FEEDBACK.promotion,R-FEEDBACK.replay" />
     <test file="packages/mcp-core/tests/test_feedback_variant.py" name="test_store_is_part_of_offer_identity_and_legacy_reference_keys_remain_required" requirements="R-FEEDBACK.privacy,R-FEEDBACK.replay" />
     <test file="packages/mcp-core/tests/test_feedback_variant.py" name="test_unscoped_report_still_binds_the_exact_runner_and_prevents_case_collisions" requirements="R-FEEDBACK.promotion,R-FEEDBACK.replay" />
+    <test file="scripts/test_benchmark_feedback.py" name="test_all_replay_facts_have_an_explicit_scorecard_policy" requirements="R-FEEDBACK.replay" />
     <test file="scripts/test_benchmark_feedback.py" name="test_command_gates_both_the_pinned_feedback_and_separate_pricing_cases" requirements="R-FEEDBACK.replay" />
     <test file="scripts/test_benchmark_feedback.py" name="test_generic_amount_and_match_labels_must_be_valid" requirements="R-FEEDBACK.replay" />
     <test file="scripts/test_benchmark_feedback.py" name="test_product_match_is_an_alias_not_an_extra_vote" requirements="R-FEEDBACK.replay" />
+    <test file="scripts/test_benchmark_feedback.py" name="test_reviewed_fact_boundary_and_its_only_vote" requirements="R-FEEDBACK.replay" />
     <test file="scripts/test_benchmark_feedback.py" name="test_unspecified_basket_cost_cannot_be_relabelled_as_a_split_or_a_single" requirements="R-FEEDBACK.replay" />
     <test file="scripts/test_replay_fields.py" name="test_pinned_replay_flags" requirements="R-FEEDBACK.replay" />
   </requirement>
@@ -2361,9 +2363,11 @@
     <test file="packages/compare-connector/tests/test_feedback_replay.py" name="test_approved_magnit_replay_preserves_exact_pack_at_one_store_and_enters_grocery_suite" requirements="R-GROCERY-BENCHMARK.replay" />
     <test file="packages/compare-connector/tests/test_replay_fields.py" name="test_reviewed_flag" requirements="R-GROCERY-BENCHMARK.quality" />
     <test file="packages/compare-connector/tests/test_replay_fields.py" name="test_reviewed_match" requirements="R-GROCERY-BENCHMARK.quality" />
+    <test file="scripts/test_benchmark_feedback.py" name="test_all_replay_facts_have_an_explicit_scorecard_policy" requirements="R-GROCERY-BENCHMARK.replay" />
     <test file="scripts/test_benchmark_feedback.py" name="test_command_gates_both_the_pinned_feedback_and_separate_pricing_cases" requirements="R-GROCERY-BENCHMARK.promotions,R-GROCERY-BENCHMARK.quality" />
     <test file="scripts/test_benchmark_feedback.py" name="test_generic_amount_and_match_labels_must_be_valid" requirements="R-GROCERY-BENCHMARK.quality" />
     <test file="scripts/test_benchmark_feedback.py" name="test_product_match_is_an_alias_not_an_extra_vote" requirements="R-GROCERY-BENCHMARK.replay" />
+    <test file="scripts/test_benchmark_feedback.py" name="test_reviewed_fact_boundary_and_its_only_vote" requirements="R-GROCERY-BENCHMARK.quality,R-GROCERY-BENCHMARK.replay" />
     <test file="scripts/test_benchmark_feedback.py" name="test_unspecified_basket_cost_cannot_be_relabelled_as_a_split_or_a_single" requirements="R-GROCERY-BENCHMARK.quality" />
     <test file="scripts/test_benchmark_feedback.py" name="test_wrong_delivered_total_blocks_even_if_original_score_is_green" requirements="R-GROCERY-BENCHMARK.quality" />
     <test file="scripts/test_grocery_benchmark.py" name="test_canary_difference_needs_two_measured_probes_and_unknown_is_not_drift" requirements="R-GROCERY-BENCHMARK.canary" />
