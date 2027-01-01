@@ -1,18 +1,19 @@
 """Exercise X5 offers from the native parsers through personalized comparison and discovery.
 
 START_MODULE_CONTRACT
-PURPOSE: A member rate never cancels a pack minimum or an unresolved qualification.
-SCOPE: Offline fixture replays with controlled labels, stock and a dated deal observation.
+PURPOSE: Rank everyday offers and keep genuine member and pack requirements attached to the discount.
+SCOPE: Offline native price tags and fixture replays with controlled labels, stock and a dated deal observation.
 DEPENDS: compare_connector.server, grocery_pricing, promotion_rules, models_output, deal_adapters, deal_models, deals;
          X5 search parsers and native responses; mcp_core.sources; pytest.
 LINKS: M-GROCERY-PRICING; M-COMPARE-DEAL-ADAPTERS; R-GROCERY-PRICING.offer; R-COMPARE-CHECKOUT.shelf;
+       M-PEREKRESTOK-PARSER; M-ADAPTERS-GROCERY; R-PEREKRESTOK-CONNECTOR.prices;
        R-COMPARE-GROCERY-DEALS.roles; R-COMPARE-GROCERY-DEALS.eligibility; R-NO-FABRICATION.
-KEYWORDS: Х5 Клуб, minimum packs, withheld discount, coupon suffix.
+KEYWORDS: Х5 Клуб, minimum packs, withheld discount, coupon suffix, waived codes, struck price.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _compare / _milk: Replay the two native searches through compare_prices, replacing only store I/O.
   _alternative: Evaluate the same observed promotion separately from an actual pack purchase.
-  test_*: Check shelf and multi-pack totals, stock, membership and complete conditions.
+  test_*: Check sale ranking, shelf and multi-pack totals, stock, membership and complete conditions.
 END_MODULE_MAP
 """
 
@@ -55,6 +56,36 @@ async def _compare(monkeypatch, minimum, condition="Х5 Клуб"):
     return await server.compare_prices(
         "кофе", sources=["perekrestok"], options={"checkout": {"profile": {"loyalty_programs": ["x5_club"]}}}
     )
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize("waiver", ["Акция без купона и промокода", "Купон не требуется"])
+async def test_perekrestok_waived_codes_do_not_rank_the_struck_price(monkeypatch, waiver):
+    prices = {"price": 14900, "grossPrice": 19900, "discountMinimumAmount": 0}
+    items = [
+        {
+            "masterData": {"plu": plu},
+            "title": "Чай",
+            "balanceState": "many",
+            "priceTag": {**prices, "discountCondition": label},
+        }
+        for plu, label in (("555001", waiver), ("555002", f"{waiver}, только по карте"), ("555003", "по промокоду"))
+    ]
+
+    async def search(**kwargs):
+        rows, _ = parse_search_feed({"content": {"items": items}}, limit=kwargs["limit"])
+        return PerekrestokSearchResponse(items=rows, count=len(rows))
+
+    monkeypatch.setitem(server.SOURCES, "perekrestok", SimpleNamespace(perekrestok_search=search))
+    monkeypatch.delenv("MARKETPLACE_SOURCES", raising=False)
+    result = await server.compare_prices("чай", sources=["perekrestok"], per_source_limit=3)
+    assert {row.product_id: (row.price_rub, row.price_native) for row in result.offers} == {
+        "555001": (149, 149),
+        "555002": (199, 199),
+        "555003": (199, 199),
+    }
+    assert result.cheapest_comparable.product_id == "555001"
+    assert result.cheapest_comparable.price_rub == 149
 
 
 @pytest.mark.req("R-GROCERY-PRICING.offer", "R-COMPARE-CHECKOUT.shelf", "R-PEREKRESTOK-CONNECTOR.prices")

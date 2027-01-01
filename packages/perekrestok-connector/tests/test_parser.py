@@ -1,4 +1,18 @@
-"""Pure offline parser tests for Perekrestok (perekrestok.ru) on real captured fixtures."""
+"""Offline parser tests for Perekrestok (perekrestok.ru).
+
+START_MODULE_CONTRACT
+PURPOSE: Check native product fields and price roles through search and card parsing.
+SCOPE: Committed fixtures and controlled inputs; no transport.
+DEPENDS: perekrestok_connector.parser, pytest, copy, json, pathlib.
+LINKS: M-PEREKRESTOK-PARSER; R-PEREKRESTOK-CONNECTOR; R-NO-FABRICATION.
+KEYWORDS: struck price, code waivers, mixed restrictions, loyalty.
+END_MODULE_CONTRACT
+START_MODULE_MAP
+  _load: Read a committed fixture.
+  _assert_search_and_card_prices: Check both native surfaces for a given price tag.
+  test_*: Exercise identifiers, metadata, prices, availability and malformed inputs.
+END_MODULE_MAP
+"""
 
 from __future__ import annotations
 
@@ -279,6 +293,31 @@ def test_coupon_and_promo_code_requirements_follow_the_conditional_price(conditi
     _assert_search_and_card_prices(tag, (199, None, 149, condition))
     for gross in (None, True, "invalid"):
         _assert_search_and_card_prices({**tag, "grossPrice": gross}, (None, None, 149, condition))
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("waiver", "restriction"),
+    [
+        ("Акция без купона и промокода", "Без купона и только по промокоду"),
+        ("Без промо-кода или купона", "Без промо-кода, только с купоном"),
+        ("Без купонов и промо кодов", "Без купона и промокода, по карте"),
+        ("Купон не требуется", "Купон не требуется, но нужен промокод"),
+        ("ПРОМОКОД НЕ НУЖЕН", "Х5 Клуб; промокод не нужен"),
+        ("Купон и промокод не нужны", "Купон и промокод не нужны при подписке PLUS"),
+        ("Не требуется промо-код", "По промокоду; купон не нужен"),
+        ("Не нужны купоны и промокоды", "Не нужен купон и промокод обязателен"),
+        ("Купон или промокод не требуется", "Нужен купон и промокод не нужен"),
+        ("Купона не требуется", "Требуется промокод и купон не требуется"),
+    ],
+)
+def test_only_waived_codes_are_ignored_in_the_alternate_price_layout(waiver: str, restriction: str) -> None:
+    tag = {"price": 14900, "grossPrice": 19900, "discountMinimumAmount": 0, "discountCondition": waiver}
+    _assert_search_and_card_prices({**tag, "discountCondition": restriction}, (199, None, 149, restriction))
+    _assert_search_and_card_prices({**tag, "discountMinimumAmount": 2}, (199, None, 149, f"{waiver}; от 2 шт"))
+    _assert_search_and_card_prices({**tag, "unitPriceWithConditionalDiscount": 12900}, (149, 199, 129, waiver))
+    _assert_search_and_card_prices(tag, (149, 199, None, None))
+    _assert_search_and_card_prices({**tag, "grossPrice": None}, (149, None, None, None))
 
 
 @pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")

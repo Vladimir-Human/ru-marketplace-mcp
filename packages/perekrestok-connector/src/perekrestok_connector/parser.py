@@ -20,7 +20,7 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
     and ``medianPrice`` are never promoted into ``price_rub``.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Pure PLU/URL validation, ServicePipe detection and customer API JSON parsing for perekrestok.ru.
+# PURPOSE: Pure PLU/URL validation, ServicePipe detection and customer API parsing with distinct sale and restricted prices.
 # KEYWORDS: trace clearance, repeated headings, clipped warnings, display values, disputed labels, priceTag, grossPrice, discountMinimumAmount.
 # SCOPE: Pure parsing and validation only; no browser, HTTP, cache, env or filesystem I/O.
 # DEPENDS: mcp_core.kit, mcp_core.resilience, mcp_core.text_norm; models_output; stdlib math,re,typing,urllib.parse.
@@ -33,6 +33,7 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 # build_search_body: Build bounded POST /catalog/product/feed request body for query/page/limit/sort.
 # is_servicepipe_wall: Detect positive ServicePipe /xpvnsulc/, ?oirutpspca= or JS-loader HTML walls.
 # is_not_found_payload: Detect upstream NOT_FOUND_HTTP_EXCEPTION JSON payloads.
+# _has_discount_restriction: Ignore waived codes without erasing independent conditions.
 # resolve_price_tag: Separate everyday, old and restricted prices in both priceTag layouts; clear on OOS.
 # parse_master_data: Resolve unit ('шт'/'кг'/'100 г'), is_weighted, weight_g, volume_ml and package_text.
 # parse_search_feed: Parse /catalog/product/feed JSON into (items, has_next_page).
@@ -85,8 +86,22 @@ _API_PRODUCT_RE = re.compile(rf"^/api/customer/[0-9.]{{1,20}}/catalog/product/pl
 _SLUG_SAFE_RE = re.compile(r"^[A-Za-z0-9_-]{1,200}$")
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
+# Only a plural predicate waives both sides of «и»: «Нужен купон и промокод не нужен» still requires a coupon.
+_DISCOUNT_CODE = r"(?:купон|промо[ -]?код)"
+_CODE_GENITIVE = rf"{_DISCOUNT_CODE}(?:а|ов)"
+_CODE_NOUN = rf"{_DISCOUNT_CODE}(?:а|ов)?"
+_SINGULAR_SUBJECT = rf"{_CODE_NOUN}(?: или {_CODE_NOUN})?"
+_PLURAL_SUBJECT = rf"{_DISCOUNT_CODE}ы?(?: (?:и|или) {_DISCOUNT_CODE}ы?)?"
+_SINGULAR_WAIVER = r"не (?:требуется|нужен)"
+_PLURAL_WAIVER = r"не (?:требуются|нужны)"
+_WAIVED_CODES_RE = re.compile(
+    rf"\b(?:без {_CODE_GENITIVE}(?: (?:и|или) {_CODE_GENITIVE})?"
+    rf"|{_SINGULAR_SUBJECT} {_SINGULAR_WAIVER}|{_SINGULAR_WAIVER} {_SINGULAR_SUBJECT}"
+    rf"|{_PLURAL_SUBJECT} {_PLURAL_WAIVER}|{_PLURAL_WAIVER} {_PLURAL_SUBJECT})\b",
+    re.I,
+)
 _CONDITIONAL_RE = re.compile(
-    r"(?:от\s+\d+|клуб|х5|x5|корзин|подпис|пакет|при\s+покупк|бонус|(?<!без )\b(?:карт|купон|промо[ -]?код))",
+    rf"(?:от\s+\d+|клуб|х5|x5|корзин|подпис|пакет|при\s+покупк|бонус|(?<!без )\b(?:карт|{_DISCOUNT_CODE}))",
     re.I,
 )
 _SERVICEPIPE_QUERY_RE = re.compile(r"[?&]oirutpsp(?:ca|sc|id)=", re.I)
@@ -319,6 +334,11 @@ def _availability_from_item(item: dict[str, Any]) -> bool | None:
     return None
 
 
+def _has_discount_restriction(label: str | None) -> bool:
+    """Check only the remaining terms; keep the original wording for any conditional quote."""
+    return bool(label and _CONDITIONAL_RE.search(_WAIVED_CODES_RE.sub(" ", label)))
+
+
 # START_CONTRACT: resolve_price_tag
 # PURPOSE: Bind quantity, club and coupon terms to the quoted discount, never to an ordinary sale.
 # INPUTS: priceTag dict and resolved availability flag.
@@ -364,7 +384,7 @@ def resolve_price_tag(
         return price, old, cond_unit, label or "Х5 Клуб / акция"
 
     # Without a separate unit quote the terms qualify price itself. An unreadable minimum is not zero.
-    explicit_condition = bool(cond_txt and _CONDITIONAL_RE.search(cond_txt))
+    explicit_condition = _has_discount_restriction(cond_txt)
     if explicit_condition or minimum is not None:
         # A malformed separate quote is not evidence for the alternate layout. A lone gross
         # amount could be a struck price, not the price paid without the discount.

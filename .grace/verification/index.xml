@@ -3571,6 +3571,7 @@
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_ambiguous_minimum_is_not_a_card_only_rate" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_first_fragment_of_an_unknown_condition_does_not_prove_a_combined_discount" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_only_confirmed_stock_quantity_and_membership_unlock_the_combined_rate" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_perekrestok_waived_codes_do_not_rank_the_struck_price" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_pyaterochka_extra_coupon_label_is_never_dropped" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_card_verification" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_ranking" requirements="R-NO-FABRICATION" />
@@ -3711,6 +3712,7 @@
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_an_unreadable_amount_cannot_switch_the_discount_to_another_price_slot" requirements="R-NO-FABRICATION" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_bad_kopecks_neither_round_into_prices_nor_abort_the_other_quote" requirements="R-NO-FABRICATION" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_coupon_and_promo_code_requirements_follow_the_conditional_price" requirements="R-NO-FABRICATION" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_only_waived_codes_are_ignored_in_the_alternate_price_layout" requirements="R-NO-FABRICATION" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_unreadable_minimum_does_not_make_a_restricted_price_ordinary" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_club_only_price_preserved_without_promoting_to_price_rub" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_invalid_prices_never_become_zero" requirements="R-NO-FABRICATION" />
@@ -4194,6 +4196,7 @@
   </requirement>
   <requirement id="R-PEREKRESTOK-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_compare_prices_never_quotes_the_two_pack_rate_for_one_member_pack" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
+    <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_perekrestok_waived_codes_do_not_rank_the_struck_price" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_combined_minimum.py" name="test_club_badge_does_not_replace_the_minimum" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_adversarial_kopeck_overflow_bool_nan_and_non_string_fields_stay_safe" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_an_explicit_no_card_sale_does_not_require_a_card" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
@@ -4205,6 +4208,7 @@
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_extract_product_id_accepts_valid_plu_and_allowed_hosts" requirements="R-PEREKRESTOK-CONNECTOR.hosts-and-ids" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_extract_product_id_rejects_malformed_offhost_and_traversal" requirements="R-PEREKRESTOK-CONNECTOR.hosts-and-ids" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_is_not_found_payload_ignores_non_string_error_code_containers" requirements="R-PEREKRESTOK-CONNECTOR.walls" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_only_waived_codes_are_ignored_in_the_alternate_price_layout" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_oos_clears_all_prices_on_search_and_card" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_parse_card_bananas_fixture_preserves_weighted_kg_honestly" requirements="R-PEREKRESTOK-CONNECTOR.weighted" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_parse_card_milk_fixture_extracts_brand_weight_volume_and_features" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
