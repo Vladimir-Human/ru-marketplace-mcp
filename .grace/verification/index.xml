@@ -1767,6 +1767,11 @@
     <test file="packages/dns-connector/tests/test_first_visit_prices.py" name="test_the_doctor_check_reads_the_second_render" requirements="R-DNS-FIRST-VISIT-PRICES" />
   </requirement>
   <requirement id="R-DOCS-TOOLS" kind="requirement" state="tested">
+    <test file="scripts/test_gen_tools_doc.py" name="test_activation_check_reports_the_exact_path_without_writing" requirements="R-DOCS-TOOLS" />
+    <test file="scripts/test_gen_tools_doc.py" name="test_activation_does_not_guess_which_paragraph_to_replace" requirements="R-DOCS-TOOLS" />
+    <test file="scripts/test_gen_tools_doc.py" name="test_activation_preserves_line_endings_and_detects_byte_drift" requirements="R-DOCS-TOOLS" />
+    <test file="scripts/test_gen_tools_doc.py" name="test_activation_refuses_an_extra_mirror_entry_without_removing_it" requirements="R-DOCS-TOOLS" />
+    <test file="scripts/test_gen_tools_doc.py" name="test_activation_update_uses_measured_tools_and_keeps_the_rest" requirements="R-DOCS-TOOLS" />
     <test file="scripts/test_gen_tools_doc.py" name="test_check_rejects_a_stale_docs_file_and_accepts_a_fresh_one" requirements="R-DOCS-TOOLS" />
     <test file="scripts/test_gen_tools_doc.py" name="test_dsh_readme_counts_skill_catalog_entries_dynamically" requirements="R-DOCS-TOOLS" title="Adding a new skill directory must update the dsh README skill count instead of hardcoding 14." />
     <test file="scripts/test_gen_tools_doc.py" name="test_every_tool_of_each_profile_appears_exactly_once" requirements="R-DOCS-TOOLS" />
@@ -4610,6 +4615,11 @@
     <test file="packages/marketplace-connector/tests/test_skill_dsh_blocks.py" name="test_the_dsh_block_names_exactly_the_default_mount_tools" requirements="R-SKILL-DSH-BLOCK" title="The default profile's tools, named one by one, with their real count." />
     <test file="packages/marketplace-connector/tests/test_skill_dsh_blocks.py" name="test_the_dsh_block_names_no_tool_that_does_not_exist" requirements="R-SKILL-DSH-BLOCK" title="A block that names a ghost tool sends the agent after a name that never" />
     <test file="packages/marketplace-connector/tests/test_skill_dsh_blocks.py" name="test_the_gate_rejects_a_block_that_names_only_two_compare_tools" requirements="R-SKILL-DSH-BLOCK" title="A gate that cannot fail is worse than no gate at all." />
+    <test file="scripts/test_gen_tools_doc.py" name="test_activation_check_reports_the_exact_path_without_writing" requirements="R-SKILL-DSH-BLOCK" />
+    <test file="scripts/test_gen_tools_doc.py" name="test_activation_does_not_guess_which_paragraph_to_replace" requirements="R-SKILL-DSH-BLOCK" />
+    <test file="scripts/test_gen_tools_doc.py" name="test_activation_preserves_line_endings_and_detects_byte_drift" requirements="R-SKILL-DSH-BLOCK" />
+    <test file="scripts/test_gen_tools_doc.py" name="test_activation_refuses_an_extra_mirror_entry_without_removing_it" requirements="R-SKILL-DSH-BLOCK" />
+    <test file="scripts/test_gen_tools_doc.py" name="test_activation_update_uses_measured_tools_and_keeps_the_rest" requirements="R-SKILL-DSH-BLOCK" />
   </requirement>
   <requirement id="R-SOURCE-CATEGORY-PRESETS" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_basket.py" name="test_compare_basket_bounds_concurrency_supports_presets_and_exposes_mcp_contract" requirements="R-SOURCE-CATEGORY-PRESETS.selection" />

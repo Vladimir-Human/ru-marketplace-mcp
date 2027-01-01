@@ -332,3 +332,116 @@ def test_dsh_readme_counts_skill_catalog_entries_dynamically(
     outputs = gen.render_outputs(tmp_path)
     dsh_text = outputs[tmp_path / gen.DSH_README_PATH]
     assert "| Skills only (default) | 3 skill catalog entries; no MCP schemas | 0 |" in dsh_text
+
+
+def _activation_sample(root: Path, name: str = "sample-connector") -> tuple[Path, Path]:
+    (root / gen.README_PATH).write_text(STALE_README, encoding="utf-8")
+    _seed_readme_en(root)
+    _seed_dsh_readme(root)
+    source = root / "skills" / name / "SKILL.md"
+    mirror = root / "dsh" / "skills" / name / "SKILL.md"
+    source.parent.mkdir(parents=True)
+    mirror.parent.mkdir(parents=True)
+    original = (gen.REPO_ROOT / "skills/cian-connector/SKILL.md").read_bytes()
+    source.write_bytes(original)
+    mirror.write_bytes(original)
+    return source, mirror
+
+
+@pytest.mark.req("R-DOCS-TOOLS", "R-SKILL-DSH-BLOCK")
+def test_activation_update_uses_measured_tools_and_keeps_the_rest(
+    tmp_path: Path, measurements: tuple[gen.Measurement, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source, mirror = _activation_sample(tmp_path)
+    before = source.read_bytes()
+    head, section = before.split(b"## DSH activation\n\n")
+    _, tail = section.split(b"\n\n", 1)
+    assert b"Cian" in tail
+    default, *other = measurements
+    removed = {"compare_sources", "compare_watchlist"}
+    kept = [t for t in default.tools if t["name"] not in removed]
+    tools = (*kept, {**default.tools[0], "name": "new_check"})
+    sample = (replace(default, tools=tools), *other)
+    monkeypatch.setattr(gen, "collect_profiles", lambda: sample)
+    outputs = gen.render_outputs(tmp_path)
+    assert source.read_bytes() == mirror.read_bytes() == before
+    gen.write_outputs(outputs)
+    current = source.read_bytes()
+    assert current != before and mirror.read_bytes() == current
+    assert current.startswith(head + b"## DSH activation\n\n") and current.endswith(b"\n\n" + tail)
+    paragraph = current.split(b"## DSH activation\n\n")[1].split(b"\n\n")[0].decode()
+    assert f"exactly {len(tools)} tools" in paragraph
+    assert sorted(re.findall(r"`([a-z_]+)`", paragraph)) == sorted(t["name"] for t in tools)
+    assert not gen.check_outputs(tmp_path)
+    gen.write_outputs(gen.render_outputs(tmp_path))
+    assert source.read_bytes() == mirror.read_bytes() == current
+
+
+@pytest.mark.req("R-DOCS-TOOLS", "R-SKILL-DSH-BLOCK")
+@pytest.mark.parametrize("drift", ["source", "mirror", "missing"])
+def test_activation_check_reports_the_exact_path_without_writing(tmp_path: Path, drift: str) -> None:
+    source, mirror = _activation_sample(tmp_path)
+    gen.write_outputs(gen.render_outputs(tmp_path))
+    path = source if drift == "source" else mirror
+    clean = path.read_bytes()
+    if drift == "missing":
+        path.unlink()
+    else:
+        header, marker, section = clean.partition(b"## DSH activation\n\n")
+        path.write_bytes(header + marker + section.replace(b"`compare_prices`", b"`obsolete`", 1))
+    problems = gen.check_outputs(tmp_path)
+    assert len(problems) == 1 and path.relative_to(tmp_path).as_posix() in problems[0]
+    if drift == "missing":
+        assert not path.exists()
+    else:
+        assert b"`obsolete`" in path.read_bytes()
+    gen.write_outputs(gen.render_outputs(tmp_path))
+    assert source.read_bytes() == mirror.read_bytes() == clean
+    assert not gen.check_outputs(tmp_path)
+
+
+@pytest.mark.req("R-DOCS-TOOLS", "R-SKILL-DSH-BLOCK")
+@pytest.mark.parametrize("damage", ["absent", "repeated", "unterminated"])
+def test_activation_does_not_guess_which_paragraph_to_replace(tmp_path: Path, damage: str) -> None:
+    source, mirror = _activation_sample(tmp_path)
+    original = source.read_bytes()
+    prior, marker, body = original.partition(b"## DSH activation\n\n")
+    if damage == "absent":
+        broken = prior
+    elif damage == "repeated":
+        broken = original + marker + body
+    else:
+        broken = prior + marker + body.replace(b"\n\n", b"\n")
+    source.write_bytes(broken)
+    with pytest.raises(ValueError, match="sample-connector"):
+        gen.render_outputs(tmp_path)
+    assert source.read_bytes() == broken and mirror.read_bytes() == original
+
+
+@pytest.mark.req("R-DOCS-TOOLS", "R-SKILL-DSH-BLOCK")
+def test_activation_refuses_an_extra_mirror_entry_without_removing_it(tmp_path: Path) -> None:
+    _, mirror = _activation_sample(tmp_path)
+    extra = mirror.parents[1] / "extra" / "SKILL.md"
+    extra.parent.mkdir()
+    extra.write_bytes(b"local file\n")
+    with pytest.raises(ValueError, match=r"extra/SKILL[.]md"):
+        gen.render_outputs(tmp_path)
+    assert extra.read_bytes() == b"local file\n"
+
+
+@pytest.mark.req("R-DOCS-TOOLS", "R-SKILL-DSH-BLOCK")
+@pytest.mark.parametrize("short_lead", [False, True])
+def test_activation_preserves_line_endings_and_detects_byte_drift(tmp_path: Path, short_lead: bool) -> None:
+    source, mirror = _activation_sample(tmp_path)
+    original = source.read_bytes()
+    if short_lead:
+        original = original.replace(b"exposes\nexactly", b"exposes exactly")
+    expected = original.replace(b"\n", b"\r\n")
+    header, marker, body = expected.partition(b"## DSH activation\r\n\r\n")
+    source.write_bytes(header + marker + body.replace(b"`compare_prices`", b"`obsolete`", 1))
+    gen.write_outputs(gen.render_outputs(tmp_path))
+    assert source.read_bytes() == mirror.read_bytes() == expected
+    mirror.write_bytes(original)
+    problems = gen.check_outputs(tmp_path)
+    assert len(problems) == 1 and "dsh/skills/sample-connector/SKILL.md" in problems[0]
+    assert source.read_bytes() == expected and mirror.read_bytes() == original
