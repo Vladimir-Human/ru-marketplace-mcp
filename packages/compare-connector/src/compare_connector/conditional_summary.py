@@ -1,7 +1,7 @@
 """Complementary conditional, loyalty and bulk effective-price summary.
 
 Scans marketplace offers carrying conditional pricing (WB Wallet, Ozon Card,
-ON-club/KNS Club/M.Club, Yandex Pay subscription, wholesale, bonus, or a
+ON-club/KNS Club/M.Club, Yandex Pay, subscriptions, wholesale, bonus, or a
 ``price_native`` below everyday ``price_rub``) and reports the cheapest
 conditional option alongside the everyday winner with explicit caveats.
 
@@ -15,13 +15,14 @@ listings, and reports ``savings_vs_everyday_rub`` strictly when positive.
 # SCOPE: Pure stdlib math and read-only offer inspection; no network, no browser, no disk I/O, no stdout writes.
 # DEPENDS: stdlib collections.abc, dataclasses, math, typing.
 # LINKS: M-COMPARE; M-COMPARE-CONDITIONAL-SUMMARY; M-COMPARE-DECIDE; R-COMPARE-CONDITIONAL-SUMMARY;
-#        R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION.
+#        R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-YANDEX-PAY-WORDING.text.
+# KEYWORDS: first order, grocery discounts, Yandex Pay, ambiguous subscription.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # EverydayOfferRef: Compact reference to the everyday RUB baseline offer.
 # ConditionalOfferSummary: One qualifying conditional offer with label, savings (>0 or None) and caveat.
 # ConditionalSavingsSummary: Complementary summary with everyday/conditional winners, exclusion counts and caveat.
-# format_condition_label: Map source and price_kind to a clear buyer-facing condition label.
+# format_condition_label: Name only known conditions; the grocery subscription field can represent several offers.
 # summarize_conditional_savings: Scan offers read-only and compute conditional savings without altering ranking.
 # END_MODULE_MAP
 
@@ -162,6 +163,9 @@ def format_condition_label(source: str, price_kind: str) -> str:
         if src in {"mvideo", "eldorado"}:
             return "M.Club"
         return "loyalty program" if kind == "loyalty" else "club membership"
+    if kind == "subscription" and src in {"yandex_eda", "lavka"}:
+        # The legacy amount combines Plus/Pay and, on Eda, first-order prices.
+        return "unspecified conditions"
     if kind in {"subscription", "yandex_pay"}:
         return "Yandex Pay" if (src == "yandex_market" or kind == "yandex_pay") else "paid subscription"
     if kind == "prepayment":

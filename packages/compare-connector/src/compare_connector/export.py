@@ -14,10 +14,13 @@ data-truth invariants:
 # START_MODULE_CONTRACT
 # PURPOSE: Format compare_prices and compare_basket models/dicts into safe Markdown, CSV and CLI table strings.
 # SCOPE: Pure formatting, CSV formula-injection neutralization, Markdown escaping, safe price/unit/customs display.
-# DEPENDS: compare_connector.checkout_export; stdlib collections.abc, csv, io, math, re, typing, urllib.parse.
+# DEPENDS: compare_connector.checkout_export, conditional_summary; stdlib collections.abc, csv, io, math, re, typing, urllib.parse.
 # LINKS: M-COMPARE-EXPORT; M-COMPARE; M-CHECKOUT-EXPORT; R-COMPARE-EXPORT.compare-formats; R-COMPARE-EXPORT.basket-formats; R-COMPARE-EXPORT.security-escaping; R-NO-FABRICATION.
+#        M-COMPARE-CONDITIONAL-SUMMARY; R-YANDEX-PAY-WORDING.text.
+# KEYWORDS: Yandex Pay, grocery discounts, first order, conditional price.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# _fmt_conditional: Use the same source-aware labels for a separate amount and a conditional-only native price.
 # sanitize_csv_cell: Neutralize CSV formula injection (=, +, -, @, tab, CR after optional whitespace) and flatten newlines.
 # escape_markdown_cell: Escape Markdown table/link/HTML delimiters and strip control/bidi characters.
 # format_compare_markdown: Render compare_prices response as a safe Markdown report with offers table.
@@ -39,6 +42,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from compare_connector.checkout_export import checkout_text, shelf_text
+from compare_connector.conditional_summary import format_condition_label
 
 EM_DASH = "—"
 
@@ -204,15 +208,21 @@ def _fmt_landed(offer: Mapping[str, Any]) -> str:
 
 
 def _fmt_conditional(offer: Mapping[str, Any], *, spaced: bool) -> str:
+    source = str(offer.get("source") or "").strip().lower()
+    subscription = "subscription"
+    if source in {"yandex_market", "yandex_eda", "lavka"}:
+        subscription = format_condition_label(source, "subscription")
     sub = _finite_float(offer.get("price_with_subscription_rub"))
     if sub is not None:
-        return f"{_fmt_num(sub, spaced=spaced)} ₽ (subscription)"
+        return f"{_fmt_num(sub, spaced=spaced)} ₽ ({subscription})"
     currency = str(offer.get("currency") or "rub").strip().lower()
     native = _finite_float(offer.get("price_native"))
     price_rub = _finite_float(offer.get("price_rub"))
     price_kind = str(offer.get("price_kind") or "").strip().lower()
     if currency != "rub" and native is not None:
         return f"{_fmt_num(native, spaced=spaced)} {currency.upper()}"
+    if price_kind == "subscription":
+        price_kind = subscription
     if native is not None and price_kind and price_kind != "regular":
         return f"{_fmt_num(native, spaced=spaced)} ₽ ({_clean_plain_text(price_kind)})"
     if native is not None and price_rub is None:

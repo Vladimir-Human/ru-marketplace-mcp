@@ -1152,6 +1152,7 @@
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_compare_prices_never_quotes_the_two_pack_rate_for_one_member_pack" requirements="R-COMPARE-CHECKOUT.shelf" />
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_pyaterochka_member_still_needs_three_confirmed_packs" requirements="R-COMPARE-CHECKOUT.shelf" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_required_type_is_not_an_added_ingredient" requirements="R-COMPARE-CHECKOUT.basket" />
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_checkout_receipt_uses_only_the_selected_sku_verification" requirements="R-COMPARE-CHECKOUT.basket" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_delivery_selected_sku_drives_display_and_verify_even_after_a_quantity_edit" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_goods_only_has_its_own_skus_without_an_invented_delivery_total" requirements="R-COMPARE-CHECKOUT.basket" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_split_branch_discounts_remain_at_their_declared_scope" requirements="R-COMPARE-CHECKOUT.basket,R-COMPARE-CHECKOUT.delivery" />
@@ -1222,6 +1223,7 @@
     <test file="packages/compare-connector/tests/test_ozon_card_read.py" name="test_one_card_ranks_one_tile_even_when_its_sku_repeats" requirements="R-COMPARE-CONDITIONAL-PRICE,R-COMPARE-CONDITIONAL-PRICE.ozon-card" />
     <test file="packages/compare-connector/tests/test_ozon_card_read.py" name="test_the_card_read_goes_to_the_cheapest_tile_that_could_be_the_product" requirements="R-COMPARE-CONDITIONAL-PRICE,R-COMPARE-CONDITIONAL-PRICE.ozon-card" />
     <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_ranking" requirements="R-COMPARE-CONDITIONAL-PRICE.adapters" />
+    <test file="packages/compare-connector/tests/test_yandex_pay_wording.py" name="test_only_market_names_pay_in_conditional_price_notes" requirements="R-COMPARE-CONDITIONAL-PRICE.adapters" />
     <test file="packages/ozon-connector/tests/test_search_parser_live.py" name="test_only_a_card_price_tile_is_marked_as_a_card_price" requirements="R-COMPARE-CONDITIONAL-PRICE.adapters" title="R-COMPARE-CONDITIONAL-PRICE.adapters: the card price is named, other styles are not." />
   </requirement>
   <requirement id="R-COMPARE-CONDITIONAL-SUMMARY" kind="requirement" state="tested">
@@ -1233,6 +1235,7 @@
     <test file="packages/compare-connector/tests/test_conditional_summary.py" name="test_summarize_conditional_savings_all_kinds" requirements="R-COMPARE-CONDITIONAL-SUMMARY.summary" title="Find cheapest conditional offer across wallet/card/club/wholesale/bonus/subscription with exact positive savings." />
     <test file="packages/compare-connector/tests/test_grocery_pricing.py" name="test_an_ineligible_or_uncertain_offer_never_yields_a_discounted_rank_price" requirements="R-COMPARE-CONDITIONAL-SUMMARY.safety" />
     <test file="packages/compare-connector/tests/test_grocery_pricing.py" name="test_membership_must_be_explicit_and_everyday_ranking_is_untouched" requirements="R-COMPARE-CONDITIONAL-SUMMARY.no-rank-mutation" />
+    <test file="packages/compare-connector/tests/test_yandex_pay_wording.py" name="test_savings_summary_does_not_guess_a_grocery_subscription" requirements="R-COMPARE-CONDITIONAL-SUMMARY.summary" />
   </requirement>
   <requirement id="R-COMPARE-DEEP-TRAPS" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_condition_on_card.py" name="test_status_controls_purchase_but_does_not_invent_stock" requirements="R-COMPARE-DEEP-TRAPS.classifieds-and-conditions" />
@@ -1279,6 +1282,7 @@
     <test file="packages/compare-connector/tests/test_export.py" name="test_overflow_int_prices_never_crash_and_zero_spread_or_savings_stay_distinguishable" requirements="R-COMPARE-EXPORT.compare-formats" />
     <test file="packages/compare-connector/tests/test_export.py" name="test_partial_shelf_exports_without_a_top_level_coverage_flag" requirements="R-COMPARE-EXPORT.basket-formats" />
     <test file="packages/compare-connector/tests/test_export.py" name="test_shelf_totals_distinguish_item_coverage_from_source_coverage" requirements="R-COMPARE-EXPORT.basket-formats" />
+    <test file="packages/compare-connector/tests/test_yandex_pay_wording.py" name="test_exports_distinguish_pay_from_unspecified_grocery_conditions" requirements="R-COMPARE-EXPORT.compare-formats" />
     <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_cli_compare_from_json_exports_all_formats" requirements="R-COMPARE-EXPORT.compare-formats,R-COMPARE-EXPORT.security-escaping" />
     <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_compare_empty_option_never_dispatches" requirements="R-COMPARE-EXPORT.cli-input" />
     <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_compare_limit_before_dispatch" requirements="R-COMPARE-EXPORT.cli-input" />
@@ -1782,8 +1786,11 @@
     <test file="packages/mcp-core/tests/test_watchlist_dsh.py" name="test_native_history_consent" requirements="R-DSH-SETTINGS.mount" />
   </requirement>
   <requirement id="R-DSH-SHOPPING" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_checkout_receipt_uses_only_the_selected_sku_verification" requirements="R-DSH-SHOPPING" />
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_conditional_price_receipt_names_pay_only_on_market" requirements="R-DSH-SHOPPING" />
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_quantity_edit_round_trips_through_mcp" requirements="R-DSH-SHOPPING" />
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_result_views_and_action_boundaries" requirements="R-DSH-SHOPPING" />
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_wildberries_receipt_needs_article_and_quantity" requirements="R-DSH-SHOPPING" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_delivery_selected_sku_drives_display_and_verify_even_after_a_quantity_edit" requirements="R-DSH-SHOPPING" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_goods_only_has_its_own_skus_without_an_invented_delivery_total" requirements="R-DSH-SHOPPING" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_half_ruble_difference_is_not_an_exact_card_match" requirements="R-DSH-SHOPPING" />
@@ -3384,6 +3391,9 @@
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_pyaterochka_extra_coupon_label_is_never_dropped" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_card_verification" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_ranking" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_yandex_pay_wording.py" name="test_exports_distinguish_pay_from_unspecified_grocery_conditions" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_yandex_pay_wording.py" name="test_only_market_names_pay_in_conditional_price_notes" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_yandex_pay_wording.py" name="test_savings_summary_does_not_guess_a_grocery_subscription" requirements="R-NO-FABRICATION" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_detects_out_of_stock_text" requirements="R-NO-FABRICATION" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_motherboard_multi_day_availability" requirements="R-NO-FABRICATION" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_never_substitutes_cash_price_into_price_rub" requirements="R-NO-FABRICATION" />
@@ -3448,7 +3458,10 @@
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weight_step_is_an_estimate_not_a_one_kg_pack" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_cli_dx_and_prompts.py" name="test_sweep2_cli_redos_and_non_mapping_hardening" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_grocery_skills.py" name="test_quantity_example_prices_whole_packs_but_not_unknown_sizes_or_prices" requirements="R-NO-FABRICATION" title="Run the actual skill example through production validation and whole-pack pricing." />
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_checkout_receipt_uses_only_the_selected_sku_verification" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_conditional_price_receipt_names_pay_only_on_market" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_result_views_and_action_boundaries" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_wildberries_receipt_needs_article_and_quantity" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_delivery_selected_sku_drives_display_and_verify_even_after_a_quantity_edit" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_goods_only_has_its_own_skus_without_an_invented_delivery_total" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_half_ruble_difference_is_not_an_exact_card_match" requirements="R-NO-FABRICATION" />
@@ -4835,6 +4848,7 @@
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_oos_zero_plus_and_card_fixtures" requirements="R-YANDEX-EDA-CONNECTOR.prices" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_search_fixtures_weighted_produce_and_empty_header" requirements="R-YANDEX-EDA-CONNECTOR.prices" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_zero_review_approval_rating_is_none_and_multiblock_limit_strict" requirements="R-YANDEX-EDA-CONNECTOR.prices" />
+    <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_first_order_only_price_must_not_be_described_as_pay" requirements="R-YANDEX-EDA-CONNECTOR.prices" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_card_rejects_bad_host_and_id_mismatch" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_card_via_render_json_and_smartcaptcha_and_429" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_cdp_timeouts_abort_and_bad_status_classified_properly" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
@@ -4859,8 +4873,12 @@
   <requirement id="R-YANDEX-PAY-WORDING" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_grocery_pricing.py" name="test_yandex_pay_is_not_a_subscription_and_ambiguous_plus_pay_is_not_a_quote" requirements="R-YANDEX-PAY-WORDING.text" />
     <test file="packages/compare-connector/tests/test_yandex_pay_wording.py" name="test_compare_names_the_yandex_amount_as_the_yandex_pay_price" requirements="R-YANDEX-PAY-WORDING" />
+    <test file="packages/compare-connector/tests/test_yandex_pay_wording.py" name="test_exports_distinguish_pay_from_unspecified_grocery_conditions" requirements="R-YANDEX-PAY-WORDING.text" />
     <test file="packages/compare-connector/tests/test_yandex_pay_wording.py" name="test_guides_and_skills_claim_no_subscription_or_typical_discount" requirements="R-YANDEX-PAY-WORDING" />
+    <test file="packages/compare-connector/tests/test_yandex_pay_wording.py" name="test_only_market_names_pay_in_conditional_price_notes" requirements="R-YANDEX-PAY-WORDING.text" />
     <test file="packages/compare-connector/tests/test_yandex_pay_wording.py" name="test_the_conditional_yandex_price_fields_name_yandex_pay" requirements="R-YANDEX-PAY-WORDING" />
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_conditional_price_receipt_names_pay_only_on_market" requirements="R-YANDEX-PAY-WORDING.text" />
+    <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_first_order_only_price_must_not_be_described_as_pay" requirements="R-YANDEX-PAY-WORDING.text" />
   </requirement>
   <requirement id="R-YANDEX-PRICE-ROLE" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_verify_offer_refuses_to_certify_a_plus_only_card" requirements="R-YANDEX-PRICE-ROLE" title="R02: a card with only the subscriber price certifies nothing." />

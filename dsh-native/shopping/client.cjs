@@ -3,11 +3,15 @@
  * PURPOSE: Show bounded snapshots of public shopping results and submit explicit user edits to the agent.
  * SCOPE: DSH’s own tool-call and command ConversationNodeDefinition instances pair and order the events.
  *        Register their keyed views only. No raw HTML, model prompts, ambient image loads or client pricing.
+ *        Keep article-bound stock and selected-line checks on replay; name Pay only for Market.
  * DEPENDS: DSH Web module table (React), locale, slots, remote.commands; no runtime npm dependencies.
  * LINKS: M-DSH-SHOPPING; R-DSH-SHOPPING; R-COMPARE-BASKET; R-NO-FABRICATION; R-INPUT-TRUST.
+ *        R-COMPARE-CHECKOUT.basket; R-YANDEX-PAY-WORDING.text.
+ * KEYWORDS: Wildberries, legacy receipts, checkout evidence, Yandex Pay, first order.
  * END_MODULE_CONTRACT
  * START_MODULE_MAP
  * project / readTool / readCommand: One allowlisted v1 contract shared by the Host and the Web bundle.
+ * verification: Retain only consistent, article-bound Wildberries quantity evidence across v1 reads.
  * checkoutSelection: Bind the selected checkout, discounts, displayed rows and verification targets to the same SKUs.
  * winner: Locate the server’s comparable pick, never re-rank or equate variants.
  * Offers / Basket / Verification: Saved data only; form fields are a separate unpriced draft.
@@ -232,10 +236,11 @@
     if (raw.unit != null && (!quoted || !quoted.purchased_quantity)) return null;
     if (!quoted && (raw.requested_quantity != null || raw.purchased_quantity != null || raw.sale_units !== 1)) return null;
     if (record(expected) && (!quoted || expected.quantity !== quoted.requested_quantity || expected.unit !== quoted.unit)) return null;
-    const { product_id, variant_id, title, brand, url, in_stock, price_rub, package_quantity, unit_price_unit } =
+    const { product_id, variant_id, title, brand, url, in_stock, price_rub, package_quantity, unit_price_unit, freshness } =
       offer({ ...raw, source: order.source, store_key: order.store_key });
     if (!price_rub) return null;
     return { line: raw.line, product_id, variant_id, title, brand, url, in_stock, price_rub, package_quantity, unit_price_unit,
+      freshness,
       sale_units: raw.sale_units, requested_quantity: quoted?.requested_quantity ?? null, unit: quoted?.unit ?? null,
       purchased_quantity: quoted?.purchased_quantity ?? null, surplus: quoted?.surplus ?? null,
       regular_total_rub: raw.regular_total_rub, line_total_rub: raw.line_total_rub, quoted_min_qty: price(raw.quoted_min_qty),
@@ -379,11 +384,6 @@
     if (source === "wildberries" && Array.isArray(card.items)) {
       const matches = card.items.filter(row => record(row) && requested(row.nm_id, article));
       card = matches.length === 1 ? matches[0] : {};
-      // WB defaults to false even without a count. Validate here, before v1 replay drops the count.
-      const qty = card.total_quantity;
-      if (!Number.isSafeInteger(qty) || qty < 0 || card.in_stock !== (qty > 0)) {
-        card = { ...card, in_stock: null };
-      }
     } else if (source === "detsky_mir" && record(card.product)) {
       card = requested(card.product.product_id, product) ? card.product : {};
     }
@@ -414,6 +414,17 @@
       in_stock: source === "pyaterochka" ? card.is_available ?? card.in_stock : card.in_stock,
       observed_at: card.observed_at || card.meta?.observed_at, identity: raw.identity_verification?.observed || card.identity,
       unit_price_unit: card.unit_price_unit, unit_price_rub: card.unit_price_rub, package_quantity: card.package_quantity });
+    if (source === "wildberries") {
+      // Legacy flat v1 cards lost the count: false could mean either zero or unknown.
+      const qty = card.total_quantity;
+      if (requested(card.nm_id, article) && (card.product_id == null || requested(card.product_id, article))
+          && Number.isSafeInteger(qty) && qty >= 0 && card.in_stock === (qty > 0)) {
+        offerCard.nm_id = card.nm_id;
+        offerCard.total_quantity = qty;
+      } else {
+        offerCard.in_stock = null;
+      }
+    }
     if (source === "pyaterochka") {
       // A multi-buy or loyalty quote is display-only, never the sticker used for exact verification.
       const promo = label(card.promo_condition);
@@ -747,7 +758,10 @@
 
   function prices(t, row) {
     const condition = row.price_kind;
-    const note = ["wallet", "card", "cash", "subscription"].includes(condition) ? t(condition) : condition || t("conditional");
+    // Eda and Lavka combine different conditions in the same legacy field. Only Market identifies Pay.
+    const subscription = t(row.source === "yandex_market" ? "subscription" : "conditional");
+    const note = condition === "subscription" ? subscription
+      : ["wallet", "card", "cash"].includes(condition) ? t(condition) : condition || t("conditional");
     const regular = row.price_rub;
     const native = row.price_native;
     const currency = row.currency;
@@ -757,7 +771,7 @@
       regular == null ? meta(t("priceUnknown")) : box("value", rub(t, regular)),
       row.card_price_rub == null ? null : box("meta", gap([t("conditional"), row.promo_condition, rub(t, row.card_price_rub)])),
       row.unit_price_rub == null ? null : box("meta", `${rub(t, row.unit_price_rub)} / ${t(row.unit_price_unit)}`),
-      row.price_with_subscription_rub == null ? null : box("meta", `${t("subscription")} · ${rub(t, row.price_with_subscription_rub)}`),
+      row.price_with_subscription_rub == null ? null : box("meta", `${subscription} · ${rub(t, row.price_with_subscription_rub)}`),
       displayNative ? box("meta", gap([condition === "regular" ? "" : note, quoted])) : null,
       row.landed_price_rub == null ? null : box("meta", `${t("landed")} · ${rub(t, row.landed_price_rub)}`));
   }

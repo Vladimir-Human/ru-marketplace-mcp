@@ -5,9 +5,11 @@
  *        also boot installed Cordis and React against memory-only fixtures with the locked project jsdom.
  * DEPENDS: Node built-ins; optional installed DSH public exports and jsdom; dsh-native/shopping.
  * LINKS: M-DSH-SHOPPING; R-DSH-SHOPPING; R-COMPARE-BASKET.request; R-INPUT-TRUST; R-NO-FABRICATION.
+ * KEYWORDS: Wildberries, legacy receipts, checkout evidence, payment conditions.
  * END_MODULE_CONTRACT
  * START_MODULE_MAP
  * projectionCases: Quotes, variant evidence, stock, partial results, old messages and untrusted strings.
+ * receiptEvidence: Collect product text and projected evidence for initial and replayed quotes without a DOM.
  * hostCases: Tool permissions, action scope, replay, denial, failure and stale or concurrent commands.
  * fromMcp: Consume real FastMCP responses passed by pytest and send the edited request back to that client.
  * installed: Exercise the actual DSH tool/command services and shipped React renderer without activating a profile.
@@ -912,8 +914,47 @@ function checkoutDom(render, main) {
 }
 // END_BLOCK_CHECKOUT_REGRESSION
 
+// START_BLOCK_RECEIPT_EVIDENCE
+// Capture text children of the registered views on their first render. No events, DOM or installed DSH.
+function articleText(key, props) {
+  const articles = [];
+  const mount = clientBoot(ui.factory(() => ({
+    useMemo: read => read(), useRef: current => ({ current }),
+    useState: initial => [typeof initial === "function" ? initial() : initial],
+    createElement(type, fields, ...children) {
+      if (typeof type === "function") return type(fields);
+      const text = children.flat().join("");
+      if (type === "article") articles.push(text);
+      return text;
+    },
+  })));
+  const [render, args] = mount(key, props, "ru");
+  render(args);
+  return articles;
+}
+
+function receiptEvidence({ tool, raw, saved, selected, shelf }) {
+  const key = ui.names[tool];
+  let args;
+  if (key === basket) {
+    const fixture = thresholdFixture();
+    fixture.lines[0].freshness = selected;
+    fixture.data.items[0].best_offer.freshness = shelf;
+    raw = fixture.data;
+    args = fixture.args;
+  }
+  const props = toolProps(key, raw, args);
+  const text = JSON.stringify(saved ?? readTool(props));
+  const node = { name: command, commandId: "receipt", outcome: { kind: "success", text } };
+  return { initial: saved ? [] : articleText(key, props), replay: articleText(command, { node }),
+    data: readCommand(text).data, bytes: new TextEncoder().encode(text).length };
+}
+// END_BLOCK_RECEIPT_EVIDENCE
+
 const mode = process.argv[2];
-if (mode === "--selection") {
+if (mode === "--receipt") {
+  process.stdout.write(JSON.stringify(receiptEvidence(JSON.parse(readFileSync(0, "utf8")))));
+} else if (mode === "--selection") {
   process.stdout.write(JSON.stringify(await checkoutWire(JSON.parse(readFileSync(0, "utf8")))));
 } else
 if (mode === "--edit" || mode === "--fresh") {

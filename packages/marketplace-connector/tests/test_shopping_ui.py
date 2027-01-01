@@ -3,11 +3,15 @@
 START_MODULE_CONTRACT
 PURPOSE: A user edit requests another scoped compare_basket, never a locally computed quote.
 SCOPE: Captured METRO searches through the real parser, compare tools, Markdown export and JS adapter.
+       Synthetic shopping results and legacy receipts through the same registered views, without a browser.
 DEPENDS: fastmcp.Client; compare_connector.server/export; metro_connector; Node; scripts/test_shopping_ui.mjs.
 LINKS: M-DSH-SHOPPING; R-DSH-SHOPPING; R-COMPARE-BASKET.request; R-NO-FABRICATION; R-OFFLINE.
+       R-COMPARE-CHECKOUT.basket; R-YANDEX-PAY-WORDING.text.
+KEYWORDS: Wildberries, missing stock, Yandex Pay, selected SKU, replay.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   test_result_views_and_action_boundaries: Execute portable Host and Client contract cases.
+  test_*_receipt*: Read product text before and after storage; distinguish missing evidence from explicit facts.
   test_quantity_edit_round_trips_through_mcp: Reprice a real captured offer and keep old clients working.
 END_MODULE_MAP
 """
@@ -47,6 +51,81 @@ def _node(*args, value=None):
 @pytest.mark.req("R-DSH-SHOPPING", "R-READ-ONLY", "R-INPUT-TRUST", "R-NO-FABRICATION")
 def test_result_views_and_action_boundaries():
     assert _node() == {"registered": ["compare_prices", "compare_basket", "compare_verify_offer"], "schema": 1}
+
+
+# START_BLOCK_RECEIPT_EVIDENCE
+@pytest.mark.req("R-DSH-SHOPPING", "R-NO-FABRICATION")
+@pytest.mark.parametrize(("quantity", "label"), [(None, "Наличие неизвестно"), (0, "Нет в наличии"), (3, "В наличии")])
+def test_wildberries_receipt_needs_article_and_quantity(quantity, label):
+    stock = quantity == 3
+    article = {"nm_id": 123, "title": "Термос", "price_rub": 90, "total_quantity": quantity, "in_stock": stock}
+    raw = {"source": "wildberries", "product_id_or_url": "123", "card": {"items": [article]}}
+    current = _node("--receipt", value={"tool": "verify", "raw": raw})
+    for row in (current["initial"][0], current["replay"][0]):
+        assert label in row and "Термос" in row and "90 ₽" in row
+
+    # In the old v1 projection, null and zero produced exactly the same flat false flag.
+    flat = {"source": "wildberries", "product_id": "123", "title": "Термос", "price_rub": 90, "in_stock": stock}
+    for evidence in (
+        {},
+        {"nm_id": 456, "total_quantity": quantity},
+        {"nm_id": 123, "total_quantity": 0 if stock else 3},
+    ):
+        data = {**raw, "card": {**flat, **evidence}}
+        saved = {"v": 1, "tool": "mcp__rumarket__compare_verify_offer", "data": data, "plan": []}
+        old = _node("--receipt", value={"tool": "verify", "saved": saved})
+        assert "Наличие неизвестно" in old["replay"][0]
+        assert old["data"]["card"]["in_stock"] is None
+
+
+@pytest.mark.req("R-DSH-SHOPPING", "R-YANDEX-PAY-WORDING.text", "R-NO-FABRICATION")
+@pytest.mark.parametrize("source", ["yandex_eda", "lavka", "yandex_market"])
+@pytest.mark.parametrize("regular", [100, None])
+def test_conditional_price_receipt_names_pay_only_on_market(source, regular):
+    offer = {
+        "source": source,
+        "product_id": "12345",
+        "title": "Чай",
+        "currency": "rub",
+        "price_rub": regular,
+        "price_kind": "regular" if regular else "subscription",
+        "price_native": regular or 70,
+        "price_with_subscription_rub": 70,
+    }
+    raw = {"complete": True, "offers": [offer], "cheapest_comparable": offer if regular else None}
+    receipt = _node("--receipt", value={"tool": "prices", "raw": raw})
+    for row in (receipt["initial"][0], receipt["replay"][0]):
+        assert ("100 ₽" if regular else "Обычная цена неизвестна") in row
+        assert ("Лучшее из сопоставимых" in row) is (regular is not None)
+        if source == "yandex_market":
+            assert "Яндекс Пэй · 70 ₽" in row
+        else:
+            assert "С условием · 70 ₽" in row and "Пэй" not in row and "Подписка" not in row
+
+
+@pytest.mark.req("R-DSH-SHOPPING", "R-COMPARE-CHECKOUT.basket", "R-NO-FABRICATION")
+@pytest.mark.parametrize("verified", [True, False])
+def test_checkout_receipt_uses_only_the_selected_sku_verification(verified):
+    facts = {
+        "verification_status": "card_verified",
+        "price_verified": True,
+        "card_in_stock": True,
+        "fetched_at": "2026-12-01T18:00:00Z",
+        "warnings": ["private"],
+    }
+    request = {"tool": "basket", "selected": facts if verified else None, "shelf": None if verified else facts}
+    receipt = _node("--receipt", value=request)
+    assert receipt["bytes"] <= 128 * 1024 and "private" not in json.dumps(receipt)
+    assert receipt["data"]["checkout"]["total_rub"] == 120
+    for row in (receipt["initial"][0], receipt["replay"][0]):
+        assert "free" in row and "cheaper" not in row and "90 ₽" in row
+        assert ("Цена совпадает" in row) is verified
+        assert ("Не проверено" in row) is not verified
+        assert ("На карточке в наличии" in row) is verified
+        assert ("2026-12-01" in row) is verified
+
+
+# END_BLOCK_RECEIPT_EVIDENCE
 
 
 @pytest.mark.req("R-DSH-SHOPPING", "R-COMPARE-BASKET.request", "R-OFFLINE", "R-FIXTURES")

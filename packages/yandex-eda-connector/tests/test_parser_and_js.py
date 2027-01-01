@@ -447,6 +447,34 @@ def test_eda_cashback_only_plus_badge_preserves_everyday_price_and_rejects_bogus
     assert R.health_warnings(warnings) == []
 
 
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices", "R-YANDEX-PAY-WORDING.text")
+@pytest.mark.parametrize("kind", ["listing", "card"])
+def test_first_order_only_price_must_not_be_described_as_pay(kind):
+    item = {
+        "public_id": "cond-222222",
+        "title": "Кофе",
+        "in_stock": 3,
+        "decimal_price": "80",
+        "badges": [{"type": "first_order"}],
+    }
+    if kind == "listing":
+        place = {"business": "shop", "slug": "store_one", "title": "Store", "available": True, "items": [item]}
+        rows, _, warnings, _ = parser.parse_fts_search_response({"blocks": [{"type": "places", "payload": [place]}]})
+        (row,) = rows
+    else:
+        item["decimalPrice"] = item.pop("decimal_price")
+        item["inStock"] = item.pop("in_stock")
+        row, warnings = parser.parse_card_response(
+            {"place": {"slug": "store_one"}, "menu_item": item},
+            requested_place_slug="store_one",
+            requested_public_id="cond-222222",
+            tier="cdp_fetch",
+        )
+    assert row.price_rub is None and row.plus_price_rub == 80
+    (note,) = [w for w in warnings if w.startswith("info:conditional_price_only:")]
+    assert "Plus" not in note and "Pay" not in note
+
+
 @pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices")
 def test_eda_mixed_oos_plus_conditional_healthy_and_titleless_oos_warns() -> None:
     mixed = {

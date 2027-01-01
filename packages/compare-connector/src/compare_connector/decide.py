@@ -15,8 +15,11 @@ architecture gate's pure list.
 # SCOPE: Pure decisions over the results a comparison gathered; no source access, no browser, no model, no stdout.
 # REQUIREMENTS: R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-OZON-CUSTOMS-DUTY; R-COMPARE-MODEL-TOKENS; R-COMPARE-COMPARABLE-OUTLIER; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-INTERFACE-GUARDS.output-size.
 # DEPENDS: compare_connector.customs; compare_connector.identity; compare_connector.models_output (CompareResponse, MarketOffer, SourceOutcome); compare_connector.unit_price; mcp_core.logging (stderr events); mcp_core.text_norm; stdlib datetime, json, math, re, collections.abc, dataclasses, typing.
+#          compare_connector.conditional_summary for presentation labels only.
 # SCHEMA: CompareResponse keeps its fields, types and meanings; this module only fills them.
 # LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-LOGGING; R-STDOUT; R-NO-MCP-LOGGING; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE.
+#        M-COMPARE-CONDITIONAL-SUMMARY; R-YANDEX-PAY-WORDING.text.
+# KEYWORDS: Yandex Pay, grocery discounts, first order, ambiguous subscription.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ResponseOptions: Carry what the tool knew before the gather into the decision.
@@ -34,7 +37,7 @@ architecture gate's pure list.
 # _comparable_outlier_warning: Name the skipped offers and the chosen one's price.
 # _valid_price/_ranks_in_rubles: Enforce positive finite everyday RUB ranking.
 # ConditionalPriceDecision: What one offer's everyday and conditional prices say about its rank.
-# decide_conditional_price: The one rule for an everyday price beside a conditional one.
+# decide_conditional_price: Preserve everyday ranking and distinguish known payment terms from mixed grocery prices.
 # _conditional_price_note: Name the excluded amount, not the offer whose everyday price may still rank.
 # pick_card_candidate: The cheapest comparable tile worth one card read (numeric id, positive finite amount).
 # _mixed_regions_notes: Name the regions when answered sources priced in different ones.
@@ -56,6 +59,7 @@ from mcp_core.logging import log_event
 from mcp_core.sources import BY_NAME
 from mcp_core.text_norm import normalize_text
 
+from compare_connector.conditional_summary import format_condition_label
 from compare_connector.customs import apply_aliexpress_customs
 from compare_connector.identity import (
     colors_conflict,
@@ -616,8 +620,7 @@ def _conditional_price_note(source: str, product_id: str, price: float, kind: st
     elif kind == "card":
         condition = "Ozon card" if source == "ozon" else "card"
     elif kind == "subscription":
-        # Yandex's yaBank price: paying with Yandex Pay («Пэй»), earlier Yandex Plus (audit 2026-11-17).
-        condition = "paying with Yandex Pay" if source == "yandex_market" else "paid subscription"
+        condition = "paying with Yandex Pay" if source == "yandex_market" else format_condition_label(source, kind)
     return (
         f"conditional_price: {source}/{product_id or '?'}: {price:g} {currency.upper()} "
         f"requires {condition}; not ranked"
@@ -673,7 +676,9 @@ def decide_conditional_price(
         return ConditionalPriceDecision(None, note)
     if conditional >= everyday:
         return ConditionalPriceDecision(everyday, None)
-    label = "Yandex Pay" if (source, kind) == ("yandex_market", "subscription") else kind
+    label = kind
+    if kind == "subscription" and source in {"yandex_market", "yandex_eda", "lavka"}:
+        label = format_condition_label(source, kind)
     note = f"info:conditional_price_available: {source}/{product_id or '?'}: {conditional:g} {currency.upper()} with {label}"
     return ConditionalPriceDecision(everyday, note)
 

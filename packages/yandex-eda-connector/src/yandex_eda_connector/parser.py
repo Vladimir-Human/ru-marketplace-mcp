@@ -35,6 +35,7 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # parse_approval_rating: Parse Yandex Eda approval string ('92% (1785)') into (approval_percent, review_count).
 # parse_pack_weight: Parse pack/quantum weight text and weight_data into typed amount, unit and weighted flag.
 # parse_fts_search_response: Parse /eats/v1/full-text-search/v1/search JSON strictly for retail shops.
+# _has_conditional_markers: First-order, Pay and Plus prices are conditional, not proof of a specific method.
 # _reported_place: Match an independent place.slug; a routing argument alone never establishes the quoted store.
 # parse_place_search_response / parse_card_response: Keep handles usable, mark absent evidence and reject mismatches.
 # END_MODULE_MAP
@@ -614,7 +615,7 @@ def _validate_search_items(parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]
     if all_oos:
         warnings.append("info:all_out_of_stock: every returned Yandex Eda retail item is out of stock")
     elif all_cond:
-        warnings.append("info:conditional_price_only: items carried only conditional Yandex Plus/Pay prices")
+        warnings.append("info:conditional_price_only: items carried only conditional prices")
     elif conditional_only_count > 0:
         warnings.append(
             f"info:conditional_price_only: {conditional_only_count}/{len(items)} items showed only conditional prices"
@@ -959,7 +960,7 @@ def parse_card_response(
     if is_avail is False:
         warnings.append("info:out_of_stock: product is currently out of stock in the selected store")
     elif cond_only:
-        warnings.append("info:conditional_price_only: product showed only a conditional Yandex Plus/Pay price")
+        warnings.append("info:conditional_price_only: product showed only a conditional price")
     elif price_rub is None:
         warnings.append("price_missing: Yandex Eda card carried no readable everyday price")
 
