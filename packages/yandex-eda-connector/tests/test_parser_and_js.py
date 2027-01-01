@@ -447,6 +447,38 @@ def test_eda_cashback_only_plus_badge_preserves_everyday_price_and_rejects_bogus
     assert R.health_warnings(warnings) == []
 
 
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices")
+@pytest.mark.parametrize(
+    ("badge", "prices"),
+    [
+        ({"type": "first_order", "text": "50 ₽ только на первый заказ + 10 баллов"}, (100, 400, 50)),
+        ({"type": "yandex_plus", "payload": {"text": {"value": "Участникам дешевле и 10 баллов"}}}, (100, 400, 50)),
+        ({"meta": {"type": "ya_pay"}, "name": "50 ₽ при оплате + кешбэк"}, (100, 400, 50)),
+        ({"type": "first_order", "meta": {"type": "yandex_plus_cashback"}}, (100, 400, 50)),
+        ({"type": "yandex_plus_cashback", "text": "Цена для всех + 10 баллов с Плюсом"}, (50, 200, None)),
+        ({"meta": {"type": "yandex_plus_cashback"}, "text": "Скидка для всех"}, (50, 200, None)),
+        ("50 ₽ с Плюсом + 10 баллов", (100, 400, 50)),
+        ("Скидка для всех + 10 баллов с Плюсом", (50, 200, None)),
+    ],
+)
+def test_eda_badge_distinguishes_price_eligibility_from_cashback(badge, prices):
+    """Only a condition on the price can remove a promotion from the everyday price and rate."""
+    product = {
+        "public_id": "apple-123",
+        "name": "Яблоки",
+        "inStock": 2,
+        "price": 100,
+        "promoPrice": 50,
+        "weight_data": {"quantum_value_g": 250, "price_per_kg": 400, "promo_price_per_kg": 200},
+        "badges": [badge],
+        "cashback": 10,
+    }
+    (item,), _, _ = parser.parse_place_search_response(
+        {"place": {"slug": "store_one"}, "blocks": [{"payload": {"products": [product]}}]}, place_slug="store_one"
+    )
+    assert (item.price_rub, item.unit_price_rub, item.plus_price_rub, item.plus_cashback_points) == (*prices, 10)
+
+
 @pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices", "R-YANDEX-PAY-WORDING.text")
 @pytest.mark.parametrize("kind", ["listing", "card"])
 def test_first_order_only_price_must_not_be_described_as_pay(kind):

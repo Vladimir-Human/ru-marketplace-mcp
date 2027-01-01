@@ -20,7 +20,7 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # START_MODULE_CONTRACT
 # PURPOSE: Pure URL/host/port validation, SmartCaptcha detection, CDP JS fetch script generation and retail JSON parsing for Yandex Eda.
 # SCOPE: Offline parsing, normalization and extractor source generation only; zero network, async, env, clock or filesystem I/O.
-# KEYWORDS: routing fallback, unconfirmed storefront, menu identity, malformed place, false empty result, selling quantum
+# KEYWORDS: routing fallback, unconfirmed storefront, menu identity, malformed place, false empty result, selling quantum, cashback
 # DEPENDS: mcp_core.challenge, mcp_core.resilience; models_output; stdlib json,math,re,typing,urllib.parse.
 # LINKS: M-YANDEX-EDA; M-YANDEX-EDA-PARSER; M-CHALLENGE; M-RESILIENCE; R-YANDEX-EDA-CONNECTOR; R-NO-FABRICATION; R-NO-PERSONAL-DATA; R-NAV-HOSTS.invariant; R-GROCERY-LOCATION.evidence; R-OFFER-FRESHNESS.verification.
 #        R-YANDEX-EDA-CONNECTOR.prices; R-COMPARE-BASKET.lines.
@@ -38,7 +38,7 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # parse_pack_weight: Keep display text, but require a native selling quantum to size a weighed item.
 # parse_fts_search_response: Flag unreadable places and shop slugs, but skip restaurants and no-results suggestions.
 # _fts_item_to_out: A closed shop rules out a sale; an open shop alone cannot confirm item stock.
-# _has_conditional_markers: Keep mixed price and cashback badges distinct from points alone.
+# _has_conditional_markers: Check exact price and reward types first; scope legacy labels to the price clause.
 # _reported_place: Match an independent place.slug; a routing argument alone never establishes the quoted store.
 # parse_place_search_response / parse_card_response: Keep handles usable, mark absent evidence and reject mismatches.
 # END_MODULE_MAP
@@ -79,22 +79,14 @@ _PACK_RE = re.compile(r"(?P<num>\d+(?:[.,]\d+)?)\s*(?P<unit>кг|г|гр|л|мл
 _GRAM_COUNT_RE = re.compile(r"[0-9]+|[0-9]{1,3}(?:[ \u00a0\u2009\u202f][0-9]{3})+")
 _WEIGHTED_HINT_RE = re.compile(r"\b(?:вес|весов\w*|на\s+развес)\b", re.IGNORECASE)
 
-_CONDITIONAL_PLUS_MARKERS: tuple[str, ...] = (
-    "yandex_plus",
-    "ecombo",
-    "ya_pay",
-    "yapay",
-    "yabank",
-    "с плюсом",
-    "яндекс плюс",
-    "яндекс пэй",
-    "с я.пэй",
-    "по подписке",
-    "с подпиской",
-    "скидка на первый заказ",
-    "first_order",
-)
-_CASHBACK_MARKERS: tuple[str, ...] = ("cashback", "кэшбэк", "кешбэк", "балл")
+_CONDITIONAL_PRICE_TYPES = frozenset({"yandex_plus", "ecombo", "ya_pay", "yapay", "yabank", "first_order"})
+_CASHBACK_RE = re.compile(r"cashback|к[еэ]шб[еэ]к|балл")
+_PROGRAM = r"(?:с плюсом|(?:с )?яндекс плюс|(?:с |при оплате )?яндекс пэй|с я\.пэй|по подписке|с подпиской)"
+_PROGRAM_RE = re.compile(rf"\b{_PROGRAM}\b")
+_ELIGIBILITY = rf"(?:только )?(?:{_PROGRAM}|на первый заказ)"
+_RUB_LABEL = r"\d[\d .,]*₽"
+_PRICE_CONDITION_RE = re.compile(rf"\b(?:цена|скидка)(?: {_RUB_LABEL}| \d+ ?%)? {_ELIGIBILITY}\b")
+_QUALIFIED_AMOUNT_RE = re.compile(rf"{_RUB_LABEL} {_ELIGIBILITY}|{_PROGRAM} {_RUB_LABEL}")
 
 
 def _scalar_str(value: Any) -> str:
@@ -479,36 +471,49 @@ def compute_unit_price(
     return None, None
 
 
+def _legacy_price_condition(fields: tuple[Any, ...]) -> bool:
+    """A program named in the points clause need not qualify the price."""
+    labels = [text.lower() for value in fields if (text := clean_display_text(value))]
+    for label in labels:
+        if _PRICE_CONDITION_RE.search(label):
+            return True
+        # A bare amount must stand on its own: “10 ₽ с Плюсом” can also be part of a cashback promise.
+        if any(_QUALIFIED_AMOUNT_RE.fullmatch(part.strip()) for part in re.split(r"\+|\bи\b", label)):
+            return True
+    if any(_CASHBACK_RE.search(label) for label in labels):
+        return False
+    # Keep standalone legacy labels and bare promoTypes identifiers.
+    return any(label in _CONDITIONAL_PRICE_TYPES or _PROGRAM_RE.search(label) for label in labels)
+
+
 def _has_conditional_markers(item: Mapping[str, Any]) -> bool:
-    """Detect conditional Plus/Pay/first-order price badges while ignoring cashback-only badges."""
+    """Check each badge independently: exact price roles survive a simultaneous reward."""
     for key in ("badges", "promoTypes", "promo_types"):
         entries = item.get(key)
         if not isinstance(entries, list):
             continue
         for entry in entries:
-            parts: list[str] = []
-            if isinstance(entry, str) and entry.strip():
-                parts.append(entry.strip().lower())
+            if isinstance(entry, str):
+                fields: tuple[Any, ...] = (entry,)
             elif isinstance(entry, Mapping):
-                for k in ("type", "name", "text"):
-                    v = entry.get(k)
-                    if isinstance(v, str) and v.strip():
-                        parts.append(v.strip().lower())
-                pl = entry.get("payload")
-                if isinstance(pl, Mapping):
-                    txt = pl.get("text")
-                    if isinstance(txt, Mapping) and isinstance(txt.get("value"), str) and txt["value"].strip():
-                        parts.append(txt["value"].strip().lower())
                 meta = entry.get("meta")
-                if isinstance(meta, Mapping) and isinstance(meta.get("type"), str) and meta["type"].strip():
-                    parts.append(meta["type"].strip().lower())
-            if not parts:
+                kinds = (entry.get("type"), meta.get("type") if isinstance(meta, Mapping) else None)
+                roles = {kind.strip().lower() for kind in kinds if isinstance(kind, str)}
+                # A reward type such as yandex_plus_cashback is not a Plus price type.
+                if roles & _CONDITIONAL_PRICE_TYPES:
+                    return True
+                if any(_CASHBACK_RE.search(role) for role in roles):
+                    continue
+                payload = entry.get("payload")
+                text = payload.get("text") if isinstance(payload, Mapping) else None
+                fields = (
+                    entry.get("name"),
+                    entry.get("text"),
+                    text.get("value") if isinstance(text, Mapping) else None,
+                )
+            else:
                 continue
-            entry_text = " ".join(parts)
-            # A points-only Plus badge does not restrict the shelf price. A price can have both conditions.
-            if any(cb in entry_text for cb in _CASHBACK_MARKERS) and not re.search(r"\b(?:цена|скидка)\b", entry_text):
-                continue
-            if any(m in entry_text for m in _CONDITIONAL_PLUS_MARKERS):
+            if _legacy_price_condition(fields):
                 return True
     return False
 

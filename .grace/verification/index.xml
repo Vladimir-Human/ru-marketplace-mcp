@@ -5169,6 +5169,7 @@
     <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_eda_display_weight_preserves_only_proven_amounts" requirements="R-YANDEX-EDA-CONNECTOR.prices" />
     <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_eda_rate_and_basket_follow_the_selling_quantum" requirements="R-YANDEX-EDA-CONNECTOR.prices" title="A 500 g label is neither the priced step nor a reason to override a quoted rate." />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weighted_stock_counts_sale_quanta_not_kilograms" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
+    <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_badge_distinguishes_price_eligibility_from_cashback" requirements="R-YANDEX-EDA-CONNECTOR.prices" title="Only a condition on the price can remove a promotion from the everyday price and rate." />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_card_fetch_js_returns_json_string_and_enforces_utf8_byte_cap_in_node" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_card_strict_id_and_place_mismatch" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_cashback_only_plus_badge_preserves_everyday_price_and_rejects_bogus_old_price" requirements="R-YANDEX-EDA-CONNECTOR.prices" />
