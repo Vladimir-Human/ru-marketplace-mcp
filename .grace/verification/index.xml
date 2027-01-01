@@ -168,6 +168,8 @@
     <test file="packages/compare-connector/tests/test_promotion_rules.py" name="test_basket_rules_require_one_consistent_bounded_cash_benefit" requirements="R-BASKET-PROMOTIONS.safety" />
     <test file="packages/compare-connector/tests/test_promotion_rules.py" name="test_group_rules_use_one_exact_selector_with_whole_sale_units" requirements="R-BASKET-PROMOTIONS.safety" />
     <test file="packages/compare-connector/tests/test_promotion_rules.py" name="test_offer_rule_never_rounds_a_threshold_or_coerces_bad_currency" requirements="R-BASKET-PROMOTIONS.safety" />
+    <test file="packages/compare-connector/tests/test_threshold_order.py" name="test_net_spend_includes_a_profitable_set_even_when_the_full_repeat_saves_nothing" requirements="R-BASKET-PROMOTIONS.compatibility,R-BASKET-PROMOTIONS.threshold" />
+    <test file="packages/compare-connector/tests/test_threshold_order.py" name="test_net_spend_keeps_a_shorter_automatic_repeat_that_fits_with_another_group" requirements="R-BASKET-PROMOTIONS.compatibility,R-BASKET-PROMOTIONS.threshold" />
     <test file="packages/compare-connector/tests/test_threshold_order.py" name="test_threshold_cannot_discard_an_automatic_price_to_reach_its_minimum" requirements="R-BASKET-PROMOTIONS.compatibility,R-BASKET-PROMOTIONS.threshold" />
   </requirement>
   <requirement id="R-BAUCENTER-CONNECTOR" kind="requirement" state="tested">
@@ -1221,6 +1223,7 @@
     <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_restriction_belongs_to_the_chosen_sku_not_the_branch" requirements="R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_promotion_evidence.py" name="test_explicit_max_age_cannot_resurrect_stale_offers_for_buyer_or_checkout" requirements="R-COMPARE-CHECKOUT.basket,R-COMPARE-CHECKOUT.shelf" />
     <test file="packages/compare-connector/tests/test_promotion_evidence.py" name="test_stale_only_evidence_is_not_a_selected_or_discounted_order" requirements="R-COMPARE-CHECKOUT.delivery" />
+    <test file="packages/compare-connector/tests/test_threshold_order.py" name="test_net_spend_includes_a_profitable_set_even_when_the_full_repeat_saves_nothing" requirements="R-COMPARE-CHECKOUT.basket,R-COMPARE-CHECKOUT.delivery" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_a_serialized_price_without_its_internal_qualifiers_never_reuses_prior_proof" requirements="R-COMPARE-CHECKOUT.shelf" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_boolean_stock_cannot_prove_a_missing_bulk_quantity_or_overrule_zero" requirements="R-COMPARE-CHECKOUT.basket" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_card_limit_takes_precedence_in_quantity_and_delivery_checks" requirements="R-COMPARE-CHECKOUT.basket" />

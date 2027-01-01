@@ -6,12 +6,13 @@ SCOPE: Pure and bounded by basket size, rule count and complete sets. Do not cho
 DEPENDS: basket (types only), grocery_pricing, promotion_rules; stdlib collections.abc, dataclasses, typing.
 LINKS: M-BASKET-PROMOTIONS; M-COMPARE-BASKET; R-BASKET-PROMOTIONS.groups; R-BASKET-PROMOTIONS.threshold;
        R-BASKET-PROMOTIONS.compatibility; R-BASKET-PROMOTIONS.safety; R-COMPARE-BASKET.store; R-NO-FABRICATION.
-KEYWORDS: SKU renaming, equal prices, tied packs, shared stock, merchant priority.
+KEYWORDS: SKU renaming, equal prices, tied packs, shared stock, merchant priority, net spend, repeat limits.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _order: Preserve quoted bases and pool confirmed units of exactly the same SKU only within one store.
   _match / _basket_candidate: Check every required pool and price its initial selection or the entire basket.
   _assign_units: Resolve collisions only among equally priced members of the same selector.
+  _skips_automatic_price: Reject inflated net spend when a compatible automatic rate still fits.
   _priority_winner: Discard combinations beaten by any feasible competitor, not just the current cheapest.
   _select: Compare the legal winner of a bounded search with the original online quote.
   checkout_choices: Reprice optional coupon submissions without changing automatic prices or stock.
@@ -535,11 +536,10 @@ def _select(order: _Order, choices: list[Candidate], profile: ShopperProfile) ->
     stackable: list[int] = []
     warnings: list[str] = []
     automatic: list[tuple[int, Candidate]] = []
-    if any(c.eligible and c.term.spend_basis == "after_discounts" for c in choices):
-        automatic = [(i, c) for i, c in enumerate(choices) if c.eligible and c.term.kind != "coupon"]
 
     # The standalone pass supplies both the fallback winner and the singleton competitors
     # for a later ranked search. Unranked stacks only need the running price bound.
+    singles: dict[int, Candidate] = {}
     plans: dict[int, tuple[int, dict[int, Candidate]]] = {}
     has_priorities = False
 
@@ -563,12 +563,10 @@ def _select(order: _Order, choices: list[Candidate], profile: ShopperProfile) ->
         standalone = _standalone(order, choice, profile)
         if not standalone.eligible:
             continue
-        consider({i: standalone}, standalone.discount, standalone.term.priority)
+        singles[i] = standalone
         if choice.term.stackability == "stackable":
             stackable.append(i)
 
-    if len(stackable) < 2:
-        return settle()
     # The cap permits fewer applications. A second pair can consume stock needed for a better
     # mixed set. Bound the product of choices (including declining each rule), not just the IDs.
     states = 1
@@ -576,17 +574,31 @@ def _select(order: _Order, choices: list[Candidate], profile: ShopperProfile) ->
         states *= choices[i].count + 1
         if states > _MAX_COMBINATIONS:
             warnings.append("promotion_limit: too many stackable alternatives; compared standalone rules only")
-            return settle()
+            break
     variants: dict[int, list[Candidate]] = {}
-    for i in stackable:
-        current = choices[i]
-        variants[i] = [current] if current.eligible else []
-        if isinstance(current.term, BasketPromotionRule):
-            for repeats in range(current.count - 1, 0, -1):
-                reduced = current.term.model_copy(update={"max_applications": repeats})
-                variant = _basket_candidate(order, reduced, profile)
-                if variant.eligible:
-                    variants[i].append(variant)
+    if len(stackable) >= 2 and states <= _MAX_COMBINATIONS:
+        for i in stackable:
+            current = choices[i]
+            variants[i] = [current] if current.eligible else []
+            if isinstance(current.term, BasketPromotionRule):
+                for repeats in range(current.count - 1, 0, -1):
+                    reduced = current.term.model_copy(update={"max_applications": repeats})
+                    variant = _basket_candidate(order, reduced, profile)
+                    if variant.eligible:
+                        variants[i].append(variant)
+
+    if any(c.term.spend_basis == "after_discounts" for c in singles.values()):
+        # Each repeat extends a prefix of each selector. The shortest profitable prefix
+        # (last in descending count order) proves whether the rule fits, even if the cap
+        # saves nothing or the best standalone count needs packs taken by another rule.
+        automatic = [
+            (i, variants[i][-1] if i in variants else c) for i, c in singles.items() if c.term.kind != "coupon"
+        ]
+    for i, standalone in singles.items():
+        consider({i: standalone}, standalone.discount, standalone.term.priority)
+    if not variants:
+        return settle()
+
     suffix = [0] * (len(stackable) + 1)
     for pos in reversed(range(len(stackable))):
         suffix[pos] = suffix[pos + 1] + max(option.discount for option in variants[stackable[pos]])
