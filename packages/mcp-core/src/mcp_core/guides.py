@@ -8,7 +8,9 @@ well below the architecture file-size cap as new marketplace sources are added.
 # PURPOSE: Store behavioral Return/Error guide prose keyed by public MCP tool name.
 # SCOPE: Pure static string mapping; zero runtime I/O or connector imports.
 # DEPENDS: stdlib __future__.
-# LINKS: M-RESOURCES; R-TOOL-RESOURCES; R-COMPARE-VERIFY-BEFORE-QUOTE; R-GUIDE-CONTRACTS; R-COMPARE-LANDED-DUTY.aliexpress; R-YANDEX-PRICE-ROLE.
+# LINKS: M-RESOURCES; R-TOOL-RESOURCES; R-COMPARE-VERIFY-BEFORE-QUOTE; R-GUIDE-CONTRACTS; R-YANDEX-PRICE-ROLE.
+#        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon.
+# KEYWORDS: Ozon Global, AliExpress, import duty, cached cards.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # GUIDES: Per-tool behavioral reference notes keyed by tool name.
@@ -311,8 +313,10 @@ card preserves the source-native fields, but serializes Python model names:
 its metadata is card.meta, even when the standalone card tool uses _meta.
 The source may reuse a cached card. A price match compares the returned
 amount with your expectation, not the age of the observation.
-For AliExpress offers with landed_price_rub, pass price_native as expected_price_rub:
-the card shows the item price before the estimated import charge.
+For AliExpress and Ozon Global offers with landed_price_rub, pass price_native
+as expected_price_rub only for a regular item price in currency="rub". If the
+amount or currency is unknown, omit expected_price_rub. The card checks the item
+price before duty, not the estimate included in price_rub for ranking.
 Yandex Market RUR and RUB both mean rubles. Other Yandex currencies stay on
 the native card but cannot confirm a ruble price.
 price_verification is always present: null without expected_price_rub;

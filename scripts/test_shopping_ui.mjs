@@ -5,12 +5,14 @@
  *        also boot installed Cordis and React against memory-only fixtures with the locked project jsdom.
  * DEPENDS: Node built-ins; optional installed DSH public exports and jsdom; dsh-native/shopping.
  * LINKS: M-DSH-SHOPPING; R-DSH-SHOPPING; R-COMPARE-BASKET.request; R-INPUT-TRUST; R-NO-FABRICATION.
- * KEYWORDS: Wildberries, legacy receipts, checkout evidence, payment conditions.
+ *        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon.
+ * KEYWORDS: Wildberries, legacy receipts, checkout evidence, payment conditions, import duty.
  * END_MODULE_CONTRACT
  * START_MODULE_MAP
  * projectionCases: Quotes, variant evidence, stock, partial results, old messages and untrusted strings.
  * receiptEvidence: Collect product text and projected evidence for initial and replayed quotes without a DOM.
  * hostCases: Tool permissions, action scope, replay, denial, failure and stale or concurrent commands.
+ * catalogChecks: Capture compare_verify_offer requests for the catalog’s selected rows.
  * fromMcp: Consume real FastMCP responses passed by pytest and send the edited request back to that client.
  * installed: Exercise the actual DSH tool/command services and shipped React renderer without activating a profile.
  * END_MODULE_MAP
@@ -256,6 +258,20 @@ function harness(response = updated, ptc = false) {
       rawInput: " " + (typeof body === "string" ? body : JSON.stringify(body)) });
   }
   return { agent, emit, calls, run, registry, controller };
+}
+
+// Feed the Host a comparison and return the actual card requests for the in-process MCP verifier.
+async function catalogChecks(raw) {
+  const host = harness(() => ({ isError: true, content: [] }));
+  host.emit(prices, { query: raw.query }, raw);
+  for (const index of raw.offers.keys()) {
+    await host.run({ v: 1, from: "call:initial", action: "verify", index }, host.agent, `check-${index}`);
+  }
+  assert.equal(host.calls.length, raw.offers.length);
+  return host.calls.map(({ name, args }) => {
+    assert.equal(name, verify);
+    return args;
+  });
 }
 
 async function hostCases() {
@@ -954,6 +970,8 @@ function receiptEvidence({ tool, raw, saved, selected, shelf }) {
 const mode = process.argv[2];
 if (mode === "--receipt") {
   process.stdout.write(JSON.stringify(receiptEvidence(JSON.parse(readFileSync(0, "utf8")))));
+} else if (mode === "--verify") {
+  process.stdout.write(JSON.stringify(await catalogChecks(JSON.parse(readFileSync(0, "utf8")))));
 } else if (mode === "--selection") {
   process.stdout.write(JSON.stringify(await checkoutWire(JSON.parse(readFileSync(0, "utf8")))));
 } else

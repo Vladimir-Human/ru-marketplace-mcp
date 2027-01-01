@@ -1476,11 +1476,14 @@
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_eur_rub_rate_parameter_rejects_invalid_values" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.validation" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_invalid_env_eur_rub_rate_is_ignored_loudly_and_explicit_param_overrides_env" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.validation" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_ozon_global_unreadable_duty_uses_rate_or_2027_vat_else_stays_unranked" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.ozon" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_ozon_global_verifies_item_price" requirements="R-COMPARE-LANDED-DUTY.ozon" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_ozon_global_widget_duty_ranks_by_landed_price_against_domestic" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.ozon" />
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_mcp_eur_rub_rate_rejects_bool_before_dispatch" requirements="R-COMPARE-LANDED-DUTY.validation" title="JSON booleans must never coerce to 1.0/0.0 EUR/RUB rate over MCP." />
     <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_a_duty_of_unknown_amount_also_leaves_the_offer_unranked" requirements="R-COMPARE-LANDED-DUTY" />
     <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_an_offer_with_a_customs_duty_ranks_by_landed_price_and_says_the_total" requirements="R-COMPARE-LANDED-DUTY" />
     <test file="packages/compare-connector/tests/test_source_warnings.py" name="test_coupon_warning_keeps_regular_price_and_does_not_claim_failure" requirements="R-COMPARE-LANDED-DUTY.aliexpress" />
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_landed_card_check_needs_a_known_ruble_item_price" requirements="R-COMPARE-LANDED-DUTY.ozon" />
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_landed_offer_checks_item_price" requirements="R-COMPARE-LANDED-DUTY.aliexpress,R-COMPARE-LANDED-DUTY.ozon" />
   </requirement>
   <requirement id="R-COMPARE-LOCAL-NUMBERS" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_local_price_types.py" name="test_bool_fails_before_local_read_or_write" requirements="R-COMPARE-LOCAL-NUMBERS" />
@@ -1844,6 +1847,8 @@
   <requirement id="R-DSH-SHOPPING" kind="requirement" state="tested">
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_checkout_receipt_uses_only_the_selected_sku_verification" requirements="R-DSH-SHOPPING" />
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_conditional_price_receipt_names_pay_only_on_market" requirements="R-DSH-SHOPPING" />
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_landed_card_check_needs_a_known_ruble_item_price" requirements="R-DSH-SHOPPING" />
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_landed_offer_checks_item_price" requirements="R-DSH-SHOPPING" />
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_quantity_edit_round_trips_through_mcp" requirements="R-DSH-SHOPPING" />
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_result_views_and_action_boundaries" requirements="R-DSH-SHOPPING" />
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_wildberries_receipt_needs_article_and_quantity" requirements="R-DSH-SHOPPING" />
@@ -3571,6 +3576,7 @@
     <test file="packages/marketplace-connector/tests/test_grocery_skills.py" name="test_quantity_example_prices_whole_packs_but_not_unknown_sizes_or_prices" requirements="R-NO-FABRICATION" title="Run the actual skill example through production validation and whole-pack pricing." />
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_checkout_receipt_uses_only_the_selected_sku_verification" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_conditional_price_receipt_names_pay_only_on_market" requirements="R-NO-FABRICATION" />
+    <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_landed_card_check_needs_a_known_ruble_item_price" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_result_views_and_action_boundaries" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_shopping_ui.py" name="test_wildberries_receipt_needs_article_and_quantity" requirements="R-NO-FABRICATION" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_delivery_selected_sku_drives_display_and_verify_even_after_a_quantity_edit" requirements="R-NO-FABRICATION" />
@@ -3732,6 +3738,7 @@
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_stale_litres_do_not_promote_the_unranked_kilograms" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_basket_age.py" name="test_verified_stock_requires_evidence_for_every_additional_sale_unit" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_verifies_item_price" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_ozon_global_verifies_item_price" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_history_missing_or_degraded_proof_does_not_write_or_count" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_rank_rediscovered_sale_by_price_evidence_before_filters" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_deal_evidence.py" name="test_receipt_explicit_offer_expiry_is_a_negative_not_an_unknown" requirements="R-OFFER-FRESHNESS.policy" />

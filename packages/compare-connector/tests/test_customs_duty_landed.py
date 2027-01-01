@@ -8,10 +8,12 @@ SCOPE: Pure compare_connector.customs math and compare_prices with native respon
 DEPENDS: pytest; stdlib datetime; compare_connector.{customs, models_output, server}; aliexpress/citilink/ozon/wb models.
 LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-DECIDE; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-NO-FABRICATION.
        M-COMPARE-FRESHNESS; R-OFFER-FRESHNESS.verification.
+KEYWORDS: checkout amount, landed total, old rank, price mismatch.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   test_customs_math_*: Pure pre-2027, 2027+ VAT22, boundary and invalid-input checks.
   test_ozon_global_*: Ozon numeric estimate, unreadable-duty fallback and domestic invariance.
+  test_ozon_global_verifies_item_price: Check the second card against the first card’s everyday quote.
   test_aliexpress_*: AliExpress unestimated warning, pre-2027 landed ranking and 2027+ VAT22 landed ranking.
   test_aliexpress_verifies_item_price: Compare the card with the original quote, keeping the landed rank unchanged.
   test_eur_rub_rate_*: Parameter validation, COMPARE_EUR_RUB_RATE env var and invalid-rate handling.
@@ -167,6 +169,36 @@ async def test_ozon_global_widget_duty_ranks_by_landed_price_against_domestic(mo
     assert res_win.cheapest is not None and res_win.cheapest.source == "ozon"
     assert res_win.cheapest.price_rub == 76237.0
     assert res_win.cheapest_comparable is not None and res_win.cheapest_comparable.source == "ozon"
+
+
+@pytest.mark.req("R-COMPARE-LANDED-DUTY.ozon", "R-OFFER-FRESHNESS.verification")
+@pytest.mark.parametrize("observed,verified", [(68_070, True), (76_237, False), (68_070.01, False)])
+async def test_ozon_global_verifies_item_price(monkeypatch, observed, verified):
+    # The first card sets the rank. The opt-in second read must check the item, not the old total.
+    card = OzonCardResponse(price=68_070, card_price=64_503, customs_duty_rub=8_167, is_available=True)
+    _stub_ozon_vs_wb(monkeypatch, card, wb_price=80_000)
+    calls = []
+
+    async def ozon_card(*, sku_or_path):
+        calls.append(sku_or_path)
+        return card if len(calls) == 1 else card.model_copy(update={"price": observed})
+
+    monkeypatch.setattr(server.SOURCES["ozon"], "ozon_card", ozon_card)
+    result = await server.compare_prices(
+        "смартфон example x 256 гб", sources=["ozon"], options={"freshness": {"verify_before_recommendation": True}}
+    )
+
+    [offer] = result.offers
+    assert calls == ["1980467719", "1980467719"]
+    assert (offer.price_native, offer.customs_duty_rub, offer.price_rub, offer.landed_price_rub) == (
+        68_070,
+        8_167,
+        76_237,
+        76_237,
+    )
+    assert offer.freshness.verification_status == ("card_verified" if verified else "verification_mismatch")
+    assert offer.freshness.price_verified is verified
+    assert result.cheapest == result.cheapest_comparable == (offer if verified else None)
 
 
 @pytest.mark.req("R-COMPARE-LANDED-DUTY", "R-COMPARE-LANDED-DUTY.ozon", "R-OZON-CUSTOMS-DUTY")

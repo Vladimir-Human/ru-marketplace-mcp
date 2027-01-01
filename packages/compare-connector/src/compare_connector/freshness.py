@@ -8,7 +8,8 @@
 # LINKS: M-COMPARE-FRESHNESS; M-COMPARE; M-COMPARE-UNIT-PRICE; M-OFFER-CONTEXT; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy;
 #        M-GROCERY-LOCATION; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence; R-COMPARE-BASKET.store; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness;
 #        R-OFFER-FRESHNESS.verification; R-OFFER-FRESHNESS.compatibility; R-COMPARE-CONDITIONAL-PRICE.verify; R-NO-FABRICATION.
-#        R-COMPARE-LANDED-DUTY.aliexpress.
+#        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon.
+# KEYWORDS: Ozon Global, AliExpress, import duty, item price, receipt age.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # FreshnessPolicy: Validate policy bounds with no implicit card fan-out.
@@ -18,7 +19,7 @@
 # _matches_requested_multipack: Require explicit count and total evidence for deal and watch queries.
 # _card_pack: Check title, separate pack labels and native fields together for comparison and deals.
 # _same_pack: Confirm the quoted Magnit shelf step or the known size and structure of a fixed grocery pack.
-# _card_quote_rub: Verify the AliExpress item amount, not the import-inclusive ranking estimate.
+# _card_quote_rub: Verify the AliExpress or Ozon Global item amount, not its import-inclusive ranking estimate.
 # _same_listing: An Eda card must report the store; echoing the requested handle is not evidence.
 # _card_evidence: Inspect a compare_verify_offer result for exact amount, identity, variant, store and stock.
 # observe_card_terms / _checked_offer: Bind and recheck hidden qualifications, stock limits and tier schedules.
@@ -665,9 +666,8 @@ def _same_listing(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:
 
 
 def _card_quote_rub(offer: MarketOffer) -> float | None:
-    # AliExpress quotes the item alone. Only comparison applies the duty estimate;
-    # an unchanged base keeps that exact rate/regime and the original landed rank.
-    if offer.source == "aliexpress" and offer.landed_price_rub is not None:
+    # Both cards quote the item before duty. Keep the original estimate for ranking only.
+    if offer.source in ("aliexpress", "ozon") and offer.landed_price_rub is not None:
         return offer.price_native
     return offer.price_rub
 

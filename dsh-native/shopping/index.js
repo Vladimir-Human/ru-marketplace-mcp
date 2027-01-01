@@ -5,8 +5,11 @@
  *        No private Session API, connector transport, checkout, persisted drafts, direct tool bodies or grants.
  * DEPENDS: DSH commands, tools, tools/result; the shared v1 projector in client.cjs.
  * LINKS: M-DSH-SHOPPING; R-DSH-SHOPPING; R-READ-ONLY; R-INPUT-TRUST; R-COMPARE-BASKET.request.
+ *        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon.
+ * KEYWORDS: import duty, item price, conditional quotes, registry permissions.
  * END_MODULE_CONTRACT
  * START_MODULE_MAP
+ * cardQuoteRub: Select only a known everyday item amount for a card check, not a landed estimate.
  * requestFor: Validate a bounded, versioned edit against one of this Agent’s recent actual tool calls.
  * dispatch: Invoke the selected root registry with the same Agent, signal and ordinary permission checks.
  * apply: Observe settled MCP values; pair nested results with their own command, never the latest response.
@@ -64,6 +67,15 @@ function editBasket({ args, view }, edit) {
   return { ...args, items, ...(edit.source ? { sources: [edit.source] } : {}) };
 }
 
+function cardQuoteRub(offer) {
+  // The projector clears price_rub on conditional and foreign rows. Never promote their native amount.
+  if (offer.price_rub == null) return null;
+  if (offer.landed_price_rub != null && ["aliexpress", "ozon"].includes(offer.source)) {
+    return offer.currency === "rub" ? offer.price_native : null;
+  }
+  return offer.price_rub;
+}
+
 function verifyArgs(offer, location) {
   if (!offer || !(offer.product_id || offer.url)) return null;
   // These native cards take a slug, not necessarily the numeric listing id (compare_connector.source_meta).
@@ -71,7 +83,8 @@ function verifyArgs(offer, location) {
   const target = bySlug && offer.url ? offer.url : offer.product_id || offer.url;
   const args = { source: offer.source, product_id_or_url: target };
   if (location != null) args.location = location;
-  if (offer.price_rub != null) args.expected_price_rub = offer.price_rub;
+  const expected = cardQuoteRub(offer);
+  if (expected != null) args.expected_price_rub = expected;
   if (offer.source === "yandex_market" && offer.variant_id) args.expected_variant_id = offer.variant_id;
   if (Object.keys(offer.identity).length) args.expected_identity = offer.identity;
   return args;

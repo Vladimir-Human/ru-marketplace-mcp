@@ -3,14 +3,15 @@
 START_MODULE_CONTRACT
 PURPOSE: A user edit requests another scoped compare_basket, never a locally computed quote.
 SCOPE: Captured METRO searches through the real parser, compare tools, Markdown export and JS adapter.
-       Synthetic shopping results and legacy receipts through the same registered views, without a browser.
+       Synthetic offers through the Host and compare_verify_offer; replay legacy receipts without a browser.
 DEPENDS: fastmcp.Client; compare_connector.server/export; metro_connector; Node; scripts/test_shopping_ui.mjs.
 LINKS: M-DSH-SHOPPING; R-DSH-SHOPPING; R-COMPARE-BASKET.request; R-NO-FABRICATION; R-OFFLINE.
-       R-COMPARE-CHECKOUT.basket; R-YANDEX-PAY-WORDING.text.
-KEYWORDS: Wildberries, missing stock, Yandex Pay, selected SKU, replay.
+       R-COMPARE-CHECKOUT.basket; R-YANDEX-PAY-WORDING.text; R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon.
+KEYWORDS: Wildberries, missing stock, Yandex Pay, selected SKU, replay, import duty.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   test_result_views_and_action_boundaries: Execute portable Host and Client contract cases.
+  test_landed_*: Check card prices against the quoted item, never the total with estimated customs.
   test_*_receipt*: Read product text before and after storage; distinguish missing evidence from explicit facts.
   test_quantity_edit_round_trips_through_mcp: Reprice a real captured offer and keep old clients working.
 END_MODULE_MAP
@@ -51,6 +52,60 @@ def _node(*args, value=None):
 @pytest.mark.req("R-DSH-SHOPPING", "R-READ-ONLY", "R-INPUT-TRUST", "R-NO-FABRICATION")
 def test_result_views_and_action_boundaries():
     assert _node() == {"registered": ["compare_prices", "compare_basket", "compare_verify_offer"], "schema": 1}
+
+
+# START_BLOCK_CARD_PRICE_BASIS
+@pytest.mark.req("R-DSH-SHOPPING", "R-COMPARE-LANDED-DUTY.aliexpress", "R-COMPARE-LANDED-DUTY.ozon")
+@pytest.mark.parametrize(
+    "source,base,duty,observed,verified",
+    [
+        ("aliexpress", 10_000, 2_200, 10_000, True),
+        ("aliexpress", 10_000, 2_200, 12_200, False),
+        ("ozon", 68_070, 8_167, 68_070, True),
+        ("ozon", 68_070, 8_167, 76_237, False),
+    ],
+)
+async def test_landed_offer_checks_item_price(monkeypatch, source, base, duty, observed, verified):
+    offer = {
+        "source": source,
+        "product_id": "12345",
+        "currency": "rub",
+        "price_native": base,
+        "customs_duty_rub": duty,
+        "landed_price_rub": base + duty,
+        "price_rub": base + duty,
+    }
+    [request] = _node("--verify", value={"query": "Example X", "complete": True, "offers": [offer]})
+
+    async def card(**kwargs):
+        return {"price": observed, "customs_duty_rub": duty} if source == "ozon" else {"price_rub": observed}
+
+    monkeypatch.setenv("MARKETPLACE_SOURCES", f"{source},compare")
+    monkeypatch.setattr(server, "SOURCES", {source: SimpleNamespace(**{f"{source}_card": card})})
+    async with Client(server.mcp) as mcp:
+        reply = await mcp.call_tool("compare_verify_offer", request)
+    check = _node("--selection", value={"verification": reply.content[0].text})
+    assert (request.get("expected_price_rub"), check["matches"]) == (base, verified)
+    assert (check["observed_price_rub"], check["delta_rub"]) == (observed, observed - base)
+
+
+@pytest.mark.req("R-DSH-SHOPPING", "R-COMPARE-LANDED-DUTY.ozon", "R-NO-FABRICATION")
+def test_landed_card_check_needs_a_known_ruble_item_price():
+    row = {"source": "ozon", "product_id": "12345", "price_rub": 76_237}
+    landed = {**row, "landed_price_rub": 76_237}
+    offers = [
+        {**landed, "currency": "rub"},  # No item amount: never substitute the total.
+        {**landed, "price_native": 68_070},  # No currency for the native amount.
+        {**landed, "price_native": 68_070, "currency": "cny"},
+        {**landed, "price_native": 64_503, "currency": "rub", "price_kind": "card"},
+        row,  # Ordinary legacy RUB price, no landed estimate or currency field.
+    ]
+    requests = _node("--verify", value={"query": "Example X", "complete": True, "offers": offers})
+    target = {"source": "ozon", "product_id_or_url": "12345"}
+    assert requests == [target, target, target, target, {**target, "expected_price_rub": 76_237}]
+
+
+# END_BLOCK_CARD_PRICE_BASIS
 
 
 # START_BLOCK_RECEIPT_EVIDENCE
