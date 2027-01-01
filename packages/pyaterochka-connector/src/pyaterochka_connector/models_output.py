@@ -71,7 +71,7 @@ class PyaterochkaSearchResponse(BaseModel):
 
     status: str = Field(default="success", description="Response status: success or error.")
     query: str = Field(default="", description="Search query text.")
-    tier_used: str | None = Field(default=None, description="Fetch tier used (cdp or cache).")
+    tier_used: str | None = Field(default=None, description="Fetch tier used (cdp, snapshot or cache).")
     count: int = Field(default=0, description="Number of items returned.")
     items: list[PyaterochkaSearchItemOut] = Field(default_factory=list, description="Search result items.")
     meta: MetaOut = Field(default_factory=MetaOut, alias="_meta", description="Validation metadata.")
@@ -123,7 +123,7 @@ class PyaterochkaCardResponse(BaseModel):
     )
     url: str = Field(default="", description="Canonical product URL on 5ka.ru.")
     image_url: str | None = Field(default=None, description="Product image URL on catalog-images.x5static.net.")
-    tier_used: str = Field(default="", description="Fetch tier used (cdp or cache).")
+    tier_used: str = Field(default="", description="Fetch tier used (cdp, snapshot or cache).")
     meta: MetaOut = Field(default_factory=MetaOut, alias="_meta", description="Validation metadata.")
 
 

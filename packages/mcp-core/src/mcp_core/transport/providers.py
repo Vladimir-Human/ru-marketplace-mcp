@@ -14,6 +14,7 @@ is selected from metadata only; there is no retry loop around either operation.
 # START_MODULE_MAP
 # ChromeCDPProvider: Preserve the existing guarded CDP attach and its raw handshake fallback.
 # use_browser_provider: Bind a trusted adapter only for a scoped task tree.
+# catalog_cache_route: Separate public reads by active grant and never let a cached answer bypass selection.
 # _plan: Match each permitted adapter to its own operation before diagnostics or dispatch.
 # browser_diagnostics: Compare preferences with connector-owned routes and inspect capabilities offline.
 # prepare_ozon_open_card: Require native selection before reading existing loopback tabs without navigation.
@@ -27,7 +28,7 @@ from __future__ import annotations
 
 import math
 import os
-from collections.abc import AsyncIterator, Collection, Iterator, Mapping
+from collections.abc import AsyncIterator, Collection, Hashable, Iterator, Mapping
 from contextlib import (
     AbstractAsyncContextManager,
     AbstractContextManager,
@@ -37,7 +38,7 @@ from contextlib import (
     nullcontext,
 )
 from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from importlib.util import find_spec
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
@@ -146,6 +147,7 @@ _Adapter = BrowserProvider | AgentBrowserBridge
 class _Binding:
     adapter: _Adapter
     active: bool = True
+    cache_scope: object = field(default_factory=object)
 
 
 _BOUND: ContextVar[tuple[_Binding, ...]] = ContextVar("marketplace_browser_providers", default=())
@@ -256,6 +258,26 @@ def _plan(source: str, env: Mapping[str, str], *, live_page: bool = False, cdp_a
     selected = selection.provider
     required = requirements[selected.name if selected else policy.providers[0]]
     return _Plan(policy, required, statuses, selection, adapters[selected.name] if selected else None)
+
+
+def catalog_cache_route(source: str, url: str) -> tuple[Hashable | None, bool]:
+    """Select a cache namespace without keeping a reader or its grant alive."""
+    plan = _plan(source, os.environ)
+    adapter = plan.adapter
+    if adapter is None:
+        return None, False  # Never answer from cache instead of dispatching a refusal.
+    plan.validate_fallback(source, url)
+    projected = isinstance(adapter, AgentBrowserBridge)
+    if projected:
+        public_operation(source, url)
+    if isinstance(adapter, ChromeCDPProvider):
+        return url, False
+    if isinstance(adapter, PlaywrightProvider):
+        return (adapter.name, url), False
+    for entry in _BOUND.get():
+        if entry.active and entry.adapter is adapter:
+            return (entry.cache_scope, url), projected
+    return None, projected
 
 
 def _route_diagnostics(source: str, route: str, plan: _Plan, env: Mapping[str, str]) -> dict[str, Any]:

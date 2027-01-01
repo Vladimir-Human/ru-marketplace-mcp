@@ -37,7 +37,7 @@ a connector test that patches its module's ``cffi.get`` on the seam it knows.
 # host_checked_id: Extract an id from a URL only when its host is ours; bare ids pass.
 # on_bot_check_page: Tell whether a page URL is the shared anti-bot check (/xpvnsulc/).
 # sync_curl_get: Tier-1 GET whose streamed body is capped and decoded.
-# render_json: Under the connector’s lock and pacing, read a checked projection or run the local extractor.
+# CatalogSnapshot, render_json: Preserve projection origin outside the untrusted data and its JSON keys.
 # bounded_attempt: Re-export of the transport attempt deadline: a browser attempt whose navigation wait is not charged to its timeout.
 # END_MODULE_MAP
 
@@ -58,6 +58,7 @@ from mcp_core.transport.attempt_deadline import bounded_attempt
 
 __all__ = [
     "BOT_CHECK_PATH",
+    "CatalogSnapshot",
     "blocked_error",
     "bounded_attempt",
     "host_checked_id",
@@ -254,6 +255,10 @@ def sync_curl_get(
                 pass
 
 
+class CatalogSnapshot(dict[str, Any]):
+    """A checked projection, never a payload assertion about its own origin."""
+
+
 async def render_json(
     url: str,
     extract_js: str,
@@ -292,6 +297,7 @@ async def render_json(
                 wait_for_dom_parsed=wait_for_dom_parsed,
             )
             # None is a preflight decision, never a failed or refused read.
+            projected = raw is not None
             if raw is None:
                 page_options: dict[str, Any] = {"wait_for_dom_parsed": True} if wait_for_dom_parsed else {}
                 async with open_page(url, wait_ms=wait_ms, allowed_hosts=allowed_hosts, **page_options) as page:
@@ -309,4 +315,4 @@ async def render_json(
             raise_tool_error(ParserDriftError("page extractor returned non-JSON data"))
         if not isinstance(data, dict):
             raise_tool_error(ParserDriftError("page extractor returned a non-object payload"))
-        return data
+        return CatalogSnapshot(data) if projected else data
