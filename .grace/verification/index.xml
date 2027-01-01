@@ -3743,6 +3743,7 @@
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_an_unreadable_amount_cannot_switch_the_discount_to_another_price_slot" requirements="R-NO-FABRICATION" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_bad_kopecks_neither_round_into_prices_nor_abort_the_other_quote" requirements="R-NO-FABRICATION" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_coupon_and_promo_code_requirements_follow_the_conditional_price" requirements="R-NO-FABRICATION" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_each_required_code_survives_a_neighboring_waiver" requirements="R-NO-FABRICATION" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_only_waived_codes_are_ignored_in_the_alternate_price_layout" requirements="R-NO-FABRICATION" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_unreadable_minimum_does_not_make_a_restricted_price_ordinary" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_club_only_price_preserved_without_promoting_to_price_rub" requirements="R-NO-FABRICATION" />
@@ -4253,6 +4254,7 @@
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_conditional_discount_and_loyalty_never_overwrite_price_rub" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_conditional_only_card_emits_info_note_and_keeps_price_rub_none" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_coupon_and_promo_code_requirements_follow_the_conditional_price" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_each_required_code_survives_a_neighboring_waiver" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_extract_product_id_accepts_valid_plu_and_allowed_hosts" requirements="R-PEREKRESTOK-CONNECTOR.hosts-and-ids" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_extract_product_id_rejects_malformed_offhost_and_traversal" requirements="R-PEREKRESTOK-CONNECTOR.hosts-and-ids" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_is_not_found_payload_ignores_non_string_error_code_containers" requirements="R-PEREKRESTOK-CONNECTOR.walls" />

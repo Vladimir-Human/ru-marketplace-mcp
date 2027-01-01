@@ -4,12 +4,13 @@ START_MODULE_CONTRACT
 PURPOSE: Check native product fields and price roles through search and card parsing.
 SCOPE: Committed fixtures and controlled inputs; no transport.
 DEPENDS: perekrestok_connector.parser, pytest, copy, json, pathlib.
-LINKS: M-PEREKRESTOK-PARSER; R-PEREKRESTOK-CONNECTOR; R-NO-FABRICATION.
+LINKS: M-PEREKRESTOK-PARSER; R-PEREKRESTOK-CONNECTOR; R-PEREKRESTOK-CONNECTOR.prices; R-NO-FABRICATION.
 KEYWORDS: struck price, code waivers, mixed restrictions, loyalty.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _load: Read a committed fixture.
   _assert_search_and_card_prices: Check both native surfaces for a given price tag.
+  test_each_required_code_survives_a_neighboring_waiver: Contrast mixed code clauses with genuine ordinary sales.
   test_*: Exercise identifiers, metadata, prices, availability and malformed inputs.
 END_MODULE_MAP
 """
@@ -318,6 +319,26 @@ def test_only_waived_codes_are_ignored_in_the_alternate_price_layout(waiver: str
     _assert_search_and_card_prices({**tag, "unitPriceWithConditionalDiscount": 12900}, (149, 199, 129, waiver))
     _assert_search_and_card_prices(tag, (149, 199, None, None))
     _assert_search_and_card_prices({**tag, "grossPrice": None}, (149, None, None, None))
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("restricted", "ordinary"),
+    [
+        ("Не нужны купоны и промокод обязателен", "Не нужны купоны и промокод"),
+        ("Нужен купон и промокоды не нужны", "Купон и промокоды не нужны"),
+        ("Не требуются промо-коды и купон нужен!", "Не требуются промо-коды; купон не нужен!"),
+        ("Требуется промо код и купоны не нужны", "Не требуется промо код, и купоны не нужны"),
+        ("Не нужны промокоды и купоны обязательны", "Не нужны промокоды и купоны. Обязателен чек."),
+        ("Нужны купоны и промокоды не требуются", "Купоны и промокоды не требуются, нужен чек"),
+        ("Купон обязателен, а промокоды не нужны", "Купон не обязателен, а промокоды не нужны"),
+        ("Не нужны купоны и промокод — обязателен", "Не нужны купоны; промокод — не обязателен"),
+    ],
+)
+def test_each_required_code_survives_a_neighboring_waiver(restricted: str, ordinary: str) -> None:
+    prices = {"price": 14900, "grossPrice": 19900, "discountMinimumAmount": 0}
+    _assert_search_and_card_prices({**prices, "discountCondition": ordinary}, (149, 199, None, None))
+    _assert_search_and_card_prices({**prices, "discountCondition": restricted}, (199, None, 149, restricted))
 
 
 @pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")

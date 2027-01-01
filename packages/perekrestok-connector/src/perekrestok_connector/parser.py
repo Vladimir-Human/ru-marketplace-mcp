@@ -25,7 +25,7 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 # SCOPE: Pure parsing and validation only; no browser, HTTP, cache, env or filesystem I/O.
 # DEPENDS: mcp_core.grocery_labels, mcp_core.kit, mcp_core.resilience; models_output; stdlib math,re,typing,urllib.parse.
 # LINKS: M-PEREKRESTOK; M-PEREKRESTOK-PARSER; M-KIT; M-RESILIENCE; R-PEREKRESTOK-CONNECTOR; R-NO-FABRICATION; R-INPUT-TRUST; R-NO-PERSONAL-DATA.
-#        M-GROCERY-LABELS; R-GROCERY-ADVISOR.evidence; R-GROCERY-ADVISOR.exclusions.
+#        M-GROCERY-LABELS; R-GROCERY-ADVISOR.evidence; R-GROCERY-ADVISOR.exclusions; R-PEREKRESTOK-CONNECTOR.prices.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # extract_product_id: Validate positive 2..12-digit PLU or PAGE_HOSTS perekrestok.ru product URL.
@@ -33,7 +33,8 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 # build_search_body: Build bounded POST /catalog/product/feed request body for query/page/limit/sort.
 # is_servicepipe_wall: Detect positive ServicePipe /xpvnsulc/, ?oirutpspca= or JS-loader HTML walls.
 # is_not_found_payload: Detect upstream NOT_FOUND_HTTP_EXCEPTION JSON payloads.
-# _has_discount_restriction: Ignore waived codes without erasing independent conditions.
+# _code_clause: Pair a code subject with its predicate in either word order.
+# _has_discount_restriction: Check explicit requirements before masking shared code waivers.
 # resolve_price_tag: Separate everyday, old and restricted prices in both priceTag layouts; clear on OOS.
 # parse_master_data: Resolve unit ('шт'/'кг'/'100 г'), is_weighted, weight_g, volume_ml and package_text.
 # parse_search_feed: Parse /catalog/product/feed JSON into (items, has_next_page).
@@ -86,18 +87,29 @@ _API_PRODUCT_RE = re.compile(rf"^/api/customer/[0-9.]{{1,20}}/catalog/product/pl
 _SLUG_SAFE_RE = re.compile(r"^[A-Za-z0-9_-]{1,200}$")
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
-# Only a plural predicate waives both sides of «и»: «Нужен купон и промокод не нужен» still requires a coupon.
+
+def _code_clause(subject: str, predicate: str) -> str:
+    """Allow a dash between subject and predicate, but do not cross clause boundaries."""
+    link = r"(?: | ?[-–—] ?)"
+    return rf"(?:{subject}{link}{predicate}|{predicate}{link}{subject})"
+
+
 _DISCOUNT_CODE = r"(?:купон|промо[ -]?код)"
 _CODE_GENITIVE = rf"{_DISCOUNT_CODE}(?:а|ов)"
 _CODE_NOUN = rf"{_DISCOUNT_CODE}(?:а|ов)?"
 _SINGULAR_SUBJECT = rf"{_CODE_NOUN}(?: или {_CODE_NOUN})?"
 _PLURAL_SUBJECT = rf"{_DISCOUNT_CODE}ы?(?: (?:и|или) {_DISCOUNT_CODE}ы?)?"
-_SINGULAR_WAIVER = r"не (?:требуется|нужен)"
-_PLURAL_WAIVER = r"не (?:требуются|нужны)"
+_SINGULAR_PREDICATE = r"(?:требуется|нужен|обязателен)"
+_PLURAL_PREDICATE = r"(?:требуются|нужны|обязательны)"
+_REQUIRED_CODE_RE = re.compile(
+    rf"(?<!\bне )\b(?:{_code_clause(_DISCOUNT_CODE, _SINGULAR_PREDICATE)}"
+    rf"|{_code_clause(_DISCOUNT_CODE + 'ы', _PLURAL_PREDICATE)})\b",
+    re.I,
+)
 _WAIVED_CODES_RE = re.compile(
     rf"\b(?:без {_CODE_GENITIVE}(?: (?:и|или) {_CODE_GENITIVE})?"
-    rf"|{_SINGULAR_SUBJECT} {_SINGULAR_WAIVER}|{_SINGULAR_WAIVER} {_SINGULAR_SUBJECT}"
-    rf"|{_PLURAL_SUBJECT} {_PLURAL_WAIVER}|{_PLURAL_WAIVER} {_PLURAL_SUBJECT})\b",
+    rf"|{_code_clause(_SINGULAR_SUBJECT, 'не ' + _SINGULAR_PREDICATE)}"
+    rf"|{_code_clause(_PLURAL_SUBJECT, 'не ' + _PLURAL_PREDICATE)})\b",
     re.I,
 )
 _CONDITIONAL_RE = re.compile(
@@ -335,8 +347,13 @@ def _availability_from_item(item: dict[str, Any]) -> bool | None:
 
 
 def _has_discount_restriction(label: str | None) -> bool:
-    """Check only the remaining terms; keep the original wording for any conditional quote."""
-    return bool(label and _CONDITIONAL_RE.search(_WAIVED_CODES_RE.sub(" ", label)))
+    """Keep the original wording for any conditional quote."""
+    if not label:
+        return False
+    # A plural waiver can cover both nouns, unless one has its own affirmative predicate.
+    if _REQUIRED_CODE_RE.search(label):
+        return True
+    return _CONDITIONAL_RE.search(_WAIVED_CODES_RE.sub(" ", label)) is not None
 
 
 # START_CONTRACT: resolve_price_tag
