@@ -5,10 +5,11 @@ PURPOSE: Prove wrapped-child accounting, plans, audit checks, captures, timing, 
 SCOPE: Real child wrapper and MCP protocol with fake server targets; fake CDP only; no sockets to sites.
 DEPENDS: live_audit, audit_server, live_budget, live_check, compare_recording; pytest; httpx; MCP; registry; stdlib.
 LINKS: M-LIVE-AUDIT, M-COMPARE-RECORDING, R-LIVE-AUDIT, R-COMPARE-BENCHMARK-REPLAY, R-LIVE-PAUSE.
-KEYWORDS: budget_refused, dropped_sources, source_paused, restart.
+KEYWORDS: budget_refused, dropped_sources, source_paused, restart, recording_incomplete.
 START_MODULE_MAP
   audit: Import the new implementation inside each test, retaining individual pre-implementation failures.
   recorder: The recorder module, imported inside each test the same way.
+  test_failed_recording_*: Check retention, spent requests and refusal replay across failed Phase C recordings.
   _run_card_group: Check fixed phase B forecasts and reloads through dispatch with fake card and capture edges.
   test_interrupted_winner_* / test_phase_c_excludes_*: Check restart and strict guard behavior with fake ledgers.
   test_*: Requirement-derived acceptance checks with isolated temporary files and I/O edges.
@@ -1774,6 +1775,84 @@ async def test_the_audit_writes_one_recording_per_compare_call(audit: Any, tmp_p
     assert document["sources"]["ozon"] == {"error": {"code": "rate_limited", "message": "ozon rate-limited"}}
     # The capture files are private and unscrubbed: they do not survive the run.
     assert not list(monkey_capture.glob("*.json"))
+
+
+@pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.checkpoint", "R-LIVE-AUDIT.runner", "R-LIVE-PAUSE.audit")
+@pytest.mark.parametrize("failure", ["partial", "missing", "unreadable", "card", "write"])
+async def test_failed_recording_keeps_spending_inputs_and_pauses(
+    audit: Any, tmp_path: Path, no_window: None, monkeypatch: pytest.MonkeyPatch, capsys: Any, failure: str
+) -> None:
+    """An incomplete recording must not make the same comparison safe to repeat."""
+    cases, _ = inputs(audit)
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(audit, "time", SimpleNamespace(time=lambda: 1000.0, monotonic=lambda: 0.0))
+    budget = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "ledger.json"), clock=audit.time.time)
+    directory = tmp_path / ".live-audit" / "1" / "C1"
+    captures = directory / "captures"
+    target = tmp_path / ".live-recordings" / "PRIVATE_TARGET"
+    sources = {"wildberries": "wildberries.ru", "bit28": "28bit.ru", "ozon": "ozon.ru"}
+    skip = ",".join(sorted(cases["fixed_queries"].keys() - sources.keys()))
+    argv = ["--phase", "C", "--run", "1", "--skip", skip]
+    inputs_by_name = {}
+    if failure in {"partial", "write"}:
+        names = ["wildberries"] if failure == "partial" else ["wildberries", "bit28"]
+        for name in names:
+            search = {"source": name, "response": {"items": [], "region": "PRIVATE_REGION"}}
+            inputs_by_name[f"{name}.json"] = json.dumps(search)
+    elif failure == "unreadable":
+        inputs_by_name["wildberries.json"] = '{"region": "PRIVATE_REGION"'
+    elif failure == "card":
+        inputs_by_name["ozon.json"] = json.dumps({"source": "ozon", "card": "42", "response": {"price": 990}})
+    if failure == "write":
+        target.parent.mkdir()
+        target.write_text("existing file", encoding="utf-8")  # Not a writable directory.
+
+    class RecordingSession(PausedSourceSession):
+        async def call_tool(self, tool: str, arguments: dict[str, Any]) -> Any:
+            self.calls.append((tool, arguments))
+            for source in arguments["sources"]:
+                self.budget.reserve("fake", f"https://{sources[source]}/")
+            captures.mkdir(parents=True)
+            for name, text in inputs_by_name.items():
+                (captures / name).write_text(text, encoding="utf-8")
+            outcomes = [
+                {"source": "wildberries", "status": "ok"},
+                {"source": "bit28", "status": "unhealthy" if failure == "card" else "ok"},
+                {"source": "ozon", "error_code": "rate_limited", "retry_after_s": 2.5, "detail": "PRIVATE_DETAIL"},
+            ]
+            result = {"source_outcomes": outcomes, "cheapest": {"source": "wildberries", "product_id": "42"}}
+            return SimpleNamespace(structured_content=result, content=[], is_error=False)
+
+    session = RecordingSession(budget)
+
+    @asynccontextmanager
+    async def opener(*args: Any, **kwargs: Any) -> Any:
+        yield session
+
+    monkeypatch.setattr(audit, "open_session", opener)
+    with pytest.raises((ValueError, OSError)) as error:
+        await audit.run([*argv, "--record", str(target)], budget)
+    checkpoint = directory / "audit.json"
+    retained = {path.name: path.read_text(encoding="utf-8") for path in captures.glob("*.json")}
+    assert (checkpoint.is_file(), retained) == (True, inputs_by_name)
+    text = checkpoint.read_text(encoding="utf-8")
+    output = capsys.readouterr()
+    assert "PRIVATE_" not in text + str(error.value) + output.out + output.err
+    assert not list(target.glob("*.json"))
+    (row,) = json.loads(text)["calls"]
+    assert row["state"] == "inconclusive" and row["error_code"] == "recording_incomplete"
+    assert row["requests"] == len(budget.ledger.load()) == 3
+    assert row["requests_by_source"] == dict.fromkeys(sources, 1)
+    assert budget.ledger.load_pauses()["ozon"]["until"] == 1002.5
+
+    # Dropping --record must not allow a repeat; a fresh ledger must still honor the saved pause.
+    with pytest.raises(ValueError, match="already recorded"):
+        await audit.run(argv, budget)
+    fresh = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "fresh.json"), clock=audit.time.time)
+    only_ozon = ",".join(sorted(cases["fixed_queries"].keys() - {"ozon"}))
+    assert await audit.run(["--phase", "C", "--run", "2", "--skip", only_ozon], fresh) == 0
+    assert audit._cycle_records(1)[1]["error_code"] == "source_paused"
+    assert [tool for tool, _ in session.calls] == ["compare_prices"] and not fresh.ledger.load()
 
 
 @pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record")

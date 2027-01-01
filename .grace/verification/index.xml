@@ -1117,6 +1117,7 @@
     <test file="scripts/test_live_audit.py" name="test_a_failing_source_is_recorded_as_its_error_and_still_raises" requirements="R-COMPARE-BENCHMARK-REPLAY.record" title="An errored source is stored as its error, and the error still reaches the caller." />
     <test file="scripts/test_live_audit.py" name="test_a_lone_card_read_writes_no_recording" requirements="R-COMPARE-BENCHMARK-REPLAY.record" title="A compare call that only re-read an Ozon card (no search) is no comparison to record." />
     <test file="scripts/test_live_audit.py" name="test_a_record_dir_inside_the_repository_must_be_the_ignored_one" requirements="R-COMPARE-BENCHMARK-REPLAY.record" title="A recording is private material: inside the repository only .live-recordings/ (gitignored) takes it." />
+    <test file="scripts/test_live_audit.py" name="test_failed_recording_keeps_spending_inputs_and_pauses" requirements="R-COMPARE-BENCHMARK-REPLAY.checkpoint" title="An incomplete recording must not make the same comparison safe to repeat." />
     <test file="scripts/test_live_audit.py" name="test_recording_is_a_phase_c_option_only" requirements="R-COMPARE-BENCHMARK-REPLAY.record" title="The recorder belongs to the compare phase; the other phases refuse it." />
     <test file="scripts/test_live_audit.py" name="test_the_audit_writes_one_recording_per_compare_call" requirements="R-COMPARE-BENCHMARK-REPLAY.record" title="The compare call the audit measured is the comparison that gets recorded." />
     <test file="scripts/test_live_audit.py" name="test_the_capture_hook_records_what_the_adapters_receive" requirements="R-COMPARE-BENCHMARK-REPLAY.record" title="The hook sits on the search tool the adapters call and stores its answer." />
@@ -2912,6 +2913,7 @@
     <test file="scripts/test_live_audit.py" name="test_empty_group_records_each_missing_source" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_empty_listing_retires_prior_card_binding" requirements="R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_audit.py" name="test_error_envelope_rejects_wrong_types" requirements="R-LIVE-AUDIT.checks" />
+    <test file="scripts/test_live_audit.py" name="test_failed_recording_keeps_spending_inputs_and_pauses" requirements="R-LIVE-AUDIT.runner" title="An incomplete recording must not make the same comparison safe to repeat." />
     <test file="scripts/test_live_audit.py" name="test_full_profile_environment_uses_registry_selection" requirements="R-LIVE-AUDIT.child" />
     <test file="scripts/test_live_audit.py" name="test_interrupted_cost_survives_reloading_the_cycle" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_audit.py" name="test_interrupted_winner_verification_reloads_as_a_card" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" />
@@ -3080,6 +3082,7 @@
   </requirement>
   <requirement id="R-LIVE-PAUSE" kind="requirement" state="tested">
     <test file="scripts/test_live_audit.py" name="test_a_site_pause_seen_in_the_audit_is_kept_for_later_runs" requirements="R-LIVE-PAUSE" />
+    <test file="scripts/test_live_audit.py" name="test_failed_recording_keeps_spending_inputs_and_pauses" requirements="R-LIVE-PAUSE.audit" title="An incomplete recording must not make the same comparison safe to repeat." />
     <test file="scripts/test_live_audit.py" name="test_phase_c_excludes_pauses_before_the_plan_guard" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_budget.py" name="test_a_marketplace_pause_refuses_requests_there_until_it_ends" requirements="R-LIVE-PAUSE" title="A rerun 17 minutes after a 1200 s retry_after went out anyway (2026-11-17); the budget now says no." />
     <test file="scripts/test_live_budget.py" name="test_a_noted_pause_outlives_reset_and_binds_the_next_run" requirements="R-LIVE-PAUSE" />

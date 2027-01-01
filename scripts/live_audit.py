@@ -9,7 +9,7 @@ DEPENDS: live_matrix helpers (costs, items, ids, history); live_budget; e2e_stdi
          compare_recording (the compare recorder); mcp_core.sources,resources,transport.chrome_cdp; jsonschema; stdlib.
 LINKS: M-LIVE-AUDIT, M-COMPARE-RECORDING, R-LIVE-AUDIT.child, R-LIVE-AUDIT.plans, R-LIVE-AUDIT.capture,
        R-LIVE-AUDIT.checks, R-LIVE-AUDIT.timing, R-LIVE-AUDIT.runner, R-COMPARE-BENCHMARK-REPLAY, R-LIVE-PAUSE,
-       R-LIVE-PAUSE.audit.
+       R-LIVE-PAUSE.audit, R-COMPARE-BENCHMARK-REPLAY.checkpoint.
 KEYWORDS: budget_refused, source_paused, dropped_sources, winner verification, restart, retry_after_s, timeout, challenge_required.
 START_MODULE_MAP
   load_cases: Read audit additions while reusing matrix fixed-query validation.
@@ -25,7 +25,7 @@ START_MODULE_MAP
   check_answer: Output schema, served error catalogue, guide, personal fields and URL host checks.
   _tool_call / _capture_call: Do not attribute a price or a capture to an unconfirmed store.
   compare_trigger: Eight-call cycle timing threshold, with explicit incomplete status.
-  _record_comparison: One recording per compare call, from the sources the child captured.
+  _incomplete_recording / _record_comparison: Preserve spend and pauses before recording; defer cleanup until saved.
   execute_plan: One call at a time, guard every resolved source, checkpoint private JSON and ids.
   _resolve_args: Arguments from one earlier answer come from one node of it.
   _resolved: Resolve dependencies, including the typed seller ID of a healthy card in this run.
@@ -1099,6 +1099,26 @@ def _capture_names(capture_dir: Path) -> set[str]:
     return {path.name for path in capture_dir.glob("*.json")} if capture_dir.is_dir() else set()
 
 
+def _incomplete_recording(row: dict[str, Any], cases: dict[str, Any]) -> dict[str, Any]:
+    """Retain the spend and replayable pauses, not the reply or diagnostics, until recording commits."""
+    outcomes = []
+    for source, answer in live_matrix.comparison_answers(row.get("result")):
+        code = _error(answer)
+        if source not in cases["fixed_queries"] or code not in live_matrix.ERROR_STATES:
+            continue
+        outcome: dict[str, Any] = {"source": source, "error_code": code}
+        if pause := live_budget.retry_after(answer):
+            outcome["retry_after_s"] = pause[1]
+        outcomes.append(outcome)
+    return {
+        **row,
+        "args": {"sources": row["args"]["sources"]},
+        "state": "inconclusive",
+        "error_code": "recording_incomplete",
+        "result": {"source_outcomes": outcomes},
+    }
+
+
 def _record_comparison(
     call: dict[str, Any],
     capture_dir: Path,
@@ -1106,36 +1126,29 @@ def _record_comparison(
     row: dict[str, Any],
     record_dir: Path,
     prefix: str,
+    *,
+    checkpoint: Callable[[], None] | None = None,
 ) -> Path | None:
-    """Write one recording for a compare call, from the sources the child captured.
-
-    The child wrote what each adapter received; this turns those captures and
-    the compare outcome into one recording file. A source that never answered
-    is taken from the outcome, so the replay reproduces the same partial
-    answer. The capture files are removed afterwards: they still hold the
-    unscrubbed regions.
-    """
-    captures: list[dict[str, Any]] = []
-    for path in sorted(capture_dir.glob("*.json")):
-        if path.name in before:
-            continue
-        try:
-            captures.append(json.loads(path.read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            continue
-        path.unlink(missing_ok=True)
-    # A card read alone (compare_verify_offer re-reading an Ozon card) is no comparison.
-    if not [capture for capture in captures if "card" not in capture]:
-        return None
+    """Clean up only this call's private inputs, and only after both outputs have been saved."""
+    paths = [path for path in sorted(capture_dir.glob("*.json")) if path.name not in before]
+    captures = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
     result = row.get("result")
     outcomes = result.get("source_outcomes") if isinstance(result, dict) else []
+    # Validate answered searches even with zero captures. Only then can a lone card be a no-op.
     document = compare_recording.assemble_recording(
         str(call["args"].get("query", "")), compare_recording.now(), captures, outcomes
     )
     stem = f"compare-{prefix}{call['key'].replace(':', '-')}"
-    path = compare_recording.write_recording(record_dir, stem, document)
-    print(f"recording: {stem} written; {len(captures)} source(s)")
-    return path
+    recording = None
+    if any("card" not in capture for capture in captures):
+        recording = compare_recording.write_recording(record_dir, stem, document)
+    if checkpoint is not None:
+        checkpoint()
+    for path in paths:
+        path.unlink(missing_ok=True)
+    if recording is not None:
+        print(f"recording: {stem} written; {len(captures)} source(s)")
+    return recording
 
 
 async def execute_plan(
@@ -1160,6 +1173,7 @@ async def execute_plan(
     INPUTS: Pure plan, initialized/attested stdio session, file budget, trusted cases, private directory.
     OUTPUTS: Per-call evidence; skipped calls explicitly say budget/dependency/pause, never health.
     SIDE_EFFECTS: MCP calls, owned captures, atomic private checkpoints, refresh matrix ids, safe stdout.
+                  A failed recording stops follow-ups and leaves the spent comparison marked incomplete.
     END_CONTRACT
     """
     from live_check import _quiet_diagnostics
@@ -1203,10 +1217,13 @@ async def execute_plan(
         row = _record(call, reason)
         captures_before = (
             _capture_names(capture_dir)
-            if capture_dir is not None and record_dir is not None and call["kind"] == "compare"
+            if reason is None and capture_dir is not None and record_dir is not None and call["kind"] == "compare"
             else None
         )
         if reason is None:
+            if captures_before is not None:
+                # Establish the same-run guard before dispatch, not after a potentially costly call.
+                _write_audit(directory, phase, rows)
             if call["kind"] == "compare":
                 with _quiet_diagnostics():
                     row["window_hidden"] = await _window_hidden()
@@ -1247,8 +1264,6 @@ async def execute_plan(
             _observe_costs(call, row, cases, measured)
             _pause_from(row, paused)
             _note_site_pauses(row, budget, cases)
-            if captures_before is not None and capture_dir is not None and record_dir is not None:
-                _record_comparison(call, capture_dir, captures_before, row, record_dir, record_prefix)
             if row.get("result") is not None:
                 context[call["tool"]] = row["result"]
             if call["kind"] == "listing" and row.get("error_code") in (None, "place_unconfirmed"):
@@ -1261,7 +1276,23 @@ async def execute_plan(
                         live_matrix._save_ids(saved, live_matrix._utc())
         rows.append(row)
         completed[call["key"]] = row
-        _write_audit(directory, phase, rows)
+        if captures_before is not None and capture_dir is not None and record_dir is not None:
+            # The call is already paid for. A failed read, assembly or write must still block a rerun.
+            try:
+                _write_audit(directory, phase, [*rows[:-1], _incomplete_recording(row, cases)])
+                _record_comparison(
+                    call,
+                    capture_dir,
+                    captures_before,
+                    row,
+                    record_dir,
+                    record_prefix,
+                    checkpoint=lambda: _write_audit(directory, phase, rows),
+                )
+            except Exception:
+                raise ValueError("audit comparison recording incomplete") from None
+        else:
+            _write_audit(directory, phase, rows)
         _print_row(row, cases)
     return rows
 
