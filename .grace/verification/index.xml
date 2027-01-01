@@ -732,7 +732,7 @@
   <requirement id="R-CDP-SIM-S9" kind="requirement" state="tested">
     <test file="packages/mcp-core/tests/sim/test_scenarios.py" name="test_s9_hang_timeout" requirements="R-CDP-SIM-S9" title="S9: A real never-responding HTTPS origin hits the navigation budget, not the outer watchdog." />
     <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s9_cancelled_hanging_navigation_closes_tab_and_recovers" requirements="R-CDP-SIM-S9" title="S9/S4: Cancelling an in-flight hung navigation tears down its owned tab, frees the permit and recovers." />
-    <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s9_navigation_deadline_expiration_leaves_no_orphan_tab" requirements="R-CDP-SIM-S9" title="S9: A bounded_attempt deadline expiring during a hung navigation aborts fast with zero leaked tabs or permits." />
+    <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s9_navigation_deadline_expiration_leaves_no_orphan_tab" requirements="R-CDP-SIM-S9,R-CDP-SIM-S9.attempt" title="S9: A bounded_attempt deadline expiring during a hung navigation aborts fast with zero leaked tabs or permits." />
   </requirement>
   <requirement id="R-CHALLENGE-ACTION" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
     <test file="packages/aliexpress-connector/tests/test_popup_ownership.py" name="test_card_popup_challenge_is_json_with_the_challenge_contract" requirements="R-CHALLENGE-ACTION" title="The x5sec verdict must reach the agent through the public card tool as the" />

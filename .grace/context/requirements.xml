@@ -699,6 +699,7 @@ the rest become issues.</detail>
   <requirement id="R-CDP-SIM-S9" status="accepted" source="Plan item P2-3, scenario S9, 2026-11-17">
     <says>S9 a hang → timeout error.</says>
     <invariant id="R-CDP-SIM-S9.timeout" owner="M-CDP-SIM" proof="real HTTPS/Chrome navigation calls">An HTTPS main-document request held without response headers exhausts an explicit 1000 ms open_page navigation budget before a 12 s test watchdog. Playwright reports its timeout type; raw fallback preserves a TimeoutError cause in its existing typed TransportDownError diagnostic. Neither path yields a page or leaks a target/permit; no new tool error mapping is invented.</invariant>
+    <invariant id="R-CDP-SIM-S9.attempt" owner="M-CDP-SIM" proof="test">A real hanging request must reach the local HTTPS server before the 1.5 s bounded attempt expires. Attach Playwright inside the 10 s watchdog but before the short attempt. On both paths, open a real tab under the permit and attempt, yield no page, close the target and release the permit.</invariant>
   </requirement>
   <requirement id="R-CDP-SIM-S3" status="accepted" source="Plan item P2-3, scenario S3, 2026-11-17">
     <says>S3 403 self-reload.</says>
