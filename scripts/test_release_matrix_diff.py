@@ -8,6 +8,7 @@ LINKS: M-RELEASE-MATRIX-DIFF, M-LIVE-MATRIX, R-LIVE-MATRIX.release_diff, R-LIVE-
        R-LIVE-MATRIX.probes, R-LIVE-MATRIX.whitelist, R-LIVE-MATRIX.delta.
 START_MODULE_MAP
   ReleaseRepo              isolated revisions, history and release CLI
+  release_repo             per-test copies of a module-local Git history
   _observation             synthetic measurement at a specific revision
   test_matrix_*            classification of rows from the offline matrix CLI
   _record_candidate_history  candidate observations and skipped probes
@@ -17,8 +18,10 @@ END_MODULE_CONTRACT
 
 from __future__ import annotations
 
+import copy
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -82,8 +85,13 @@ class ReleaseRepo:
         return rc
 
 
+@pytest.fixture(scope="module")
+def _release_template(tmp_path_factory: pytest.TempPathFactory) -> ReleaseRepo:
+    return ReleaseRepo(tmp_path_factory.mktemp("release-template"))
+
+
 @pytest.fixture
-def release_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ReleaseRepo:
+def release_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _release_template: ReleaseRepo) -> ReleaseRepo:
     def forbidden(*args: Any, **kwargs: Any) -> None:
         pytest.fail("offline release check attempted marketplace, Chrome, budget or network")
 
@@ -92,7 +100,12 @@ def release_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ReleaseRepo
     monkeypatch.setattr(live_check, "_call_tool", forbidden)
     monkeypatch.setattr(socket.socket, "connect", forbidden)
     monkeypatch.setattr(socket, "getaddrinfo", forbidden)
-    return ReleaseRepo(tmp_path)
+
+    # Copy the full .git directory so each test can change tags and commits independently.
+    shutil.copytree(_release_template.root, tmp_path, dirs_exist_ok=True)
+    repo = copy.copy(_release_template)
+    repo.root = tmp_path
+    return repo
 
 
 def _observation(
