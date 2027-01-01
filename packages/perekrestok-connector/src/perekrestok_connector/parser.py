@@ -21,7 +21,7 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Pure PLU/URL validation, ServicePipe detection and customer API JSON parsing for perekrestok.ru.
-# KEYWORDS: trace clearance, repeated headings, clipped warnings, display values.
+# KEYWORDS: trace clearance, repeated headings, clipped warnings, display values, priceTag, grossPrice, discountMinimumAmount.
 # SCOPE: Pure parsing and validation only; no browser, HTTP, cache, env or filesystem I/O.
 # DEPENDS: mcp_core.kit, mcp_core.resilience, mcp_core.text_norm; models_output; stdlib math,re,typing,urllib.parse.
 # LINKS: M-PEREKRESTOK; M-PEREKRESTOK-PARSER; M-KIT; M-RESILIENCE; R-PEREKRESTOK-CONNECTOR; R-NO-FABRICATION; R-INPUT-TRUST; R-NO-PERSONAL-DATA.
@@ -33,7 +33,7 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 # build_search_body: Build bounded POST /catalog/product/feed request body for query/page/limit/sort.
 # is_servicepipe_wall: Detect positive ServicePipe /xpvnsulc/, ?oirutpspca= or JS-loader HTML walls.
 # is_not_found_payload: Detect upstream NOT_FOUND_HTTP_EXCEPTION JSON payloads.
-# resolve_price_tag: Convert kopecks and separate everyday, old and conditional prices; clear on OOS.
+# resolve_price_tag: Separate everyday, old and restricted prices in both priceTag layouts; clear on OOS.
 # parse_master_data: Resolve unit ('шт'/'кг'/'100 г'), is_weighted, weight_g, volume_ml and package_text.
 # parse_search_feed: Parse /catalog/product/feed JSON into (items, has_next_page).
 # _extract_brand_and_features: Keep bounded repeated warnings and withhold incomplete trace-free claims.
@@ -86,7 +86,7 @@ _SLUG_SAFE_RE = re.compile(r"^[A-Za-z0-9_-]{1,200}$")
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 _CONDITIONAL_RE = re.compile(
-    r"(?:от\s+\d+|карт|клуб|х5|x5|корзин|подпис|пакет|при\s+покупк|бонус)",
+    r"(?:от\s+\d+|клуб|х5|x5|корзин|подпис|пакет|при\s+покупк|бонус|(?<!без )\b(?:карт|купон|промо[ -]?код))",
     re.I,
 )
 _SERVICEPIPE_QUERY_RE = re.compile(r"[?&]oirutpsp(?:ca|sc|id)=", re.I)
@@ -197,12 +197,12 @@ def _kopecks_to_rub(raw: Any) -> float | None:
             return None
         return round(raw / 100.0, 2)
     if isinstance(raw, float):
-        if not math.isfinite(raw) or raw <= 0 or raw > 1e12:
+        if not math.isfinite(raw) or not raw.is_integer() or raw <= 0 or raw > 1e12:
             return None
         return round(raw / 100.0, 2)
     if isinstance(raw, str):
         text = raw.strip()
-        if not text or len(text) > 15 or not text.isdigit():
+        if not text or len(text) > 15 or not text.isdecimal():
             return None
         val = int(text)
         return round(val / 100.0, 2) if 0 < val <= 10**12 else None
@@ -320,7 +320,7 @@ def _availability_from_item(item: dict[str, Any]) -> bool | None:
 
 
 # START_CONTRACT: resolve_price_tag
-# PURPOSE: Convert Perekrestok integer kopecks to rubles while separating everyday, old and conditional prices.
+# PURPOSE: Bind quantity, club and coupon terms to the quoted discount, never to an ordinary sale.
 # INPUTS: priceTag dict and resolved availability flag.
 # OUTPUTS: (price_rub, old_price_rub, card_price_rub, promo_condition); all None when is_available is False.
 # SIDE_EFFECTS: None.
@@ -336,7 +336,8 @@ def resolve_price_tag(
 
     price = _kopecks_to_rub(price_tag.get("price"))
     gross = _kopecks_to_rub(price_tag.get("grossPrice"))
-    cond_unit = _kopecks_to_rub(price_tag.get("unitPriceWithConditionalDiscount"))
+    raw_unit = price_tag.get("unitPriceWithConditionalDiscount")
+    cond_unit = _kopecks_to_rub(raw_unit)
     raw_min = price_tag.get("discountMinimumAmount")
     min_amt = _safe_count(raw_min)
     raw_condition = price_tag.get("discountCondition")
@@ -345,11 +346,12 @@ def resolve_price_tag(
     # A badge and a minimum qualify the same price. Never certify a rounded count or
     # the first fragment of a structured condition as the complete terms.
     minimum = None
-    if raw_min is not None and (
+    invalid_minimum = raw_min is not None and (
         min_amt is None
         or (isinstance(raw_min, float) and not raw_min.is_integer())
         or (isinstance(raw_min, str) and not raw_min.strip().isdecimal())
-    ):
+    )
+    if invalid_minimum:
         minimum = "минимальное количество не уточнено"
     elif min_amt is not None and min_amt >= 2:
         minimum = f"от {min_amt} шт"
@@ -361,9 +363,14 @@ def resolve_price_tag(
         old = gross if (gross is not None and price is not None and gross > price) else None
         return price, old, cond_unit, label or "Х5 Клуб / акция"
 
-    price_is_conditional = (min_amt is not None and min_amt >= 2) or bool(cond_txt and _CONDITIONAL_RE.search(cond_txt))
-    if price_is_conditional:
-        if gross is not None and (price is None or gross > price):
+    # Without a separate unit quote the terms qualify price itself. An unreadable minimum is not zero.
+    explicit_condition = bool(cond_txt and _CONDITIONAL_RE.search(cond_txt))
+    if explicit_condition or minimum is not None:
+        # A malformed separate quote is not evidence for the alternate layout. A lone gross
+        # amount could be a struck price, not the price paid without the discount.
+        if raw_unit is not None or price is None:
+            return None, None, None, label
+        if gross is not None and gross > price and (explicit_condition or not invalid_minimum):
             return gross, None, price, label
         return None, None, price, label
 

@@ -2202,6 +2202,7 @@
     <test file="packages/compare-connector/tests/test_promotion_evidence.py" name="test_separate_card_qualifier_in_comments_cannot_turn_a_tier_into_an_open_price" requirements="R-GLOBUS-CONNECTOR.prices" />
     <test file="packages/compare-connector/tests/test_promotion_evidence.py" name="test_unmodeled_qualifiers_are_not_discarded_even_for_members" requirements="R-GLOBUS-CONNECTOR.prices" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_real_same_sku_card_retains_the_exact_card_rate_only" requirements="R-GLOBUS-CONNECTOR.prices" />
+    <test file="packages/globus-connector/tests/test_parser.py" name="test_a_lower_bulk_badge_cannot_make_a_card_tier_an_everyday_price" requirements="R-GLOBUS-CONNECTOR.prices" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_card_only_promo_never_leaks_into_everyday_price_rub" requirements="R-GLOBUS-CONNECTOR.prices" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_conflicting_old_card_and_wholesale_prices_are_dropped_with_warnings" requirements="R-GLOBUS-CONNECTOR.prices" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_explicit_zero_or_invalid_price_representation_never_resurrects_raw_price" requirements="R-GLOBUS-CONNECTOR.prices" />
@@ -3518,6 +3519,7 @@
     <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_title_ignores_preceding_recommendation_heading" requirements="R-NO-FABRICATION" title="A heading in an accessory rail is never the name of the main product." />
     <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_uses_current_offers_own_strikethrough_and_stock" requirements="R-NO-FABRICATION" />
     <test file="packages/dns-connector/tests/test_card_extractor_dom.py" name="test_card_with_missing_main_offer_does_not_borrow_one" requirements="R-NO-FABRICATION" />
+    <test file="packages/globus-connector/tests/test_parser.py" name="test_a_lower_bulk_badge_cannot_make_a_card_tier_an_everyday_price" requirements="R-NO-FABRICATION" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_card_only_promo_never_leaks_into_everyday_price_rub" requirements="R-NO-FABRICATION" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_conflicting_old_card_and_wholesale_prices_are_dropped_with_warnings" requirements="R-NO-FABRICATION" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_explicit_zero_or_invalid_price_representation_never_resurrects_raw_price" requirements="R-NO-FABRICATION" />
@@ -3623,6 +3625,11 @@
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_malformed_second_name_does_not_make_codes_attributable" requirements="R-NO-FABRICATION" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_seller_id_independent_of_widget_order" requirements="R-NO-FABRICATION" />
     <test file="packages/perekrestok-connector/tests/test_combined_minimum.py" name="test_club_badge_does_not_replace_the_minimum" requirements="R-NO-FABRICATION" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_an_explicit_no_card_sale_does_not_require_a_card" requirements="R-NO-FABRICATION" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_an_unreadable_amount_cannot_switch_the_discount_to_another_price_slot" requirements="R-NO-FABRICATION" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_bad_kopecks_neither_round_into_prices_nor_abort_the_other_quote" requirements="R-NO-FABRICATION" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_coupon_and_promo_code_requirements_follow_the_conditional_price" requirements="R-NO-FABRICATION" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_unreadable_minimum_does_not_make_a_restricted_price_ordinary" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_club_only_price_preserved_without_promoting_to_price_rub" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_invalid_prices_never_become_zero" requirements="R-NO-FABRICATION" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_out_of_stock_product_blanks_all_prices" requirements="R-NO-FABRICATION" />
@@ -4096,8 +4103,12 @@
     <test file="packages/compare-connector/tests/test_x5_combined.py" name="test_compare_prices_never_quotes_the_two_pack_rate_for_one_member_pack" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_combined_minimum.py" name="test_club_badge_does_not_replace_the_minimum" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_adversarial_kopeck_overflow_bool_nan_and_non_string_fields_stay_safe" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_an_explicit_no_card_sale_does_not_require_a_card" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_an_unreadable_amount_cannot_switch_the_discount_to_another_price_slot" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_bad_kopecks_neither_round_into_prices_nor_abort_the_other_quote" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_conditional_discount_and_loyalty_never_overwrite_price_rub" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_conditional_only_card_emits_info_note_and_keeps_price_rub_none" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_coupon_and_promo_code_requirements_follow_the_conditional_price" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_extract_product_id_accepts_valid_plu_and_allowed_hosts" requirements="R-PEREKRESTOK-CONNECTOR.hosts-and-ids" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_extract_product_id_rejects_malformed_offhost_and_traversal" requirements="R-PEREKRESTOK-CONNECTOR.hosts-and-ids" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_is_not_found_payload_ignores_non_string_error_code_containers" requirements="R-PEREKRESTOK-CONNECTOR.walls" />
@@ -4108,6 +4119,7 @@
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_parse_search_bananas_fixture_preserves_weighted_kg_and_quantum_step" requirements="R-PEREKRESTOK-CONNECTOR.weighted" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_parse_search_coffee_fixture_converts_kopecks_ratings_and_weights" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_parse_search_empty_fixture_returns_empty_list" requirements="R-PEREKRESTOK-CONNECTOR.empty" />
+    <test file="packages/perekrestok-connector/tests/test_parser.py" name="test_unreadable_minimum_does_not_make_a_restricted_price_ordinary" requirements="R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_server.py" name="test_card_404_raises_not_found" requirements="R-PEREKRESTOK-CONNECTOR.walls" />
     <test file="packages/perekrestok-connector/tests/test_server.py" name="test_card_fetches_plu_endpoint_and_caches_healthy" requirements="R-PEREKRESTOK-CONNECTOR.cache,R-PEREKRESTOK-CONNECTOR.prices" />
     <test file="packages/perekrestok-connector/tests/test_server.py" name="test_card_rejects_offhost_or_zero_plu_before_cdp" requirements="R-PEREKRESTOK-CONNECTOR.hosts-and-ids" />

@@ -21,14 +21,15 @@ Grocery data-truth invariants enforced here:
 # PURPOSE: Parse Globus Next.js __NEXT_DATA__ search/card HTML payloads and validate inputs/redirects purely offline.
 # SCOPE: Host-checked ID/URL validation, redirect path guard, kopeck pricing separation, weight/volume/unit normalization.
 # DEPENDS: mcp_core.kit, mcp_core.resilience; globus_connector.models_output; stdlib collections.abc,dataclasses,json,math,re,typing,urllib.parse.
-# LINKS: M-GLOBUS-PARSER; M-GLOBUS; M-KIT; M-RESILIENCE; R-NO-FABRICATION; R-COMPARE-CONDITIONAL-PRICE; R-NAV-HOSTS.invariant.
+# LINKS: M-GLOBUS-PARSER; M-GLOBUS; M-KIT; M-RESILIENCE; R-GLOBUS-CONNECTOR.prices; R-NO-FABRICATION; R-COMPARE-CONDITIONAL-PRICE; R-NAV-HOSTS.invariant.
+# KEYWORDS: Мой Глобус, по карте, от N шт, competing tiers.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # compact_product_id: Strip leading zeros from Globus IDs (e.g. 000000000000713696_ST -> 713696_ST).
 # parse_product_input: Validate bare Globus product id or host-checked www.globus.ru/products/<slug> URL.
 # validate_redirect_path: Strictly validate a /products/<slug> redirect target before following a bare-ID 308 hop.
 # extract_next_data: Linearly extract and JSON-decode <script id="__NEXT_DATA__"> from SSR HTML.
-# extract_pricing: Separate everyday price_rub from loyalty-card, bulk-tier and unconditional sale prices.
+# extract_pricing: Check each badge against the main amount before separating card, bulk and ordinary sale prices.
 # extract_pack_size: Parse piece pack weight_g or volume_ml from structured attributes or size labels.
 # compute_unit_price: Derive normalized per-1-kg or per-1-L everyday unit_price_rub strictly from price_rub.
 # parse_search_html: Parse www.globus.ru/search SSR HTML into typed items, pagination, store context and warnings.
@@ -311,20 +312,12 @@ def _condition_text(value: Any) -> str:
     return " ".join((R.flatten_text(value) or "").casefold().split())
 
 
-def _is_card_promo(raw: Mapping[str, Any], pr: Mapping[str, Any], *, separate_tier: bool) -> bool:
+def _is_card_promo(raw: Mapping[str, Any], pr: Mapping[str, Any]) -> bool:
     comments = pr.get("comments")
     if isinstance(comments, list):
         for entry in comments:
             text = _condition_text(entry)
             if "без карты" in text or "по карте" in text:
-                return True
-    badges = raw.get("badges")
-    if isinstance(badges, list):
-        for badge in badges:
-            if not isinstance(badge, Mapping):
-                continue
-            add_text = _condition_text(badge.get("additional_text"))
-            if "по карте" in add_text and not (separate_tier and _BULK_QTY_RE.search(add_text)):
                 return True
     promotions = raw.get("promotions")
     if isinstance(promotions, list):
@@ -342,11 +335,15 @@ def _is_card_promo(raw: Mapping[str, Any], pr: Mapping[str, Any], *, separate_ti
     return False
 
 
-def _extract_bulk_tier(raw: Mapping[str, Any]) -> tuple[float | None, int | None, _Scope | None]:
-    """A threshold and loyalty in one badge describe one rate. Never discard trailing restrictions."""
+def _badge_terms(
+    raw: Mapping[str, Any],
+    main_rub: float | None,
+) -> tuple[bool, float | None, int | None, _Scope | None]:
+    """Determine main-price loyalty and the displayed bulk tier independently."""
     badges = raw.get("badges")
     if not isinstance(badges, list):
-        return None, None, None
+        return False, None, None, None
+    main_requires_card = False
     tier: tuple[float, int, _Scope] | None = None
     ambiguous = False
     for badge in badges:
@@ -354,6 +351,10 @@ def _extract_bulk_tier(raw: Mapping[str, Any]) -> tuple[float | None, int | None
             continue
         add_text = _condition_text(badge.get("additional_text"))
         qty_match = _BULK_QTY_RE.search(add_text)
+        bulk_price = R.coerce_price(badge.get("display_text")) if qty_match else None
+        # A lower tier only exempts its own badge, never a sibling mentioning the main price.
+        if "по карте" in add_text and (bulk_price is None or main_rub is None or bulk_price >= main_rub):
+            main_requires_card = True
         if not qty_match:
             if "по карте" in add_text and add_text != "по карте":
                 ambiguous = True
@@ -365,21 +366,24 @@ def _extract_bulk_tier(raw: Mapping[str, Any]) -> tuple[float | None, int | None
         elif prefix or suffix:
             ambiguous = True
         min_qty = R.coerce_int(qty_match.group(1))
-        bulk_price = R.coerce_price(badge.get("display_text"))
-        if bulk_price is not None and min_qty is not None and min_qty >= 2:
-            if tier is not None and tier != (bulk_price, min_qty, scope):
-                ambiguous = True
-            else:
-                tier = (bulk_price, min_qty, scope)
+        if bulk_price is None or min_qty is None or min_qty < 2:
+            ambiguous = True
+            continue
+        candidate = (bulk_price, min_qty, scope)
+        if tier is None or tier == candidate:
+            tier = candidate
         else:
             ambiguous = True
+            # Keep the distinct lower tier rather than duplicate the main card amount in both slots.
+            if tier[2] == "card_and_quantity" and tier[0] == main_rub and bulk_price < tier[0]:
+                tier = candidate
     if tier is None:
-        return None, None, "unknown" if ambiguous else None
-    return tier[0], tier[1], "unknown" if ambiguous else tier[2]
+        return main_requires_card, None, None, "unknown" if ambiguous else None
+    return main_requires_card, tier[0], tier[1], "unknown" if ambiguous else tier[2]
 
 
 # START_CONTRACT: extract_pricing
-# PURPOSE: Separate everyday single-unit price_rub from Мой Глобус card prices, bulk-tier prices and regular discounts.
+# PURPOSE: Keep conditional prices out of everyday price_rub regardless of badge order.
 # INPUTS: Raw Globus product mapping containing price, cost, price_representation, badges and promotions.
 # OUTPUTS: Tuple of (ParsedPricing, list of diagnostic warning strings).
 # SIDE_EFFECTS: None (pure function).
@@ -396,10 +400,8 @@ def extract_pricing(raw: Mapping[str, Any]) -> tuple[ParsedPricing, list[str]]:
     main_rub = _kopecks_to_rub(raw_main)
     add_rub = _kopecks_to_rub(raw_add)
 
-    wholesale_price, wholesale_min_qty, scope = _extract_bulk_tier(raw)
-    # A separate badge can qualify its own lower amount, not the ordinary main price.
-    separate = wholesale_price is not None and main_rub is not None and wholesale_price < main_rub
-    card_promo = _is_card_promo(raw, pr, separate_tier=separate)
+    card_badge, wholesale_price, wholesale_min_qty, scope = _badge_terms(raw, main_rub)
+    card_promo = card_badge or _is_card_promo(raw, pr)
     if card_promo:
         if scope is None:
             scope = "card"

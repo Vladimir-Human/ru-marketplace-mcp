@@ -257,6 +257,71 @@ def test_conditional_discount_and_loyalty_never_overwrite_price_rub() -> None:
     assert items[2].promo_condition == "от 2 шт"
 
 
+def _assert_search_and_card_prices(tag: dict, expected: tuple) -> None:
+    product = {"masterData": {"plu": "555001"}, "title": "Чай", "balanceState": "many", "priceTag": tag}
+    (row,), _ = parser.parse_search_feed({"content": {"items": [product]}})
+    card, _ = parser.parse_card_payload({"content": product}, requested_id="555001", tier="cdp")
+    for result in (row, card):
+        assert (result.price_rub, result.old_price_rub, result.card_price_rub, result.promo_condition) == expected
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("condition", "ordinary"), [("только с купоном", "без купона"), ("по промокоду", "без промокода")]
+)
+def test_coupon_and_promo_code_requirements_follow_the_conditional_price(condition: str, ordinary: str) -> None:
+    prices = {"price": 14900, "grossPrice": 19900, "discountMinimumAmount": 0}
+    for label in (ordinary, "Акция без условий"):
+        _assert_search_and_card_prices({**prices, "discountCondition": label}, (149, 199, None, None))
+
+    tag = {**prices, "discountCondition": condition}
+    _assert_search_and_card_prices({**tag, "unitPriceWithConditionalDiscount": 12900}, (149, 199, 129, condition))
+    _assert_search_and_card_prices(tag, (199, None, 149, condition))
+    for gross in (None, True, "invalid"):
+        _assert_search_and_card_prices({**tag, "grossPrice": gross}, (None, None, 149, condition))
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize("minimum", [True, 1.5, "2 или 3"])
+def test_unreadable_minimum_does_not_make_a_restricted_price_ordinary(minimum: object) -> None:
+    terms = {"discountMinimumAmount": minimum, "discountCondition": None}
+    label = "минимальное количество не уточнено"
+    _assert_search_and_card_prices(
+        {**terms, "price": 19900, "unitPriceWithConditionalDiscount": 14900}, (199, None, 149, label)
+    )
+    _assert_search_and_card_prices({**terms, "price": 14900}, (None, None, 149, label))
+    # The unreadable threshold alone cannot distinguish a struck gross price from a regular one.
+    alternate = {**terms, "price": 14900, "grossPrice": 19900}
+    _assert_search_and_card_prices(alternate, (None, None, 149, label))
+    _assert_search_and_card_prices(
+        {**alternate, "discountCondition": "только с купоном"}, (199, None, 149, f"только с купоном; {label}")
+    )
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize("slot", ["price", "unitPriceWithConditionalDiscount"])
+def test_an_unreadable_amount_cannot_switch_the_discount_to_another_price_slot(slot: str) -> None:
+    for condition in ("Х5 Клуб", "только с купоном"):
+        tag = {"price": 14900, "grossPrice": 19900, "discountCondition": condition}
+        _assert_search_and_card_prices({**tag, slot: "invalid"}, (None, None, None, condition))
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize("bad_kopecks", [0.1, 14900.5, "²"])
+def test_bad_kopecks_neither_round_into_prices_nor_abort_the_other_quote(bad_kopecks: object) -> None:
+    label = "только с купоном"
+    tag = {"price": 19900.0, "unitPriceWithConditionalDiscount": "14900", "discountCondition": label}
+    _assert_search_and_card_prices(tag, (199, None, 149, label))
+    _assert_search_and_card_prices({**tag, "price": bad_kopecks}, (None, None, 149, label))
+    _assert_search_and_card_prices({**tag, "unitPriceWithConditionalDiscount": bad_kopecks}, (None, None, None, label))
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+def test_an_explicit_no_card_sale_does_not_require_a_card() -> None:
+    tag = {"price": 14900, "grossPrice": 19900, "discountCondition": "без карты", "discountMinimumAmount": 0}
+    _assert_search_and_card_prices(tag, (149, 199, None, None))
+
+
 @pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices")
 def test_adversarial_kopeck_overflow_bool_nan_and_non_string_fields_stay_safe() -> None:
     malformed = {
