@@ -316,6 +316,41 @@ def test_card_reference_is_bound_to_the_listing_id(audit: Any, source: str, nati
     assert resolved["args"] == {cases["fixed_queries"][source]["card"]["id_argument"]: native}
 
 
+@pytest.mark.req("R-LIVE-AUDIT.capture", "R-LIVE-AUDIT.checks")
+@pytest.mark.parametrize("kind", ["listing", "card"])
+async def test_unconfirmed_place_cannot_validate_audit_price(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    cases, _ = inputs(audit)
+    source = "yandex_eda"
+    case = cases["fixed_queries"][source]
+    item = {"product_id": "101", "price_rub": 90, "place_slug": "store", "url": "https://shop.test/card"}
+    value = {"items": [{**item, "card_handle": "store/101"}]} if kind == "listing" else dict(item)
+    value["_meta"] = {"warnings": ["info:place_unconfirmed: missing store"]}
+    tool = case[kind]["tool"]
+
+    async def reply(name, args):
+        assert name == tool
+        return SimpleNamespace(structured_content=value, content=[], is_error=False)
+
+    async def forbidden_capture(*args):
+        pytest.fail("unconfirmed card must not cause a visit")
+
+    monkeypatch.setattr(audit, "capture_card", forbidden_capture)
+    call = {"tool": tool, "args": {}, "source": source, "kind": kind}
+    row = await audit._tool_call(call, SimpleNamespace(call_tool=reply), {tool: object()}, set(), "", cases, "B")
+    assert row["state"] == "inconclusive" and row["error_code"] == "place_unconfirmed"
+    assert row.get("parsed_price") is None
+    if kind == "listing":
+        saved = audit.live_matrix._listing_ids(source, case, value)
+        assert saved == {source: [], source + ":card": [], source + ":place_slug": []}
+    else:
+        capture = {"source": source, "depends": tool, "expected_id": "101", "identity": {"place_slug": "store"}}
+        completed = {tool: {"result": value, "state": "healthy"}}
+        outcome = await audit._capture_call(capture, completed, cases, tmp_path)
+        assert outcome == {"error_code": "missing_dependency", "state": "skipped"}
+
+
 @pytest.mark.req("R-LIVE-AUDIT.capture")
 @pytest.mark.parametrize(
     ("source", "field", "value", "other"),

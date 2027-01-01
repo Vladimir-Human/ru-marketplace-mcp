@@ -2756,6 +2756,7 @@
     <test file="scripts/test_live_audit.py" name="test_skip_options_are_validated" requirements="R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_audit.py" name="test_summary_dispatch_makes_no_preflight_or_install" requirements="R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_audit.py" name="test_trigger_waits_for_eight_compare_calls" requirements="R-LIVE-AUDIT.timing" />
+    <test file="scripts/test_live_audit.py" name="test_unconfirmed_place_cannot_validate_audit_price" requirements="R-LIVE-AUDIT.capture,R-LIVE-AUDIT.checks" />
     <test file="scripts/test_live_audit.py" name="test_wb_uses_longest_cost_guarded_prefix" requirements="R-LIVE-AUDIT.plans" />
   </requirement>
   <requirement id="R-LIVE-BUDGET" kind="requirement" state="tested">
@@ -2851,6 +2852,7 @@
     <test file="scripts/test_live_matrix.py" name="test_success_requires_items_and_at_least_one_price" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_taobao_cny_prices_never_masquerade_as_rub_delta" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.delta" />
     <test file="scripts/test_live_matrix.py" name="test_taobao_first_item_url_preserves_tmall_early_refusal_and_audit_id" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
+    <test file="scripts/test_live_matrix.py" name="test_unconfirmed_place_is_not_merchant_evidence" requirements="R-LIVE-MATRIX.delta,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_unmeasured_calls_cost_one_and_exact_36_boundary_is_allowed" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_whole_run_refused_by_ledger_exits_three_without_calls" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />
     <test file="scripts/test_live_matrix.py" name="test_wrong_native_card_cannot_pass" requirements="R-LIVE-MATRIX.probes" />

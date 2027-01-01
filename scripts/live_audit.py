@@ -16,6 +16,7 @@ START_MODULE_MAP
   child_environment/require_hook/open_session: Full-profile child and fail-closed nonce handshake.
   json_ld_evidence/capture_card: Product/Offer evidence and two raw-CDP PNGs with owned-tab cleanup.
   check_answer: Output schema, served error catalogue, guide, personal fields and URL host checks.
+  _tool_call / _capture_call: Do not attribute a price or a capture to an unconfirmed store.
   compare_trigger: Eight-call cycle timing threshold, with explicit incomplete status.
   _record_comparison: One recording per compare call, from the sources the child captured.
   execute_plan: One call at a time, guard every resolved source, checkpoint private JSON and ids.
@@ -875,6 +876,7 @@ def _print_row(row: dict[str, Any], cases: dict[str, Any]) -> None:
         "capture_failed",
         "check_failed",
         "missing_card_url",
+        "place_unconfirmed",
     }
     code = (
         row.get("error_code")
@@ -898,7 +900,7 @@ async def _capture_call(
         items = live_matrix._items(value, case, "card")
         urls = [url for node in _nodes(value) if isinstance(url := node.get("url"), str) and url]
     else:
-        if previous.get("state") != "healthy":
+        if previous.get("state") != "healthy" or live_matrix._place_unconfirmed(source, previous.get("result")):
             return {"error_code": "missing_dependency", "state": "skipped"}
         items = [
             item
@@ -946,6 +948,8 @@ async def _tool_call(
     code = _error(value)
     if getattr(result, "is_error", False) and code is None:
         code = "unknown_error"
+    if code is None and live_matrix._place_unconfirmed(call["source"], value):
+        code = "place_unconfirmed"
     checks = check_answer(value, structured, tool, resources, errors, cases, call["source"]) if phase == "A" else {}
     if phase == "A" and any(
         checks[key] is False for key in ("schema", "guide", "error_catalogue", "personal_data", "hosts")
@@ -960,7 +964,7 @@ async def _tool_call(
             else "inconclusive"
         )
     evidence: dict[str, Any] = {"result": value, "error_code": code, "state": state, "checks": checks}
-    if call["source"] in cases["fixed_queries"]:
+    if call["source"] in cases["fixed_queries"] and code != "place_unconfirmed":
         case = cases["fixed_queries"][call["source"]]
         items = live_matrix._items(value, case, "listing" if call["kind"] == "listing" else "card")
         if items:
@@ -1207,7 +1211,7 @@ async def execute_plan(
                 _record_comparison(call, capture_dir, captures_before, row, record_dir, record_prefix)
             if row.get("result") is not None:
                 context[call["tool"]] = row["result"]
-            if call["kind"] == "listing" and row.get("error_code") is None:
+            if call["kind"] == "listing" and row.get("error_code") in (None, "place_unconfirmed"):
                 case = cases["fixed_queries"][call["source"]]
                 saved = live_matrix._listing_ids(call["source"], case, row.get("result"))
                 if saved:

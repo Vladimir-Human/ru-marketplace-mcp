@@ -1217,6 +1217,38 @@ def test_native_card_scope_must_match(
         assert (edge.rows()[-1]["listing_card_delta"] is not None) == (expected == "healthy")
 
 
+@pytest.mark.req("R-LIVE-MATRIX.probes", "R-LIVE-MATRIX.delta")
+@pytest.mark.parametrize("unconfirmed", ["listing", "card", None])
+def test_unconfirmed_place_is_not_merchant_evidence(matrix_edges: MatrixEdges, unconfirmed: str | None) -> None:
+    e = matrix_edges
+    source = "yandex_eda"
+    case = e.matrix.load_cases()[source]
+    listing = _native_listing(source, (100,))
+    listing["items"][0].update(card_handle="store/101", place_slug="store")
+    card = {**_native_card(source, 90), "place_slug": "store"}
+    for kind, value in (("listing", listing), ("card", card)):
+        note = "info:place_unconfirmed: " if kind == unconfirmed else "info:another_note: "
+        value["_meta"] = {"warnings": [note + LEAK]}
+        e.results[source, kind] = value
+    e.matrix._save_ids({source: ["old"], source + ":card": [["old", "old/old"]]}, "before")
+    assert e.run("--only", source) == 0
+    row = e.rows()[-1]
+    assert LEAK not in json.dumps(row, ensure_ascii=False)
+    delta = None if unconfirmed else {"listing_rub": 100, "card_rub": 90}
+    assert e.matrix._delta(case, listing, card) == row["listing_card_delta"] == delta
+    if unconfirmed:
+        assert row["state"] == row[unconfirmed]["state"] == "inconclusive"
+        assert row["error_code"] == "place_unconfirmed" and row[unconfirmed]["requests"] == 1
+    else:
+        assert row["state"] == "healthy"
+    saved = json.loads((e.root / ".live-ids.json").read_text(encoding="utf-8"))
+    if unconfirmed == "listing":
+        assert not saved[source] and not saved[source + ":card"] and not saved[source + ":place_slug"]
+        assert row["card"] is None and len(e.calls) == 1
+    else:
+        assert saved[source + ":card"] == [["101", "store/101"]]
+
+
 @pytest.mark.req("R-LIVE-MATRIX.guard")
 def test_eda_card_cost_includes_page_and_data(matrix_edges: MatrixEdges) -> None:
     expected = matrix_edges.matrix._expected_cost

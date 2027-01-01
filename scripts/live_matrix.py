@@ -16,6 +16,7 @@ START_MODULE_MAP
   _expected_cost       measured cost plus an unbooked attempt on interruption, otherwise seed or one
   _card_plan           remove costliest sources' cards until the expected plan fits
   _probe               re-read the ledger before and after the shared tool call
+  _place_unconfirmed   distinguish an echoed routing token from observed store identity
   _delta               compare integer RUB prices only with positively matched identity
   _diff_waves          single previous-release commit or one same-commit fallback run
   _measured            exclude skipped probes and untested cards from the diff
@@ -237,11 +238,23 @@ def _identity_fields(source: str, case: dict[str, Any]) -> tuple[str, ...]:
     return fields.get(source, tuple(case.get("identity_fields", [])))
 
 
+def _place_unconfirmed(source: str, result: Any) -> bool:
+    """A Yandex Eda routing token is not an observed store, even when both responses echo it."""
+    if source != "yandex_eda" or not isinstance(result, dict):
+        return False
+    meta = result.get("_meta")
+    warnings = meta.get("warnings") if isinstance(meta, dict) else None
+    return isinstance(warnings, list) and any(
+        isinstance(note, str) and note.startswith("info:place_unconfirmed:") for note in warnings
+    )
+
+
 def _listing_ids(source: str, case: dict[str, Any], result: Any) -> dict[str, list[Any]]:
     """A returned list replaces the old selection, including its native bindings, even if empty."""
     if not isinstance(result, dict) or not isinstance(result.get(case.get("items_field", "items")), list):
         return {}
-    return _audit_ids(source, case, _items(result, case, "listing"))
+    items = [] if _place_unconfirmed(source, result) else _items(result, case, "listing")
+    return _audit_ids(source, case, items)
 
 
 def _audit_ids(source: str, case: dict[str, Any], items: list[dict[str, Any]]) -> dict[str, list[Any]]:
@@ -406,6 +419,8 @@ async def _probe(
         try:
             result = await _call_tool(case["module"], case[kind]["tool"], kwargs)
             code = _error_code(result)
+            if code is None and _place_unconfirmed(source, result):
+                code = "place_unconfirmed"
         except live_budget.PauseActive:
             code = "retry_after_skipped"
         except live_budget.BudgetExhausted:
@@ -483,6 +498,8 @@ def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | No
     source = next((name for name, spec in BY_NAME.items() if spec.module == case["module"]), None)
     if source is None or BY_NAME[source].currency != "rub":
         return None
+    if _place_unconfirmed(source, listing) or _place_unconfirmed(source, card):
+        return None
     listed = _items(listing, case, "listing")
     if not listed:
         return None
@@ -525,8 +542,10 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
         attempted |= listing["error_code"] not in SKIPPED
         total_refused |= blocked
         items = _items(result, case, "listing")
-        if listing["error_code"] is None:
+        if listing["error_code"] in (None, "place_unconfirmed"):
             ids.update(_listing_ids(source, case, result))
+        if listing["error_code"] == "place_unconfirmed":
+            items = []  # Clear stale bindings above, but never follow a guessed handle.
         card = None
         card_result = None
         item_id = _id(items[0], case["item_id_field"]) if items else None
