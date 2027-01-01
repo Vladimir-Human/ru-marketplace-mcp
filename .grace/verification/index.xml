@@ -2908,6 +2908,7 @@
     <test file="scripts/test_provider_budget.py" name="test_isolated_load_and_explicit_cdp_fallback_share_one_total" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_provider_budget.py" name="test_missing_provider_hook_rolls_back_legacy_hooks" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_provider_budget.py" name="test_same_origin_fetch_costs_one_more_request_not_two" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_provider_budget.py" name="test_same_tab_catalog_move_is_another_request_but_opening_is_counted_once" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_provider_budget.py" name="test_uninstrumented_adapter_is_not_live_capable" requirements="R-LIVE-BUDGET" />
   </requirement>
   <requirement id="R-LIVE-MATRIX" kind="requirement" state="tested">
@@ -3147,6 +3148,7 @@
     <test file="packages/megamarket-connector/tests/test_one_load.py" name="test_xpvnsulc_is_a_human_challenge_not_a_standing_refusal" requirements="R-MEGAMARKET-ONE-LOAD" />
     <test file="packages/megamarket-connector/tests/test_server.py" name="test_card_failed_envelope_never_becomes_requested_id_success" requirements="R-MEGAMARKET-ONE-LOAD" />
     <test file="packages/megamarket-connector/tests/test_server.py" name="test_post_maps_http_refusal_to_rate_limited" requirements="R-MEGAMARKET-ONE-LOAD" />
+    <test file="scripts/test_provider_budget.py" name="test_same_tab_catalog_move_is_another_request_but_opening_is_counted_once" requirements="R-MEGAMARKET-ONE-LOAD.tab" />
   </requirement>
   <requirement id="R-METRICS" kind="requirement" state="tested">
     <test file="scripts/test_metrics_snapshot.py" name="test_a_failing_source_is_recorded_and_the_rest_still_count" requirements="R-METRICS" />

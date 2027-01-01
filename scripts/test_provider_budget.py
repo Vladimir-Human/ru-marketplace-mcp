@@ -3,7 +3,7 @@
 # PURPOSE: Prove ledger admission and cold-call estimates for default and alternative browser providers.
 # SCOPE: Offline, disposable file ledger; replace only the clock and browser/host boundaries.
 # DEPENDS: M-LIVE-BUDGET; M-LIVE-AUDIT; M-LIVE-MATRIX; M-PROVIDERS; M-BROWSER-BRIDGE; M-PLAYWRIGHT-PROVIDER; pytest.
-# LINKS: R-LIVE-BUDGET; R-LIVE-PAUSE; R-BROWSER-PROVIDER; R-BROWSER-BRIDGE; R-LIVE-MATRIX.guard; R-LIVE-AUDIT.plans.
+# LINKS: R-LIVE-BUDGET; R-LIVE-PAUSE; R-BROWSER-PROVIDER; R-BROWSER-BRIDGE; R-LIVE-MATRIX.guard; R-LIVE-AUDIT.plans; R-MEGAMARKET-ONE-LOAD.tab.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # rig: Record would-be outbound reads and use deterministic gap accounting.
@@ -189,6 +189,60 @@ def test_default_cdp_compare_observation_cannot_underprice_the_next_read():
 
 
 # END_BLOCK_DEFAULT_CDP_FETCHES
+
+
+# START_BLOCK_REPEATED_NAVIGATION
+@pytest.mark.req("R-LIVE-BUDGET", "R-MEGAMARKET-ONE-LOAD.tab")
+@pytest.mark.parametrize("raw", [False, True], ids=["page", "raw"])
+@pytest.mark.parametrize("cap", [1, 2], ids=["refused", "booked"])
+def test_same_tab_catalog_move_is_another_request_but_opening_is_counted_once(rig, monkeypatch, raw, cap):
+    from megamarket_connector import server
+
+    home = "https://megamarket.ru/"
+    catalog = home + "catalog/?q=private-query"
+    page_type = chrome_cdp._RawCdpPage if raw else Page
+    move = "goto_and_status" if raw else "goto"
+    hook = "_raw_cdp_page" if raw else "_playwright_page"
+
+    async def wait(*args):
+        pass
+
+    async def goto(self, url, **options):
+        self.url = url
+        rig.calls.append((url, options, rig.clock.now))
+        return 200 if raw else SimpleNamespace(status=200, headers={})
+
+    @asynccontextmanager
+    async def visit(url):
+        page = SimpleNamespace(wait_for_timeout=wait)
+        setattr(page, move, getattr(page_type, move).__get__(page))
+        await getattr(page, move)(url)
+        yield page
+
+    monkeypatch.setattr(server, "_polite_wait", wait)
+    monkeypatch.setattr(server, "asyncio", SimpleNamespace(sleep=wait))
+    monkeypatch.setattr(page_type, move, goto)
+    monkeypatch.setattr(chrome_cdp, hook, visit)
+    meter = rig.install(per_source=cap)
+
+    async def run():
+        async with getattr(chrome_cdp, hook)(home) as page:
+            if cap == 1:
+                with pytest.raises(live_budget.BudgetExhausted, match="megamarket: 1/1"):
+                    await server._navigate_catalog(page, catalog)
+            else:
+                assert await server._navigate_catalog(page, catalog) == catalog
+
+    asyncio.run(run())
+    options = {} if raw else {"wait_until": "domcontentloaded", "timeout": 20000}
+    assert rig.calls == [(home, {}, 1000.0), (catalog, options, 1003.0)][:cap]
+    assert meter.refused == (["megamarket"] if cap == 1 else [])
+    rows = rig.ledger.load()
+    assert [row["group"] for row in rows] == ["megamarket"] * cap
+    assert "private-query" not in str(rows)
+
+
+# END_BLOCK_REPEATED_NAVIGATION
 
 
 class Reader:

@@ -42,6 +42,7 @@ START_MODULE_MAP
   is_loopback          local CDP hosts that are not counted
   _fetch_url           charge explicit browser fetches to the page origin or the named API host
   _window_open_url     the URL a window.open() evaluation would load
+  _install_chrome_cdp  charge entry, subsequent navigation within the owned page, fetches and popups
   _ledger_lock         the cross-process lock around the ledger file
   _install_browser_providers  charge isolated navigation and catalog reader calls; refuse unmetered providers
   install              reject unsafe limits before wrapping any hook; fail loudly on a missing hook
@@ -746,17 +747,45 @@ def _install_chrome_cdp(budget: Budget, restores: list[tuple[Any, str, Any, Any]
     # import open_owned_popup by name; it delegates here at call time.
     raw_owned_popup = _hook(chrome_cdp, "_raw_owned_popup", "mcp_core.transport.chrome_cdp._raw_owned_popup")
 
+    # The initial navigation happens inside the page factory and is already booked.
+    # Only bill later gotos while the connector controls the yielded page.
+    active_pages: set[int] = set()
+
+    @contextlib.contextmanager
+    def in_use(page: Any) -> Iterator[None]:
+        active_pages.add(id(page))
+        try:
+            yield
+        finally:
+            active_pages.discard(id(page))
+
+    def hook_navigation(owner: Any, method: str) -> None:
+        label = f"{owner.__name__}.{method}"
+        goto = _hook(owner, method, label)
+
+        async def counted(self: Any, url: str, *args: Any, **kwargs: Any) -> Any:
+            if id(self) in active_pages:
+                await budget.reserve_async("chrome-navigate", _provider_origin(url))
+            return await goto(self, url, *args, **kwargs)
+
+        _replace(owner, method, counted, restores, label)
+
+    hook_navigation(Page, "goto")
+    hook_navigation(chrome_cdp._RawCdpPage, "goto_and_status")
+
     @contextlib.asynccontextmanager
     async def counted_playwright_page(url: str, *args: Any, **kwargs: Any) -> Any:
         await budget.reserve_async("chrome-load", url)
         async with playwright_page(url, *args, **kwargs) as page:
-            yield page
+            with in_use(page):
+                yield page
 
     @contextlib.asynccontextmanager
     async def counted_raw_cdp_page(url: str, *args: Any, **kwargs: Any) -> Any:
         await budget.reserve_async("chrome-load(raw)", url)
         async with raw_cdp_page(url, *args, **kwargs) as page:
-            yield page
+            with in_use(page):
+                yield page
 
     @contextlib.asynccontextmanager
     async def counted_raw_owned_popup(opener: Any, url: str, *args: Any, **kwargs: Any) -> Any:
