@@ -16,7 +16,7 @@
     "packages/wb-connector/src/wb_connector/server.py::wb_reviews": 157,
     "packages/wb-connector/src/wb_connector/server.py::wb_search": 249,
     "packages/yandex-connector/src/yandex_connector/server.py::yandex_selfcheck": 157,
-    "packages/yandex-connector/src/yandex_connector/ssr.py::parse_search": 233
+    "packages/yandex-connector/src/yandex_connector/ssr.py::parse_search": 102
   },
   "pure": [
     "packages/apteka-connector/src/apteka_connector/extract.py",

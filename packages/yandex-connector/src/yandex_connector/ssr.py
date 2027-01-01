@@ -56,11 +56,14 @@ whenever the collections are missing — before the thinner schema.org fallback.
 # START_MODULE_CONTRACT
 # PURPOSE: Parse Yandex SSR product/card data without review author identity.
 # SCOPE: Pure fixture-tested state extraction; retain product, shop, price and review facts.
-# DEPENDS: stdlib html,json,math,re,typing; mcp_core.resilience.
-# LINKS: M-YANDEX; R-NO-PERSONAL-DATA.removed.
+# DEPENDS: stdlib; mcp_core.challenge, kit, resilience, sources.
+# LINKS: M-YANDEX; R-NO-PERSONAL-DATA.removed; R-YANDEX-MONEY-PARSING; R-YANDEX-HONEST-EMPTY.
+# KEYWORDS: productShowPlace, productSnippetId, withDiscount, yaBank.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# parse_search/parse_card: Extract native product rows and cards.
+# parse_search: Select search results and preserve the page order and metadata.
+# _collection_items: Join ordered places to snippets and offers, retaining refused price details.
+# parse_card: Extract a native product card.
 # parse_reviews: Extract review content, ratings, dates, votes and photos, never author names.
 # END_MODULE_MAP
 
@@ -750,6 +753,7 @@ def card_url(product_id: Any, slug: Any = None) -> str:
     return f"https://market.yandex.ru/card/{slug or CARD_SLUG_PLACEHOLDER}/{product_id}"
 
 
+# START_BLOCK_SEARCH_RESULTS
 def parse_search(html: str) -> dict[str, Any]:
     """Parse a search results page into products plus result metadata.
 
@@ -815,13 +819,7 @@ def parse_search(html: str) -> dict[str, Any]:
         result["status"] = ParseStatus.EMPTY if EMPTY_RESULT_MARKER in html else ParseStatus.NO_PRODUCTS_FOUND
         return result
 
-    offers = _as_dict(collections.get("offer"))
-    products = _as_dict(collections.get("product"))
-    snippets = _as_dict(collections.get("productSnippet"))
-    shops = _as_dict(collections.get("shop"))
-    vendors = _as_dict(collections.get("vendor"))
     show_places = _as_dict(collections.get("productShowPlace"))
-    offer_places = _as_dict(collections.get("offerShowPlace"))
     visible_entities = _as_dict(collections.get("visibleEntity"))
     search_results = _as_dict(collections.get("searchResult"))
 
@@ -844,6 +842,22 @@ def parse_search(html: str) -> dict[str, Any]:
     else:
         places = [place for place in show_places.values() if isinstance(place, dict)]
 
+    result["items"] = _collection_items(collections, places)
+    if not result["items"]:
+        result["status"] = ParseStatus.EMPTY if EMPTY_RESULT_MARKER in html else ParseStatus.NO_PRODUCTS_FOUND
+    return result
+
+
+def _collection_items(collections: dict[str, Any], places: list[Any]) -> list[dict[str, Any]]:
+    """Build search rows in page order, keeping distinct snippets for the same product."""
+    offers = _as_dict(collections.get("offer"))
+    products = _as_dict(collections.get("product"))
+    snippets = _as_dict(collections.get("productSnippet"))
+    shops = _as_dict(collections.get("shop"))
+    vendors = _as_dict(collections.get("vendor"))
+    offer_places = _as_dict(collections.get("offerShowPlace"))
+
+    items: list[dict[str, Any]] = []
     seen: set[Any] = set()
     for place in places:
         if not isinstance(place, dict):
@@ -968,11 +982,11 @@ def parse_search(html: str) -> dict[str, Any]:
             row["price_with_plus_text"] = plus_refused
         if old_refused:
             row["price_old_text"] = old_refused
-        result["items"].append(row)
+        items.append(row)
+    return items
 
-    if not result["items"]:
-        result["status"] = ParseStatus.EMPTY if EMPTY_RESULT_MARKER in html else ParseStatus.NO_PRODUCTS_FOUND
-    return result
+
+# END_BLOCK_SEARCH_RESULTS
 
 
 def _rating_from_snippets(merged: dict[str, Any]) -> dict[str, Any]:
