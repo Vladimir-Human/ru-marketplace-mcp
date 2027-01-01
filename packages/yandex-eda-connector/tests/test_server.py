@@ -50,6 +50,30 @@ async def test_eda_version_tools_and_docstrings() -> None:
         assert tool.annotations.destructiveHint is False
 
 
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices", "R-NO-FABRICATION")
+async def test_eda_open_shop_does_not_confirm_item_stock(monkeypatch):
+    payload = _load("search_milk.json")
+    opened, closed = payload["blocks"][0]["payload"]
+    unknown, available, sold = opened["items"]
+    del unknown["in_stock"]
+    del available["in_stock"]
+    available["available"] = True
+    sold["available"] = False  # Overrides a positive count.
+    closed["available"] = False
+    closed["items"][0]["available"] = True
+
+    async def post(url, label, body):
+        return payload
+
+    monkeypatch.setattr(server, "_post_json", post)
+    result = await server.yandex_eda_search("молоко")
+    assert result.meta.healthy and result.count == 6 and result.stores_count == 2
+    first, second, *unavailable = result.items
+    assert first.in_stock is None and first.is_available is None and first.price_rub == 125
+    assert second.in_stock is None and second.is_available is True and second.price_rub == 208
+    assert all(item.is_available is False and item.price_rub is None for item in unavailable)
+
+
 @pytest.mark.req("R-YANDEX-EDA-CONNECTOR.js-and-transport", "R-CACHE-VALIDATED.recovery")
 @pytest.mark.parametrize("kind", ["wrapped", "partial", "places", "entry", "empty", "header", "restaurant", "sold"])
 async def test_eda_structural_search_recovers_inside_ttl(monkeypatch, kind):

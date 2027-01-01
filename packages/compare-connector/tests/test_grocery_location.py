@@ -5,8 +5,10 @@ PURPOSE: Compare checkout points, preserve requested vs quoted ids, never assert
 SCOPE: Pinned captures, domain controls and simulated I/O only. No browser or marketplace access.
 DEPENDS: compare_connector.grocery_location, server; mcp_core.cache; pytest; httpx.MockTransport.
 LINKS: M-COMPARE-GROCERY-LOCATION; M-ADAPTERS-GROCERY; R-GROCERY-LOCATION; R-COMPARE-BASKET.store.
+       M-YANDEX-EDA-PARSER; R-YANDEX-EDA-CONNECTOR.prices; R-NO-FABRICATION.
 END_MODULE_CONTRACT
 START_MODULE_MAP
+  test_eda_strict_ranking_requires_item_stock: A store opening cannot qualify an unconfirmed item.
   test_*: Legacy and targeted searches, conflicting/unknown locations, concurrency, cache and privacy.
 END_MODULE_MAP
 """
@@ -332,6 +334,29 @@ async def test_adjacent_coordinates_do_not_share_a_rounded_cache_entry(monkeypat
                 assert {o.store_key for o in offers} == {"perekryostok_dn3hm", "pyaterochka_qygwe"}
                 assert all(o.product_id.startswith(o.store_key + "/") for o in offers)
     assert seen == [(1.234541, -2.345678), (1.234542, -2.345678)]
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices", "R-NO-FABRICATION")
+async def test_eda_strict_ranking_requires_item_stock(monkeypatch):
+    native = server.SOURCES["yandex_eda"]
+    payload = _capture("yandex_eda")
+    del payload["blocks"][0]["payload"][0]["items"][0]["in_stock"]
+
+    async def replay(url, label, body):
+        return payload
+
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "yandex_eda")
+    monkeypatch.setenv("COMPARE_AUTO_CBR_FX", "0")
+    monkeypatch.delenv("COMPARE_GROCERY_LOCATION", raising=False)
+    monkeypatch.setattr(server, "try_record_observations", lambda _: None)
+    monkeypatch.setattr(native, "_post_json", replay)
+    monkeypatch.setattr(native, "_cache", TTLCache(ttl_s=60))
+
+    normal = await server.compare_prices("молоко", sources=["yandex_eda"], per_source_limit=2)
+    strict = await server.compare_prices("молоко", sources=["yandex_eda"], per_source_limit=2, in_stock_only=True)
+    assert normal.cheapest.price_rub == 125
+    assert strict.cheapest.price_rub == 208
+    assert normal.cheapest.in_stock is None and strict.cheapest.in_stock is True
 
 
 def _mock_eda_http(monkeypatch, handler):

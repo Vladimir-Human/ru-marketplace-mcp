@@ -35,6 +35,7 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # parse_approval_rating: Parse Yandex Eda approval string ('92% (1785)') into (approval_percent, review_count).
 # parse_pack_weight: Parse pack/quantum weight text and weight_data into typed amount, unit and weighted flag.
 # parse_fts_search_response: Flag unreadable places and shop slugs, but skip restaurants and no-results suggestions.
+# _fts_item_to_out: A closed shop rules out a sale; an open shop alone cannot confirm item stock.
 # _has_conditional_markers: First-order, Pay and Plus prices are conditional, not proof of a specific method.
 # _reported_place: Match an independent place.slug; a routing argument alone never establishes the quoted store.
 # parse_place_search_response / parse_card_response: Keep handles usable, mark absent evidence and reject mismatches.
@@ -534,7 +535,7 @@ def _fts_item_to_out(
     is_available: bool | None
     if store_available is False or in_stock == 0 or raw.get("available") is False:
         is_available = False
-    elif store_available is True or (in_stock is not None and in_stock > 0) or raw.get("available") is True:
+    elif (in_stock is not None and in_stock > 0) or raw.get("available") is True:
         is_available = True
     else:
         is_available = None

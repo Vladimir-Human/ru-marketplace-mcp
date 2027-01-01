@@ -3572,6 +3572,7 @@
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_price_never_scores_and_budget_is_a_separate_pack_constraint" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_unambiguous_labelled_oil_grade_not_blends_or_conflicting_claims" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_grocery_advisor.py" name="test_unpriced_quality_leader_criteria_uncertainty_and_handoff" requirements="R-NO-FABRICATION" />
+    <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_eda_strict_ranking_requires_item_stock" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_native_store_mismatch_is_diagnosed_and_not_cached" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_only_explicit_depot_absence_is_negative_delivery_evidence" requirements="R-NO-FABRICATION" />
     <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_requested_code_is_not_evidence_on_a_magnit_row" requirements="R-NO-FABRICATION" />
@@ -3789,6 +3790,7 @@
     <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_search_identifies_page_count_without_an_overall_total" requirements="R-NO-FABRICATION" />
     <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_v9_search_distinguishes_page_count_from_overall_total" requirements="R-NO-FABRICATION" />
     <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_card_and_search_official_api_discover_business_and_parse_mappings" requirements="R-NO-FABRICATION" />
+    <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_open_shop_does_not_confirm_item_stock" requirements="R-NO-FABRICATION" />
     <test file="scripts/test_benchmark_feedback.py" name="test_unspecified_basket_cost_cannot_be_relabelled_as_a_split_or_a_single" requirements="R-NO-FABRICATION" />
   </requirement>
   <requirement id="R-NO-MCP-LOGGING" kind="requirement" state="tested">
@@ -5144,6 +5146,7 @@
   <requirement id="R-YANDEX-EDA-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_conflicting_place_is_not_an_unreported_place" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/compare-connector/tests/test_eda_place.py" name="test_eda_routing_survives_without_a_returned_store" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
+    <test file="packages/compare-connector/tests/test_grocery_location.py" name="test_eda_strict_ranking_requires_item_stock" requirements="R-YANDEX-EDA-CONNECTOR.prices" />
     <test file="packages/marketplace-connector/tests/test_basket_lines.py" name="test_weighted_stock_counts_sale_quanta_not_kilograms" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_card_fetch_js_returns_json_string_and_enforces_utf8_byte_cap_in_node" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_parser_and_js.py" name="test_eda_card_strict_id_and_place_mismatch" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
@@ -5160,6 +5163,7 @@
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_card_via_render_json_and_smartcaptcha_and_429" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_cdp_timeouts_abort_and_bad_status_classified_properly" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_http_429_cooldown_no_retry_and_smartcaptcha" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
+    <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_open_shop_does_not_confirm_item_stock" requirements="R-YANDEX-EDA-CONNECTOR.prices" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_search_caches_healthy_and_rejects_drift_from_cache" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_selfcheck_bypasses_cache_and_gates_on_price" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_selfcheck_picks_priced_canary_and_gates_on_health_warnings" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
