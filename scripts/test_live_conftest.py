@@ -28,7 +28,8 @@ def _conftest() -> Any:
 
 @pytest.mark.req("R-LIVE-BUDGET")
 def test_an_offline_selection_imports_no_budget(monkeypatch: Any) -> None:
-    sys.modules.pop("live_budget", None)
+    # Restore the very module the doctor and live_check imported before collection.
+    monkeypatch.delitem(sys.modules, "live_budget", raising=False)
     conftest = _conftest()
 
     class OfflineItem:

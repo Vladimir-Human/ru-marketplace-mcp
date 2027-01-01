@@ -857,6 +857,33 @@ def test_unmeasured_calls_cost_one_and_exact_36_boundary_is_allowed(matrix_edges
     assert len(live_budget.Ledger(edge.root / "ledger.json").load()) == 36
 
 
+@pytest.mark.req("R-LIVE-MATRIX.guard", "R-LIVE-MATRIX.probes")
+@pytest.mark.parametrize("cold", [True, False])
+def test_omitted_card_does_not_validate_a_priced_listing(matrix_edges: MatrixEdges, cold: bool) -> None:
+    edge = matrix_edges
+    if cold:
+        assert edge.run() == 0
+    else:
+        subset = SOURCE_NAMES[:15]
+        costs = dict.fromkeys(subset, (1, 1))
+        costs.update(ozon=(5, 2), avito=(1, 5), lamoda=(1, 3))
+        edge.seed_history([_history_row(s, listing_requests=a, card_requests=b) for s, (a, b) in costs.items()])
+        edge.costs.update(
+            {(s, k): cost for s, pair in costs.items() for k, cost in zip(("listing", "card"), pair, strict=True)}
+        )
+        assert edge.run("--only", ",".join(subset)) == 0
+    current = edge.rows()[-(len(SOURCE_NAMES) if cold else len(subset)) :]
+    omitted = [r for r in current if r["card"] is None and r["listing"]["state"] == "healthy"]
+    assert omitted
+    if cold:
+        assert all(r["card"] is None for r in current)
+    else:
+        assert {r["source"] for r in omitted} == {"ozon", "avito"}
+        assert any(r["state"] == "healthy" for r in current)
+    assert all(not edge.matrix._measured(r) and r["listing_card_delta"] is None for r in omitted)
+    assert {(r["state"], r["error_code"]) for r in omitted} == {("inconclusive", "card_not_planned")}
+
+
 @pytest.mark.req("R-LIVE-MATRIX")
 @pytest.mark.req("R-LIVE-MATRIX.guard")
 def test_stop_rule_drops_cards_by_highest_total_source_cost_until_plan_fits(

@@ -454,6 +454,33 @@ def test_two_installs_share_one_ledger_file(
 
 
 @pytest.mark.req("R-LIVE-BUDGET")
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [("TOTAL", "41"), ("PER_SOURCE", "9"), ("GAP_S", "2.999"), ("GAP_S", "nan"), ("GAP_S", "inf")],
+)
+@pytest.mark.parametrize("explicit", [True, False])
+def test_install_never_weakens_live_limits(tmp_path, monkeypatch, setting, value, explicit):
+    name = "LIVE_BUDGET_" + setting
+    path = tmp_path / "ledger.json"
+    monkeypatch.setenv("LIVE_BUDGET_LEDGER", str(path))
+    monkeypatch.setenv(name, value)
+    monkeypatch.setattr(live_budget, "_install_httpx", lambda *_: pytest.fail("limits must precede hooks"))
+    with pytest.raises(ValueError, match=name):
+        live_budget.install(live_budget.Budget.from_env() if explicit else None)
+    assert live_budget.installed_budget() is None and not path.exists()
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+@pytest.mark.parametrize("limits", [(40, 8, 3), (7, 2, 4.5)])
+def test_install_preserves_stricter_live_limits(tmp_path, monkeypatch, limits):
+    monkeypatch.setenv("LIVE_BUDGET_LEDGER", str(tmp_path / "ledger.json"))
+    for name, value in zip(("TOTAL", "PER_SOURCE", "GAP_S"), limits, strict=True):
+        monkeypatch.setenv("LIVE_BUDGET_" + name, str(value))
+    active = live_budget.install()
+    assert (active.total, active.per_source, active.gap_s) == limits
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
 def test_limits_and_ledger_path_come_from_the_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LIVE_BUDGET_TOTAL", "7")
     monkeypatch.setenv("LIVE_BUDGET_PER_SOURCE", "3")

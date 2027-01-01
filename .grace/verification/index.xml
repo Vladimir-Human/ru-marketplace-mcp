@@ -2767,6 +2767,7 @@
     <test file="scripts/test_live_audit.py" name="test_trigger_waits_for_eight_compare_calls" requirements="R-LIVE-AUDIT.timing" />
     <test file="scripts/test_live_audit.py" name="test_unconfirmed_place_cannot_validate_audit_price" requirements="R-LIVE-AUDIT.capture,R-LIVE-AUDIT.checks" />
     <test file="scripts/test_live_audit.py" name="test_wb_uses_longest_cost_guarded_prefix" requirements="R-LIVE-AUDIT.plans" />
+    <test file="scripts/test_live_check.py" name="test_live_entrypoints_reject_relaxed_limits_before_dispatch" requirements="R-LIVE-AUDIT.child" />
   </requirement>
   <requirement id="R-LIVE-BUDGET" kind="requirement" state="tested">
     <test file="packages/ozon-connector/tests/test_open_card.py" name="test_composer_reraises_budget_exhausted_and_omits_empty_last_error" requirements="R-LIVE-BUDGET" title="_fetch_composer never swallows live_budget.BudgetExhausted; err_limit=0 omits trailing Last error." />
@@ -2783,6 +2784,8 @@
     <test file="scripts/test_live_budget.py" name="test_an_in_page_fetch_is_counted" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_archive_snapshot_tolerates_missing_stage_in_finally" requirements="R-LIVE-BUDGET" title="Missing staging file during finally cleanup must not mask an OSError with FileNotFoundError." />
     <test file="scripts/test_live_budget.py" name="test_counting_per_group_and_loopback_is_free" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_budget.py" name="test_install_never_weakens_live_limits" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_budget.py" name="test_install_preserves_stricter_live_limits" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_limits_and_ledger_path_come_from_the_environment" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_pause_added_during_wait_prevents_dispatch_but_keeps_the_booking" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_reset_archive_is_independent_when_removing_active_name_fails" requirements="R-LIVE-BUDGET" />
@@ -2801,6 +2804,7 @@
     <test file="scripts/test_live_budget.py" name="test_two_installs_share_one_ledger_file" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_budget.py" name="test_yandex_eda_card_fetch_is_reserved_before_evaluation" requirements="R-LIVE-BUDGET" title="The real generated card extractor reserves its relative POST separately from the navigation." />
     <test file="scripts/test_live_budget.py" name="test_yandex_eda_card_fetch_matching_is_narrow" requirements="R-LIVE-BUDGET" />
+    <test file="scripts/test_live_check.py" name="test_live_entrypoints_reject_relaxed_limits_before_dispatch" requirements="R-LIVE-BUDGET" />
     <test file="scripts/test_live_conftest.py" name="test_a_live_selection_installs_the_budget_on_the_repository_ledger" requirements="R-LIVE-BUDGET" title="The live branch must count the requests it makes (audit S4-F13)." />
     <test file="scripts/test_live_conftest.py" name="test_a_live_test_the_budget_refused_is_reported_skipped" requirements="R-LIVE-BUDGET" title="A doctor run can spend the budget on the shared ledger, so a live test" />
     <test file="scripts/test_live_conftest.py" name="test_an_offline_selection_imports_no_budget" requirements="R-LIVE-BUDGET" />
@@ -2848,6 +2852,7 @@
     <test file="scripts/test_live_matrix.py" name="test_missing_native_key_never_falls_back_to_product_id" requirements="R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_native_card_scope_must_match" requirements="R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_needs_human_stops_that_source_but_continues_the_matrix" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
+    <test file="scripts/test_live_matrix.py" name="test_omitted_card_does_not_validate_a_priced_listing" requirements="R-LIVE-MATRIX.guard,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_only_a_returned_listing_replaces_cached_ids" requirements="R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_only_and_skip_select_canonical_sources" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.probes" />
     <test file="scripts/test_live_matrix.py" name="test_ozon_listing_expected_cost_is_newest_known_or_seed_three" requirements="R-LIVE-MATRIX,R-LIVE-MATRIX.guard" />

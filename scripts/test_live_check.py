@@ -163,6 +163,33 @@ def test_a_usage_failure_exits_4_not_the_doctors_blocked_code(
     assert live_check.main(argv) == 4
 
 
+@pytest.mark.req("R-LIVE-BUDGET", "R-LIVE-AUDIT.child")
+@pytest.mark.parametrize("child", [True, False])
+def test_live_entrypoints_reject_relaxed_limits_before_dispatch(tmp_path, monkeypatch, fake_doctor, child):
+    import audit_server
+
+    path, marker = tmp_path / "ledger.json", tmp_path / "ready.json"
+    monkeypatch.setenv("LIVE_BUDGET_LEDGER", str(path))
+    monkeypatch.setenv("LIVE_AUDIT_HOOK_FILE", str(marker))
+    monkeypatch.setenv("LIVE_AUDIT_NONCE", "fixture")
+    monkeypatch.setenv("LIVE_BUDGET_GAP_S", "1.5")
+    for name in ("MCP_TRANSPORT", "MARKETPLACE_SOURCES", "CHROME_CHALLENGE_HANDOFF_S"):
+        monkeypatch.setenv(name, "")
+    monkeypatch.setattr(audit_server.runpy, "run_path", lambda *_a, **_kw: pytest.fail("child target invoked"))
+
+    async def fake_preflight():
+        return True
+
+    monkeypatch.setattr(live_check, "_preflight", fake_preflight)
+    if child:
+        with pytest.raises(ValueError, match="LIVE_BUDGET_GAP_S"):
+            audit_server.main(["--target", str(tmp_path / "fake.py")])
+    else:
+        assert live_check.main(["doctor"]) == 4
+    assert not fake_doctor and not marker.exists() and not path.exists()
+    assert live_budget.installed_budget() is None
+
+
 def test_a_failed_budget_install_exits_4(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

@@ -594,7 +594,7 @@ def main(argv: list[str]) -> int:
         with _quiet_diagnostics() if matrix_mode else contextlib.nullcontext():
             budget = live_budget.install()
     except Exception as exc:
-        if not matrix_mode and not isinstance(exc, AttributeError):
+        if not matrix_mode and not isinstance(exc, (AttributeError, ValueError)):
             raise
         message = f"{label}: budget setup failed" if matrix_mode else f"live budget cannot be installed: {exc}"
         print(message, file=sys.stderr)

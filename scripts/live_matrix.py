@@ -570,7 +570,9 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
         state, error_code = listing["state"], listing["error_code"]
         if state == "healthy" and card is not None:
             state, error_code = card["state"], card["error_code"]
-        elif state == "healthy" and source in cards and item_id is None:
+        elif state == "healthy" and source not in cards:
+            state, error_code = "inconclusive", "card_not_planned"
+        elif state == "healthy" and item_id is None:
             state, error_code = "inconclusive", "missing_item_id"
         row = {
             "run_id": run_id,

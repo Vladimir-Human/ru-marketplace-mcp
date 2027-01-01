@@ -9,7 +9,8 @@ transports, and why ``install()`` refuses to continue when a hook point has
 moved instead of silently counting nothing.
 
 Limits come from ``LIVE_BUDGET_TOTAL``, ``LIVE_BUDGET_PER_SOURCE`` and
-``LIVE_BUDGET_GAP_S``. The ledger lives in memory, or in the JSON file named by
+``LIVE_BUDGET_GAP_S``. Only stricter or equal limits may be installed.
+The ledger lives in memory, or in the JSON file named by
 ``LIVE_BUDGET_LEDGER`` (atomic replace), so several ``live_check.py`` commands
 share one run. Two processes share one file too (``pytest -m live`` next to
 ``live_check.py``), so the file is read and written under a lock file next to
@@ -42,7 +43,7 @@ START_MODULE_MAP
   _window_open_url     the URL a window.open() evaluation would load
   _ledger_lock         the cross-process lock around the ledger file
   _install_browser_providers  charge isolated navigation and catalog reader calls; refuse unmetered providers
-  install              wrap every hook point, loudly on a missing one
+  install              reject unsafe limits before wrapping any hook; fail loudly on a missing hook
   uninstall            restore the wrapped methods
 END_MODULE_MAP
 END_MODULE_CONTRACT
@@ -178,6 +179,8 @@ def _env_number(name: str, default: int | float, cast: Callable[[str], int | flo
         value = cast(raw)
     except ValueError:
         raise ValueError(f"{name} must be a number, got {raw!r}") from None
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"{name} must be finite")
     if value <= 0:
         raise ValueError(f"{name} must be positive, got {raw!r}")
     return value
@@ -817,6 +820,13 @@ def install(budget: Budget | None = None) -> Budget:
         return _installation.budget
 
     active = budget if budget is not None else Budget.from_env()
+    # Standalone ledger simulations may use other clocks and caps. No live hook may do so.
+    if type(active.total) is not int or not 0 <= active.total <= DEFAULT_TOTAL:
+        raise ValueError(f"LIVE_BUDGET_TOTAL cannot exceed {DEFAULT_TOTAL}")
+    if type(active.per_source) is not int or not 0 <= active.per_source <= DEFAULT_PER_SOURCE:
+        raise ValueError(f"LIVE_BUDGET_PER_SOURCE cannot exceed {DEFAULT_PER_SOURCE}")
+    if not math.isfinite(active.gap_s) or active.gap_s < DEFAULT_GAP_S:
+        raise ValueError(f"LIVE_BUDGET_GAP_S must be finite and at least {DEFAULT_GAP_S}")
     restores: list[tuple[Any, str, Any, Any]] = []
     try:
         _install_httpx(active, restores)
