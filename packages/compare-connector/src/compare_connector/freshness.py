@@ -2,11 +2,11 @@
 
 # START_MODULE_CONTRACT
 # PURPOSE: Distinguish connector loads, shop times and explicit card checks; retain unconfirmed quotes with warnings.
-# KEYWORDS: source interruption, human confirmation, Ozon Global, AliExpress, item price, receipt age.
+# KEYWORDS: source interruption, human confirmation, Ozon Global, AliExpress, item price, receipt age, sale step.
 # SCOPE: One source observation at a time; pure age/eligibility rules and bounded, injected compare_verify_offer calls.
-# DEPENDS: mcp_core.grocery_location,offer_context,resilience; compare_connector.decide,grocery_location,models_output,source_error,source_meta,unit_price,url_compare;
+# DEPENDS: mcp_core.grocery_location,offer_context,resilience; compare_connector.decide,grocery_location,grocery_pricing,models_output,source_error,source_meta,unit_price,url_compare;
 #          Pydantic; stdlib asyncio,collections.abc,datetime,functools,math,typing.
-# LINKS: M-COMPARE-FRESHNESS; M-COMPARE; M-COMPARE-UNIT-PRICE; M-OFFER-CONTEXT; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy;
+# LINKS: M-COMPARE-FRESHNESS; M-COMPARE; M-COMPARE-UNIT-PRICE; M-OFFER-CONTEXT; M-GROCERY-PRICING; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy;
 #        M-GROCERY-LOCATION; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence; R-COMPARE-BASKET.store; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness;
 #        R-OFFER-FRESHNESS.verification; R-OFFER-FRESHNESS.compatibility; R-COMPARE-CONDITIONAL-PRICE.verify; R-NO-FABRICATION.
 #        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon; R-COMPARE-BASKET.interruption; R-CHALLENGE-ACTION; R-COMPARE-BASKET.delivery.
@@ -18,7 +18,7 @@
 # recommendable: Additional freshness gate for a preselected candidate, never a replacement ranker.
 # _matches_requested_multipack: Require explicit count and total evidence for deal and watch queries.
 # _card_pack: Check title, separate pack labels and native fields together for comparison and deals.
-# _same_pack: Require a native Magnit step on both sides or the known size and structure of a fixed grocery pack.
+# _same_pack: Require the same price basis and native weight step or corroborate the known fixed pack and count.
 # _card_quote_rub: Verify the AliExpress or Ozon Global item amount, not its import-inclusive ranking estimate.
 # _same_listing: An Eda card must report the store; echoing the requested handle is not evidence.
 # _card_evidence: Match amount, identity, variant and store before retaining stock and method evidence separately.
@@ -46,7 +46,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from compare_connector.decide import _ranks_in_rubles
 from compare_connector.grocery_location import quoted_eda_place
-from compare_connector.grocery_pricing import native_scope, rechecked_promotions
+from compare_connector.grocery_pricing import native_scope, native_weight_terms, rechecked_promotions
 from compare_connector.models_output import DataOrigin, FreshnessStatus, MarketOffer, OfferFreshness, SourceOutcome
 from compare_connector.source_error import _source_error
 from compare_connector.source_meta import CARD_ARG_NAMES
@@ -474,24 +474,23 @@ def _card_pack(record: Mapping[str, Any]) -> tuple[str, dict[UnitName, float], d
 
 def _same_pack(offer: MarketOffer, record: Mapping[str, Any]) -> bool | None:
     """Distinguish contrary pack evidence (False) from insufficient proof (None)."""
-    terms = offer.sale_terms
-    if offer.source == "magnit" and terms.basis != "pack":
-        if terms.step_kg is None:
-            return None  # The adapter retains a weighed listing even when its shelf step is unknown.
-        # The price is per shelf step, not per kg. Stock in grams cannot confirm that step.
-        weighted, grams = record.get("is_weighted"), record.get("weight_g")
-        if weighted is False:
-            return False
-        if weighted is not True or (type(grams) is not int and type(grams) is not float) or not 0 < grams <= 1e12:
-            return None
-        return grams / 1000 == terms.step_kg
-    if offer.source not in GROCERY_CAPABILITIES or terms.basis != "pack":
+    if offer.source not in GROCERY_CAPABILITIES:
         return True
-    if (
-        record.get("package_type") == "weight"
-        or record.get("is_weighted") is True
-        or record.get("price_unit") in ("per_kg", "per_pack", "per_100g", "1 кг", "100 г")
-    ):
+    terms = offer.sale_terms
+    weighed = native_weight_terms(offer.source, record.get)
+    if terms.basis != "pack":
+        if weighed is None:
+            fixed = (
+                record.get("is_weighted") is False
+                or record.get("package_type") == "piece"
+                or record.get("price_unit") == "per_item"
+            )
+            return False if fixed else None
+        # Equal prices or stock counts cannot supply an absent step on either side.
+        if terms.step_kg is None or weighed.step_kg is None:
+            return None
+        return terms.basis == weighed.basis and terms.step_kg == weighed.step_kg
+    if weighed is not None:
         return False
 
     quoted = extract_quantities(offer.title)

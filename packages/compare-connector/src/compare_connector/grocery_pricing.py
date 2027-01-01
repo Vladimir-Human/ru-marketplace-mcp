@@ -1,14 +1,16 @@
 """Price one exact SKU without touching the regular comparison or assuming a shopper capability.
 
 START_MODULE_CONTRACT
-PURPOSE: Explain why a conditional cash rate does or does not apply to the requested number of packs.
+PURPOSE: Normalize native weight terms and explain when a conditional cash rate applies to a pack purchase.
 SCOPE: Pure, read-only domain inputs. No text scraping, account lookup, currency conversion or persistence.
-DEPENDS: conditional_summary, models_output, promotion_rules; stdlib collections.abc, dataclasses, decimal, math, re.
+DEPENDS: conditional_summary, models_output, promotion_rules, unit_price; stdlib collections.abc, dataclasses, decimal, math, re.
 LINKS: M-GROCERY-PRICING; M-COMPARE-CONDITIONAL-SUMMARY; R-GROCERY-PRICING.offer; R-GROCERY-PRICING.profile;
        R-COMPARE-GROCERY-DEALS.roles; R-COMPARE-CONDITIONAL-PRICE; R-YANDEX-PAY-WORDING; R-NO-FABRICATION.
-KEYWORDS: Х5 Клуб, combined minimum, coupon suffix, pack stock.
+       M-ADAPTERS-GROCERY; M-COMPARE-FRESHNESS; M-COMPARE-UNIT-PRICE; R-COMPARE-BASKET.lines; R-OFFER-FRESHNESS.verification.
+KEYWORDS: Х5 Клуб, combined minimum, coupon suffix, pack stock, selling quantum.
 END_MODULE_CONTRACT
 START_MODULE_MAP
+  native_weight_terms: Distinguish per-step quotes from per-kg rates and preserve native stock units.
   native_scope: Recover only supported complete native qualifiers; no deduction from matching numbers.
   x5_card_condition: Decode the complete card and optional pack minimum for both checkout and deal discovery.
   native_promotions: Interpret only existing typed price roles or named, source-specific condition fields.
@@ -22,13 +24,13 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
 from compare_connector.conditional_summary import summarize_conditional_savings
-from compare_connector.models_output import MarketOffer
+from compare_connector.models_output import MarketOffer, SaleTerms
 from compare_connector.promotion_rules import (
     MAX_OFFER_PROMOTIONS,
     MAX_UNITS,
@@ -43,6 +45,7 @@ from compare_connector.promotion_rules import (
     assess,
     kopecks,
 )
+from compare_connector.unit_price import extract_quantities
 
 # START_BLOCK_NATIVE_TERMS
 # These connectors give card_price_rub a single named loyalty meaning. VkusVill mixes different
@@ -55,6 +58,46 @@ _CARDS: dict[str, LoyaltyProgram] = {
     "av": "vkusomania",
     "dixy": "dixy_club",
 }
+_VARIABLE_UNITS = ("per_kg", "per_pack", "per_100g", "кг", "1 кг", "100 г", "л")
+
+
+def native_weight_terms(
+    source: str, read: Callable[[str], object], *, available: float | None = None, category: str = ""
+) -> SaleTerms | None:
+    """Normalize the same native fields for a search row and its card. None means no weight basis reported."""
+
+    def measure(key: str) -> float | None:
+        value = read(key)
+        if (type(value) is int or type(value) is float) and 0 < value <= 1e12:
+            return value
+        return None
+
+    unit = read("price_unit")
+    if source == "auchan" and unit == "per_kg":
+        step = measure("basket_step")
+        return SaleTerms(basis="weight_step", step_kg=step, available=available, stock_step=step, category=category)
+    if source == "metro" and unit == "per_pack":
+        step = measure("pack_size")
+        return SaleTerms(basis="weighed_pack", step_kg=step, available=available, stock_step=step)
+    if read("is_weighted") is True:
+        if source in ("magnit", "lenta") and (grams := measure("weight_g")) is not None:
+            step = grams / 1000
+            # Lenta can fill weight_g from net weight even when its selling unit states no quantity.
+            if source == "lenta" and extract_quantities(read("unit")) != {"kg": step}:
+                return SaleTerms(basis="weight_step")
+            # Magnit counts stock in grams; Lenta and Eda count sale units.
+            return SaleTerms(
+                basis="weighed_pack", step_kg=step, available=available, stock_step=grams if source == "magnit" else 1
+            )
+        if source == "yandex_eda" and (amount := measure("pack_amount")) is not None:
+            pack_unit = read("pack_unit")
+            if pack_unit in ("g", "kg"):
+                step = amount / 1000 if pack_unit == "g" else amount
+                return SaleTerms(basis="weighed_pack", step_kg=step, available=available)
+    elif read("package_type") != "weight" and unit not in _VARIABLE_UNITS:
+        return None
+    # A weight flag or a rate denominator alone establishes neither a fixed pack nor an order increment.
+    return SaleTerms(basis="weight_step")
 
 
 def native_scope(source: str, row: object) -> str | None:

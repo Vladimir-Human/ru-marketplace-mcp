@@ -1065,6 +1065,7 @@
     <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_restriction_belongs_to_the_chosen_sku_not_the_branch" requirements="R-COMPARE-BASKET.delivery" />
     <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_retained_basket_keeps_the_same_method_restriction" requirements="R-COMPARE-BASKET.delivery" />
     <test file="packages/compare-connector/tests/test_pickup_only.py" name="test_unpriced_pickup_does_not_make_delivery_an_alternative" requirements="R-COMPARE-BASKET.delivery" />
+    <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_verified_weight_step" requirements="R-COMPARE-BASKET.freshness,R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_card_limit_takes_precedence_in_quantity_and_delivery_checks" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_metro_tier_requires_matching_online_channel_minimum_and_pack_price" requirements="R-COMPARE-BASKET.lines" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_two_queries_cannot_borrow_a_single_boolean_card_stock_confirmation" requirements="R-COMPARE-BASKET.lines" />
@@ -3919,6 +3920,8 @@
     <test file="packages/compare-connector/tests/test_url_freshness.py" name="test_unknown_alternative_age_cannot_support_a_numeric_savings_claim" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_url_freshness.py" name="test_url_reselection_does_not_restore_a_previously_excluded_outlier" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_url_freshness.py" name="test_verification_refreshes_the_source_once_and_does_not_recheck_the_nested_results" requirements="R-OFFER-FRESHNESS.cache,R-OFFER-FRESHNESS.verification" />
+    <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_displayed_mass_alone_cannot_verify_a_weighed_quote" requirements="R-OFFER-FRESHNESS.verification" title="Lavka reports the same display amount as Eda, but not an identified price step." />
+    <test file="packages/compare-connector/tests/test_verified_sale_basis.py" name="test_verified_weight_step" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_a_serialized_price_without_its_internal_qualifiers_never_reuses_prior_proof" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_boolean_stock_cannot_prove_a_missing_bulk_quantity_or_overrule_zero" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_card_limit_takes_precedence_in_quantity_and_delivery_checks" requirements="R-OFFER-FRESHNESS.verification" />
