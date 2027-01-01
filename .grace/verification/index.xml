@@ -317,6 +317,7 @@
     <test file="packages/mcp-core/tests/test_tracing.py" name="test_http_attempts_and_budgeted_timeout_exclude_request_and_response" requirements="R-CACHE-AND-FAULT-ISOLATION.no-retry-429" />
     <test file="packages/mvideo-connector/tests/test_server.py" name="test_request_json_timeout_and_host_cooldown_propagation" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_nix_http_helpers_respect_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_customs_warnings_do_not_hide_a_repaired_card" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/perekrestok-connector/tests/test_server.py" name="test_429_host_cooldown_fast_fails_before_cdp_and_pacer_recovers" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_429_records_host_cooldown_and_fast_fails_before_opening_chrome" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/priceru-connector/tests/test_server.py" name="test_request_raw_respects_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
@@ -372,6 +373,11 @@
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_transient_live_offers_failure_warns_and_skips_cache" requirements="R-CACHE-VALIDATED" title="Transient view=offers failure keeps static prices with an explicit warning and skips cache." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_priceless_search_and_instock_card_never_poison_cache" requirements="R-CACHE-VALIDATED" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_rejected_card_is_not_cached_and_recovered_card_is_cached" requirements="R-CACHE-VALIDATED" />
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_customs_warnings_do_not_hide_a_repaired_card" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_failed_page_two_refresh_does_not_mix_review_batches" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_unhealthy_refresh_keeps_the_last_good_entry" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_unhealthy_reviews_do_not_hide_repaired_attribution" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_search_shape_loss_cannot_seed_or_replace_the_page" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_priceless_card_is_never_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_priceless_search_is_never_cached" requirements="R-CACHE-VALIDATED" />
     <test file="packages/taobao-connector/tests/test_card_extractor_live_dom.py" name="test_card_warns_then_recovers_before_caching" requirements="R-CACHE-VALIDATED" title="The same item must be read again until a single current CNY amount is available." />
@@ -387,6 +393,8 @@
     <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_wrong_row_dropped_without_penalizing_requested_subset" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_legacy_search_cannot_seed_unhealthy_cards_in_the_shared_cache" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/wb-connector/tests/test_helpers.py" name="test_cache_serves_a_repeated_validated_read" requirements="R-CACHE-VALIDATED" title="An agent walks the same SKU repeatedly; the second look must not re-hit WB." />
+    <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_card_without_everyday_price_never_seeds_or_replaces_cache" requirements="R-CACHE-VALIDATED.recovery" title="A Pay-only page is useful to this caller, not reusable as a verified card." />
+    <test file="packages/youla-connector/tests/test_server.py" name="test_card_rejects_foreign_listing_before_cache" requirements="R-CACHE-VALIDATED.recovery" title="A well-formed listing for another ID must neither escape nor replace a verified card." />
     <test file="packages/zdravcity-connector/tests/test_zdravcity.py" name="test_drift_response_never_cached" requirements="R-CACHE-VALIDATED" />
   </requirement>
   <requirement id="R-CAPTURE-MUTATION" kind="requirement" state="tested">
@@ -2530,6 +2538,8 @@
     <test file="packages/mcp-core/tests/test_guide_contracts.py" name="test_aliexpress_challenge_guide_matches_wire_error" requirements="R-GUIDE-CONTRACTS" title="R-GUIDE-CONTRACTS: x5sec is challenge_required, not transport_down." />
     <test file="packages/mcp-core/tests/test_guide_contracts.py" name="test_each_guide_matches_public_tool_answer" requirements="R-GUIDE-CONTRACTS" title="R-GUIDE-CONTRACTS: no undocumented or phantom serialized fields." />
     <test file="packages/mcp-core/tests/test_guide_contracts.py" name="test_price_and_partial_notes_match_wire" requirements="R-GUIDE-CONTRACTS" title="R-GUIDE-CONTRACTS: conditional, absent, partial and empty are different." />
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_failed_page_two_refresh_does_not_mix_review_batches" requirements="R-GUIDE-CONTRACTS" />
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_reviews_report_first_page_tier_when_later_tier_changes" requirements="R-GUIDE-CONTRACTS" />
     <test file="packages/ozon-connector/tests/test_seller.py" name="test_link_only_card_and_guide_on_mcp_wire" requirements="R-GUIDE-CONTRACTS" title="#382: a numeric storefront suffix does not identify the current offer." />
   </requirement>
   <requirement id="R-HEALTH-CONTRACT" kind="requirement" state="tested" gaps="G-REVIEW-FOLLOWUP-EXECUTION">
@@ -3698,6 +3708,11 @@
     <test file="packages/mcp-core/tests/test_cache_observations.py" name="test_nested_scopes_and_parallel_sources_never_exchange_observations" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/mcp-core/tests/test_cache_observations.py" name="test_read_hook_receives_only_hit_and_age_for_counted_lookups" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/mcp-core/tests/test_cache_observations.py" name="test_refresh_is_scoped_and_only_a_validated_load_replaces_the_last_good_card" requirements="R-OFFER-FRESHNESS.cache" />
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_failed_page_two_refresh_does_not_mix_review_batches" requirements="R-OFFER-FRESHNESS.cache" />
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_unhealthy_refresh_keeps_the_last_good_entry" requirements="R-OFFER-FRESHNESS.cache" />
+    <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_search_shape_loss_cannot_seed_or_replace_the_page" requirements="R-OFFER-FRESHNESS.cache" />
+    <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_card_without_everyday_price_never_seeds_or_replaces_cache" requirements="R-OFFER-FRESHNESS.cache" title="A Pay-only page is useful to this caller, not reusable as a verified card." />
+    <test file="packages/youla-connector/tests/test_server.py" name="test_card_rejects_foreign_listing_before_cache" requirements="R-OFFER-FRESHNESS.cache" title="A well-formed listing for another ID must neither escape nor replace a verified card." />
   </requirement>
   <requirement id="R-OFFICIAL-API-OPTIN" kind="requirement" state="tested">
     <test file="packages/avito-connector/tests/test_official_api.py" name="test_avito_keyless_default_unchanged" requirements="R-OFFICIAL-API-OPTIN.keyless-default" />
@@ -3878,11 +3893,13 @@
     <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_a_domestic_card_still_ranks_by_its_everyday_price" requirements="R-OZON-CUSTOMS-DUTY" />
     <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_a_duty_of_unknown_amount_also_leaves_the_offer_unranked" requirements="R-OZON-CUSTOMS-DUTY" />
     <test file="packages/compare-connector/tests/test_ozon_customs_duty.py" name="test_an_offer_with_a_customs_duty_ranks_by_landed_price_and_says_the_total" requirements="R-OZON-CUSTOMS-DUTY" />
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_customs_warnings_do_not_hide_a_repaired_card" requirements="R-OZON-CUSTOMS-DUTY.card" />
     <test file="packages/ozon-connector/tests/test_customs_duty.py" name="test_an_unreadable_amount_still_warns" requirements="R-OZON-CUSTOMS-DUTY" />
     <test file="packages/ozon-connector/tests/test_customs_duty.py" name="test_no_customs_widget_changes_nothing" requirements="R-OZON-CUSTOMS-DUTY" />
     <test file="packages/ozon-connector/tests/test_customs_duty.py" name="test_the_customs_widget_gives_the_duty_and_a_warning" requirements="R-OZON-CUSTOMS-DUTY" />
   </requirement>
   <requirement id="R-OZON-REVIEW-ITEM-ID" kind="requirement" state="tested">
+    <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_unhealthy_reviews_do_not_hide_repaired_attribution" requirements="R-OZON-REVIEW-ITEM-ID" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_parse_review_item_normalizes_int_and_decimal_string_item_ids_and_rejects_malformed" requirements="R-OZON-REVIEW-ITEM-ID" title="R-OZON-REVIEW-ITEM-ID (#214): integer and decimal-string itemId values" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_reviews_count_own_reviews_across_decimal_string_and_int_item_ids" requirements="R-OZON-REVIEW-ITEM-ID" title="R-OZON-REVIEW-ITEM-ID (#214): through public ozon_reviews, decimal-string" />
     <test file="packages/ozon-connector/tests/test_server.py" name="test_reviews_tolerate_drifted_item_id_and_products_shapes" requirements="R-OZON-REVIEW-ITEM-ID" title="A drifted non-numeric itemId/products must degrade to None/{} and flag the all-null sample." />
@@ -4352,6 +4369,7 @@
     <test file="packages/mcp-core/tests/test_shape_signature.py" name="test_an_empty_container_is_not_a_lost_element_family" requirements="R-SHAPE-DRIFT-WARNING" title="Vacuity, not drift: a delisted WB page arrives with &quot;sizes&quot;: [] on every" />
     <test file="packages/megamarket-connector/tests/test_shape_reference.py" name="test_search_warns_when_a_required_key_family_vanishes" requirements="R-SHAPE-DRIFT-WARNING" title="Items that still parse after losing a whole alias family are structural" />
     <test file="packages/megamarket-connector/tests/test_shape_reference.py" name="test_selfcheck_cries_drift_when_a_required_family_vanishes" requirements="R-SHAPE-DRIFT-WARNING" title="The canary must fail the same way the tool does when a family is lost." />
+    <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_search_shape_loss_cannot_seed_or_replace_the_page" requirements="R-SHAPE-DRIFT-WARNING" />
     <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_search_warns_when_a_required_key_family_vanishes" requirements="R-SHAPE-DRIFT-WARNING" title="Tiles that still parse without their url are structural drift the agent" />
     <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_selfcheck_cries_drift_when_a_required_family_vanishes" requirements="R-SHAPE-DRIFT-WARNING" title="The canary must fail the same way the tool does when a family is lost." />
     <test file="packages/taobao-connector/tests/test_server.py" name="test_search_warns_when_a_required_key_family_vanishes" requirements="R-SHAPE-DRIFT-WARNING" title="A rendered payload that still parses but lost a whole alias family is" />
@@ -4791,6 +4809,7 @@
   </requirement>
   <requirement id="R-YANDEX-CACHE-CONTENT" kind="requirement" state="tested">
     <test file="packages/yandex-connector/tests/test_ldjson_and_403_truth.py" name="test_http_403_refusal_without_captcha_raises_transport_down_not_drift" requirements="R-YANDEX-CACHE-CONTENT" />
+    <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_card_without_everyday_price_never_seeds_or_replaces_cache" requirements="R-YANDEX-CACHE-CONTENT" title="A Pay-only page is useful to this caller, not reusable as a verified card." />
     <test file="packages/yandex-connector/tests/test_server.py" name="test_a_challenge_page_is_never_cached" requirements="R-YANDEX-CACHE-CONTENT" title="R03 (owner study 2026-11-02): only verified content is cached." />
     <test file="packages/yandex-connector/tests/test_server.py" name="test_value_drift_is_evicted_before_the_next_public_search" requirements="R-YANDEX-CACHE-CONTENT" title="R-YANDEX-CACHE-CONTENT: rejected values cannot poison the query's TTL." />
     <test file="packages/yandex-connector/tests/test_server.py" name="test_verified_search_content_keeps_public_cache_hits" requirements="R-YANDEX-CACHE-CONTENT" title="R-YANDEX-CACHE-CONTENT/R-YANDEX-HONEST-EMPTY: both honest answers cache." />
@@ -4849,10 +4868,12 @@
     <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_ranking" requirements="R-YANDEX-PRICE-ROLE" />
     <test file="packages/compare-connector/tests/test_yandex_paths.py" name="test_yandex_currency_url_savings" requirements="R-YANDEX-PRICE-ROLE" />
     <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_card_never_borrows_the_plus_price_as_the_everyday_price" requirements="R-YANDEX-PRICE-ROLE" title="R02: a card with only the subscriber price has no everyday price." />
+    <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_card_without_everyday_price_never_seeds_or_replaces_cache" requirements="R-YANDEX-PRICE-ROLE" title="A Pay-only page is useful to this caller, not reusable as a verified card." />
     <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_native_preferred_discount_is_refused_without_reference_fallback" requirements="R-YANDEX-PRICE-ROLE" title="R-YANDEX-MONEY-PARSING/R-YANDEX-PRICE-ROLE (owner, 2026-11-03)." />
   </requirement>
   <requirement id="R-YOULA-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/youla-connector/tests/test_parser.py" name="test_parse_search_converts_kopecks_to_rub_and_preserves_cursor" requirements="R-YOULA-CONNECTOR,R-YOULA-CONNECTOR.classifieds-truth" />
+    <test file="packages/youla-connector/tests/test_server.py" name="test_card_rejects_foreign_listing_before_cache" requirements="R-YOULA-CONNECTOR" title="A well-formed listing for another ID must neither escape nor replace a verified card." />
   </requirement>
   <requirement id="R-ZDRAVCITY-CONNECTOR" kind="requirement" state="tested">
     <test file="packages/zdravcity-connector/tests/test_zdravcity.py" name="test_card_drifted_price_keys_not_masked_as_oos" requirements="R-ZDRAVCITY-CONNECTOR.isolation" title="Missing maxQuantity or renamed price keys must raise no_price drift, never healthy OOS." />

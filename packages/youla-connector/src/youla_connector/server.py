@@ -19,9 +19,11 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Expose read-only Youla.ru classifieds search, listing cards and tri-state selfcheck.
-# SCOPE: Anonymous paced HTTPS GraphQL + v1 JSON reads; validated caching; privacy and host/input guards.
+# SCOPE: Anonymous paced HTTPS GraphQL + v1 JSON reads; ID-bound public card caching; privacy and host/input guards.
 # DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/resilience/resources/sources; parser; privacy; models_output; settings.
 # LINKS: M-YOULA; M-YOULA-PARSER; M-YOULA-PRIVACY; M-YOULA-MODELS; M-YOULA-SETTINGS; M-HTTP-TIER; M-CACHE; R-NO-FABRICATION; R-NO-PERSONAL-DATA; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NAV-HOSTS.invariant; R-COMPARE-CONDITION-ON-CARD.
+# LINKS: R-YOULA-CONNECTOR; R-CACHE-VALIDATED.recovery; R-DRIFT; R-OFFER-FRESHNESS.cache.
+# KEYWORDS: 24-hex, mismatched listing, parser_drift, refresh.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _proxy: Resolve YOULA_PROXY or standard HTTPS/ALL proxy env vars.
@@ -29,7 +31,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # _request_raw: Bounded, paced HTTP GET/POST with retries on transport faults and 502/503/504 only.
 # _request_json: Decode JSON and classify HTTP refusals, 404s, rate limits, HTML walls and drift.
 # youla_search: Search Youla classifieds via catalogProductsBoard GraphQL with cursor pagination.
-# youla_card: Fetch one Youla listing card with condition, availability flags and privacy-gated seller info.
+# youla_card: Match the parsed listing ID to the request before returning or caching the privacy-filtered card.
 # youla_selfcheck: CLI-only tri-state drift canary gated by R.price_gate; not an MCP tool.
 # END_MODULE_MAP
 
@@ -455,6 +457,8 @@ async def youla_card(
         except ValueError as exc:
             raise_tool_error(ParserDriftError(f"youla_card: {exc}", provider="youla"))
             raise AssertionError("unreachable") from exc  # pragma: no cover
+        if card.item_id != item_id:
+            raise_tool_error(ParserDriftError("youla_card: returned listing ID differs from request", provider="youla"))
         card.meta = MetaOut(
             source="youla_card", healthy=not R.health_warnings(warnings), warnings=R.bound_warnings(warnings)
         )
