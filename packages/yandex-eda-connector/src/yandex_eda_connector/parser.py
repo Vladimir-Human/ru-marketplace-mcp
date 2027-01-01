@@ -20,7 +20,7 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # START_MODULE_CONTRACT
 # PURPOSE: Pure URL/host/port validation, SmartCaptcha detection, CDP JS fetch script generation and retail JSON parsing for Yandex Eda.
 # SCOPE: Offline parsing, normalization and extractor source generation only; zero network, async, env, clock or filesystem I/O.
-# KEYWORDS: routing fallback, unconfirmed storefront, menu identity
+# KEYWORDS: routing fallback, unconfirmed storefront, menu identity, malformed place, false empty result
 # DEPENDS: mcp_core.challenge, mcp_core.resilience; models_output; stdlib json,math,re,typing,urllib.parse.
 # LINKS: M-YANDEX-EDA; M-YANDEX-EDA-PARSER; M-CHALLENGE; M-RESILIENCE; R-YANDEX-EDA-CONNECTOR; R-NO-FABRICATION; R-NO-PERSONAL-DATA; R-NAV-HOSTS.invariant; R-GROCERY-LOCATION.evidence; R-OFFER-FRESHNESS.verification.
 # END_MODULE_CONTRACT
@@ -34,7 +34,7 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # detect_smartcaptcha: Detect positive Yandex SmartCaptcha signals via header, URL, payload or HTML body.
 # parse_approval_rating: Parse Yandex Eda approval string ('92% (1785)') into (approval_percent, review_count).
 # parse_pack_weight: Parse pack/quantum weight text and weight_data into typed amount, unit and weighted flag.
-# parse_fts_search_response: Ignore restaurants and explicit no-results suggestions, not broken shop records.
+# parse_fts_search_response: Flag unreadable places and shop slugs, but skip restaurants and no-results suggestions.
 # _has_conditional_markers: First-order, Pay and Plus prices are conditional, not proof of a specific method.
 # _reported_place: Match an independent place.slug; a routing argument alone never establishes the quoted store.
 # parse_place_search_response / parse_card_response: Keep handles usable, mark absent evidence and reject mismatches.
@@ -663,10 +663,14 @@ def parse_fts_search_response(
             malformed = True
             continue
         for place in places:
-            if not isinstance(place, Mapping) or place.get("business") != "shop":
+            if not isinstance(place, Mapping):
+                malformed = True
+                continue
+            if place.get("business") != "shop":
                 continue
             p_slug = validate_place_slug(_scalar_str(place.get("slug")))
             if not p_slug:
+                malformed = True
                 continue
             store_title = clean_display_text(place.get("title") or place.get("name"))
             brand_obj = place.get("brand")

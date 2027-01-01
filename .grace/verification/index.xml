@@ -422,6 +422,7 @@
     <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_tile_needs_a_positive_article" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_card_without_everyday_price_never_seeds_or_replaces_cache" requirements="R-CACHE-VALIDATED.recovery" title="A Pay-only page is useful to this caller, not reusable as a verified card." />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_structural_search_recovers_inside_ttl" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_unreadable_place_does_not_poison_search_cache" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_failed_structural_refresh_retains_good_response" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_place_structural_search_rejects_unreadable_products" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/youla-connector/tests/test_server.py" name="test_card_rejects_foreign_listing_before_cache" requirements="R-CACHE-VALIDATED.recovery" title="A well-formed listing for another ID must neither escape nor replace a verified card." />
@@ -4973,6 +4974,7 @@
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_selfcheck_bypasses_cache_and_gates_on_price" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_selfcheck_picks_priced_canary_and_gates_on_health_warnings" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_structural_search_recovers_inside_ttl" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
+    <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_unreadable_place_does_not_poison_search_cache" requirements="R-YANDEX-EDA-CONNECTOR.prices" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_eda_version_tools_and_docstrings" requirements="R-YANDEX-EDA-CONNECTOR.hosts-and-identity" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_failed_structural_refresh_retains_good_response" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />
     <test file="packages/yandex-eda-connector/tests/test_server.py" name="test_place_structural_search_rejects_unreadable_products" requirements="R-YANDEX-EDA-CONNECTOR.js-and-transport" />

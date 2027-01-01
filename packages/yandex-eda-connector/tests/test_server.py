@@ -101,6 +101,56 @@ async def test_eda_structural_search_recovers_inside_ttl(monkeypatch, kind):
     assert (await read()).tier_used == "cache" and not replies
 
 
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices", "R-CACHE-VALIDATED.recovery")
+@pytest.mark.parametrize("kind", ["null", "missing_slug", "invalid_slug"])
+@pytest.mark.parametrize("with_sibling", [False, True])
+async def test_eda_unreadable_place_does_not_poison_search_cache(monkeypatch, kind, with_sibling):
+    from mcp_core.offer_context import observe_offers
+
+    good = _load("search_apples.json")
+    damaged = copy.deepcopy(good)
+    places = damaged["blocks"][0]["payload"]
+    if kind == "null":
+        places[0] = None
+    elif kind == "missing_slug":
+        del places[0]["slug"]
+    else:
+        places[0]["slug"] = "bad/slug"
+    if not with_sibling:
+        del places[1:]
+    replies = [damaged, good, damaged]
+
+    async def post(url, label, body):
+        return replies.pop(0)
+
+    monkeypatch.setattr(server, "_post_json", post)
+
+    async def read():
+        return await server.yandex_eda_search("яблоки")
+
+    async def check_damaged():
+        if not with_sibling:
+            with pytest.raises(ToolError) as exc:
+                await read()
+            assert _err(exc.value)["error"] == "parser_drift"
+            return
+        page = await read()
+        assert not page.meta.healthy and any(w.startswith("shape_drift:") for w in page.meta.warnings)
+        assert page.count == 3 and page.stores_count == 1
+        assert [item.product_id for item in page.items] == [row["public_id"] for row in places[1]["items"]]
+        assert all(item.place_slug == item.quoted_place_slug == places[1]["slug"] for item in page.items)
+
+    await check_damaged()
+    assert not len(server._cache)
+    repaired = await read()
+    assert repaired.tier_used == "http_json" and repaired.meta.healthy and repaired.count == 6
+    with observe_offers(refresh=True):
+        await check_damaged()
+    reused = await read()
+    assert reused.tier_used == "cache" and reused.meta.healthy and reused.items == repaired.items
+    assert not replies
+
+
 @pytest.mark.req("R-YANDEX-EDA-CONNECTOR.js-and-transport", "R-CACHE-VALIDATED.recovery")
 @pytest.mark.parametrize("products", [[], {"rows": []}, [None]])
 async def test_place_structural_search_rejects_unreadable_products(monkeypatch, products):
