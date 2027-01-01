@@ -5,9 +5,11 @@ PURPOSE: Prove wrapped-child accounting, plans, audit checks, captures, timing, 
 SCOPE: Real child wrapper and MCP protocol with fake server targets; fake CDP only; no sockets to sites.
 DEPENDS: live_audit, audit_server, live_budget, live_check, compare_recording; pytest; httpx; MCP; registry; stdlib.
 LINKS: M-LIVE-AUDIT, M-COMPARE-RECORDING, R-LIVE-AUDIT, R-COMPARE-BENCHMARK-REPLAY, R-LIVE-PAUSE.
+KEYWORDS: budget_refused, dropped_sources, source_paused, restart.
 START_MODULE_MAP
   audit: Import the new implementation inside each test, retaining individual pre-implementation failures.
   recorder: The recorder module, imported inside each test the same way.
+  test_interrupted_winner_* / test_phase_c_excludes_*: Check restart and strict guard behavior with fake ledgers.
   test_*: Requirement-derived acceptance checks with isolated temporary files and I/O edges.
 END_MODULE_MAP
 END_MODULE_CONTRACT
@@ -549,6 +551,34 @@ def test_interrupted_cost_survives_reloading_the_cycle(audit, tmp_path, monkeypa
     assert audit._cost_table(cases, [interrupted, completed])["ozon", "listing"] == 2
 
 
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-LIVE-AUDIT.runner")
+async def test_interrupted_winner_verification_reloads_as_a_card(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cases, ids = inputs(audit)
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    cycle = tmp_path / ".live-audit" / "1"
+    native = {"source": "ozon", "tool": "ozon_card", "state": "healthy", "requests": 1}
+    audit._write_audit(cycle / "A1", "A", [native])
+    winner = {"source": "ozon", "tool": "compare_verify_offer", "state": "skipped", "error_code": "budget_skipped"}
+    audit._write_audit(
+        cycle / "C1", "C", [{**winner, "requests": 2, "budget_refused": True}, {**winner, "requests": 0}]
+    )
+
+    costs = audit._cost_table(cases, audit._cycle_records(1))
+    plan = audit.plan_run(cases, ids, costs, "B", 1)
+    cards = [c for c in plan if c["source"] == "ozon" and c["kind"] == "card"]
+    assert [c["costs"] for c in cards] == [{"ozon": 3}]
+
+    # A later booking leaves room for three requests, not the card plus its capture.
+    budget = live_budget.Budget(36, 4, 3, live_budget.Ledger(tmp_path / "ledger.json"), clock=lambda: 1000.0)
+    budget.reserve("earlier", "https://www.ozon.ru/")
+    session = FakeSession(budget)
+    (row,) = await audit.execute_plan(cards, session, budget, cases, tmp_path, "B", costs=costs)
+    assert row["error_code"] == "budget_skipped" and row["requests"] == 0
+    assert not session.calls and len(budget.ledger.load()) == 1
+
+
 @pytest.mark.req("R-LIVE-AUDIT.plans")
 def test_eda_card_cost_cannot_shrink_to_a_cached_call(
     audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -955,6 +985,52 @@ async def test_compare_drops_paused_sources_before_budget(
         assert all(tool != "compare_verify_offer" for tool, _ in session.calls)
     persisted = json.loads((tmp_path / "audit.json").read_text(encoding="utf-8"))["calls"]
     assert next(row for row in persisted if row["key"] == target["key"])["dropped_sources"] == sorted(paused)
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-LIVE-AUDIT.runner", "R-LIVE-PAUSE")
+@pytest.mark.parametrize("origin", ["skip", "ledger", "cycle", "all"])
+async def test_phase_c_excludes_pauses_before_the_plan_guard(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, origin: str
+) -> None:
+    cases, ids = inputs(audit)
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    query = audit.plan_run(cases, ids, {}, "C", 2)[0]["args"]
+    # At two requests per source the three-request Ozon seed cannot fit.
+    budget = live_budget.Budget(36, 2, 3, live_budget.Ledger(tmp_path / "ledger.json"), clock=lambda: 1000.0)
+    argv = ["--phase", "C", "--run", "2"]
+    dropped = set(query["sources"]) if origin == "all" else {"ozon"}
+    if origin in {"skip", "all"}:
+        argv += ["--skip", ",".join(sorted(dropped))]
+    elif origin == "ledger":
+        budget.note_pause("ozon", 60, "rate_limited")
+    else:
+        previous = {"source": "ozon", "tool": "ozon_card", "result": {"error": "challenge_required"}}
+        audit._write_audit(tmp_path / ".live-audit" / "1" / "A1", "A", [previous])
+        dropped.add("yandex_market")
+    session = PausedSourceSession(budget)
+
+    async def hidden() -> bool:
+        return True
+
+    @asynccontextmanager
+    async def opener(*args: Any, **kwargs: Any) -> Any:
+        if origin == "cycle":
+            budget.note_pause("yandex", 60, "rate_limited")  # Another group paused after planning.
+        yield session
+
+    monkeypatch.setattr(audit, "_window_hidden", hidden)
+    monkeypatch.setattr(audit, "open_session", opener)
+    assert await audit.run(argv, budget) == 0
+    row = next(r for r in audit._cycle_records(1) if r["tool"] == "compare_prices")
+    remaining = [s for s in query["sources"] if s not in dropped]
+    assert row["dropped_sources"] == sorted(dropped)
+    assert row["args"]["sources"] == remaining
+    assert row["requests"] == len(remaining) == len(budget.ledger.load())
+    if remaining:
+        assert row["state"] == "healthy"
+        assert session.calls == [("compare_prices", {**query, "sources": remaining})]
+    else:
+        assert row["error_code"] == "source_paused" and not session.calls
 
 
 @pytest.mark.req("R-LIVE-AUDIT.runner")

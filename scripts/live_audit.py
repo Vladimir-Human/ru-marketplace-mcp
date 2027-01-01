@@ -9,11 +9,13 @@ DEPENDS: live_matrix helpers (costs, items, ids, history); live_budget; e2e_stdi
          compare_recording (the compare recorder); mcp_core.sources,resources,transport.chrome_cdp; jsonschema; stdlib.
 LINKS: M-LIVE-AUDIT, M-COMPARE-RECORDING, R-LIVE-AUDIT.child, R-LIVE-AUDIT.plans, R-LIVE-AUDIT.capture,
        R-LIVE-AUDIT.checks, R-LIVE-AUDIT.timing, R-LIVE-AUDIT.runner, R-COMPARE-BENCHMARK-REPLAY, R-LIVE-PAUSE.
+KEYWORDS: budget_refused, source_paused, dropped_sources, winner verification, restart.
 START_MODULE_MAP
   load_cases: Read audit additions while reusing matrix fixed-query validation.
   plan_run: Pure cost-aware run slice with unresolved compare-winner slots.
-  _cost_table / _observe_costs: Use the same interrupted-call lower bound after a restart.
-  _filter_paused_compare: Combine ledger and in-cycle pauses before checking the forecast.
+  _phase_c_sources / _phase_c: Forecast listings and winners only for eligible, unpaused sources.
+  _cost_table / _observe_costs: Restore interrupted-call bounds, including verified offers as card reads.
+  _paused_sources / _filter_paused_compare: Combine planning exclusions with pauses found at dispatch.
   child_environment/require_hook/open_session: Full-profile child and fail-closed nonce handshake.
   json_ld_evidence/capture_card: Product/Offer evidence and two raw-CDP PNGs with owned-tab cleanup.
   check_answer: Output schema, served error catalogue, guide, personal fields and URL host checks.
@@ -274,35 +276,47 @@ def _phase_b(
     return plan
 
 
-def _phase_c(
-    cases: dict[str, Any], costs: dict[tuple[str, str], int], run: int, cycle: int, guard: tuple[int, int]
-) -> list[dict[str, Any]]:
+def _phase_c_sources(cases: dict[str, Any]) -> list[str]:
     from mcp_core.sources import BY_NAME, COMPARE_SOURCES
 
-    queries = cases.get("compare_queries", {}).get(str(cycle))
-    if not isinstance(queries, list) or len(queries) != 8:
-        raise ValueError("missing eight compare queries for cycle")
     # compare_prices searches only text-search sources (Detsky Mir is card-only),
     # scoped to the audit's configured compare_categories when set so each Phase C
     # benchmark call stays within the 36-request guard as vertical stores expand.
     allowed_categories = set(cases.get("compare_categories") or ())
-    sources = [
+    return [
         s
         for s in COMPARE_SOURCES
         if BY_NAME[s].text_search
         and (not allowed_categories or bool(allowed_categories.intersection(BY_NAME[s].categories)))
     ]
+
+
+def _phase_c(
+    cases: dict[str, Any],
+    costs: dict[tuple[str, str], int],
+    run: int,
+    cycle: int,
+    guard: tuple[int, int],
+    skipped: set[str],
+) -> list[dict[str, Any]]:
+    queries = cases.get("compare_queries", {}).get(str(cycle))
+    if not isinstance(queries, list) or len(queries) != 8:
+        raise ValueError("missing eight compare queries for cycle")
+    candidates = _phase_c_sources(cases)
+    sources = [s for s in candidates if s not in skipped]
     query_costs = {
         _group(cases, s): costs.get((s, "listing"), live_matrix.SEED_COSTS.get((s, "listing"), 1)) for s in sources
     }
     if any(value > guard[1] for value in query_costs.values()):
         raise ValueError("compare query cannot fit source guard")
-    max_card = max(costs.get((s, "card"), 1) for s in sources)
+    max_card = max((costs.get((s, "card"), 1) for s in sources), default=0)
     index = run - 1
     key = f"C:{index}"
     plan = [
         _call(key, "compare_prices", "compare", "compare", {"query": queries[index], "sources": sources}, query_costs)
     ]
+    if dropped := skipped.intersection(candidates):
+        plan[0]["dropped_sources"] = sorted(dropped)
     for winner in ("cheapest", "cheapest_comparable"):
         plan.append(
             _call(
@@ -355,7 +369,7 @@ def plan_run(
         return _phase_a(cases, ids, costs, guard)[run - 1]
     if phase == "B":
         return _phase_b(cases, ids, costs, run, guard, spent=spent, skipped=skipped)
-    return _phase_c(cases, costs, run, cycle, guard)
+    return _phase_c(cases, costs, run, cycle, guard, skipped or set())
 
 
 # END_BLOCK_PURE_PLANS
@@ -814,8 +828,11 @@ def _resolved(
         if any(value is None for value in resolved["args"].values()):
             return None
     if source != "compare":
-        kind = "card" if call["kind"] == "verify" else call["kind"]
-        expected = costs.get((source, call["tool"]), costs.get((source, kind)))
+        # Native and winner reads share the newest card cost. The individual tool entry can be older.
+        if call["kind"] in {"card", "verify"}:
+            expected = costs.get((source, "card"), costs.get((source, call["tool"])))
+        else:
+            expected = costs.get((source, call["tool"]), costs.get((source, call["kind"])))
         if expected is not None:
             resolved["costs"] = {_group(cases, source): expected}
     else:
@@ -826,21 +843,28 @@ def _resolved(
     return resolved
 
 
+def _paused_sources(
+    cases: dict[str, Any], sources: list[str], paused: dict[str, int | float], budget: live_budget.Budget
+) -> set[str]:
+    now = time.time()
+    return {
+        source for source in sources if paused.get(source, 0) > now or budget.pause(_group(cases, source)) is not None
+    }
+
+
 def _filter_paused_compare(
     call: dict[str, Any], cases: dict[str, Any], paused: dict[str, int | float], budget: live_budget.Budget
 ) -> dict[str, Any]:
     """Drop paused groups before charging the forecast, including pauses set by another run."""
-    now = time.time()
     sources = call["args"]["sources"]
-    dropped = sorted(
-        source for source in sources if paused.get(source, 0) > now or budget.pause(_group(cases, source)) is not None
-    )
+    dropped = _paused_sources(cases, sources, paused, budget)
+    dropped.update(call.get("dropped_sources", ()))
     remaining = [source for source in sources if source not in dropped]
     return {
         **call,
         "args": {**call["args"], "sources": remaining},
         "costs": {_group(cases, source): call["costs"][_group(cases, source)] for source in remaining},
-        "dropped_sources": dropped,
+        "dropped_sources": sorted(dropped),
     }
 
 
@@ -1273,7 +1297,8 @@ def select_options(argv: list[str]) -> argparse.Namespace:
         args.skip = {ALIASES.get(name, name) for name in names}
         if (names and not all(names)) or not args.skip <= cases["fixed_queries"].keys():
             raise ValueError("invalid audit options")
-        plan_run(cases, _load(REPO_ROOT / ".live-ids.json", {}), {}, args.phase, args.run, cycle=args.cycle)
+        ids = _load(REPO_ROOT / ".live-ids.json", {})
+        plan_run(cases, ids, {}, args.phase, args.run, cycle=args.cycle, skipped=args.skip)
     return args
 
 
@@ -1311,7 +1336,11 @@ def _cost_table(cases: dict[str, Any], previous: list[dict[str, Any]]) -> dict[t
         if not isinstance(source, str) or source not in cases["fixed_queries"]:
             continue
         case = cases["fixed_queries"][source]
-        kind = next((k for k in ("listing", "card") if row.get("tool") == case[k]["tool"]), None)
+        # Checkpoints carry the resolved source and tool, not the original winner slot or kind.
+        if row.get("tool") == "compare_verify_offer":
+            kind = "verify"
+        else:
+            kind = next((k for k in ("listing", "card") if row.get("tool") == case[k]["tool"]), None)
         if kind:
             _observe_costs({"source": source, "tool": row["tool"], "kind": kind}, row, cases, costs)
     return costs
@@ -1343,16 +1372,14 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
     plan_costs = _cost_table(cases, []) if args.phase == "A" else costs
     skipped = set(args.skip)
     spent: Counter[str] = Counter()
-    if args.phase == "B":
-        # Paused sites keep a row without claiming another site’s allowance.
+    if args.phase in {"B", "C"}:
+        # Exclude pauses before planning; compare rechecks for new ones at dispatch.
         paused: dict[str, int | float] = {}
         for row in previous:
             _pause_from(row, paused)
-        skipped.update(
-            name
-            for name in _phase_b_sources(cases, args.run)
-            if paused.get(name, 0) > time.time() or budget.pause(_group(cases, name))
-        )
+        sources = _phase_b_sources(cases, args.run) if args.phase == "B" else _phase_c_sources(cases)
+        skipped.update(_paused_sources(cases, sources, paused, budget))
+    if args.phase == "B":
         spent.update(entry["group"] for entry in budget.ledger.load())
     plan = plan_run(
         cases, ids, plan_costs, args.phase, args.run, cycle=args.cycle, guard=guard, spent=spent, skipped=skipped

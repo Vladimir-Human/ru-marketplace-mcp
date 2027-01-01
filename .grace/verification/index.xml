@@ -2854,6 +2854,7 @@
     <test file="scripts/test_live_audit.py" name="test_error_envelope_rejects_wrong_types" requirements="R-LIVE-AUDIT.checks" />
     <test file="scripts/test_live_audit.py" name="test_full_profile_environment_uses_registry_selection" requirements="R-LIVE-AUDIT.child" />
     <test file="scripts/test_live_audit.py" name="test_interrupted_cost_survives_reloading_the_cycle" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" />
+    <test file="scripts/test_live_audit.py" name="test_interrupted_winner_verification_reloads_as_a_card" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_audit.py" name="test_invalid_runs_and_later_phase_a_refused" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_json_ld_product_offer_not_aggregate_low_price" requirements="R-LIVE-AUDIT.capture" />
     <test file="scripts/test_live_audit.py" name="test_missing_or_false_hook_refuses_before_calls" requirements="R-LIVE-AUDIT.child" />
@@ -2867,6 +2868,7 @@
     <test file="scripts/test_live_audit.py" name="test_phase_b_covers_registry_once_including_final_partial_group" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_live_audit.py" name="test_phase_b_unaffordable_pairs_have_ids_but_no_budget" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_audit.py" name="test_phase_b_uses_available_pairs" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" />
+    <test file="scripts/test_live_audit.py" name="test_phase_c_excludes_pauses_before_the_plan_guard" requirements="R-LIVE-AUDIT.plans,R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_audit.py" name="test_real_stdio_client_with_wrapped_fake_server" requirements="R-LIVE-AUDIT.child" />
     <test file="scripts/test_live_audit.py" name="test_real_wrapped_child_request_reaches_shared_ledger" requirements="R-LIVE-AUDIT.child" />
     <test file="scripts/test_live_audit.py" name="test_runner_ledger_delta_refresh_ids_and_whitelist" requirements="R-LIVE-AUDIT.runner" />
@@ -3014,6 +3016,7 @@
   </requirement>
   <requirement id="R-LIVE-PAUSE" kind="requirement" state="tested">
     <test file="scripts/test_live_audit.py" name="test_a_site_pause_seen_in_the_audit_is_kept_for_later_runs" requirements="R-LIVE-PAUSE" />
+    <test file="scripts/test_live_audit.py" name="test_phase_c_excludes_pauses_before_the_plan_guard" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_budget.py" name="test_a_marketplace_pause_refuses_requests_there_until_it_ends" requirements="R-LIVE-PAUSE" title="A rerun 17 minutes after a 1200 s retry_after went out anyway (2026-11-17); the budget now says no." />
     <test file="scripts/test_live_budget.py" name="test_a_noted_pause_outlives_reset_and_binds_the_next_run" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_budget.py" name="test_direct_pause_filters_invalid_delays" requirements="R-LIVE-PAUSE.direct" />
