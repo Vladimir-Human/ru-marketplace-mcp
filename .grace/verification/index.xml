@@ -2892,6 +2892,7 @@
     <test file="scripts/test_live_compare_pauses.py" name="test_audit_keeps_the_comparison_code_for_the_correct_ledger_group" requirements="R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_preserves_and_replays_long_pauses" requirements="R-LIVE-AUDIT.runner" />
     <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_reads_active_ledger_groups_before_forecast" requirements="R-LIVE-AUDIT.runner" />
+    <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_replays_timed_errors_without_inventing_timeout_delays" requirements="R-LIVE-AUDIT.runner" title="Only the saved comparison can protect these sources when the next run uses a fresh ledger." />
     <test file="scripts/test_provider_budget.py" name="test_default_cdp_compare_observation_cannot_underprice_the_next_read" requirements="R-LIVE-AUDIT.plans" />
     <test file="scripts/test_provider_budget.py" name="test_default_cdp_forecasts_include_navigation_and_fetch" requirements="R-LIVE-AUDIT.plans" />
   </requirement>
@@ -3041,6 +3042,7 @@
     <test file="scripts/test_live_compare_pauses.py" name="test_compare_call_keeps_only_its_own_booked_pauses" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_preserves_and_replays_long_pauses" requirements="R-LIVE-PAUSE.audit" />
     <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_reads_active_ledger_groups_before_forecast" requirements="R-LIVE-PAUSE" />
+    <test file="scripts/test_live_compare_pauses.py" name="test_phase_c_replays_timed_errors_without_inventing_timeout_delays" requirements="R-LIVE-PAUSE.audit" title="Only the saved comparison can protect these sources when the next run uses a fresh ledger." />
     <test file="scripts/test_live_matrix.py" name="test_a_marketplace_still_paused_is_skipped_without_a_call" requirements="R-LIVE-PAUSE" title="The 2026-11-17 rerun went to Megamarket 17 minutes into its 1200 s pause; the matrix now skips it." />
     <test file="scripts/test_live_matrix.py" name="test_a_skipped_probe_never_becomes_the_measured_cost" requirements="R-LIVE-PAUSE" />
     <test file="scripts/test_provider_budget.py" name="test_bridge_rate_limit_stops_even_a_fresh_install" requirements="R-LIVE-PAUSE" />

@@ -4,11 +4,13 @@ START_MODULE_CONTRACT
 PURPOSE: Check group attribution from one operator call through another ledger reader and a phase C plan.
 SCOPE: Local temporary ledgers, fake tools, controlled clocks; no preflight, browser or live connection.
 DEPENDS: live_check, live_budget, live_audit, test_live_audit fixtures, pytest, stdlib.
-LINKS: M-LIVE-CHECK, M-LIVE-AUDIT, R-LIVE-PAUSE, R-LIVE-AUDIT.runner.
+LINKS: M-LIVE-CHECK, M-LIVE-AUDIT, R-LIVE-PAUSE, R-LIVE-PAUSE.audit, R-LIVE-AUDIT.runner.
+KEYWORDS: retry_after_s, timeout, source_paused, fresh ledger.
 START_MODULE_MAP
   test_compare_call_*: Only newly booked groups, including mapped group names, inherit their own pauses.
   test_phase_c_*: Consult the ledger before spending, keep original plan and remaining sources intact.
   test_phase_c_preserves_and_replays_long_pauses: Match checkpoint and ledger expiry, including huge delays.
+  test_phase_c_replays_timed_errors_*: Distinguish timed errors from untimed timeouts and cycle-long refusals.
 END_MODULE_MAP
 END_MODULE_CONTRACT
 """
@@ -187,6 +189,54 @@ async def test_phase_c_preserves_and_replays_long_pauses(
         [call], session, later, cases, tmp_path / "expiry", "C", previous=previous
     )
     assert allowed["requests"] == 1 and session.calls == [("compare_prices", call["args"])]
+
+
+@pytest.mark.req("R-LIVE-PAUSE.audit", "R-LIVE-AUDIT.runner")
+@pytest.mark.parametrize(
+    ("now", "dropped"),
+    [
+        (1002.25, ["citilink", "megamarket", "ozon", "wildberries"]),
+        (1002.5, ["citilink", "megamarket", "wildberries"]),
+        (1003.0, ["megamarket", "wildberries"]),
+    ],
+)
+async def test_phase_c_replays_timed_errors_without_inventing_timeout_delays(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, now: float, dropped: list[str]
+) -> None:
+    """Only the saved comparison can protect these sources when the next run uses a fresh ledger."""
+    cases, ids = inputs(live_audit)
+    monkeypatch.setattr(live_audit, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(live_audit, "time", SimpleNamespace(time=lambda: now, monotonic=lambda: 0.0))
+
+    async def unobserved() -> None:
+        return None
+
+    monkeypatch.setattr(live_audit, "_window_hidden", unobserved)
+    outcomes = [
+        {"source": "ozon", "status": "timeout", "error_code": "timeout", "retry_after_s": 2.5},
+        {"source": "citilink", "status": "error", "error_code": "auth_missing", "retry_after_s": 3},
+        {"source": "lamoda", "status": "timeout", "error_code": "timeout"},
+        {"source": "avito", "status": "timeout", "error_code": "timeout", "retry_after_s": True},
+        {"source": "megamarket", "status": "blocked", "error_code": "challenge_required", "retry_after_s": 1},
+        {"source": "wildberries", "status": "blocked", "error_code": "rate_limited"},
+    ]
+    previous = {
+        "source": "compare",
+        "tool": "compare_prices",
+        "finished_epoch": 1000.0,
+        "result": {"source_outcomes": outcomes},
+    }
+    plan = live_audit.plan_run(cases, ids, {}, "C", 1)[0]
+    names = [outcome["source"] for outcome in outcomes]
+    args = {**plan["args"], "sources": names}
+    call = {**plan, "args": args, "costs": {name: plan["costs"][name] for name in names}}
+    budget = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "fresh.json"), clock=lambda: now)
+    session = PausedSourceSession(budget)
+    (row,) = await live_audit.execute_plan([call], session, budget, cases, tmp_path, "C", previous=[previous])
+    remaining = [name for name in names if name not in dropped]
+    assert row["dropped_sources"] == dropped
+    assert session.calls == [("compare_prices", {**args, "sources": remaining})]
+    assert row["requests"] == len(budget.ledger.load()) == len(remaining)
 
 
 @pytest.mark.req("R-LIVE-PAUSE", "R-LIVE-AUDIT.runner")

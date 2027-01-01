@@ -8,14 +8,16 @@ SCOPE: Pure A/B/C plans, cost splits, source pauses/skip, child-hook refusal, se
 DEPENDS: live_matrix helpers (costs, items, ids, history); live_budget; e2e_stdio_check client;
          compare_recording (the compare recorder); mcp_core.sources,resources,transport.chrome_cdp; jsonschema; stdlib.
 LINKS: M-LIVE-AUDIT, M-COMPARE-RECORDING, R-LIVE-AUDIT.child, R-LIVE-AUDIT.plans, R-LIVE-AUDIT.capture,
-       R-LIVE-AUDIT.checks, R-LIVE-AUDIT.timing, R-LIVE-AUDIT.runner, R-COMPARE-BENCHMARK-REPLAY, R-LIVE-PAUSE.
-KEYWORDS: budget_refused, source_paused, dropped_sources, winner verification, restart.
+       R-LIVE-AUDIT.checks, R-LIVE-AUDIT.timing, R-LIVE-AUDIT.runner, R-COMPARE-BENCHMARK-REPLAY, R-LIVE-PAUSE,
+       R-LIVE-PAUSE.audit.
+KEYWORDS: budget_refused, source_paused, dropped_sources, winner verification, restart, retry_after_s, timeout, challenge_required.
 START_MODULE_MAP
   load_cases: Read audit additions while reusing matrix fixed-query validation.
   plan_run: Pure cost-aware run slice with unresolved compare-winner slots.
   _phase_c_sources / _phase_c: Forecast listings and winners only for eligible, unpaused sources.
   _cost_table / _observe_costs: Restore interrupted-call bounds, including verified offers as card reads.
   _paused_sources / _filter_paused_compare: Combine planning exclusions with pauses found at dispatch.
+  _pause_from: Replay explicit deadlines and keep challenges blocked for the cycle.
   child_environment/require_hook/open_session: Full-profile child and fail-closed nonce handshake.
   json_ld_evidence/capture_card: Product/Offer evidence and two raw-CDP PNGs with owned-tab cleanup.
   check_answer: Output schema, served error catalogue, guide, personal fields and URL host checks.
@@ -1034,15 +1036,16 @@ def _note_site_pauses(row: dict[str, Any], budget: live_budget.Budget, cases: di
 def _pause_from(row: dict[str, Any], paused: dict[str, int | float]) -> None:
     for source, result in _site_answers(row):
         code = _error(result)
-        if code in {"challenge_required", "rate_limited", "permission_denied", "transport_down"} and isinstance(
-            source, str
-        ):
-            # Keep a challenge or a refusal without a usable delay blocked for this cycle.
-            if code != "challenge_required" and (pause := live_budget.retry_after(result)) is not None:
-                until = live_budget._pause_deadline(row.get("finished_epoch", time.time()), pause[1])
-            else:
-                until = float("inf")
-            paused[source] = max(paused.get(source, 0), until)
+        if not isinstance(source, str) or code not in live_matrix.ERROR_STATES:
+            continue
+        # Timeouts pause only for an explicit delay. A challenge still needs a person, even after a delay.
+        if code != "challenge_required" and (pause := live_budget.retry_after(result)) is not None:
+            until = live_budget._pause_deadline(row.get("finished_epoch", time.time()), pause[1])
+        elif code in {"challenge_required", "rate_limited", "permission_denied", "transport_down"}:
+            until = float("inf")
+        else:
+            continue
+        paused[source] = max(paused.get(source, 0), until)
 
 
 def _observe_costs(
