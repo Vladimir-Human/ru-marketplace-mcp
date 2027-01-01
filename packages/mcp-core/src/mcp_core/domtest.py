@@ -42,50 +42,76 @@ cannot be asserted on reproducibly. An extractor that needs ``innerText`` to wor
 is an extractor this harness cannot vouch for, by design.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Provide an optional jsdom harness for captured-markup extractors.
-# SCOPE: Developer subprocess helper; not a connector runtime browser transport.
-# DEPENDS: Node and optional jsdom; stdlib subprocess,tempfile,pathlib,json.
-# LINKS: M-DOMTEST; M-DOM.
+# PURPOSE: Amortize Node and jsdom startup without sharing page or extractor state.
+# SCOPE: Developer-only harness for committed markup and trusted connector code. Never a browser transport.
+# DEPENDS: mcp_core.process; Node and optional jsdom; stdlib atexit,concurrent.futures,contextlib,functools,json,os,pathlib,shutil,subprocess,threading.
+# LINKS: M-DOMTEST; M-DOM; M-PROCESS; R-DOMTEST.session; R-OFFLINE; R-CROSS-PLATFORM.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# JsdomUnavailable: Signal missing Node/jsdom so callers can skip DOM checks.
-# _node: Resolve the Node executable or raise unavailable.
-# _resolve_jsdom: Probe module resolution and locate its node_modules directory.
+# JsdomUnavailable: Signal missing Node/jsdom so callers can skip optional DOM checks.
+# _node / _environment / _resolve_jsdom: Resolve Node and probe jsdom in the same limited environment.
 # jsdom_available: Report whether the optional DOM harness can execute.
-# run_extractor: Write temporary sources, run Node and decode UTF-8 JSON output.
+# _start_exchange / _exchange: Frame one bounded exchange, preserving Unicode and embedded newlines.
+# _Runner / _runner: Serialize requests, bound worker lifetime and reclaim pipes on failure or exit.
+# run_extractor: Reread the fixture and evaluate the actual extractor in a fresh window.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import shutil
 import subprocess
-import tempfile
-import textwrap
+import threading
+from concurrent.futures import Future
+from contextlib import suppress
+from functools import cache
 from pathlib import Path
 from typing import Any
 
+from mcp_core.process import safe_child_env, worker_process_kwargs
+
 __all__ = ["JsdomUnavailable", "jsdom_available", "run_extractor"]
 
-# argv: [node, runner.js, <html path>, <extractor path>, <page url>]
-_RUNNER_JS = textwrap.dedent(
-    """
-    const { JSDOM } = require('jsdom');
-    const fs = require('fs');
-    const html = fs.readFileSync(process.argv[2], 'utf8');
-    const src  = fs.readFileSync(process.argv[3], 'utf8');
-    const dom = new JSDOM(html, { url: process.argv[4] });
-    global.window = dom.window;
-    global.document = dom.window.document;
-    global.location = dom.window.location;
-    // The extractor is an arrow function expression; wrap it so eval yields the
-    // function rather than parsing it as a block.
-    const fn = dom.window.eval('(' + src + ')');
-    const out = fn();
-    process.stdout.write(typeof out === 'string' ? out : JSON.stringify(out));
-    """
-)
+# START_BLOCK_DOM_ENGINE
+_PROBE_JS = """
+try {
+    process.stdout.write(require.resolve('jsdom'));
+} catch (err) {
+    if (err.code !== 'MODULE_NOT_FOUND') throw err;
+}
+"""
+
+# Only the library is shared. Mutation tests rewrite a single path between reads.
+# outside-only gives each trusted extractor fresh JS globals; markup scripts stay inert.
+_RUNNER_JS = r"""
+const fs = require('node:fs');
+const lines = require('node:readline').createInterface({input: process.stdin, crlfDelay: Infinity});
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+function extract([path, url, source]) {
+    const dom = new JSDOM(fs.readFileSync(path, 'utf8'), {
+        url, runScripts: 'outside-only', virtualConsole: new VirtualConsole(),
+    });
+    try {
+        const fn = dom.window.eval('(' + source + ')');
+        const out = fn();
+        return typeof out === 'string' ? out : JSON.stringify(out);
+    } finally {
+        dom.window.close();
+    }
+}
+lines.on('line', line => {
+    let reply;
+    try {
+        reply = {value: extract(JSON.parse(line))};
+    } catch (err) {
+        reply = {error: String(err?.stack || err).slice(0, 1500)};
+    }
+    process.stdout.write(JSON.stringify(reply) + '\n');
+});
+"""
 
 
 class JsdomUnavailable(RuntimeError):
@@ -99,41 +125,144 @@ def _node() -> str:
     return node
 
 
-def _resolve_jsdom() -> str | None:
-    """Absolute path of the `node_modules` directory holding jsdom, or None.
+def _environment() -> dict[str, str]:
+    env = safe_child_env()
+    if "NODE_PATH" in os.environ:
+        env["NODE_PATH"] = os.environ["NODE_PATH"]
+    return env
 
-    Resolution happens from the working directory — which is where
-    `npm install jsdom` puts it — but the runner script lives in a temp
-    directory, and Node resolves `require` relative to the *script*, not the
-    process. Without passing the location through, a jsdom installed exactly as
-    the docs instruct is found by the probe and then not found by the run: the
-    check fails instead of skipping, which is worse than either.
-    """
+
+def _resolve_jsdom() -> str | None:
+    """The separate raw-Node type checks need the actual module directory, not just a flag."""
     try:
         node = _node()
     except JsdomUnavailable:
         return None
-    try:
-        probe = subprocess.run(
-            [node, "-e", "process.stdout.write(require.resolve('jsdom'))"],
-            capture_output=True,
-            timeout=30,
-            env=dict(os.environ),
-        )
-    except (OSError, subprocess.SubprocessError):  # pragma: no cover - env dependent
-        return None
-    if probe.returncode != 0 or not probe.stdout.strip():
+    # Only absence is optional. In particular, a dead or slow executable must not turn tests into skips.
+    probe = subprocess.run(
+        [node, "-e", _PROBE_JS],
+        capture_output=True,
+        env=_environment(),
+        check=True,
+        timeout=30,
+    )
+    if not probe.stdout.strip():
         return None
     entry = Path(probe.stdout.decode("utf-8").strip())
     for parent in entry.parents:
         if parent.name == "node_modules":
             return str(parent)
-    return None
+        if parent.name == "jsdom":
+            return str(parent.parent)  # Explicit NODE_PATH can also point outside a node_modules folder.
+    raise AssertionError("jsdom resolved without an identifiable module directory")
 
 
 def jsdom_available() -> bool:
-    """True when this machine can execute an extractor against real markup."""
+    """Report missing optional tooling without caching a transient failure."""
     return _resolve_jsdom() is not None
+
+
+def _exchange(child: subprocess.Popen[bytes], request: bytes) -> dict[str, Any]:
+    assert child.stdin is not None and child.stdout is not None
+    child.stdin.write(request)
+    child.stdin.flush()
+    raw = child.stdout.readline()
+    if not raw:
+        raise AssertionError(f"jsdom worker exited without a reply (status={child.poll()})")
+    try:
+        reply = json.loads(raw)
+        if not isinstance(reply, dict):
+            raise AssertionError("invalid jsdom worker reply")
+        if "error" in reply:
+            raise AssertionError(f"extractor JS failed under jsdom:\n{reply['error']}")
+        if not isinstance(reply.get("value"), str):
+            raise AssertionError("extractor returned non-JSON output")
+        return json.loads(reply["value"])
+    except ValueError as exc:
+        message = raw.decode("utf-8", errors="replace")
+        raise AssertionError(f"extractor returned non-JSON output: {message[:400]!r}") from exc
+
+
+def _start_exchange(child: subprocess.Popen[bytes], request: bytes) -> Future[dict[str, Any]]:
+    """Bound the entire exchange, including pipe writes. Never wait for blocked I/O from cleanup."""
+    response: Future[dict[str, Any]] = Future()
+
+    def transfer() -> None:
+        try:
+            response.set_result(_exchange(child, request))
+        except BaseException as exc:
+            response.set_exception(exc)
+
+    threading.Thread(target=transfer, daemon=True).start()
+    return response
+
+
+class _Runner:
+    """One framed exchange at a time. Never reuse a failed pipe or replay an extractor."""
+
+    def __init__(self, pid: int) -> None:
+        self._pid = pid
+        self._lock = threading.Lock()
+        self._child: subprocess.Popen[bytes] | None = None
+        self._scope: tuple[str, Path, dict[str, str]] | None = None
+        self._remaining = 0
+
+    def close(self) -> None:
+        self._remaining = 0
+        if self._child is not None and self._pid == os.getpid():
+            child = self._child
+            # This worker runs the JS in-process, without a shell or grandchildren. Confirm exit before
+            # closing pipes a blocked I/O thread may own. If reaping fails, retain the handle for cleanup.
+            if child.poll() is None:
+                child.kill()
+            child.wait(timeout=3)
+            for pipe in (child.stdin, child.stdout):
+                if pipe is not None:
+                    with suppress(BrokenPipeError):
+                        pipe.close()
+        self._child = None
+        self._scope = None
+
+    def execute(self, request: bytes, timeout: float) -> dict[str, Any]:
+        with self._lock:
+            node, env = _node(), _environment()
+            scope = (node, Path.cwd(), env)
+            if self._scope != scope or not self._remaining:
+                self.close()
+            if self._child is None:
+                if _resolve_jsdom() is None:
+                    raise JsdomUnavailable(
+                        "jsdom not installed (npm install jsdom, or set NODE_PATH) — DOM check skipped"
+                    )
+                self._child = subprocess.Popen(
+                    [node, "-e", _RUNNER_JS],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    env=env,
+                    **worker_process_kwargs(),
+                )
+                self._scope = scope
+                self._remaining = 64  # Bound retained JS heap even for many large mutation cases.
+            self._remaining -= 1
+            try:
+                return _start_exchange(self._child, request).result(timeout=timeout)
+            except TimeoutError as exc:
+                self.close()
+                raise subprocess.TimeoutExpired(node, timeout) from exc
+            except BaseException:
+                self.close()
+                raise
+
+
+@cache
+def _runner(pid: int) -> _Runner:
+    # After a fork the parent still owns its pipes and lock. Never signal it from the child.
+    runner = _Runner(pid)
+    atexit.register(runner.close)
+    return runner
+
+
+# END_BLOCK_DOM_ENGINE
 
 
 def run_extractor(
@@ -153,42 +282,11 @@ def run_extractor(
         page_url: the document URL jsdom should report. Relative ``href``
             attributes resolve against it, so a wrong value silently changes
             every extracted product URL — pass the real search page.
-        timeout_s: hard ceiling on the Node process.
+        timeout_s: hard ceiling for each exchange, including a blocked write.
 
     Raises:
         JsdomUnavailable: node or jsdom missing; the caller should skip.
-        AssertionError: the extractor itself threw, with Node's stderr attached.
+        AssertionError: the extractor threw or returned invalid JSON.
     """
-    node = _node()
-    modules = _resolve_jsdom()
-    if modules is None:
-        raise JsdomUnavailable("jsdom not installed (npm install jsdom, or set NODE_PATH) — DOM check skipped")
-
-    env = dict(os.environ)
-    # Hand the runner the directory the probe actually found jsdom in.
-    existing = env.get("NODE_PATH")
-    env["NODE_PATH"] = f"{modules}{os.pathsep}{existing}" if existing else modules
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp_path = Path(tmp)
-        extractor = tmp_path / "extract.js"
-        extractor.write_text(js_source, encoding="utf-8")
-        runner = tmp_path / "runner.js"
-        runner.write_text(_RUNNER_JS, encoding="utf-8")
-        # Node emits UTF-8; `text=True` would decode it with the locale codec
-        # (cp1251 on Russian Windows) and choke on the Cyrillic prices. Capture
-        # bytes and decode explicitly so the harness behaves the same everywhere.
-        result = subprocess.run(
-            [node, str(runner), str(html_path), str(extractor), page_url],
-            capture_output=True,
-            timeout=timeout_s,
-            env=env,
-        )
-        stdout = result.stdout.decode("utf-8", errors="replace")
-        stderr = result.stderr.decode("utf-8", errors="replace")
-
-    if result.returncode != 0:  # pragma: no cover - surfaces a broken extractor loudly
-        raise AssertionError(f"extractor JS failed under jsdom:\n{stderr[:1500]}")
-    try:
-        return json.loads(stdout)
-    except json.JSONDecodeError as exc:  # pragma: no cover - malformed extractor output
-        raise AssertionError(f"extractor returned non-JSON output: {stdout[:400]!r}") from exc
+    request = json.dumps([str(Path(html_path).absolute()), page_url, js_source]).encode("utf-8") + b"\n"
+    return _runner(os.getpid()).execute(request, timeout_s)

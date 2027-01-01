@@ -1838,6 +1838,12 @@
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_search_live_fixtures_drill_laminat_and_empty" requirements="R-DOMLENTA-CONNECTOR.search" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_selfcheck_bypasses_cache_and_gates_on_prices" requirements="R-DOMLENTA-CONNECTOR.selfcheck" />
   </requirement>
+  <requirement id="R-DOMTEST" kind="requirement" state="tested">
+    <test file="packages/mcp-core/tests/test_domtest_session.py" name="test_dom_probe_uses_a_limited_child_environment" requirements="R-DOMTEST.session" title="Allow Node to find a user-specified module path without exporting unrelated settings." />
+    <test file="packages/mcp-core/tests/test_domtest_session.py" name="test_invalid_extractor_data_keeps_the_utf8_diagnostic" requirements="R-DOMTEST.session" title="Invalid data must not get replaced by an empty result or an unreadable byte string." />
+    <test file="packages/mcp-core/tests/test_domtest_session.py" name="test_shared_runtime_still_reads_each_document_from_scratch" requirements="R-DOMTEST.session" title="Count real launches, not elapsed seconds. A clock threshold would depend on the runner." />
+    <test file="packages/mcp-core/tests/test_domtest_session.py" name="test_slow_module_probe_is_not_a_missing_dependency" requirements="R-DOMTEST.session" title="A broken runner must fail the offline gate, not remove coverage." />
+  </requirement>
   <requirement id="R-DRIFT" kind="rule" state="tested" gaps="G-LIVE-SMOKE-STRENGTH">
     <test file="packages/compare-connector/tests/test_trace_stages.py" name="test_malformed_json_is_not_a_transport_failure" requirements="R-DRIFT" />
     <test file="packages/lamoda-connector/tests/test_server.py" name="test_selfcheck_reports_graphql_parser_drift_and_refusal_page_blocked" requirements="R-DRIFT" />
