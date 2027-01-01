@@ -12,10 +12,12 @@ runner fans out 2..15 items under bounded concurrency through ``compare_prices``
 #          optimal split-store totals/savings, and bound serialized JSON under ANSWER_CHAR_LIMIT.
 # SCOPE: Typed BasketResponse models, pure validation/aggregation/size-fitting math, and bounded asyncio runner;
 #        no direct HTTP/CDP calls, no connector imports, no stdout.
+# KEYWORDS: manual confirmation, cached search, queued card.
 # REQUIREMENTS: R-COMPARE-BASKET; R-COMPARE-BASKET.freshness; R-NO-FABRICATION; R-INTERFACE-GUARDS.output-size.
 # DEPENDS: compare_connector.basket_lines (plan/quotes/stock); compare_connector.decide; compare_connector.models_output;
-#          compare_connector.unit_price, freshness, grocery_pricing, offer_flow; Pydantic; stdlib asyncio, datetime, json, math, os.
-# LINKS: M-COMPARE-BASKET; M-COMPARE-DECIDE; M-COMPARE; R-COMPARE-BASKET; R-NO-FABRICATION; R-INTERFACE-GUARDS.output-size.
+#          compare_connector.unit_price, freshness, grocery_pricing, offer_flow, shopping; Pydantic; stdlib asyncio, contextlib, contextvars, datetime, json, math, os.
+# LINKS: M-COMPARE-BASKET; M-COMPARE-DECIDE; M-COMPARE; R-COMPARE-BASKET; R-NO-FABRICATION; R-INTERFACE-GUARDS.output-size;
+#        M-COMPARE-FRESHNESS; R-COMPARE-BASKET.interruption; R-CHALLENGE-ACTION.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # BasketOfferRef / BasketItemSummary / StoreBasketTotal / BasketResponse: Typed basket output models.
@@ -24,7 +26,7 @@ runner fans out 2..15 items under bounded concurrency through ``compare_prices``
 # _at_basket_time: Reassess the full evidence at one decision instant without repeating any source or card call.
 # _BasketStock: Enforce verified sale counts per checkout, including aliases of one listing.
 # aggregate_basket: Source + storefront totals, coverage ranking, split selection and compatible savings.
-# prepare_basket / basket_source: Validate explicit plans and isolate per-basket source interruptions.
+# prepare_basket / basket_source: Validate explicit plans and gate both searches and requested cards per shop.
 # fit_basket_response: Bound BasketResponse JSON under ANSWER_CHAR_LIMIT without corrupting totals.
 # run_compare_basket: Execute per-item comparisons under an asyncio.Semaphore and aggregate results.
 # END_MODULE_MAP
@@ -49,7 +51,7 @@ from compare_connector import shopping
 from compare_connector.basket_lines import BasketItems, BasketLine, BasketPlan, Purchase, StockUse, quote_line
 from compare_connector.checkout_context import CheckoutReport
 from compare_connector.decide import ANSWER_CHAR_LIMIT, basket_candidates, comparable_offers, comparable_price_floor
-from compare_connector.freshness import FreshnessPolicy, assess_freshness
+from compare_connector.freshness import FreshnessPolicy, assess_freshness, needs_confirmation
 from compare_connector.grocery_location import basket_locations
 from compare_connector.grocery_pricing import _available
 from compare_connector.models_output import CompareResponse, MarketOffer, OfferFreshness, SourceOutcome
@@ -831,7 +833,6 @@ def fit_basket_response(response: BasketResponse, limit: int = ANSWER_CHAR_LIMIT
 
 
 # START_BLOCK_ASYNC_RUNNER
-_SourceReply = tuple[SourceOutcome, list[MarketOffer]]
 
 
 class _BasketSources:
@@ -843,18 +844,25 @@ class _BasketSources:
 _basket_sources: ContextVar[_BasketSources | None] = ContextVar("basket_sources", default=None)
 
 
-async def basket_source(name: str, run: Callable[[], Awaitable[_SourceReply]]) -> _SourceReply:
-    """One in-flight call per grocery shop. Other shops and other baskets do not share this lock."""
+# START_CONTRACT: basket_source
+# PURPOSE: Check queued searches and cards against the first human challenge before any connector or cache read.
+# INPUTS: Source name, one lazy read, and an empty list (search) or None (card) for a skipped call.
+# OUTPUTS: The actual reply or the recorded interruption without new evidence.
+# SIDE_EFFECTS: Record a pause before releasing this basket’s shop lock. Cancellation releases the lock.
+# END_CONTRACT: basket_source
+async def basket_source[T](
+    name: str, run: Callable[[], Awaitable[tuple[SourceOutcome, T]]], *, skipped: T
+) -> tuple[SourceOutcome, T]:
     state = _basket_sources.get()
     if state is None:
         return await run()
     gate = state.shops.setdefault(name, asyncio.Lock()) if name in CATEGORY_PRESETS["grocery"] else nullcontext()
     async with gate:
         if name in state.paused:
-            return state.paused[name].model_copy(update={"elapsed_ms": 0, "detail": "paused for this basket"}), []
+            return state.paused[name].model_copy(update={"elapsed_ms": 0, "detail": "paused for this basket"}), skipped
         result = await run()
         outcome = result[0]
-        if outcome.requires_user_action or outcome.error_code == "challenge_required":
+        if needs_confirmation(outcome):
             state.paused.setdefault(name, outcome)
         return result
 
@@ -965,11 +973,12 @@ async def run_compare_basket(
                 "store_unconfirmed: source-level prices do not establish a shared physical branch"
             )
     if state.paused:
-        reasons = sorted(
-            f"{name} ({outcome.challenge_type or 'verification'})" for name, outcome in state.paused.items()
-        )
+        reasons = []
+        for name, outcome in sorted(state.paused.items()):
+            action = f": {outcome.user_action}" if outcome.user_action else ""
+            reasons.append(f"{name} ({outcome.challenge_type or 'verification'}){action}")
         aggregated.warnings.append(
-            "source_paused: " + ", ".join(reasons) + "; resume after confirmation; other results retained"
+            "source_paused: " + "; ".join(reasons) + "; resume after confirmation; other results retained"
         )
     with span("response.build"):
         return fit_basket_response(aggregated)

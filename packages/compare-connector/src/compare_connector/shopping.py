@@ -4,11 +4,12 @@ START_MODULE_CONTRACT
 PURPOSE: Share optional eligibility, freshness and location settings without changing the standard price.
 SCOPE: One request and its child tasks. Never record a profile, personal coordinates or payment details.
 DEPENDS: checkout_context, freshness, grocery_location, offer_flow, models_output and mcp_core.errors.
-LINKS: M-COMPARE-SHOPPING; R-COMPARE-CHECKOUT; R-OFFER-FRESHNESS; R-GROCERY-LOCATION.
+LINKS: M-COMPARE-SHOPPING; R-COMPARE-CHECKOUT; R-OFFER-FRESHNESS; R-GROCERY-LOCATION; R-COMPARE-BASKET.interruption.
+KEYWORDS: gated card, search coverage, checkout scope.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   scenario: Validate once and release all context on cancellation, validation failure or return.
-  priced: Qualify before truncation, record the displayed rows once and age all quotes after history I/O.
+  priced: Pass the same source gate to verification before fitting; record once and age all quotes after history I/O.
   _display: Fit the report and any personalized pricing from the same current set of receipts.
   retain_terms: Preserve structured quote roles before adapters discard native item details.
 END_MODULE_MAP
@@ -27,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from compare_connector.checkout_context import CheckoutRequest, parse_checkout
 from compare_connector.deal_adapters import observe_native
 from compare_connector.decide import _fit_answer
-from compare_connector.freshness import FreshnessPolicy, VerifyOffer, observe_card_terms
+from compare_connector.freshness import CardGate, FreshnessPolicy, VerifyOffer, observe_card_terms
 from compare_connector.grocery_location import card_check_location, grocery_location, located_card
 from compare_connector.grocery_pricing import native_promotions, native_scope
 from compare_connector.models_output import CompareResponse, MarketOffer
@@ -90,10 +91,18 @@ async def priced(
     order: SortBy,
     fit: bool,
     record: Callable[[CompareResponse], None],
+    *,
+    card_gate: CardGate | None = None,
 ) -> CompareResponse:
     settings = current()
     response = await qualify(
-        response, policy=settings.freshness, verify_offer=verify, in_stock_only=stock, timeout_s=timeout, sort_by=order
+        response,
+        policy=settings.freshness,
+        verify_offer=verify,
+        in_stock_only=stock,
+        timeout_s=timeout,
+        sort_by=order,
+        card_gate=card_gate,
     )
     preview = _display(response, settings, stock, fit)
     # Keep the historical sample (including its size cut), but never rank only those clipped rows.

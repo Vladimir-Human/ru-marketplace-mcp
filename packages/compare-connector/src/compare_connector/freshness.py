@@ -2,14 +2,14 @@
 
 # START_MODULE_CONTRACT
 # PURPOSE: Distinguish connector loads, shop times and explicit card checks; retain unconfirmed quotes with warnings.
+# KEYWORDS: source interruption, human confirmation, Ozon Global, AliExpress, item price, receipt age.
 # SCOPE: One source observation at a time; pure age/eligibility rules and bounded, injected compare_verify_offer calls.
 # DEPENDS: mcp_core.grocery_location,offer_context,resilience; compare_connector.decide,grocery_location,models_output,source_error,source_meta,unit_price,url_compare;
-#          Pydantic; stdlib asyncio,collections.abc,datetime,math,typing.
+#          Pydantic; stdlib asyncio,collections.abc,datetime,functools,math,typing.
 # LINKS: M-COMPARE-FRESHNESS; M-COMPARE; M-COMPARE-UNIT-PRICE; M-OFFER-CONTEXT; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy;
 #        M-GROCERY-LOCATION; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence; R-COMPARE-BASKET.store; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness;
 #        R-OFFER-FRESHNESS.verification; R-OFFER-FRESHNESS.compatibility; R-COMPARE-CONDITIONAL-PRICE.verify; R-NO-FABRICATION.
-#        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon.
-# KEYWORDS: Ozon Global, AliExpress, import duty, item price, receipt age.
+#        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon; R-COMPARE-BASKET.interruption; R-CHALLENGE-ACTION.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # FreshnessPolicy: Validate policy bounds with no implicit card fan-out.
@@ -23,7 +23,9 @@
 # _same_listing: An Eda card must report the store; echoing the requested handle is not evidence.
 # _card_evidence: Inspect a compare_verify_offer result for exact amount, identity, variant, store and stock.
 # observe_card_terms / _checked_offer: Bind and recheck hidden qualifications, stock limits and tier schedules.
-# apply_freshness_policy: Re-read only the requested leading candidates, preserving order and failed quotes.
+# CardGate / needs_confirmation: Admit one lazy read and recognize typed pauses, not exception text.
+# _read_card: Decode one card result before releasing the basket shop gate.
+# apply_freshness_policy: Keep failed quotes and report human interruptions separately from listing mismatches.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -34,7 +36,8 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import Any
+from functools import partial
+from typing import Any, Protocol
 
 from mcp_core.grocery_location import GROCERY_CAPABILITIES, current_location, region_slug
 from mcp_core.offer_context import CacheObservation, OfferContext, observe_offers
@@ -44,7 +47,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from compare_connector.decide import _ranks_in_rubles
 from compare_connector.grocery_location import quoted_eda_place
 from compare_connector.grocery_pricing import native_scope, rechecked_promotions
-from compare_connector.models_output import DataOrigin, FreshnessStatus, MarketOffer, OfferFreshness
+from compare_connector.models_output import DataOrigin, FreshnessStatus, MarketOffer, OfferFreshness, SourceOutcome
 from compare_connector.source_error import _source_error
 from compare_connector.source_meta import CARD_ARG_NAMES
 from compare_connector.unit_price import (
@@ -301,6 +304,17 @@ def recommendable(offer: MarketOffer, policy: FreshnessPolicy | None, *, require
 
 # START_BLOCK_CARD_VERIFICATION
 VerifyOffer = Callable[..., Awaitable[dict[str, Any]]]
+_CardReply = tuple[SourceOutcome, dict[str, Any] | None]
+
+
+class CardGate(Protocol):
+    """A card read uses the caller’s source gate, without importing the basket runner."""
+
+    async def __call__(self, name: str, run: Callable[[], Awaitable[_CardReply]], *, skipped: None) -> _CardReply: ...
+
+
+def needs_confirmation(outcome: SourceOutcome) -> bool:
+    return outcome.requires_user_action or outcome.error_code == "challenge_required"
 
 
 _ROLE_FIELDS = (
@@ -788,11 +802,26 @@ def _candidate_indexes(
     return selected
 
 
+async def _read_card(offer: MarketOffer, verify: VerifyOffer) -> _CardReply:
+    """Classify failures inside the dispatch: a queued call must see an interruption before it starts."""
+    try:
+        response = await verify(
+            source=offer.source,
+            product_id_or_url=_target(offer),
+            expected_price_rub=_card_quote_rub(offer),
+            expected_identity=offer.identity,
+            expected_variant_id=offer.variant_id if offer.source == "yandex_market" and offer.variant_id else None,
+        )
+    except Exception as exc:
+        return SourceOutcome(source=offer.source, **_source_error(exc)), None
+    return SourceOutcome(source=offer.source, status="ok"), response
+
+
 # START_CONTRACT: apply_freshness_policy
 # PURPOSE: Apply age limits and optional card checks to a ranked list without mutating offers or dropping failures.
-# INPUTS: Existing rows, their ranked candidate subset (same objects), policy, injected verifier and overall check budget.
+# INPUTS: Existing rows and ranked subset, policy, verifier, optional source gate, shared time budget and pause sink.
 # OUTPUTS: Copies in the original order; with no policy the original list is returned untouched.
-# SIDE_EFFECTS: At most verify_top_n sequential verifier calls, scoped TTL refresh; cancellation propagates.
+# SIDE_EFFECTS: At most verify_top_n sequential checks with scoped refresh; report typed pauses. Cancellation propagates.
 # END_CONTRACT: apply_freshness_policy
 async def apply_freshness_policy(
     offers: list[MarketOffer],
@@ -802,6 +831,8 @@ async def apply_freshness_policy(
     verify_offer: VerifyOffer | None = None,
     timeout_s: float = 45.0,
     now: datetime | None = None,
+    card_gate: CardGate | None = None,
+    interruptions: dict[str, SourceOutcome] | None = None,
 ) -> list[MarketOffer]:
     """Use the caller’s candidate order; never promote a failed check or substitute a different price."""
     if policy is None:
@@ -827,7 +858,6 @@ async def apply_freshness_policy(
         offer = rows[index]
         if offer.source in unavailable:
             continue
-        variant = offer.variant_id if offer.source == "yandex_market" and offer.variant_id else None
         card_terms = _CardTerms()
         record: dict[str, Any] = {}
         if verify_offer is None or loop.time() >= deadline:
@@ -837,23 +867,28 @@ async def apply_freshness_policy(
             try:
                 with observe_offers(refresh=True) as reads:
                     async with asyncio.timeout_at(deadline):
-                        response = await verify_offer(
-                            source=offer.source,
-                            product_id_or_url=_target(offer),
-                            expected_price_rub=_card_quote_rub(offer),
-                            expected_identity=offer.identity,
-                            expected_variant_id=variant,
-                        )
-            except Exception as exc:
-                # The verifier rejects a wrong Yandex SKU before it returns an envelope.
-                # No exception or seller-controlled text is copied into the result or logs.
-                detail = _source_error(exc) if variant else {}
-                mismatch = detail.get("error_code") == "bad_request" and detail["detail"].startswith(
-                    "yandex variant mismatch:"
+                        read_card = partial(_read_card, offer, verify_offer)
+                        if card_gate is None:
+                            outcome, response = await read_card()
+                        else:
+                            outcome, response = await card_gate(offer.source, read_card, skipped=None)
+            except TimeoutError:
+                outcome, response = SourceOutcome(source=offer.source, status="timeout"), None
+            finally:
+                _CURRENT_CARD.reset(token)
+            if outcome.status != "ok":
+                # A wrong SKU is local to this listing, not a reason to pause the shop.
+                mismatch = (
+                    offer.source == "yandex_market"
+                    and bool(offer.variant_id)
+                    and outcome.error_code == "bad_request"
+                    and outcome.detail.startswith("yandex variant mismatch:")
                 )
                 evidence = _unconfirmed(offer, mismatch=mismatch)
                 if not mismatch:
                     unavailable.add(offer.source)
+                if interruptions is not None and needs_confirmation(outcome):
+                    interruptions[offer.source] = outcome
             else:
                 payload = _mapping(_mapping(response).get("card"))
                 record = unwrap_card_record(payload, source=offer.source, product_id=offer.product_id)
@@ -861,8 +896,6 @@ async def apply_freshness_policy(
                 evidence = _card_evidence(
                     offer, _mapping(response), record, reads.observation, now or datetime.now(UTC), policy
                 )
-            finally:
-                _CURRENT_CARD.reset(token)
         rows[index] = _checked_offer(offer, evidence, record, card_terms)
     # Earlier candidates can age while later cards are read.
     finished = now or datetime.now(UTC)

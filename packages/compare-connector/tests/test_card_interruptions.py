@@ -1,0 +1,244 @@
+"""An optional card check is still a call to the shop, not a second source.
+
+START_MODULE_CONTRACT
+PURPOSE: Exercise interruption and coverage across search, verification and subsequent requests.
+SCOPE: Real comparison, basket and scan paths with typed offline store replies and temporary SQLite.
+DEPENDS: compare_connector.server, watch_scan, mcp_core.cache, errors, watchlist, Lenta and METRO models, pytest.
+LINKS: M-COMPARE-BASKET; M-COMPARE-FRESHNESS; M-OFFER-FLOW; M-WATCH-SCAN; R-COMPARE-BASKET.interruption;
+       R-OFFER-FRESHNESS.verification; R-GROCERY-WATCH.coverage; R-CHALLENGE-ACTION.
+KEYWORDS: verified shortlist, paused checkout, in-flight lookup, human confirmation.
+END_MODULE_CONTRACT
+START_MODULE_MAP
+  shops: Supply only the native connector boundaries, leaving selection, verification and outcomes intact.
+  test_*: Check partial comparisons, request-local serialization and durable scan pauses.
+END_MODULE_MAP
+"""
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+from compare_connector import server
+from compare_connector.watch_scan import run_watchlist_scan
+from lenta_connector.models_output import LentaProduct, LentaSearchResponse
+from mcp_core.cache import TTLCache
+from mcp_core.errors import ChallengeRequiredError, raise_tool_error
+from mcp_core.watchlist import add_watch
+from metro_connector.models_output import MetroCardResponse, MetroProductOut, MetroSearchResponse
+
+IDS = {"сыр": "101", "чай": "102", "кофе": "103"}
+VERIFY = {"freshness": {"verify_before_recommendation": True, "verify_top_n": 2}}
+ACTION = "Ask the user to finish this check in the retained Lenta tab."
+
+
+def _challenge():
+    return ChallengeRequiredError(
+        "private card detail",
+        provider="lenta",
+        challenge_type="login",
+        user_action=ACTION,
+        handoff_id="synthetic_handle_42",
+        handoff_expires_at="2030-01-01T00:00:00Z",
+    )
+
+
+def _listing(query):
+    # Put METRO first on only the second line to exercise both orders of the shortlist.
+    item = LentaProduct(
+        product_id=IDS[query], title=query, store_id=42, in_stock=True, price_rub=70 if query == "чай" else 50
+    )
+    return LentaSearchResponse(query=query, region="R1", returned=1, items=[item])
+
+
+@pytest.fixture
+def shops(monkeypatch):
+    calls = []
+
+    async def lenta_search(query, **kwargs):
+        calls.append(("search", query))
+        return _listing(query)
+
+    async def lenta_card(product_id_or_url):
+        calls.append(("card", product_id_or_url))
+        raise_tool_error(_challenge())
+
+    async def metro_search(query, **kwargs):
+        row = MetroProductOut(product_id=IDS[query], title=query, quoted_store_id=10, price_rub=60, in_stock=True)
+        return MetroSearchResponse(store_id=10, items=[row])
+
+    async def metro_card(item_id_or_url):
+        return MetroCardResponse(
+            product_id=item_id_or_url, store_id=10, quoted_store_id=10, price_rub=60, in_stock=True
+        )
+
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "lenta,metro,magnit,compare")
+    monkeypatch.setenv("MCP_PRICE_HISTORY", "0")
+    monkeypatch.setenv("COMPARE_AUTO_CBR_FX", "0")
+    monkeypatch.delenv("COMPARE_GROCERY_LOCATION", raising=False)
+    monkeypatch.delenv("COMPARE_GROCERY_ZONES", raising=False)
+    lenta = SimpleNamespace(lenta_search=lenta_search, lenta_card=lenta_card)
+    metro = SimpleNamespace(metro_search=metro_search, metro_card=metro_card)
+    monkeypatch.setattr(server, "SOURCES", {"lenta": lenta, "metro": metro})
+    return calls, lenta, metro
+
+
+@pytest.mark.req("R-OFFER-FRESHNESS.verification", "R-CHALLENGE-ACTION")
+@pytest.mark.parametrize("missing", [[], ["magnit"]])
+async def test_card_challenge_keeps_listing_facts_and_other_source_failures(shops, missing):
+    calls, _, _ = shops
+    sources = ["lenta", "metro", *missing]
+    plain = await server.compare_prices("сыр", sources=sources)
+    assert calls == [("search", "сыр")] and plain.cheapest_comparable.source == "lenta"
+    result = await server.compare_prices("сыр", sources=sources, options=VERIFY)
+    assert calls[-2:] == [("search", "сыр"), ("card", "101")]
+    assert result.cheapest_comparable.source == "metro"
+    assert [(row.source, row.price_rub) for row in result.offers] == [("lenta", 50), ("metro", 60)]
+    assert result.offers[0].freshness.verification_status == "verification_failed"
+    assert not result.complete and result.sources_ok == ["metro"]
+    refused, good, *others = result.source_outcomes
+    assert good.status == "ok" and others == plain.source_outcomes[2:]
+    assert refused.offers_returned == 1 and refused.observed_at and refused.location.store_keys == ["42"]
+    assert refused.status == "blocked" and refused.error_code == "challenge_required"
+    assert refused.requires_user_action and refused.retryable_now is False
+    assert refused.retry_when == "after_user_confirmation" and refused.user_action == ACTION
+    assert refused.handoff_id == "synthetic_handle_42" and refused.handoff_expires_at == "2030-01-01T00:00:00Z"
+    assert "private card detail" not in result.model_dump_json()
+    [partial] = [note for note in result.warnings if note.startswith("partial:")]
+    assert all(name in partial for name in ["lenta", *missing])
+
+
+@pytest.mark.req("R-COMPARE-BASKET.interruption", "R-OFFER-FRESHNESS.verification", "R-CHALLENGE-ACTION")
+async def test_refusal_stops_before_cached_search_and_keeps_healthy_basket(shops, monkeypatch):
+    calls, lenta, _ = shops
+    monkeypatch.setenv("COMPARE_BASKET_CONCURRENCY", "1")
+    cache = TTLCache(ttl_s=300)
+    for query in ("сыр", "чай"):
+        cache.set(query, _listing(query))
+
+    async def cached(query, **kwargs):
+        calls.append(("search", query))
+        return cache.get(query)
+
+    lenta.lenta_search = cached
+    result = await server.compare_basket(["сыр", "чай"], sources=["lenta", "metro"], options=VERIFY)
+    assert calls == [("search", "сыр"), ("card", "101")] and cache.stats.hits == 1
+    assert not result.complete and result.split_complete
+    assert result.best_single_store == "metro" and result.best_single_store_total_rub == 120
+    assert all(not row.complete and row.sources_failed == ["lenta"] for row in result.items)
+    [pause] = [note for note in result.warnings if note.startswith("source_paused:")]
+    assert "lenta" in pause and "login" in pause and ACTION in pause
+    assert "private card detail" not in result.model_dump_json()
+
+    # A new basket has its own access state. Exception text is not a typed human challenge.
+    async def local_error(product_id_or_url):
+        calls.append(("card", product_id_or_url))
+        raise RuntimeError("challenge_required: private card detail")
+
+    lenta.lenta_card = local_error
+    calls.clear()
+    next_basket = await server.compare_basket(["сыр", "чай"], sources=["lenta", "metro"], options=VERIFY)
+    assert calls == [("search", "сыр"), ("card", "101"), ("search", "чай"), ("card", "102")]
+    assert next_basket.complete and next_basket.best_single_store == "metro"
+    assert not any(note.startswith("source_paused:") for note in next_basket.warnings)
+    assert "private card detail" not in next_basket.model_dump_json()
+
+
+@pytest.mark.req("R-COMPARE-BASKET.interruption", "R-OFFER-FRESHNESS.verification")
+@pytest.mark.parametrize("queued", ["search", "card"])
+async def test_grocery_gate_covers_card_and_queued_call_but_not_other_stores(shops, monkeypatch, queued):
+    calls, lenta, metro = shops
+    monkeypatch.setenv("COMPARE_BASKET_CONCURRENCY", "2")
+    both_listed, checking, release = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    healthy_search, healthy_card = metro.metro_search, metro.metro_card
+    lenta_search = lenta.lenta_search
+
+    async def listing(query, **kwargs):
+        result = await lenta_search(query, **kwargs)
+        if query == "чай":
+            both_listed.set()
+        return result
+
+    async def challenge(product_id_or_url):
+        calls.append(("card", product_id_or_url))
+        checking.set()
+        await release.wait()
+        raise _challenge()
+
+    async def search(query, **kwargs):
+        if query == "сыр":
+            await both_listed.wait()  # Delay the first shortlist until both Lenta searches have returned.
+        if query == "кофе":
+            release.set()  # Line three must reach METRO while line one waits on Lenta.
+        return await healthy_search(query, **kwargs)
+
+    async def card(item_id_or_url):
+        if item_id_or_url == "102":
+            await checking.wait()
+            if queued == "card":
+                release.set()  # Line two already has the listing and will try its Lenta card next.
+        return await healthy_card(item_id_or_url)
+
+    lenta.lenta_search, lenta.lenta_card = listing, challenge
+    metro.metro_search, metro.metro_card = search, card
+    queries = ["сыр", "чай"] if queued == "card" else ["сыр", "чай", "кофе"]
+    options = VERIFY if queued == "card" else {"freshness": {"verify_before_recommendation": True}}
+    async with asyncio.timeout(5):
+        result = await server.compare_basket(queries, sources=["lenta", "metro"], options=options)
+    assert checking.is_set() and release.is_set()
+    assert [v for kind, v in calls if kind == "card"] == ["101"]
+    assert [v for kind, v in calls if kind == "search"] == ["сыр", "чай"]
+    assert result.items[0].sources_failed == result.items[-1].sources_failed == ["lenta"]
+    assert result.items[-1].best_offer.source == "metro"
+    if queued == "search":
+        assert result.items[0].best_offer is None  # The single card slot was spent on Lenta.
+
+
+@pytest.mark.req("R-COMPARE-BASKET.interruption", "R-CHALLENGE-ACTION")
+async def test_challenged_search_stops_a_card_for_an_already_returned_listing(shops, monkeypatch):
+    calls, lenta, metro = shops
+    monkeypatch.setenv("COMPARE_BASKET_CONCURRENCY", "2")
+    refused = asyncio.Event()
+    healthy_search = metro.metro_search
+
+    async def search(query, **kwargs):
+        calls.append(("search", query))
+        if query == "чай":
+            refused.set()
+            raise _challenge()
+        return _listing(query)
+
+    async def delayed(query, **kwargs):
+        await refused.wait()
+        return await healthy_search(query, **kwargs)
+
+    lenta.lenta_search, metro.metro_search = search, delayed
+    async with asyncio.timeout(5):
+        result = await server.compare_basket(["сыр", "чай"], sources=["lenta", "metro"], options=VERIFY)
+    assert calls == [("search", "сыр"), ("search", "чай")]
+    assert all(not row.complete and row.sources_failed == ["lenta"] for row in result.items)
+    assert result.best_single_store == "metro" and result.split_complete
+    assert sum(ACTION in note for note in result.warnings) == 1
+
+
+@pytest.mark.req("R-GROCERY-WATCH.coverage", "R-CHALLENGE-ACTION", "R-OFFER-FRESHNESS.verification")
+async def test_verification_pause_survives_watch_batches_until_matching_confirmation(shops, tmp_path):
+    calls, _, _ = shops
+    path = tmp_path / "watch.db"
+    for query in ("сыр", "чай"):
+        assert add_watch(path, query=query, sources=["lenta"], target_price_rub=100).ok
+
+    first = await run_watchlist_scan(db_path=path, options=VERIFY)
+    second = await run_watchlist_scan(db_path=path, options=VERIFY)
+    assert calls == [("search", "сыр"), ("card", "101")]
+    assert not first.complete and not second.complete and not first.events and not second.events
+    assert [check.status for check in first.checks] == ["inconclusive", "skipped"]
+    assert [check.status for check in second.checks] == ["skipped", "skipped"]
+    token = first.checks[0].paused_sources["lenta"].confirmation
+    for check in first.checks + second.checks:
+        assert check.source_errors == {"lenta": "challenge_required"}
+        assert token and check.paused_sources["lenta"].confirmation == token
+    assert "private card detail" not in first.model_dump_json() + second.model_dump_json()
+    confirmed = {**VERIFY, "confirmed_pauses": {"lenta": token}}
+    later = await run_watchlist_scan(db_path=path, options=confirmed)
+    assert calls == [("search", "сыр"), ("card", "101")] * 2
+    assert later.checks[0].paused_sources["lenta"].confirmation != token

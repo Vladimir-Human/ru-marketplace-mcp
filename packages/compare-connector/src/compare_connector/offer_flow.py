@@ -2,16 +2,19 @@
 
 # START_MODULE_CONTRACT
 # PURPOSE: Keep native checkout evidence and observation clocks through comparison and qualify only the requested shortlist.
+# KEYWORDS: manual handoff, partial search, interrupted verification.
 # SCOPE: One existing isolated source dispatch or one full ranked response. No transport, address handling or logging.
 # DEPENDS: compare_connector.adapt,deal_adapters,decide,freshness,grocery_location,models_output,unit_price; stdlib collections.abc,copy.
 # LINKS: M-OFFER-FLOW; M-COMPARE; M-COMPARE-FRESHNESS; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence;
 #        R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.policy; R-OFFER-FRESHNESS.verification; R-COMPARE-PRICE-CONTEXT;
-#        M-COMPARE-DEAL-ADAPTERS; R-COMPARE-GROCERY-DEALS.roles.
+#        M-COMPARE-DEAL-ADAPTERS; R-COMPARE-GROCERY-DEALS.roles; R-CHALLENGE-ACTION; R-COMPARE-BASKET.interruption;
+#        R-GROCERY-WATCH.coverage.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # observed_source: Capture one task-local load/lookup and location before gather flattens the batch.
 # _legacy_evidence: Supply unknown facts for unobserved rows without changing any historical decision.
 # eligible_offer: Additional policy gate for comparison and URL alternatives.
+# _with_interruptions: Keep listing receipts and publish the card challenge to every comparison consumer.
 # qualify: Reuse existing identity, unit and outlier rules; keep all evidence separate from qualified winners.
 # at_publication: Reapply the same selection to aged receipts after a potentially blocking history write.
 # END_MODULE_MAP
@@ -30,6 +33,7 @@ from compare_connector.decide import (
     _split_comparable_outliers,
 )
 from compare_connector.freshness import (
+    CardGate,
     FreshnessPolicy,
     VerifyOffer,
     annotate_offers,
@@ -127,10 +131,45 @@ def _winner_warnings(
     return warnings
 
 
+def _with_interruptions(response: CompareResponse, interruptions: dict[str, SourceOutcome]) -> CompareResponse:
+    """A shop can answer the search but require human action before the verified comparison can finish."""
+    if not interruptions:
+        return response
+    outcomes = []
+    for receipt in response.source_outcomes:
+        if receipt.status == "ok" and (failure := interruptions.get(receipt.source)) is not None:
+            # Keep only the recovery signals from the card. Neither exception text nor another line’s
+            # listing counts, observation time or location are evidence about this search.
+            receipt = failure.model_copy(
+                update={
+                    "detail": "card verification paused for user confirmation",
+                    "warnings": receipt.warnings,
+                    "offers_returned": receipt.offers_returned,
+                    "observed_at": receipt.observed_at,
+                    "elapsed_ms": receipt.elapsed_ms,
+                    "region": receipt.region,
+                    "location": receipt.location,
+                }
+            )
+        outcomes.append(receipt)
+    failed = [item.source for item in outcomes if item.status != "ok"]
+    # The listing-only coverage note may still list a challenged shop as successful.
+    warnings = [note for note in response.warnings if not note.startswith("partial:")]
+    warnings.append(f"partial: search or requested card verification incomplete for {', '.join(failed)}")
+    return response.model_copy(
+        update={
+            "source_outcomes": outcomes,
+            "sources_ok": [name for name in response.sources_ok if name not in interruptions],
+            "complete": False,
+            "warnings": warnings,
+        }
+    )
+
+
 # START_CONTRACT: qualify
 # PURPOSE: Re-evaluate both winners on the complete, pre-fit response and add unresolved location evidence for skips.
-# INPUTS: Full response, optional policy, existing verifier, stock and sort controls and total card time budget.
-# OUTPUTS: Full evidence in its original order, plus eligible winners, spread and one bounded exclusion note.
+# INPUTS: Full response, optional policy, verifier and card gate, stock and sort controls and total card time budget.
+# OUTPUTS: Original evidence and structured interruptions, eligible winners, spread and one bounded exclusion note.
 # SIDE_EFFECTS: Only explicitly requested bounded card checks. None with no policy.
 # END_CONTRACT: qualify
 async def qualify(
@@ -141,6 +180,7 @@ async def qualify(
     in_stock_only: bool = False,
     timeout_s: float = 45.0,
     sort_by: SortBy = "price",
+    card_gate: CardGate | None = None,
 ) -> CompareResponse:
     # Preflight failures and overall timeouts can bypass observed_source entirely.
     outcomes = [_located(item.source, item, []) for item in response.source_outcomes]
@@ -149,9 +189,17 @@ async def qualify(
         return _legacy_evidence(response)
 
     pool, outliers, candidates = _shortlist(response, in_stock_only, sort_by)
+    interruptions: dict[str, SourceOutcome] = {}
     rows = await apply_freshness_policy(
-        response.offers, policy, candidates=candidates, verify_offer=verify_offer, timeout_s=timeout_s
+        response.offers,
+        policy,
+        candidates=candidates,
+        verify_offer=verify_offer,
+        timeout_s=timeout_s,
+        card_gate=card_gate,
+        interruptions=interruptions,
     )
+    response = _with_interruptions(response, interruptions)
     return _project(response, rows, policy, in_stock_only, pool, outliers, candidates)
 
 

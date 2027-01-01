@@ -1,13 +1,8 @@
-"""Cross-marketplace price comparison MCP server.
-
-Queries every selected installed marketplace concurrently (partial results beat
-no results), ranks everyday RUB prices without mixing conditional/foreign
-prices (decision logic lives in :mod:`compare_connector.decide`), and imports
-source connectors defensively. NEVER write to stdout in a stdio MCP server.
-"""
+"""Concurrent cross-marketplace comparison MCP server. NEVER write to stdout in a stdio MCP server."""
 # START_MODULE_CONTRACT
 # PURPOSE: Compare marketplace offers, multi-item baskets and verify shortlisted source-native cards (R-COMPARE-FOREIGN-DETAIL).
-# SCOPE: Read-only sources; everyday RUB (including Yandex RUR) and unit-price ranking; @category presets; basket totals; Unicode relevance with bounded bundle-prefix modifiers/suffix phrases and direct negation; identity.
+# SCOPE: Read-only; import selected sources defensively; keep partial results. Rank everyday RUB (including Yandex RUR) and unit prices in decide, separately from conditional/foreign prices; @category presets; basket totals; Unicode relevance with bounded bundle-prefix modifiers/suffix phrases and direct negation; identity.
+# KEYWORDS: listing receipt, paused shop, queued verification.
 # REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-UNIT-PRICE; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT; R-CACHE-AND-FAULT-ISOLATION.
 # DEPENDS: FastMCP; mcp_core runtime/source_selection/sources/fx_cbr/price_history; basket (multi-item aggregation + bounded concurrency); customs (RF duty math); decide (the ranking decision); isolation (pre-flight cooldown fast-fail and isolated task gather); review_signals; source_error; grocery_location; url_compare; identity; models_output; unit_price; vision_policy; source servers.
 # SCHEMA: R-COMPARE-SOURCE-SELECTION.descriptions names only registry sources supporting comparison text search.
@@ -17,11 +12,9 @@ source connectors defensively. NEVER write to stdout in a stdio MCP server.
 # _available_sources: Apply selection before defensive imports; report unavailable connectors.
 # _require_selected: Reject explicit search/card sources disabled by the operator.
 # _resolve_compare_sources: Expand explicit names and @category presets against searchable/selected/installed sources.
-# adapt.py: OfferBatch and the number/stock/card-id helpers the adapters share (moved out of this file).
-# adapters.py: Per-source _search_* adapters, _read_ozon_card and _SEARCH_IMPLS (moved out of this file).
-# _run_source: Bound each source query; report native price counts and structured partial failures.
-# _call_card_tool: Dispatch validated source-native card arguments.
-# compare_prices, _record_prices: Preserve the history sample and publish only after a final age check.
+# adapt.py / adapters.py: OfferBatch, price/stock/card-id helpers, _search_* adapters, _read_ozon_card and _SEARCH_IMPLS.
+# _run_source / _call_card_tool: Bound searches, report counts and structured failures, dispatch validated native cards.
+# compare_prices, _record_prices: Share one basket gate for listings and cards. Preserve the history sample and check final age.
 # compare_basket / basket_request: One bounded path for string and quantity plans.
 # compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
 # compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
@@ -424,7 +417,7 @@ async def _compare_prices_core(
     try:
         results = await gather_sources(
             active,
-            lambda name: basket_source(name, lambda: _run_source(name, search_text, per_source_limit)),
+            lambda name: basket_source(name, lambda: _run_source(name, search_text, per_source_limit), skipped=[]),
             overall_timeout_s=OVERALL_TIMEOUT_S,
         )
     finally:
@@ -445,7 +438,14 @@ async def _compare_prices_core(
         response = build_response(search_text, results, options)
     with span("response.build"):
         response = await shopping.priced(
-            response, compare_verify_offer, SOURCE_TIMEOUT_S, in_stock_only, sort_by, fit_answer, _record_prices
+            response,
+            compare_verify_offer,
+            SOURCE_TIMEOUT_S,
+            in_stock_only,
+            sort_by,
+            fit_answer,
+            _record_prices,
+            card_gate=basket_source,
         )
         return enrich_compare_response(
             response, query_analysis, detected_code, in_stock_only=in_stock_only, fit_answer=fit_answer
