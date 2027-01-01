@@ -55,7 +55,7 @@ from compare_connector.promotion_rules import OfferPromotion
 # START_BLOCK_OUTPUT_MODELS
 @dataclass(frozen=True, slots=True)
 class SaleTerms:
-    """Native facts for an opt-in basket estimate, never an alternative compare_prices ranking."""
+    """Native pack evidence and basket terms, not an alternative price for ranking offers."""
 
     basis: Literal["pack", "weight_step", "weighed_pack"] = "pack"
     step_kg: float | None = None  # for weight_step the price is per kg; for weighed_pack it is per step

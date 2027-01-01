@@ -29,6 +29,7 @@ architecture gate's pure list.
 # _has_unrequested_marker: Match Unicode words/phrases after occurrence-local bundle/negation checks.
 # _mask_own_charging_case: Blank a charging case the title names as part of the device, keep one it sells.
 # _looks_like_an_accessory/_looks_like_another_condition: Share relevance rules for warnings and comparability.
+# _fixed_pack_quantities: Retain explicit mass and volume separately from the title and order step.
 # _is_comparable_offer: Share like-for-like comparability between build_response and pick_card_candidate.
 # _size_mismatch_warning: Name the excluded offers and the asked sizes once per call.
 # _relevance_warnings: Flag a cheapest offer that probably answers a different question; name skipped outliers.
@@ -707,6 +708,19 @@ _NO_RENTAL = re.compile(
 )
 
 
+def _fixed_pack_quantities(offer: MarketOffer) -> dict[UnitName, float]:
+    """Compare an explicit retail pack, never a weighing step or a price denominator."""
+    terms = offer.sale_terms
+    if terms.basis != "pack" or terms.ambiguous_pack:
+        return {}
+    stated: dict[UnitName, float] = {}
+    fields: tuple[tuple[UnitName, float | None], ...] = (("kg", terms.weight_g), ("l", terms.volume_ml))
+    for unit, amount in fields:
+        if amount is not None and type(amount) in (int, float) and 0 < amount <= 1e12:
+            stated[unit] = amount / 1000
+    return stated
+
+
 def _is_comparable_offer(
     offer: MarketOffer,
     query: str,
@@ -752,11 +766,12 @@ def _is_comparable_offer(
             color_excluded.append(title_colors)
         return False
     if query_quantities:
-        title_quantities = extract_quantities(offer.title)
-        if quantities_conflict(query_quantities, title_quantities):
-            if quantity_excluded is not None:
-                quantity_excluded.append(title_quantities)
-            return False
+        # Neither a matching title nor a matching native field cancels a contradiction in the other.
+        for stated in (extract_quantities(offer.title), _fixed_pack_quantities(offer)):
+            if quantities_conflict(query_quantities, stated):
+                if quantity_excluded is not None:
+                    quantity_excluded.append(stated)
+                return False
     return True
 
 

@@ -5,15 +5,15 @@ PURPOSE: Prove R-COMPARE-UNIT-PRICE: pure deterministic extraction of weight/vol
          (including multipacks, rejecting tech specs, ranges and years), MarketOffer unit-price fields
          without fabrication, positive-evidence-on-both-sides quantity conflict in cheapest_comparable
          and pick_card_candidate, and sort_by='price'|'unit_price' ranking with honest warnings.
-SCOPE: Pure compare_connector.unit_price helpers and compare_prices / pick_card_candidate with stubbed sources; no network.
-DEPENDS: pytest; fastmcp.exceptions.ToolError; compare_connector.{decide, identity, models_output, server, unit_price}.
+SCOPE: Pure helpers, stubbed sources and the Lenta parser with fixture responses; no network.
+DEPENDS: pytest; lenta_connector.server; fastmcp.exceptions.ToolError; compare_connector.{decide, identity, models_output, server, unit_price}.
 LINKS: M-COMPARE; M-COMPARE-DECIDE; M-COMPARE-UNIT-PRICE; R-COMPARE-UNIT-PRICE; R-NO-FABRICATION.
 KEYWORDS: ellipsis, range endpoints, multipack, shrinkflation.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   test_extract_quantity_*: Verify weight, volume, pack counts, multipacks, tech-spec/range/year guards and ambiguity.
   test_offer_unit_price_fields_*: Verify MarketOffer optional fields, validation and no fabrication.
-  test_quantity_conflict_*: Verify cheapest_comparable / pick_card_candidate conflict, equivalence and abstention.
+  test_quantity_conflict_*: Check title and fixed pack contradictions, equivalent units, abstention and card selection.
   test_sort_by_unit_price_*: Verify shrinkflation ranking, missing-quantity/mixed-unit warnings and default invariance.
 END_MODULE_MAP
 """
@@ -27,7 +27,7 @@ import pytest
 from compare_connector import server
 from compare_connector.decide import pick_card_candidate
 from compare_connector.identity import model_mismatch
-from compare_connector.models_output import MarketOffer
+from compare_connector.models_output import MarketOffer, SaleTerms
 from compare_connector.unit_price import (
     QuantitySpec,
     enrich_offers_unit_price,
@@ -250,6 +250,67 @@ async def test_quantity_conflict_rejects_wrong_weight_and_pack_but_accepts_equiv
         ],
     )
     assert chosen == "222"
+
+
+@pytest.mark.req("R-COMPARE-UNIT-PRICE.conflict", "R-OFFER-FRESHNESS.verification", "R-LENTA-CONNECTOR.prices")
+@pytest.mark.parametrize("unit, label", [("кг", "г"), ("л", "мл")])
+@pytest.mark.parametrize("verify", [False, True])
+async def test_quantity_conflict_checks_the_fixed_pack_outside_the_title(monkeypatch, unit, label, verify):
+    from lenta_connector import server as lenta
+
+    def coffee(code, amount, price):
+        return {
+            "id": code,
+            "name": "Кофе",
+            "storeId": 567,
+            "count": 7,
+            "prices": {"price": price},
+            "display": {"package": f"{amount} {label}"},
+        }
+
+    rows = [coffee(321654, 250, 7500), coffee(411111, 1000, 12000)]
+    cards = []
+
+    async def search(query, *, offset, limit):
+        return {"items": rows, "total": len(rows)}, "moscow"
+
+    async def card(pid):
+        cards.append(pid)
+        return next(row for row in rows if str(row["id"]) == pid), "moscow"
+
+    monkeypatch.setattr(lenta, "_fetch_search_json", search)
+    monkeypatch.setattr(lenta, "_fetch_card_json", card)
+    monkeypatch.setattr(server, "SOURCES", {"lenta": lenta})
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "compare,lenta")
+    policy = {"verify_before_recommendation": True, "verify_top_n": 1}
+    reply = await server.compare_prices(
+        f"Кофе 1 {unit}", sources=["lenta"], options={"freshness": policy} if verify else None
+    )
+    assert reply.complete and [o.price_rub for o in reply.offers] == [75, 120]
+    assert reply.cheapest_comparable is not None and reply.cheapest_comparable.product_id == "411111"
+    assert reply.cheapest is not None and reply.cheapest.price_rub == (120 if verify else 75)
+    assert cards == (["411111"] if verify else [])
+    warnings = [w for w in reply.warnings if w.startswith("identity_mismatch:")]
+    assert len(warnings) == 1 and "0.25" in warnings[0] and "not comparable" in warnings[0]
+
+
+@pytest.mark.req("R-COMPARE-UNIT-PRICE.conflict")
+async def test_quantity_conflict_never_guesses_a_package_from_the_order_step(monkeypatch):
+    def coffee(pid, **terms):
+        return MarketOffer(source="lenta", product_id=pid, title="Кофе", price_rub=75, sale_terms=SaleTerms(**terms))
+
+    mismatch = coffee("small", weight_g=250)
+    for candidate in (
+        coffee("unlabelled"),
+        coffee("different-unit", volume_ml=250),
+        coffee("step", basis="weight_step", step_kg=0.25),
+        coffee("variable", basis="weighed_pack", step_kg=0.25),
+        coffee("rejected", ambiguous_pack=True, weight_g=250),
+    ):
+        _stub_sources(monkeypatch, {"lenta": [mismatch, candidate]})
+        result = await server.compare_prices("Кофе 1 кг", sources=["lenta"])
+        assert result.cheapest_comparable is not None
+        assert result.cheapest_comparable.product_id == candidate.product_id
 
 
 # END_BLOCK_CONFLICT_TESTS

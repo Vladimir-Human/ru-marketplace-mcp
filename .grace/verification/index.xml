@@ -1556,6 +1556,8 @@
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_extract_quantity_parses_weights_volumes_packs_and_multipacks" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.extract" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_horsepower_compound_rates_and_2000_gv_are_never_parsed_as_package_quantities" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.extract" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_offer_unit_price_fields_populated_without_fabrication" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.offer-fields" />
+    <test file="packages/compare-connector/tests/test_unit_price.py" name="test_quantity_conflict_checks_the_fixed_pack_outside_the_title" requirements="R-COMPARE-UNIT-PRICE.conflict" />
+    <test file="packages/compare-connector/tests/test_unit_price.py" name="test_quantity_conflict_never_guesses_a_package_from_the_order_step" requirements="R-COMPARE-UNIT-PRICE.conflict" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_quantity_conflict_rejects_wrong_weight_and_pack_but_accepts_equivalent" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.conflict" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_sort_by_unit_price_beats_shrinkflation_while_default_stays_unchanged" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.sort-by" />
     <test file="packages/compare-connector/tests/test_unit_price.py" name="test_sort_by_unit_price_falls_back_cleanly_when_no_offer_has_quantity_and_rejects_bad_sort" requirements="R-COMPARE-UNIT-PRICE,R-COMPARE-UNIT-PRICE.sort-by" />
@@ -2777,6 +2779,7 @@
     <test file="packages/compare-connector/tests/test_deal_policy.py" name="test_lenta_only_retains_membership_with_a_bound_nonpersonal_card_role" requirements="R-LENTA-CONNECTOR.prices" />
     <test file="packages/compare-connector/tests/test_promotion_evidence.py" name="test_lenta_card_cannot_unlock_a_subscription_or_uncertain_role" requirements="R-LENTA-CONNECTOR.prices" />
     <test file="packages/compare-connector/tests/test_promotion_evidence.py" name="test_lenta_serialized_price_with_lost_prerequisites_is_not_proof_of_an_unconditional_card_rate" requirements="R-LENTA-CONNECTOR.prices" />
+    <test file="packages/compare-connector/tests/test_unit_price.py" name="test_quantity_conflict_checks_the_fixed_pack_outside_the_title" requirements="R-LENTA-CONNECTOR.prices" />
     <test file="packages/compare-connector/tests/test_verified_terms.py" name="test_same_lenta_amount_cannot_change_from_card_to_subscription_during_verification" requirements="R-LENTA-CONNECTOR.prices" />
     <test file="packages/lenta-connector/tests/test_parser.py" name="test_extract_product_id_rejects_invalid_and_off_host" requirements="R-LENTA-CONNECTOR,R-LENTA-CONNECTOR.privacy-and-isolation" />
     <test file="packages/lenta-connector/tests/test_parser.py" name="test_extract_product_id_valid" requirements="R-LENTA-CONNECTOR,R-LENTA-CONNECTOR.privacy-and-isolation" />
@@ -3741,6 +3744,7 @@
     <test file="packages/compare-connector/tests/test_recheck_location.py" name="test_auchan_recheck_uses_only_the_exact_quoted_stock_node" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_recheck_location.py" name="test_label_check_sees_quoted_node_while_public_contract_stays_unchanged" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_recheck_location.py" name="test_targeted_uncached_catalog_records_an_actual_load" requirements="R-OFFER-FRESHNESS.policy" />
+    <test file="packages/compare-connector/tests/test_unit_price.py" name="test_quantity_conflict_checks_the_fixed_pack_outside_the_title" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_url_freshness.py" name="test_an_independently_returned_qualified_winner_survives_nested_offer_trimming" requirements="R-OFFER-FRESHNESS.policy" />
     <test file="packages/compare-connector/tests/test_url_freshness.py" name="test_another_wb_card_is_never_a_verified_source_quote" requirements="R-OFFER-FRESHNESS.verification" />
     <test file="packages/compare-connector/tests/test_url_freshness.py" name="test_explicit_envelope_error_or_old_clock_is_not_lost_when_unwrapping_a_card" requirements="R-OFFER-FRESHNESS.observation" />
