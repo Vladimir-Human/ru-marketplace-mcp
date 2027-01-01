@@ -299,6 +299,8 @@
     <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_wb_search_and_card_do_not_cache_unhealthy_responses" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/marketplace-connector/tests/conformance/test_cache_and_429_isolation.py" name="test_yandex_degraded_ldjson_search_is_not_cached" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/maxidom-connector/tests/test_maxidom.py" name="test_429_cooldown_fast_fails_and_clears_on_200" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/mcp-core/tests/test_cache.py" name="test_deferred_entry_keeps_load_order_and_time_even_when_published_later" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/mcp-core/tests/test_cache.py" name="test_late_admission_never_replaces_newer_load_or_evicts_on_expiry" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_cache_stores_none_and_distinguishes_hit_from_miss" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_cross_tier_cooldown_propagates_between_http_and_cdp" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/mcp-core/tests/test_cache_and_cooldowns.py" name="test_factory_cancellation_releases_single_flight_and_waiter_recovers" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
@@ -323,6 +325,10 @@
     <test file="packages/priceru-connector/tests/test_server.py" name="test_request_raw_respects_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/pyaterochka-connector/tests/test_server.py" name="test_429_host_cooldown_fast_fails_before_cdp_and_pacer_recovers" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
     <test file="packages/vkusvill-connector/tests/test_card_stdio.py" name="test_429_reports_initial_wait_and_refuses_io_until_expiry" requirements="R-CACHE-AND-FAULT-ISOLATION,R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_card_cancelled_batch_never_commits_the_first_page" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_card_concurrent_valid_batches_reuse_both_pages" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_search_failed_refresh_keeps_coalesced_good_page" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_search_reloads_after_rejected_or_unhealthy_page" requirements="R-CACHE-AND-FAULT-ISOLATION.cache" />
     <test file="packages/youla-connector/tests/test_server.py" name="test_request_raw_respects_host_cooldowns" requirements="R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation" />
   </requirement>
   <requirement id="R-CACHE-VALIDATED" kind="requirement" state="tested">
@@ -393,6 +399,12 @@
     <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_wrong_row_dropped_without_penalizing_requested_subset" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_legacy_search_cannot_seed_unhealthy_cards_in_the_shared_cache" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/wb-connector/tests/test_helpers.py" name="test_cache_serves_a_repeated_validated_read" requirements="R-CACHE-VALIDATED" title="An agent walks the same SKU repeatedly; the second look must not re-hit WB." />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_batch_preserves_original_per_page_lifetime" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_card_rejects_conflicting_identity_then_recovers" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_card_unhealthy_batch_cannot_replace_previous_quotes" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_search_does_not_reuse_unvalidated_probe_data" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_search_reloads_after_rejected_or_unhealthy_page" requirements="R-CACHE-VALIDATED.recovery" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_tile_needs_a_positive_article" requirements="R-CACHE-VALIDATED.recovery" />
     <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_card_without_everyday_price_never_seeds_or_replaces_cache" requirements="R-CACHE-VALIDATED.recovery" title="A Pay-only page is useful to this caller, not reusable as a verified card." />
     <test file="packages/youla-connector/tests/test_server.py" name="test_card_rejects_foreign_listing_before_cache" requirements="R-CACHE-VALIDATED.recovery" title="A well-formed listing for another ID must neither escape nor replace a verified card." />
     <test file="packages/zdravcity-connector/tests/test_zdravcity.py" name="test_drift_response_never_cached" requirements="R-CACHE-VALIDATED" />
@@ -3564,6 +3576,8 @@
     <test file="packages/wb-connector/tests/test_dom_decoy_and_selector.py" name="test_dom_prices_in_rejects_plus_and_emdash_surcharges" requirements="R-NO-FABRICATION" />
     <test file="packages/wb-connector/tests/test_dom_decoy_and_selector.py" name="test_dom_rating_parsers_reject_out_of_range_scores" requirements="R-NO-FABRICATION" />
     <test file="packages/wb-connector/tests/test_official_api.py" name="test_wb_card_official_api_merges_content_and_prices_and_preserves_null_price" requirements="R-NO-FABRICATION" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_search_identifies_page_count_without_an_overall_total" requirements="R-NO-FABRICATION" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_v9_search_distinguishes_page_count_from_overall_total" requirements="R-NO-FABRICATION" />
     <test file="packages/yandex-connector/tests/test_official_api.py" name="test_yandex_card_and_search_official_api_discover_business_and_parse_mappings" requirements="R-NO-FABRICATION" />
     <test file="scripts/test_benchmark_feedback.py" name="test_unspecified_basket_cost_cannot_be_relabelled_as_a_split_or_a_single" requirements="R-NO-FABRICATION" />
   </requirement>
@@ -3724,6 +3738,7 @@
     <test file="packages/compare-connector/tests/test_watch_receipts.py" name="test_native_promotion_is_bound_to_its_own_answer_and_emitted_at_the_load" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/compare-connector/tests/test_watch_receipts.py" name="test_native_timing_mismatch_never_authorizes_or_consumes_a_deal" requirements="R-OFFER-FRESHNESS.observation" />
     <test file="packages/marketplace-connector/tests/test_ui_checkout_selection.py" name="test_half_ruble_difference_is_not_an_exact_card_match" requirements="R-OFFER-FRESHNESS.verification" />
+    <test file="packages/mcp-core/tests/test_cache.py" name="test_deferred_entry_keeps_load_order_and_time_even_when_published_later" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/mcp-core/tests/test_cache_observations.py" name="test_concurrent_refresh_still_shares_a_single_load_and_isolates_the_waiter" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/mcp-core/tests/test_cache_observations.py" name="test_get_and_get_entry_keep_the_original_receipt_even_for_none" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/mcp-core/tests/test_cache_observations.py" name="test_load_records_a_receipt_even_when_caching_is_disabled" requirements="R-OFFER-FRESHNESS.cache" />
@@ -3734,6 +3749,9 @@
     <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_failed_page_two_refresh_does_not_mix_review_batches" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/ozon-connector/tests/test_composer_cache.py" name="test_unhealthy_refresh_keeps_the_last_good_entry" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/ozon-connector/tests/test_shape_reference.py" name="test_search_shape_loss_cannot_seed_or_replace_the_page" requirements="R-OFFER-FRESHNESS.cache" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_batch_preserves_original_per_page_lifetime" requirements="R-OFFER-FRESHNESS.cache" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_card_unhealthy_batch_cannot_replace_previous_quotes" requirements="R-OFFER-FRESHNESS.cache" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_search_failed_refresh_keeps_coalesced_good_page" requirements="R-OFFER-FRESHNESS.cache" />
     <test file="packages/yandex-connector/tests/test_money_and_price_roles.py" name="test_card_without_everyday_price_never_seeds_or_replaces_cache" requirements="R-OFFER-FRESHNESS.cache" title="A Pay-only page is useful to this caller, not reusable as a verified card." />
     <test file="packages/youla-connector/tests/test_server.py" name="test_card_rejects_foreign_listing_before_cache" requirements="R-OFFER-FRESHNESS.cache" title="A well-formed listing for another ID must neither escape nor replace a verified card." />
   </requirement>
@@ -4525,6 +4543,7 @@
     <test file="packages/nix-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
     <test file="packages/uteka-connector/tests/test_uteka.py" name="test_mcp_tool_surface_annotations_and_guides" requirements="R-TOOL-SCHEMA" />
     <test file="packages/vkusvill-connector/tests/test_server.py" name="test_version_tools_annotations_and_guide_pointers" requirements="R-TOOL-SCHEMA" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_v9_search_distinguishes_page_count_from_overall_total" requirements="R-TOOL-SCHEMA" />
     <test file="packages/zdravcity-connector/tests/test_zdravcity.py" name="test_mcp_tool_surface_annotations_and_guides" requirements="R-TOOL-SCHEMA" />
   </requirement>
   <requirement id="R-TRACING" kind="requirement" state="tested">
@@ -4706,6 +4725,8 @@
   <requirement id="R-WARNING-BUDGET" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_warning_budget.py" name="test_a_cut_warning_list_names_the_number_it_suppressed" requirements="R-WARNING-BUDGET" title="R18: the delivery stays bounded and says how much it dropped." />
     <test file="packages/mcp-core/tests/test_count_and_warning_budget.py" name="test_a_cut_warning_list_names_the_number_it_suppressed" requirements="R-WARNING-BUDGET" title="The delivery stays bounded and says how much it dropped." />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_search_identifies_page_count_without_an_overall_total" requirements="R-WARNING-BUDGET" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_v9_search_distinguishes_page_count_from_overall_total" requirements="R-WARNING-BUDGET" />
     <test file="packages/wb-connector/tests/test_warning_budget.py" name="test_a_cut_warning_list_names_the_number_it_suppressed" requirements="R-WARNING-BUDGET" title="R18: thirteen diagnostics stay bounded and say that four were dropped." />
   </requirement>
   <requirement id="R-WB-BASKET-ROUTE" kind="requirement" state="tested">
@@ -4725,6 +4746,9 @@
     <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_rejects_json_boolean_ids_before_io" requirements="R-WB-CARD-INTEGRITY.input" />
     <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_card_wrong_row_dropped_without_penalizing_requested_subset" requirements="R-WB-CARD-INTEGRITY.identity" />
     <test file="packages/wb-connector/tests/test_card_integrity.py" name="test_wb_legacy_search_cannot_seed_unhealthy_cards_in_the_shared_cache" requirements="R-WB-CARD-INTEGRITY.shared-cache" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_card_matching_path_without_label_keeps_its_own_price" requirements="R-WB-CARD-INTEGRITY.identity" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_card_rejects_conflicting_identity_then_recovers" requirements="R-WB-CARD-INTEGRITY.identity" />
+    <test file="packages/wb-connector/tests/test_read_integrity.py" name="test_dom_card_url_query_does_not_prove_which_article_was_rendered" requirements="R-WB-CARD-INTEGRITY.identity" />
   </requirement>
   <requirement id="R-WB-CATEGORY-SELECTOR" kind="requirement" state="tested">
     <test file="packages/wb-connector/tests/test_dom_decoy_and_selector.py" name="test_wb_category_products_mcp_call_accepts_650_char_subject_selector" requirements="R-WB-CATEGORY-SELECTOR" />

@@ -44,6 +44,8 @@ survives CSS class churn; the JS side only collects text.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _search_grid_is_empty: Tell an unrendered search page from an empty one.
+# parse_card_page: Check the rendered article and final product path, never query or fragment hints.
+# validated_pages: Hold coalescing locks until the complete typed result is safe to share.
 # render: Under the DOM lock, pace and open an owned page, check readiness and extract;
 #         one navigation-race retry repeats the full checked flow before caching success;
 #         a search page that came back without tiles is opened once more.
@@ -57,6 +59,9 @@ import math
 import re
 import time
 import urllib.parse
+from collections.abc import AsyncIterator, Callable
+from contextlib import AsyncExitStack, asynccontextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from mcp_core.cache import TTLCache
@@ -69,6 +74,7 @@ from mcp_core.errors import (
 )
 from mcp_core.logging import log_event
 from mcp_core.redact import redact_error_text as _redact
+from mcp_core.resilience import coerce_int
 from mcp_core.sources import BY_NAME
 
 from wb_connector.settings import get_settings
@@ -428,7 +434,8 @@ def parse_delivery(lines: list[str]) -> tuple[str | None, str | None, int | None
 def parse_search_tile(tile: dict[str, Any]) -> dict[str, Any] | None:
     """One ``[data-nm-id]`` tile → a ``WbCardItem``-shaped dict, or None."""
     raw_nm = str(tile.get("nm") or "")
-    if not raw_nm.isdigit():
+    nm = coerce_int(raw_nm) if raw_nm.isascii() and raw_nm.isdecimal() else None
+    if nm is None or nm <= 0:
         return None
     lines = _str_lines(tile.get("lines"))
     raw_label = tile.get("label")
@@ -449,7 +456,7 @@ def parse_search_tile(tile: dict[str, Any]) -> dict[str, Any] | None:
     delivery, warehouse, _ = parse_delivery(lines)
     price = regular if regular is not None else wallet
     return {
-        "nm_id": int(raw_nm),
+        "nm_id": nm,
         "name": name,
         "brand": brand,
         "review_rating": rating,
@@ -635,6 +642,18 @@ def parse_card_page(payload: dict[str, Any], requested_nm: int) -> tuple[dict[st
     shown_nm = re.sub(r"\D", "", labels.get("Артикул", ""))
     if shown_nm and shown_nm != str(requested_nm):
         return None, [f"wb_dom_card: requested nm {requested_nm}, page shows {shown_nm} — skipped"]
+    found = None
+    landed = payload.get("url")
+    if isinstance(landed, str) and landed:
+        try:
+            path = urllib.parse.urlsplit(landed).path
+        except ValueError:
+            return None, [f"wb_dom_card: unreadable URL for nm {requested_nm} — skipped"]
+        found = re.fullmatch(r"/catalog/([0-9]+)/detail[.]aspx/?", path, re.IGNORECASE)
+        if found and found[1] != str(requested_nm):
+            return None, [f"wb_dom_card: requested nm {requested_nm}, URL shows {found[1]} — skipped"]
+    if not found and not shown_nm:
+        return None, [f"wb_dom_card: requested nm {requested_nm}, no matching article or product URL — skipped"]
 
     raw_offers = payload.get("offers")
     all_lines, lines = lines, _without_offers_block(lines, raw_offers)
@@ -753,6 +772,27 @@ def card_url(nm_id: int) -> str:
 _dom_cache: TTLCache[dict[str, Any]] = TTLCache(ttl_s=_settings.cache_ttl, max_entries=128)
 _dom_lock = asyncio.Lock()
 _last_nav = 0.0
+_pending: ContextVar[list[Callable[[], None]] | None] = ContextVar("wb_pending_pages", default=None)
+
+
+@asynccontextmanager
+async def validated_pages(urls: list[str]) -> AsyncIterator[Callable[[], None]]:
+    """Stage tool pages privately; raw probes cannot populate the validated namespace."""
+    pending: list[Callable[[], None]] = []
+
+    def publish() -> None:
+        for admit in pending:
+            admit()
+
+    async with AsyncExitStack() as stack:
+        # Different callers can request overlapping batches in opposite order.
+        for url in sorted(set(urls)):
+            await stack.enter_async_context(_dom_cache.single_flight(("validated", url)))
+        token = _pending.set(pending)
+        try:
+            yield publish
+        finally:
+            _pending.reset(token)
 
 
 async def _gap() -> None:
@@ -884,7 +924,9 @@ async def render(url: str, extract_js: str, want: str) -> dict[str, Any]:
     (R-WB-DOM-SEARCH-PRICED).
     """
     global _last_nav
-    cached = _dom_cache.get(url)
+    pending = _pending.get()
+    key = ("validated", url) if pending is not None else url
+    cached = _dom_cache.get(key)
     if cached is not None:
         return cached
     try:
@@ -894,7 +936,7 @@ async def render(url: str, extract_js: str, want: str) -> dict[str, Any]:
             TransportDownError(f"WB_TRANSPORT=dom needs the CDP transport (playwright): {exc}", provider="wb")
         )
     async with _dom_lock:
-        cached = _dom_cache.get(url)
+        cached = _dom_cache.get(key)
         if cached is not None:
             return cached
         raw: Any = None
@@ -972,7 +1014,9 @@ async def render(url: str, extract_js: str, want: str) -> dict[str, Any]:
     # Only the page's own «ничего не нашлось» makes an empty grid a real empty search;
     # without it an empty grid is selector drift (see _wb_search_dom).
     data["page_says_empty"] = bool(probe.get("empty"))
-    if _usable(data, want):
+    if pending is not None:
+        pending.append(_dom_cache.defer_set(key, data))
+    elif _usable(data, want):
         _dom_cache.set(url, data)
     return data
 

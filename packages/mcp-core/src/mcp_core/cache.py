@@ -23,6 +23,7 @@ Set ``*_CACHE_TTL=0`` (per connector) to disable caching entirely.
 # CacheStats: Count hits, misses, evictions and expirations; derive hit rate.
 # _Entry: Bind the original UTC receipt to the same value and monotonic lifetime.
 # TTLCache: Manage disabled caching, LRU access, None-safe lookups, invalidation and expiry.
+# TTLCache.defer_set: Validate a batch before publishing its original per-load observations.
 # TTLCache.single_flight: Serialize concurrent misses per key with leak-free exception/cancellation cleanup.
 # TTLCache.get_or_fetch_with_status: Coalesce misses per key, store what cache_if accepts, and report cache hit status.
 # TTLCache.get_or_fetch: Coalesce misses per key, await the factory, store what cache_if accepts.
@@ -209,7 +210,24 @@ class TTLCache[T]:
         receipt.report(self._ttl)
         if not self.enabled:
             return
-        self._data[key] = _Entry(value, self._now(), self._ttl, receipt)
+        self._store(key, _Entry(value, self._now(), self._ttl, receipt))
+
+    def defer_set(self, key: Hashable, value: T) -> Callable[[], None]:
+        """Capture load time now; publish only if the whole batch passes validation."""
+        entry = _Entry(value, self._now(), self._ttl, LoadReceipt())
+
+        def admit() -> None:
+            entry.receipt.report(entry.ttl_s)
+            current = self._data.get(key)
+            if not self.enabled or entry.expired(self._now()):
+                return
+            if current is None or current.receipt.serial < entry.receipt.serial:
+                self._store(key, entry)
+
+        return admit
+
+    def _store(self, key: Hashable, entry: _Entry[T]) -> None:
+        self._data[key] = entry
         self._data.move_to_end(key)
         while len(self._data) > self._max:
             self._data.popitem(last=False)
