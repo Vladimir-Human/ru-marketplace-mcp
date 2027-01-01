@@ -2,14 +2,17 @@
 
 # START_MODULE_CONTRACT
 # PURPOSE: Adapt the 12 pharmacy, books, DIY, and beauty connectors' native search tools into MarketOffer batches.
-# SCOPE: Per-source _search_* adapters preserving dosage/pack/DIY unit labels and separating conditional club/loyalty/booking/aggregator prices.
+# SCOPE: Select explicit dosage, pack and DIY unit labels before rendering them in offer titles.
+#        Per-source _search_* adapters keep conditional club/loyalty/booking/aggregator prices separate.
 # DEPENDS: compare_connector.adapt, compare_connector.decide, compare_connector.models_output, host module via compare_connector.adapters._host; compare_connector.isolation.
 # LINKS: M-COMPARE-ADAPTERS-VERTICALS; M-COMPARE; R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; M-COMPARE-ISOLATION; R-TRACING.stages.
 #        M-DOMLENTA-PARSER; R-DOMLENTA-CONNECTOR.prices; R-COMPARE-UNIT-PRICE.offer-fields; R-COMPARE-BASKET.lines.
 # KEYWORDS: KGM, LTR, ST, shelf rate, sale increment.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# _missing_dosage/_missing_pack_count: Select pharmacy facts not already shown at each stage.
 # _pharmacy_title: Keep explicit dosage & pack count visible in title so compare never conflates packs.
+# _missing_diy_unit: Select a non-piece selling unit not already present in the name.
 # _title_with_diy_unit: Append non-piece DIY selling units (м², уп., упак., кор., м.п., л, кг) when absent from title.
 # _search_uteka/_search_zdravcity/_search_eapteka/_search_apteka: Pharmacy adapters.
 # _search_chitaigorod/_search_petrovich/_search_vseinstrumenti/_search_goldapple: Books, DIY, and beauty adapters.
@@ -31,24 +34,50 @@ from compare_connector.models_output import MarketOffer, SaleTerms
 SearchAdapter = Callable[[str, int], Awaitable[list[MarketOffer]]]
 
 
+# START_BLOCK_OFFER_TITLES
+def _missing_dosage(low: str, dosage: str | None) -> str | None:
+    if dosage and dosage.lower() not in low:
+        return dosage
+    return None
+
+
+def _missing_pack_count(low: str, out: str, pack_count: int | None) -> int | None:
+    """Check № against the title with dosage, but шт only against the original lowercase title."""
+    if pack_count is not None and f"№{pack_count}" not in out and f"{pack_count} шт" not in low:
+        return pack_count
+    return None
+
+
 def _pharmacy_title(title: str, dosage: str | None, pack_count: int | None) -> str:
     """Keep explicit dosage & pack count visible in title so compare never conflates packs."""
     out = title or ""
     low = out.lower()
-    if dosage and dosage.lower() not in low:
+    dosage = _missing_dosage(low, dosage)
+    if dosage is not None:
         out = f"{out} {dosage}".strip()
-    if pack_count is not None and f"№{pack_count}" not in out and f"{pack_count} шт" not in low:
+    pack_count = _missing_pack_count(low, out, pack_count)
+    if pack_count is not None:
         out = f"{out} №{pack_count}".strip()
     return out
+
+
+def _missing_diy_unit(base: str, price_unit: str) -> str | None:
+    unit = (price_unit or "").strip()
+    if unit and unit.lower() not in {"шт", "шт."} and unit.casefold() not in base.casefold():
+        return unit
+    return None
 
 
 def _title_with_diy_unit(title: str, price_unit: str) -> str:
     """Append non-piece DIY selling units (м², уп., упак., кор., м.п., л, кг) when absent from title."""
     base = (title or "").strip()
-    unit = (price_unit or "").strip()
-    if unit and unit.lower() not in {"шт", "шт."} and unit.casefold() not in base.casefold():
+    unit = _missing_diy_unit(base, price_unit)
+    if unit is not None:
         return f"{base} (цена за {unit})" if base else f"цена за {unit}"
     return base
+
+
+# END_BLOCK_OFFER_TITLES
 
 
 async def _search_uteka(query: str, limit: int) -> list[MarketOffer]:
