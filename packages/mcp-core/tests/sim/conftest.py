@@ -43,7 +43,7 @@ def record_sim_timing(request):
 
     def record(mode: str, facts: dict[str, int]) -> None:
         assert mode in {"raw", "playwright"}
-        fields = ("total_ms", "first_get_ms", "first_options_ms", "first_post_ms", "posts", "posts_403")
+        fields = ("total_ms", "first_get_ms", "first_options_ms", "first_post_ms", "posts", "scripted_post_403")
         # Numeric offsets and counts only; no arguments, headers, URLs or host paths.
         summary = " ".join(f"{field}={facts[field]}" for field in fields if type(facts.get(field)) is int)
         request.config.stash.setdefault(_TIMINGS, []).append(f"{mode}: {summary}")

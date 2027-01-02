@@ -686,6 +686,7 @@
     <test file="packages/mcp-core/tests/sim/test_safety.py" name="test_reply_sequence" requirements="R-CDP-SIM-INFRA.fixtures" />
     <test file="packages/mcp-core/tests/sim/test_safety.py" name="test_signal_reply" requirements="R-CDP-SIM-INFRA.fixtures" title="A held reply serves exact committed bytes only after signalling, or cancels on reset." />
     <test file="packages/mcp-core/tests/sim/test_scenarios.py" name="test_s1_search" requirements="R-CDP-SIM-INFRA.isolation" title="S1: Native MCP search succeeds through the real browser and committed source fixture." />
+    <test file="packages/mcp-core/tests/sim/test_timing_evidence.py" name="test_post_count_is_not_the_scripted_refusal_count" requirements="R-CDP-SIM-INFRA.timing" />
     <test file="packages/mcp-core/tests/sim/test_timing_evidence.py" name="test_timing_summary" requirements="R-CDP-SIM-INFRA.timing" />
   </requirement>
   <requirement id="R-CDP-SIM-S1" kind="requirement" state="tested">
@@ -4616,7 +4617,9 @@
     <test file="packages/compare-connector/tests/test_review_signals.py" name="TestReviewSignalsPurityAndPii::test_empty_input_returns_honest_zeros_and_no_fabricated_score" requirements="R-REVIEW-SIGNALS.pure-transparent" />
     <test file="packages/compare-connector/tests/test_review_signals.py" name="TestShortFiveStarAndRatingSkew::test_detects_bimodal_one_star_spike_and_five_star_saturation" requirements="R-REVIEW-SIGNALS.pure-transparent" />
     <test file="packages/compare-connector/tests/test_review_signals.py" name="TestShortFiveStarAndRatingSkew::test_detects_zero_text_and_ultra_short_five_star_inflation" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_text_storage.py" name="test_boundary_match_keeps_international_email_out_of_the_preview" requirements="R-REVIEW-SIGNALS.exact-filter,R-REVIEW-SIGNALS.text" />
     <test file="packages/compare-connector/tests/test_review_text_storage.py" name="test_contact_runs_are_masked_before_preview_truncation" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_text_storage.py" name="test_contact_tokens_are_removed_before_preview_limit" requirements="R-REVIEW-SIGNALS.text" />
     <test file="packages/compare-connector/tests/test_review_text_storage.py" name="test_fractional_match_masks_both_contacts_with_punctuation" requirements="R-REVIEW-SIGNALS.exact-filter,R-REVIEW-SIGNALS.text" />
     <test file="packages/compare-connector/tests/test_review_text_storage.py" name="test_matching_keeps_one_copy_of_canonical_text" requirements="R-REVIEW-SIGNALS.text" />
   </requirement>

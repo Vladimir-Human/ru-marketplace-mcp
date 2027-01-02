@@ -63,3 +63,23 @@ def test_fractional_match_masks_both_contacts_with_punctuation(separator):
     assert pair.review_indices == [0, 1] and pair.min_similarity == 0.56
     assert "[phone]" in pair.sample_preview and suffix[:39] in pair.sample_preview
     assert "55501" not in pair.sample_preview and "456" not in pair.sample_preview
+
+
+@pytest.mark.req("R-REVIEW-SIGNALS.text", "R-REVIEW-SIGNALS.exact-filter")
+def test_boundary_match_keeps_international_email_out_of_the_preview():
+    suffix = "".join(letter * 4 for letter in "abcdefghijklmnopqrstuvwxyz")
+    rows = [{"text": "buyer@тест.invalid " + suffix[:size]} for size in (44, 88)]
+    report = review_signals.analyze_review_signals(rows, duplicate_threshold=0.56)
+    (cluster,) = report.duplicates.clusters
+    assert cluster.min_similarity == 0.56 and cluster.exact_match_pairs == 0
+    assert cluster.sample_preview == "[email] " + suffix[:44]
+
+
+@pytest.mark.req("R-REVIEW-SIGNALS.text")
+@pytest.mark.parametrize("contact", ["отзыв@магазин.invalid", "买家@店铺.invalid", "@покупатель", "@購入者"])
+def test_contact_tokens_are_removed_before_preview_limit(contact):
+    entry = {"text": "книга " * 19 + contact}
+    report = review_signals.analyze_review_signals([entry, entry])
+    (cluster,) = report.duplicates.clusters
+    assert "@" not in cluster.sample_preview and contact[:3] not in cluster.sample_preview
+    assert cluster.sample_preview.startswith("книга " * 19)

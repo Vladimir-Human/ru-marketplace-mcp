@@ -83,9 +83,9 @@ _NEGATION_AFTER_RE = re.compile(
     r"(?:нет|нету|не\s+обнаружен\w*|не\s+выявлен\w*|не\s+замечен\w*|не\s+наблюда\w*|не\s+было|не\s+бывает|отсутству\w*|исключен\w*)(?!\w)",
     re.IGNORECASE,
 )
-_EMAIL_PII_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# Match a whole contact token, including international names and domains, before cutting the preview.
+_CONTACT_PII_RE = re.compile(r"(?<!\S)[^@\s]*@\S*")
 _URL_PII_RE = re.compile(r"(?:https?://|www\.|t\.me/)\S+", re.IGNORECASE)
-_HANDLE_PII_RE = re.compile(r"(?<!\w)@[A-Za-z0-9_]{3,}")
 # Punctuation includes Unicode dashes and spaces. Count the actual digits in the match before masking.
 _PHONE_PII_RE = re.compile(r"(?<!\d)\+?\d[\d\W_]{8,}\d(?!\d)")
 
@@ -626,9 +626,8 @@ def _jaccard(left: frozenset[str], right: frozenset[str], *, min_threshold: floa
 
 def _scrub_preview_pii(text: str) -> str:
     """Scrub emails, URLs, handles and phone numbers before exposing a duplicate sample preview."""
-    scrubbed = _EMAIL_PII_RE.sub("[email]", text)
-    scrubbed = _URL_PII_RE.sub("[url]", scrubbed)
-    scrubbed = _HANDLE_PII_RE.sub("[handle]", scrubbed)
+    scrubbed = _URL_PII_RE.sub("[url]", text)
+    scrubbed = _CONTACT_PII_RE.sub(lambda m: "[handle]" if m.group().startswith("@") else "[email]", scrubbed)
 
     def _replace_phone(match: re.Match[str]) -> str:
         digits = sum(ch.isdigit() for ch in match.group(0))

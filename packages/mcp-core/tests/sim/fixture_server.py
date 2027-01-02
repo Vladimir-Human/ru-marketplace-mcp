@@ -199,7 +199,7 @@ class FixtureServer:
         with self._lock:
             arrivals = tuple(self._arrivals)
             refused = sum(entry.method == "POST" and entry.status == 403 for entry in self._requests)
-        result = {"total_ms": round(elapsed * 1000), "posts": 0, "posts_403": refused}
+        result = {"total_ms": round(elapsed * 1000), "posts": 0, "scripted_post_403": refused}
         for method, stamp in arrivals:
             if method == "POST":
                 result["posts"] += 1
