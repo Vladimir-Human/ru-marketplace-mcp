@@ -686,6 +686,7 @@
     <test file="packages/mcp-core/tests/sim/test_safety.py" name="test_reply_sequence" requirements="R-CDP-SIM-INFRA.fixtures" />
     <test file="packages/mcp-core/tests/sim/test_safety.py" name="test_signal_reply" requirements="R-CDP-SIM-INFRA.fixtures" title="A held reply serves exact committed bytes only after signalling, or cancels on reset." />
     <test file="packages/mcp-core/tests/sim/test_scenarios.py" name="test_s1_search" requirements="R-CDP-SIM-INFRA.isolation" title="S1: Native MCP search succeeds through the real browser and committed source fixture." />
+    <test file="packages/mcp-core/tests/sim/test_timing_evidence.py" name="test_timing_summary" requirements="R-CDP-SIM-INFRA.timing" />
   </requirement>
   <requirement id="R-CDP-SIM-S1" kind="requirement" state="tested">
     <test file="packages/mcp-core/tests/sim/test_scenarios.py" name="test_s1_search" requirements="R-CDP-SIM-S1" title="S1: Native MCP search succeeds through the real browser and committed source fixture." />
