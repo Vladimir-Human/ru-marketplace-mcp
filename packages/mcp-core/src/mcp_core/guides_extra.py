@@ -5,17 +5,23 @@ into :data:`mcp_core.guides.GUIDES` so callers see one mapping.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Hold Wave S2 and compare_basket per-tool behavioral guide text merged into mcp_core.guides.GUIDES.
-# SCOPE: Static markdown guidance text for M.Video, Eldorado, Price.ru, Youla, KNS, NIX, OnlineTrade and compare_basket.
+# SCOPE: Static markdown guidance text for M.Video, Eldorado, Price.ru, Youla, KNS, NIX, OnlineTrade and comparison tools.
 # DEPENDS: none (pure string table).
-# LINKS: M-RESOURCES; M-COMPARE-BASKET; R-TOOL-RESOURCES; R-GUIDE-CONTRACTS; R-COMPARE-BASKET.
+# LINKS: M-RESOURCES; M-COMPARE-BASKET; R-TOOL-RESOURCES; R-GUIDE-CONTRACTS; R-COMPARE-BASKET; R-PRICE-WATCHLIST.opt-in.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# WATCHLIST_STORAGE: Shared consent rules for listing and scanning saved watches.
 # GUIDES_EXTRA: Additional per-tool reference text keyed by tool name.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
 # START_BLOCK_GUIDES_EXTRA
+WATCHLIST_STORAGE = """The watchlist uses `MARKETPLACE_PRICE_HISTORY_DB` first, then `MCP_PRICE_HISTORY_DB`.
+When neither is set, DSH can share a valid local history path only with `MARKETPLACE_DSH_WATCHLIST_HISTORY=1`,
+`MARKETPLACE_GROCERY_TOOLS=1` and `MCP_PRICE_HISTORY=1`. History alone does not grant watchlist access.
+Without an opted-in path, list and scan return `enabled=false` and create no files."""
+
 GUIDES_EXTRA: dict[str, str] = {
     "mvideo_search": """## Return Format
 
@@ -220,7 +226,7 @@ Choose 2..15 distinct strings (one listing each), or 2..15 grocery lines
 with `query`, positive `quantity` and `unit` (g, kg, ml, l, pcs or package).
 Keep formats separate. A plan uses `sort_by=price` and grocery sources only
 (default `@grocery`); the minimum is the cost of fulfilling the line, not a
-single pack. Weighed purchases are estimates. No delivery or guessed stock.
+single pack. Weighed purchases are estimates. Never guess stock.
 Use `required_attributes` for explicit fat, egg category, type or brand.
 `preferred_brands`, `preferred_attributes` and `preferred_package_size` break
 cost ties unless `allow_substitutes=false` makes them required. Missing brand
@@ -236,7 +242,7 @@ many storefronts, including different branches of the same chain. Use
 seller name. An offer without a known Yandex Eda storefront can only count
 towards the split basket. `best_single_store` is still the source name; its
 first full-coverage row identifies the winning storefront. An empty `store_key`
-means source-level totals only, not verification of a specific branch. Totals
+means source-level totals only, not verification of a specific branch. Base totals
 exclude delivery. For quantity plans `best_offer.purchase` shows count, bought
 quantity, surplus, line cost and estimates. `item_offers` shows each shop’s
 picks when space permits. Shared stock is allocated in input order separately
@@ -258,6 +264,31 @@ Oversized answers drop whole non-essential fields/rows (never slicing URLs or
 titles) to stay under 40,000 characters while keeping all numeric totals intact
 (`info:basket_trimmed:`).
 
+Use `options.location` and `options.freshness` as in `guide://compare/compare_prices`.
+The card limit applies per item. Check `locations`: a requested store or region is
+not proof of stock or delivery to an address. Branches cannot share spend or fees.
+
+With `sort_by="price"`, `options.checkout` estimates a separate scenario. Example
+with illustrative terms and a store code; replace them with the actual branch facts:
+```json
+{"items":["молоко 1 л","кофе в зёрнах"],"sources":["magnit"],"options":{
+  "location":{"stores":{"magnit":"123456"}},"freshness":{"max_age_s":300},
+  "checkout":{
+    "profile":{"loyalty_programs":["magnit_plus"]},
+    "rules":[{"source":"magnit","store_key":"123456","promotion_id":"example-50",
+              "kind":"threshold","loyalty_program":"magnit_plus","confirmed":true,
+              "min_spend_rub":1000,"discount_rub":50}],
+    "delivery":{"rates":[{"source":"magnit","store_key":"123456","fee_rub":149,"free_from_rub":1500}]}
+  }
+}}
+```
+`rules` require a request-only `profile`; `delivery` can stand alone. Only set
+`confirmed` for documented terms. Match each rule and rate to the exact `(source, store_key)`.
+`min_order_rub` and `free_from_rub` use that order’s goods after discounts. Only
+`fee_rub` is waived; set unknown mandatory charges to null, not zero. Check
+`checkout.cost_status`, `complete` and `gaps` before using `checkout.total_rub`
+or `net_savings_rub`. Without priced delivery the total is null. No order is placed.
+
 ## Error Format
 
 ToolError: BadRequestError before any marketplace I/O when `items` has fewer
@@ -274,6 +305,10 @@ UrlCompareResponse; serialized fields are generated below.
 Validates `url` against `mcp_core.sources` `page_hosts` before any network call, reads the source card,
 strips seller promo spam without inventing MPN/GTIN, and compares comparable everyday RUB offers across other stores.
 `savings_rub` and `savings_pct` appear only when the source card carries an everyday RUB price and another store is strictly cheaper.
+Use `options.location`, `options.freshness` and `options.checkout.profile` as in
+`guide://compare/compare_prices`. A freshness policy requires fresh price evidence
+on both sides for savings. `comparison.personalized` never sets those savings.
+Use `compare_basket` for delivery rates and branch rules.
 
 ## Error Format
 
@@ -299,19 +334,19 @@ and negation-guarded recurring defect counts (7 topics). Exposes raw counts/rati
 ## Error Format
 
 Validation error if `reviews` exceeds 1000 items or has invalid schema.""",
-    "compare_watchlist": """## Return Format
+    "compare_watchlist": f"""## Return Format
 
 WatchlistResponse; serialized fields are generated below.
 Opt-in local SQLite price-drop watchlist (`price_watchlist` table, coexisting with
-`price_observations` in WAL mode). Performs ZERO disk writes unless
-`MCP_PRICE_HISTORY_DB` or `MARKETPLACE_PRICE_HISTORY_DB` is set; 100% read-only toward marketplaces.
+`price_observations` in WAL mode). This tool never writes to marketplaces.
+{WATCHLIST_STORAGE}
 `action='evaluate'` returns `alert` (`triggered`, `reasons`, `delta_to_target_rub`,
 `drop_from_history_pct`) without mutating everyday `compare_prices` ranking.
 
 ## Error Format
 
 ToolError: BadRequestError on missing required arguments, non-positive/NaN/inf/bool target prices,
-unknown marketplace sources, invalid `sort_by`, unknown `watch_id`, or non-public/credentialed/IP links.
+control characters in queries, unknown sources, invalid `sort_by`, unknown `watch_id`, or non-public/credentialed/IP links.
 Corrupt or unreadable SQLite files never crash and return a redacted `warning` with OS paths stripped.""",
 }
 # END_BLOCK_GUIDES_EXTRA

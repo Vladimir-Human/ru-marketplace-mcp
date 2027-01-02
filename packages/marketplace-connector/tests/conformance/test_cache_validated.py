@@ -20,7 +20,7 @@ import importlib
 import json
 from contextlib import asynccontextmanager
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -593,6 +593,15 @@ CASES = (
     ),
 )
 
+# Reuse each public call and its healthy control, varying only the first response.
+IDENTITY_CASES = tuple(
+    replace(case, variant=variant)
+    for case in CASES
+    if case.tool in {"mvideo_card", "eldorado_card", "compday_card"}
+    for variant in ("wrong_sku", "missing_sku")
+)
+
+
 # No caching connector is exempt: credentials, Chrome and multi-tier reads can
 # all be driven offline at their transport seams. Non-response caches such as
 # WB's _page1_fingerprints are metadata, covered by the source's response case.
@@ -605,6 +614,20 @@ def fixture(source: str, name: str) -> str:
 
 def responses(case: Case) -> tuple[Any, Any]:
     """Only HTML is captured markup; DOM dictionaries simulate the transport output."""
+    if case.variant in {"wrong_sku", "missing_sku"}:
+        wrong = case.variant == "wrong_sku"
+        if case.source == "compday":
+            cpu = fixture("compday", "card_482304.html")
+            bad_html = fixture("compday", "card_570621.html") if wrong else cpu.replace("482304", "")
+            return (200, bad_html), (200, cpu)
+        if case.source == "mvideo":
+            original = json.loads(fixture("mvideo", "card.json"))
+            bad_detail = deepcopy(original)
+            bad_detail["body"]["productId"] = "999999999" if wrong else None
+            return bad_detail, original
+        page = fixture("eldorado", "card_data.json")
+        other = page.replace("400451018", "999999999" if wrong else "0", 1)
+        return (200, other), (200, page)
     if case.source == "avito":
         return (200, '{"status":"error","error":{"message":"upstream unavailable"}}'), (
             200,
@@ -932,8 +955,8 @@ def value_at(value: Any, path: tuple[str | int, ...]) -> Any:
     return value
 
 
-@pytest.mark.req("R-CACHE-VALIDATED")
-@pytest.mark.parametrize("case", CASES, ids=lambda case: f"{case.source}-{case.variant or case.tool}")
+@pytest.mark.req("R-CACHE-VALIDATED", "R-CACHE-VALIDATED.recovery")
+@pytest.mark.parametrize("case", CASES + IDENTITY_CASES, ids=lambda case: f"{case.source}-{case.variant or case.tool}")
 async def test_rejected_response_is_not_cached(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
     module = importlib.import_module(BY_NAME[case.source].module)
     # A real, enabled cache with the production capacity isolates tests.

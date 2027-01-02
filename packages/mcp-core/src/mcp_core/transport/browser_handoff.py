@@ -8,6 +8,7 @@ context manager alive; resuming never searches for tabs or navigates again.
 # SCOPE: Bounded process-local leases, immutable lifetime, idle expiry and snapshots.
 # DEPENDS: mcp_core.errors,transport.chrome_cdp,transport.lifecycle; stdlib asyncio,hashlib,json,time.
 # LINKS: M-BROWSER-HANDOFF; M-CHROME-CDP; M-ERRORS; M-RUNTIME; M-BROWSER-LIFECYCLE; R-MANAGED-LIFECYCLE.shutdown; R-NAV-HOSTS.invariant; R-EARLY-BLOCK-HANDOFF.handoff.
+# KEYWORDS: cleanup ownership, cancelled waiter, duplicate tab, idle deadline.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # HandoffBusyError: Distinguish concurrent reads from a full retention registry.
@@ -20,7 +21,7 @@ context manager alive; resuming never searches for tabs or navigates again.
 # get_handoff_id: Expose an opaque handle only for a live exact-operation lease.
 # _next_request: Bound each idle queue wait by the earlier idle/lifetime deadline.
 # _run: Own one page, service queued reads and settle callers on every exit.
-# _stop: Shield owned cleanup from repeated cancellation.
+# _stop: Wait for worker cleanup without swallowing cancellation of the waiting caller.
 # close_handoffs: Release all owned tabs during graceful shutdown.
 # handoff_diagnostics: Inspect registry budgets without browser operations.
 # snapshot_handoff: Capture only the calling client's live retained page.
@@ -237,18 +238,27 @@ def _now() -> float:
 
 
 async def _wait_for_request(lease: _Lease, deadline: float) -> _Request:
-    async with asyncio.timeout_at(deadline):
-        with lifecycle.handoff_wait(deadline - _now()) as check_stop:
-            if check_stop is None:
-                return await lease.requests.get()
-            # The owning worker, not the CLI, releases the retained tab. Never extend either deadline.
-            while True:
-                check_stop()
-                try:
-                    async with asyncio.timeout(0.2):
-                        return await lease.requests.get()
-                except TimeoutError:
-                    continue
+    received = None
+    try:
+        async with asyncio.timeout_at(deadline):
+            with lifecycle.handoff_wait(deadline - _now()) as check_stop:
+                if check_stop is None:
+                    return await lease.requests.get()
+                # A cooperative stop must not extend the idle or lifetime deadline.
+                while True:
+                    check_stop()
+                    try:
+                        async with asyncio.timeout(0.2):
+                            received = await lease.requests.get()
+                            return received
+                    except TimeoutError:
+                        continue
+    except BaseException:
+        # Leaving handoff_wait republishes the active lease. If that fails after
+        # dequeue, return the request to _run’s terminal drain before propagating.
+        if received is not None:
+            lease.requests.put_nowait(received)
+        raise
 
 
 def get_handoff_id(*, scope: str | None, operation: str, url: str) -> str | None:
@@ -283,7 +293,10 @@ async def _run(key: Key, lease: _Lease, url: str, wait_ms: int) -> None:
     try:
         current = await lease.requests.get()
         async with asyncio.timeout_at(lease.deadline):
-            async with chrome_cdp.open_page(url, wait_ms, allowed_hosts=current.hosts) as page:
+            # The worker outlives its caller. Do not publish idle state through the
+            # caller’s inherited operation, which ends as soon as the first read returns.
+            open_owned = lifecycle.browser_context(chrome_cdp.open_page)
+            async with open_owned(url, wait_ms, allowed_hosts=current.hosts) as page:
                 try:
                     while True:
                         hosts = lease.hosts if current.snapshot else current.hosts
@@ -370,14 +383,15 @@ async def _stop(lease: _Lease) -> None:
         if not lease.cleaning and not lease.task.cancelling():
             lease.task.cancel()
         try:
-            await asyncio.shield(lease.task)
-        except asyncio.CancelledError:
-            pass
+            # Wait for completion only: worker cancellation is expected, but
+            # cancelling the waiter must stop that caller without cancelling cleanup.
+            await asyncio.wait({lease.task})
+            if not lease.task.cancelled():
+                lease.task.result()
         finally:
             # A task cancelled before its first instruction never enters _run's
             # finally block. Remove only that lease, never its replacement.
-            # A second caller cancellation may interrupt this shield while
-            # transport cleanup continues; _run still owns that registry slot.
+            # If the wait was cancelled mid-cleanup, _run still owns the slot.
             if lease.task.done():
                 for key, registered in tuple(_leases.items()):
                     if registered is lease:

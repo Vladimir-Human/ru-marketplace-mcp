@@ -2,6 +2,22 @@
 
 All timing uses injected fake clocks and asyncio.Event gates — never real sleeps.
 """
+# START_MODULE_CONTRACT
+# PURPOSE: Verify shared single-flight reads, bounded retries and host cooldowns.
+# SCOPE: In-memory caches and budgets, fake clocks and offline HTTP responses.
+# DEPENDS: pytest; httpx; mcp_core.cache,errors,official_api,pacing,transport; stdlib asyncio.
+# LINKS: M-CACHE; M-PACING; M-HTTP-TIER; M-CDP-BUDGET; M-OFFICIAL-API; R-TRANSPORT;
+#        R-CACHE-AND-FAULT-ISOLATION; R-OFFICIAL-API-OPTIN.
+# KEYWORDS: partial response, Retry-After, refused request, simultaneous misses.
+# END_MODULE_CONTRACT
+# START_MODULE_MAP
+# FakeClock: Advance cache and cooldown time without waiting.
+# _make_client: Route all requests to an in-memory handler.
+# test_*flight* / test_factory_*: Verify coalescing and cleanup on error or cancellation.
+# test_http_tier_*: Distinguish refusals from retryable failures even on a broken body.
+# _InterruptedBody / test_request_json_*: Preserve the first error even when both reading and closing fail.
+# test_cross_tier_*: Check HTTP and navigation share refusal windows.
+# END_MODULE_MAP
 
 from __future__ import annotations
 
@@ -12,9 +28,22 @@ import pytest
 from mcp_core import cache as cache_mod
 from mcp_core import pacing as pacing_mod
 from mcp_core.cache import TTLCache
-from mcp_core.errors import ErrorCode, RateLimitedError
+from mcp_core.errors import (
+    AuthMissingError,
+    BadRequestError,
+    ErrorCode,
+    NotFoundError,
+    PermissionDeniedError,
+    RateLimitedError,
+)
+from mcp_core.official_api import request_json
 from mcp_core.transport.cdp_budget import HostRefusingError, NavigationBudget
-from mcp_core.transport.http_tier import get_text_budgeted, get_text_with_retries
+from mcp_core.transport.http_tier import (
+    BodyTooLargeError,
+    get_text_budgeted,
+    get_text_with_retries,
+    read_capped_text,
+)
 
 
 class FakeClock:
@@ -282,6 +311,206 @@ async def test_http_tier_never_retries_429_even_if_caller_passes_429_in_retry_st
     assert status == 429
     assert text == "too many requests"
     assert attempts == 1
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.no-retry-429", "R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")
+@pytest.mark.parametrize("mode", ["retries", "budgeted"])
+@pytest.mark.parametrize("first_status", [429, 200])
+async def test_http_tier_broken_body_preserves_429_but_retries_ordinary_read_error(mode, first_status):
+    class CutBody(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"incomplete"
+            raise httpx.ReadError("cut response body")
+
+    cooldowns = pacing_mod.HostCooldowns(clock=FakeClock())
+    attempts = 0
+
+    async def handler(_request):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(first_status, headers={"Retry-After": "45"}, stream=CutBody())
+        return httpx.Response(200, text="recovered")
+
+    url = "https://store.invalid/a"
+    options = {"max_bytes": 1000, "retries": 1, "backoff_s": 0, "cooldowns": cooldowns}
+    async with _make_client(handler) as client:
+        if mode == "retries":
+            status, text = await get_text_with_retries(client, url, **options)
+        else:
+            status, text, error = await get_text_budgeted(client, url, wall_timeout_s=3, **options)
+            assert error is None
+
+    if first_status == 429:
+        assert (status, attempts, cooldowns.remaining("store.invalid")) == (429, 1, 45)
+        assert not text, "never expose partial response bytes"
+    else:
+        assert (status, attempts, text) == (200, 2, "recovered")
+
+
+class _InterruptedBody(httpx.AsyncByteStream):
+    def __init__(self, fault):
+        self.fault = fault
+        self.closes = 0
+
+    async def __aiter__(self):
+        yield b"partial"
+        if self.fault == "cancel_close":
+            raise asyncio.CancelledError
+        if self.fault == "timeout":
+            raise httpx.ReadTimeout("body timed out")
+        if self.fault != "close":
+            raise httpx.ReadError("body cut")
+
+    async def aclose(self):
+        self.closes += 1
+        if self.fault in ("close", "both", "cancel_close"):
+            raise httpx.ReadError("close failed")
+
+
+@pytest.mark.req("R-TRANSPORT", "R-CACHE-AND-FAULT-ISOLATION.no-retry-429")
+@pytest.mark.parametrize("mode", ["retries", "budgeted", "budgeted_headers"])
+@pytest.mark.parametrize("status", [200, 429])
+@pytest.mark.parametrize("abort", ["cancel", "cap"])
+async def test_http_tier_failed_close_cannot_override_cancellation_or_byte_limit(mode, status, abort):
+    cooldowns = pacing_mod.HostCooldowns(clock=FakeClock())
+    body = _InterruptedBody("cancel_close" if abort == "cancel" else "close")
+    attempts = 0
+
+    async def handler(_request):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(status, headers={"Retry-After": "45"}, stream=body)
+        return httpx.Response(200, text="ok")
+
+    async def read(client):
+        url = "https://store.invalid/a"
+        options = {"max_bytes": 3 if abort == "cap" else 100, "retries": 1, "backoff_s": 0, "cooldowns": cooldowns}
+        if mode == "retries":
+            return await get_text_with_retries(client, url, **options)
+        headers = {} if mode == "budgeted_headers" else None
+        return await get_text_budgeted(client, url, headers=headers, wall_timeout_s=3, chunk_size=2, **options)
+
+    async with _make_client(handler) as client:
+        if abort == "cancel":
+            with pytest.raises(asyncio.CancelledError):
+                await read(client)
+        elif mode == "retries":
+            with pytest.raises(BodyTooLargeError):
+                await read(client)
+        else:
+            assert await read(client) == (status, None, "body exceeds 3 bytes")
+    assert (attempts, body.closes) == (1, 1)
+    assert cooldowns.remaining("store.invalid") == (45 if status == 429 else 0)
+
+
+@pytest.mark.req("R-TRANSPORT", "R-CACHE-AND-FAULT-ISOLATION.no-retry-429")
+@pytest.mark.parametrize("fault", ["read", "timeout", "close", "both"])
+async def test_http_tier_direct_reader_discards_interrupted_429_but_not_other_errors(fault):
+    refusal, ordinary = _InterruptedBody(fault), _InterruptedBody(fault)
+
+    async def handler(request):
+        if request.url.path == "/refusal":
+            return httpx.Response(429, headers={"Retry-After": "45"}, stream=refusal)
+        return httpx.Response(200, stream=ordinary)
+
+    async with _make_client(handler) as client:
+        async with client.stream("GET", "https://store.invalid/refusal") as response:
+            assert await read_capped_text(response, 1000) == ""
+            assert response.status_code == 429 and response.headers["retry-after"] == "45"
+        with pytest.raises(httpx.TransportError):
+            async with client.stream("GET", "https://store.invalid/ordinary") as response:
+                await read_capped_text(response, 1000)
+    assert refusal.closes == ordinary.closes == 1
+
+
+@pytest.mark.req(
+    "R-TRANSPORT", "R-CACHE-AND-FAULT-ISOLATION.no-retry-429", "R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation"
+)
+@pytest.mark.parametrize("mode", ["retries", "budgeted", "budgeted_headers"])
+@pytest.mark.parametrize("first_status", [403, 429])
+async def test_http_tier_interrupted_4xx_and_close_failure_never_trigger_another_send(mode, first_status):
+    cooldowns = pacing_mod.HostCooldowns(clock=FakeClock())
+    body = _InterruptedBody("both")
+    attempts = 0
+
+    async def handler(_request):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(first_status, headers={"Retry-After": "45"}, stream=body)
+        return httpx.Response(200, text="unexpected retry")
+
+    url = "https://store.invalid/a"
+    options = {"max_bytes": 1000, "retries": 1, "backoff_s": 0, "cooldowns": cooldowns}
+    async with _make_client(handler) as client:
+        if mode == "retries":
+            status, text = await get_text_with_retries(client, url, **options)
+        else:
+            headers = {} if mode == "budgeted_headers" else None
+            status, text, error = await get_text_budgeted(client, url, headers=headers, wall_timeout_s=3, **options)
+            assert error is None
+    assert (status, attempts, body.closes) == (first_status, 1, 1)
+    assert not text
+    assert cooldowns.remaining("store.invalid") == (45 if first_status == 429 else 0)
+
+
+@pytest.mark.req("R-TRANSPORT")
+@pytest.mark.parametrize("status", [400, 404, 499])
+async def test_http_tier_explicit_retry_statuses_cannot_reenable_client_errors(status):
+    attempts = 0
+
+    async def handler(_request):
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(status, text="explanation")
+
+    async with _make_client(handler) as client:
+        result = await get_text_with_retries(
+            client, "https://store.invalid/a", max_bytes=100, retries=1, backoff_s=0, retry_statuses=frozenset({status})
+        )
+    assert result == (status, "explanation") and attempts == 1
+
+
+@pytest.mark.req("R-OFFICIAL-API-OPTIN.read-only-and-hosts")
+@pytest.mark.parametrize(
+    "status, expected",
+    [
+        (400, BadRequestError),
+        (401, AuthMissingError),
+        (403, PermissionDeniedError),
+        (404, NotFoundError),
+        (429, RateLimitedError),
+        (499, BadRequestError),
+    ],
+)
+async def test_request_json_interrupted_4xx_preserves_status_and_does_not_retry(status, expected):
+    attempts = 0
+    body = _InterruptedBody("both")
+
+    def handler(_request):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(status, headers={"Retry-After": "45"}, stream=body)
+        return httpx.Response(200, json={"unexpected": "retry"})
+
+    async with _make_client(handler) as client:
+        with pytest.raises(expected) as exc:
+            await request_json(
+                "GET",
+                "https://store.invalid/v1/items",
+                allowed_hosts={"store.invalid"},
+                provider="example",
+                retries=1,
+                backoff_s=0,
+                client=client,
+            )
+    assert (attempts, body.closes) == (1, 1)
+    assert "partial" not in str(exc.value)
+    if status == 429:
+        assert exc.value.retry_after_s == 45
 
 
 @pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation")

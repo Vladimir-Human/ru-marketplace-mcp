@@ -1,4 +1,19 @@
-"""Pure offline parser tests for Perekrestok (perekrestok.ru) on real captured fixtures."""
+"""Offline parser tests for Perekrestok (perekrestok.ru).
+
+START_MODULE_CONTRACT
+PURPOSE: Check native product fields and price roles through search and card parsing.
+SCOPE: Committed fixtures and controlled inputs; no transport.
+DEPENDS: perekrestok_connector.parser, pytest, copy, json, pathlib.
+LINKS: M-PEREKRESTOK-PARSER; R-PEREKRESTOK-CONNECTOR; R-PEREKRESTOK-CONNECTOR.prices; R-NO-FABRICATION.
+KEYWORDS: struck price, code waivers, mixed restrictions, loyalty.
+END_MODULE_CONTRACT
+START_MODULE_MAP
+  _load: Read a committed fixture.
+  _assert_search_and_card_prices: Check both native surfaces for a given price tag.
+  test_each_required_code_survives_a_neighboring_waiver: Contrast mixed code clauses with genuine ordinary sales.
+  test_*: Exercise identifiers, metadata, prices, availability and malformed inputs.
+END_MODULE_MAP
+"""
 
 from __future__ import annotations
 
@@ -255,6 +270,116 @@ def test_conditional_discount_and_loyalty_never_overwrite_price_rub() -> None:
     assert items[2].old_price_rub is None
     assert items[2].card_price_rub == 99.0
     assert items[2].promo_condition == "от 2 шт"
+
+
+def _assert_search_and_card_prices(tag: dict, expected: tuple) -> None:
+    product = {"masterData": {"plu": "555001"}, "title": "Чай", "balanceState": "many", "priceTag": tag}
+    (row,), _ = parser.parse_search_feed({"content": {"items": [product]}})
+    card, _ = parser.parse_card_payload({"content": product}, requested_id="555001", tier="cdp")
+    for result in (row, card):
+        assert (result.price_rub, result.old_price_rub, result.card_price_rub, result.promo_condition) == expected
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("condition", "ordinary"), [("только с купоном", "без купона"), ("по промокоду", "без промокода")]
+)
+def test_coupon_and_promo_code_requirements_follow_the_conditional_price(condition: str, ordinary: str) -> None:
+    prices = {"price": 14900, "grossPrice": 19900, "discountMinimumAmount": 0}
+    for label in (ordinary, "Акция без условий"):
+        _assert_search_and_card_prices({**prices, "discountCondition": label}, (149, 199, None, None))
+
+    tag = {**prices, "discountCondition": condition}
+    _assert_search_and_card_prices({**tag, "unitPriceWithConditionalDiscount": 12900}, (149, 199, 129, condition))
+    _assert_search_and_card_prices(tag, (199, None, 149, condition))
+    for gross in (None, True, "invalid"):
+        _assert_search_and_card_prices({**tag, "grossPrice": gross}, (None, None, 149, condition))
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("waiver", "restriction"),
+    [
+        ("Акция без купона и промокода", "Без купона и только по промокоду"),
+        ("Без промо-кода или купона", "Без промо-кода, только с купоном"),
+        ("Без купонов и промо кодов", "Без купона и промокода, по карте"),
+        ("Купон не требуется", "Купон не требуется, но нужен промокод"),
+        ("ПРОМОКОД НЕ НУЖЕН", "Х5 Клуб; промокод не нужен"),
+        ("Купон и промокод не нужны", "Купон и промокод не нужны при подписке PLUS"),
+        ("Не требуется промо-код", "По промокоду; купон не нужен"),
+        ("Не нужны купоны и промокоды", "Не нужен купон и промокод обязателен"),
+        ("Купон или промокод не требуется", "Нужен купон и промокод не нужен"),
+        ("Купона не требуется", "Требуется промокод и купон не требуется"),
+    ],
+)
+def test_only_waived_codes_are_ignored_in_the_alternate_price_layout(waiver: str, restriction: str) -> None:
+    tag = {"price": 14900, "grossPrice": 19900, "discountMinimumAmount": 0, "discountCondition": waiver}
+    _assert_search_and_card_prices({**tag, "discountCondition": restriction}, (199, None, 149, restriction))
+    _assert_search_and_card_prices({**tag, "discountMinimumAmount": 2}, (199, None, 149, f"{waiver}; от 2 шт"))
+    _assert_search_and_card_prices({**tag, "unitPriceWithConditionalDiscount": 12900}, (149, 199, 129, waiver))
+    _assert_search_and_card_prices(tag, (149, 199, None, None))
+    _assert_search_and_card_prices({**tag, "grossPrice": None}, (149, None, None, None))
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("restricted", "ordinary"),
+    [
+        ("Не нужны купоны и промокод обязателен", "Не нужны купоны и промокод"),
+        ("Нужен купон и промокоды не нужны", "Купон и промокоды не нужны"),
+        ("Не требуются промо-коды и купон нужен!", "Не требуются промо-коды; купон не нужен!"),
+        ("Требуется промо код и купоны не нужны", "Не требуется промо код, и купоны не нужны"),
+        ("Не нужны промокоды и купоны обязательны", "Не нужны промокоды и купоны. Обязателен чек."),
+        ("Нужны купоны и промокоды не требуются", "Купоны и промокоды не требуются, нужен чек"),
+        ("Купон обязателен, а промокоды не нужны", "Купон не обязателен, а промокоды не нужны"),
+        ("Не нужны купоны и промокод — обязателен", "Не нужны купоны; промокод — не обязателен"),
+    ],
+)
+def test_each_required_code_survives_a_neighboring_waiver(restricted: str, ordinary: str) -> None:
+    prices = {"price": 14900, "grossPrice": 19900, "discountMinimumAmount": 0}
+    _assert_search_and_card_prices({**prices, "discountCondition": ordinary}, (149, 199, None, None))
+    _assert_search_and_card_prices({**prices, "discountCondition": restricted}, (199, None, 149, restricted))
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize("minimum", [True, 1.5, "2 или 3"])
+def test_unreadable_minimum_does_not_make_a_restricted_price_ordinary(minimum: object) -> None:
+    terms = {"discountMinimumAmount": minimum, "discountCondition": None}
+    label = "минимальное количество не уточнено"
+    _assert_search_and_card_prices(
+        {**terms, "price": 19900, "unitPriceWithConditionalDiscount": 14900}, (199, None, 149, label)
+    )
+    _assert_search_and_card_prices({**terms, "price": 14900}, (None, None, 149, label))
+    # The unreadable threshold alone cannot distinguish a struck gross price from a regular one.
+    alternate = {**terms, "price": 14900, "grossPrice": 19900}
+    _assert_search_and_card_prices(alternate, (None, None, 149, label))
+    _assert_search_and_card_prices(
+        {**alternate, "discountCondition": "только с купоном"}, (199, None, 149, f"только с купоном; {label}")
+    )
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize("slot", ["price", "unitPriceWithConditionalDiscount"])
+def test_an_unreadable_amount_cannot_switch_the_discount_to_another_price_slot(slot: str) -> None:
+    for condition in ("Х5 Клуб", "только с купоном"):
+        tag = {"price": 14900, "grossPrice": 19900, "discountCondition": condition}
+        _assert_search_and_card_prices({**tag, slot: "invalid"}, (None, None, None, condition))
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize("bad_kopecks", [0.1, 14900.5, "²"])
+def test_bad_kopecks_neither_round_into_prices_nor_abort_the_other_quote(bad_kopecks: object) -> None:
+    label = "только с купоном"
+    tag = {"price": 19900.0, "unitPriceWithConditionalDiscount": "14900", "discountCondition": label}
+    _assert_search_and_card_prices(tag, (199, None, 149, label))
+    _assert_search_and_card_prices({**tag, "price": bad_kopecks}, (None, None, 149, label))
+    _assert_search_and_card_prices({**tag, "unitPriceWithConditionalDiscount": bad_kopecks}, (None, None, None, label))
+
+
+@pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices", "R-NO-FABRICATION")
+def test_an_explicit_no_card_sale_does_not_require_a_card() -> None:
+    tag = {"price": 14900, "grossPrice": 19900, "discountCondition": "без карты", "discountMinimumAmount": 0}
+    _assert_search_and_card_prices(tag, (149, 199, None, None))
 
 
 @pytest.mark.req("R-PEREKRESTOK-CONNECTOR.prices")

@@ -9,12 +9,14 @@ recordings from the audit cycles (score.py and test_score.py judge them).
 
 START_MODULE_CONTRACT
 PURPOSE: Prove that a recorded compare call replays through today's adapters unchanged.
-SCOPE: The recording stub, the replay of every committed recording, the unrecorded-request failure.
+SCOPE: The recording stub, exact payload re-cuts, synthetic ranking parity and the unrecorded-request failure.
 DEPENDS: compare_connector.server, compare_connector.decide; the connector output models; pytest.
 LINKS: M-COMPARE, M-COMPARE-RECORDING, R-COMPARE-BENCHMARK-REPLAY.
+KEYWORDS: held ad, foreign quote, sparse rows, ruble ranking.
 START_MODULE_MAP
   recorded: Read one committed recording.
-  test_*: Requirement-derived replays over the committed corpus.
+  _record_and_replay: Exercise typed search tools, capture, rebuild and both winners without a marketplace.
+  test_*: Requirement-derived replays over the committed corpus and synthetic offers.
 END_MODULE_MAP
 END_MODULE_CONTRACT
 """
@@ -68,6 +70,76 @@ def test_committed_payloads_contain_only_what_the_recorder_can_produce(path: Pat
         assert {key: value for key, value in cut.items() if key != "observed_at"} == {
             key: value for key, value in payload.items() if key != "observed_at"
         }
+
+
+# START_BLOCK_RECORDED_RANKING
+async def _record_and_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, query: str, rows: dict):
+    """Compare typed synthetic responses directly and again from the recorder's JSON."""
+    from types import SimpleNamespace
+
+    def connector(source: str, row: dict) -> SimpleNamespace:
+        plan = replay.RECORDING.SOURCE_PLANS[source]
+        item = replay._model(plan.item_model)(**row)
+        response = replay._model(plan.response_model)(items=[item], meta={"healthy": True, "warnings": []})
+
+        async def search(**kwargs):
+            return response
+
+        return SimpleNamespace(**{plan.tool: search})
+
+    modules = {source: connector(source, row) for source, row in rows.items()}
+    replay.RECORDING.capture_sources(tmp_path, modules)
+    monkeypatch.setattr(replay.server, "SOURCES", modules)
+    direct = await replay.server.compare_prices(query, sources=list(modules))
+    captures = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(tmp_path.glob("*.json"))]
+    document = replay.RECORDING.assemble_recording(query, "2026-11-16T10:00:00Z", captures)
+    result = await replay.replay(document)
+
+    assert direct.complete and result.complete
+    assert result.cheapest == direct.cheapest
+    assert result.cheapest_comparable == direct.cheapest_comparable
+    assert result.offers == direct.offers
+    assert result.warnings == direct.warnings
+    return result, document["sources"]
+
+
+@pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record", "R-COMPARE-BENCHMARK-REPLAY.replay")
+@pytest.mark.parametrize("status,winner", [("reserved", "citilink"), ("active", "avito"), ("unknown", "avito")])
+async def test_recorded_avito_availability_preserves_purchase_ranking(tmp_path, monkeypatch, status, winner):
+    """A held ad remains visible but cannot beat Citilink, even on a used-goods query."""
+    rows = {
+        "avito": {"item_id": 123456789, "title": "iPhone 16, 128 ГБ", "price_rub": 45200, "availability": status},
+        "citilink": {"product_id": "2001", "title": "Смартфон Apple iPhone 16 128 ГБ, черный", "price_rub": 68990},
+    }
+    result, sources = await _record_and_replay(tmp_path, monkeypatch, "iphone 16 128gb б/у", rows)
+    ad = next(offer for offer in result.offers if offer.source == "avito")
+    assert ad.price_rub == 45200 and ad.in_stock is (False if status == "reserved" else None)
+    assert result.cheapest.source == result.cheapest_comparable.source == winner
+    payload = sources["avito"]["response"]
+    assert payload["items"][0].get("availability") == status
+    assert replay.rebuild("avito", payload).items[0].availability == status
+
+
+@pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record", "R-COMPARE-BENCHMARK-REPLAY.replay")
+@pytest.mark.parametrize(
+    "code,regular,currency,price",
+    [("USD", 1200, "usd", None), ("USD", None, "usd", None), ("RUR", 1200, "rub", 1200), ("RUB", 1200, "rub", 1200)],
+)
+async def test_recorded_yandex_currency_preserves_native_prices(tmp_path, monkeypatch, code, regular, currency, price):
+    """Neither the everyday nor the Pay amount in USD becomes a ruble quote."""
+    row = {"product_id": "123456", "title": "ACME X100", "price_rub": regular, "price_with_plus": 900, "currency": code}
+    result, sources = await _record_and_replay(tmp_path, monkeypatch, "ACME X100", {"yandex_market": row})
+    [offer] = result.offers
+    assert (offer.currency, offer.price_rub, offer.price_native) == (currency, price, regular or 900)
+    assert offer.price_kind == ("regular" if regular else "subscription")
+    assert offer.price_with_subscription_rub == (900 if currency == "rub" else None)
+    assert result.cheapest == result.cheapest_comparable == (offer if price else None)
+    payload = sources["yandex_market"]["response"]
+    assert payload["items"][0].get("currency") == code
+    assert replay.rebuild("yandex_market", payload).items[0].currency == code
+
+
+# END_BLOCK_RECORDED_RANKING
 
 
 async def test_the_replay_ranks_the_recorded_everyday_prices() -> None:

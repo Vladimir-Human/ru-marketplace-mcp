@@ -84,6 +84,36 @@ async def test_search_a_complete_payload_carries_no_shape_drift_warning(monkeypa
     assert not [w for w in result.meta.warnings if w.startswith("shape_drift:")]
 
 
+@pytest.mark.req("R-CACHE-VALIDATED.recovery", "R-SHAPE-DRIFT-WARNING", "R-OFFER-FRESHNESS.cache")
+@pytest.mark.parametrize("refresh", [False, True])
+async def test_search_shape_loss_cannot_seed_or_replace_the_page(monkeypatch, refresh):
+    from unittest.mock import AsyncMock
+
+    from mcp_core.cache import TTLCache
+    from mcp_core.offer_context import observe_offers
+
+    payload = _load()
+    transport = AsyncMock(return_value=(200, json.dumps(payload)))
+    monkeypatch.setenv("OZON_API_MODE", "web")
+    monkeypatch.setattr(server, "_proxy", lambda: None)
+    monkeypatch.setattr(server, "_polite_wait", AsyncMock())
+    monkeypatch.setattr(server, "_cache", TTLCache(ttl_s=120, clock=lambda: 0.0))
+    monkeypatch.setattr(server, "_run_sync_bounded", transport)
+    monkeypatch.setattr(server, "_cdp_fetch_json", AsyncMock(side_effect=AssertionError("unexpected fallback")))
+    if refresh:
+        assert (await server.ozon_search("filter")).meta.healthy is True
+    transport.return_value = 200, json.dumps(_strip_tile_actions(payload))
+    with observe_offers(refresh=refresh):
+        bad = await server.ozon_search("filter")
+    assert bad.count > 0 and bad.meta.healthy is False
+    assert any(w.startswith("shape_drift:") for w in bad.meta.warnings)
+    transport.return_value = 200, json.dumps(payload)
+    repaired = await server.ozon_search("filter")
+    assert repaired.meta.healthy is True and any(item.url for item in repaired.items)
+    assert (await server.ozon_search("filter")).tier_used == "cache"
+    assert transport.await_count == 2
+
+
 @pytest.mark.req("R-SHAPE-DRIFT-WARNING")
 async def test_selfcheck_cries_drift_when_a_required_family_vanishes(monkeypatch):
     """The canary must fail the same way the tool does when a family is lost."""

@@ -47,6 +47,39 @@ def test_entry_expires_after_ttl(clock):
     assert cache.stats.expirations == 1
 
 
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cache", "R-OFFER-FRESHNESS.cache")
+def test_deferred_entry_keeps_load_order_and_time_even_when_published_later(clock):
+    from mcp_core.offer_context import observe_offers
+
+    cache: TTLCache[str] = TTLCache(ttl_s=10)
+    cache.set("k", "old")
+    commit = cache.defer_set("k", "new")
+    assert cache.get("k") == "old"
+    clock.advance(9)
+    with observe_offers(refresh=True):
+        commit()
+        assert cache.get("k") is None  # The refresh started after the page load, before validation.
+    with observe_offers() as reads:
+        assert cache.get("k") == "new"
+    assert reads.observation is not None and reads.observation.cache_age_s == 9
+    clock.advance(1)
+    assert cache.get("k") is None
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.cache")
+def test_late_admission_never_replaces_newer_load_or_evicts_on_expiry(clock):
+    cache: TTLCache[str] = TTLCache(ttl_s=10, max_entries=1)
+    late = cache.defer_set("k", "early")
+    expired = cache.defer_set("elsewhere", "expired")
+    clock.advance(1)
+    cache.set("k", "later")
+    late()
+    assert cache.get("k") == "later"
+    clock.advance(9)
+    expired()
+    assert cache.get("k") == "later" and cache.stats.evictions == 0
+
+
 def test_zero_ttl_disables_caching():
     """ttl_s=0 must make the cache inert, not merely fast-expiring."""
     cache: TTLCache[str] = TTLCache(ttl_s=0)

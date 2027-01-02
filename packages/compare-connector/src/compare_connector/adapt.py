@@ -8,8 +8,10 @@ Moved verbatim out of server.py (move-only); server.py re-imports every name, so
 # SCOPE: Coercion of native fields into MarketOffer values; bounded source warnings; source-native card id checks.
 # DEPENDS: mcp_core resilience/errors/sources; models_output.
 # LINKS: M-COMPARE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VERIFY-OFFER-URL; R-WARNING-BUDGET; R-NAV-HOSTS.invariant.
+#        R-YANDEX-PRICE-ROLE; R-COMPARE-FROM-URL.canonical-and-compare; R-NO-FABRICATION.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# _quote_currency: Normalize Yandex’s ruble alias at comparison time without changing the native record.
 # OfferBatch: Carry normalized offers plus source warnings and health evidence.
 # _numeric_card_id: Accept a numeric card id or a URL on the source's own hosts.
 # END_MODULE_MAP
@@ -35,6 +37,15 @@ SOURCE_WARNING_LIMIT = 10
 
 def _wb_product_url(nm_id: object) -> str:
     return f"https://www.wildberries.ru/catalog/{nm_id}/detail.aspx" if nm_id else ""
+
+
+def _quote_currency(source: str, value: object) -> str:
+    """Use the reported currency before the registry default; Yandex uses RUR for rubles."""
+    code = value.strip().lower() if isinstance(value, str) else ""
+    if code:
+        return "rub" if source == "yandex_market" and code == "rur" else code
+    spec = BY_NAME.get(source)
+    return spec.currency.lower() if spec and spec.currency else "rub"
 
 
 # Native search prices are numeric or None; shared coercion also accepts older

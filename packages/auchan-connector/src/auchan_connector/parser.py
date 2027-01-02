@@ -23,13 +23,16 @@ Key grocery data-truth rules encoded here (verified live 2026-12-03):
 # SCOPE: Host/shape validation, WAF detection, grocery price/card/unit separation, weight/volume parsing; no I/O.
 # DEPENDS: stdlib collections.abc,math,re,typing,urllib.parse; mcp_core.kit, mcp_core.resilience; models_output.
 # LINKS: M-AUCHAN-PARSER; M-AUCHAN; M-KIT; M-RESILIENCE; R-NO-FABRICATION; R-INPUT-TRUST; R-NAV-HOSTS.invariant.
+#        R-AUCHAN-CONNECTOR.prices; R-COMPARE-BASKET.lines.
+# KEYWORDS: range endpoints, package_display, net volume, conflicting labels.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # extract_slug: Host- and shape-validate a bare Auchan product slug or www.auchan.ru /product/<slug>/ URL.
 # card_url: Build canonical https://www.auchan.ru/product/<slug>/ URL.
 # looks_like_waf: Detect Qrator/WAF HTML block walls distinct from JSON API payloads.
+# _pack_evidence: Distinguish a missing size from a range, bound or conflicting measures.
 # parse_pack_measure: Extract unambiguous net weight_g or volume_ml from package_display or title.
-# parse_search_payload: Parse POST /v1/search JSON into typed AuchanProductOut items and totals.
+# parse_search_payload: Preserve stock.storeId independently of the merchant selection (R-GROCERY-LOCATION.evidence).
 # parse_card_payload: Parse GET /v1/catalog/product-detail JSON into AuchanCardResponse fields.
 # END_MODULE_MAP
 
@@ -77,7 +80,14 @@ _PACK_MEASURE_RE = re.compile(
     r"(?<!\d)(?<!x\s)(?<!х\s)(\d+(?:[.,]\d{1,3})?)\s*(кг|г|гр|л|мл)(?![а-яa-z0-9%])",
     re.IGNORECASE,
 )
-_MULTIPACK_RE = re.compile(r"\d+\s*[xх×*]\s*\d+", re.IGNORECASE)
+# A part (2 × 500 мл or 500 мл × 2) is not evidence against a separately stated 1 л total.
+_MULTIPACK_RE = re.compile(r"\d+\s*(?:(?:кг|г|гр|л|мл)\.?\s*)?[xх×*]\s*\d+", re.IGNORECASE)
+_UNCERTAIN_BEFORE = re.compile(
+    r"(?:\d\s*(?:[-–—/…]|\.{2,})|[≈~<>≤≥]|\b(?:от|до|около|примерно|приблизительно|ориентировочно|"
+    r"менее|более|меньше|больше))\s*$",
+    re.IGNORECASE,
+)
+_UNCERTAIN_AFTER = re.compile(r"^\.?\s*и\s+(?:выше|ниже|более|менее|больше|меньше)\b", re.IGNORECASE)
 
 _PER_UNIT_MAP: dict[str, tuple[str, str]] = {
     "item": ("per_item", "шт"),
@@ -217,16 +227,28 @@ def _safe_image_url(value: Any) -> str:
 
 def parse_pack_measure(text: str) -> tuple[int | None, int | None]:
     """Extract unambiguous ``(weight_g, volume_ml)`` from a package display or title string."""
+    return _pack_evidence(text) or (None, None)
+
+
+def _pack_evidence(text: str) -> tuple[int | None, int | None] | None:
+    """None permits a fallback; (None, None) means a stated but unreliable pack size."""
     cleaned = _clean_str(text, max_len=300)
     if not cleaned or _MULTIPACK_RE.search(cleaned):
-        return None, None
-    matches = list(_PACK_MEASURE_RE.finditer(cleaned))
-    if not matches:
-        return None, None
-    # Take the final pack-size token (grocery titles place package size at the end, e.g. '..., 950 мл').
-    last = matches[-1]
-    raw_num = last.group(1).replace(",", ".")
-    unit = last.group(2).lower()
+        return None
+    size = None
+    for match in _PACK_MEASURE_RE.finditer(cleaned):
+        if _UNCERTAIN_BEFORE.search(cleaned[: match.start()]) or _UNCERTAIN_AFTER.match(cleaned[match.end() :]):
+            return None, None
+        current = _pack_token(match)
+        if size is not None and size != current:
+            return None, None
+        size = current
+    return size
+
+
+def _pack_token(match: re.Match[str]) -> tuple[int | None, int | None]:
+    raw_num = match.group(1).replace(",", ".")
+    unit = match.group(2).lower()
     try:
         amount = float(raw_num)
     except ValueError:
@@ -485,12 +507,20 @@ def _parse_search_item(raw: Mapping[str, Any]) -> AuchanProductOut | None:
     price_obj = _as_mapping(raw.get("price"))
     per_val = price_obj.get("per")
     raw_per = per_val.strip().lower() if isinstance(per_val, str) else ""
-    if raw_per in ("weight_kg", "weight_100g"):
-        weight_g, volume_ml = None, None
-    else:
-        weight_g, volume_ml = parse_pack_measure(pkg_display)
-        if weight_g is None and volume_ml is None:
-            weight_g, volume_ml = parse_pack_measure(title)
+    pack = None
+    if raw_per not in ("weight_kg", "weight_100g"):
+        pack = _pack_evidence(pkg_display)
+        named = _pack_evidence(title)
+        if pack is None:
+            pack = named
+        elif named == (None, None):
+            pack = (None, None)  # An estimate in the title cannot confirm an exact package label.
+        elif named is not None and any(
+            a is not None and b is not None and a != b for a, b in zip(pack, named, strict=True)
+        ):
+            # Compare like units only: a mass in the name cannot disprove a volume on the label.
+            pack = (None, None)
+    weight_g, volume_ml = pack or (None, None)
 
     prices = _parse_prices(
         raw,
@@ -502,8 +532,11 @@ def _parse_search_item(raw: Mapping[str, Any]) -> AuchanProductOut | None:
     rating, review_count = _parse_rating(raw)
     offer_id_int = R.coerce_int(raw.get("id"))
     prod_id_int = R.coerce_int(raw.get("productId"))
+    # merchantId=3 in the captured request, stock.storeId=18 in its listings: not the same namespace.
+    stock_store = _as_mapping(raw.get("stock")).get("storeId")
 
     return AuchanProductOut(
+        quoted_store_id=stock_store if type(stock_store) is int and stock_store > 0 else None,
         offer_id=str(offer_id_int) if offer_id_int is not None and offer_id_int > 0 else "",
         product_id=str(prod_id_int) if prod_id_int is not None and prod_id_int > 0 else "",
         code=code,
@@ -524,6 +557,7 @@ def _parse_search_item(raw: Mapping[str, Any]) -> AuchanProductOut | None:
         price_unit=prices["price_unit"],
         basket_step=_coerce_pos_float(raw.get("basketStep")),
         package_display=pkg_display,
+        ambiguous_pack=pack == (None, None),
         weight_g=weight_g,
         volume_ml=volume_ml,
         unit_price_rub=prices["unit_price_rub"],
@@ -677,8 +711,10 @@ def parse_card_payload(
     offer_id_int = R.coerce_int(payload.get("id"))
     prod_id_int = R.coerce_int(payload.get("productId"))
     image_raw = payload.get("catalogImageUrl") or payload.get("imageUrl")
+    node = _as_mapping(payload.get("stock")).get("storeId")
 
     return {
+        "quoted_store_id": node if type(node) is int and 0 < node < 10**12 else None,
         "offer_id": str(offer_id_int) if offer_id_int is not None and offer_id_int > 0 else "",
         "product_id": str(prod_id_int) if prod_id_int is not None and prod_id_int > 0 else "",
         "code": code,

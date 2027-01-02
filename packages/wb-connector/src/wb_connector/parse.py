@@ -15,6 +15,7 @@ Moved verbatim out of server.py (move-only); server.py re-imports every name, so
 # _checked_card_items: Keep requested identities and diagnose positive stock without a sellable price.
 # _extract_price_rub: Separate current and basic prices, converting kopecks to rubles.
 # _recover_search_ids: Numeric product ids from a search-goods response.
+# _extract_v9_products: Accept only integral totals consistent with the page.
 # _menu_node/_find_menu_subtree: Bounded category nodes and breadth-first lookup.
 # _category_page_url: A menu path as a full https://www.wildberries.ru link.
 # END_MODULE_MAP
@@ -559,9 +560,12 @@ def _extract_v9_products(v9_obj: dict[str, Any]) -> tuple[list[Any] | None, int 
             raw_products = nested["products"]
     if not isinstance(raw_products, list):
         return None, None
-    total_found = R.coerce_int(v9_obj.get("total"))
-    if total_found is None:
-        metadata = v9_obj.get("metadata")
-        if isinstance(metadata, dict):
-            total_found = R.coerce_int(metadata.get("total"))
-    return raw_products, total_found
+    # An overall total cannot be negative, fractional, or smaller than this very page.
+    metadata = v9_obj.get("metadata")
+    for value in (v9_obj.get("total"), metadata.get("total") if isinstance(metadata, dict) else None):
+        if isinstance(value, float) and not value.is_integer():
+            continue
+        total = R.coerce_int(value)
+        if total is not None and total >= len(raw_products):
+            return raw_products, total
+    return raw_products, None

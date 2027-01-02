@@ -12,6 +12,7 @@
 # test_regular_price_ranks_and_wallet_amount_is_warned: Rank regular prices and name the Wallet alternative.
 # test_marked_conditional_price_has_no_winner: Apply the ranking guard to any marked condition.
 # test_subscription_amount_is_named_without_ranking_it: Preserve Plus prices and warn with their amount.
+# test_compday_only_uses_a_matching_card_within_budget: Check bounded secondary reads and cash-only fallback.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -20,8 +21,10 @@ from types import SimpleNamespace
 
 import pytest
 from citilink_connector.models_output import CitilinkSearchItemOut, CitilinkSearchResponse
-from compare_connector import server
+from compare_connector import adapters, server
 from compare_connector.models_output import MarketOffer
+from compday_connector.models_output import CompdayCardResponse, CompdayProduct, CompdaySearchResponse
+from mcp_core.errors import NotFoundError, RateLimitedError
 from wb_connector.models_output import WbCardItem, WbSearchResponse
 from yandex_connector.models_output import YandexProduct, YandexSearchResponse
 
@@ -41,6 +44,63 @@ def _stub_regular_rival(monkeypatch):
         "citilink_search",
         CitilinkSearchResponse(items=[CitilinkSearchItemOut(product_id="2", title="Kettle", price_rub=950)]),
     )
+
+
+@pytest.mark.req("R-COMPARE-CONDITIONAL-PRICE.adapters", "R-COMPDAY-CONNECTOR.prices")
+@pytest.mark.parametrize(
+    ("outcome", "reason"),
+    [
+        ("different", "identity_mismatch"),
+        ("missing", "identity_mismatch"),
+        ("unpriced", "no_regular_price"),
+        ("404", "not_found"),
+        ("429", "rate_limited"),
+        ("timeout", "timeout"),
+        ("short", "time_budget"),
+        ("ok", None),
+    ],
+)
+async def test_compday_only_uses_a_matching_card_within_budget(monkeypatch, outcome, reason):
+    """A successful cash-only search is not a successful card check."""
+    calls = []
+    tile = CompdayProduct(product_id="482304", title="Ryzen 7 9700X", price_cash_rub=20490, in_stock=True)
+
+    async def search(**kwargs):
+        return CompdaySearchResponse(items=[tile])
+
+    async def card(product_id_or_url):
+        calls.append(product_id_or_url)
+        if outcome == "404":
+            raise NotFoundError("private fixture detail", provider="compday")
+        if outcome == "429":
+            raise RateLimitedError("compday", retry_after_s=120)
+        if outcome == "timeout":
+            raise TimeoutError("private fixture detail")
+        return CompdayCardResponse(
+            product_id={"different": "570621", "missing": ""}.get(outcome, "482304"),
+            price_rub=None if outcome == "unpriced" else 23881,
+            price_cash_rub=18000,
+            in_stock=False,
+        )
+
+    monkeypatch.setitem(server.SOURCES, "compday", SimpleNamespace(compday_search=search, compday_card=card))
+    # Only the adapter clock is fixed; do not change the event loop clock.
+    monkeypatch.setattr(adapters, "time", SimpleNamespace(monotonic=lambda: 50.0))
+    monkeypatch.setattr(server, "SOURCE_TIMEOUT_S", 7.99 if outcome == "short" else 8.0)
+    answer = await server.compare_prices("Ryzen 7 9700X", sources=["compday"], eur_rub_rate=100)
+    assert answer.complete and answer.sources_ok == ["compday"]
+    assert calls == ([] if outcome == "short" else ["482304"])
+    (row,) = answer.offers
+    assert row.product_id == "482304"
+    notes = [note for note in answer.warnings if "compday_card_unread:" in note]
+    if reason is None:
+        assert row.price_rub == 23881 and row.price_kind == "regular" and row.in_stock is False
+        assert not notes
+    else:
+        assert row.price_rub is None and row.price_native == 20490 and row.price_kind == "cash"
+        assert row.in_stock is True and answer.cheapest is None and answer.cheapest_comparable is None
+        assert len(notes) == 1 and reason in notes[0]
+        assert "private fixture detail" not in str(answer.warnings)
 
 
 @pytest.mark.req("R-COMPARE-CONDITIONAL-PRICE", "R-NO-FABRICATION")

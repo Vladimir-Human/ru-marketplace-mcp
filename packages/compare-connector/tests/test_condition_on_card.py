@@ -41,6 +41,33 @@ def _stub(monkeypatch: pytest.MonkeyPatch, avito_rows: list[tuple[int, str, floa
     monkeypatch.setitem(server.SOURCES, "citilink", SimpleNamespace(citilink_search=citilink_search))
 
 
+@pytest.mark.req("R-COMPARE-CONDITION-ON-CARD", "R-COMPARE-DEEP-TRAPS.classifieds-and-conditions")
+@pytest.mark.parametrize("status", ["reserved", "active", "unknown"])
+async def test_status_controls_purchase_but_does_not_invent_stock(monkeypatch, status):
+    _stub(monkeypatch, [])
+    row = AvitoSearchItemOut(
+        item_id=8609346018,
+        title="iPhone 16, 128 ГБ",
+        price_rub=45200,
+        url="https://www.avito.ru/8609346018",
+        availability=status,
+    )
+
+    async def search(**kwargs):
+        return AvitoSearchResponse(items=[row], count=1)
+
+    monkeypatch.setitem(server.SOURCES, "avito", SimpleNamespace(avito_search=search))
+    query = "iphone 16 128gb б/у"
+    shops = ["avito", "citilink"]
+    result = await server.compare_prices(query, sources=shops, eur_rub_rate=100)
+    ad = next(item for item in result.offers if item.source == "avito")
+    assert ad.price_rub == 45200 and ad.in_stock is (False if status == "reserved" else None)
+    expected = "citilink" if status == "reserved" else "avito"
+    assert result.cheapest_comparable.source == result.cheapest.source == expected
+    strict = await server.compare_prices(query, sources=shops, eur_rub_rate=100, in_stock_only=True)
+    assert strict.cheapest is None and strict.cheapest_comparable is None
+
+
 @pytest.mark.req("R-COMPARE-CONDITION-ON-CARD")
 async def test_an_avito_row_is_never_cheapest_comparable_for_an_unqualified_query(monkeypatch) -> None:
     _stub(monkeypatch, [(8609346018, "iPhone 16, 128 ГБ, SIM + eSIM", 45200)])

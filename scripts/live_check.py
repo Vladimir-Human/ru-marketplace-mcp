@@ -45,11 +45,14 @@ START_MODULE_MAP
   _check_driver        start/stop Playwright, retrying with system node on failure
   _check_cdp           bare attach/detach; on artifact EPERM: repo temp, then system node; never navigate/autostart
   _preflight           print one result per check and stop before budget/connector imports
+  guard_browser_probe  require a shared live ledger, preflight and plan headroom for a manual browser test
   _dump                JSON-shaped result for a model, structured content or plain value
   _quiet_diagnostics   suppress raw prints and prebound logs for matrix; restore logging afterward
   _call_tool           one shared connector invocation for call and matrix; records a marketplace's own pause
-  matrix               dispatch guarded fixed-query probes with whitelisted local output
+  _note_pauses         apply whole-call and per-marketplace pauses only to the matching new bookings
+  matrix               pin clean inputs before selection and preflight, dispatch guarded fixed-query probes
   _archive_snapshot    publish a verified independent copy before retiring the active ledger
+  _seconds             validate reset timestamps without narrowing integer pause deadlines
   _reset               archive a completed run under the booking lock, without overwriting another archive
   _doctor              run the CLI's doctor round under the budget and report the ledger
   _run                 dispatch one live command with the budget installed
@@ -77,9 +80,12 @@ import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import live_budget
+
+if TYPE_CHECKING:
+    import live_matrix
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -270,6 +276,26 @@ async def _preflight() -> bool:
     return True
 
 
+async def guard_browser_probe(group: str, forecast: int, *, initial: bool) -> None:
+    """Refuse a manual browser probe before navigation, even with a selected live test."""
+    import live_matrix
+
+    budget = live_budget.installed_budget()
+    if budget is None or budget.ledger.path is None:
+        raise RuntimeError("manual browser probe requires the shared live budget")
+    if os.environ.get("CHROME_CHALLENGE_HANDOFF_S") != "0":
+        raise RuntimeError("set CHROME_CHALLENGE_HANDOFF_S=0 for a manual browser probe")
+    if budget.pause(group) is not None:
+        raise live_budget.PauseActive(f"{group}: marketplace pause active")
+    total, count = live_matrix._counts(budget, group)
+    if total + forecast > min(budget.total, live_matrix.PLAN_LIMIT) or count + forecast > min(
+        budget.per_source, live_matrix.SOURCE_LIMIT
+    ):
+        raise live_budget.BudgetExhausted(f"{group}: browser probe does not fit the live plan")
+    if initial and not await _preflight():
+        raise RuntimeError("manual browser preflight failed")
+
+
 # END_BLOCK_PREFLIGHT
 
 
@@ -297,8 +323,8 @@ def _quiet_diagnostics() -> Iterator[None]:
 async def _call_tool(module_path: str, tool_name: str, kwargs: dict[str, Any]) -> Any:
     """One invocation/serialization path shared by call and the matrix.
 
-    An error that names its own pause (``retry_after_s``) pauses every
-    marketplace this call sent a request to, so the next request there waits.
+    A whole-call error covers every booked group. A comparison outcome
+    belongs only to the reporting site, never to its successful siblings.
     """
     tool = getattr(__import__(module_path, fromlist=[tool_name]), tool_name)
     budget = live_budget.installed_budget()
@@ -317,12 +343,28 @@ async def _call_tool(module_path: str, tool_name: str, kwargs: dict[str, Any]) -
 
 
 def _note_pauses(budget: live_budget.Budget | None, booked: int, payload: Any) -> None:
-    pause = live_budget.retry_after(payload)
-    if budget is None or pause is None:
+    if budget is None:
         return
-    code, seconds = pause
-    for group in sorted({str(entry.get("group")) for entry in budget.ledger.load()[booked:]}):
-        budget.note_pause(group, seconds, code)
+    import live_matrix
+
+    pause = live_budget.retry_after(payload)
+    answers = live_matrix.comparison_answers(payload)
+    if pause is None and not answers:
+        return
+    groups = {str(entry.get("group")) for entry in budget.ledger.load()[booked:]}
+    if pause is not None:
+        for group in sorted(groups):
+            budget.note_pause(group, pause[1], pause[0])
+    if not groups or not answers:
+        return
+    cases = live_matrix.load_cases()
+    for source, result in answers:
+        pause = live_budget.retry_after(result)
+        if pause is None or source not in cases:
+            continue
+        group = live_matrix.ledger_group(source, cases[source])
+        if group in groups:
+            budget.note_pause(group, pause[1], pause[0])
 
 
 def _ledger_report(budget: live_budget.Budget) -> int:
@@ -368,10 +410,12 @@ def _regular_file_exists(path: Path) -> bool:
     return True
 
 
-def _seconds(value: Any) -> float:
-    if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+def _seconds(value: Any) -> int | float:
+    if type(value) is int and value >= 0:
+        return value
+    if type(value) is not float or not math.isfinite(value) or value < 0:
         raise ValueError("invalid ledger time")
-    return float(value)
+    return value
 
 
 def _archive_snapshot(path: Path, archived: Path, original: os.stat_result, snapshot: bytes) -> None:
@@ -487,7 +531,7 @@ async def _doctor(argv: list[str], budget: live_budget.Budget) -> int:
 # END_BLOCK_DOCTOR
 
 
-async def _run(argv: list[str], budget: live_budget.Budget) -> int:
+async def _run(argv: list[str], budget: live_budget.Budget, snapshot: live_matrix.Snapshot | None = None) -> int:
     mode = argv[0]
     if mode == "ledger":
         return _ledger_report(budget)
@@ -498,7 +542,7 @@ async def _run(argv: list[str], budget: live_budget.Budget) -> int:
     if mode == "matrix":
         import live_matrix
 
-        return await live_matrix.run(argv[1:], budget)
+        return await live_matrix.run(argv[1:], budget, snapshot)
     if mode == "audit":
         import live_audit
 
@@ -560,9 +604,11 @@ def main(argv: list[str]) -> int:
         os.environ["CHROME_CHALLENGE_HANDOFF_S"] = "0"
     matrix_mode = argv[0] in {"matrix", "audit"}
     label = argv[0]
+    snapshot = None
     if argv[0] == "matrix":
         import live_matrix
 
+        snapshot = live_matrix._commit()
         try:
             live_matrix.select_cases(argv[1:])
         except (ValueError, OSError):
@@ -594,13 +640,13 @@ def main(argv: list[str]) -> int:
         with _quiet_diagnostics() if matrix_mode else contextlib.nullcontext():
             budget = live_budget.install()
     except Exception as exc:
-        if not matrix_mode and not isinstance(exc, AttributeError):
+        if not matrix_mode and not isinstance(exc, (AttributeError, ValueError)):
             raise
         message = f"{label}: budget setup failed" if matrix_mode else f"live budget cannot be installed: {exc}"
         print(message, file=sys.stderr)
         return USAGE_EXIT
     try:
-        return asyncio.run(_run(argv, budget))
+        return asyncio.run(_run(argv, budget, snapshot))
     except live_budget.BudgetExhausted as exc:
         print(f"{label}: budget refused" if matrix_mode else f"stopped: {exc}", file=sys.stderr)
         return 3

@@ -13,11 +13,16 @@ check before drawing conclusions.
 # LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-SOURCES; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS;
 #        R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-OZON-CUSTOMS-DUTY; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-TOOL-SCHEMA;
 #        R-CDP-HOST-PAUSE; R-CHALLENGE-ACTION; R-COMPARE-SOURCE-SELECTION.descriptions; R-COMPARE-IMAGE-URL; R-COMPARE-PRICE-CONTEXT.
+#        M-COMPARE-FRESHNESS; R-OFFER-FRESHNESS.observation; R-OFFER-FRESHNESS.compatibility.
+#        R-OFFER-FRESHNESS.verification; R-COMPARE-BASKET.lines; R-COMPARE-BASKET.freshness; R-COMPARE-BASKET.delivery.
+#        M-COMPARE-ISOLATION; R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation; R-TRACING.stages.
+# KEYWORDS: native pack evidence, conflicting labels, order increment, listing ceiling.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# SaleTerms: Internal pack/weight and online quantity evidence; not part of the wire price.
+# SaleTerms: Retain rejected pack sizes, tiers and stock evidence; a listing ceiling is not a confirmed count.
+# OfferFreshness: Separate payload receipt, source times, cache age, card confirmations and private pickup restrictions.
 # MarketOffer: Carry everyday/native prices and optional source price kind.
-# SourceOutcome: Report source access, diagnostics and recovery signals.
+# SourceOutcome: Report source diagnostics and keep dispatch and cooldown bookkeeping private.
 # CompareResponse: Return eligible winners, the ranked offers (whole offers cut past 40,000 characters) and warnings.
 # END_MODULE_MAP
 
@@ -26,19 +31,32 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 from urllib.parse import parse_qsl, urlsplit
 
+from mcp_core.grocery_location import LocationEvidence
 from mcp_core.sources import COMPARE_SOURCE_NAMES
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    Field,
+    PrivateAttr,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
+from compare_connector.checkout_context import ShelfReport
 from compare_connector.identity import OfferEvidence, ProductIdentity
+from compare_connector.promotion_rules import OfferPromotion
 
 
 # START_BLOCK_OUTPUT_MODELS
 @dataclass(frozen=True, slots=True)
 class SaleTerms:
-    """Native facts for an opt-in basket estimate, never an alternative compare_prices ranking."""
+    """Native pack evidence and basket terms, not an alternative price for ranking offers."""
 
     basis: Literal["pack", "weight_step", "weighed_pack"] = "pack"
     step_kg: float | None = None  # for weight_step the price is per kg; for weighed_pack it is per step
@@ -48,14 +66,121 @@ class SaleTerms:
     available: float | None = None  # native stock / order limit, in the same units as stock_step
     stock_step: float | None = 1  # how many native stock units one sale unit consumes
     online_tiers: tuple[tuple[float, float], ...] = ()  # (minimum packs, per-pack RUB)
+    listing_limit: float | None = None  # native ceiling retained only when the card did not confirm a count
+    ambiguous_pack: bool = False  # A rejected size must not be recovered from the title alone.
+
+    @property
+    def stock_bound(self) -> float | None:
+        """For rejecting excess demand only. Only available can support a quantity or discount."""
+        return self.available if self.available is not None else self.listing_limit
+
+
+DataOrigin = Literal["search_result", "product_card", "api", "browser", "cache", "unknown"]
+FreshnessStatus = Literal["fresh", "stale", "unknown", "expired"]
+VerificationStatus = Literal["search_only", "card_verified", "verification_failed", "verification_mismatch", "unknown"]
+
+
+class OfferFreshness(BaseModel):
+    """Evidence for the quoted values, distinct from the time a source answered compare."""
+
+    data_origin: DataOrigin = Field(
+        default="unknown", description="Where the quoted data came from, including TTL reuse."
+    )
+    fetched_at: AwareDatetime | None = Field(
+        default=None, description="When the app obtained this payload, not when a cached copy was returned."
+    )
+    source_observed_at: AwareDatetime | None = Field(
+        default=None, description="Shop-reported observation time only; null when the shop supplies no clock."
+    )
+    cache_hit: bool | None = Field(default=None, description="True for reuse, false for a live read, null if unknown.")
+    cache_age_s: float | None = Field(
+        default=None, ge=0, allow_inf_nan=False, strict=True, description="Seconds in the connector cache at lookup."
+    )
+    cache_expires_at: AwareDatetime | None = Field(
+        default=None, description="Deadline for reusing the local entry, not an expiry of the offer."
+    )
+    offer_expires_at: AwareDatetime | None = Field(
+        default=None, description="Explicit end of the quoted offer or promotion according to the shop."
+    )
+    price_observed_at: AwareDatetime | None = Field(
+        default=None, description="Separate shop timestamp for the price, when supplied."
+    )
+    stock_observed_at: AwareDatetime | None = Field(
+        default=None, description="Separate shop timestamp for availability, when supplied."
+    )
+    stock_fetched_at: AwareDatetime | None = Field(
+        default=None, description="App receipt of the stock data when it came from a different read than the price."
+    )
+    price_cache_age_s: float | None = Field(
+        default=None, ge=0, allow_inf_nan=False, strict=True, description="Separate cache age of the price in seconds."
+    )
+    stock_cache_age_s: float | None = Field(
+        default=None,
+        ge=0,
+        allow_inf_nan=False,
+        strict=True,
+        description="Separate cache age of availability in seconds.",
+    )
+    shared_observation: bool = Field(
+        default=False, description="Price and stock share one age estimate rather than separate observations."
+    )
+    status: FreshnessStatus = Field(
+        default="unknown", description="Overall age assessment under the requested policy, not a promise of stock."
+    )
+    price_status: FreshnessStatus = Field(default="unknown", description="Age of the quoted price against the limit.")
+    stock_status: FreshnessStatus = Field(default="unknown", description="Age of the available stock evidence, if any.")
+    verification_status: VerificationStatus = Field(
+        default="unknown", description="Search-only evidence or result of checking this offer against its card."
+    )
+    verified_at: AwareDatetime | None = Field(
+        default=None, description="Time of the last successful card check; a failed attempt does not advance it."
+    )
+    price_verified: bool = Field(default=False, description="A fresh card confirmed this exact everyday RUB amount.")
+    stock_verified: bool = Field(default=False, description="A fresh card explicitly confirmed availability.")
+    identity_verified: bool = Field(
+        default=False, description="Exact product and variant match, not just similar text."
+    )
+    card_in_stock: bool | None = Field(
+        default=None,
+        description="Availability explicitly reported by the checked card, independent of search in_stock.",
+    )
+    warnings: list[str] = Field(
+        default_factory=list, description="Limitations on using this quote for a recommendation."
+    )
+    # The matched card can restrict the method without confirming stock. Never infer delivery from its absence.
+    _card_pickup_only: bool | None = PrivateAttr(default=None)
+
+    @field_validator(
+        "fetched_at",
+        "source_observed_at",
+        "cache_expires_at",
+        "offer_expires_at",
+        "price_observed_at",
+        "stock_observed_at",
+        "stock_fetched_at",
+        "verified_at",
+        mode="before",
+    )
+    @classmethod
+    def _explicit_clock(cls, value: object) -> object:
+        """Do not turn a number of unspecified units into an observation timestamp."""
+        if isinstance(value, str):
+            return datetime.fromisoformat(value)
+        if value is not None and not isinstance(value, datetime):
+            raise ValueError("A timestamp must include its date, time and time zone")
+        return value
 
 
 class MarketOffer(BaseModel):
     """One offer, normalised across marketplaces so prices are comparable."""
 
     source: str = Field(default="", description=f"Marketplace the offer came from ({COMPARE_SOURCE_NAMES}).")
-    # Basket grouping only: never change the compare_prices wire representation or ranking.
-    store_key: str = Field(default="", exclude=True, description="Native checkout location within this source.")
+    store_key: str = Field(default="", description="Shop or stock node reported within this source; empty if unknown.")
+    promotions: tuple[OfferPromotion, ...] = Field(default=(), exclude=True, repr=False)
+    # Native delivery evidence survives annotation; a display suffix is not a purchase predicate.
+    is_rental: bool = Field(default=False, exclude=True, repr=False)
+    # A card may attest the everyday price without confirming the old tier or conditional terms.
+    unconfirmed_sale_terms: bool = Field(default=False, exclude=True, repr=False)
     sale_terms: SaleTerms = Field(default_factory=SaleTerms, exclude=True, repr=False)
     product_id: str = Field(default="", description="Marketplace-native product id, for a follow-up card lookup.")
     variant_id: str = Field(default="", description="Sellable variant/SKU id when the source exposes one separately.")
@@ -133,6 +258,9 @@ class MarketOffer(BaseModel):
     evidence: OfferEvidence | None = Field(
         default=None,
         description="Optional provenance for the native offer and its identity evidence.",
+    )
+    freshness: OfferFreshness | None = Field(
+        default=None, description="Age, origin and card checks for this offer; null when not collected."
     )
 
     @field_validator(
@@ -219,6 +347,9 @@ class SourceOutcome(BaseModel):
     """
 
     source: str = Field(default="", description="Marketplace name.")
+    location: LocationEvidence | None = Field(
+        default=None, description="Observed grocery store context, not a delivery promise."
+    )
     status: str = Field(
         default="",
         description="ok, blocked (anti-bot or rate limit), timeout, error, unhealthy, or not_installed.",
@@ -256,6 +387,9 @@ class SourceOutcome(BaseModel):
     handoff_id: str | None = Field(
         default=None, description="Opaque same-session handle for an optional browser snapshot."
     )
+    # A location annotation or queued reply may copy this receipt before gather sees it.
+    _dispatch_skipped: bool = PrivateAttr(default=False)
+    _cooldown_recorded: bool = PrivateAttr(default=False)
 
 
 class CompareResponse(BaseModel):
@@ -297,7 +431,29 @@ class CompareResponse(BaseModel):
         description="Per-marketplace outcome, including failures — read this before trusting the ranking.",
     )
     warnings: list[str] = Field(default_factory=list, description="Connector-level warnings (partial data, no prices).")
+    personalized: ShelfReport | None = Field(
+        default=None, description="Optional buyer scenario; compare with everyday winners above."
+    )
     server_version: str = Field(default="", description="Connector version.")
+
+    _compact_receipts: bool = PrivateAttr(default=False)
+
+    def compact_receipts(self) -> CompareResponse:
+        """A wire view of this result. Preserve the original, including both independent winner copies."""
+        view = self.model_copy()
+        view._compact_receipts = True
+        return view
+
+    # Leave the return type inferred by the model, so the serialization schema still describes CompareResponse.
+    @model_serializer(mode="wrap", when_used="json")
+    def _wire_view(self, handler: SerializerFunctionWrapHandler):
+        data = handler(self)
+        if self._compact_receipts:
+            for row in [*data.get("offers", []), data.get("cheapest"), data.get("cheapest_comparable")]:
+                if isinstance(row, dict) and isinstance(evidence := row.get("freshness"), dict):
+                    # Null optional measurements round-trip to their None defaults. Zero and false are facts.
+                    row["freshness"] = {key: value for key, value in evidence.items() if value is not None}
+        return data
 
 
 # END_BLOCK_OUTPUT_MODELS

@@ -8,10 +8,13 @@ well below the architecture file-size cap as new marketplace sources are added.
 # PURPOSE: Store behavioral Return/Error guide prose keyed by public MCP tool name.
 # SCOPE: Pure static string mapping; zero runtime I/O or connector imports.
 # DEPENDS: stdlib __future__.
-# LINKS: M-RESOURCES; R-TOOL-RESOURCES; R-GUIDE-CONTRACTS.
+# LINKS: M-RESOURCES; R-TOOL-RESOURCES; R-COMPARE-VERIFY-BEFORE-QUOTE; R-GUIDE-CONTRACTS; R-YANDEX-PRICE-ROLE.
+#        R-COMPARE-LANDED-DUTY.aliexpress; R-COMPARE-LANDED-DUTY.ozon.
+# KEYWORDS: Ozon Global, AliExpress, import duty, cached cards.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # GUIDES: Per-tool behavioral reference notes keyed by tool name.
+# compare_prices / compare_verify_offer: Distinguish a cached card check from a refresh and compare item prices.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -250,10 +253,36 @@ a used item. Neither proves exact manufacturer identity. price_spread_rub needs
 two ranked prices.
 complete=false and source_outcomes/warnings mean a partial comparison, not
 proof of the cheapest price across sources that failed or returned degraded data.
+
+Optional grocery comparison (illustrative store code):
+```json
+{"query":"молоко 1 л","sources":["magnit"],"options":{
+  "location":{"stores":{"magnit":"123456"}},
+  "freshness":{"max_age_s":300,"require_fresh":true,"verify_before_recommendation":true,"verify_top_n":2},
+  "checkout":{"profile":{"loyalty_programs":["magnit_plus"]}}
+}}
+```
+- `options.location` replaces `COMPARE_GROCERY_LOCATION` for this call. Use a region slug
+  or an object with `region`, paired numeric `lat`/`lon` or `stores`. Select by `magnit`
+  store code, `metro` store ID, `auchan` merchant ID or `yandex_eda` place slug. `lenta`
+  and `globus` only check catalog evidence. Unsupported locations can leave gaps.
+  `source_outcomes[].location.selected_id` is a selector, not proof of stock. Use the
+  offer’s `(source, store_key)` for branch prices. Neither confirms delivery to an address.
+- `options.freshness` concerns observations, not shelf life. `observed_at` is receipt time,
+  possibly from cache. Inspect each offer’s `freshness.price_status` and `stock_status`.
+  `require_fresh` excludes unknown ages. Only `verify_before_recommendation` requests
+  card checks (up to `verify_top_n`, 1–5, default 1). A winner may be null.
+- `options.checkout` accepts only `profile` here, with `sort_by="price"`. Program names,
+  `subscriptions`, `payment_methods` and per-source booleans `first_order_eligible` and
+  `existing_customer` are for this call only. Never send credentials. `personalized`
+  compares eligible terms separately; it does not replace the ordinary winners.
+
 Before quoting the winner's price or calling it the cheapest, call
-compare_verify_offer on that row: it re-reads the card and reports whether the
-price, identity and stock still hold. A search title alone does not prove the
-same model; read identity_verification before saying it is.
+compare_verify_offer on that row. Check the returned card for price and stock.
+The source may reuse a cached card; a match does not prove a new store read.
+For a fresh card check, set `options.freshness.verify_before_recommendation`
+in compare_prices and inspect the selected row’s verification status.
+A search title alone does not prove the same model; read identity_verification before saying it is.
 Offers without image URLs: wildberries, avito, taobao, lamoda, citilink.
 Search answers without price regions: wildberries, yandex_market, ozon, taobao, megamarket, lamoda, dns, citilink, aliexpress.
 
@@ -282,6 +311,14 @@ nothing here touches the network.""",
 JSON object: `{source, product_id_or_url, card, price_verification}`.
 card preserves the source-native fields, but serializes Python model names:
 its metadata is card.meta, even when the standalone card tool uses _meta.
+The source may reuse a cached card. A price match compares the returned
+amount with your expectation, not the age of the observation.
+For AliExpress and Ozon Global offers with landed_price_rub, pass price_native
+as expected_price_rub only for a regular item price in currency="rub". If the
+amount or currency is unknown, omit expected_price_rub. The card checks the item
+price before duty, not the estimate included in price_rub for ranking.
+Yandex Market RUR and RUB both mean rubles. Other Yandex currencies stay on
+the native card but cannot confirm a ruble price.
 price_verification is always present: null without expected_price_rub;
 otherwise it carries expected_price_rub, observed_price_rub, delta_rub and
 matches. Values are rubles; delta_rub = observed minus expected, rounded to
@@ -295,11 +332,16 @@ For Yandex, pass the search row's `variant_id` as `expected_variant_id`:
 a different or missing card SKU is rejected before computing a price delta.
 Without it, only the current default card price is checked.
 
+For a grocery check, copy the original options.location into location, if set.
+A requested store or region must still match the card evidence; a matching
+catalog is not proof of delivery or stock. Omit location for the old routing
+behavior. Never use the offer store_key as a store selector.
+
 ## Error Format
 
-Raises `BadRequestError` when the source is unknown, not installed, disabled by
-MARKETPLACE_SOURCES, or the identifier cannot be validated; native card errors
-are returned as tool errors with their source-specific taxonomy.""",
+Raises `BadRequestError` when the source or identifier cannot be validated,
+or a requested grocery location is unsupported or cannot be confirmed. Native
+card errors retain their source-specific taxonomy.""",
     "decision_inspect": """## Return Format
 
 JSON object: `{source, product_id_or_url, card}`. `card` is the native source

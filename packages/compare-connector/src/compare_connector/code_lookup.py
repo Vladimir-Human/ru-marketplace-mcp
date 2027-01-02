@@ -21,6 +21,7 @@ Nothing in this module performs network, disk or browser I/O.
 # CodeMatchReport: Aggregate match counts and concise edition/revision diagnostic warnings.
 # validate_ean13/validate_ean8/validate_upca: Strict GS1 check-digit validators rejecting all-zero/bool/float/non-ASCII.
 # validate_isbn10/validate_isbn13/isbn10_to_isbn13: Real mod-11/mod-10 ISBN validation and 978 conversion.
+# _scan_text_codes: Stream MPN candidates with a single lookahead until the existing distinct-code limit.
 # detect_product_code: Classify a query into isbn13/ean13/upca/isbn10/ean8/mpn or None with false-positive guards.
 # extract_offer_codes: Extract deduplicated valid codes from identity, variant_id, product_id, title and extra fields.
 # classify_code_matches: Compare offers against a queried code and emit concise mismatch/unverified diagnostics.
@@ -322,7 +323,7 @@ def _scan_text_codes(text: str, *, field: str = "") -> list[DetectedCode]:
                     found.append(code)
                 barcode_spans.append(span)
 
-    tokens = list(_MPN_TOKEN_RE.finditer(scrubbed))
+    tokens = _MPN_TOKEN_RE.finditer(scrubbed)
     mpn_norm_cache: dict[str, str] = {}
 
     def _cached_mpn_norm(candidate: str) -> str:
@@ -332,21 +333,23 @@ def _scan_text_codes(text: str, *, field: str = "") -> list[DetectedCode]:
             mpn_norm_cache[candidate] = hit
         return hit
 
-    idx = 0
-    while idx < len(tokens) and len(found) < _MAX_CODES_PER_SCAN:
-        match = tokens[idx]
-        raw = match.group(0)
-        if barcode_spans and _span_overlaps((match.start(), match.end()), barcode_spans):
-            idx += 1
+    pending = None
+    while len(found) < _MAX_CODES_PER_SCAN:
+        token = pending if pending is not None else next(tokens, None)
+        if token is None:
+            break
+        pending = None
+        raw = token.group(0)
+        if barcode_spans and _span_overlaps((token.start(), token.end()), barcode_spans):
             continue
         norm = _cached_mpn_norm(raw)
         if not norm:
-            idx += 1
             continue
-        if raw.upper().startswith("GV-") and idx + 1 < len(tokens):
-            nxt = tokens[idx + 1]
-            if scrubbed[match.end() : nxt.start()] == " ":
-                nxt_raw = nxt.group(0)
+        if raw.upper().startswith("GV-"):
+            # Keep an unconsumed suffix: it may start an independent part number.
+            pending = next(tokens, None)
+            if pending is not None and scrubbed[token.end() : pending.start()] == " ":
+                nxt_raw = pending.group(0)
                 if (
                     len(nxt_raw) <= 8
                     and _MPN_COMPOUND_SUFFIX_RE.fullmatch(nxt_raw)
@@ -360,12 +363,11 @@ def _scan_text_codes(text: str, *, field: str = "") -> list[DetectedCode]:
                     compound_norm = _cached_mpn_norm(compound)
                     if compound_norm:
                         raw, norm = compound, compound_norm
-                        idx += 1
+                        pending = None
         key = ("mpn", norm)
         if key not in seen_keys:
             seen_keys.add(key)
             found.append(DetectedCode(kind="mpn", raw=raw, normalized=norm, canonical_ean13=None, field=field))
-        idx += 1
 
     return found
 
@@ -402,7 +404,9 @@ def _get_field(obj: Any, name: str) -> Any:
     return getattr(obj, name, None)
 
 
-def _extract_from_value(value: Any, *, field: str, strict_mpn: bool = False) -> list[DetectedCode]:
+def _extract_from_value(
+    value: Any, *, field: str, strict_mpn: bool = False, scanned: set[str] | None = None
+) -> list[DetectedCode]:
     text = _clean_code_text(value)
     if not text:
         return []
@@ -412,6 +416,12 @@ def _extract_from_value(value: Any, *, field: str, strict_mpn: bool = False) -> 
     if strict_mpn and _is_valid_mpn(text):
         norm = "".join(ch for ch in text.upper() if ch.isalnum())
         return [DetectedCode(kind="mpn", raw=text, normalized=norm, canonical_ean13=None, field=field)]
+    # Only share free-text work within an offer. A direct barcode suppressed as a
+    # store SKU must still be considered in the title, and strict MPN rules differ.
+    if scanned is not None:
+        if text in scanned:
+            return []
+        scanned.add(text)
     return _scan_text_codes(text, field=field)
 
 
@@ -461,11 +471,12 @@ def extract_offer_codes(
                     )
                 )
 
+    scanned: set[str] = set()
     for attr in ("variant_id", "product_id", "title"):
         val = _get_field(offer, attr)
         if not val:
             continue
-        extracted = _extract_from_value(val, field=attr, strict_mpn=(attr in {"variant_id", "product_id"}))
+        extracted = _extract_from_value(val, field=attr, strict_mpn=attr != "title", scanned=scanned)
         if attr in {"product_id", "variant_id"}:
             raw_id = _clean_code_text(val)
             # Bare 8/10/12-digit numeric store SKUs (WB nm_id, Ozon SKU, Yandex variant) collide with

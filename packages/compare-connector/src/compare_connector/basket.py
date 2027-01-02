@@ -12,19 +12,27 @@ runner fans out 2..15 items under bounded concurrency through ``compare_prices``
 #          optimal split-store totals/savings, and bound serialized JSON under ANSWER_CHAR_LIMIT.
 # SCOPE: Typed BasketResponse models, pure validation/aggregation/size-fitting math, and bounded asyncio runner;
 #        no direct HTTP/CDP calls, no connector imports, no stdout.
-# REQUIREMENTS: R-COMPARE-BASKET; R-NO-FABRICATION; R-INTERFACE-GUARDS.output-size.
+# KEYWORDS: manual confirmation, timed cooldown, cached search, queued card, legacy store quote, pickup only.
+# REQUIREMENTS: R-COMPARE-BASKET; R-COMPARE-BASKET.freshness; R-COMPARE-BASKET.delivery; R-NO-FABRICATION; R-INTERFACE-GUARDS.output-size.
 # DEPENDS: compare_connector.basket_lines (plan/quotes/stock); compare_connector.decide; compare_connector.models_output;
-#          compare_connector.unit_price (SortBy); Pydantic; stdlib asyncio, collections.abc, json, math, os.
-# LINKS: M-COMPARE-BASKET; M-COMPARE-DECIDE; M-COMPARE; R-COMPARE-BASKET; R-NO-FABRICATION; R-INTERFACE-GUARDS.output-size.
+#          compare_connector.unit_price, delivery, freshness, grocery_pricing, offer_flow, shopping; mcp_core.errors, sources;
+#          Pydantic; stdlib asyncio, contextlib, contextvars, datetime, json, math, os.
+# LINKS: M-COMPARE-BASKET; M-COMPARE-DECIDE; M-COMPARE; R-COMPARE-BASKET; R-NO-FABRICATION; R-INTERFACE-GUARDS.output-size;
+#        M-COMPARE-FRESHNESS; R-COMPARE-BASKET.interruption; R-OFFER-FRESHNESS.verification; R-CHALLENGE-ACTION.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # BasketOfferRef / BasketItemSummary / StoreBasketTotal / BasketResponse: Typed basket output models.
 # validate_basket_items: Enforce 2..15 distinct non-blank item queries (2..200 chars each).
 # parse_basket_concurrency: Parse COMPARE_BASKET_CONCURRENCY bounded to 1..5 (default 3).
-# aggregate_basket: Source + storefront totals, coverage ranking, split selection and compatible savings.
-# prepare_basket / basket_source: Validate explicit plans and isolate per-basket source interruptions.
+# _at_basket_time: Reassess the full evidence at one decision instant without repeating any source or card call.
+# _BasketStock: Enforce verified sale counts per checkout, including aliases of one listing.
+# _line_quotes / line_cards: Rank whole purchases for both the optional card shortlist and final selection.
+# _store_best_comparable_offers: Explain a pack shortage only if the evidence is still fresh at basket time.
+# aggregate_basket: Storefront totals and pickup restrictions, coverage ranking, split selection and compatible savings.
+# prepare_basket / basket_source: Validate explicit plans and gate both searches and requested cards per shop.
+# _BasketSources: Keep every in-flight refusal for one source-specific recovery notice.
 # fit_basket_response: Bound BasketResponse JSON under ANSWER_CHAR_LIMIT without corrupting totals.
-# run_compare_basket: Execute per-item comparisons under an asyncio.Semaphore and aggregate results.
+# run_compare_basket: Bound per-item concurrency, aggregate results and summarize source-specific recovery once.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -36,14 +44,33 @@ import os
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import nullcontext
 from contextvars import ContextVar
+from datetime import UTC, datetime
 
-from mcp_core.sources import CATEGORY_PRESETS
+from mcp_core.errors import ChallengeRequiredError
+from mcp_core.grocery_location import LocationEvidence
+from mcp_core.sources import BY_NAME, CATEGORY_PRESETS
 from mcp_core.tracing import span
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
-from compare_connector.basket_lines import BasketItems, BasketLine, BasketPlan, Purchase, StockUse, quote_line
+from compare_connector import shopping
+from compare_connector.basket_lines import (
+    BasketItems,
+    BasketLine,
+    BasketPlan,
+    PackShortage,
+    Purchase,
+    StockUse,
+    assess_line,
+)
+from compare_connector.checkout_context import CheckoutReport
 from compare_connector.decide import ANSWER_CHAR_LIMIT, basket_candidates, comparable_offers, comparable_price_floor
-from compare_connector.models_output import CompareResponse, MarketOffer, SourceOutcome
+from compare_connector.delivery import _requires_pickup
+from compare_connector.freshness import FreshnessPolicy, assess_freshness, needs_confirmation, needs_cooldown
+from compare_connector.grocery_location import basket_locations
+from compare_connector.grocery_pricing import _available
+from compare_connector.models_output import CompareResponse, MarketOffer, OfferFreshness, SourceOutcome
+from compare_connector.offer_flow import _OBSERVATION_ONLY, eligible_offer
+from compare_connector.promotion_rules import OfferPromotion
 from compare_connector.unit_price import SortBy
 
 BASKET_MIN_ITEMS = 2
@@ -99,6 +126,11 @@ class BasketOfferRef(BaseModel):
 
     source: str = Field(default="", description="Canonical marketplace source of the offer.")
     store_key: str = Field(default="", description="Storefront id within this source, when known.")
+    freshness: OfferFreshness | None = Field(
+        default=None, description="Separate evidence for price, stock and identity."
+    )
+    promotions: tuple[OfferPromotion, ...] = Field(default=(), exclude=True, repr=False)
+    category: str = Field(default="", exclude=True)
     product_id: str = Field(default="", description="Marketplace-native product id for follow-up verification.")
     variant_id: str = Field(default="", description="Sellable variant/SKU id when exposed separately.")
     title: str = Field(default="", description="Product title as the marketplace lists it.")
@@ -181,6 +213,9 @@ class StoreBasketTotal(BaseModel):
     item_offers: dict[str, BasketOfferRef] = Field(
         default_factory=dict, description="Per-line checkout choices for a quantity plan."
     )
+    # A string basket exposes only the split winner, which may be a different store or even a different SKU.
+    # None means no retained decision; an empty set means this store reserved no pickup-only lines.
+    _legacy_pickup_items: frozenset[str] | None = PrivateAttr(default=None)
 
     @field_validator("total_rub", mode="before")
     @classmethod
@@ -191,6 +226,13 @@ class StoreBasketTotal(BaseModel):
 class BasketResponse(BaseModel):
     """Multi-item basket comparison: single-store totals vs optimal split-store basket."""
 
+    locations: dict[str, LocationEvidence] = Field(
+        default_factory=dict,
+        description="Observed grocery location evidence by source. Unknown is not confirmed delivery.",
+    )
+    checkout: CheckoutReport | None = Field(
+        default=None, description="Optional eligibility and full purchase report, separate from standard goods totals."
+    )
     items: list[BasketItemSummary] = Field(
         default_factory=list,
         description="Per-item best comparable offer and per-store comparable prices.",
@@ -330,6 +372,9 @@ def _offer_ref(offer: MarketOffer, purchase: Purchase | None = None) -> BasketOf
     return BasketOfferRef(
         source=offer.source,
         store_key=offer.store_key,
+        freshness=offer.freshness,
+        promotions=offer.promotions,
+        category=offer.sale_terms.category,
         product_id=offer.product_id,
         variant_id=offer.variant_id,
         title=offer.title,
@@ -349,35 +394,126 @@ def _offer_ref(offer: MarketOffer, purchase: Purchase | None = None) -> BasketOf
 _Store = tuple[str, str]  # (source, source-local storefront id)
 
 
+def _split_only(offer: BasketOfferRef, reply: CompareResponse, *, allow_source_estimate: bool) -> bool:
+    """Require a physical point for all native grocery quotes, never assume one from a chain name."""
+    if offer.store_key or offer.source not in CATEGORY_PRESETS["grocery"]:
+        return False
+    # Legacy fixed-selector adapters can estimate goods for both single listings and quantity plans.
+    # The key stays empty: neither the estimate nor the selector establishes a physical checkout.
+    return not (
+        allow_source_estimate
+        and any(
+            row.source == offer.source
+            and row.location is not None
+            and row.location.origin == "connector"
+            and row.location.capability in ("store_id", "store_code")
+            and row.location.reason == "no_source_evidence"
+            for row in reply.source_outcomes
+        )
+    )
+
+
+class _BasketStock(StockUse):
+    """Strict card stock confirms one unit, not an unlimited supply or a numeric balance."""
+
+    def __init__(self, strict: bool) -> None:
+        super().__init__()
+        self.missing_count = False
+        self._reports: dict[tuple[str, str, str, str], list[int | None]] | None = {} if strict else None
+
+    def reserve(self, offer: MarketOffer, cost: Purchase | None = None) -> bool:
+        if self._reports is None:
+            if cost is None and (not offer.freshness or offer.freshness.verification_status != "card_verified"):
+                return True  # Preserve legacy string comparisons without a card check.
+            return super().reserve(offer, cost)
+
+        key = (offer.source, offer.store_key, offer.product_id, offer.variant_id)
+        prior = self._reports.setdefault(key, [])
+        available = cost.available_sale_units if cost else _available(offer)
+        needs_count = bool(prior) or (cost is not None and cost.sale_units > 1)
+        if needs_count and (available is None or None in prior):
+            self.missing_count = True
+            return False
+        if not super().reserve(offer, cost):
+            return False
+        prior.append(available)
+        return True
+
+
+def _line_quotes(
+    query: str, offers: list[MarketOffer], line: BasketLine, *, in_stock_only: bool, use_online_tiers: bool
+) -> tuple[list[tuple[Purchase, MarketOffer]], bool, PackShortage | None]:
+    """Rank the full comparable pool by purchasable amounts before any freshness cut or stock reservation."""
+    candidates = basket_candidates(query, offers, in_stock_only=in_stock_only)
+    shortage = None
+    quotes = []
+    for offer in candidates:
+        result = assess_line(line, offer, use_online_tiers=use_online_tiers)
+        if isinstance(result, Purchase):
+            quotes.append((result, offer))
+        elif isinstance(result, PackShortage) and len(candidates) == 1:
+            # A rejected line has no amount to compare against competing quotes or their outlier floor.
+            shortage = result
+    quotes.sort(key=lambda pair: (pair[0].line_total_rub, len(pair[0].substitutions), pair[0].surplus))
+    floor = comparable_price_floor([cost.line_total_rub for cost, _ in quotes])
+    kept = [pair for pair in quotes if pair[0].line_total_rub >= floor]
+    return kept, len(kept) < len(quotes), shortage
+
+
+def line_cards(plan: BasketPlan, query: str, in_stock_only: bool, offers: list[MarketOffer]) -> list[MarketOffer]:
+    """Keep original rows for verification. The validated basket has one line per distinct query."""
+    line = next(item for item in plan.items if item.query == query)
+    quotes, _, _ = _line_quotes(
+        query, offers, line, in_stock_only=in_stock_only, use_online_tiers=plan.use_online_tiers
+    )
+    return [offer for _, offer in quotes]
+
+
 def _store_best_comparable_offers(
     query: str,
     response: CompareResponse,
     *,
     in_stock_only: bool,
     sort_by: SortBy,
-    line: BasketLine | None,
-    use_online_tiers: bool,
-    single_stock: StockUse,
-    split_stock: StockUse,
+    quantity_line: tuple[BasketLine, bool, datetime | None] | None,
+    single_stock: _BasketStock,
+    split_stock: _BasketStock,
+    freshness: FreshnessPolicy | None,
 ) -> tuple[dict[_Store, BasketOfferRef], BasketOfferRef | None, list[str]]:
     """Store and split checkouts have independent stock. Never price the same supply twice."""
+
+    def eligible(offer: MarketOffer) -> bool:
+        return freshness is None or eligible_offer(offer, freshness, in_stock_only=in_stock_only)
+
+    # A stale competitor is still evidence for the unit family and the outlier floor. Filter only
+    # after computing those guards on all comparable prices, before reserving any inventory.
     per_store: dict[_Store, BasketOfferRef] = {}
-    if line is not None:
-        candidates = basket_candidates(query, response.offers, in_stock_only=in_stock_only)
-        quotes = [
-            (cost, offer)
-            for offer in candidates
-            if (cost := quote_line(line, offer, use_online_tiers=use_online_tiers)) is not None
-        ]
-        quotes.sort(key=lambda pair: (pair[0].line_total_rub, len(pair[0].substitutions), pair[0].surplus))
-        floor = comparable_price_floor([cost.line_total_rub for cost, _ in quotes])
+    if quantity_line is not None:
+        line, use_online_tiers, shortage_at = quantity_line
+        quotes, skipped, shortage = _line_quotes(
+            query, response.offers, line, in_stock_only=in_stock_only, use_online_tiers=use_online_tiers
+        )
         # Warnings about the sticker winner can contradict the chosen amount-based offer.
         notes = [n for n in response.warnings if not n.startswith(("price_outlier:", "comparable_price:"))]
-        if quotes and quotes[0][0].line_total_rub < floor:
+        if skipped:
             notes.insert(0, "line_outlier: skipped checkout amounts below a quarter of the comparable median")
+        if shortage is not None:
+            row = shortage.offer
+            if (
+                row.source in response.sources_ok
+                and row.store_key.strip()
+                and row.in_stock is True
+                and row.freshness is not None
+                and row.freshness.status == "fresh"
+                and eligible(row)
+                and (shortage_at is None or assess_freshness(row, _OBSERVATION_ONLY, now=shortage_at).status == "fresh")
+            ):
+                notes.append(
+                    f"stock_shortage: one offer needs {shortage.needed} packs; reported limit: {shortage.available}"
+                )
         best = None
         for cost, offer in quotes:
-            if cost.line_total_rub < floor:
+            if not eligible(offer):
                 continue
             key = (offer.source, offer.store_key)
             if key not in per_store and single_stock.reserve(offer, cost):
@@ -386,11 +522,14 @@ def _store_best_comparable_offers(
                 best = _offer_ref(offer, cost)
         return per_store, best, notes[:3]
 
-    comparable = comparable_offers(query, response.offers, in_stock_only=in_stock_only, sort_by=sort_by)
-    winner = response.cheapest_comparable
+    rank_query = response.query if freshness is not None and response.query else query
+    comparable = comparable_offers(rank_query, response.offers, in_stock_only=in_stock_only, sort_by=sort_by)
+    winner = response.cheapest_comparable if freshness is None else None
     if winner is not None:
         comparable.append(winner)
     for offer in comparable:
+        if not eligible(offer):
+            continue
         key = (offer.source, offer.store_key)
         if (
             offer.source
@@ -398,8 +537,11 @@ def _store_best_comparable_offers(
             and offer.price_rub is not None
             and math.isfinite(offer.price_rub)
             and offer.price_rub > 0
+            and single_stock.reserve(offer)
         ):
             per_store[key] = _offer_ref(offer)
+        if freshness is not None and winner is None and split_stock.reserve(offer):
+            winner = offer
     ref = _offer_ref(winner) if winner is not None and winner.price_rub is not None else None
     return per_store, ref, list(response.warnings[:3])
 
@@ -458,12 +600,17 @@ def _compute_split_savings(
 
 
 def _plan_notes(
-    choices: dict[_Store, dict[str, BasketOfferRef]], summaries: list[BasketItemSummary], conflict: bool
+    choices: dict[_Store, dict[str, BasketOfferRef]],
+    summaries: list[BasketItemSummary],
+    single: _BasketStock,
+    split: _BasketStock,
 ) -> list[str]:
     notes = []
     selected = [offer for items in choices.values() for offer in items.values()]
     selected.extend(s.best_offer for s in summaries if s.best_offer is not None)
-    if conflict:
+    if single.missing_count or split.missing_count:
+        notes.append("stock_unknown: skipped additional units without a verified stock count for the same listing")
+    if single.conflict or split.conflict:
         notes.append("stock_conflict: allocated shared stock in input order; combine overlapping queries to reprice")
     if any(offer.purchase and offer.purchase.estimated for offer in selected):
         notes.append("estimated_weight: variable-weight quantities and totals are estimates, not final checkout quotes")
@@ -479,7 +626,7 @@ def _plan_notes(
 
 # START_CONTRACT: aggregate_basket
 # PURPOSE: R-COMPARE-BASKET: compute single-store and split options; spend shared SKU stock in plan input order.
-# INPUTS: Normalized queries, aligned CompareResponse objects, sources and optional validated CLI quantity plan.
+# INPUTS: Queries, aligned full responses, sources, optional plan and policy; shortage_at for no-policy notes only.
 # OUTPUTS: BasketResponse with full-coverage stores ranked first, split_basket_total_rub and split_savings_rub (None without full store or on pack-size mismatch).
 # SIDE_EFFECTS: None; zero I/O, never substitutes 0 for missing items.
 def aggregate_basket(
@@ -491,6 +638,8 @@ def aggregate_basket(
     sort_by: SortBy = "price",
     server_version: str = "",
     plan: BasketPlan | None = None,
+    freshness: FreshnessPolicy | None = None,
+    shortage_at: datetime | None = None,
 ) -> BasketResponse:
     """Compute coverage and totals with independent stock allocation for store and split scenarios."""
     ordered_sources = list(dict.fromkeys(sources_queried))
@@ -498,25 +647,24 @@ def aggregate_basket(
     store_item_offers: dict[_Store, dict[str, BasketOfferRef]] = {}
     unknown_store = False
     partial_items: list[str] = []
-    single_stock, split_stock = StockUse(), StockUse()
-
+    strict = in_stock_only and freshness is not None and freshness.verify_before_recommendation
+    single_stock, split_stock = _BasketStock(strict), _BasketStock(strict)
     for index, (query, response) in enumerate(zip(items, responses, strict=True)):
         per_store_offers, best_ref, notes = _store_best_comparable_offers(
             query,
             response,
             in_stock_only=in_stock_only,
             sort_by=sort_by,
-            line=plan.items[index] if plan else None,
-            use_online_tiers=plan.use_online_tiers if plan else False,
+            quantity_line=(plan.items[index], plan.use_online_tiers, shortage_at) if plan else None,
             single_stock=single_stock,
             split_stock=split_stock,
+            freshness=freshness,
         )
         per_store_prices: dict[str, float] = {}
         for store, offer in per_store_offers.items():
             if offer.checkout_rub is not None:
                 per_store_prices.setdefault(offer.source, offer.checkout_rub)
-            if offer.source == "yandex_eda" and not offer.store_key:
-                # A bare item id or seller name cannot prove a shared order on a multi-store platform.
+            if _split_only(offer, response, allow_source_estimate=freshness is None):
                 unknown_store = True
                 continue
             store_item_offers.setdefault(store, {})[query] = offer
@@ -545,18 +693,19 @@ def aggregate_basket(
         missing = [query for query in items if query not in prices]
         raw_total = sum(prices[query] for query in matched) if matched else None
         total = round(raw_total, 2) if raw_total is not None and math.isfinite(raw_total) and raw_total > 0 else None
-        store_totals.append(
-            StoreBasketTotal(
-                source=source,
-                store_key=store_key,
-                complete_coverage=(len(missing) == 0 and len(matched) == len(items)),
-                matched_items=matched,
-                missing_items=missing,
-                total_rub=total,
-                item_prices_rub={query: prices[query] for query in matched},
-                item_offers=offers_map if plan else {},
-            )
+        row = StoreBasketTotal(
+            source=source,
+            store_key=store_key,
+            complete_coverage=(len(missing) == 0 and len(matched) == len(items)),
+            matched_items=matched,
+            missing_items=missing,
+            total_rub=total,
+            item_prices_rub={query: prices[query] for query in matched},
+            item_offers=offers_map if plan else {},
         )
+        if plan is None:
+            row._legacy_pickup_items = frozenset(q for q, ref in offers_map.items() if _requires_pickup(ref))
+        store_totals.append(row)
 
     # Full-coverage stores rank first by lowest total_rub; partial stores rank by most matched items then lowest total_rub.
     store_totals.sort(
@@ -594,10 +743,9 @@ def aggregate_basket(
         store_item_offers=store_item_offers,
         sort_by=sort_by,
     )
-
-    warnings = _plan_notes(store_item_offers, summaries, single_stock.conflict or split_stock.conflict) if plan else []
+    warnings = _plan_notes(store_item_offers, summaries, single_stock, split_stock) if plan or strict else []
     if unknown_store:
-        warnings.append("store_unknown: yandex_eda offers without a store id count only toward the split basket")
+        warnings.append("store_unknown: grocery offers without a confirmed store count only toward the split basket")
     if partial_items:
         warnings.append(
             f"partial: {len(partial_items)} of {len(items)} item(s) had failed/blocked sources — "
@@ -741,32 +889,132 @@ def fit_basket_response(response: BasketResponse, limit: int = ANSWER_CHAR_LIMIT
 
 
 # START_BLOCK_ASYNC_RUNNER
-_SourceReply = tuple[SourceOutcome, list[MarketOffer]]
 
 
 class _BasketSources:
+    _RETRY_FOOTER = " Then call this tool again after the user confirms it is done."
+
     def __init__(self) -> None:
-        self.paused: dict[str, SourceOutcome] = {}
+        self.paused: dict[str, list[SourceOutcome]] = {}
         self.shops: dict[str, asyncio.Lock] = {}
+
+    def _human_step(self, challenge: SourceOutcome, *, timed: bool) -> str:
+        step = challenge.user_action or ""
+        if timed and step.endswith(self._RETRY_FOOTER):
+            # Only omit the built-in retry advice. A custom action can share both its command
+            # and its last sentence. Compare the whole source-specific or provider-free default.
+            for provider in (challenge.source, None):
+                standard = ChallengeRequiredError(
+                    "",
+                    provider=provider,
+                    handoff_id=challenge.handoff_id,
+                    handoff_expires_at=challenge.handoff_expires_at,
+                )
+                if step == standard.to_dict()["user_action"]:
+                    return step.removesuffix(self._RETRY_FOOTER)
+        return step
+
+    def notice(self, name: str) -> str:
+        pauses = self.paused[name]
+        source = BY_NAME.get(name)
+        retryable = all(
+            p.retryable and (p.error_code != "rate_limited" or source is None or source.retry_rate_limit)
+            for p in pauses
+        )
+        challenges = [p for p in pauses if needs_confirmation(p)]
+        timers = [p for p in pauses if needs_cooldown(p)]
+        # A timer by itself cannot authorize a retry past another outstanding restriction.
+        timed_retry = retryable and len(timers) == 1 and not challenges
+        delays = set()
+        for pause in timers:
+            delay = pause.retry_after_s
+            if delay is None:
+                advice = "delay unknown"
+            elif delay == 0:
+                advice = "reported delay 0s"
+            else:
+                instruction = "retry after" if timed_retry else "minimum wait"
+                advice = f"{instruction} {str(delay).removesuffix('.0')}s"
+            delays.add(f"({pause.error_code}): {advice}")
+
+        parts = sorted(delays)
+        if not retryable:
+            parts.append("do not retry")
+        if challenges:
+            actions = set()
+            for challenge in challenges:
+                step = self._human_step(challenge, timed=bool(timers))
+                kind = challenge.challenge_type or "verification"
+                actions.add(f"({kind}): {step}" if step else f"({kind})")
+            parts.append("user confirmation required " + ", ".join(sorted(actions)))
+        return f"{name} " + ", ".join(parts)
 
 
 _basket_sources: ContextVar[_BasketSources | None] = ContextVar("basket_sources", default=None)
 
 
-async def basket_source(name: str, run: Callable[[], Awaitable[_SourceReply]]) -> _SourceReply:
-    """One in-flight call per grocery shop. Other shops and other baskets do not share this lock."""
+# START_CONTRACT: basket_source
+# PURPOSE: Check queued searches and cards against the first challenge or cooldown before any connector or cache read.
+# INPUTS: Source name, one lazy read, and an empty list (search) or None (card) for a skipped call.
+# OUTPUTS: The actual reply or the recorded interruption without new evidence.
+# SIDE_EFFECTS: Record every actual interruption before releasing any shop lock. Cancellation releases the lock.
+# END_CONTRACT: basket_source
+async def basket_source[T](
+    name: str, run: Callable[[], Awaitable[tuple[SourceOutcome, T]]], *, skipped: T
+) -> tuple[SourceOutcome, T]:
     state = _basket_sources.get()
     if state is None:
         return await run()
     gate = state.shops.setdefault(name, asyncio.Lock()) if name in CATEGORY_PRESETS["grocery"] else nullcontext()
     async with gate:
         if name in state.paused:
-            return state.paused[name].model_copy(update={"elapsed_ms": 0, "detail": "paused for this basket"}), []
+            pause = state.paused[name][0].model_copy(update={"elapsed_ms": 0, "detail": "paused for this basket"})
+            # Keep the original recovery evidence without counting this skipped call as a second refusal.
+            pause._dispatch_skipped = True
+            return pause, skipped
         result = await run()
         outcome = result[0]
-        if outcome.requires_user_action or outcome.error_code == "challenge_required":
-            state.paused.setdefault(name, outcome)
+        if needs_confirmation(outcome) or needs_cooldown(outcome):
+            # Non-grocery lines may already be in flight when the first refusal closes the gate.
+            state.paused.setdefault(name, []).append(outcome)
         return result
+
+
+# START_CONTRACT: _at_basket_time
+# PURPOSE: R-COMPARE-BASKET.freshness: earlier lines can age while later searches and card checks run.
+# INPUTS: Full per-line response, requested eligibility policy, shared UTC decision time and stock requirement.
+# OUTPUTS: Updated evidence for both planners. Preserve rejected rows for comparability, not for selection.
+# SIDE_EFFECTS: None. Do not re-run card verification, change quote clocks or mutate a cached offer.
+def _at_basket_time(
+    response: CompareResponse, policy: FreshnessPolicy, now: datetime, *, in_stock_only: bool
+) -> CompareResponse:
+    rows = []
+    retained: dict[int, MarketOffer] = {}
+    aged = 0
+    for offer in response.offers:
+        row = offer.model_copy(update={"freshness": assess_freshness(offer, policy, now=now)})
+        rows.append(row)
+        if eligible_offer(row, policy, in_stock_only=in_stock_only):
+            retained[id(offer)] = row
+        elif eligible_offer(offer, policy, in_stock_only=in_stock_only):
+            aged += 1
+    warnings = response.warnings
+    if aged:
+        # Prior decision notes can name a winner that is no longer eligible.
+        obsolete = ("relevance:", "condition:", "price_outlier:", "comparable_price:")
+        warnings = [f"freshness: {aged} offer(s) aged out while assembling the basket"]
+        warnings.extend(note for note in response.warnings if not note.startswith(obsolete))
+    return response.model_copy(
+        update={
+            "offers": rows,
+            "cheapest": retained.get(id(response.cheapest)),
+            "cheapest_comparable": retained.get(id(response.cheapest_comparable)),
+            "warnings": warnings,
+        }
+    )
+
+
+# END_CONTRACT: _at_basket_time
 
 
 async def run_compare_basket(
@@ -805,7 +1053,16 @@ async def run_compare_basket(
                 task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         raise
+    settings = shopping.current()
+    policy = settings.freshness
     with span("basket.optimize"):
+        shortage_at = None
+        if policy is not None:
+            now = datetime.now(UTC)
+            responses = [_at_basket_time(r, policy, now, in_stock_only=in_stock_only) for r in responses]
+        elif plan is not None:
+            # A cache hit may expire during a later search. Age only the note, not legacy winners or their receipts.
+            shortage_at = datetime.now(UTC)
         aggregated = aggregate_basket(
             items,
             responses,
@@ -814,10 +1071,28 @@ async def run_compare_basket(
             sort_by=sort_by,
             server_version=server_version,
             plan=plan,
+            freshness=policy,
+            shortage_at=shortage_at,
         )
+        aggregated.locations = basket_locations(o for reply in responses for o in reply.source_outcomes)
+        if settings.checkout is not None:
+            from compare_connector.checkout import plan_checkout
+
+            aggregated.checkout = plan_checkout(
+                aggregated,
+                responses,
+                request=settings.checkout,
+                plan=plan,
+                in_stock_only=in_stock_only,
+                freshness=policy,
+            )
+        if any(not value.store_keys for value in aggregated.locations.values()):
+            aggregated.warnings.append(
+                "store_unconfirmed: source-level prices do not establish a shared physical branch"
+            )
     if state.paused:
-        names = ", ".join(sorted(state.paused))
-        aggregated.warnings.append(f"source_paused: {names} requires verification; other results retained")
+        reasons = "; ".join(state.notice(name) for name in sorted(state.paused))
+        aggregated.warnings.append(f"source_paused: {reasons}; other results retained")
     with span("response.build"):
         return fit_basket_response(aggregated)
 

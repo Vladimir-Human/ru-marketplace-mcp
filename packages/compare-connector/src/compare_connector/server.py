@@ -1,32 +1,25 @@
-"""Cross-marketplace price comparison MCP server.
-
-Queries every selected installed marketplace concurrently (partial results beat
-no results), ranks everyday RUB prices without mixing conditional/foreign
-prices (decision logic lives in :mod:`compare_connector.decide`), and imports
-source connectors defensively. NEVER write to stdout in a stdio MCP server.
-"""
+"""Concurrent cross-marketplace comparison MCP server. NEVER write to stdout in a stdio MCP server."""
 # START_MODULE_CONTRACT
 # PURPOSE: Compare marketplace offers, multi-item baskets and verify shortlisted source-native cards (R-COMPARE-FOREIGN-DETAIL).
-# SCOPE: Read-only sources; everyday RUB and unit-price ranking; @category presets; basket totals; Unicode relevance with bounded bundle-prefix modifiers/suffix phrases and direct negation; identity.
+# SCOPE: Read-only; import selected sources defensively; keep partial results. Rank everyday RUB (including Yandex RUR) and unit prices in decide, separately from conditional/foreign prices; @category presets; basket totals; Unicode relevance with bounded bundle-prefix modifiers/suffix phrases and direct negation; identity.
+# KEYWORDS: listing receipt, paused shop, queued verification.
 # REQUIREMENTS: R-COMPARE-SOURCE-SELECTION; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-UNIT-PRICE; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-OZON-SEARCH-NUMERIC; R-COMPARE-PRICE-CONTEXT; R-CACHE-AND-FAULT-ISOLATION.
-# DEPENDS: FastMCP; mcp_core runtime/source_selection/sources/fx_cbr/price_history; basket (multi-item aggregation + bounded concurrency); customs (RF duty math); decide (the ranking decision); isolation (pre-flight cooldown fast-fail and isolated task gather); review_signals; source_error; url_compare; identity; models_output; unit_price; vision_policy; source servers.
+# DEPENDS: FastMCP; mcp_core runtime/source_selection/sources/fx_cbr/price_history; basket (multi-item aggregation + bounded concurrency); customs (RF duty math); decide (the ranking decision); isolation (pre-flight cooldown fast-fail and isolated task gather); review_signals; source_error; grocery_location; url_compare; identity; models_output; unit_price; vision_policy; source servers.
 # SCHEMA: R-COMPARE-SOURCE-SELECTION.descriptions names only registry sources supporting comparison text search.
-# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-VERIFY-PRICE-TYPE; R-COMPARE-LOCAL-NUMBERS; R-COMPARE-UNIT-PRICE; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; M-COMPARE; M-COMPARE-BASKET; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-COMPARE-ISOLATION; M-FX-CBR; M-PRICE-HISTORY; M-URL-COMPARE; M-REVIEW-SIGNALS; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE.
+# LINKS: R-NO-MCP-LOGGING; R-NAV-HOSTS.invariant; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-VERIFY-PRICE-TYPE; R-COMPARE-LOCAL-NUMBERS; R-COMPARE-UNIT-PRICE; R-SOURCE-CATEGORY-PRESETS; R-COMPARE-BASKET; R-FX-CBR; R-COMPARE-FROM-URL; R-PRICE-HISTORY; R-REVIEW-SIGNALS; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; M-COMPARE; M-COMPARE-BASKET; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-COMPARE-ISOLATION; M-FX-CBR; M-PRICE-HISTORY; M-URL-COMPARE; M-REVIEW-SIGNALS; M-WB; M-YANDEX; M-DETMIR; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-MARKETPLACE; M-COMPARE-GROCERY-LOCATION; R-GROCERY-LOCATION.evidence.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _available_sources: Apply selection before defensive imports; report unavailable connectors.
 # _require_selected: Reject explicit search/card sources disabled by the operator.
 # _resolve_compare_sources: Expand explicit names and @category presets against searchable/selected/installed sources.
-# adapt.py: OfferBatch and the number/stock/card-id helpers the adapters share (moved out of this file).
-# adapters.py: Per-source _search_* adapters, _read_ozon_card and _SEARCH_IMPLS (moved out of this file).
-# _run_source: Bound each source query; report native price counts and structured partial failures.
-# _call_card_tool: Dispatch validated source-native card arguments.
-# compare_prices: Validate the query, gather the sources and hand the results to the decision module.
-# compare_basket / basket_request: One bounded path for string and quantity plans.
+# adapt.py / adapters.py: OfferBatch, price/stock/card-id helpers, _search_* adapters, _read_ozon_card and _SEARCH_IMPLS.
+# _run_source / _call_card_tool: Bound searches, report counts and structured failures, dispatch validated native cards.
+# compare_prices, _record_prices: Share one basket gate for listings and cards. Preserve the history sample and check final age.
+# compare_basket / basket_request: Share _compare_prices_core with compare_prices; only quantity plans supply line_cards.
 # compare_from_url: Inspect a supported product URL and find cheaper comparable offers across other stores.
 # compare_price_history: Read opt-in local SQLite price history and flag factual fake-discount anomalies.
 # compare_review_signals: Compute pure statistical review authenticity and recurring defect signals.
-# compare_verify_offer: Reject boolean expected prices before MCP coercion, then re-read a card and compare evidence.
+# compare_verify_offer: Reject boolean expected prices before MCP coercion; verify only everyday RUB card amounts, never a route-only Eda quote (R-YANDEX-PRICE-ROLE).
 # compare_sources: Report searchable/installed/deselected source capabilities, categories and @category presets.
 # compare_browser_snapshot: Deliver a controlled browser snapshot using vision policy.
 # END_MODULE_MAP
@@ -90,11 +83,13 @@ from mcp_core.sources import (
 from mcp_core.tracing import span
 from pydantic import BeforeValidator, Field
 
+from compare_connector import shopping
 from compare_connector.adapt import (  # noqa: F401
     OfferBatch,
     _as_count,
     _as_price,
     _numeric_card_id,
+    _quote_currency,
     _stock_from_label,
     _wb_product_url,
 )
@@ -123,7 +118,7 @@ from compare_connector.adapters import (  # noqa: F401
     _search_youla,
 )
 from compare_connector.adapters import _SEARCH_IMPLS as _DEFAULT_SEARCH_IMPLS
-from compare_connector.basket import BasketResponse, basket_source, prepare_basket, run_compare_basket
+from compare_connector.basket import BasketResponse, basket_source, line_cards, prepare_basket, run_compare_basket
 from compare_connector.basket import validate_basket_items as validate_basket_items
 from compare_connector.basket_lines import BasketItems, BasketPlan
 from compare_connector.code_lookup import detect_product_code
@@ -146,6 +141,8 @@ from compare_connector.decide import (  # noqa: F401
     decide_conditional_price,
     pick_card_candidate,
 )
+from compare_connector.freshness import grocery_card as _call_grocery_card  # noqa: F401
+from compare_connector.grocery_location import quoted_eda_place
 from compare_connector.identity import ProductIdentity, identity_from_mapping, match_product_identity
 from compare_connector.intel_hooks import (  # noqa: F401
     WatchlistResponse,
@@ -162,6 +159,7 @@ from compare_connector.source_meta import CARD_ARG_NAMES, build_source_notes
 from compare_connector.url_compare import UrlCompareResponse
 from compare_connector.url_compare import compare_from_url as _compare_from_url_impl
 from compare_connector.vision_policy import client_vision_hint, resolve_image_delivery
+from compare_connector.watch_scan import run_watchlist_scan as run_watchlist_scan
 
 SERVER_VERSION = "3.1.2"
 SERVER_STARTED_AT = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
@@ -253,7 +251,7 @@ def _resolve_compare_sources(sources: list[str] | None, chosen: set[str] | None)
         if unknown:
             raise_tool_error(
                 BadRequestError(
-                    f"unknown source(s) {unknown}: valid options are {sorted(_SEARCH_IMPLS)} "
+                    f"unknown source(s) {unknown}: choose a store from {sorted(_SEARCH_IMPLS)} "
                     f"or presets {list(VALID_PRESETS)}"
                 )
             )
@@ -372,10 +370,9 @@ async def _run_source(name: str, query: str, limit: int) -> tuple[SourceOutcome,
     """Isolate one source and bind its adapters to this server for the lifetime of this task."""
     host_token = _ACTIVE_HOST.set(sys.modules[__name__])
     try:
-        return await run_isolated_source(
+        return await shopping.observed_source(
             name,
-            lambda: _SEARCH_IMPLS[name](query, limit),
-            timeout_s=SOURCE_TIMEOUT_S,
+            lambda: run_isolated_source(name, lambda: _SEARCH_IMPLS[name](query, limit), timeout_s=SOURCE_TIMEOUT_S),
         )
     finally:
         _ACTIVE_HOST.reset(host_token)
@@ -393,8 +390,8 @@ async def _compare_prices_core(
     sort_by: Literal["price", "unit_price"],
     eur_rub_rate: float | None,
     fit_answer: bool = True,
+    cards: shopping.CardShortlist | None = None,
 ) -> CompareResponse:
-    """Shared comparison execution for ``compare_prices`` and ``compare_basket``."""
     with span("request.validate"):
         text = (query or "").strip()
         if len(text) < 2:
@@ -411,8 +408,7 @@ async def _compare_prices_core(
     rate, rate_warning = fx.rate, fx.warning
     as_of = _CUSTOMS_AS_OF.get() or _today_utc()
     with span("source.select"):
-        chosen = selected()
-        active, missing = _resolve_compare_sources(sources, chosen)
+        active, missing = _resolve_compare_sources(sources, selected())
     log_event(
         "compare_prices.start", query=search_text, sources=active, limit=per_source_limit, in_stock_only=in_stock_only
     )
@@ -420,7 +416,7 @@ async def _compare_prices_core(
     try:
         results = await gather_sources(
             active,
-            lambda name: basket_source(name, lambda: _run_source(name, search_text, per_source_limit)),
+            lambda name: basket_source(name, lambda: _run_source(name, search_text, per_source_limit), skipped=[]),
             overall_timeout_s=OVERALL_TIMEOUT_S,
         )
     finally:
@@ -435,14 +431,28 @@ async def _compare_prices_core(
         as_of=as_of,
         eur_rub_rate_warning=rate_warning,
         sort_by=sort_by,
-        fit_answer=fit_answer,
+        fit_answer=False,
     )
     with span("match"):
         response = build_response(search_text, results, options)
     with span("response.build"):
-        response = enrich_compare_response(
+        response = await shopping.priced(
+            response,
+            compare_verify_offer,
+            SOURCE_TIMEOUT_S,
+            in_stock_only,
+            sort_by,
+            fit_answer,
+            _record_prices,
+            card_gate=basket_source,
+            cards=cards,
+        )
+        return enrich_compare_response(
             response, query_analysis, detected_code, in_stock_only=in_stock_only, fit_answer=fit_answer
         )
+
+
+def _record_prices(response: CompareResponse) -> None:
     observed_by_source = {so.source: so.observed_at for so in response.source_outcomes}
     try_record_observations(
         [
@@ -458,13 +468,10 @@ async def _compare_prices_core(
                 observed_at=observed_by_source.get(o.source, ""),
             )
             for o in response.offers
-            if o.currency == "rub"
-            and o.price_rub is not None
-            and o.price_kind in (None, "", "regular")
-            and o.in_stock is not False
+            if o.currency == "rub" and o.price_rub is not None
+            if o.price_kind in (None, "", "regular") and o.in_stock is not False
         ]
     )
-    return response
 
 
 _MAX_SQLITE_WATCH_ID = 2**63 - 1
@@ -534,40 +541,27 @@ async def compare_prices(
         _reject_boolean_number("eur_rub_rate must be a finite positive number"),
     ] = None,
     ctx: Context | None = None,
+    *,
+    options: shopping.Options = None,
 ) -> CompareResponse:
-    """Price one product across every configured Russian marketplace at once.
+    """Compare everyday RUB prices. Yandex Pay/Plus (`price_with_subscription_rub`) never sets `cheapest`.
 
-    Queries each marketplace concurrently and returns a single list ranked by
-    price, plus a per-source report of what answered and what did not. This is
-    the tool for "where is X cheapest" — running the per-marketplace search tools
-    one at a time gives the same data far more slowly and without the ranking.
-
-    Two things to read carefully in the output:
-
-    - `cheapest` is chosen on everyday prices. Yandex Market's conditional price
-      appears as `price_with_subscription_rub` and is deliberately excluded from
-      ranking: it needs paying with Yandex Pay (earlier Yandex Plus).
-    - `source_outcomes` shows which marketplaces answered. A blocked or timed-out
-      source means the comparison is partial, not that the product is absent
-      there — `complete` tells you which case you are in.
-
-    Titles are matched loosely: marketplaces name things differently, so scan the
-    results rather than assuming every row is the identical model. A storage or
-    memory size stated in the query (128GB, 1 ТБ) is checked against the titles,
-    so an offer naming sizes and none of them the asked one is never
-    `cheapest_comparable` — it stays in `offers` and may remain `cheapest`.
+    Use `cheapest_comparable` for like-for-like matches; verify identity before quoting.
+    Check `source_outcomes` and `complete`: a blocked shop is unknown, not out of stock.
+    `personalized` shows a separate optional scenario, not a change to the standard ranking.
 
     Full field list and error codes: `guide://compare/compare_prices`.
     """
-    return await _compare_prices_core(
-        query,
-        per_source_limit=per_source_limit,
-        sources=sources,
-        in_stock_only=in_stock_only,
-        sort_by=sort_by,
-        eur_rub_rate=eur_rub_rate,
-        fit_answer=True,
-    )
+    with shopping.scenario(options, sort_by=sort_by):
+        return await _compare_prices_core(
+            query,
+            per_source_limit=per_source_limit,
+            sources=sources,
+            in_stock_only=in_stock_only,
+            sort_by=sort_by,
+            eur_rub_rate=eur_rub_rate,
+            fit_answer=True,
+        )
 
 
 @mcp.tool(
@@ -599,16 +593,18 @@ async def compare_basket(
     ctx: Context | None = None,
     *,
     use_online_tiers: Annotated[bool, Field(strict=True, description="Allow eligible online pack tiers.")] = False,
+    options: shopping.Options = None,
 ) -> BasketResponse:
     """Compare one store vs split. Strings price one listing; grocery lines price whole packs.
 
-    Check coverage and store_key. Missing prices are never zero. Excludes delivery.
+    Check coverage and store_key. Missing is not zero. Use checkout for delivery.
 
     Full field list and error codes: `guide://compare/compare_basket`.
     """
-    return await basket_request(
-        items, sources, per_source_limit, in_stock_only, sort_by, eur_rub_rate, use_online_tiers
-    )
+    with shopping.scenario(options, basket=True, sort_by=sort_by):
+        return await basket_request(
+            items, sources, per_source_limit, in_stock_only, sort_by, eur_rub_rate, use_online_tiers
+        )
 
 
 async def basket_request(
@@ -642,7 +638,6 @@ async def basket_request(
     )
 
     async def _price_item(item_query: str) -> CompareResponse:
-        # Compute before trimming: a lower-ranked branch may be the only shared checkout.
         return await _compare_prices_core(
             item_query,
             per_source_limit=per_source_limit,
@@ -650,7 +645,8 @@ async def basket_request(
             in_stock_only=in_stock_only,
             sort_by=sort_by,
             eur_rub_rate=eur_rub_rate,
-            fit_answer=False,
+            fit_answer=False,  # A lower-ranked branch may be the only shared checkout.
+            cards=(lambda offers: line_cards(plan, item_query, in_stock_only, offers)) if plan else None,
         )
 
     return await run_compare_basket(
@@ -689,19 +685,24 @@ async def compare_from_url(
         Field(default=None, gt=0, allow_inf_nan=False, description="Optional EUR/RUB rate for pre-2027 customs duty."),
         _reject_boolean_number("eur_rub_rate must be a finite positive number"),
     ] = None,
+    *,
+    options: shopping.Options = None,
 ) -> UrlCompareResponse:
     """Inspect a marketplace product URL and find cheaper comparable offers across other stores.
 
     Full field list and error codes: `guide://compare/compare_from_url`.
     """
     try:
-        return await _compare_from_url_impl(
-            url,
-            sources=sources,
-            per_source_limit=per_source_limit,
-            in_stock_only=in_stock_only,
-            eur_rub_rate=eur_rub_rate,
-        )
+        with shopping.scenario(options) as request:
+            return await _compare_from_url_impl(
+                url,
+                sources=sources,
+                per_source_limit=per_source_limit,
+                in_stock_only=in_stock_only,
+                eur_rub_rate=eur_rub_rate,
+                options=options,
+                policy=request.freshness,
+            )
     except ConnectorError as exc:
         raise_tool_error(exc)
 
@@ -846,7 +847,9 @@ def compare_watchlist(
         raise_tool_error(exc)
 
 
-async def _call_card_tool(name: str, product_id_or_url: str, *, include_reviews: bool = False) -> tuple[Any, str]:
+async def _call_card_tool(
+    name: str, product_id_or_url: str, *, include_reviews: bool = False, location: str | dict[str, Any] | None = None
+) -> tuple[Any, str]:
     """Dispatch both comparison profiles through the same native card contract."""
     if name not in _CARD_TOOL_NAMES:
         raise_tool_error(BadRequestError(f"source {name!r} has no supported card inspector"))
@@ -878,9 +881,9 @@ async def _call_card_tool(name: str, product_id_or_url: str, *, include_reviews:
         result = await tool(product_id=int(requested_numeric_id))
     else:
         argument = CARD_ARG_NAMES[name]
-        result = await tool(**{argument: product_id_or_url})
-    # by_alias=False keeps the nested card's metadata under "meta", as it has
-    # always been here, now that card models serialize "_meta" by alias.
+        result = await shopping.located_card(name, tool, location, **{argument: product_id_or_url})
+    # Keep metadata under meta and retain private evidence before serialization.
+    shopping.observe_card_terms(name, result)
     payload = result.model_dump(mode="json", by_alias=False) if hasattr(result, "model_dump") else result
     return payload, requested_numeric_id
 
@@ -923,13 +926,9 @@ async def compare_verify_offer(
             description="Yandex variant_id from the search row; rejects a different card SKU.",
         ),
     ] = None,
+    location: Annotated[str | dict[str, Any] | None, Field(description="Same location as the grocery search.")] = None,
 ) -> dict[str, Any]:
     """Verify one compared offer through its marketplace card tool.
-
-    This is the cheap compare-server follow-up: it lets an agent confirm the
-    raw search price, stock and seller without enabling the full unified
-    mount. The returned card is source-native and therefore keeps fields the
-    comparison intentionally normalises away.
 
     Full field list and error codes: `guide://compare/compare_verify_offer`.
     """
@@ -946,7 +945,9 @@ async def compare_verify_offer(
             BadRequestError(f"{name} quotes prices in {currency} (price_native), not RUB; omit expected_price_rub")
         )
     with span("card.verify", source=name) as check:
-        payload, requested_numeric_id = await _call_card_tool(name, product_id_or_url)
+        location = shopping.card_check_location(location)
+        route: dict[str, Any] = {} if location is None else {"location": location}
+        payload, requested_numeric_id = await _call_card_tool(name, product_id_or_url, **route)
         if name == "yandex_market" and expected_variant_id:
             observed_variant = str(payload.get("sku_id") or "") if isinstance(payload, dict) else ""
             if observed_variant != expected_variant_id:
@@ -956,9 +957,10 @@ async def compare_verify_offer(
                     )
                 )
         record = payload if isinstance(payload, dict) else {}
-        if name == "wildberries":
-            # Price and identity must describe the same requested row, never an
-            # arbitrary first item from a batch envelope.
+        if name == "yandex_eda" and not quoted_eda_place(record):
+            record = {}  # Preserve the public card, but do not certify a route.
+        elif name == "wildberries":
+            # Price and identity must describe the same requested row, never an arbitrary first item.
             items = record.get("items")
             candidates = (
                 [item for item in items if isinstance(item, dict) and str(item.get("nm_id")) == requested_numeric_id]
@@ -977,9 +979,7 @@ async def compare_verify_offer(
             price_kind = record.get("price_kind")
             if not isinstance(price_kind, str):
                 price_kind = ""
-            # A Yandex card without an everyday price carries only the subscriber
-            # (Plus) amount: certifying it would confirm a price most buyers cannot
-            # get, so the kind is reported instead of the comparison being made.
+            # A Yandex Pay-only amount cannot confirm an everyday price.
             if (
                 not price_kind
                 and name == "yandex_market"
@@ -988,9 +988,7 @@ async def compare_verify_offer(
             ):
                 price_kind = "subscription"
             if isinstance(price_kind, str) and price_kind and price_kind != "regular":
-                # A conditional amount (WB Wallet, subscription) is not the everyday
-                # price, so certifying it against expected_price_rub would confirm a
-                # price most buyers cannot get. Report the kind and refuse to compare.
+                # Report Wallet and other conditions without certifying a restricted price.
                 verification = {
                     "expected_price_rub": expected_price_rub,
                     "observed_price_rub": None,
@@ -1000,6 +998,8 @@ async def compare_verify_offer(
                 }
             else:
                 observed = R.coerce_price(record.get(price_field))
+                if name == "yandex_market" and _quote_currency(name, record.get("currency")) != "rub":
+                    observed = None
                 if observed is not None:
                     delta = round(observed - expected_price_rub, 2)
                     verification = {
@@ -1183,14 +1183,15 @@ async def compare_browser_snapshot(
         raise_tool_error(ConnectorError(ErrorCode.TRANSPORT_DOWN, _redact(f"Browser snapshot failed: {exc}")))
 
 
-# Advertised output schemas are the dominant constant cost of an MCP mount:
-# replace the full Pydantic tree with top-level field names (~64 % fewer
-# wire tokens on the unified server).
+if os.environ.get("MARKETPLACE_GROCERY_TOOLS") == "1":
+    from compare_connector.grocery_tools import register_grocery_tools
+    from compare_connector.watch_scan import compare_watchlist_scan
+
+    register_grocery_tools(mcp, sys.modules[__name__], watch_scan=compare_watchlist_scan)
+
+# Keep the full field inventory in each guide, not the recurring tools/list.
 apply_compact_output_schemas(mcp)
 
-# The reference half of every tool description is served as an MCP resource
-# (guide://<source>/<tool>) and the error taxonomy as marketplace://errors, so
-# the agent pays for them when it reads them instead of on every request.
 register_reference_resources(mcp)
 register_prompts(mcp)
 

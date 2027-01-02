@@ -232,6 +232,45 @@ def test_compare_exporters_accept_pydantic_and_dict_and_never_render_none_as_zer
     assert csv_dict[2]["price_rub"] == "—"
 
 
+@pytest.mark.req("R-COMPARE-EXPORT.basket-formats", "R-COMPARE-BASKET.interruption")
+@pytest.mark.parametrize("render", [format_basket_table, format_basket_markdown])
+def test_shelf_totals_distinguish_item_coverage_from_source_coverage(render):
+    data = {
+        "best_single_store": "magnit",
+        "best_single_store_total_rub": 150,
+        "split_complete": True,
+        "split_basket_total_rub": 150,
+        "complete": False,
+        "warnings": [
+            "partial: 3 of 3 item(s) had failed/blocked sources",
+            "source_paused: lenta (captcha); resume after confirmation; other results retained",
+            "store_unconfirmed: source-level prices do not establish a shared physical branch",
+        ],
+    }
+    text = render(data)
+    assert text.index("Incomplete comparison") < text.index("150 ₽")
+    assert "responding sources only" in text and "magnit" in text
+    assert text.count("lenta (captcha)") == 1 and "store_unconfirmed:" in text
+    assert "partial: 150 ₽" not in text  # No items are missing.
+
+    other_failure = render({**data, "warnings": []})
+    assert "Incomplete comparison" in other_failure and "captcha" not in other_failure
+    full = render({**data, "complete": True, "warnings": []})
+    assert "Incomplete comparison" not in full and "150 ₽" in full
+
+
+@pytest.mark.req("R-COMPARE-EXPORT.basket-formats")
+@pytest.mark.parametrize("render", [format_basket_table, format_basket_markdown])
+def test_partial_shelf_exports_without_a_top_level_coverage_flag(render):
+    data = {"best_single_store": "magnit", "best_single_store_total_rub": 150}
+    item = {"query": "milk", "complete": False}
+    assert "Incomplete comparison" in render({**data, "items": [item]})
+    assert "Incomplete comparison" in render({**data, "warnings": ["partial: one store failed"]})
+    assert "Incomplete comparison" in render({**data, "warnings": ["source_paused: lenta (login)"]})
+    assert "Incomplete comparison" not in render({**data, "items": [{"query": "milk"}]})
+    assert "Incomplete comparison" not in render({**data, "split_complete": False})
+
+
 @pytest.mark.req("R-COMPARE-EXPORT.basket-formats")
 def test_basket_exporters_format_items_totals_unit_prices_and_none_safely() -> None:
     basket = _sample_basket_dict()

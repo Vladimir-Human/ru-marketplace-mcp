@@ -1,0 +1,403 @@
+{
+  "version": 1,
+  "captures": {
+    "milk-magnit": {
+      "source": "magnit", "category": "dairy", "query": "молоко 3.2%",
+      "file": "search_milk.json", "fixture_sha256": "a946b14b8abc7a68b0bec06f06b685d491f371981cee82d1f193b529470bc0b5",
+      "store_code": "992301",
+      "probes": [
+        {"case_id": "milk-magnit", "index": 0, "expected": {"count": 4, "product_id": "1000172832", "price_kind": "card", "price_rub": null, "price_native": 92.99, "card_price_rub": 92.99, "unit_price_rub": null, "promotion_type": "card", "conditional_note": "92.99 RUB requires card; not ranked", "store_key": "992301", "in_stock": true}},
+        {"case_id": "milk-magnit-regular", "index": 1, "expected": {"product_id": "1000169025", "price_kind": "regular", "price_rub": 169.99, "card_price_rub": null, "promotion_type": null, "unit_price_unit": "kg", "package_quantity": 1.4, "unit_price_rub": 121.42, "in_stock": true}}
+      ]
+    },
+    "apples-magnit": {
+      "source": "magnit", "category": "produce", "query": "яблоки",
+      "file": "search_apples_weighted.json", "fixture_sha256": "08cb87e7c9a5242cf937311efecc74d75ff6bc29c85663f609b09a54dc07f1b5",
+      "store_code": "992301",
+      "probes": [
+        {"case_id": "apples-magnit", "index": 2, "expected": {"count": 3, "product_id": "3414400007", "price_rub": 107.51, "price_kind": "regular", "promotion_type": null, "unit_price_unit": "kg", "package_quantity": 0.8, "unit_price_rub": 134.39, "store_key": "992301", "in_stock": true}},
+        {"case_id": "apples-magnit-loyalty", "index": 1, "expected": {"product_id": "9039215501", "card_price_rub": 47.99, "price_kind": "card", "price_rub": null, "unit_price_rub": null, "promotion_type": "card"}}
+      ]
+    },
+    "empty-magnit": {
+      "source": "magnit", "category": "dairy", "query": "zzzxqnonexistent998877",
+      "file": "search_empty.json", "fixture_sha256": "485cfc96edfbc66e223b91d25eb64fd9fc9457a3b8c0e7dca4ce43c8829d0fbf",
+      "store_code": "992301",
+      "probes": [
+        {"case_id": "empty-magnit", "expected": {"count": 0, "cheapest_id": null, "complete": true}}
+      ]
+    },
+    "milk-lenta": {
+      "source": "lenta", "category": "dairy", "query": "молоко 3.2%",
+      "file": "search_milk.json", "fixture_sha256": "7da7bd4aa20514d5d614e736d54237e77f6ca28815cb8d8e0c9915179178272b",
+      "probes": [
+        {"case_id": "milk-lenta", "index": 0, "expected": {"count": 3, "product_id": "359472", "price_rub": 284.29, "card_price_rub": 229.99, "price_kind": "regular", "store_key": "124", "in_stock": true, "conditional_note": "229.99 RUB with card"}},
+        {"case_id": "milk-lenta-sold-out", "index": 1, "expected": {"product_id": "571963", "price_rub": null, "price_native": null, "card_price_rub": null, "price_kind": null, "in_stock": false, "promotion_type": null}}
+      ]
+    },
+    "apples-lenta": {
+      "source": "lenta", "category": "produce", "query": "яблоки",
+      "file": "search_apples_weighted.json", "fixture_sha256": "8a44cd9ab47f5b9c7d75fd088699439ff790b1b31f208f93d2b66824e1a2de74",
+      "probes": [
+        {"case_id": "apples-lenta", "index": 0, "expected": {"count": 3, "product_id": "111129", "price_rub": 110.52, "card_price_rub": 90.99, "unit_price_unit": "kg", "package_quantity": 0.7, "unit_price_rub": 157.89, "store_key": "124", "in_stock": true}}
+      ]
+    },
+    "milk-vkusvill": {
+      "source": "vkusvill", "category": "dairy", "query": "молоко",
+      "file": "search_milk.html", "fixture_sha256": "0d6bb927d21020e7a54261604b59ea0df74615730d1f82299784ad0c388eb8d2",
+      "probes": [
+        {"case_id": "milk-vkusvill", "index": 0, "expected": {"count": 3, "product_id": "moloko-3-49759", "price_rub": 115, "price_kind": "regular", "package_quantity": 1, "unit_price_unit": "l", "unit_price_rub": 115, "in_stock": true, "store_key": null}}
+      ]
+    },
+    "milk-globus": {
+      "source": "globus", "category": "dairy", "query": "молоко 3.2%",
+      "file": "search_milk_live.html", "fixture_sha256": "8d4a95d3a4aa4b9a627a02d3ea68083393158a30380c4fa37946c83eff1b6425",
+      "probes": [
+        {"case_id": "milk-globus", "index": 0, "expected": {"count": 4, "product_id": "601152_ST", "price_rub": 99.99, "promotion_type": null, "in_stock": true, "package_quantity": 0.9, "unit_price_rub": 111.1, "unit_price_unit": "l", "store_key": "5011"}},
+        {"case_id": "milk-globus-bulk", "index": 2, "expected": {"product_id": "370163_ST", "price_rub": 193.99, "wholesale_price_rub": 164.99, "wholesale_min_qty": 5, "promotion_type": "bulk", "price_kind": "regular"}}
+      ]
+    },
+    "coffee-globus": {
+      "source": "globus", "category": "coffee_tea", "query": "кофе молотый",
+      "file": "search_coffee_live.html", "fixture_sha256": "e60d329ddb44dd469ba351f127ec2c7f6f5e8f8a5bf0f22da9f8bed6f6b40948",
+      "probes": [
+        {"case_id": "coffee-globus", "index": 0, "expected": {"count": 3, "product_id": "339373_ST", "price_rub": 645.99, "old_price_rub": 679.99, "promotion_type": "reference", "unit_price_unit": "kg", "package_quantity": 0.45, "unit_price_rub": 1435.53, "store_key": "5011"}},
+        {"case_id": "coffee-globus-card", "index": 1, "expected": {"product_id": "704929_ST", "price_rub": 335.99, "card_price_rub": 299.99, "promotion_type": "card", "conditional_note": "299.99 RUB with card", "unit_price_rub": 1493.29}},
+        {"case_id": "coffee-globus-bulk", "index": 2, "expected": {"product_id": "137855_ST", "price_rub": 499.99, "wholesale_price_rub": 399.99, "wholesale_min_qty": 2, "promotion_type": "bulk", "unit_price_rub": 1999.96}}
+      ]
+    },
+    "cheese-globus": {
+      "source": "globus", "category": "cheese_butter", "query": "сыр российский",
+      "file": "search_cheese_live.html", "fixture_sha256": "3a78072004f7bc42d28114634eeba0c2e29395d95b8d64018530bc1c4d4907cc",
+      "probes": [
+        {"case_id": "cheese-globus", "index": 0, "expected": {"count": 2, "product_id": "862415_KG", "price_rub": 95.99, "native_unit_price_rub": 959.9, "store_key": "5011"}},
+        {"case_id": "cheese-globus-piece", "index": 1, "expected": {"product_id": "918987_ST", "price_rub": 239.99, "card_price_rub": 195.99, "price_kind": "regular", "conditional_note": "195.99 RUB with card", "promotion_type": "card", "unit_price_unit": "kg", "package_quantity": 0.18, "unit_price_rub": 1333.28}}
+      ]
+    },
+    "milk-auchan": {
+      "source": "auchan", "category": "dairy", "query": "молоко 3.2%",
+      "file": "search_milk_live.json", "fixture_sha256": "0c3bfd7c8174a49fdd01a3a9f26d10fe15b52234de83811815d360e357f881df",
+      "merchant_id": 3,
+      "probes": [
+        {"case_id": "milk-auchan", "index": 1, "expected": {"count": 6, "product_id": "moloko-mu-u-ultrapasterizovannoe-3-2-925-ml", "price_rub": 133.99, "card_price_rub": 99.99, "price_kind": "regular", "promotion_type": "card", "conditional_note": "99.99 RUB with card", "store_key": "18"}},
+        {"case_id": "cheese-auchan-per-100g", "category": "cheese_butter", "index": 5, "expected": {"product_id": "syr_toplenoe_molochko_45_radvkusa", "price_rub": null, "price_per_100g_rub": 89.99, "native_unit_price_rub": 899.9}}
+      ]
+    },
+    "milk-metro": {
+      "source": "metro", "category": "dairy", "query": "молоко 3.2%",
+      "file": "search_milk_live.json", "fixture_sha256": "282b08353eb381098ba2cd2c9efbf0fa5256821982726abc47859928f9508947",
+      "store_id": 10,
+      "probes": [
+        {"case_id": "milk-metro", "index": 0, "expected": {"count": 4, "product_id": "ekoniva-ultrapasterizovannoe-32-1l-bzmzh", "price_rub": 119, "old_price_rub": 129, "offline_price_rub": 102, "promotion_type": "reference", "store_key": "10", "in_stock": true}},
+        {"case_id": "wrong-store-metro", "requested_store_id": 11, "expected": {"count": 0, "cheapest_id": null, "store_mismatch": true}}
+      ]
+    },
+    "online-metro": {
+      "source": "metro", "category": "dairy", "query": "молоко",
+      "file": "search_online_levels_live.json", "fixture_sha256": "66573c89332c521ebab2cf98c176827a6fddd5634d9bc96d4404e8528d1d8206",
+      "store_id": 10,
+      "probes": [
+        {"case_id": "online-metro", "index": 0, "expected": {"count": 2, "product_id": "moloko-raspak-tselnoye-sukhoye-gost-26-150g", "price_rub": 242, "price_kind": "regular", "offline_price_rub": 219, "wholesale_price_rub": 218, "wholesale_min_qty": 3, "wholesale_channel": "online", "promotion_type": "bulk", "in_stock": true, "store_key": "10"}},
+        {"case_id": "online-metro-second", "index": 1, "expected": {"price_rub": 218, "offline_price_rub": 214, "wholesale_price_rub": 196, "wholesale_min_qty": 3, "wholesale_channel": "online", "promotion_type": "bulk"}}
+      ]
+    },
+    "cheese-metro": {
+      "source": "metro", "category": "cheese_butter", "query": "сыр весовой",
+      "file": "search_cheese_weight_live.json", "fixture_sha256": "207f8d6da194cd784d3b84b7fa910932df72d6f9d97f762de381d4c52b669d26",
+      "store_id": 10,
+      "probes": [
+        {"case_id": "cheese-metro", "index": 0, "expected": {"count": 3, "product_id": "400g-syr-maasdam-45-excelsior-bzmzh", "price_rub": 507.6, "old_price_rub": 575.6, "native_unit_price_rub": 1269, "wholesale_channel": "in_store", "store_key": "10"}}
+      ]
+    },
+    "milk-pyaterochka": {
+      "source": "pyaterochka", "category": "dairy", "query": "молоко 3.2%",
+      "file": "search_milk.json", "fixture_sha256": "a715adef763096a1097967a2fb1c4a06fb54ef13456e3bf0bfa025ebb86016a8",
+      "probes": [
+        {"case_id": "milk-pyaterochka", "index": 0, "expected": {"count": 4, "product_id": "4333821", "in_stock": true, "price_rub": 159.99, "card_price_rub": null, "promotion_type": null, "store_key": null}},
+        {"case_id": "milk-pyaterochka-minimum", "index": 2, "expected": {"product_id": "4395494", "price_rub": 99.99, "card_price_rub": 82.99, "promo_condition": "от 3 шт", "price_kind": "regular"}},
+        {"case_id": "milk-pyaterochka-reference", "index": 3, "expected": {"product_id": "3485660", "price_rub": 94.99, "card_price_rub": 76.78, "old_price_rub": 119.99, "promo_condition": "от 3 шт"}}
+      ]
+    },
+    "coffee-perekrestok": {
+      "source": "perekrestok", "category": "coffee_tea", "query": "кофе молотый",
+      "file": "search_coffee.json", "fixture_sha256": "9110abe55ddb34cf6a0871b9ab3898a6b5b5132e0f334b709066be122ea87394",
+      "probes": [
+        {"case_id": "coffee-perekrestok", "index": 1, "expected": {"count": 3, "product_id": "4295652", "price_rub": 399.99, "old_price_rub": 449.99, "promotion_type": "reference", "package_quantity": 0.25, "unit_price_unit": "kg", "unit_price_rub": 1599.96, "in_stock": true}}
+      ]
+    },
+    "milk-av": {
+      "source": "av", "category": "dairy", "query": "молоко",
+      "file": "search_milk.json", "fixture_sha256": "4c8f0df0f86da28d9d295ae3aaff3b631d06b429003559d828c0ccf4ebcdadde",
+      "probes": [
+        {"case_id": "milk-av", "index": 1, "expected": {"count": 3, "product_id": "463858", "price_rub": 59.9, "old_price_rub": 75, "promotion_type": "reference", "in_stock": true}},
+        {"case_id": "milk-av-unavailable", "index": 2, "expected": {"product_id": "418105", "price_rub": null, "in_stock": false, "promotion_type": null}}
+      ]
+    },
+    "milk-dixy": {
+      "source": "dixy", "category": "dairy", "query": "молоко",
+      "file": "search_milk.json", "fixture_sha256": "0dfbc5021aaa81588174845c40fc46558cff68f5a4f1ac49436ff4cb6e207f23",
+      "probes": [
+        {"case_id": "milk-dixy", "index": 2, "expected": {"count": 3, "product_id": "moloko-sgushchennoe-alekseevskoe-varenoe-s-sakharom-8-380g-2000335387", "price_rub": 189.9, "card_price_rub": 159.9, "old_price_rub": null, "promotion_type": "card"}}
+      ]
+    },
+    "milk-lavka": {
+      "source": "lavka", "category": "dairy", "query": "молоко",
+      "file": "search_milk.json", "fixture_sha256": "6b9d4cf1bafa412d83afad6482def23075791f3c5e33fac8a4ed3f347141b96b",
+      "probes": [
+        {"case_id": "milk-lavka-first", "index": 1, "expected": {"count": 3, "product_id": "moloko-25percent-domik-v-derevne-pasterizovannoe-930-millilitre", "price_rub": 99, "first_order_price_rub": 49, "price_kind": "regular", "promotion_type": "first_order", "conditional_note": "49 RUB with first_order", "in_stock": true}}
+      ]
+    },
+    "milk-eda": {
+      "source": "yandex_eda", "category": "dairy", "query": "молоко",
+      "file": "search_milk.json", "fixture_sha256": "0c444bd6667500bff042510cdff106aaa95bd42aa9dd0d9bbb737c8361b1384c",
+      "probes": [
+        {"case_id": "milk-eda", "index": 3, "expected": {"count": 6, "product_id": "pyaterochka_qygwe/8178906c-93d1-4a40-8b6e-cb3969bef0d4", "price_rub": 100, "store_key": "pyaterochka_qygwe", "package_quantity": 0.93, "unit_price_unit": "l", "unit_price_rub": 107.53, "in_stock": true}}
+      ]
+    },
+    "apples-eda": {
+      "source": "yandex_eda", "category": "produce", "query": "яблоки",
+      "file": "search_apples.json", "fixture_sha256": "72490e984868abee583003cbb52b59aeee9c34cf8ade5afc98fe3b4f686e5a9a",
+      "probes": [
+        {"case_id": "apples-eda", "index": 1, "expected": {"count": 6, "product_id": "pyaterochka_pocwr/72fe49b0-5f8a-46b9-afaa-47e6012bdab8", "price_rub": 110, "old_price_rub": 176, "promotion_type": "reference", "store_key": "pyaterochka_pocwr", "unit_price_rub": 100, "unit_price_unit": "kg", "in_stock": true}}
+      ]
+    }
+  },
+  "baskets": [
+    {
+      "case_id": "fresh-food",
+      "lines": [
+        {
+          "case_id": "fresh-milk", "category": "dairy", "feeds": ["milk-magnit", "milk-lenta"],
+          "request": {"query": "молоко", "quantity": 900, "unit": "g", "required_attributes": {"fat": "3,2%"}},
+          "matches": {"1000531623": true, "1000169025": false, "359472": false},
+          "expected": {"source": "magnit", "product_id": "1000531623", "store_key": "992301", "sale_units": 1, "purchased_quantity": 900, "line_total_rub": 85.99, "in_stock": true}
+        },
+        {
+          "case_id": "fresh-apples", "category": "produce", "feeds": ["apples-magnit", "apples-lenta"],
+          "request": {"query": "яблоки", "quantity": 1.1, "unit": "kg"},
+          "matches": {"3414400007": true, "689273": true},
+          "expected": {"source": "lenta", "product_id": "689273", "store_key": "124", "sale_units": 1, "basis": "weighed_pack", "purchased_quantity": 1.2, "surplus": 0.1, "estimated": true, "line_total_rub": 176.87}
+        }
+      ],
+      "expected": {"best_single_store": "magnit", "best_store_key": "992301", "best_single_store_total_rub": 301.01, "split_basket_total_rub": 262.86, "split_savings_rub": 38.15, "split_complete": true}
+    },
+    {
+      "case_id": "eda-branches", "limit": 4,
+      "lines": [
+        {
+          "case_id": "eda-milk-pick", "category": "dairy", "feeds": ["milk-eda"],
+          "request": {"query": "молоко", "quantity": 2, "unit": "package", "required_attributes": {"fat": "2.5%"}},
+          "matches": {"perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba": true, "perekryostok_dn3hm/508aed72-1f80-4752-8ef0-9ef0f6c570f7": false},
+          "expected": {"store_key": "pyaterochka_qygwe", "sale_units": 2, "line_total_rub": 200, "unit_price_rub": 107.53, "in_stock": true}
+        },
+        {
+          "case_id": "eda-apples-pick", "category": "produce", "feeds": ["apples-eda"],
+          "request": {"query": "яблоки", "quantity": 1, "unit": "kg"},
+          "expected": {"store_key": "pyaterochka_pocwr", "sale_units": 1, "purchased_quantity": 1, "line_total_rub": 100}
+        }
+      ],
+      "expected": {"best_single_store": "yandex_eda", "best_store_key": "perekryostok_dn3hm", "best_single_store_total_rub": 380, "split_basket_total_rub": 300, "split_savings_rub": 80, "split_complete": true}
+    },
+    {
+      "case_id": "breakfast",
+      "lines": [
+        {
+          "case_id": "coffee-volume", "category": "coffee_tea", "feeds": ["coffee-globus", "coffee-perekrestok"],
+          "request": {"query": "кофе молотый", "quantity": 450, "unit": "g"},
+          "matches": {"339373_ST": true, "704929_ST": true, "4295652": true},
+          "expected": {"source": "globus", "product_id": "339373_ST", "store_key": "5011", "sale_units": 1, "purchased_quantity": 450, "discount_applied": false, "line_total_rub": 645.99}
+        },
+        {
+          "case_id": "milk-pack", "category": "dairy", "feeds": ["milk-globus", "milk-metro"],
+          "request": {"query": "молоко", "quantity": 1, "unit": "l", "required_attributes": {"fat": "3.2%"}, "preferred_package_size": "1 л", "allow_substitutes": false},
+          "matches": {"331663_ST": true, "601152_ST": false, "370163_ST": false, "ekoniva-ultrapasterizovannoe-32-1l-bzmzh": true},
+          "expected": {"source": "metro", "store_key": "10", "package_quantity": 1, "unit_price_unit": "l", "sale_units": 1, "line_total_rub": 119}
+        }
+      ],
+      "expected": {"best_single_store": "globus", "best_store_key": "5011", "best_single_store_total_rub": 801.98, "split_basket_total_rub": 764.99, "split_savings_rub": 36.99}
+    },
+    {
+      "case_id": "metro-multi", "use_online_tiers": true,
+      "lines": [
+        {
+          "case_id": "metro-powder", "category": "dairy", "feeds": ["online-metro"],
+          "request": {"query": "молоко Распак", "quantity": 3, "unit": "package"},
+          "expected": {"product_id": "moloko-raspak-tselnoye-sukhoye-gost-26-150g", "sale_units": 3, "regular_total_rub": 726, "applied_min_qty": 3, "discount_applied": true, "line_total_rub": 654}
+        },
+        {
+          "case_id": "metro-condensed", "category": "dairy", "feeds": ["online-metro"],
+          "request": {"query": "сгущенка", "quantity": 3, "unit": "package"},
+          "expected": {"price_rub": 218, "sale_units": 3, "regular_total_rub": 654, "applied_min_qty": 3, "discount_applied": true, "line_total_rub": 588}
+        }
+      ],
+      "expected": {"best_store_key": "10", "best_single_store_total_rub": 1242, "split_basket_total_rub": 1242, "split_savings_rub": 0}
+    },
+    {
+      "case_id": "metro-regular",
+      "lines": [
+        {
+          "case_id": "metro-no-opt-in", "category": "dairy", "feeds": ["online-metro"],
+          "request": {"query": "молоко Распак", "quantity": 3, "unit": "package"},
+          "expected": {"sale_units": 3, "regular_total_rub": 726, "applied_min_qty": null, "discount_applied": false, "line_total_rub": 726}
+        },
+        {
+          "case_id": "metro-whole-litres", "category": "dairy", "feeds": ["milk-metro"],
+          "request": {"query": "молоко", "quantity": 2, "unit": "l", "required_attributes": {"fat": "3.2%"}},
+          "expected": {"price_rub": 119, "sale_units": 2, "purchased_quantity": 2, "surplus": 0, "line_total_rub": 238}
+        }
+      ],
+      "expected": {"best_single_store_total_rub": 964, "split_basket_total_rub": 964, "split_complete": true}
+    },
+    {
+      "case_id": "metro-boundary", "use_online_tiers": true,
+      "lines": [
+        {
+          "case_id": "metro-under-minimum", "category": "dairy", "feeds": ["online-metro"],
+          "request": {"query": "молоко Распак", "quantity": 2, "unit": "package"},
+          "expected": {"sale_units": 2, "applied_min_qty": null, "discount_applied": false, "line_total_rub": 484}
+        },
+        {
+          "case_id": "metro-weighed-cheese", "category": "cheese_butter", "feeds": ["cheese-metro"],
+          "request": {"query": "сыр Маасдам", "quantity": 1000, "unit": "g", "required_attributes": {"fat": "45%"}},
+          "expected": {"product_id": "400g-syr-maasdam-45-excelsior-bzmzh", "sale_units": 3, "basis": "weighed_pack", "estimated": true, "purchased_quantity": 1200, "surplus": 200, "discount_applied": false, "line_total_rub": 1522.8}
+        }
+      ],
+      "expected": {"best_single_store_total_rub": 2006.8, "split_basket_total_rub": 2006.8, "split_complete": true}
+    },
+    {
+      "case_id": "domain-variants",
+      "lines": [
+        {
+          "case_id": "eggs-grade", "category": "eggs",
+          "request": {"query": "яйца", "quantity": 12, "unit": "pcs", "required_attributes": {"category": "С1"}},
+          "offers": [
+            {"product_id": "c2", "title": "Яйца С2 15 шт", "price_rub": 71},
+            {"product_id": "ungraded", "title": "Яйца 15 шт", "price_rub": 79},
+            {"product_id": "c1-small", "title": "Яйца С1 10 шт", "price_rub": 89},
+            {"product_id": "c1-large", "title": "Яйца С1 15 шт", "price_rub": 125}
+          ],
+          "matches": {"c2": false, "ungraded": false, "c1-small": true, "c1-large": true},
+          "expected": {"product_id": "c1-large", "package_quantity": 15, "unit_price_unit": "pcs", "unit_price_rub": 8.33, "sale_units": 1, "purchased_quantity": 15, "surplus": 3, "line_total_rub": 125, "in_stock": null}
+        },
+        {
+          "case_id": "olive-type", "category": "oils",
+          "request": {"query": "масло оливковое", "quantity": 750, "unit": "ml", "required_attributes": {"type": "extra virgin", "brand": "Лист"}},
+          "offers": [
+            {"product_id": "refined", "title": "Масло оливковое рафинированное 1 л", "brand": "Лист", "price_rub": 300},
+            {"product_id": "other", "title": "Масло оливковое Extra Virgin 1 л", "brand": "Другое", "price_rub": 350},
+            {"product_id": "half", "title": "Масло оливковое Extra Virgin 500 мл", "brand": "Лист", "price_rub": 450},
+            {"product_id": "litre", "title": "Масло оливковое Extra Virgin 1 л", "brand": "Лист", "price_rub": 820}
+          ],
+          "matches": {"refined": false, "other": false, "half": true, "litre": true},
+          "expected": {"product_id": "litre", "package_quantity": 1, "unit_price_unit": "l", "unit_price_rub": 820, "sale_units": 1, "purchased_quantity": 1000, "surplus": 250, "line_total_rub": 820}
+        },
+        {
+          "case_id": "chicken-chilled", "category": "meat",
+          "request": {"query": "филе куриное", "quantity": 1.2, "unit": "kg", "required_attributes": {"type": "охлаждённое"}},
+          "offers": [
+            {"product_id": "frozen", "title": "Филе куриное замороженное 600 г", "price_rub": 99},
+            {"product_id": "small", "title": "Филе куриное охлажденное 500 г", "price_rub": 170},
+            {"product_id": "large", "title": "Филе куриное охлаждённое 600 г", "price_rub": 210}
+          ],
+          "matches": {"frozen": false, "small": true, "large": true},
+          "expected": {"product_id": "large", "sale_units": 2, "unit_price_rub": 350, "package_quantity": 0.6, "surplus": 0, "line_total_rub": 420}
+        },
+        {
+          "case_id": "rice-packs", "category": "staples",
+          "request": {"query": "рис", "quantity": 1, "unit": "kg"},
+          "offers": [
+            {"product_id": "unlabelled", "title": "Рис", "price_rub": 40},
+            {"product_id": "short", "title": "Рис 900 г", "price_rub": 96},
+            {"product_id": "full", "title": "Рис 1 кг", "price_rub": 219}
+          ],
+          "matches": {"unlabelled": false, "short": true, "full": true},
+          "expected": {"product_id": "short", "sale_units": 2, "purchased_quantity": 1.8, "surplus": 0.8, "line_total_rub": 192}
+        }
+      ],
+      "expected": {"best_single_store_total_rub": 1557, "split_basket_total_rub": 1557, "split_complete": true}
+    },
+    {
+      "case_id": "limited-discovery", "use_online_tiers": true, "blocked_sources": ["globus"],
+      "lines": [
+        {
+          "case_id": "subscription-guard", "category": "coffee_tea",
+          "request": {"query": "чай", "quantity": 1, "unit": "package"},
+          "offers": [
+            {"product_id": "black", "title": "Чай черный 25 шт", "store_key": "D1", "price_rub": 170, "price_kind": "regular", "price_with_subscription_rub": 110, "in_stock": true}
+          ],
+          "expected": {"product_id": "black", "conditional_kind": "subscription", "conditional_price_rub": 110, "discount_applied": false, "line_total_rub": 170, "complete": false}
+        },
+        {
+          "case_id": "unknown-combination", "category": "staples",
+          "request": {"query": "мюсли", "quantity": 3, "unit": "package"},
+          "offers": [
+            {"product_id": "mix", "title": "Мюсли 350 г", "store_key": "D1", "price_rub": 100, "in_stock": true, "sale_terms": {"available": 10, "online_tiers": [[2, 80], [2, 75]]}}
+          ],
+          "expected": {"product_id": "mix", "available_sale_units": 10, "discount_applied": false, "applied_min_qty": null, "line_total_rub": 300, "complete": false}
+        }
+      ],
+      "expected": {"complete": false, "split_complete": true, "split_basket_total_rub": 470}
+    },
+    {
+      "case_id": "stock-unconfirmed",
+      "lines": [
+        {
+          "case_id": "stock-unknown", "category": "cheese_butter",
+          "request": {"query": "масло сливочное", "quantity": 350, "unit": "g", "required_attributes": {"fat": "82.5%"}},
+          "offers": [
+            {"product_id": "spread", "title": "Масло сливочное 72,5% 180 г", "price_rub": 130, "in_stock": true},
+            {"product_id": "butter", "title": "Масло сливочное 82,5% 180 г", "price_rub": 200, "in_stock": null}
+          ],
+          "matches": {"spread": false, "butter": true},
+          "expected": {"product_id": "butter", "sale_units": 2, "surplus": 10, "line_total_rub": 400, "in_stock": null, "available_sale_units": null}
+        },
+        {
+          "case_id": "only-in-stock", "category": "staples",
+          "request": {"query": "хлеб", "quantity": 1, "unit": "package"},
+          "offers": [
+            {"product_id": "gone", "title": "Хлеб 400 г", "price_rub": 50, "in_stock": false},
+            {"product_id": "available", "title": "Хлеб 400 г", "price_rub": 65, "in_stock": true}
+          ],
+          "expected": {"product_id": "available", "line_total_rub": 65, "in_stock": true}
+        }
+      ],
+      "expected": {"split_basket_total_rub": 465, "split_complete": true}
+    },
+    {
+      "case_id": "incomplete-basket", "in_stock_only": true,
+      "lines": [
+        {
+          "case_id": "stock-required", "category": "cheese_butter",
+          "request": {"query": "масло сливочное", "quantity": 350, "unit": "g", "required_attributes": {"fat": "82.5%"}},
+          "offers": [{"product_id": "butter", "title": "Масло сливочное 82,5% 180 г", "price_rub": 200, "in_stock": null}],
+          "expected": {"product_id": null, "sale_units": null, "line_total_rub": null}
+        },
+        {
+          "case_id": "bread-required", "category": "staples",
+          "request": {"query": "хлеб", "quantity": 1, "unit": "package"},
+          "offers": [{"product_id": "available", "title": "Хлеб 400 г", "price_rub": 65, "in_stock": true}],
+          "expected": {"product_id": "available", "line_total_rub": 65, "in_stock": true}
+        }
+      ],
+      "expected": {"best_single_store": null, "best_single_store_total_rub": null, "split_basket_total_rub": 65, "split_complete": false, "split_savings_rub": null}
+    }
+  ],
+  "history": [
+    {
+      "case_id": "inflated-reference", "prices": [100, 100, 100], "current": 100, "old": 160,
+      "expected": {"suspicious_discount": true, "warning_codes": "claimed_old_price_above_historical_max", "delta_vs_median_rub": 0}
+    },
+    {
+      "case_id": "pre-discount-spike", "prices": [100, 100, 140, 100], "current": 100, "old": 140,
+      "expected": {"suspicious_discount": true, "warning_codes": "pre_discount_price_spike", "median_price_rub": 100}
+    },
+    {
+      "case_id": "historical-drop", "prices": [120, 120, 120], "current": 100, "old": 120,
+      "expected": {"suspicious_discount": false, "delta_vs_median_rub": -20, "warning_codes": ""}
+    },
+    {
+      "case_id": "no-history", "prices": [], "current": 100, "old": 160,
+      "expected": {"trend": "insufficient_data", "median_price_rub": null, "delta_vs_median_rub": null}
+    }
+  ]
+}

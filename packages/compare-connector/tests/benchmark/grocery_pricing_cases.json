@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "now": "2026-12-04T12:05:00Z",
+  "quotes": {
+    "classic": {
+      "source": "globus", "store_key": "5011", "product_id": "339373_ST", "promotion_type": "direct_discount",
+      "price_role": "ordinary", "regular_price_rub": 645.99, "promotion_price_rub": 645.99, "conditional_price_rub": null,
+      "loyalty_program": null, "min_quantity": null, "eligibility": "unknown", "history_status": "unknown"
+    },
+    "strong": {
+      "source": "globus", "store_key": "5011", "product_id": "704929_ST", "promotion_type": "loyalty_price",
+      "price_role": "conditional", "regular_price_rub": 335.99, "promotion_price_rub": null, "conditional_price_rub": 299.99,
+      "loyalty_program": "globus_card", "min_quantity": null, "eligibility": "unknown", "history_status": "unknown"
+    },
+    "dessert": {
+      "source": "globus", "store_key": "5011", "product_id": "137855_ST", "promotion_type": "multi_buy",
+      "price_role": "conditional", "regular_price_rub": 499.99, "promotion_price_rub": null, "conditional_price_rub": 399.99,
+      "loyalty_program": null, "min_quantity": 2, "eligibility": "unknown", "history_status": "unknown"
+    },
+    "milk": {
+      "source": "auchan", "store_key": "18", "product_id": "moloko-ultrapasterizovannoe-mu-u-2-5-925-ml",
+      "promotion_type": "direct_discount", "price_role": "ordinary", "regular_price_rub": 119.99,
+      "promotion_price_rub": 119.99, "conditional_price_rub": null, "loyalty_program": null, "min_quantity": null,
+      "eligibility": "unknown", "history_status": "unknown"
+    }
+  },
+  "discovery": [
+    {
+      "case_id": "coffee-discovery", "feed": "coffee-globus", "request": {"query": "кофе молотый", "include_conditional": true},
+      "expected": {"topics": ["кофе молотый"], "offers_considered": 3, "promotions": ["classic"], "alternatives": ["strong", "dessert"],
+                   "total_matches": 3, "complete": false, "next_cursor": null, "sources_failed": []}
+    },
+    {
+      "case_id": "brand-discovery", "feed": "coffee-globus", "request": {"brand": "Жокей", "include_conditional": true},
+      "expected": {"topics": ["Жокей"], "offers_considered": 3, "promotions": ["classic"], "alternatives": ["strong"],
+                   "total_matches": 2, "complete": false, "next_cursor": null, "sources_failed": []}
+    },
+    {
+      "case_id": "category-discovery", "feed": "milk-auchan", "request": {"category": "молоко", "min_discount_pct": 1},
+      "expected": {"topics": ["молоко"], "offers_considered": 6, "promotions": ["milk"], "alternatives": [],
+                   "total_matches": 1, "complete": false, "next_cursor": null, "sources_failed": []}
+    },
+    {
+      "case_id": "category-miss", "feed": "milk-auchan", "request": {"category": "какао", "min_discount_pct": 1},
+      "expected": {"topics": ["какао"], "offers_considered": 6, "promotions": [], "alternatives": [],
+                   "total_matches": 0, "complete": false, "next_cursor": null, "sources_failed": []}
+    },
+    {
+      "case_id": "coffee-pack", "feed": "coffee-globus", "request": {"query": "кофе молотый 250 г", "include_conditional": true},
+      "expected": {"topics": ["кофе молотый 250 г"], "offers_considered": 3, "promotions": [], "alternatives": ["dessert"],
+                   "total_matches": 1, "complete": false, "next_cursor": null, "sources_failed": []}
+    },
+    {
+      "case_id": "wrong-size", "feed": "coffee-globus", "request": {"query": "кофе молотый 1 кг", "include_conditional": true},
+      "expected": {"topics": ["кофе молотый 1 кг"], "offers_considered": 3, "promotions": [], "alternatives": [],
+                   "total_matches": 0, "complete": false, "next_cursor": null, "sources_failed": []}
+    },
+    {
+      "case_id": "limited-discovery-page", "feed": "coffee-globus", "timeout": "metro",
+      "request": {"query": "кофе молотый", "include_conditional": true, "limit": 1},
+      "expected": {"topics": ["кофе молотый"], "offers_considered": 3, "promotions": ["classic"], "alternatives": [],
+                   "total_matches": 3, "complete": false, "next_cursor": "1", "sources_failed": ["metro"]}
+    }
+  ],
+  "eligibility": [
+    {
+      "case_id": "card-holder", "feed": "coffee-globus", "product_id": "704929_ST", "quantity": 2,
+      "profile": {"loyalty_programs": ["globus_card"]},
+      "expected": {"kind": "loyalty", "eligibility": "eligible", "applied": true, "total_rub": 599.98, "qualifying_total_rub": null}
+    },
+    {
+      "case_id": "card-unknown", "feed": "coffee-globus", "product_id": "704929_ST", "quantity": 1, "profile": {},
+      "expected": {"kind": "loyalty", "eligibility": "unknown", "applied": false, "total_rub": 335.99, "qualifying_total_rub": null}
+    },
+    {
+      "case_id": "card-denied", "feed": "coffee-globus", "product_id": "704929_ST", "quantity": 1, "profile": {"loyalty_programs": []},
+      "expected": {"kind": "loyalty", "eligibility": "not_eligible", "applied": false, "total_rub": 335.99, "qualifying_total_rub": null}
+    },
+    {
+      "case_id": "card-other-branch", "feed": "coffee-globus", "product_id": "704929_ST", "quantity": 1,
+      "profile": {"loyalty_programs": ["globus_card"]}, "substituted_point": "5012",
+      "expected": {"kind": "loyalty", "eligibility": "not_eligible", "applied": false, "total_rub": 335.99, "qualifying_total_rub": null}
+    },
+    {
+      "case_id": "bulk-below", "feed": "coffee-globus", "product_id": "137855_ST", "quantity": 1, "profile": {},
+      "expected": {"kind": "wholesale", "eligibility": "not_eligible", "applied": false, "total_rub": 499.99, "qualifying_total_rub": 799.98}
+    },
+    {
+      "case_id": "bulk-qualified", "feed": "coffee-globus", "product_id": "137855_ST", "quantity": 2, "profile": {},
+      "expected": {"kind": "wholesale", "eligibility": "eligible", "applied": true, "total_rub": 799.98, "qualifying_total_rub": null}
+    },
+    {
+      "case_id": "bulk-no-stock", "feed": "coffee-globus", "product_id": "137855_ST", "quantity": 16, "profile": {},
+      "expected": {"kind": "wholesale", "eligibility": "not_eligible", "applied": false, "total_rub": null, "qualifying_total_rub": null}
+    },
+    {
+      "case_id": "points-not-cash", "profile": {}, "quantity": 1,
+      "offer": {"source": "globus", "store_key": "A", "product_id": "tea", "title": "Чай 25 шт", "price_rub": 100, "in_stock": true,
+                "promotions": [{"promotion_id": "points", "kind": "bonus", "unit_price_rub": 10, "confirmed": true}]},
+      "expected": {"kind": "bonus", "eligibility": "not_eligible", "applied": false, "total_rub": 100, "qualifying_total_rub": null}
+    }
+  ],
+  "catalogs": {
+    "cross": {"A": [60, 70], "B": [90, 50]},
+    "single": {"A": [100, 60]}
+  },
+  "rules": {
+    "pair": {"promotion_id": "pair", "kind": "bundle", "source": "globus", "store_key": "A", "confirmed": true,
+             "groups": [{"products": [{"product_id": "milk-A"}]}, {"products": [{"product_id": "tea-A"}]}],
+             "bundle_price_rub": 130, "stackability": "stackable"},
+    "mix": {"promotion_id": "mix", "kind": "mix_match", "source": "globus", "store_key": "A", "confirmed": true,
+            "groups": [{"products": [{"product_id": "milk-A"}, {"product_id": "tea-A"}], "quantity": 2}],
+            "discount_rub": 40, "stackability": "stackable"},
+    "spend": {"promotion_id": "spend", "kind": "threshold", "source": "globus", "store_key": "A", "confirmed": true,
+              "min_spend_rub": 160, "discount_rub": 10, "spend_basis": "regular", "stackability": "stackable"},
+    "exclusive": {"promotion_id": "exclusive", "kind": "threshold", "source": "globus", "store_key": "A", "confirmed": true,
+                  "min_spend_rub": 160, "discount_rub": 10, "spend_basis": "regular", "stackability": "stackable", "excludes": ["pair"]},
+    "unknown": {"promotion_id": "unknown", "kind": "threshold", "source": "globus", "store_key": "A", "confirmed": true,
+                "min_spend_rub": 160, "discount_rub": 10, "spend_basis": "regular"},
+    "other": {"promotion_id": "other", "kind": "threshold", "source": "globus", "store_key": "B", "confirmed": true,
+              "min_spend_rub": 100, "discount_rub": 45}
+  },
+  "delivery": [
+    {
+      "case_id": "fee-crossover", "catalog": "cross",
+      "rates": [{"source": "globus", "store_key": "A", "fee_rub": 10}, {"source": "globus", "store_key": "B", "fee_rub": 30}],
+      "expected": {"standard_goods_rub": 110, "personalized_goods_rub": 110, "stores": ["A"], "applied": [], "complete": true,
+                   "standard_total_rub": 140, "total_rub": 140, "extra_rub": 10, "recommendation": "single"}
+    },
+    {
+      "case_id": "fee-split", "catalog": "cross",
+      "rates": [{"source": "globus", "store_key": "A", "fee_rub": 10}, {"source": "globus", "store_key": "B", "fee_rub": 5}],
+      "expected": {"standard_goods_rub": 110, "personalized_goods_rub": 110, "stores": ["A", "B"], "applied": [], "complete": true,
+                   "standard_total_rub": 125, "total_rub": 125, "extra_rub": 15, "recommendation": "split"}
+    },
+    {
+      "case_id": "post-reduction-fee", "catalog": "single", "rules": ["spend"],
+      "rates": [{"source": "globus", "store_key": "A", "fee_rub": 5, "free_from_rub": 151}],
+      "expected": {"standard_goods_rub": 160, "personalized_goods_rub": 150, "stores": ["A"], "applied": ["spend"], "complete": true,
+                   "standard_total_rub": 160, "total_rub": 155, "extra_rub": 5, "recommendation": "single"}
+    },
+    {
+      "case_id": "fee-unknown", "catalog": "single",
+      "rates": [{"source": "globus", "store_key": "A", "fee_rub": null}],
+      "expected": {"standard_goods_rub": 160, "personalized_goods_rub": 160, "stores": [], "applied": [], "complete": false,
+                   "standard_total_rub": null, "total_rub": null, "extra_rub": null, "recommendation": null}
+    }
+  ],
+  "compatibility": [
+    {
+      "case_id": "stackable", "catalog": "single", "rules": ["pair", "spend"],
+      "expected": {"standard_goods_rub": 160, "personalized_goods_rub": 120, "stores": ["A"], "applied": ["pair", "spend"], "complete": true}
+    },
+    {
+      "case_id": "exclusive", "catalog": "single", "rules": ["pair", "exclusive"],
+      "expected": {"standard_goods_rub": 160, "personalized_goods_rub": 130, "stores": ["A"], "applied": ["pair"], "complete": true}
+    },
+    {
+      "case_id": "stacking-unknown", "catalog": "single", "rules": ["pair", "unknown"],
+      "expected": {"standard_goods_rub": 160, "personalized_goods_rub": 130, "stores": ["A"], "applied": ["pair"], "complete": true}
+    },
+    {
+      "case_id": "shared-units", "catalog": "single", "rules": ["pair", "mix"],
+      "expected": {"standard_goods_rub": 160, "personalized_goods_rub": 120, "stores": ["A"], "applied": ["mix"], "complete": true}
+    },
+    {
+      "case_id": "wrong-point-threshold", "catalog": "single", "rules": ["other"],
+      "expected": {"standard_goods_rub": 160, "personalized_goods_rub": 160, "stores": ["A"], "applied": [], "complete": true}
+    }
+  ],
+  "freshness": [
+    {
+      "case_id": "age-boundary", "in_stock": true, "clock": {"fetched_at": "2026-12-04T12:00:00Z"},
+      "expected": {"price_status": "fresh", "stock_status": "fresh", "winner_rub": 90}
+    },
+    {
+      "case_id": "price-only", "in_stock": null, "clock": {"fetched_at": "2026-12-04T12:04:00Z"},
+      "expected": {"price_status": "fresh", "stock_status": "unknown", "winner_rub": 120}
+    },
+    {
+      "case_id": "stock-stale", "in_stock": true,
+      "clock": {"fetched_at": "2026-12-04T12:04:00Z", "stock_observed_at": "2026-12-04T11:59:59Z"},
+      "expected": {"price_status": "fresh", "stock_status": "stale", "winner_rub": 120}
+    },
+    {
+      "case_id": "clock-missing", "in_stock": true, "clock": {"cache_hit": true, "fetched_at": "2026-12-04T12:04:59Z"},
+      "expected": {"price_status": "unknown", "stock_status": "unknown", "winner_rub": 120}
+    },
+    {
+      "case_id": "cache-stale", "in_stock": true, "clock": {"cache_hit": true, "cache_age_s": 301, "fetched_at": "2026-12-04T12:04:59Z"},
+      "expected": {"price_status": "stale", "stock_status": "stale", "winner_rub": 120}
+    },
+    {
+      "case_id": "expired", "in_stock": true,
+      "clock": {"fetched_at": "2026-12-04T12:04:00Z", "offer_expires_at": "2026-12-04T12:05:00Z"},
+      "expected": {"price_status": "expired", "stock_status": "fresh", "winner_rub": 120}
+    }
+  ]
+}

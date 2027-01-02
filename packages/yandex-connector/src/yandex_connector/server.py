@@ -75,9 +75,11 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Expose Yandex Market search and cards from server-rendered state.
-# SCOPE: Read-only paced HTML fetches; distinct everyday, Plus and old prices.
+# SCOPE: Read-only paced HTML fetches; distinct everyday, Plus and old prices; no caching cards without an everyday price.
 # DEPENDS: FastMCP; httpx; mcp_core transport/cache; ssr; models_output; settings.
 # LINKS: R-NO-MCP-LOGGING; M-YANDEX; M-COMPARE; M-MARKETPLACE; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; packages/yandex-connector/tests.
+# LINKS: R-YANDEX-CACHE-CONTENT; R-YANDEX-PRICE-ROLE; R-CACHE-VALIDATED.recovery; R-OFFER-FRESHNESS.cache.
+# KEYWORDS: conditional-only, no_everyday_price, Pay, TTL, refresh.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _fetch_html: Retry bounded page reads and classify HTTP/transport refusals.
@@ -90,7 +92,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # yandex_search: Return SSR/zone/fallback offers with explicit price and SKU identity.
 # yandex_card: Read product details and the card's embedded review sample.
 # yandex_selfcheck: Probe operator transport/parser health; not an MCP tool.
-# _cacheable_html: Pass a page to the cache only if the tool would accept it.
+# _cacheable_html: Reject unusable pages and cards missing a title or an everyday price before a cache write.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -235,7 +237,8 @@ async def _fetch_html(url: str, label: str, ctx: Context | None) -> str:
 def _cacheable_html(html: str, url: str, label: str) -> bool:
     """Run the tool's parser and guards before an HTML cache write (R-CACHE-VALIDATED).
 
-    A card page must also carry a title and a search page must not be degraded
+    A Pay-only card is still returned to its caller, but must not seed the cache
+    or replace a verified card during refresh. Search pages must not be degraded
     or missing all prices/titles (R-CACHE-AND-FAULT-ISOLATION.cache).
     """
     try:
@@ -246,7 +249,7 @@ def _cacheable_html(html: str, url: str, label: str) -> bool:
         if not _is_usable_page(parsed["status"]):
             return False
         if is_card:
-            return bool(parsed.get("title"))
+            return bool(parsed.get("title")) and parsed.get("price_rub") is not None
         if parsed["status"] == ssr.ParseStatus.OK_LDJSON_ONLY:
             return False
         items = [_to_product(raw) for raw in parsed.get("items") or []]

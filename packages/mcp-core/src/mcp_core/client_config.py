@@ -10,12 +10,14 @@ snippets for every supported MCP host without ever reading live secrets from
 # SCOPE: Pure config generation (JSON, TOML, CLI add, HTTP serve), runner/source/port validation, and explicit secret placeholders.
 # DEPENDS: mcp_core.sources; stdlib collections.abc, dataclasses, json, re, typing.
 # LINKS: M-CLIENT-CONFIG; M-SOURCES; R-CLI-CLIENT-CONFIG.schemas; R-CLI-CLIENT-CONFIG.no-live-secrets; R-CLI-CLIENT-CONFIG.validation.
+# KEYWORDS: HTTP server hint, source filter, loopback, tenant, CDP port.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # SUPPORTED_CLIENTS: Canonical ordered tuple of the 9 supported MCP host targets.
 # SUPPORTED_RUNNERS: Canonical launch runners (uvx, uv, pip, docker).
 # RenderedConfig: Immutable typed result holding client, format, target path hint, content and notes.
 # list_supported_clients: Return SUPPORTED_CLIENTS for CLI discovery and help screens.
+# _http_launch_notes: Keep runner, source selection and port settings on the server, never in HTTP client entries.
 # render_client_config: Validate options and render a schema-valid snippet for the requested MCP client.
 # END_MODULE_MAP
 
@@ -300,9 +302,10 @@ def _http_serve_args(script: str, port: int, *, cors: bool, docker: bool = False
     return flags
 
 
-def _http_launch_hint(spec: _RenderSpec, port: int) -> str:
-    args = " ".join(_http_serve_args(spec.script, port, cors=spec.cors))
-    return f"{spec.script} {args}"
+def _http_launch_notes(spec: _RenderSpec) -> list[str]:
+    # The server owns the filter. Give the same launch instructions as --client http.
+    server = _render_http_snippet(spec)
+    return ["Start the HTTP server first (replace the placeholders):", *server.content.splitlines()]
 
 
 def _placeholder_notes(env: Mapping[str, str]) -> list[str]:
@@ -328,7 +331,7 @@ def _render_json_client(client: str, spec: _RenderSpec) -> RenderedConfig:
         }
         if client == "vscode":
             entry = {"type": "http", **entry}
-        notes.append(f"Start the HTTP server first: `{_http_launch_hint(spec, spec.http_port)}`.")
+        notes.extend(_http_launch_notes(spec))
         notes.append(f"Replace {_BEARER_PLACEHOLDER} with the token passed in MCP_HTTP_AUTH_TOKEN.")
         notes.extend(_placeholder_notes(spec.env))
     else:
@@ -353,7 +356,7 @@ def _render_codex_toml(spec: _RenderSpec) -> RenderedConfig:
     if spec.http_port is not None:
         lines.append(f"url = {_toml_string(_http_endpoint(spec.http_port))}")
         lines.append('bearer_token_env_var = "MCP_HTTP_AUTH_TOKEN"')
-        notes.append(f"Start the HTTP server with `{_http_launch_hint(spec, spec.http_port)}`.")
+        notes.extend(_http_launch_notes(spec))
         notes.append(f"Export MCP_HTTP_AUTH_TOKEN={_BEARER_PLACEHOLDER} in your shell before launching Codex.")
         notes.extend(_placeholder_notes(spec.env))
     else:
@@ -381,7 +384,7 @@ def _render_claude_code(spec: _RenderSpec) -> RenderedConfig:
             "--header",
             f"Authorization: Bearer {_BEARER_PLACEHOLDER}",
         ]
-        notes.append(f"Start the HTTP server first: `{_http_launch_hint(spec, spec.http_port)}`.")
+        notes.extend(_http_launch_notes(spec))
         notes.extend(_placeholder_notes(spec.env))
     else:
         cmd, args = _runner_command(spec)

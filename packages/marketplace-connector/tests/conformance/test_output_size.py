@@ -11,7 +11,7 @@ START_MODULE_MAP
 build_full_server: Copy the unified assembly with every registry mount, without a key.
 Sample/Budget: Fixture inputs and dated per-tool measurements with explicit gaps.
 install_sample: Reuse offline transports and real DOM extractors/parsers.
-observe_tool: Call each measured tool through the unified MCP client.
+observe_tool: Measure full MCP replies, both with and without price checks for RUB cards.
 assert_output_fits: Measure the complete structured JSON, including SDK envelopes.
 test_*: Check inventory/budgets, fixture outputs, and a planted oversize answer.
 END_MODULE_MAP
@@ -1198,7 +1198,10 @@ async def observe_tool(app: FastMCP, tool_name: str, monkeypatch: pytest.MonkeyP
                 )
         elif tool_name == "compare_verify_offer":
             samples = [s for s in CARD_SAMPLES if s.source != "cian"]
-        for sample in samples:
+        cases = [(sample, False) for sample in samples]
+        if tool_name == "compare_verify_offer":
+            cases.extend((s, True) for s in samples if BY_NAME[s.source].currency == "rub")
+        for sample, check_price in cases:
             with monkeypatch.context() as mp:
                 args = install_sample(sample, mp)
                 if tool_name == "compare_verify_offer":
@@ -1206,7 +1209,7 @@ async def observe_tool(app: FastMCP, tool_name: str, monkeypatch: pytest.MonkeyP
                     if sample.source == "wildberries":
                         product_id = args["nm_ids"][0]
                     args = {"source": sample.source, "product_id_or_url": str(product_id)}
-                    if BY_NAME[sample.source].currency == "RUB":
+                    if check_price:
                         args["expected_price_rub"] = 1.0
                 else:
                     args = maximum_arguments(
@@ -1216,9 +1219,26 @@ async def observe_tool(app: FastMCP, tool_name: str, monkeypatch: pytest.MonkeyP
                 data = reply.structured_content
                 assert isinstance(data, dict)
                 body = data.get("result", data)
+                if tool_name == "compare_verify_offer":
+                    checked = body["price_verification"]
+                    if check_price:
+                        assert isinstance(checked, dict) and checked["expected_price_rub"] == 1.0
+                    else:
+                        assert checked is None
                 if sample.kind in {"listing", "wb-api", "category"} and tool_name != "compare_verify_offer":
                     assert body.get("items"), f"{tool_name}/{sample.fixture}: must measure real nonempty fixture output"
                 observations.append(Observation(sample.fixture, args, serialized_size(data)))
+    if tool_name == "compare_verify_offer":
+        variants = [
+            (sample.source, sample.fixture, expected)
+            for sample in CARD_SAMPLES
+            if sample.source != "cian"
+            for expected in ((False, True) if BY_NAME[sample.source].currency == "rub" else (False,))
+        ]
+        observed = [(o.args["source"], o.fixture, "expected_price_rub" in o.args) for o in observations]
+        assert any(expected for _, _, expected in variants)
+        assert any(BY_NAME[source].currency == "cny" for source, _, _ in variants)
+        assert sorted(observed) == sorted(variants)
     assert observations, f"{tool_name}: a measured budget must have an executable fixture case"
     return observations
 

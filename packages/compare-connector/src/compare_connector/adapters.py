@@ -12,14 +12,16 @@ identically.
 # PURPOSE: Adapt each installed marketplace's native search tool into MarketOffer batches.
 # SCOPE: Per-source _search_* adapters, Ozon's bounded single-card read (_read_ozon_card), and _SEARCH_IMPLS.
 # REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-OZON-SEARCH-NUMERIC; R-COMPARE-DEEP-TRAPS.
+#               R-YANDEX-PRICE-ROLE; R-NO-FABRICATION.
 # DEPENDS: mcp_core.resilience,tracing; local adapt,customs,decide,isolation,models_output,source_error; host server module state via _ACTIVE_HOST.
 # LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-DECIDE; M-COMPARE-SOURCE-ERROR; M-WB; M-YANDEX; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS; M-COMPARE-ISOLATION; R-TRACING.stages.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _host: Resolve the active compare_connector.server module (supporting isolated test loads and monkeypatches).
 # _search_wildberries: Adapt wb_search with shared conditional-price Wallet handling.
-# _search_yandex: Adapt yandex_search separating everyday price from Yandex Pay (Plus).
+# _search_yandex: Rank only ruble offers; preserve native currency and separate Yandex Pay (Plus).
 # _read_ozon_card/_search_ozon: Rank the cheapest comparable Ozon tile by everyday/landed card price within remaining budget.
+# _search_compday: Bind one bounded card read to its tile; keep cash-only evidence and a reason on failure.
 # _search_avito/_search_taobao/_search_megamarket/_search_lamoda/_search_dns/_search_citilink/_search_aliexpress: Source-native search adapters.
 # _SEARCH_IMPLS: Canonical source-name -> adapter dispatch table.
 # END_MODULE_MAP
@@ -40,6 +42,7 @@ from compare_connector.adapt import (
     OfferBatch,
     _as_count,
     _as_price,
+    _quote_currency,
     _stock_from_label,
     _wb_product_url,
 )
@@ -107,7 +110,7 @@ async def _search_wildberries(query: str, limit: int) -> list[MarketOffer]:
 async def _search_yandex(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``yandex_search`` results.
 
-    ``price_rub`` is the everyday price and the only one that ranks; ``price_with_plus``
+    Only the everyday ``price_rub`` in RUB (or Yandex RUR) ranks; ``price_with_plus``
     needs paying with Yandex Pay (earlier Plus), so it rides along in a separate field, never ranked.
     """
     server = _host().SOURCES["yandex_market"]
@@ -115,8 +118,9 @@ async def _search_yandex(query: str, limit: int) -> list[MarketOffer]:
     begin_normalization()
     batch = OfferBatch([], response)
     for item in (getattr(response, "items", None) or [])[:limit]:
+        currency = _quote_currency("yandex_market", getattr(item, "currency", None))
         decision = decide_conditional_price(
-            "yandex_market", item.product_id, item.price_rub, item.price_with_plus, "subscription"
+            "yandex_market", item.product_id, item.price_rub, item.price_with_plus, "subscription", currency
         )
         batch.append(
             MarketOffer(
@@ -126,12 +130,13 @@ async def _search_yandex(query: str, limit: int) -> list[MarketOffer]:
                 title=item.title,
                 brand=item.brand,
                 seller=item.seller,
-                price_rub=decision.rank_price_rub,
+                currency=currency,
+                price_rub=decision.rank_price_rub if currency == "rub" else None,
                 price_native=item.price_rub if item.price_rub is not None else item.price_with_plus,
                 price_kind="regular"
                 if item.price_rub is not None
                 else ("subscription" if item.price_with_plus is not None else None),
-                price_with_subscription_rub=item.price_with_plus,
+                price_with_subscription_rub=item.price_with_plus if currency == "rub" else None,
                 rating=item.rating,
                 rating_count=item.rating_count,
                 in_stock=item.in_stock,
@@ -263,7 +268,7 @@ async def _search_avito(query: str, limit: int) -> list[MarketOffer]:
                 price_rub=item.price_rub,
                 rating=None,
                 rating_count=None,
-                in_stock=None,
+                in_stock=False if getattr(item, "availability", None) == "reserved" else None,
                 url=item.url or "",
             )
         )
@@ -493,15 +498,28 @@ async def _search_compday(query: str, limit: int, *, in_stock_only: bool | None 
     if pid is not None:
         target = next((item.url or pid for item, tile_pid, _ in tiles if tile_pid == pid), pid)
         seconds = host.SOURCE_TIMEOUT_S - (time.monotonic() - started) - 3.0
-        if seconds >= 5.0:
+        if seconds < 5.0:
+            problem = "time_budget"
+        else:
             try:
                 with span("card.verify"):
                     card = await asyncio.wait_for(server.compday_card(product_id_or_url=target), timeout=seconds)
-                everyday = _as_price(getattr(card, "price_rub", None))
-                card_cash = _as_price(getattr(card, "price_cash_rub", None))
-                card_in_stock = getattr(card, "in_stock", None)
-            except Exception:
-                pass
+            except TimeoutError:
+                problem = "timeout"
+            except Exception as exc:
+                failure = _source_error(exc)
+                problem = str(failure.get("error_code") or failure["status"])
+            else:
+                if getattr(card, "product_id", None) != pid:
+                    problem = "identity_mismatch"
+                elif (everyday := _as_price(getattr(card, "price_rub", None))) is None:
+                    problem = "no_regular_price"
+                else:
+                    card_cash = _as_price(getattr(card, "price_cash_rub", None))
+                    card_in_stock = getattr(card, "in_stock", None)
+                    problem = ""
+        if problem:
+            batch.warnings.append(f"compday_card_unread: compday/{pid}: {problem}; cash-only prices are not ranked")
     applied = False
     for item, tile_pid, cash in tiles:
         verified = tile_pid == pid and not applied and everyday is not None

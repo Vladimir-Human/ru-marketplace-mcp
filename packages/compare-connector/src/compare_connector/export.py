@@ -14,10 +14,13 @@ data-truth invariants:
 # START_MODULE_CONTRACT
 # PURPOSE: Format compare_prices and compare_basket models/dicts into safe Markdown, CSV and CLI table strings.
 # SCOPE: Pure formatting, CSV formula-injection neutralization, Markdown escaping, safe price/unit/customs display.
-# DEPENDS: stdlib collections.abc, csv, io, math, re, typing, urllib.parse.
-# LINKS: M-COMPARE-EXPORT; M-COMPARE; R-COMPARE-EXPORT.compare-formats; R-COMPARE-EXPORT.basket-formats; R-COMPARE-EXPORT.security-escaping; R-NO-FABRICATION.
+# DEPENDS: compare_connector.checkout_export, conditional_summary; stdlib collections.abc, csv, io, math, re, typing, urllib.parse.
+# LINKS: M-COMPARE-EXPORT; M-COMPARE; M-CHECKOUT-EXPORT; R-COMPARE-EXPORT.compare-formats; R-COMPARE-EXPORT.basket-formats; R-COMPARE-EXPORT.security-escaping; R-NO-FABRICATION.
+#        M-COMPARE-CONDITIONAL-SUMMARY; R-YANDEX-PAY-WORDING.text.
+# KEYWORDS: Yandex Pay, grocery discounts, first order, conditional price.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# _fmt_conditional: Use the same source-aware labels for a separate amount and a conditional-only native price.
 # sanitize_csv_cell: Neutralize CSV formula injection (=, +, -, @, tab, CR after optional whitespace) and flatten newlines.
 # escape_markdown_cell: Escape Markdown table/link/HTML delimiters and strip control/bidi characters.
 # format_compare_markdown: Render compare_prices response as a safe Markdown report with offers table.
@@ -37,6 +40,9 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 from urllib.parse import urlsplit
+
+from compare_connector.checkout_export import checkout_text, shelf_text
+from compare_connector.conditional_summary import format_condition_label
 
 EM_DASH = "—"
 
@@ -202,15 +208,21 @@ def _fmt_landed(offer: Mapping[str, Any]) -> str:
 
 
 def _fmt_conditional(offer: Mapping[str, Any], *, spaced: bool) -> str:
+    source = str(offer.get("source") or "").strip().lower()
+    subscription = "subscription"
+    if source in {"yandex_market", "yandex_eda", "lavka"}:
+        subscription = format_condition_label(source, "subscription")
     sub = _finite_float(offer.get("price_with_subscription_rub"))
     if sub is not None:
-        return f"{_fmt_num(sub, spaced=spaced)} ₽ (subscription)"
+        return f"{_fmt_num(sub, spaced=spaced)} ₽ ({subscription})"
     currency = str(offer.get("currency") or "rub").strip().lower()
     native = _finite_float(offer.get("price_native"))
     price_rub = _finite_float(offer.get("price_rub"))
     price_kind = str(offer.get("price_kind") or "").strip().lower()
     if currency != "rub" and native is not None:
         return f"{_fmt_num(native, spaced=spaced)} {currency.upper()}"
+    if price_kind == "subscription":
+        price_kind = subscription
     if native is not None and price_kind and price_kind != "regular":
         return f"{_fmt_num(native, spaced=spaced)} ₽ ({_clean_plain_text(price_kind)})"
     if native is not None and price_rub is None:
@@ -275,6 +287,7 @@ def format_compare_markdown(response: Any) -> str:
         lines.append(
             f"- Cheapest comparable: {escape_markdown_cell(best.get('source'))} — {_fmt_rub(best.get('price_rub'))}"
         )
+    lines.extend(f"- {line}" for line in shelf_text(data))
     lines.extend(
         [
             "",
@@ -354,6 +367,7 @@ def format_compare_table(response: Any, *, max_title_len: int = 48) -> str:
     query = _clean_plain_text(data.get("query")) or EM_DASH
     status = "complete" if data.get("complete") else "partial"
     head = f"Compare: {query} [{status}, {len(offers)} offers, spread {_fmt_rub(data.get('price_spread_rub'), allow_zero=True)}]"
+    head = "\n".join([head, *shelf_text(data)])
     return head + "\n" + _render_aligned_table(("#", "Source", "Title", "Price", "Unit Price", "Landed", "Stock"), rows)
 
 
@@ -409,6 +423,21 @@ def _split_label(data: Mapping[str, Any]) -> str:
     return f"partial {matched}/{len(rows)}: {amount}"
 
 
+def _basket_scope(data: Mapping[str, Any]) -> str:
+    # A split basket can cover every item even when some stores did not respond.
+    incomplete_item = any(_as_dict(item).get("complete") is False for item in data.get("items") or ())
+    if (
+        data.get("complete") is False
+        or incomplete_item
+        or any(
+            isinstance(note, str) and note.startswith(("partial:", "source_paused:"))
+            for note in data.get("warnings") or ()
+        )
+    ):
+        return "Incomplete comparison (responding sources only). "
+    return ""
+
+
 def _basket_caveats(data: Mapping[str, Any]) -> list[str]:
     return [
         _clean_plain_text(warning)
@@ -417,6 +446,8 @@ def _basket_caveats(data: Mapping[str, Any]) -> list[str]:
         and warning.startswith(
             (
                 "estimated_weight:",
+                "source_paused:",
+                "store_unconfirmed:",
                 "store_unknown:",
                 "substitution:",
                 "stock_conflict:",
@@ -431,10 +462,12 @@ def _basket_caveats(data: Mapping[str, Any]) -> list[str]:
 def format_basket_markdown(response: Any) -> str:
     """Format a ``compare_basket`` Pydantic model or dict as Markdown."""
     data = _as_dict(response)
+    if data.get("checkout") is not None:
+        return checkout_text(data, markdown=True)
     lines = [
         "## Basket Comparison",
         (
-            f"- Mode: `{escape_markdown_cell(data.get('sort_by') or 'price')}`"
+            f"- {_basket_scope(data)}Mode: `{escape_markdown_cell(data.get('sort_by') or 'price')}`"
             f" | Best single store: {escape_markdown_cell(_single_store_label(data))}"
             f" ({_fmt_rub(data.get('best_single_store_total_rub'))})"
             f" | Split total: {_split_label(data)}"
@@ -545,6 +578,8 @@ def format_basket_csv(response: Any) -> str:
 def format_basket_table(response: Any, *, max_title_len: int = 44) -> str:
     """Format a ``compare_basket`` Pydantic model or dict as aligned CLI tables."""
     data = _as_dict(response)
+    if data.get("checkout") is not None:
+        return checkout_text(data, markdown=False)
     item_rows: list[list[str]] = []
     for raw_item in data.get("items") or ():
         item = _as_dict(raw_item)
@@ -560,6 +595,7 @@ def format_basket_table(response: Any, *, max_title_len: int = 44) -> str:
             ]
         )
     head = (
+        f"{_basket_scope(data)}"
         f"Basket ({_clean_plain_text(data.get('sort_by')) or 'price'}): "
         f"single={_single_store_label(data)} "
         f"({_fmt_rub(data.get('best_single_store_total_rub'))}) | "

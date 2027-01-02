@@ -264,6 +264,31 @@ def test_card_only_promo_never_leaks_into_everyday_price_rub() -> None:
 
 
 @pytest.mark.req("R-GLOBUS-CONNECTOR.prices", "R-NO-FABRICATION")
+@pytest.mark.parametrize("card_first", [False, True])
+def test_a_lower_bulk_badge_cannot_make_a_card_tier_an_everyday_price(card_first: bool) -> None:
+    bulk = {"type": 4, "display_text": "129,00 ₽", "additional_text": "от 3 шт"}
+    card = {"type": 4, "display_text": "149,00 ₽", "additional_text": "по карте от 2 шт"}
+    raw = {"id": "713696_ST", "active": True, "price": 14900, "cost": None}
+
+    # A card requirement on a genuinely separate lower tier does not apply to the main price.
+    separate, _ = parser.extract_pricing({**raw, "price": 19900, "badges": [card]})
+    assert (separate.price_rub, separate.card_price_rub) == (199, None)
+    assert (separate.wholesale_price_rub, separate.wholesale_min_qty, separate.promotion_scope) == (
+        149,
+        2,
+        "card_and_quantity",
+    )
+
+    badges = [card, bulk] if card_first else [bulk, card]
+    pricing, warnings = parser.extract_pricing({**raw, "badges": badges})
+    assert pricing.price_rub is None
+    assert pricing.card_price_rub == 149
+    assert (pricing.wholesale_price_rub, pricing.wholesale_min_qty) == (129, 3)
+    assert pricing.promotion_scope == "unknown"
+    assert any(w.startswith("card_only_price:") for w in warnings)
+
+
+@pytest.mark.req("R-GLOBUS-CONNECTOR.prices", "R-NO-FABRICATION")
 @pytest.mark.parametrize("bad_kopecks", [0, -100, True, False, float("nan"), float("inf"), 10**400, "1234", None])
 def test_invalid_zero_or_bool_kopecks_never_fabricates_price(bad_kopecks: Any) -> None:
     raw = {

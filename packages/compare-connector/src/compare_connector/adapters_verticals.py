@@ -5,13 +5,16 @@
 # SCOPE: Per-source _search_* adapters preserving dosage/pack/DIY unit labels and separating conditional club/loyalty/booking/aggregator prices.
 # DEPENDS: compare_connector.adapt, compare_connector.decide, compare_connector.models_output, host module via compare_connector.adapters._host; compare_connector.isolation.
 # LINKS: M-COMPARE-ADAPTERS-VERTICALS; M-COMPARE; R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; M-COMPARE-ISOLATION; R-TRACING.stages.
+#        M-DOMLENTA-PARSER; R-DOMLENTA-CONNECTOR.prices; R-COMPARE-UNIT-PRICE.offer-fields; R-COMPARE-BASKET.lines.
+# KEYWORDS: KGM, LTR, ST, shelf rate, sale increment.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _pharmacy_title: Keep explicit dosage & pack count visible in title so compare never conflates packs.
 # _title_with_diy_unit: Append non-piece DIY selling units (м², уп., упак., кор., м.п., л, кг) when absent from title.
 # _search_uteka/_search_zdravcity/_search_eapteka/_search_apteka: Pharmacy adapters.
 # _search_chitaigorod/_search_petrovich/_search_vseinstrumenti/_search_goldapple: Books, DIY, and beauty adapters.
-# _search_domlenta/_search_baucenter/_search_maxidom/_search_lemanapro: DIY chain adapters.
+# _search_domlenta: Carry the primary kg/l rate separately from the size in the title.
+# _search_baucenter/_search_maxidom/_search_lemanapro: Other DIY chain adapters.
 # VERTICAL_SEARCH_IMPLS: Source-name -> adapter mapping merged into _SEARCH_IMPLS.
 # END_MODULE_MAP
 
@@ -23,7 +26,7 @@ from compare_connector.adapt import OfferBatch, _as_price
 from compare_connector.adapters import _host
 from compare_connector.decide import decide_conditional_price
 from compare_connector.isolation import begin_normalization
-from compare_connector.models_output import MarketOffer
+from compare_connector.models_output import MarketOffer, SaleTerms
 
 SearchAdapter = Callable[[str, int], Awaitable[list[MarketOffer]]]
 
@@ -303,14 +306,20 @@ async def _search_domlenta(query: str, limit: int) -> list[MarketOffer]:
         everyday = _as_price(item.price_rub)
         club = _as_price(getattr(item, "club_price_rub", None))
         decision = decide_conditional_price("domlenta", pid, everyday, club, "loyalty")
+        price_unit = getattr(item, "price_unit", "")
+        # KGM/LTR are already rates, not the price of the pack named in the title. No sale step is reported.
+        rate_unit = {"кг": "kg", "л": "l"}.get(price_unit)
         batch.append(
             MarketOffer(
                 source="domlenta",
                 product_id=pid,
-                title=_title_with_diy_unit(item.title, getattr(item, "price_unit", "")),
+                title=_title_with_diy_unit(item.title, price_unit),
                 brand=item.brand or "",
                 seller="ДОМ Лента",
                 price_rub=decision.rank_price_rub,
+                unit_price_unit=rate_unit,
+                unit_price_rub=decision.rank_price_rub if rate_unit else None,
+                sale_terms=SaleTerms(basis="weight_step" if rate_unit else "pack"),
                 price_native=everyday if everyday is not None else club,
                 price_kind="regular" if everyday is not None else ("loyalty" if club is not None else None),
                 rating=None,

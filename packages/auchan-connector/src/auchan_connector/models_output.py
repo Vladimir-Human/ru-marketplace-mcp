@@ -20,13 +20,15 @@ Grocery price-truth invariants:
 # PURPOSE: Define typed search, card, metadata, and tri-state selfcheck responses for Auchan.
 # SCOPE: Public Pydantic output schemas with grocery price/unit separation and zero personal fields.
 # DEPENDS: mcp_core.models, mcp_core.sources; pydantic BaseModel/Field; stdlib typing.
-# LINKS: M-AUCHAN; M-MODELS; M-SOURCES; R-NO-FABRICATION; R-MARKETPLACE-PRICE-WORDING; R-NO-PERSONAL-DATA.
+# LINKS: M-AUCHAN; M-MODELS; M-SOURCES; R-NO-FABRICATION; R-MARKETPLACE-PRICE-WORDING; R-NO-PERSONAL-DATA; R-GROCERY-LOCATION.evidence.
+#        R-AUCHAN-CONNECTOR.prices; R-COMPARE-BASKET.lines.
+# KEYWORDS: package_display, conflicting labels, range endpoints.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # MetaOut: Provenance and health metadata with extraction mode.
 # AuchanSpecOut: One product specification label/value pair.
 # AuchanNutritionOut: Per-100g nutrition block (kcal, proteins, fats, carbohydrates).
-# AuchanProductOut: One Auchan search listing item with separated regular/card/deli/unit prices.
+# AuchanProductOut: Separate regular/card/deli/unit prices and retain rejected pack evidence internally.
 # AuchanSearchResponse: Search response with match counter and validation metadata.
 # AuchanCardResponse: Full product detail including nutrition, specs, EAN, and store availability.
 # AuchanSelfcheckEntry/AuchanSelfcheckResponse: Tri-state drift canary outputs.
@@ -70,6 +72,8 @@ class AuchanNutritionOut(BaseModel):
 class AuchanProductOut(BaseModel):
     """One Auchan catalog or search product row."""
 
+    quoted_store_id: int | None = Field(default=None, exclude=True, description="Stock row storeId, not merchantId.")
+    ambiguous_pack: bool = Field(default=False, exclude=True, repr=False)
     offer_id: str = Field(default="", description="Store-scoped Auchan offer identifier.")
     product_id: str = Field(default="", description="Global Auchan catalog product identifier.")
     code: str = Field(default="", description="URL slug under /product/<code>/ — pass to auchan_card for full detail.")
@@ -203,6 +207,7 @@ class AuchanCardResponse(BaseModel):
     gima_id: str = Field(default="", description="Auchan internal article code (gimaId).")
     ean: str = Field(default="", description="Primary EAN/barcode reported by Auchan.")
     merchant_id: int = Field(default=3, description="Auchan hypermarket merchantId queried.")
+    quoted_store_id: int | None = Field(default=None, exclude=True, description="Stock node, not merchantId.")
     title: str = Field(default="", description="Product title from the card.")
     brand: str = Field(default="", description="Brand label from the card.")
     category: str = Field(default="", description="Category breadcrumb path.")

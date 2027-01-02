@@ -11,12 +11,14 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Drive owned tabs in the operator's authenticated Chrome over CDP.
-# SCOPE: Dedicated-profile autostart, loopback fallback port reuse/selection, Playwright/raw fallback, host policy, snapshots and opt-in Ozon OS identity.
-# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,lifecycle,raw_targets; stdlib.
-# LINKS: M-CHROME-CDP; M-CDP-PORT; M-BROWSER-LIFECYCLE; R-MANAGED-LIFECYCLE; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4.
+# SCOPE: Guarded provider dispatch; dedicated-profile autostart, fallback port reuse, Playwright/raw CDP, host policy, snapshots and opt-in Ozon OS identity.
+# KEYWORDS: ignored close, repeated cancellation, late document refusal, child frame.
+# DEPENDS: Optional Playwright and websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,lifecycle,providers,raw_targets; stdlib.
+# LINKS: M-CHROME-CDP; M-CDP-PORT; M-BROWSER-LIFECYCLE; R-MANAGED-LIFECYCLE; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4; M-PROVIDERS; R-BROWSER-PROVIDER; R-TRACING.stages.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # PageLike: Specify the evaluate/url surface shared by both page implementations.
+# is_navigation_context_loss: Recognize only the SDK error for an evaluation interrupted by navigation.
 # _start_chrome_with_cdp: Spawn a dedicated-profile Chrome on loopback, off-screen only when asked.
 # _wait_for_cdp_port: Bounded wait for a spawned Chrome to answer DevTools discovery.
 # _unbound_reason: Name why the port stayed silent from the spawned process: hand-off (exit 0), failed start, or still running.
@@ -48,9 +50,9 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 # open_tabs: Open pages in new tabs over browser-level CDP; never navigates or closes an existing tab.
 # _validate_ozon_compat_url: Limit opt-in OS identity to exact HTTPS Ozon origins, initially and before handback.
 # _windows_chrome_ua_override: Derive Windows OS presentation from Chrome's actual UA, preserving native brands/version.
-# _raw_cdp_page: Create, attach, navigate and finally close one exact raw target.
+# _raw_cdp_page: Keep the browser attached through bounded close confirmation, even on repeated cancellation.
 # open_owned_popup: Open a raw-CDP popup from an owned page, attribute it by openerId and close only it.
-# _raw_owned_popup: Budget, open, status- and host-check one owned popup; the live-budget hook point.
+# _raw_owned_popup: Live-budget hook; check the final host and latest main-document status before yielding.
 # _acquire_navigation_permit: Take a navigation permit; an open host breaker is rate_limited.
 # _new_tab: Claim a created target ID and close it if cancellation prevents handback.
 # _playwright_page: Open, early-fail stalled 429s before commit, and shield/confirm tab closure on Playwright.
@@ -75,13 +77,10 @@ import sys
 import threading
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any, Literal, Protocol
 from urllib.parse import urlsplit, urlunsplit
-
-from playwright.async_api import Browser, BrowserContext, Page, async_playwright
-from playwright.async_api import TimeoutError as _PlaywrightTimeoutError
 
 from mcp_core.errors import ConnectorError, ErrorCode, TransportDownError, raise_tool_error
 from mcp_core.redact import redact_error_text
@@ -91,28 +90,33 @@ from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_bu
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
 from mcp_core.transport.raw_targets import close_target
 
-# websockets ships with the cdp extra; stay importable without it (the raw-CDP
-# fallback raises a clear error instead).
-_websockets: Any = None
-try:
-    import websockets as _websockets_module
+# Trusted page adapters share the navigation guards and budget, not the CDP dependencies.
+async_playwright = None
+with suppress(ImportError):
+    from playwright.async_api import Browser, BrowserContext, Page
+    from playwright.async_api import Error as _PlaywrightError
+    from playwright.async_api import TimeoutError as _PlaywrightTimeoutError
+    from playwright.async_api import async_playwright as _start_playwright
 
-    _websockets = _websockets_module
-except ImportError:  # pragma: no cover - exercised only without the cdp extra
-    _websockets = None
+    async_playwright = _start_playwright
+
+_websockets: Any = None
+with suppress(ImportError):
+    import websockets as _websockets
 
 
 class PageLike(Protocol):
-    """What the connectors actually use from an opened tab.
-
-    Both a Playwright ``Page`` and the raw-CDP fallback page satisfy it, which
-    is what lets ``open_page`` fall back transparently.
-    """
+    """The connector surface shared by Playwright, raw CDP and trusted page adapters."""
 
     @property
     def url(self) -> str: ...
 
     async def evaluate(self, expression: str, arg: object = None) -> Any: ...
+
+
+def is_navigation_context_loss(exc: Exception) -> bool:
+    message = "Execution context was destroyed, most likely because of a navigation"
+    return async_playwright is not None and isinstance(exc, _PlaywrightError) and message in str(exc)
 
 
 _LOOPBACK_HOSTS = cdp_port.LOOPBACK_HOSTS
@@ -639,6 +643,8 @@ class _CdpConnectTimeout(TransportDownError, RuntimeError):
 @asynccontextmanager
 async def get_browser() -> AsyncIterator[Browser]:
     """Connect to the operator's Chrome over CDP, auto-starting it if needed."""
+    if async_playwright is None:
+        raise TransportDownError("Playwright unavailable for Chrome CDP")
     state = (await asyncio.to_thread(_probe_active_cdp)).state
     if state is not CdpPortState.READY:
         # A HELD answer may be a Chrome another call is starting now: _ensure_cdp_running
@@ -660,6 +666,8 @@ async def get_browser() -> AsyncIterator[Browser]:
 @asynccontextmanager
 async def _attach_browser() -> AsyncIterator[Browser]:
     """Attach after readiness has been checked, without starting Chrome."""
+    if async_playwright is None:
+        raise TransportDownError("Playwright unavailable for Chrome CDP")
     async with async_playwright() as p:
         try:
             with span("cdp.attach"):
@@ -1129,7 +1137,7 @@ async def capture_owned_viewport(page: PageLike) -> dict[str, Any]:
         async with asyncio.timeout(_RAW_CONNECT_TIMEOUT_S):
             if isinstance(page, _RawCdpPage):
                 send = page._send
-            elif isinstance(page, Page):
+            elif async_playwright is not None and isinstance(page, Page):
                 session = await page.context.new_cdp_session(page)
                 send = session.send
             else:
@@ -1260,7 +1268,7 @@ async def reveal_owned_page(page: PageLike) -> bool:
             if isinstance(page, _RawCdpPage):
                 send = page._send
                 target_id = page._target_id
-            elif isinstance(page, Page):
+            elif async_playwright is not None and isinstance(page, Page):
                 session = await page.context.new_cdp_session(page)
                 send = session.send
                 target_id = (await send("Target.getTargetInfo"))["targetInfo"]["targetId"]
@@ -1269,7 +1277,7 @@ async def reveal_owned_page(page: PageLike) -> bool:
             info = await send("Browser.getWindowForTarget", {"targetId": target_id})
             window_id = info["windowId"]
             await _move_window_on_screen(send, window_id, info.get("bounds", {}), {"left": 80, "top": 80})
-            if isinstance(page, Page):
+            if async_playwright is not None and isinstance(page, Page):
                 await page.bring_to_front()
             else:
                 await send("Page.bringToFront")
@@ -1595,9 +1603,7 @@ async def _raw_cdp_page(
         if not isinstance(target_id, str) or not target_id:
             raise RuntimeError("CDP Target.createTarget returned no targetId")
 
-        # Keep the browser connection alive until the owned target is closed.
-        # Discovery and page attachment may fail before there is a page socket
-        # through which to clean up, so ownership starts at createTarget.
+        # Ownership starts at createTarget, before discovery or page attachment can fail.
         try:
             import urllib.request
 
@@ -1641,13 +1647,22 @@ async def _raw_cdp_page(
                     await asyncio.to_thread(_hide_chrome_windows)
                 yield page
         finally:
-            try:
-                # Chrome may answer the first close with success and keep the tab (R-CDP-SIM-S4).
-                await asyncio.wait_for(
-                    close_target(browser._send, target_id, timeout_s=_RAW_CONNECT_TIMEOUT_S), timeout=_TAB_OP_TIMEOUT_S
-                )
-            except Exception:
-                pass
+            # Chrome can ignore a close. Keep one deadline through every cancellation until confirmed or exhausted.
+            close = close_target(browser._send, target_id, timeout_s=_RAW_CONNECT_TIMEOUT_S)
+            cleanup = asyncio.create_task(asyncio.wait_for(close, timeout=_TAB_OP_TIMEOUT_S))
+            cancelled: asyncio.CancelledError | None = None
+            while True:
+                try:
+                    await asyncio.shield(cleanup)
+                    break
+                except asyncio.CancelledError as exc:
+                    if cleanup.cancelled():
+                        raise
+                    cancelled = cancelled or exc
+                except Exception:
+                    break
+            if cancelled is not None:
+                raise cancelled
             # Closing the tab un-hides the app again; tuck it away between calls.
             if STEALTH and sys.platform in ("win32", "darwin"):
                 await asyncio.to_thread(_hide_chrome_windows)
@@ -1725,13 +1740,10 @@ async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
     * The URL is host-checked before the open. The open takes a
       ``navigation_budget`` permit for the URL's host, as ``open_page`` does,
       and gives it back once the document is up (before the yield) or on error.
-    * The main document's HTTP status is observed (``Network.responseReceived``
-      for the main frame, else the document's own navigation timing); a
-      refusing status raises ``NavBlocked`` and is reported to the breaker, so a
-      403/429 page is a transport refusal, not content to parse.
-    * The main-frame URL is host-checked while it loads, again right before
-      the yield (a redirect may land while ``readyState`` is awaited) and once
-      more on exit.
+    * The latest main-frame Document response through the final URL check
+      takes precedence over navigation timing. A refusal raises ``NavBlocked``
+      and is reported to the breaker before the caller can extract content.
+    * Host checks cover loading, the last redirect before yield and exit.
     * Cleanup always looks for owned targets at least once, then closes them;
       discovery and closing share one deadline. It also covers a popup that
       arrives after a failed or cancelled open.
@@ -1839,18 +1851,14 @@ async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
                                 if await page.evaluate("() => document.readyState") == "complete":
                                     break
                             await asyncio.sleep(0.1)
-                        timing = None
-                        if page._document_status is None:
-                            # The document may have arrived before Network was
-                            # enabled on this freshly attached target.
-                            timing = await page.evaluate(_NAVIGATION_STATUS_JS)
+                        # The response may predate Network.enable on a new popup.
+                        timing = await page.evaluate(_NAVIGATION_STATUS_JS) if page._document_status is None else None
+                        # The final frame-tree read can deliver both a redirect and a newer document status.
+                        final = await current_page_url(page)
+                        _check_final_host(final, allowed_hosts)
                         status = page._document_status
                         if status is None and isinstance(timing, int) and not isinstance(timing, bool) and timing > 0:
                             status = timing
-                        # A redirect can land while readyState or timing is awaited:
-                        # the URL checked above is not necessarily the page we yield.
-                        final = await current_page_url(page)
-                        _check_final_host(final, allowed_hosts)
                     if status in _NAV_FAIL_STATUSES:
                         raise NavBlocked(status, final)
                     permit.ok()
@@ -2160,10 +2168,9 @@ class NavigationPolicyError(RuntimeError):
         super().__init__("CDP navigation left the allowed host policy")
 
 
-@lifecycle.browser_context
 @asynccontextmanager
 # START_CONTRACT: open_page
-# PURPOSE: Yield one owned authenticated page with bounded navigation and cleanup.
+# PURPOSE: Yield one compatible provider’s page with the existing guarded CDP default and bounded cleanup.
 # INPUTS: HTTP(S) URL, settle delay, host policy, positive finite navigation timeout and opt-in wait_for_dom_parsed.
 # TIMEOUT: Source override wins over CHROME_NAV_TIMEOUT_MS; absent global default is 20000ms.
 # RECHECK: Main-document 401/403 get one bounded main-frame reload wait (R-CDP-NAV-TIMEOUT.antibot-recheck).
@@ -2179,13 +2186,12 @@ async def open_page(
     ozon_windows_compat: bool = False,
     wait_for_dom_parsed: bool = False,
 ) -> AsyncIterator[PageLike]:
-    """Open a tab on ``url`` in the operator's Chrome, yield it, then close it.
+    """Open one owned tab via the selected provider (by default, the operator’s CDP Chrome).
 
     Enforces http(s) scheme + explicit ``allowed_hosts`` (before open and after
     redirects), acquires a host/global ``navigation_budget`` permit for the
-    navigation phase (releasing before yield), rechecks 401/403 once, raises
-    ``NavBlocked`` on failed main-document statuses, and falls back to raw CDP
-    when Playwright attach times out.
+    navigation phase (releasing before yield). CDP retains its 401/403 recheck
+    and raw fallback on attach timeout. A refusal never switches providers.
     """
     low = (url or "").strip().lower()
     if not (low.startswith("http://") or low.startswith("https://")):
@@ -2199,59 +2205,54 @@ async def open_page(
     initial_host = urlsplit(url).hostname
 
     timeout_ms = _navigation_timeout_ms(navigation_timeout_ms)
-    # An open host breaker is rate_limited with retry_after_s (R-CDP-HOST-PAUSE).
-    permit = await _acquire_navigation_permit(initial_host or "")
-    stack = AsyncExitStack()
-    page: PageLike
-    page_options: dict[str, Any] = {"navigation_timeout_ms": timeout_ms, "allowed_hosts": host_policy}
-    if ozon_windows_compat:
-        page_options["ozon_windows_compat"] = True
-    if wait_for_dom_parsed:
-        page_options["wait_for_dom_parsed"] = True
-    try:
+    from mcp_core.transport.providers import prepare_provider_page
+
+    prepared = prepare_provider_page(
+        url,
+        wait_ms,
+        allowed_hosts=host_policy,
+        navigation_timeout_ms=timeout_ms,
+        ozon_windows_compat=ozon_windows_compat,
+        wait_for_dom_parsed=wait_for_dom_parsed,
+    )
+    # The managed provider retains the same lease from before queuing until tab cleanup.
+    # An independent browser must neither reserve nor inspect that dedicated profile.
+    with prepared.lease():
+        # An open host breaker is rate_limited with retry_after_s (R-CDP-HOST-PAUSE).
+        permit = await _acquire_navigation_permit(initial_host or "")
+        stack = AsyncExitStack()
         try:
-            page = await stack.enter_async_context(_playwright_page(url, wait_ms, **page_options))
-        except _CdpConnectTimeout as attach_exc:
-            try:
-                page = await stack.enter_async_context(_raw_cdp_page(url, wait_ms, **page_options))
-            except (NavBlocked, NavigationPolicyError):
-                raise
-            except Exception as raw_exc:
-                # Keep the attach diagnosis (open tab count) in what the
-                # operator sees; the raw error alone hides the likely cause.
-                raise TransportDownError(
-                    f"{attach_exc} The raw-CDP fallback failed too: {type(raw_exc).__name__}: {str(raw_exc)[:160]}"
-                ) from raw_exc
-        _check_final_host(page.url, host_policy)
-        if ozon_windows_compat:
-            try:
-                _validate_ozon_compat_url(page.url)
-            except ValueError as exc:
-                raise NavigationPolicyError(page.url, _OZON_COMPAT_HOSTS) from exc
-        permit.ok()
-    except NavBlocked as exc:
-        # The host actively refused the main document: that is the signal the
-        # breaker counts.
-        permit.refused(exc.status)
-        await stack.aclose()
-        raise
-    except NavigationPolicyError:
-        # We refused the navigation, not the host: neither blame it (refused) nor
-        # credit it (ok — which would wipe its refusal record and close an open
-        # breaker on an event we caused).
-        permit.neutral()
-        await stack.aclose()
-        raise
-    except BaseException:
-        await stack.aclose()
-        raise
-    finally:
-        permit.release()
-    try:
-        with span("browser.session"):
-            yield page
-    finally:
-        await stack.aclose()
+            page = await prepared.enter(stack)
+            _check_final_host(page.url, host_policy)
+            if ozon_windows_compat:
+                try:
+                    _validate_ozon_compat_url(page.url)
+                except ValueError as exc:
+                    raise NavigationPolicyError(page.url, _OZON_COMPAT_HOSTS) from exc
+            permit.ok()
+        except NavBlocked as exc:
+            # The host actively refused the main document: that is the signal the
+            # breaker counts.
+            permit.refused(exc.status)
+            await stack.aclose()
+            raise
+        except NavigationPolicyError:
+            # We refused the navigation, not the host: neither blame it (refused) nor
+            # credit it (ok — which would wipe its refusal record and close an open
+            # breaker on an event we caused).
+            permit.neutral()
+            await stack.aclose()
+            raise
+        except BaseException:
+            await stack.aclose()
+            raise
+        finally:
+            permit.release()
+        try:
+            with span("browser.session"):
+                yield page
+        finally:
+            await stack.aclose()
 
 
 # END_BLOCK_OWNED_NAVIGATION

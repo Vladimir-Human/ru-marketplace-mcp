@@ -16,6 +16,18 @@ Requirement-derived (owner study 2026-11-02, defects R01 and R02):
 The pages below are synthetic but shaped like the captured markup — a
 first-screen ``data-zone-data`` snippet and a ``data-apiary`` product patch —
 so the public tools meet the same shapes they meet live.
+
+START_MODULE_CONTRACT
+PURPOSE: Verify native Yandex money parsing, price roles and card cache admission.
+SCOPE: Offline search and card calls, including recovery and scoped refresh.
+DEPENDS: pytest; mcp_core.cache,offer_context; yandex_connector.server; comparison adapter.
+LINKS: M-YANDEX; R-YANDEX-MONEY-PARSING; R-YANDEX-PRICE-ROLE; R-YANDEX-CACHE-CONTENT; R-CACHE-VALIDATED.recovery.
+END_MODULE_CONTRACT
+START_MODULE_MAP
+card_page: Build a product patch with an optional regular price.
+test_card_without_everyday_price_never_seeds_or_replaces_cache: Verify public reads through the HTML cache.
+_public_native_and_comparison: Exercise preferred prices through both public tools.
+END_MODULE_MAP
 """
 
 from __future__ import annotations
@@ -285,6 +297,45 @@ async def test_card_with_an_explicit_regular_price_keeps_it(monkeypatch):
     assert card.price_with_plus == 900.0
     assert card.meta.healthy is True
     assert card.meta.warnings == []
+
+
+@pytest.mark.req(
+    "R-YANDEX-CACHE-CONTENT", "R-YANDEX-PRICE-ROLE", "R-CACHE-VALIDATED.recovery", "R-OFFER-FRESHNESS.cache"
+)
+@pytest.mark.parametrize("refresh", [False, True], ids=["cold", "refresh"])
+async def test_card_without_everyday_price_never_seeds_or_replaces_cache(monkeypatch, refresh):
+    """A Pay-only page is useful to this caller, not reusable as a verified card."""
+    from mcp_core.cache import TTLCache
+    from mcp_core.offer_context import observe_offers
+
+    calls = []
+    page = card_page(regular=1200)
+
+    async def fake_get(client, url, **kwargs):
+        calls.append(url)
+        return 200, page
+
+    monkeypatch.setenv("YANDEX_MARKET_API_MODE", "web")
+    monkeypatch.setattr(server, "get_text_with_retries", fake_get)
+    monkeypatch.setattr(server, "_cache", TTLCache(ttl_s=180, clock=lambda: 0.0))
+    if refresh:
+        assert (await server.yandex_card("123456")).price_rub == 1200.0
+
+    page = card_page()
+    with observe_offers(refresh=refresh):
+        partial = await server.yandex_card("123456")
+    assert partial.price_rub is None
+    assert partial.price_with_plus == 900.0
+    assert partial.meta.healthy is False
+    assert any(w.startswith("no_everyday_price:") for w in partial.meta.warnings)
+
+    page = card_page(regular=1200)
+    recovered = await server.yandex_card("123456")
+    assert recovered.price_rub == 1200.0
+    assert recovered.price_with_plus == 900.0
+    assert recovered.meta.healthy is True
+    assert (await server.yandex_card("123456")).price_rub == 1200.0
+    assert len(calls) == 2 and calls[0] == calls[1]
 
 
 # START_BLOCK_PREPUBLICATION_PREFERRED_PRICE

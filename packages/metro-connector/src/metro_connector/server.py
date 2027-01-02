@@ -24,10 +24,12 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # START_MODULE_CONTRACT
 # PURPOSE: Expose read-only Metro grocery search, product cards (with wholesale tiers and reviews), and CLI selfcheck.
 # SCOPE: Paced bounded GraphQL HTTPS reads, strict article/slug/page-host validation, validated caching, tri-state selfcheck.
-# DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/http/logging/output_schema/pacing/redact/resilience/resources/tracing; parser; models_output; settings.
-# LINKS: M-METRO; M-METRO-PARSER; M-HTTP-TIER; M-TRACING; R-TRACING.stages; R-NO-FABRICATION; R-INPUT-TRUST; R-NO-PERSONAL-DATA; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-STDOUT.
+# DEPENDS: FastMCP; httpx; mcp_core grocery_location/transport/cache/errors/http/logging/output_schema/pacing/redact/resilience/resources/tracing; parser; models_output; settings.
+# LINKS: M-METRO; M-METRO-PARSER; M-HTTP-TIER; M-TRACING; R-TRACING.stages; R-NO-FABRICATION; R-INPUT-TRUST; R-NO-PERSONAL-DATA; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-STDOUT; R-GROCERY-LOCATION.evidence.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# _checked_card: Withhold conflicting store quotes from the response and cache.
+# _search_warnings: Validate the quoted points against the requested store before returning or caching results.
 # _request_raw: Bounded retried POST helper for supergraph.metro-cc.ru/graphql (no retry on 429/4xx).
 # _decode_json: Classify HTTP status and JSON syntax into typed ToolErrors.
 # metro_search: Paginated Metro GraphQL search with single-unit vs wholesale-tier separation.
@@ -62,6 +64,7 @@ from mcp_core.errors import (
     raise_tool_error,
     raise_tool_error_from,
 )
+from mcp_core.grocery_location import store_quote_warnings
 from mcp_core.http import parse_retry_after
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
@@ -368,23 +371,27 @@ async def _post_graphql(
 # START_BLOCK_VALIDATION
 
 
-def _card_warnings(card: dict[str, Any]) -> list[str]:
-    warnings: list[str] = []
-    if card.get("price_rub") is None:
+def _checked_card(card: dict[str, Any], store_id: int) -> tuple[dict[str, Any], list[str]]:
+    warnings = store_quote_warnings("metro", store_id, [card.get("quoted_store_id")])
+    if warnings:
+        # Follow-ups can compare price_rub directly, without looking at meta.healthy.
+        card = parser.without_stock_quote(card)
+    elif card.get("price_rub") is None:
         if card.get("in_stock") is False:
             warnings.append("info:out_of_stock_no_price: item is unavailable or out of stock at this Metro store")
         else:
             warnings.append("no_price: no usable single-unit online price on the card")
     warnings.extend(R.validate_offer(card, require_title=True))
-    return warnings
+    return card, warnings
 
 
-def _search_warnings(items: list[MetroProductOut]) -> list[str]:
+def _search_warnings(items: list[MetroProductOut], store_id: int) -> list[str]:
     if not items:
         return []
     rows = [it.model_dump() for it in items]
     active_rows = [row for row in rows if row.get("in_stock") is not False]
-    warnings = R.validate_items(rows, require_title=True, absent_price=None)
+    warnings = store_quote_warnings("metro", store_id, (it.quoted_store_id for it in items))
+    warnings.extend(R.validate_items(rows, require_title=True, absent_price=None))
     if active_rows:
         if all(R.coerce_price(row.get("price_rub")) is None for row in active_rows):
             warnings.append("no_prices_on_page")
@@ -393,7 +400,7 @@ def _search_warnings(items: list[MetroProductOut]) -> list[str]:
     return warnings
 
 
-def _cacheable_search(payload: Any) -> bool:
+def _cacheable_search(payload: Any, *, store_id: int) -> bool:
     try:
         parsed = parser.parse_search_payload(payload)
         if parsed["status"] == "empty":
@@ -403,17 +410,18 @@ def _cacheable_search(payload: Any) -> bool:
         items: list[MetroProductOut] = parsed["items"]
         if not items or all(not it.title for it in items):
             return False
-        return not R.health_warnings(_search_warnings(items))
+        return not R.health_warnings(_search_warnings(items, store_id))
     except Exception:
         return False
 
 
-def _cacheable_card(payload: Any, field_name: str, field_value: str) -> bool:
+def _cacheable_card(payload: Any, field_name: str, field_value: str, *, store_id: int) -> bool:
     try:
         parsed = parser.parse_card_payload(payload, expected_field=field_name, expected_value=field_value)
         if parsed["status"] != "ok" or not parsed["card"]:
             return False
-        return not R.health_warnings(_card_warnings(parsed["card"]))
+        _, warnings = _checked_card(parsed["card"], store_id)
+        return not R.health_warnings(warnings)
     except Exception:
         return False
 
@@ -497,7 +505,7 @@ async def metro_search(
             query=_SEARCH_QUERY,
             variables={"text": text, "storeId": sid, "from": offset, "size": limit, "sort": gql_sort},
             cache_key=cache_key,
-            validator=_cacheable_search,
+            validator=lambda body: _cacheable_search(body, store_id=sid),
         )
         with span("extract"):
             parsed = parser.parse_search_payload(payload)
@@ -527,7 +535,7 @@ async def metro_search(
         if parsed["status"] == "empty" or not items:
             warnings.append(f"info:no_results: Metro found no products for {text!r}")
         else:
-            warnings.extend(_search_warnings(items))
+            warnings.extend(_search_warnings(items, sid))
 
         log_event("metro_search.done", query=text, store_id=sid, returned=len(items), total=total)
         return MetroSearchResponse(
@@ -615,7 +623,7 @@ async def metro_card(
             query=_CARD_QUERY,
             variables={"storeId": sid, "field": field_name, "value": field_value},
             cache_key=cache_key,
-            validator=lambda body: _cacheable_card(body, field_name, field_value),
+            validator=lambda body: _cacheable_card(body, field_name, field_value, store_id=sid),
         )
         with span("extract"):
             parsed = parser.parse_card_payload(payload, expected_field=field_name, expected_value=field_value)
@@ -630,8 +638,7 @@ async def metro_card(
                         provider="metro",
                     )
                 )
-        card = parsed["card"]
-        warnings = _card_warnings(card)
+        card, warnings = _checked_card(parsed["card"], sid)
         log_event("metro_card.done", article=card.get("article"), store_id=sid, price=card.get("price_rub"))
         return MetroCardResponse(
             store_id=sid,

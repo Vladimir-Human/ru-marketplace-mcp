@@ -157,6 +157,29 @@ def test_wholesale_bulk_tier_and_zero_prices_stay_separate() -> None:
     assert parsed["items"][2]["card_price_rub"] is None
 
 
+@pytest.mark.req("R-NO-FABRICATION", "R-LENTA-CONNECTOR.prices")
+@pytest.mark.parametrize(
+    ("tiers", "field", "whole"),
+    [
+        ("quantityDiscount", "quantity", 2),
+        ("quantityDiscountPromo", "minQuantity", 2.0),
+        ("quantityDiscount", "fromQuantity", "2"),
+    ],
+)
+def test_piece_discount_requires_an_exact_minimum(tiers: str, field: str, whole: int | float | str) -> None:
+    raw = load_json("search_milk.json")["items"][0]
+    raw["features"]["isPersonalPrice"] = False
+    raw["prices"].update(price=10_000, priceRegular=10_000, isLoyaltyCardPrice=False, isSubscriptionPrice=False)
+
+    for minimum, expected in ((whole, (2, 70.0, "quantity")), (2.5, (None, None, "unknown"))):
+        raw[tiers] = [{field: minimum, "price": 7_000}]
+        listing = parser.parse_search({"items": [raw]})["items"][0]
+        card, _ = parser.parse_card(raw, product_id="359472")
+        for row in (listing, card):
+            assert row["is_weighted"] is False and row["price_rub"] == 100
+            assert (row["wholesale_min_qty"], row["wholesale_price_rub"], row["promotion_scope"]) == expected
+
+
 @pytest.mark.req("R-NO-FABRICATION")
 @pytest.mark.req("R-LENTA-CONNECTOR")
 def test_parse_search_empty_returns_zero_items() -> None:

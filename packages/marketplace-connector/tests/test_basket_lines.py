@@ -1,14 +1,18 @@
-"""Checkout acceptance cases for the opt-in CLI, independent of model or marketplace access.
+"""Checkout acceptance cases for the opt-in CLI and MCP, independent of model or marketplace access.
 
 START_MODULE_CONTRACT
 PURPOSE: Test quantity, eligibility, fulfilment and RUB totals at the consumer boundary.
 SCOPE: Explicit arithmetic inputs plus captured, provenance-pinned METRO and Auchan searches.
-DEPENDS: marketplace_connector.cli_dx; compare_connector; native parsers and models; pytest.
-LINKS: M-COMPARE-BASKET; M-MARKETPLACE; R-COMPARE-BASKET.lines; R-OFFLINE; R-FIXTURES.
+DEPENDS: marketplace_connector.cli, cli_dx; compare_connector; native parsers and models; fastmcp; pytest.
+LINKS: M-COMPARE-BASKET; M-COMPARE-CHECKOUT; M-MARKETPLACE; R-COMPARE-BASKET.lines; R-COMPARE-CHECKOUT.basket;
+       M-MARKETPLACE-CLI-DX; R-GROCERY-LOCATION; R-OFFLINE; R-FIXTURES; R-NO-FABRICATION.
+KEYWORDS: Extra Virgin, ingredient, percentage, range endpoint, delivery, default store, zone allowlist.
 END_MODULE_CONTRACT
 START_MODULE_MAP
   _run: Exercise the real compare CLI and JSON formatter.
   _shops: Deterministic arithmetic inputs in place of remote search only.
+  BLOCK_CLI_LOCATION: Check each requested point and zero reads for invalid or unlisted destinations.
+  BLOCK_LABEL_EVIDENCE: Hold strict label requirements through basket selection and delivery.
   test_*: Checkout, validation, constraints and native retail evidence.
 END_MODULE_MAP
 """
@@ -19,8 +23,9 @@ from types import SimpleNamespace
 
 import pytest
 from compare_connector import server
-from compare_connector.models_output import MarketOffer
-from marketplace_connector import cli_dx
+from compare_connector.models_output import MarketOffer, SaleTerms
+from fastmcp import Client
+from marketplace_connector import cli, cli_dx
 
 PACKAGES = Path(__file__).resolve().parents[2]
 
@@ -167,6 +172,65 @@ def test_invalid_lines_stop_before_search(tmp_path, monkeypatch, change):
     out, err, code = cli_dx.run_compare_cli(["--basket-lines", str(path), "--sources", "metro"])
     assert code == 2 and "invalid basket" in err and not out
     assert not calls
+
+
+# START_BLOCK_CLI_LOCATION
+@pytest.fixture
+def metro_basket_cli(tmp_path, monkeypatch):
+    """Exercise CLI parsing, scope binding and the real adapter. Replace only the connector search."""
+    from metro_connector.models_output import MetroSearchResponse
+
+    calls = []
+
+    async def search(query, *, page, limit, **selectors):
+        calls.append((query, selectors.get("store_id"), limit))
+        return MetroSearchResponse(query=query, page=page, **selectors)
+
+    monkeypatch.setattr(server, "SOURCES", {"metro": SimpleNamespace(metro_search=search)})
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "metro")
+    monkeypatch.setenv("COMPARE_AUTO_CBR_FX", "0")
+    for key in ("COMPARE_EUR_RUB_RATE", "MCP_PRICE_HISTORY", "MCP_PRICE_HISTORY_DB", "MARKETPLACE_PRICE_HISTORY_DB"):
+        monkeypatch.delenv(key, raising=False)
+    zones = {"A": {"bounds": [1, 1, 2, 2], "stores": {"magnit": "992301"}}}
+    monkeypatch.setenv("COMPARE_GROCERY_ZONES", json.dumps(zones))
+    path = tmp_path / "basket.json"
+    items = [{"query": q, "quantity": 1, "unit": "package"} for q in ("tea", "coffee")]
+    path.write_text(json.dumps({"items": items}), encoding="utf-8")
+    return ["compare", "--basket-lines", str(path), "--sources=metro", "--limit=7", "--format=json"], calls
+
+
+@pytest.mark.req("R-GROCERY-LOCATION.routing", "R-GROCERY-LOCATION.evidence")
+def test_cli_basket_lines_route_each_search_to_default_store(metro_basket_cli, monkeypatch, capsys):
+    args, calls = metro_basket_cli
+    monkeypatch.setenv("COMPARE_GROCERY_LOCATION", '{"stores":{"metro":11}}')
+    assert cli.main(args) == 0
+    assert sorted(calls) == [("coffee", 11, 7), ("tea", 11, 7)]
+    location = json.loads(capsys.readouterr().out)["locations"]["metro"]
+    assert (location["origin"], location["selected_id"], location["store_keys"]) == ("default", "11", [])
+
+
+@pytest.mark.req("R-GROCERY-LOCATION.input", "R-GROCERY-LOCATION.zones")
+@pytest.mark.parametrize("target", ['{"stores":{"metro":0}}', '{"zone":"B"}'])
+def test_cli_basket_lines_reject_invalid_default_before_search(metro_basket_cli, monkeypatch, capsys, target):
+    args, calls = metro_basket_cli
+    monkeypatch.setenv("COMPARE_GROCERY_LOCATION", target)
+    rc = cli.main(args)
+    output = capsys.readouterr()
+    assert calls == []
+    assert rc == 1 and not output.out and "bad_request" in output.err
+
+
+@pytest.mark.req("R-GROCERY-LOCATION.zones", "R-GROCERY-LOCATION.routing")
+def test_cli_basket_lines_do_not_query_unlisted_zone_source(metro_basket_cli, monkeypatch, capsys):
+    args, calls = metro_basket_cli
+    monkeypatch.setenv("COMPARE_GROCERY_LOCATION", '{"zone":"A"}')
+    assert cli.main(args) == 0
+    assert calls == []
+    data = json.loads(capsys.readouterr().out)
+    assert not data["complete"] and data["locations"]["metro"]["reason"] == "configured_zone_source_unlisted"
+
+
+# END_BLOCK_CLI_LOCATION
 
 
 def _native(monkeypatch, source, files):
@@ -531,3 +595,143 @@ def test_range_endpoint_is_not_a_fixed_pack(tmp_path, monkeypatch, size):
     assert data["split_missing_items"] == ["молоко Распак"]
     assert not data["split_complete"] and data["split_basket_total_rub"] == 238
     assert data["best_single_store_total_rub"] is None
+
+
+# START_BLOCK_LABEL_EVIDENCE
+@pytest.mark.req("R-COMPARE-BASKET.lines", "R-COMPARE-CHECKOUT.basket", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("oil_ids", "multipack", "total"),
+    [
+        (("pure",), False, 930),
+        (("pure", "blend"), False, 930),
+        (("blend",), False, None),
+        (("mixture",), False, None),
+        (("pure",), True, 870),
+        (("pure", "blend"), True, 870),  # A 2 × 90 g sale pack still has the requested size.
+    ],
+)
+async def test_required_type_is_not_an_added_ingredient(monkeypatch, oil_ids, multipack, total):
+    def offer(product_id, title, price):
+        return MarketOffer(
+            source="globus",
+            store_key="5011",
+            product_id=product_id,
+            title=title,
+            price_rub=price,
+            in_stock=True,
+            sale_terms=SaleTerms(available=10),
+        )
+
+    butter, oil = "масло сливочное", "масло оливковое"
+    oils = {
+        "pure": offer("pure", "Масло оливковое Extra Virgin 1 л", 600),
+        "blend": offer("blend", "Масло оливковое рафинированное с добавлением Extra Virgin 1 л", 400),
+        "mixture": offer("mixture", "Масло оливковое, смесь рафинированного и Extra Virgin 1 л", 400),
+    }
+    catalogue = {butter: [offer("plain", "Масло сливочное 180 г", 160)], oil: [oils[key] for key in oil_ids]}
+    if multipack:
+        catalogue[butter].append(offer("split", "Масло сливочное 2 × 90 г", 130))
+
+    async def search(query, limit):
+        return catalogue[query][:limit]
+
+    monkeypatch.delenv("MARKETPLACE_SOURCES", raising=False)
+    monkeypatch.setattr(server, "SOURCES", {"globus": object()})
+    monkeypatch.setattr(server, "_SEARCH_IMPLS", {"globus": search})
+    items = [
+        {
+            "query": butter,
+            "quantity": 2,
+            "unit": "package",
+            "preferred_package_size": "180 г",
+            "allow_substitutes": False,
+        },
+        {
+            "query": oil,
+            "quantity": 1,
+            "unit": "l",
+            "required_attributes": {"type": "extra virgin"},
+            "allow_substitutes": False,
+        },
+    ]
+    rate = {"source": "globus", "store_key": "5011", "fee_rub": 10}
+    options = {"checkout": {"delivery": {"rates": [rate]}}}
+    async with Client(server.mcp) as client:
+        reply = await client.call_tool("compare_basket", {"items": items, "sources": ["globus"], "options": options})
+    data = reply.structured_content
+    checkout = data["checkout"]
+    assert checkout["total_rub"] == total
+    if total is None:
+        assert not checkout["complete"] and "incomplete_items" in checkout["gaps"] and not checkout["selected"]
+        assert data["items"][1]["best_offer"] is None and data["split_missing_items"] == [oil]
+        assert data["split_basket_total_rub"] == 320 and data["best_single_store_total_rub"] is None
+    else:
+        assert checkout["complete"] and not checkout["gaps"]
+        assert data["split_basket_total_rub"] == data["best_single_store_total_rub"] == total - 10
+        assert data["items"][1]["best_offer"]["product_id"] == "pure"
+        lines = checkout["selected"][0]["lines"]
+        assert [line["product_id"] for line in lines] == ["split" if multipack else "plain", "pure"]
+
+
+@pytest.mark.req("R-COMPARE-BASKET.lines", "R-NO-FABRICATION")
+@pytest.mark.parametrize(
+    ("fat", "size", "weight_g", "missing", "total"),
+    [
+        ("2,5%", "250 г", None, [], 299),
+        ("2.50 %", "0,25 кг", 250, [], 299),
+        ("2,6%", "250 г", None, ["молоко"], 200),
+        ("не 2,5%", "250 г", None, ["молоко"], 200),
+        ("менее 2,5%", "250 г", None, ["молоко"], 200),
+        ("не менее 2,5 %", "250 г", None, ["молоко"], 200),
+        ("более 2,5%", "250 г", None, ["молоко"], 200),
+        ("до 2,5%", "250 г", None, ["молоко"], 200),
+        ("≥2,5%", "250 г", None, ["молоко"], 200),
+        ("2,5% и ниже", "250 г", None, ["молоко"], 200),
+        ("1,5…2,5%", "250 г", None, ["молоко"], 200),
+        ("2,5% ... 3,5", "250 г", None, ["молоко"], 200),
+        ("2,5%", "150…250 г", None, ["чай"], 99),
+        ("2,5%", "150...250 г", 250, ["чай"], 99),
+        ("2,5%", "150 г...250 г", 250, ["чай"], 99),
+        ("2,5%", "250 г…350 г", 250, ["чай"], 99),
+        ("2,5%", "250 г…350", 250, ["чай"], 99),
+        ("2,5%", "250 г и более", 250, ["чай"], 99),
+        ("2,5%", "250 мл", None, ["чай"], 99),
+    ],
+)
+def test_fat_and_pack_size_need_exact_label_evidence(tmp_path, monkeypatch, fat, size, weight_g, missing, total):
+    _shops(
+        monkeypatch,
+        {
+            "magnit": {"молоко": [(f"Молоко жирность {fat} 1 л", 99, {})]},
+            "metro": {"чай": [(f"Чай {size}", 100, {"sale_terms": {"weight_g": weight_g}})]},
+        },
+    )
+    items = [
+        {"query": "молоко", "quantity": 1, "unit": "l", "required_attributes": {"fat": "2.5%"}},
+        {"query": "чай", "quantity": 500, "unit": "g", "preferred_package_size": "250 г", "allow_substitutes": False},
+    ]
+    data = _run(tmp_path, items)
+    assert data["split_missing_items"] == missing
+    assert data["split_complete"] == (not missing)
+    assert data["split_basket_total_rub"] == total
+
+
+@pytest.mark.req("R-COMPARE-BASKET.lines", "R-NO-FABRICATION")
+def test_negated_grade_is_not_evidence_and_an_addition_does_not_erase_the_primary_type(tmp_path, monkeypatch):
+    _shops(
+        monkeypatch,
+        {
+            "magnit": {"яйца": [("Яйца не С1 10 шт", 90, {}), ("Яйца С1 10 шт", 100, {})]},
+            "metro": {"масло": [("Масло оливковое Extra Virgin с добавлением лимона 1 л", 600, {})]},
+        },
+    )
+    items = [
+        {"query": "яйца", "quantity": 10, "unit": "pcs", "required_attributes": {"category": "С1"}},
+        {"query": "масло", "quantity": 1, "unit": "l", "required_attributes": {"type": "extra virgin"}},
+    ]
+    data = _run(tmp_path, items)
+    assert data["items"][0]["best_offer"]["title"] == "Яйца С1 10 шт"
+    assert data["split_complete"] and data["split_basket_total_rub"] == 700
+
+
+# END_BLOCK_LABEL_EVIDENCE

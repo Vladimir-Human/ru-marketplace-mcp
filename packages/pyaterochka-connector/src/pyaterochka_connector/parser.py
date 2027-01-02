@@ -30,6 +30,7 @@ Live observations captured 2026-12-04 (5ka.ru / 5d.5ka.ru via Chrome CDP):
 # SCOPE: Pure parsing and validation only; no browser, HTTP, cache, env or filesystem I/O.
 # DEPENDS: mcp_core.kit, mcp_core.resilience; models_output; stdlib math,re,typing,urllib.parse.
 # LINKS: M-PYATEROCHKA; M-PYATEROCHKA-PARSER; M-KIT; M-RESILIENCE; R-PYATEROCHKA-CONNECTOR; R-NO-FABRICATION; R-INPUT-TRUST.
+# KEYWORDS: Х5 Клуб, conditional price, pack minimum, cart threshold, coupon suffix.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # extract_product_id: Validate positive 2..12-digit PLU or PAGE_HOSTS 5ka.ru product URL.
@@ -39,6 +40,7 @@ Live observations captured 2026-12-04 (5ka.ru / 5d.5ka.ru via Chrome CDP):
 # is_servicepipe_wall: Detect positive ServicePipe /xpvnsulc/, ?oirutpspca= or JS-loader challenge walls.
 # is_card_not_found: Detect explicit 5ka /404 or isNotFound card responses.
 # parse_unit_and_measure: Resolve honest unit ('шт'/'кг'/'100 г'), is_weighted, weight_g, volume_ml and package_text.
+# _extract_condition_label: Keep card labels, price signature, rebate minimum and basket restrictions together.
 # resolve_search_prices: Separate regular, old and conditional prices from search prices dict; clear on OOS.
 # resolve_card_prices: Separate single-unit, old and conditional prices from card prices list; clear on OOS.
 # parse_search_products: Parse searchStore/v2 search JSON into PyaterochkaSearchItemOut records.
@@ -73,7 +75,7 @@ _PAGE_PRODUCT_RE = re.compile(rf"^/product/{_SAFE_SLUG}--({_PLU_DIGITS})/?$", re
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 _CONDITIONAL_SIG_RE = re.compile(
-    r"(?:от\s+\d+|карт|клуб|х5|x5|корзин|подпис|пакет|при\s+покупк|бонус)",
+    r"(?:от\s+\d+|карт|клуб|х5|x5|корзин|подпис|пакет|при\s+покупк|бонус|купон|промокод)",
     re.I,
 )
 _SINGLE_UNIT_SIG_RE = re.compile(r"за\s*1\s*шт\b", re.I)
@@ -458,36 +460,60 @@ def parse_unit_and_measure(
     return unit, is_weighted, weight_g, volume_ml, package_text
 
 
-def _extract_rebate_units(product: dict[str, Any]) -> int | None:
+def _rebate_condition(product: dict[str, Any]) -> str | None:
     promo = product.get("promo")
     if not isinstance(promo, dict):
         return None
     rebate = promo.get("rebate")
-    if not isinstance(rebate, dict):
+    if rebate is None:
         return None
-    units = _safe_count(rebate.get("units_to_activate"))
-    return units if units is not None and units >= 2 else None
+    if not isinstance(rebate, dict):
+        return "минимальное количество не уточнено"
+    raw = rebate.get("units_to_activate")
+    if raw is None:
+        return None
+    units = _safe_count(raw)
+    if (
+        not units
+        or (isinstance(raw, float) and not raw.is_integer())
+        or (isinstance(raw, str) and not raw.strip().isdecimal())
+    ):
+        return "минимальное количество не уточнено"
+    return f"от {units} шт" if units >= 2 else None
 
 
-def _extract_condition_label(product: dict[str, Any], *, from_cart_sum: bool = False) -> str | None:
-    cpd_labels = product.get("cpd_labels")
-    if isinstance(cpd_labels, list):
-        for lbl in cpd_labels:
-            txt = _clean_text(lbl.get("label") if isinstance(lbl, dict) else lbl, max_len=80)
-            if txt:
-                return txt
-    units = _extract_rebate_units(product)
-    if units is not None:
-        return f"от {units} шт"
-    labels = product.get("labels")
-    if isinstance(labels, list):
-        for lbl in labels:
-            txt = _clean_text(lbl.get("label") if isinstance(lbl, dict) else lbl, max_len=80)
-            if txt and _CONDITIONAL_SIG_RE.search(txt):
-                return txt.lstrip("% ").strip() or txt
-    if from_cart_sum:
-        return "от суммы корзины"
-    return "Х5 Клуб / акция"
+def _extract_condition_label(product: dict[str, Any], *, signature: object = None, from_cart_sum: bool = False) -> str:
+    """Keep all qualifications for this price. Neither a prefix nor a truncated label grants a rate."""
+    minimum = _rebate_condition(product)
+    parts: list[str] = []
+    for field, labels in (
+        ("cpd_labels", product.get("cpd_labels")),
+        ("price_signature", [signature] if signature is not None else None),
+        ("labels", product.get("labels")),
+    ):
+        if labels is None:
+            continue
+        if not isinstance(labels, list):
+            return "условия не уточнены"
+        for label in labels:
+            raw = label.get("label") if field != "price_signature" and isinstance(label, dict) else label
+            text = _clean_text(raw, max_len=80) if isinstance(raw, str) else None
+            if field == "labels":  # General badges also contain unrelated text such as «От фермера».
+                if not text or not _CONDITIONAL_SIG_RE.search(text):
+                    continue
+                text = text.lstrip("% ")
+            if not text:
+                return "условия не уточнены"
+            if text != minimum and text not in parts:
+                parts.append(text)
+                if len("; ".join(parts)) > 80:
+                    return "условия не уточнены"
+    if minimum and not any(part.endswith(f"; {minimum}") for part in parts):
+        parts.append(minimum)
+    if from_cart_sum and "от суммы корзины" not in parts:
+        parts.append("от суммы корзины")
+    condition = "; ".join(parts) or "Х5 Клуб / акция"
+    return condition if len(condition) <= 80 else "условия не уточнены"
 
 
 def _is_available(product: dict[str, Any]) -> bool | None:
@@ -564,7 +590,7 @@ def resolve_card_prices(
     if not isinstance(raw_prices, list):
         return None, None, None, None
 
-    rebate_units = _extract_rebate_units(product)
+    rebate = _rebate_condition(product)
     has_promo_secondary = any(
         isinstance(entry, dict) and entry.get("placement_type") == "promotional_secondary" for entry in raw_prices
     )
@@ -587,12 +613,12 @@ def resolve_card_prices(
         is_cond = bool(
             (sig and _CONDITIONAL_SIG_RE.search(sig))
             or any(tok in ptype for tok in ("cpd", "club", "card", "loyalty"))
-            or (ptype == "promotional_primary" and not sig and rebate_units is not None and not has_promo_secondary)
+            or (ptype == "promotional_primary" and not sig and rebate is not None and not has_promo_secondary)
         )
         if is_cond:
             if card_price_rub is None or val < card_price_rub:
                 card_price_rub = val
-                promo_condition = sig or _extract_condition_label(product)
+                promo_condition = _extract_condition_label(product, signature=entry.get("price_signature"))
         elif ptype == "regular_primary":
             reg_primary = val
         elif ptype == "regular_secondary":
@@ -608,18 +634,14 @@ def resolve_card_prices(
         cpd_val = _safe_price(prices_cpd.get("value") or prices_cpd.get("price"))
         if cpd_val is not None and (card_price_rub is None or cpd_val < card_price_rub):
             card_price_rub = cpd_val
-            promo_condition = _clean_text(prices_cpd.get("price_signature"), max_len=80) or _extract_condition_label(
-                product
-            )
+            promo_condition = _extract_condition_label(product, signature=prices_cpd.get("price_signature"))
     elif isinstance(prices_cpd, list):
         for entry in prices_cpd:
             if isinstance(entry, dict):
                 cpd_val = _safe_price(entry.get("value") or entry.get("price"))
                 if cpd_val is not None and (card_price_rub is None or cpd_val < card_price_rub):
                     card_price_rub = cpd_val
-                    promo_condition = _clean_text(entry.get("price_signature"), max_len=80) or _extract_condition_label(
-                        product
-                    )
+                    promo_condition = _extract_condition_label(product, signature=entry.get("price_signature"))
 
     if uncond_promo is not None:
         price_rub: float | None = uncond_promo

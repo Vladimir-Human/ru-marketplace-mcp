@@ -8,11 +8,23 @@ pages a connector opens in the browser are counted too.
 
 R-LIVE-PAUSE: a marketplace's own pause (retry_after_s) refuses requests there
 until it ends, across reset and runs.
+
+START_MODULE_CONTRACT
+PURPOSE: Verify caps and durable marketplace pauses without live requests.
+SCOPE: Ledger, reset, hooks and refusal messages under controlled clocks and transports.
+DEPENDS: live_budget, live_check, pytest, httpx, stdlib.
+LINKS: M-LIVE-BUDGET, M-LIVE-CHECK, R-LIVE-BUDGET, R-LIVE-PAUSE.
+START_MODULE_MAP
+  FakeClock, _budget   drive fresh budgets on a temporary ledger
+  test_pause_deadline  exercise a tool reply, restart, shorter refusal, reset and expiry
+END_MODULE_MAP
+END_MODULE_CONTRACT
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as dt
 import json
 import os
@@ -81,26 +93,31 @@ def _budget(
 
 
 @pytest.fixture
-def fake_http(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    sent: list[str] = []
+def fake_http() -> list[str]:
+    return []
 
-    def fake_send(self: Any, request: httpx.Request) -> str:
-        sent.append(str(request.url))
-        return "sent"
 
-    monkeypatch.setattr(httpx.Client, "send", fake_send)
-    return sent
+@pytest.fixture
+def client(fake_http: list[str]) -> Any:
+    """Use real Client.send and budget hooks, but never construct a network transport."""
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        fake_http.append(str(request.url))
+        return httpx.Response(200)
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as offline:
+        yield offline
 
 
 @pytest.mark.req("R-LIVE-BUDGET")
 def test_counting_per_group_and_loopback_is_free(
     tmp_path: Path,
     clock: FakeClock,
+    client: httpx.Client,
     fake_http: list[str],
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     live_budget.install(_budget(tmp_path, clock))
-    client = httpx.Client()
 
     client.send(httpx.Request("GET", "https://www.ozon.ru/product/1"))
     client.send(httpx.Request("GET", "https://card.wb.ru/cards/v4/detail"))
@@ -119,9 +136,10 @@ def test_counting_per_group_and_loopback_is_free(
 
 
 @pytest.mark.req("R-LIVE-BUDGET")
-def test_the_per_source_cap_raises_before_sending(tmp_path: Path, clock: FakeClock, fake_http: list[str]) -> None:
+def test_the_per_source_cap_raises_before_sending(
+    tmp_path: Path, clock: FakeClock, client: httpx.Client, fake_http: list[str]
+) -> None:
     live_budget.install(_budget(tmp_path, clock, per_source=1))
-    client = httpx.Client()
 
     client.send(httpx.Request("GET", "https://www.ozon.ru/one"))
     with pytest.raises(live_budget.BudgetExhausted, match="ozon: 1/1"):
@@ -133,7 +151,7 @@ def test_the_per_source_cap_raises_before_sending(tmp_path: Path, clock: FakeClo
 
 @pytest.mark.req("R-LIVE-BUDGET")
 def test_a_refused_request_is_said_out_loud_and_counted(
-    tmp_path: Path, clock: FakeClock, fake_http: list[str], capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, clock: FakeClock, client: httpx.Client, fake_http: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A refusal the connector turns into transport_down must still be visible (live run 2026-10-30).
 
@@ -143,7 +161,6 @@ def test_a_refused_request_is_said_out_loud_and_counted(
     """
     budget = _budget(tmp_path, clock, per_source=1)
     live_budget.install(budget)
-    client = httpx.Client()
 
     client.send(httpx.Request("GET", "https://www.ozon.ru/one"))
     with pytest.raises(live_budget.BudgetExhausted):
@@ -156,9 +173,10 @@ def test_a_refused_request_is_said_out_loud_and_counted(
 
 
 @pytest.mark.req("R-LIVE-BUDGET")
-def test_the_total_cap_raises_before_sending(tmp_path: Path, clock: FakeClock, fake_http: list[str]) -> None:
+def test_the_total_cap_raises_before_sending(
+    tmp_path: Path, clock: FakeClock, client: httpx.Client, fake_http: list[str]
+) -> None:
     live_budget.install(_budget(tmp_path, clock, total=1))
-    client = httpx.Client()
 
     client.send(httpx.Request("GET", "https://www.ozon.ru/one"))
     with pytest.raises(live_budget.BudgetExhausted, match="1/1 total"):
@@ -168,9 +186,10 @@ def test_the_total_cap_raises_before_sending(tmp_path: Path, clock: FakeClock, f
 
 
 @pytest.mark.req("R-LIVE-BUDGET")
-def test_a_request_too_soon_waits_out_the_gap(tmp_path: Path, clock: FakeClock, fake_http: list[str]) -> None:
+def test_a_request_too_soon_waits_out_the_gap(
+    tmp_path: Path, clock: FakeClock, client: httpx.Client, fake_http: list[str]
+) -> None:
     live_budget.install(_budget(tmp_path, clock))
-    client = httpx.Client()
 
     client.send(httpx.Request("GET", "https://www.ozon.ru/one"))
     client.send(httpx.Request("GET", "https://www.ozon.ru/two"))
@@ -220,6 +239,112 @@ def test_an_in_page_fetch_is_counted(tmp_path: Path, clock: FakeClock, monkeypat
     assert counted == "evaluated"
     entries = live_budget.Ledger(tmp_path / "live-budget.json").load()
     assert [(entry["group"], entry["kind"]) for entry in entries] == [("ozon", "in-page fetch")]
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+@pytest.mark.parametrize(
+    ("page_hook", "load_kind"),
+    [("_playwright_page", "chrome-load"), ("_raw_cdp_page", "chrome-load(raw)")],
+    ids=["playwright", "raw-cdp"],
+)
+@pytest.mark.parametrize("per_source", [8, 1], ids=["booked", "refused"])
+def test_yandex_eda_card_fetch_is_reserved_before_evaluation(
+    tmp_path: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch, page_hook: str, load_kind: str, per_source: int
+) -> None:
+    """The real generated card extractor reserves its relative POST separately from the navigation."""
+    from mcp_core.kit import render_json
+    from mcp_core.transport import chrome_cdp, providers
+    from playwright.async_api import Page
+    from yandex_eda_connector.parser import ALLOWED_HOSTS, RETAIL_NAV_URL, build_card_fetch_js
+
+    js = build_card_fetch_js("test-shop", "test-product", lat=0, lon=0, max_body_bytes=1024)
+    page_class = Page if page_hook == "_playwright_page" else chrome_cdp._RawCdpPage
+    page = SimpleNamespace(url=RETAIL_NAV_URL)
+    budget = _budget(tmp_path, clock, per_source=per_source)
+    calls = []
+
+    async def fake_evaluate(self: Any, expression: str, arg: Any = None) -> str:
+        assert self is page
+        calls.append((expression, arg, clock.sleeps.copy(), budget.ledger.load()))
+        return "{}"
+
+    async def no_snapshot(*args: Any, **kwargs: Any) -> None:
+        return None
+
+    @contextlib.asynccontextmanager
+    async def fake_navigation(url: str, **options: Any) -> Any:
+        assert url == RETAIL_NAV_URL
+        page.evaluate = page_class.evaluate.__get__(page)
+        yield page
+
+    monkeypatch.setattr(page_class, "evaluate", fake_evaluate)
+    monkeypatch.setattr(chrome_cdp, page_hook, fake_navigation)
+    monkeypatch.setattr(providers, "read_public_snapshot", no_snapshot)
+    live_budget.install(budget)
+    monkeypatch.setattr(chrome_cdp, "open_page", getattr(chrome_cdp, page_hook))
+
+    async def run() -> dict[str, Any]:
+        return await render_json(
+            RETAIL_NAV_URL,
+            js,
+            0,
+            lock=asyncio.Lock(),
+            wait=no_snapshot,
+            max_body_bytes=1024,
+            allowed_hosts=ALLOWED_HOSTS,
+        )
+
+    expected = [("yandex_eda", load_kind, RETAIL_NAV_URL)]
+    if per_source == 1:
+        with pytest.raises(live_budget.BudgetExhausted, match="yandex_eda: 1/1"):
+            asyncio.run(run())
+        assert calls == []
+        entries = budget.ledger.load()
+    else:
+        assert asyncio.run(run()) == {}
+        ((expr, arg, sleeps, entries),) = calls
+        assert (expr, arg) == (js, None)
+        expected.append(
+            ("yandex_eda", "in-page fetch", "https://eda.yandex.ru/api/v2/menu/product?auto_translate=false")
+        )
+
+    assert [(row["group"], row["kind"], row["url"]) for row in entries] == expected
+    if per_source != 1:
+        assert sleeps == [3.0]
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+def test_yandex_eda_card_fetch_matching_is_narrow(
+    tmp_path: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from playwright.async_api import Page
+    from yandex_eda_connector.parser import RETAIL_NAV_URL, build_card_fetch_js
+
+    async def fake_evaluate(self: Any, expression: str, arg: Any = None) -> str:
+        return "evaluated"
+
+    monkeypatch.setattr(Page, "evaluate", fake_evaluate)
+    budget = live_budget.install(_budget(tmp_path, clock))
+    js = build_card_fetch_js("test-shop", "test-product", lat=0, lon=0, max_body_bytes=1024)
+    eda_page = SimpleNamespace(url=RETAIL_NAV_URL)
+    for page, expression in (
+        (SimpleNamespace(url="https://eda.yandex.ru.example.test/"), js),
+        (SimpleNamespace(url="http://eda.yandex.ru/"), js),
+        (eda_page, js.replace("/api/v2/menu/product", "/api/v2/menu/other")),
+        (eda_page, js.replace("method: 'POST'", "method: 'GET'")),
+        (eda_page, f"() => {json.dumps(js)}"),
+        (eda_page, "document.title"),
+    ):
+        assert asyncio.run(Page.evaluate(page, expression)) == "evaluated"
+    assert budget.ledger.load() == []
+
+    url = "https://eda.yandex.ru/explicit"
+    assert asyncio.run(Page.evaluate(eda_page, js, {"url": url})) == "evaluated"
+    assert asyncio.run(Page.evaluate(eda_page, js)) == "evaluated"
+    assert [(row["kind"], row["url"]) for row in budget.ledger.load()] == [
+        ("in-page fetch", url),
+        ("in-page fetch", "https://eda.yandex.ru/api/v2/menu/product?auto_translate=false"),
+    ]
 
 
 @pytest.mark.req("R-LIVE-BUDGET")
@@ -322,9 +447,10 @@ def test_a_refused_run_opens_no_tab_at_all(tmp_path: Path, clock: FakeClock, mon
 
 
 @pytest.mark.req("R-LIVE-BUDGET")
-def test_two_installs_share_one_ledger_file(tmp_path: Path, clock: FakeClock, fake_http: list[str]) -> None:
+def test_two_installs_share_one_ledger_file(
+    tmp_path: Path, clock: FakeClock, client: httpx.Client, fake_http: list[str]
+) -> None:
     path = tmp_path / "shared.json"
-    client = httpx.Client()
 
     live_budget.install(_budget(tmp_path, clock, ledger_path=path))
     client.send(httpx.Request("GET", "https://www.ozon.ru/one"))
@@ -336,6 +462,33 @@ def test_two_installs_share_one_ledger_file(tmp_path: Path, clock: FakeClock, fa
     entries = json.loads(path.read_text(encoding="utf-8"))["entries"]
     assert [(entry["group"], entry["kind"]) for entry in entries] == [("ozon", "httpx"), ("wildberries", "httpx")]
     assert len(fake_http) == 2
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [("TOTAL", "41"), ("PER_SOURCE", "9"), ("GAP_S", "2.999"), ("GAP_S", "nan"), ("GAP_S", "inf")],
+)
+@pytest.mark.parametrize("explicit", [True, False])
+def test_install_never_weakens_live_limits(tmp_path, monkeypatch, setting, value, explicit):
+    name = "LIVE_BUDGET_" + setting
+    path = tmp_path / "ledger.json"
+    monkeypatch.setenv("LIVE_BUDGET_LEDGER", str(path))
+    monkeypatch.setenv(name, value)
+    monkeypatch.setattr(live_budget, "_install_httpx", lambda *_: pytest.fail("limits must precede hooks"))
+    with pytest.raises(ValueError, match=name):
+        live_budget.install(live_budget.Budget.from_env() if explicit else None)
+    assert live_budget.installed_budget() is None and not path.exists()
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
+@pytest.mark.parametrize("limits", [(40, 8, 3), (7, 2, 4.5)])
+def test_install_preserves_stricter_live_limits(tmp_path, monkeypatch, limits):
+    monkeypatch.setenv("LIVE_BUDGET_LEDGER", str(tmp_path / "ledger.json"))
+    for name, value in zip(("TOTAL", "PER_SOURCE", "GAP_S"), limits, strict=True):
+        monkeypatch.setenv("LIVE_BUDGET_" + name, str(value))
+    active = live_budget.install()
+    assert (active.total, active.per_source, active.gap_s) == limits
 
 
 @pytest.mark.req("R-LIVE-BUDGET")
@@ -360,16 +513,16 @@ def test_a_bad_environment_limit_fails_loudly(monkeypatch: pytest.MonkeyPatch) -
 
 @pytest.mark.req("R-LIVE-BUDGET")
 def test_reset_archives_the_ledger_and_the_next_request_starts_a_new_run(
-    tmp_path: Path, clock: FakeClock, fake_http: list[str], capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, clock: FakeClock, client: httpx.Client, fake_http: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
     import live_check
 
     ledger_path = tmp_path / ".live-budget.json"
     budget = _budget(tmp_path, clock, per_source=1, ledger_path=ledger_path)
     live_budget.install(budget)
-    httpx.Client().send(httpx.Request("GET", "https://www.ozon.ru/a"))
+    client.send(httpx.Request("GET", "https://www.ozon.ru/a"))
     with pytest.raises(live_budget.BudgetExhausted, match=r"live_check.py reset"):
-        httpx.Client().send(httpx.Request("GET", "https://www.ozon.ru/b"))
+        client.send(httpx.Request("GET", "https://www.ozon.ru/b"))
     before = ledger_path.read_bytes()
 
     clock.now += budget.gap_s
@@ -379,7 +532,7 @@ def test_reset_archives_the_ledger_and_the_next_request_starts_a_new_run(
     archived = list(tmp_path.glob(".live-budget-*.json"))
     assert len(archived) == 1
     assert archived[0].read_bytes() == before
-    httpx.Client().send(httpx.Request("GET", "https://www.ozon.ru/c"))
+    client.send(httpx.Request("GET", "https://www.ozon.ru/c"))
     assert [entry["url"] for entry in budget.ledger.load()] == ["https://www.ozon.ru/c"]
     assert "archived the previous run" in capsys.readouterr().out
 
@@ -646,6 +799,36 @@ def test_an_abandoned_lock_file_does_not_stop_the_run(
 
 
 @pytest.mark.req("R-LIVE-BUDGET")
+@pytest.mark.parametrize("denied", [True, False], ids=["denied", "still-present"])
+def test_stale_lock_cleanup_cannot_spin(monkeypatch: pytest.MonkeyPatch, denied: bool) -> None:
+    """A denied cleanup or stale lock still present after cleanup cannot restart the deadline."""
+    ledger = Path("live-budget.json")
+    lock = ledger.with_name(ledger.name + ".lock")
+    attempts: list[Path] = []
+
+    def busy(path: Path, flags: int) -> None:
+        assert path == lock
+        raise FileExistsError
+
+    def cleanup(path: Path) -> None:
+        attempts.append(path)
+        assert attempts == [lock], "retried stale lock removal after deadline"
+        if denied:
+            raise PermissionError("read-only ledger directory")
+
+    fs = SimpleNamespace(open=busy, unlink=cleanup, O_CREAT=os.O_CREAT, O_EXCL=os.O_EXCL, O_WRONLY=os.O_WRONLY)
+    monkeypatch.setattr(live_budget, "os", fs)
+    monkeypatch.setattr(live_budget, "_lock_is_stale", lambda path: True)
+    monkeypatch.setattr(live_budget, "LOCK_TIMEOUT_S", 0.0)
+    with (
+        pytest.raises(live_budget.BudgetExhausted, match="PermissionError" if denied else "locked by another run"),
+        live_budget._ledger_lock(ledger),
+    ):
+        pytest.fail("entered the critical section without owning the lock")
+    assert attempts == [lock]
+
+
+@pytest.mark.req("R-LIVE-BUDGET")
 def test_a_lock_file_another_process_is_deleting_is_waited_out(
     tmp_path: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -777,13 +960,12 @@ def _seed_pause(ledger_path: Path, group: str, until: float, *, code: str = "rat
 
 @pytest.mark.req("R-LIVE-PAUSE")
 def test_a_marketplace_pause_refuses_requests_there_until_it_ends(
-    tmp_path: Path, clock: FakeClock, fake_http: list[str], capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, clock: FakeClock, client: httpx.Client, fake_http: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A rerun 17 minutes after a 1200 s retry_after went out anyway (2026-11-17); the budget now says no."""
     budget = _budget(tmp_path, clock)
     _seed_pause(budget.ledger.path, "megamarket", clock.now + 1200)
     live_budget.install(budget)
-    client = httpx.Client()
 
     with pytest.raises(live_budget.BudgetExhausted, match=r"no request before 2026-11-17 16:51:36 UTC") as refused:
         client.send(httpx.Request("GET", "https://megamarket.ru/catalog/?q=1"))
@@ -800,16 +982,62 @@ def test_a_marketplace_pause_refuses_requests_there_until_it_ends(
     assert [entry["group"] for entry in budget.ledger.load()] == ["ozon", "megamarket"]
 
 
+@pytest.mark.req("R-LIVE-PAUSE", "R-LIVE-BUDGET")
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("pause_s", [3, 45])
+def test_pause_added_during_wait_prevents_dispatch_but_keeps_the_booking(tmp_path, clock, asynchronous, pause_s):
+    other = _budget(tmp_path, clock)
+    sent = []
+
+    def interrupted_wait(seconds):
+        other.note_pause("ozon", pause_s, "rate_limited")
+        clock.sleep(seconds)
+
+    async def interrupted_async(seconds):
+        interrupted_wait(seconds)
+
+    def send(request):
+        sent.append(str(request.url))
+        return httpx.Response(200)
+
+    url = "https://www.ozon.ru/product/1"
+    meter = live_budget.Budget(
+        40, 8, 3, other.ledger, clock=clock, sleep_sync=interrupted_wait, sleep_async=interrupted_async
+    )
+    meter.reserve("mock", url)
+    live_budget.install(meter)
+
+    async def request_async():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as client:
+            await client.get(url)
+
+    def request():
+        if asynchronous:
+            asyncio.run(request_async())
+        else:
+            with httpx.Client(transport=httpx.MockTransport(send)) as client:
+                client.get(url)
+
+    if pause_s > meter.gap_s:
+        with pytest.raises(live_budget.PauseActive, match="rate_limited"):
+            request()
+        assert not sent and meter.paused == ["ozon"] and not meter.refused
+    else:
+        request()
+        assert sent == [url] and not meter.paused
+    assert clock.sleeps == [3] and len(meter.ledger.load()) == 2
+
+
 @pytest.mark.req("R-LIVE-PAUSE")
 def test_a_noted_pause_outlives_reset_and_binds_the_next_run(
-    tmp_path: Path, clock: FakeClock, fake_http: list[str], capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, clock: FakeClock, client: httpx.Client, fake_http: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
     import live_check
 
     ledger_path = tmp_path / ".live-budget.json"
     first = _budget(tmp_path, clock, ledger_path=ledger_path)
     live_budget.install(first)
-    httpx.Client().send(httpx.Request("GET", "https://www.lamoda.ru/catalogsearch/result/?q=1"))
+    client.send(httpx.Request("GET", "https://www.lamoda.ru/catalogsearch/result/?q=1"))
     first.note_pause("lamoda", 1200.0, "transport_down")
     first.note_pause("lamoda", 30.0, "rate_limited")  # a shorter pause never cuts a longer one
     first.note_pause("ozon", float("inf"), "rate_limited")  # no end is no pause the budget can keep
@@ -825,10 +1053,59 @@ def test_a_noted_pause_outlives_reset_and_binds_the_next_run(
     live_budget.install(second)
     clock.now += 1199 - first.gap_s
     with pytest.raises(live_budget.PauseActive, match=r"lamoda answered transport_down with retry_after_s 1200\.0"):
-        httpx.Client().send(httpx.Request("GET", "https://www.lamoda.ru/c/1"))
+        client.send(httpx.Request("GET", "https://www.lamoda.ru/c/1"))
     clock.now += 1
-    httpx.Client().send(httpx.Request("GET", "https://www.lamoda.ru/c/2"))
+    client.send(httpx.Request("GET", "https://www.lamoda.ru/c/2"))
     assert fake_http == ["https://www.lamoda.ru/catalogsearch/result/?q=1", "https://www.lamoda.ru/c/2"]
+
+
+@pytest.mark.req("R-LIVE-PAUSE.deadline")
+@pytest.mark.parametrize(
+    ("delay", "until"),
+    [(2.5, 1002.5), (10**12, 10**12 + 1000), (1e300, int(1e300) + 1000), (10**400, 10**400 + 1000)],
+    ids=["fractional", "outside-calendar", "large-float", "large-int"],
+)
+def test_pause_deadline(tmp_path: Path, clock: FakeClock, capsys: pytest.CaptureFixture[str], delay, until) -> None:
+    import live_check
+
+    url = "https://www.nix.ru/item"
+    first = _budget(tmp_path, clock)
+    clock.now -= first.gap_s
+    first.reserve("mock", url)
+    clock.now += first.gap_s
+    live_check._note_pauses(first, 0, {"error": "rate_limited", "retry_after_s": delay})
+    reopened = _budget(tmp_path, clock)
+    reopened.note_pause("nix", 1, "timeout")
+    assert live_check._reset(reopened) == 0
+    end = "1970-01-01 00:16:42.5" if delay == 2.5 else f"Unix timestamp {until} s"
+    notice = f"no request before {end} UTC"
+    assert f"nix answered rate_limited; {notice}" in capsys.readouterr().out
+
+    later = _budget(tmp_path, clock)
+    clock.now = until - 1
+    pause = later.pause("nix")
+    assert pause is not None and pause["retry_after_s"] == delay and pause["until"] == until
+    with pytest.raises(live_budget.PauseActive) as refused:
+        later.reserve("mock", url)
+    assert notice in str(refused.value) and not later.ledger.load()
+    clock.now = until
+    assert later.pause("nix") is None
+    assert later.reserve("mock", url) == 0
+
+
+@pytest.mark.req("R-LIVE-PAUSE.direct")
+def test_direct_pause_filters_invalid_delays(tmp_path: Path, clock: FakeClock) -> None:
+    budget = _budget(tmp_path, clock)
+    for invalid in (0, -1, float("nan"), float("inf"), True, "1"):
+        budget.note_pause("nix", invalid, "timeout")
+        assert not budget.ledger.load_pauses()
+
+
+@pytest.mark.req("R-LIVE-PAUSE.deadline")
+def test_pause_deadline_cannot_round_down_to_now(tmp_path: Path, clock: FakeClock) -> None:
+    _budget(tmp_path, clock).note_pause("nix", 1e-20, "rate_limited")
+    with pytest.raises(live_budget.PauseActive):
+        _budget(tmp_path, clock).reserve("mock", "https://www.nix.ru/item")
 
 
 @pytest.mark.req("R-LIVE-PAUSE")

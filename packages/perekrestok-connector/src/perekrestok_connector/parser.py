@@ -20,10 +20,12 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
     and ``medianPrice`` are never promoted into ``price_rub``.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Pure PLU/URL validation, ServicePipe detection and customer API JSON parsing for perekrestok.ru.
+# PURPOSE: Pure PLU/URL validation, ServicePipe detection and customer API parsing with distinct sale and restricted prices.
+# KEYWORDS: trace clearance, repeated headings, clipped warnings, display values, disputed labels, priceTag, grossPrice, discountMinimumAmount.
 # SCOPE: Pure parsing and validation only; no browser, HTTP, cache, env or filesystem I/O.
-# DEPENDS: mcp_core.kit, mcp_core.resilience; models_output; stdlib math,re,typing,urllib.parse.
+# DEPENDS: mcp_core.grocery_labels, mcp_core.kit, mcp_core.resilience; models_output; stdlib math,re,typing,urllib.parse.
 # LINKS: M-PEREKRESTOK; M-PEREKRESTOK-PARSER; M-KIT; M-RESILIENCE; R-PEREKRESTOK-CONNECTOR; R-NO-FABRICATION; R-INPUT-TRUST; R-NO-PERSONAL-DATA.
+#        M-GROCERY-LABELS; R-GROCERY-ADVISOR.evidence; R-GROCERY-ADVISOR.exclusions; R-PEREKRESTOK-CONNECTOR.prices.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # extract_product_id: Validate positive 2..12-digit PLU or PAGE_HOSTS perekrestok.ru product URL.
@@ -31,9 +33,12 @@ Live observations captured 2026-12-04 (www.perekrestok.ru via Chrome CDP):
 # build_search_body: Build bounded POST /catalog/product/feed request body for query/page/limit/sort.
 # is_servicepipe_wall: Detect positive ServicePipe /xpvnsulc/, ?oirutpspca= or JS-loader HTML walls.
 # is_not_found_payload: Detect upstream NOT_FOUND_HTTP_EXCEPTION JSON payloads.
-# resolve_price_tag: Convert kopecks and separate everyday, old and conditional prices; clear on OOS.
+# _code_clause: Pair a code subject with its predicate in either word order.
+# _has_discount_restriction: Check explicit requirements before masking shared code waivers.
+# resolve_price_tag: Separate everyday, old and restricted prices in both priceTag layouts; clear on OOS.
 # parse_master_data: Resolve unit ('шт'/'кг'/'100 г'), is_weighted, weight_g, volume_ml and package_text.
 # parse_search_feed: Parse /catalog/product/feed JSON into (items, has_next_page).
+# _extract_brand_and_features: Bound native rows before projecting whole warnings and undisputed product facts.
 # parse_card_payload: Parse /catalog/product/plu<plu> JSON into (PerekrestokCardResponse, warnings).
 # END_MODULE_MAP
 
@@ -45,6 +50,7 @@ import urllib.parse
 from typing import Any
 
 from mcp_core import resilience as R
+from mcp_core.grocery_labels import FEATURE_ITEM_CHARS, LabelMap
 from mcp_core.kit import on_bot_check_page, page_link, url_on_hosts
 
 from perekrestok_connector.models_output import PerekrestokCardResponse, PerekrestokSearchItemOut
@@ -81,8 +87,33 @@ _API_PRODUCT_RE = re.compile(rf"^/api/customer/[0-9.]{{1,20}}/catalog/product/pl
 _SLUG_SAFE_RE = re.compile(r"^[A-Za-z0-9_-]{1,200}$")
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
+
+def _code_clause(subject: str, predicate: str) -> str:
+    """Allow a dash between subject and predicate, but do not cross clause boundaries."""
+    link = r"(?: | ?[-–—] ?)"
+    return rf"(?:{subject}{link}{predicate}|{predicate}{link}{subject})"
+
+
+_DISCOUNT_CODE = r"(?:купон|промо[ -]?код)"
+_CODE_GENITIVE = rf"{_DISCOUNT_CODE}(?:а|ов)"
+_CODE_NOUN = rf"{_DISCOUNT_CODE}(?:а|ов)?"
+_SINGULAR_SUBJECT = rf"{_CODE_NOUN}(?: или {_CODE_NOUN})?"
+_PLURAL_SUBJECT = rf"{_DISCOUNT_CODE}ы?(?: (?:и|или) {_DISCOUNT_CODE}ы?)?"
+_SINGULAR_PREDICATE = r"(?:требуется|нужен|обязателен)"
+_PLURAL_PREDICATE = r"(?:требуются|нужны|обязательны)"
+_REQUIRED_CODE_RE = re.compile(
+    rf"(?<!\bне )\b(?:{_code_clause(_DISCOUNT_CODE, _SINGULAR_PREDICATE)}"
+    rf"|{_code_clause(_DISCOUNT_CODE + 'ы', _PLURAL_PREDICATE)})\b",
+    re.I,
+)
+_WAIVED_CODES_RE = re.compile(
+    rf"\b(?:без {_CODE_GENITIVE}(?: (?:и|или) {_CODE_GENITIVE})?"
+    rf"|{_code_clause(_SINGULAR_SUBJECT, 'не ' + _SINGULAR_PREDICATE)}"
+    rf"|{_code_clause(_PLURAL_SUBJECT, 'не ' + _PLURAL_PREDICATE)})\b",
+    re.I,
+)
 _CONDITIONAL_RE = re.compile(
-    r"(?:от\s+\d+|карт|клуб|х5|x5|корзин|подпис|пакет|при\s+покупк|бонус)",
+    rf"(?:от\s+\d+|клуб|х5|x5|корзин|подпис|пакет|при\s+покупк|бонус|(?<!без )\b(?:карт|{_DISCOUNT_CODE}))",
     re.I,
 )
 _SERVICEPIPE_QUERY_RE = re.compile(r"[?&]oirutpsp(?:ca|sc|id)=", re.I)
@@ -193,12 +224,12 @@ def _kopecks_to_rub(raw: Any) -> float | None:
             return None
         return round(raw / 100.0, 2)
     if isinstance(raw, float):
-        if not math.isfinite(raw) or raw <= 0 or raw > 1e12:
+        if not math.isfinite(raw) or not raw.is_integer() or raw <= 0 or raw > 1e12:
             return None
         return round(raw / 100.0, 2)
     if isinstance(raw, str):
         text = raw.strip()
-        if not text or len(text) > 15 or not text.isdigit():
+        if not text or len(text) > 15 or not text.isdecimal():
             return None
         val = int(text)
         return round(val / 100.0, 2) if 0 < val <= 10**12 else None
@@ -315,8 +346,18 @@ def _availability_from_item(item: dict[str, Any]) -> bool | None:
     return None
 
 
+def _has_discount_restriction(label: str | None) -> bool:
+    """Keep the original wording for any conditional quote."""
+    if not label:
+        return False
+    # A plural waiver can cover both nouns, unless one has its own affirmative predicate.
+    if _REQUIRED_CODE_RE.search(label):
+        return True
+    return _CONDITIONAL_RE.search(_WAIVED_CODES_RE.sub(" ", label)) is not None
+
+
 # START_CONTRACT: resolve_price_tag
-# PURPOSE: Convert Perekrestok integer kopecks to rubles while separating everyday, old and conditional prices.
+# PURPOSE: Bind quantity, club and coupon terms to the quoted discount, never to an ordinary sale.
 # INPUTS: priceTag dict and resolved availability flag.
 # OUTPUTS: (price_rub, old_price_rub, card_price_rub, promo_condition); all None when is_available is False.
 # SIDE_EFFECTS: None.
@@ -332,19 +373,41 @@ def resolve_price_tag(
 
     price = _kopecks_to_rub(price_tag.get("price"))
     gross = _kopecks_to_rub(price_tag.get("grossPrice"))
-    cond_unit = _kopecks_to_rub(price_tag.get("unitPriceWithConditionalDiscount"))
-    min_amt = _safe_count(price_tag.get("discountMinimumAmount")) or 0
-    cond_txt = _clean_text(price_tag.get("discountCondition"), max_len=100)
+    raw_unit = price_tag.get("unitPriceWithConditionalDiscount")
+    cond_unit = _kopecks_to_rub(raw_unit)
+    raw_min = price_tag.get("discountMinimumAmount")
+    min_amt = _safe_count(raw_min)
+    raw_condition = price_tag.get("discountCondition")
+    cond_txt = _clean_text(raw_condition, max_len=100)
+
+    # A badge and a minimum qualify the same price. Never certify a rounded count or
+    # the first fragment of a structured condition as the complete terms.
+    minimum = None
+    invalid_minimum = raw_min is not None and (
+        min_amt is None
+        or (isinstance(raw_min, float) and not raw_min.is_integer())
+        or (isinstance(raw_min, str) and not raw_min.strip().isdecimal())
+    )
+    if invalid_minimum:
+        minimum = "минимальное количество не уточнено"
+    elif min_amt is not None and min_amt >= 2:
+        minimum = f"от {min_amt} шт"
+    label = cond_txt if raw_condition is None or isinstance(raw_condition, str) else "условия не уточнены"
+    if minimum and label != minimum:
+        label = f"{label}; {minimum}" if label else minimum
 
     if cond_unit is not None:
         old = gross if (gross is not None and price is not None and gross > price) else None
-        label = cond_txt or (f"от {min_amt} шт" if min_amt >= 2 else "Х5 Клуб / акция")
-        return price, old, cond_unit, label
+        return price, old, cond_unit, label or "Х5 Клуб / акция"
 
-    price_is_conditional = min_amt >= 2 or bool(cond_txt and _CONDITIONAL_RE.search(cond_txt))
-    if price_is_conditional:
-        label = cond_txt or f"от {min_amt} шт"
-        if gross is not None and (price is None or gross > price):
+    # Without a separate unit quote the terms qualify price itself. An unreadable minimum is not zero.
+    explicit_condition = _has_discount_restriction(cond_txt)
+    if explicit_condition or minimum is not None:
+        # A malformed separate quote is not evidence for the alternate layout. A lone gross
+        # amount could be a struck price, not the price paid without the discount.
+        if raw_unit is not None or price is None:
+            return None, None, None, label
+        if gross is not None and gross > price and (explicit_condition or not invalid_minimum):
             return gross, None, price, label
         return None, None, price, label
 
@@ -442,7 +505,17 @@ def parse_search_feed(
     return out, has_next
 
 
-def _extract_brand_and_features(content: dict[str, Any]) -> tuple[str | None, dict[str, str]]:
+_FEATURE_ROWS_LIMIT = 20
+_DISPLAY_VALUES_LIMIT = 4
+
+
+# START_CONTRACT: _extract_brand_and_features
+# PURPOSE: Never promote disputed attributes or turn missed or conflicting warnings into evidence of absence.
+# INPUTS: Native card content with grouped feature items.
+# OUTPUTS: Brand, public features and whether any declarations were lost or disputed.
+# SIDE_EFFECTS: None.
+# END_CONTRACT: _extract_brand_and_features
+def _extract_brand_and_features(content: dict[str, Any]) -> tuple[str | None, dict[str, str], bool]:
     brand: str | None = None
     primary_info = content.get("primaryInfo")
     if isinstance(primary_info, list):
@@ -455,32 +528,48 @@ def _extract_brand_and_features(content: dict[str, Any]) -> tuple[str | None, di
                 if brand:
                     break
 
-    features: dict[str, str] = {}
+    # Do not flatten a nested object into one apparently complete (or private) display value.
+    labels = LabelMap(_FEATURE_ROWS_LIMIT, display_items=_DISPLAY_VALUES_LIMIT)
+
+    def feature_text(raw: object, limit: int) -> str:
+        text = " ".join(raw.split()) if isinstance(raw, str) else ""
+        if not text or len(text) > limit:
+            labels.incomplete = True
+        return text[:limit]
+
     groups = content.get("features")
+    remaining = _FEATURE_ROWS_LIMIT
     if isinstance(groups, list):
         for group in groups:
-            if not isinstance(group, dict):
+            if not remaining:
+                labels.incomplete = True
+                break
+            items = group.get("items") if isinstance(group, dict) else None
+            if not isinstance(items, list) or not items:
+                labels.incomplete = True
                 continue
-            items = group.get("items")
-            if not isinstance(items, list):
-                continue
-            for entry in items:
+            # Count native rows before collapsing duplicates or deriving the brand.
+            if len(items) > remaining:
+                labels.incomplete = True
+            for entry in items[:remaining]:
+                remaining -= 1
                 if not isinstance(entry, dict):
+                    labels.incomplete = True
                     continue
-                key = _clean_text(entry.get("title"), max_len=60)
+                key = feature_text(entry.get("title"), 60)
                 disp = entry.get("displayValues")
-                if isinstance(disp, list) and disp:
-                    vals = [_clean_text(v, max_len=80) for v in disp[:4]]
-                    val_str = ", ".join(v for v in vals if v)
+                if isinstance(disp, list):
+                    if len(disp) > _DISPLAY_VALUES_LIMIT:
+                        labels.incomplete = True
+                    values = [feature_text(v, FEATURE_ITEM_CHARS) for v in disp[:_DISPLAY_VALUES_LIMIT]]
                 else:
-                    val_str = _clean_text(disp, max_len=120) or ""
-                if not key or not val_str:
-                    continue
-                if key.lower() == "бренд" and brand is None:
-                    brand = val_str
-                if len(features) < 20:
-                    features[key] = val_str
-    return brand, features
+                    values = [feature_text(disp, 120)]
+                labels.add_values(key, [v for v in values if v])
+
+    features = labels.project()
+    if brand is None:
+        brand = next((value for key, value in features.items() if key.lower() == "бренд"), None)
+    return brand, features, labels.incomplete
 
 
 def parse_card_payload(
@@ -509,12 +598,14 @@ def parse_card_payload(
         content.get("priceTag"), is_available=avail
     )
     unit, is_weighted, weight_g, volume_ml, package_text = parse_master_data(md)
-    brand, features = _extract_brand_and_features(content)
+    brand, features, incomplete = _extract_brand_and_features(content)
 
     cat_obj = content.get("primaryCategory")
     category = _clean_text(cat_obj.get("title"), max_len=120) if isinstance(cat_obj, dict) else None
 
     warnings: list[str] = []
+    if incomplete:
+        warnings.append("info:incomplete_labels: Perekrestok features are incomplete or conflicting")
     if avail is not False and price_rub is None:
         if card_price_rub is not None:
             warnings.append(

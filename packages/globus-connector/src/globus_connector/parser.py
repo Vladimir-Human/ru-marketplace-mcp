@@ -21,14 +21,15 @@ Grocery data-truth invariants enforced here:
 # PURPOSE: Parse Globus Next.js __NEXT_DATA__ search/card HTML payloads and validate inputs/redirects purely offline.
 # SCOPE: Host-checked ID/URL validation, redirect path guard, kopeck pricing separation, weight/volume/unit normalization.
 # DEPENDS: mcp_core.kit, mcp_core.resilience; globus_connector.models_output; stdlib collections.abc,dataclasses,json,math,re,typing,urllib.parse.
-# LINKS: M-GLOBUS-PARSER; M-GLOBUS; M-KIT; M-RESILIENCE; R-NO-FABRICATION; R-COMPARE-CONDITIONAL-PRICE; R-NAV-HOSTS.invariant.
+# LINKS: M-GLOBUS-PARSER; M-GLOBUS; M-KIT; M-RESILIENCE; R-GLOBUS-CONNECTOR.prices; R-NO-FABRICATION; R-COMPARE-CONDITIONAL-PRICE; R-NAV-HOSTS.invariant.
+# KEYWORDS: Мой Глобус, по карте, от N шт, competing tiers.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # compact_product_id: Strip leading zeros from Globus IDs (e.g. 000000000000713696_ST -> 713696_ST).
 # parse_product_input: Validate bare Globus product id or host-checked www.globus.ru/products/<slug> URL.
 # validate_redirect_path: Strictly validate a /products/<slug> redirect target before following a bare-ID 308 hop.
 # extract_next_data: Linearly extract and JSON-decode <script id="__NEXT_DATA__"> from SSR HTML.
-# extract_pricing: Separate everyday price_rub from loyalty-card, bulk-tier and unconditional sale prices.
+# extract_pricing: Check each badge against the main amount before separating card, bulk and ordinary sale prices.
 # extract_pack_size: Parse piece pack weight_g or volume_ml from structured attributes or size labels.
 # compute_unit_price: Derive normalized per-1-kg or per-1-L everyday unit_price_rub strictly from price_rub.
 # parse_search_html: Parse www.globus.ru/search SSR HTML into typed items, pagination, store context and warnings.
@@ -71,7 +72,8 @@ SORT_OPTIONS: dict[str, str] = {
 
 _BARE_ID_RE = re.compile(r"^0*([1-9]\d{0,11}_(?:ST|KG))$", re.IGNORECASE)
 _PRODUCT_PATH_RE = re.compile(r"^/products/([a-z0-9][a-z0-9._-]{0,180})/?$", re.IGNORECASE)
-_BULK_QTY_RE = re.compile(r"от\s+([2-9]|[1-9]\d{1,3})[^\d\s]{0,4}\s*шт", re.IGNORECASE)
+_BULK_QTY_RE = re.compile(r"\bот\s+([2-9]|[1-9][0-9]{1,3})(?:ти|х|x)?\s*шт\b\.?", re.IGNORECASE)
+_Scope = Literal["card", "quantity", "card_and_quantity", "unknown"]
 _PACK_SIZE_RE = re.compile(r"(?<![\d.,])(\d{1,5}(?:[.,]\d{1,3})?)\s*(мл|л|гр|г|кг)(?![а-яёa-z0-9])", re.IGNORECASE)
 _EAN_RE = re.compile(r"^\d{8,14}$")
 _NEXT_DATA_MARKER = '<script id="__NEXT_DATA__"'
@@ -85,6 +87,7 @@ class ParsedPricing:
     wholesale_min_qty: int | None
     old_price_rub: float | None
     discount_percent: int | None
+    promotion_scope: _Scope | None = None
 
 
 # START_BLOCK_INPUT_VALIDATION
@@ -305,20 +308,16 @@ def _coerce_nonneg_float(raw: Any) -> float | None:
     return None
 
 
+def _condition_text(value: Any) -> str:
+    return " ".join((R.flatten_text(value) or "").casefold().split())
+
+
 def _is_card_promo(raw: Mapping[str, Any], pr: Mapping[str, Any]) -> bool:
     comments = pr.get("comments")
     if isinstance(comments, list):
         for entry in comments:
-            text = (R.flatten_text(entry) or "").lower()
+            text = _condition_text(entry)
             if "без карты" in text or "по карте" in text:
-                return True
-    badges = raw.get("badges")
-    if isinstance(badges, list):
-        for badge in badges:
-            if not isinstance(badge, Mapping):
-                continue
-            add_text = (R.flatten_text(badge.get("additional_text")) or "").lower()
-            if "по карте" in add_text:
                 return True
     promotions = raw.get("promotions")
     if isinstance(promotions, list):
@@ -336,26 +335,55 @@ def _is_card_promo(raw: Mapping[str, Any], pr: Mapping[str, Any]) -> bool:
     return False
 
 
-def _extract_bulk_tier(raw: Mapping[str, Any]) -> tuple[float | None, int | None]:
+def _badge_terms(
+    raw: Mapping[str, Any],
+    main_rub: float | None,
+) -> tuple[bool, float | None, int | None, _Scope | None]:
+    """Determine main-price loyalty and the displayed bulk tier independently."""
     badges = raw.get("badges")
     if not isinstance(badges, list):
-        return None, None
+        return False, None, None, None
+    main_requires_card = False
+    tier: tuple[float, int, _Scope] | None = None
+    ambiguous = False
     for badge in badges:
         if not isinstance(badge, Mapping):
             continue
-        add_text = R.flatten_text(badge.get("additional_text")) or ""
+        add_text = _condition_text(badge.get("additional_text"))
         qty_match = _BULK_QTY_RE.search(add_text)
+        bulk_price = R.coerce_price(badge.get("display_text")) if qty_match else None
+        # A lower tier only exempts its own badge, never a sibling mentioning the main price.
+        if "по карте" in add_text and (bulk_price is None or main_rub is None or bulk_price >= main_rub):
+            main_requires_card = True
         if not qty_match:
+            if "по карте" in add_text and add_text != "по карте":
+                ambiguous = True
             continue
+        prefix, suffix = add_text[: qty_match.start()].strip(), add_text[qty_match.end() :].strip()
+        scope: _Scope = "quantity"
+        if (prefix, suffix) in (("по карте", ""), ("", "по карте")):
+            scope = "card_and_quantity"
+        elif prefix or suffix:
+            ambiguous = True
         min_qty = R.coerce_int(qty_match.group(1))
-        bulk_price = R.coerce_price(badge.get("display_text"))
-        if bulk_price is not None and min_qty is not None and min_qty >= 2:
-            return bulk_price, min_qty
-    return None, None
+        if bulk_price is None or min_qty is None or min_qty < 2:
+            ambiguous = True
+            continue
+        candidate = (bulk_price, min_qty, scope)
+        if tier is None or tier == candidate:
+            tier = candidate
+        else:
+            ambiguous = True
+            # Keep the distinct lower tier rather than duplicate the main card amount in both slots.
+            if tier[2] == "card_and_quantity" and tier[0] == main_rub and bulk_price < tier[0]:
+                tier = candidate
+    if tier is None:
+        return main_requires_card, None, None, "unknown" if ambiguous else None
+    return main_requires_card, tier[0], tier[1], "unknown" if ambiguous else tier[2]
 
 
 # START_CONTRACT: extract_pricing
-# PURPOSE: Separate everyday single-unit price_rub from Мой Глобус card prices, bulk-tier prices and regular discounts.
+# PURPOSE: Keep conditional prices out of everyday price_rub regardless of badge order.
 # INPUTS: Raw Globus product mapping containing price, cost, price_representation, badges and promotions.
 # OUTPUTS: Tuple of (ParsedPricing, list of diagnostic warning strings).
 # SIDE_EFFECTS: None (pure function).
@@ -372,8 +400,20 @@ def extract_pricing(raw: Mapping[str, Any]) -> tuple[ParsedPricing, list[str]]:
     main_rub = _kopecks_to_rub(raw_main)
     add_rub = _kopecks_to_rub(raw_add)
 
-    wholesale_price, wholesale_min_qty = _extract_bulk_tier(raw)
-    card_promo = _is_card_promo(raw, pr)
+    card_badge, wholesale_price, wholesale_min_qty, scope = _badge_terms(raw, main_rub)
+    card_promo = card_badge or _is_card_promo(raw, pr)
+    if card_promo:
+        if scope is None:
+            scope = "card"
+        elif scope != "card_and_quantity" or main_rub != wholesale_price:
+            scope = "unknown"  # Ambiguous links between badges cannot prove independent rates.
+    comments = pr.get("comments")
+    if (
+        scope
+        and isinstance(comments, list)
+        and any(_condition_text(c) not in ("", "без карты", "по карте") for c in comments)
+    ):
+        scope = "unknown"  # An extra restriction cannot be separated from this quote.
 
     price_rub: float | None
     card_price_rub: float | None = None
@@ -418,6 +458,7 @@ def extract_pricing(raw: Mapping[str, Any]) -> tuple[ParsedPricing, list[str]]:
             card_price_rub=card_price_rub,
             wholesale_price_rub=wholesale_price,
             wholesale_min_qty=wholesale_min_qty,
+            promotion_scope=scope,
             old_price_rub=old_price_rub,
             discount_percent=discount_percent,
         ),
@@ -610,6 +651,7 @@ def _parse_search_item(raw: Mapping[str, Any]) -> tuple[GlobusSearchItemOut | No
             card_price_rub=pricing.card_price_rub,
             wholesale_price_rub=pricing.wholesale_price_rub,
             wholesale_min_qty=pricing.wholesale_min_qty,
+            promotion_scope=pricing.promotion_scope,
             old_price_rub=pricing.old_price_rub,
             discount_percent=pricing.discount_percent,
             package_type=package_type,
@@ -815,6 +857,7 @@ def parse_card_html(html: str, *, fallback_url: str | None = None) -> tuple[Glob
         card_price_rub=pricing.card_price_rub,
         wholesale_price_rub=pricing.wholesale_price_rub,
         wholesale_min_qty=pricing.wholesale_min_qty,
+        promotion_scope=pricing.promotion_scope,
         old_price_rub=pricing.old_price_rub,
         discount_percent=pricing.discount_percent,
         package_type=package_type,

@@ -92,6 +92,44 @@ async def test_ozon_single_card_read_skips_mismatched_model_size_list_and_invali
 
 
 # START_BLOCK_CLASSIFIEDS_AND_CONDITION_TRAP_TESTS
+@pytest.mark.req("R-COMPARE-DEEP-TRAPS.classifieds-and-conditions", "R-GGSEL-CONNECTOR.delivery-clarity")
+@pytest.mark.parametrize(
+    ("label", "query", "winner"),
+    [
+        ("Rental", "Cyberpunk", "102"),
+        ("Rent", "Cyberpunk", "102"),
+        ("Аренда", "Cyberpunk", "102"),
+        ("Current", "Cyberpunk", "102"),
+        ("Rental", "Cyberpunk not rental", "102"),
+        ("Rental", "Cyberpunk not a rental", "102"),
+        ("Rental", "Cyberpunk without rental", "102"),
+        ("Аренда", "Cyberpunk rent", "101"),
+        ("Current", "Cyberpunk rental", "101"),
+        ("Аренда", "Cyberpunk не аренда", "102"),
+        ("Rent", "Cyberpunk rent", "101"),
+        ("Аренда", "Cyberpunk аренда", "101"),
+        ("Rental", "Cyberpunk без аренды", "102"),
+    ],
+)
+async def test_native_rental_is_not_a_purchase(monkeypatch, label, query, winner):
+    from ggsel_connector import server as shop
+
+    async def search(*args, **kwargs):
+        items = [
+            {"id_goods": 101, "name": f"Cyberpunk {label}", "is_active": 1, "content_type_id": 25, "price_wmr": 900},
+            {"id_goods": 102, "name": "Cyberpunk", "is_active": 1, "content_type_id": 2, "price_wmr": 1100},
+        ]
+        return {"data": {"total": 2, "items": items}}, False
+
+    monkeypatch.setattr(shop, "_fetch_search_json", search)
+    monkeypatch.setattr(server, "SOURCES", {"ggsel": shop})
+    result = await server.compare_prices(query, sources=["ggsel"], eur_rub_rate=100)
+    assert result.complete and result.total_offers == 2
+    assert result.cheapest.product_id == "101"
+    assert result.cheapest_comparable.product_id == winner
+    assert all("is_rental" not in row for row in result.model_dump(mode="json")["offers"])
+
+
 @pytest.mark.req("R-COMPARE-DEEP-TRAPS", "R-COMPARE-DEEP-TRAPS.classifieds-and-conditions")
 @pytest.mark.parametrize(
     "query,trap_title,clean_title",

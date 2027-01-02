@@ -2,11 +2,16 @@
 
 START_MODULE_CONTRACT
 PURPOSE: Prove R-COMPARE-OWN-CHARGING-CASE on recorded and constructed titles, and R-COMPARE-COMPARABLE-OUTLIER on
-         the split itself and through one compare_prices call with a stubbed source.
-SCOPE: decide._looks_like_an_accessory, decide._split_comparable_outliers, server.compare_prices (citilink stub).
-DEPENDS: pytest; compare_connector.decide, compare_connector.server; citilink_connector output models.
-LINKS: M-COMPARE; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-COMPARABLE-OUTLIER; A7 benchmark (tests/benchmark).
+         the split itself and through compare_prices with and without checkout.
+SCOPE: Real comparability and shelf ranking with offline Citilink and M.Video search responses.
+DEPENDS: pytest; compare_connector.decide, compare_connector.server; citilink_connector and mvideo_connector output models.
+LINKS: M-COMPARE; M-COMPARE-CHECKOUT; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-COMPARABLE-OUTLIER; R-COMPARE-CHECKOUT.shelf.
+KEYWORDS: replica, bundled accessory, sold out.
 END_MODULE_CONTRACT
+START_MODULE_MAP
+  test_*charging_case*: Distinguish earbuds with a case from standalone accessories.
+  test_*outlier*, test_a_cheap_true_match_or_a_thin_set_is_kept: Check the cutoff and public rankings.
+END_MODULE_MAP
 """
 
 from __future__ import annotations
@@ -17,6 +22,7 @@ import pytest
 from citilink_connector.models_output import CitilinkSearchItemOut, CitilinkSearchResponse
 from compare_connector import decide, server
 from compare_connector.models_output import MarketOffer
+from mvideo_connector.models_output import MvideoSearchItemOut, MvideoSearchResponse
 
 QUERY = "apple airpods pro 2"
 
@@ -107,4 +113,41 @@ async def test_compare_prices_names_the_skipped_outlier_which_stays_cheapest(mon
         "price_outlier: skipped citilink/1 at 4227 ₽ for cheapest_comparable: under a quarter of the median "
         "like-for-like price, so a replica or another configuration is likelier than a bargain; cheapest_comparable "
         "is the next one, 20452 ₽; verify before quoting it"
+    ]
+
+
+@pytest.mark.req("R-COMPARE-CHECKOUT.shelf", "R-COMPARE-COMPARABLE-OUTLIER")
+@pytest.mark.parametrize(
+    ("stock_options", "winner", "ranked_ids"),
+    [({}, 100, ["2", "3"]), ({"in_stock_only": True}, 10, ["1", "2", "3"])],
+    ids=["default", "in-stock-only"],
+)
+async def test_compare_prices_keeps_the_requested_outlier_pool_before_checkout_excludes_unavailable_offers(
+    monkeypatch: pytest.MonkeyPatch, stock_options: dict[str, bool], winner: int, ranked_ids: list[str]
+) -> None:
+    # By default all four prices establish a 27.5 RUB floor. Only the explicitly stock-only pool is too thin.
+    rows = [("1", 10, True), ("2", 100, True), ("3", 110, True), ("4", 120, False)]
+
+    async def search(query: str, limit: int) -> MvideoSearchResponse:
+        return MvideoSearchResponse(
+            items=[
+                MvideoSearchItemOut(product_id=pid, title=query, price_rub=price, is_available=available)
+                for pid, price, available in rows[:limit]
+            ]
+        )
+
+    monkeypatch.delenv("MARKETPLACE_SOURCES", raising=False)
+    monkeypatch.setitem(server.SOURCES, "mvideo", SimpleNamespace(mvideo_search=search))
+    result = await server.compare_prices(
+        QUERY, sources=["mvideo"], options={"checkout": {"profile": {}}}, **stock_options
+    )
+
+    assert [offer.product_id for offer in result.offers] == ["1", "2", "3", "4"]
+    assert result.offers[-1].in_stock is False
+    assert result.cheapest.price_rub == 10 and result.cheapest_comparable.price_rub == winner
+    shelf = result.personalized
+    assert shelf is not None and shelf.complete
+    assert (shelf.standard_price_rub, shelf.personalized_price_rub) == (winner, winner)
+    assert [(row.product_id, row.standard_rank, row.personalized_rank) for row in shelf.offers] == [
+        (pid, rank, rank) for rank, pid in enumerate(ranked_ids, 1)
     ]

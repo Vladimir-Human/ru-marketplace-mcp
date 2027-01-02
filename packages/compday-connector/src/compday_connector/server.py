@@ -16,7 +16,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Expose read-only CompDay search and product card tools plus a CLI-only tri-state selfcheck.
-# SCOPE: Paced anonymous HTTPS reads, validated HTML cache, strict input checks, cash vs card price separation.
+# SCOPE: Paced anonymous HTTPS reads, SKU-bound HTML cache, strict input checks, cash vs card price separation.
 # DEPENDS: FastMCP; httpx; mcp_core transport/cache/errors/resilience/resources; parser; models_output; settings.
 # LINKS: M-COMPDAY; M-COMPDAY-PARSER; R-NO-FABRICATION; R-NO-MCP-LOGGING; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-SELFCHECK-ERROR-REASON; R-NAV-HOSTS.
 # END_MODULE_CONTRACT
@@ -237,8 +237,8 @@ async def _resolve_card_path(product_id: str, ctx: Context | None) -> str:
     _guard_parse_status(parsed["status"], "compday_card_lookup")
     for item in parsed.get("items") or []:
         if item.get("product_id") == product_id and item.get("url"):
-            _, canonical_path = parser.parse_card_target(item["url"])
-            if canonical_path is not None:
+            linked_id, canonical_path = parser.parse_card_target(item["url"])
+            if linked_id == product_id and canonical_path is not None:
                 return canonical_path
     raise_tool_error(NotFoundError(f"compday_card: product id {product_id!r} not found in search", provider="compday"))
     raise AssertionError("unreachable")  # pragma: no cover
@@ -406,12 +406,12 @@ async def compday_card(
 
         log_event(
             "compday_card.done",
-            product_id=parsed.get("product_id") or product_id,
+            product_id=parsed["product_id"],
             price_rub=parsed.get("price_rub"),
             price_cash_rub=parsed.get("price_cash_rub"),
         )
         return CompdayCardResponse(
-            product_id=parsed.get("product_id") or product_id,
+            product_id=parsed["product_id"],
             title=parsed["title"],
             description=parsed.get("description", ""),
             category_path=parsed.get("category_path", ""),

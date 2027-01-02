@@ -8,21 +8,23 @@ search and public seller disclosures. Only log structured diagnostics to stderr.
 # SCOPE: Read-only tools; allowlisted paths; bounded impersonated HTTP/CDP fallback; opt-in Ozon-owned Windows identity.
 # INVARIANTS: Require a dict widgetStates before any success; keep later-page drift partial; preserve valid empty containers.
 # DEPENDS: FastMCP; httpx; curl_cffi; mcp_core process/CDP/kit; models_output; settings; shape_reference; M-OZON-SELLER-TOOL; M-OZON-OPEN-CARD.
-# LINKS: R-OZON-SELLER; R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; M-OZON; M-KIT; M-COMPARE; M-MARKETPLACE; R-OZON-SEARCH-NUMERIC; R-OZON-CDP-FAILURE-HINT; R-OZON-CUSTOMS-DUTY; R-OZON-CHROME-COMPAT; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; packages/ozon-connector/tests; M-SOURCES; R-NAV-HOSTS.invariant; R-CDP-QUEUE-CREDIT.
+# LINKS: R-OZON-SELLER; R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; M-OZON; M-KIT; M-COMPARE; M-MARKETPLACE; R-OZON-SEARCH-NUMERIC; R-OZON-CDP-FAILURE-HINT; R-OZON-CUSTOMS-DUTY; R-OZON-CHROME-COMPAT; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; packages/ozon-connector/tests; M-SOURCES; R-NAV-HOSTS.invariant; R-CDP-QUEUE-CREDIT;
+#        R-OZON-REVIEW-ITEM-ID; M-CACHE; R-CACHE-AND-FAULT-ISOLATION.cache; R-OFFER-FRESHNESS.cache; R-GUIDE-CONTRACTS.
+# KEYWORDS: customs payment, stale refresh, missing attribution, first page tier, page expiry.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _sync_call_in_process: Bound synchronous work in a scrubbed, terminable child.
 # _canonical_composer_path: Restrict browser fetch routes and query keys.
 # _cdp_fetch_json: Fetch through an owned Ozon tab, requesting Windows OS identity only when explicitly configured.
 # _fetch_composer: Select paced impersonated HTTP or operator-browser fetch.
-# _parse_widgets: Normalize card widget fields without inventing missing prices.
+# _card_response: Apply the same typed card and customs checks to cache admission and public output.
 # _safe_review_page_path: Rebuild pagination from validated review components.
 # _coerce_review_item_id: Normalize positive int or ASCII decimal-string review itemId to int.
 # _parse_review_item: Normalize review text, score and variant item_id without author identity.
 # _parse_search_tile: Preserve identity/stock; coerce RUB prices, rating and count with raw-value warnings.
 # ozon_card: Read a validated SKU/product path with a required widgetStates object.
-# ozon_reviews: Raise on first-page widgetStates drift; later-page failures return partial data;
-#               warn when returned reviews lose item_id provenance.
+# ozon_reviews: Keep the first page tier even on later failure; warn on item_id loss.
+#               Admit only new pages with original expiry after a healthy, complete batch; keep prior entries on failure.
 # ozon_search: Search and normalize composer result tiles from a required widgetStates object,
 #              publish count as the number of returned items, name the parsed total
 #              separately and warn when the 30-item cap cut the page; a runtime
@@ -459,6 +461,18 @@ async def _cdp_fetch_json(api_url: str, ctx: Context | None) -> tuple[int, str]:
 # START_BLOCK_VALIDATED_CACHE
 
 
+def _card_response(payload: dict[str, Any], path: str, tier: str, official_note: str | None = None) -> OzonCardResponse:
+    parsed = _parse_widgets(payload)
+    duty_shown, parsed["customs_duty_rub"] = customs_duty(payload["widgetStates"])
+    parsed.update(status="success", url=f"https://www.ozon.ru{path}", tier_used=tier)
+    warnings = R.validate_offer({**parsed, "in_stock": parsed.get("is_available")}, require_title=False)
+    if duty_shown:
+        warnings.append(customs_warning(parsed["customs_duty_rub"]))
+    if official_note:
+        warnings.append(official_note)
+    return OzonCardResponse(**R.attach_meta(parsed, warnings, source="ozon_card"))
+
+
 def _cacheable_composer(body: str, path: str) -> bool:
     """Use the public parsers and output types before storing composer data."""
     if path.startswith("/modal/"):
@@ -476,16 +490,8 @@ def _cacheable_composer(body: str, path: str) -> bool:
             OzonSearchResponse.model_validate(
                 {"status": "success", "query": "", "page": 1, "tier_used": "cache", "count": len(items), "items": items}
             )
-        else:
-            parsed = _parse_widgets(payload)
-            if R.health_warnings(
-                R.validate_offer({**parsed, "in_stock": parsed.get("is_available")}, require_title=False)
-            ):
-                return False
-            OzonCardResponse(
-                **{**parsed, "status": "success", "url": f"https://www.ozon.ru{path}", "tier_used": "cache"}
-            )
-        return True
+            return True
+        return _card_response(payload, path, "cache").meta.healthy
     except Exception:
         return False
 
@@ -737,16 +743,9 @@ async def ozon_card(
             status_code, body, tier = await _fetch_composer(target_path, ctx)
             payload = _decode_composer_json(status_code, body, tier, "card", err_limit=200)
 
-        parsed = _parse_widgets(payload)
-        duty_shown, parsed["customs_duty_rub"] = customs_duty(payload["widgetStates"])
-        parsed["status"] = "success"
-        parsed["url"] = f"https://www.ozon.ru{target_path}"
-        parsed["tier_used"] = tier
-        warnings = R.validate_offer({**parsed, "in_stock": parsed.get("is_available")}, require_title=False)
-        warnings += [customs_warning(parsed["customs_duty_rub"])] if duty_shown else []
-        result = R.attach_meta(parsed, [*warnings, *([official_note] if official_note else [])], source="ozon_card")
+        result = _card_response(payload, target_path, tier, official_note)
         log_event("ozon_card.done", tier=tier, status="success")
-        return OzonCardResponse(**result)
+        return result
     except ToolError:
         raise
     except Exception as exc:
@@ -913,7 +912,7 @@ async def _ozon_reviews_impl(
 
     MAX_PAGES = 10  # 10 * 30 ≈ 300 reviews ceiling regardless of limit
     collected: list[dict[str, Any]] = []
-    pending_cache: list[tuple[str, str]] = []
+    pending_cache: list[Callable[[], None]] = []
     pool_variants: dict[str, str] = {}
     seen_uuids: set[str] = set()
     score_first: dict[str, Any] = {}
@@ -927,7 +926,8 @@ async def _ozon_reviews_impl(
 
     while next_path and len(collected) < limit and pages < MAX_PAGES:
         status_code, body, tier = await _fetch_composer(next_path, ctx)
-        tier_used = tier
+        if pages == 0:
+            tier_used = tier
         if status_code != 200:
             if not collected:
                 _raise_composer_status(status_code, tier, body, 300, what="reviews")
@@ -948,6 +948,8 @@ async def _ozon_reviews_impl(
                 stop_reason = "http"
                 last_error = {"type": "http", "code": status_code, "tier": tier, "preview": _redact(body[:200])}
             break
+        if tier != "cache":
+            pending_cache.append(_cache.defer_set(next_path, (status_code, body)))
         try:
             payload = json.loads(body)
         except json.JSONDecodeError:
@@ -1003,7 +1005,6 @@ async def _ozon_reviews_impl(
                 seen_uuids.add(uuid)
             collected.append(_parse_review_item(r))
 
-        pending_cache.append((next_path, body))
         if len(collected) >= limit:
             # Enough texts: the next page will not be fetched, so its cursor is
             # not validated either — a cursor we never follow is not a partial.
@@ -1013,7 +1014,6 @@ async def _ozon_reviews_impl(
         if nb:
             candidate_next = _safe_review_page_path(sku, nb)
             if not candidate_next:
-                pending_cache.pop()
                 partial = True
                 stop_reason = "invalid_next_button"
                 last_error = {"type": "invalid_next_button"}
@@ -1086,9 +1086,9 @@ async def _ozon_reviews_impl(
             source="ozon_reviews",
         )
     )
-    for cache_path, cache_body in pending_cache:
-        if _cache.get(cache_path) is None:
-            _cache.set(cache_path, (200, cache_body))
+    if result.meta.healthy and not result.partial:
+        for admit in pending_cache:
+            admit()
     return result
 
 
@@ -1300,6 +1300,9 @@ def _aggregate_offer_warnings(items: list[dict]) -> list[str]:
     for code, hits in tally.items():
         if hits >= threshold:
             out.append(f"{code}: {hits}/{n} items affected (likely schema drift)")
+    # A page of priced but unaddressable tiles cannot be reused by another search.
+    if drift := R.shape_drift_warning({"items": items}, SEARCH_REQUIRED_FAMILIES, source="ozon_search"):
+        out.append(drift)
     return out
 
 
@@ -1437,10 +1440,6 @@ async def _ozon_search_impl(
     # stay out: every per-item family is vacuously absent there and the
     # no_items warning covers it.
     warnings = _aggregate_offer_warnings(delivered)
-    if delivered:
-        drift = R.shape_drift_warning({"items": delivered}, SEARCH_REQUIRED_FAMILIES, source="ozon_search")
-        if drift:
-            warnings.append(drift)
     if parsed_count > len(delivered):
         warnings.append(
             f"info:truncated: {parsed_count} tiles parsed from the page, {len(delivered)} returned "

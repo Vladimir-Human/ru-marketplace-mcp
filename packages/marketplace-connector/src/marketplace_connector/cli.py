@@ -3,14 +3,15 @@
 # PURPOSE: Operator CLI — write or render client configs, show usage, report per-source or local fleet health, export comparisons, manage local watchlists, manage scraping Chrome and cleanup, open unblock pages, and run end-to-end setup.
 # SCOPE: setup, install, config, doctor (live selfchecks or --local offline diagnostics), compare (table/markdown/csv/json export), watchlist (opt-in SQLite), browser, cleanup, unblock, serve, help.
 # DEPENDS: mcp_core.build_age,logging,redact,source_selection,sources; mcp_core.transport.chrome_cdp (lazy); local capabilities,cli_cleanup,cli_dx (lazy),unblock.
-# LINKS: M-MARKETPLACE; M-CLI-CLEANUP; R-MANAGED-LIFECYCLE; M-UNBLOCK; M-BUILD-AGE; M-RUNTIME-CLI; M-CLIENT-CONFIG; M-DOCTOR; M-COMPARE-EXPORT; M-PRICE-WATCHLIST; R-CLI-INSTALL-PROFILE; R-CLI-INSTALL-UVX; R-CLI-SETUP; R-CLI-CLIENT-CONFIG; R-CLI-DOCTOR; R-COMPARE-EXPORT; R-PRICE-WATCHLIST; R-DOCTOR-EXIT-CODES; R-CDP-PORT-OWNER; R-OLD-BUILD-INFO; R-HTTP-CORS-PNA.
+# LINKS: M-MARKETPLACE; M-CLI-CLEANUP; R-MANAGED-LIFECYCLE; M-UNBLOCK; M-BUILD-AGE; M-RUNTIME-CLI; M-CLIENT-CONFIG; M-DOCTOR; M-COMPARE-EXPORT; M-PRICE-WATCHLIST; R-CLI-INSTALL; R-CLI-INSTALL-PROFILE; R-CLI-INSTALL-UVX; R-CLI-SETUP; R-CLI-CLIENT-CONFIG; R-CLI-DOCTOR; R-COMPARE-EXPORT; R-PRICE-WATCHLIST; R-DOCTOR-EXIT-CODES; R-CDP-PORT-OWNER; R-OLD-BUILD-INFO; R-HTTP-CORS-PNA.
+# KEYWORDS: missing section, null entry, malformed args, atomic replacement.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _config_block: Today's per-source mcpServers block (kept for --per-source).
 # _uv_cached_entry / _unified_entry: The selected profile entry: checkout uv, a pinned uv tool release, or installed script.
 # _config_path: Where a client's mcpServers file lives on this platform.
 # _config_target: Resolve a symlinked client config without replacing the link.
-# _write_client_config: Merge entries into mcpServers; refuse malformed or conflicting files.
+# _write_client_config: Create missing keys; refuse malformed target entries before conflicts, backups or writes.
 # _read_config_text: Read a client config as UTF-8, tolerating a byte-order mark.
 # _backup_path: A backup name that no earlier backup has taken.
 # detect_install_mode / cli_command: How this copy was installed and the command that runs it there.
@@ -38,7 +39,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Mapping
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, TypeGuard
 
 from mcp_core.build_age import old_build_info
 from mcp_core.logging import log_event
@@ -122,6 +123,7 @@ Usage:
   marketplace-mcp doctor [source]  connector selfchecks (--local: offline diagnostics; --cleanup: preview)
   marketplace-mcp compare <query>  compare prices or export JSON (--format table|markdown|csv|json)
   marketplace-mcp watchlist <verb> opt-in local SQLite price watches (list|add|remove)
+  marketplace-mcp watchlist check  scan one batch and report new events as JSON
   marketplace-mcp browser status   check the scraping Chrome and where its window is
   marketplace-mcp browser show     bring the scraping Chrome window on-screen
   marketplace-mcp browser start    launch the scraping Chrome on-screen (--hidden: off-screen)
@@ -130,7 +132,6 @@ Usage:
   marketplace-mcp unblock [source] open the page a human passes, wait, then re-check
   marketplace-mcp serve [opts]     serve over HTTP (--port, --cors, --cors-origins)
   marketplace-mcp help             see also: baseline validate, trace <id>
-
 Examples:
   marketplace-mcp setup
   marketplace-mcp install claude --write --profile full
@@ -541,6 +542,10 @@ def _profile_note(profile: str) -> str:
     return f"# Profile: {profile} ({script}) — {PROFILE_DETAILS[profile]}. {switch}"
 
 
+def _valid_server_entry(entry: Any) -> TypeGuard[dict[str, Any]]:
+    return isinstance(entry, dict) and isinstance(entry.get("args", []), list)
+
+
 def _entry_script(entry: Mapping[str, Any]) -> str | None:
     """The profile console script an mcpServers entry runs, if it is one of ours."""
     parts = [str(entry.get("command", ""))]
@@ -583,7 +588,7 @@ def _configured_profile(client: str) -> str | None:
         return None
     servers = document.get(_servers_key(client)) if isinstance(document, dict) else None
     entry = servers.get(UNIFIED_ENTRY) if isinstance(servers, dict) else None
-    return _entry_profile(entry) if isinstance(entry, dict) else None
+    return _entry_profile(entry) if _valid_server_entry(entry) else None
 
 
 def _config_path(client: str) -> pathlib.Path:
@@ -733,12 +738,14 @@ def _write_client_config(
             return 2
         document = parsed
 
-    servers = document.get(root_key)
-    if servers is None:
-        servers = {}
+    servers = document.get(root_key, {})
     if not isinstance(servers, dict):
         print(f"{path} has a non-object {root_key!r}; refusing to change it", file=sys.stderr)
         return 2
+    for name in formatted:
+        if name in servers and not _valid_server_entry(servers[name]):
+            print(f"{path} has an invalid {root_key}.{name} entry or args; refusing to change it", file=sys.stderr)
+            return 2
 
     conflicts = sorted(name for name, entry in formatted.items() if name in servers and servers[name] != entry)
     if conflicts and not force:
@@ -1962,7 +1969,7 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_setup(rest)
     if command == "install":
         return cmd_install(rest)
-    if command in {"config", "compare", "watchlist", "baseline", "trace"}:
+    if command in {"config", "compare", "watchlist", "baseline", "trace", "feedback"}:
         from marketplace_connector.cli_dx import run_read_cli
 
         return _emit_cli(run_read_cli(command, rest))
@@ -1980,7 +1987,7 @@ def main(argv: list[str] | None = None) -> int:
 
         return serve_cli(rest, prog="marketplace-mcp serve", default_http=True)
     print(
-        f"unknown command {command!r}; expected setup, install, config, doctor, compare, watchlist, baseline, trace, browser, cleanup, unblock or serve",
+        f"unknown command {command!r}; expected setup, install, config, doctor, compare, watchlist, feedback, baseline, trace, browser, cleanup, unblock or serve",
         file=sys.stderr,
     )
     print(usage, file=sys.stderr)

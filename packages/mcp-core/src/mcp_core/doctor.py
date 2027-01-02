@@ -9,9 +9,9 @@ writing to ``stdout``.
 
 # START_MODULE_CONTRACT
 # PURPOSE: Run local read-only fleet diagnostics and format structured JSON/text reports without stdout writes or secret leakage.
-# SCOPE: Runtime versions, dynamic registry tier/category counts, safe CDP and cleanup previews, boolean-only opt-in feature flags, next-step hints.
-# DEPENDS: pydantic; mcp_core.__version__, redact, sources, transport.cdp_port, transport.cdp_probe, transport.cleanup; stdlib collections.abc, os, pathlib, re, sys, typing.
-# LINKS: M-DOCTOR; M-SAFE-CLEANUP; R-MANAGED-LIFECYCLE.diagnostics; M-SOURCES; M-CDP-PORT; M-CDP-PROBE; M-REDACT; R-CLI-DOCTOR.inventory; R-CLI-DOCTOR.cdp-safe; R-CLI-DOCTOR.no-secrets-no-stdout; R-STDOUT.
+# SCOPE: Runtime versions, dynamic source + browser provider inventory, safe CDP and cleanup previews, boolean-only opt-in feature flags, next-step hints.
+# DEPENDS: pydantic; mcp_core.__version__, redact, sources, transport.cdp_port, transport.cdp_probe, transport.cleanup, transport.providers; stdlib collections.abc, os, pathlib, re, sys, typing.
+# LINKS: M-DOCTOR; M-SAFE-CLEANUP; R-MANAGED-LIFECYCLE.diagnostics; M-SOURCES; M-CDP-PORT; M-CDP-PROBE; M-REDACT; R-CLI-DOCTOR.inventory; R-CLI-DOCTOR.cdp-safe; R-CLI-DOCTOR.no-secrets-no-stdout; R-STDOUT; M-PROVIDERS; R-BROWSER-PROVIDER; R-DSH-BROWSER; R-DIAGNOSTIC-REDACTION.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # SourceInventory: Dynamic counts of registered marketplace sources by access tier and category.
@@ -19,6 +19,7 @@ writing to ``stdout``.
 # FeatureFlags: Strictly boolean opt-in feature flags (official APIs, CBR FX, price history, HTTP CORS) with zero secret values.
 # LiveProbeStatus: Optional caller-injected live probe outcome (skipped by default).
 # DoctorReport: JSON-serializable top-level diagnostic snapshot.
+# _browser_providers / _provider_lines: Source-filtered browser capability and fallback decisions without navigation.
 # run_doctor: Collect versions, source counts, CDP reachability, feature flags and actionable next steps.
 # format_doctor_text: Render a crisp plain-text report from DoctorReport without calling print().
 # END_MODULE_MAP
@@ -130,6 +131,10 @@ class DoctorReport(BaseModel):
     sources: SourceInventory
     cdp: CdpStatus
     features: FeatureFlags
+    browser_providers: dict[str, dict[str, Any]] = Field(
+        default_factory=dict,
+        description="Preflight per selected browser-backed source, not a live site check.",
+    )
     observability: dict[str, Any] = Field(
         default_factory=dict, description="Local and optional external trace sinks, without paths or endpoints."
     )
@@ -415,6 +420,67 @@ def _run_live_probe(
     )
 
 
+def _browser_providers(
+    env: Mapping[str, str],
+    cdp: CdpStatus,
+    selected: list[str] | None,
+) -> dict[str, dict[str, Any]]:
+    """Use only local metadata and the doctor’s existing endpoint result, never a new browser probe."""
+    from mcp_core.transport.providers import browser_diagnostics
+
+    enabled: set[str] = set()
+    for token in selected or ():
+        if token.startswith("@"):
+            enabled.update(_sources.CATEGORY_PRESETS.get(token[1:], ()))
+        else:
+            enabled.add(token)
+
+    rows = {}
+    for spec in _sources.SOURCES:
+        name = spec.name
+        if spec.kind != "marketplace" or (selected is not None and name not in enabled):
+            continue
+        if _sources.source_route(name, env=env) in {"api", "unknown"}:
+            continue
+        info = browser_diagnostics(name, env=env, cdp_available=cdp.reachable if cdp.checked else None)
+        # Adapter names are validated identifiers, but a caller can also register a private alias.
+        info["providers"] = {_scrub_text(key, env): value for key, value in info["providers"].items()}
+        rows[name] = _scrub_value(info, env)
+    return rows
+
+
+def _provider_lines(rows: Mapping[str, dict[str, Any]]) -> list[str]:
+    """Group identical decisions while keeping source-specific capability gaps visible."""
+    if not rows:
+        return []
+    groups: dict[str, list[str]] = {}
+    capabilities: dict[str, str] = {}
+    for source, row in rows.items():
+        provider = row["provider"]
+        requested = row["requested_provider"]
+        if provider:
+            state = "ready" if row["available"] else "unverified"
+            label = f"{provider} ({state})"
+            capabilities[provider] = ", ".join(row["capabilities"])
+        else:
+            label = f"{requested or 'none'} ({row['reason']})"
+        if row["fallback_reason"]:
+            label = f"{requested} ({row['fallback_reason']}) -> {label}"
+        if row["missing_capabilities"]:
+            label += "; primary missing: " + ", ".join(row["missing_capabilities"])
+        if row["requires_login"]:
+            label += "; login required"
+        if row["active_session"] is not None:
+            label += "; active session: " + ("yes" if row["active_session"] else "no")
+        groups.setdefault(label, []).append(source)
+    return [
+        "",
+        "Browser providers (preflight only):",
+        *(f"  {', '.join(names)}: {decision}" for decision, names in groups.items()),
+        *(f"  {name} capabilities: {caps}" for name, caps in capabilities.items()),
+    ]
+
+
 def _build_next_steps(inventory: SourceInventory, cdp: CdpStatus, features: FeatureFlags) -> list[str]:
     steps: list[str] = []
     if cdp.checked and not cdp.reachable:
@@ -482,6 +548,7 @@ def run_doctor(
         sources=inventory,
         cdp=cdp_status,
         features=features,
+        browser_providers=_browser_providers(source_env, cdp_status, features.selected_sources),
         observability=observability_status(source_env),
         cleanup=cleanup,
         live_probe=live_status,
@@ -516,6 +583,7 @@ def format_doctor_text(report: DoctorReport) -> str:
     lines.extend(["", "Chrome CDP:", f"  Endpoint:    {endpoint} -> {cdp_detail}"])
     if report.cdp.advice:
         lines.append(f"  Advice:      {report.cdp.advice}")
+    lines.extend(_provider_lines(report.browser_providers))
     if report.observability:
         state = report.observability
         lines.append(f"Traces: local={state.get('local')}, external={state.get('external')}")

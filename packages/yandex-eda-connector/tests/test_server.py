@@ -50,6 +50,176 @@ async def test_eda_version_tools_and_docstrings() -> None:
         assert tool.annotations.destructiveHint is False
 
 
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices", "R-NO-FABRICATION")
+async def test_eda_open_shop_does_not_confirm_item_stock(monkeypatch):
+    payload = _load("search_milk.json")
+    opened, closed = payload["blocks"][0]["payload"]
+    unknown, available, sold = opened["items"]
+    del unknown["in_stock"]
+    del available["in_stock"]
+    available["available"] = True
+    sold["available"] = False  # Overrides a positive count.
+    closed["available"] = False
+    closed["items"][0]["available"] = True
+
+    async def post(url, label, body):
+        return payload
+
+    monkeypatch.setattr(server, "_post_json", post)
+    result = await server.yandex_eda_search("молоко")
+    assert result.meta.healthy and result.count == 6 and result.stores_count == 2
+    first, second, *unavailable = result.items
+    assert first.in_stock is None and first.is_available is None and first.price_rub == 125
+    assert second.in_stock is None and second.is_available is True and second.price_rub == 208
+    assert all(item.is_available is False and item.price_rub is None for item in unavailable)
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.js-and-transport", "R-CACHE-VALIDATED.recovery")
+@pytest.mark.parametrize("kind", ["wrapped", "partial", "places", "entry", "empty", "header", "restaurant", "sold"])
+async def test_eda_structural_search_recovers_inside_ttl(monkeypatch, kind):
+    good = _load("search_apples.json")
+    changed = copy.deepcopy(good)
+    shops = changed["blocks"][0]["payload"]
+    if kind == "places":
+        changed["blocks"][0]["payload"] = {"rows": shops}
+    if kind == "header":
+        changed["header"] = _load("search_empty.json")["header"]
+    for shop in shops:
+        if kind == "wrapped" or (kind == "partial" and shop is shops[0]):
+            shop["items"] = {"rows": shop["items"]}
+        elif kind == "entry":
+            shop["items"] = [None]
+        elif kind == "empty":
+            shop["items"] = []
+        elif kind == "restaurant":
+            shop.update(business="restaurant", items={"rows": shop["items"]})
+        elif kind == "sold":
+            for item in shop["items"]:
+                item["in_stock"] = 0
+    replies = [changed, good]
+
+    async def post(url, label, body):
+        return replies.pop(0)
+
+    monkeypatch.setattr(server, "_post_json", post)
+
+    async def read():
+        return await server.yandex_eda_search(query="яблоки", limit=10)
+
+    if kind in {"empty", "header", "restaurant", "sold"}:
+        first = await read()
+        assert first.meta.healthy and first.count == (6 if kind == "sold" else 0)
+        assert all(item.is_available is False for item in first.items)
+        assert (await read()).tier_used == "cache" and len(replies) == 1
+        return
+    if kind == "partial":
+        partial = await read()
+        assert partial.count == 3 and partial.stores_count == 1 and not partial.meta.healthy
+        assert any(w.startswith("shape_drift:") for w in partial.meta.warnings)
+    else:
+        with pytest.raises(ToolError) as exc:
+            await read()
+        assert _err(exc.value)["error"] == "parser_drift"
+    repaired = await read()
+    assert repaired.meta.healthy and repaired.tier_used == "http_json" and repaired.count == 6
+    assert (await read()).tier_used == "cache" and not replies
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.prices", "R-CACHE-VALIDATED.recovery")
+@pytest.mark.parametrize("kind", ["null", "missing_slug", "invalid_slug"])
+@pytest.mark.parametrize("with_sibling", [False, True])
+async def test_eda_unreadable_place_does_not_poison_search_cache(monkeypatch, kind, with_sibling):
+    from mcp_core.offer_context import observe_offers
+
+    good = _load("search_apples.json")
+    damaged = copy.deepcopy(good)
+    places = damaged["blocks"][0]["payload"]
+    if kind == "null":
+        places[0] = None
+    elif kind == "missing_slug":
+        del places[0]["slug"]
+    else:
+        places[0]["slug"] = "bad/slug"
+    if not with_sibling:
+        del places[1:]
+    replies = [damaged, good, damaged]
+
+    async def post(url, label, body):
+        return replies.pop(0)
+
+    monkeypatch.setattr(server, "_post_json", post)
+
+    async def read():
+        return await server.yandex_eda_search("яблоки")
+
+    async def check_damaged():
+        if not with_sibling:
+            with pytest.raises(ToolError) as exc:
+                await read()
+            assert _err(exc.value)["error"] == "parser_drift"
+            return
+        page = await read()
+        assert not page.meta.healthy and any(w.startswith("shape_drift:") for w in page.meta.warnings)
+        assert page.count == 3 and page.stores_count == 1
+        assert [item.product_id for item in page.items] == [row["public_id"] for row in places[1]["items"]]
+        assert all(item.place_slug == item.quoted_place_slug == places[1]["slug"] for item in page.items)
+
+    await check_damaged()
+    assert not len(server._cache)
+    repaired = await read()
+    assert repaired.tier_used == "http_json" and repaired.meta.healthy and repaired.count == 6
+    with observe_offers(refresh=True):
+        await check_damaged()
+    reused = await read()
+    assert reused.tier_used == "cache" and reused.meta.healthy and reused.items == repaired.items
+    assert not replies
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.js-and-transport", "R-CACHE-VALIDATED.recovery")
+@pytest.mark.parametrize("products", [[], {"rows": []}, [None]])
+async def test_place_structural_search_rejects_unreadable_products(monkeypatch, products):
+    async def post(url, label, body):
+        return {"place": {"slug": "shop_1"}, "blocks": [{"payload": {"products": products}}]}
+
+    monkeypatch.setattr(server, "_post_json", post)
+    if products == []:
+        result = await server.yandex_eda_search(query="яблоки", place_slug="shop_1")
+        assert result.meta.healthy and result.count == 0
+    else:
+        with pytest.raises(ToolError) as exc:
+            await server.yandex_eda_search(query="яблоки", place_slug="shop_1")
+        assert _err(exc.value)["error"] == "parser_drift"
+
+
+@pytest.mark.req("R-YANDEX-EDA-CONNECTOR.js-and-transport", "R-CACHE-VALIDATED.recovery")
+@pytest.mark.parametrize("card", [False, True])
+async def test_failed_structural_refresh_retains_good_response(monkeypatch, card):
+    from mcp_core.offer_context import observe_offers
+
+    good = _load("card_milk.json" if card else "search_apples.json")
+    replies = [good, {}]
+
+    async def fetch(*args, **kwargs):
+        return replies.pop(0)
+
+    monkeypatch.setattr(server, "_cdp_fetch_card" if card else "_post_json", fetch)
+
+    async def read():
+        if card:
+            return await server.yandex_eda_card("perekryostok_dn3hm/09fe3ce5-77db-4edd-ab53-18beabd501ba")
+        return await server.yandex_eda_search("яблоки")
+
+    first = await read()
+    assert first.meta.healthy
+    with observe_offers(refresh=True), pytest.raises(ToolError) as exc:
+        await read()
+    assert _err(exc.value)["error"] == "parser_drift"
+    assert not replies
+    reused = await read()
+    assert reused.tier_used == "cache" and reused.meta.healthy
+    assert reused.items == first.items if not card else reused.price_rub == first.price_rub
+
+
 @pytest.mark.req("R-YANDEX-EDA-CONNECTOR.js-and-transport")
 async def test_eda_search_caches_healthy_and_rejects_drift_from_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = 0

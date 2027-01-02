@@ -49,7 +49,7 @@ SERVER_VERSION = re.compile(r'^SERVER_VERSION[ \t]*=[ \t]*"([^"]+)"', re.MULTILI
 IMAGE_TAG = re.compile(r"ru-marketplace-mcp:(\d[^\s\"'`)]*)")
 # The OCI identifier is a JSON string; the version runs to its closing quote.
 OCI_IDENTIFIER = re.compile(r"ru-marketplace-mcp:(\d[^\s\"']*)(?=\")")
-PYPI_REGISTRY_VERSION = re.compile(r'"version"[ \t]*:[ \t]*"([^"]+)"')
+JSON_VERSION = re.compile(r'"version"[ \t]*:[ \t]*"([^"]+)"')
 _JSON_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|[{\[\]}]')
 _PYPI_TYPE_FIELD = re.compile(r'"registryType"\s*:\s*"pypi"')
 _PYPI_ID_FIELD = re.compile(r'"identifier"\s*:\s*"ru-marketplace-mcp"')
@@ -143,6 +143,12 @@ def build_sites(root: Path) -> tuple[Site, ...]:
     image_files = [root / "docker-compose.yml", deployment_doc, root / "dsh" / "README.md", root / "llms-install.md"]
     server_manifest = root / "server.json"
     dsh_manifest = root / "dsh" / "package.json"
+    dsh_manifests = {"dsh/package.json": (dsh_manifest,) if dsh_manifest.exists() else ()}
+    # A partial tree may omit the companion. A release checkout cannot lose
+    # the entire directory and silently stop checking its version.
+    native_manifest = root / "dsh-native" / "package.json"
+    if native_manifest.parent.exists() or (root / ".github/workflows/release.yml").is_file():
+        dsh_manifests["dsh-native/package.json"] = (native_manifest,)
     all_plugin_manifests = (
         root / ".claude-plugin" / "marketplace.json",
         root / ".claude-plugin" / "plugin.json",
@@ -203,7 +209,7 @@ def build_sites(root: Path) -> tuple[Site, ...]:
         ),
         Site(
             "MCP registry PyPI version",
-            PYPI_REGISTRY_VERSION,
+            JSON_VERSION,
             (server_manifest,) if server_manifest.exists() else (),
             required=server_manifest.exists() and bool(_PYPI_TYPE_FIELD.search(read_raw(server_manifest))),
             value_group=1,
@@ -217,14 +223,9 @@ def build_sites(root: Path) -> tuple[Site, ...]:
             value_group=1,
             description="the MCP registry OCI identifier",
         ),
-        Site(
-            "dsh/package.json",
-            JSON_TOP_LEVEL_VERSION,
-            (dsh_manifest,) if dsh_manifest.exists() else (),
-            value_group=2,
-            top_level_indent=True,
-            root_object_only=True,
-            description="the dsh bundle version",
+        *(
+            Site(label, JSON_VERSION, paths, root_object_only=True, description="a DSH bundle version")
+            for label, paths in dsh_manifests.items()
         ),
         Site(
             "plugin manifest",

@@ -9,7 +9,8 @@ transports, and why ``install()`` refuses to continue when a hook point has
 moved instead of silently counting nothing.
 
 Limits come from ``LIVE_BUDGET_TOTAL``, ``LIVE_BUDGET_PER_SOURCE`` and
-``LIVE_BUDGET_GAP_S``. The ledger lives in memory, or in the JSON file named by
+``LIVE_BUDGET_GAP_S``. Only stricter or equal limits may be installed.
+The ledger lives in memory, or in the JSON file named by
 ``LIVE_BUDGET_LEDGER`` (atomic replace), so several ``live_check.py`` commands
 share one run. Two processes share one file too (``pytest -m live`` next to
 ``live_check.py``), so the file is read and written under a lock file next to
@@ -27,21 +28,26 @@ not archive, and a request before its end raises ``PauseActive``.
 
 START_MODULE_CONTRACT
 PURPOSE: Enforce the owner's live-run request budget across every transport a connector uses.
-SCOPE: Env limits, grouped ledger (memory/file, atomic, cross-process lock), reservation/gap, transport hooks, install/uninstall.
-DEPENDS: stdlib asyncio,contextlib,datetime,ipaddress,json,math,os,re,sys,tempfile,threading,time,urllib.parse; httpx, curl_cffi, Playwright, mcp_core.transport.chrome_cdp, ozon_connector.server at install time.
-LINKS: M-LIVE-BUDGET, R-LIVE-BUDGET, R-LIVE-PAUSE, R-TRANSPORT.
+SCOPE: Env limits, grouped ledger (memory/file, atomic, cross-process lock), durable pauses, reservation/gap, transport hooks, install/uninstall.
+DEPENDS: stdlib asyncio,contextlib,datetime,fractions,ipaddress,json,math,os,re,sys,tempfile,threading,time,urllib.parse; httpx, curl_cffi, Playwright, mcp_core.transport.chrome_cdp and providers, ozon_connector.server at install time.
+LINKS: M-LIVE-BUDGET, M-PROVIDERS, R-LIVE-BUDGET, R-LIVE-PAUSE, R-TRANSPORT, R-BROWSER-PROVIDER, R-BROWSER-BRIDGE.
 START_MODULE_MAP
   BudgetExhausted      raised before a request over the total or per-source cap
   PauseActive          raised before a request to a marketplace whose own pause has not passed
   REFUSED_PREFIX       start of the stderr line a refused request prints
   Ledger               in-memory or JSON-file request ledger
-  Budget               limits, reservation, gap waits, marketplace pauses and stderr lines
+  Budget               enforce caps at booking and recheck shared pauses after a gap wait
   source_group         marketplace group for a host
   retry_after          the (code, seconds) pause a tool error asks for
+  _pause_deadline      retain an exact integer or round a fractional deadline only toward the future
+  _utc                 label a deadline in UTC or Unix seconds without limiting the pause
   is_loopback          local CDP hosts that are not counted
+  _fetch_url           charge explicit browser fetches to the page origin or the named API host
   _window_open_url     the URL a window.open() evaluation would load
+  _install_chrome_cdp  charge entry, subsequent navigation within the owned page, fetches and popups
   _ledger_lock         the cross-process lock around the ledger file
-  install              wrap every hook point, loudly on a missing one
+  _install_browser_providers  charge isolated navigation and catalog reader calls; refuse unmetered providers
+  install              reject unsafe limits before wrapping any hook; fail loudly on a missing hook
   uninstall            restore the wrapped methods
 END_MODULE_MAP
 END_MODULE_CONTRACT
@@ -62,6 +68,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -177,26 +184,63 @@ def _env_number(name: str, default: int | float, cast: Callable[[str], int | flo
         value = cast(raw)
     except ValueError:
         raise ValueError(f"{name} must be a number, got {raw!r}") from None
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"{name} must be finite")
     if value <= 0:
         raise ValueError(f"{name} must be positive, got {raw!r}")
     return value
 
 
-def retry_after(payload: Any) -> tuple[str, float] | None:
+# START_BLOCK_PAUSE_TIMES
+
+
+def _valid_delay(value: object) -> bool:
+    if isinstance(value, int):
+        return not isinstance(value, bool) and value > 0
+    return isinstance(value, float) and math.isfinite(value) and value > 0
+
+
+def retry_after(payload: Any) -> tuple[str, int | float] | None:
     """A tool error's own pause as (error code, seconds), or None when it asks for none."""
     if not isinstance(payload, dict):
         return None
     seconds = payload.get("retry_after_s")
-    if isinstance(seconds, bool) or not isinstance(seconds, int | float):
-        return None
-    if not math.isfinite(seconds) or seconds <= 0:
+    if not _valid_delay(seconds):
         return None
     code = payload.get("error")
-    return (code if isinstance(code, str) and code else "error"), float(seconds)
+    return (code if isinstance(code, str) and code else "error"), seconds
 
 
-def _utc(timestamp: float) -> str:
-    return dt.datetime.fromtimestamp(timestamp, dt.UTC).strftime("%Y-%m-%d %H:%M:%S")
+# START_CONTRACT: _pause_deadline
+# PURPOSE: No positive delay may be lost to float conversion or rounding.
+# INPUTS: Clock reading and validated positive seconds.
+# OUTPUTS: Numeric JSON deadline, never earlier than the exact sum.
+# SIDE_EFFECTS: None.
+# END_CONTRACT
+def _pause_deadline(now: float, seconds: int | float) -> int | float:
+    exact = Fraction(now) + Fraction(seconds)
+    # From 2**52 seconds on, floats cannot carry a fraction of a second.
+    # Keep integer deadlines exact, even beyond the range of a float.
+    if exact.denominator == 1 or exact >= 2**52:
+        return math.ceil(exact)
+    rounded = float(exact)
+    return math.nextafter(rounded, math.inf) if rounded < exact else rounded
+
+
+def _utc(timestamp: int | float, *, precise: bool = False) -> str:
+    try:
+        instant = dt.datetime.fromtimestamp(timestamp, dt.UTC)
+        if not precise:
+            return instant.strftime("%Y-%m-%d %H:%M:%S")
+        # A calendar rounded to microseconds must not announce an earlier retry.
+        if instant.timestamp() < timestamp:
+            instant += dt.timedelta(microseconds=1)
+        return instant.strftime("%Y-%m-%d %H:%M:%S.%f").rstrip("0").rstrip(".")
+    except (OSError, OverflowError, ValueError):
+        return f"Unix timestamp {timestamp} s"
+
+
+# END_BLOCK_PAUSE_TIMES
 
 
 class Ledger:
@@ -290,15 +334,22 @@ def _ledger_lock(path: Path | None) -> Iterator[None]:
         return
     lock_path = path.with_name(path.name + ".lock")
     deadline = time.monotonic() + LOCK_TIMEOUT_S
+    tried_recovery = False
     while True:
         try:
             handle = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except (FileExistsError, PermissionError) as busy:
             # Windows answers PermissionError, not FileExistsError, while another
             # process is deleting the lock file (CI, 2026-11-17): busy, try again.
-            if _lock_is_stale(lock_path):
-                with contextlib.suppress(OSError):
+            if not tried_recovery and _lock_is_stale(lock_path):
+                # A persistent stale name must not skip the deadline or cause repeated removals.
+                tried_recovery = True
+                try:
                     os.unlink(lock_path)
+                except FileNotFoundError:
+                    pass  # A competing process removed it; still require an exclusive open.
+                except OSError as exc:
+                    raise BudgetExhausted(f"cannot release stale live budget lock: {type(exc).__name__}") from exc
                 continue
             if time.monotonic() >= deadline:
                 raise BudgetExhausted(
@@ -347,24 +398,24 @@ class Budget:
         """The marketplace's own pause that has not passed yet, if any."""
         with self._lock, _ledger_lock(self.ledger.path):
             pause = self.ledger.load_pauses().get(group)
-        if isinstance(pause, dict) and float(pause.get("until", 0.0)) > self._clock():
+        if isinstance(pause, dict) and pause.get("until", 0.0) > self._clock():
             return pause
         return None
 
-    def note_pause(self, group: str, retry_after_s: float, code: str) -> None:
+    def note_pause(self, group: str, retry_after_s: int | float, code: str) -> None:
         """Remember a marketplace's own pause, so no request goes there before it ends."""
-        if not math.isfinite(retry_after_s) or retry_after_s <= 0:
+        if not _valid_delay(retry_after_s):
             return
         with self._lock, _ledger_lock(self.ledger.path):
             pauses = self.ledger.load_pauses()
             now = self._clock()
-            until = now + retry_after_s
-            if float(pauses.get(group, {}).get("until", 0.0)) >= until:
+            until = _pause_deadline(now, retry_after_s)
+            if pauses.get(group, {}).get("until", 0.0) >= until:
                 return
             pauses[group] = {
                 "until": until,
-                "until_utc": _utc(until),
-                "since_utc": _utc(now),
+                "until_utc": _utc(until, precise=True),
+                "since_utc": _utc(now, precise=True),
                 "code": code,
                 "retry_after_s": retry_after_s,
             }
@@ -402,12 +453,9 @@ class Budget:
             entries = self.ledger.load()
             mine = [entry for entry in entries if entry.get("group") == group]
             pause = self.ledger.load_pauses().get(group)
-            if isinstance(pause, dict) and float(pause.get("until", 0.0)) > self._clock():
+            if isinstance(pause, dict) and pause.get("until", 0.0) > self._clock():
                 paused = True
-                refusal = (
-                    f"{group} answered {pause.get('code')} with retry_after_s {pause.get('retry_after_s')} "
-                    f"at {pause.get('since_utc')} UTC: no request before {pause.get('until_utc')} UTC"
-                )
+                refusal = self._pause_reason(group, pause)
             elif len(entries) >= self.total:
                 refusal = f"live budget exhausted: {len(entries)}/{self.total} total (a new run starts after `python scripts/live_check.py reset`)"
             elif len(mine) >= self.per_source:
@@ -440,15 +488,33 @@ class Budget:
         sys.stderr.flush()
         return at - now
 
+    @staticmethod
+    def _pause_reason(group: str, pause: dict[str, Any]) -> str:
+        return (
+            f"{group} answered {pause.get('code')} with retry_after_s {pause.get('retry_after_s')} "
+            f"at {pause.get('since_utc')} UTC: no request before {pause.get('until_utc')} UTC"
+        )
+
+    def _after_gap(self, kind: str, url: str) -> None:
+        # A sibling may have received a refusal after this slot was booked. Never refund or rebook it.
+        group = source_group(urlsplit(url).hostname or "")
+        if pause := self.pause(group):
+            reason = self._pause_reason(group, pause)
+            self.paused.append(group)
+            print(f"{REFUSED_PREFIX}{group} {kind} {url[:160]}: {reason}", file=sys.stderr, flush=True)
+            raise PauseActive(reason)
+
     def reserve_sync(self, kind: str, url: str) -> None:
         wait = self.reserve(kind, url)
         if wait > 0:
             self._sleep_sync(wait)
+            self._after_gap(kind, url)
 
     async def reserve_async(self, kind: str, url: str) -> None:
         wait = self.reserve(kind, url)
         if wait > 0:
             await self._sleep_async(wait)
+            self._after_gap(kind, url)
 
 
 class _Installation:
@@ -494,12 +560,42 @@ def _url_text(url: Any) -> str:
     return url if isinstance(url, str) else str(url)
 
 
-def _fetch_url(expression: Any, arg: Any) -> str | None:
-    """The URL of an in-page fetch evaluation, when the call carries one."""
-    if "fetch(" not in str(expression):
+_YANDEX_EDA_ORIGIN = "https://eda.yandex.ru"
+_YANDEX_EDA_CARD_PATH = "/api/v2/menu/product?auto_translate=false"
+_YANDEX_EDA_CARD_POST = (
+    "\n    try {\n"
+    f"        const resp = await fetch('{_YANDEX_EDA_CARD_PATH}', {{\n"
+    "            method: 'POST',\n"
+    "            credentials: 'same-origin',"
+)
+
+
+def _fetch_url(expression: Any, arg: Any, page: Any) -> str | None:
+    """Resolve a shipped fetch argument, or the generated Yandex Eda card POST."""
+    js = str(expression)
+    if "fetch(" not in js:
         return None
-    if isinstance(arg, dict) and isinstance(arg.get("url"), str):
-        return arg["url"]
+    if isinstance(arg, (dict, list, tuple)):
+        # AV and Dixy use {url: path}; Gold Apple and Petrovich use [target, cap, wait].
+        # Book new shapes by host only, never a search term or product id.
+        target = arg.get("url") if isinstance(arg, dict) else arg[0] if arg else None
+        if not isinstance(target, str) or "\\" in target or target.startswith("//"):
+            raise BudgetExhausted("ambiguous in-page fetch target")
+        if target.startswith("/"):
+            return _provider_origin(getattr(page, "url", ""))
+        if not target.lower().startswith(("https://", "http://")) or not urlsplit(target).hostname:
+            raise BudgetExhausted("missing in-page fetch host")
+        return target if isinstance(arg, dict) else _provider_origin(target)
+    # render_json passes this extractor without an arg. Only recognize the
+    # generator's known same-origin POST, not arbitrary relative fetches. Book
+    # before evaluation even if the extractor may return early on a challenge.
+    if (
+        arg is None
+        and js.lstrip().startswith("async () => {\n    const pageUrl = ")
+        and _YANDEX_EDA_CARD_POST in js
+        and getattr(page, "url", "").startswith(_YANDEX_EDA_ORIGIN + "/")
+    ):
+        return _YANDEX_EDA_ORIGIN + _YANDEX_EDA_CARD_PATH
     return None
 
 
@@ -570,10 +666,111 @@ def _install_curl_cffi(budget: Budget, restores: list[tuple[Any, str, Any, Any]]
     )
 
 
+# START_BLOCK_BROWSER_PROVIDERS
+def _unsupported_provider(budget: Budget, source: str) -> None:
+    """Never hand a live request to an adapter whose outbound operations are not hooked."""
+    group = source if source in GROUPS else "unknown"
+    reason = "unsupported browser provider or operation in a budgeted run"
+    budget.refused.append(group)
+    print(f"{REFUSED_PREFIX}{group} browser-provider: {reason}", file=sys.stderr, flush=True)
+    raise BudgetExhausted(reason)
+
+
+def _provider_origin(url: str) -> str:
+    # Only the host is needed for grouping. A catalog search term or a product
+    # identifier must not move from the new reader into the ledger or stderr.
+    host = urlsplit(url).hostname
+    if not host:
+        raise BudgetExhausted("a browser request needs a host")
+    return f"https://{host}/"
+
+
+async def _book_isolated_evaluation(budget: Budget, origin: str, expression: str, arg: Any) -> None:
+    """Count the isolated reader’s one same-origin GET, including the relative URL forms."""
+    fetches = re.findall(r"\bfetch\s*\(", expression)
+    group = source_group(urlsplit(origin).hostname or "")
+    if len(fetches) > 1 or re.search(r"\bwindow\.open\s*\(", expression):
+        _unsupported_provider(budget, group)
+    if not fetches:
+        return
+    # AV/Dixy pass a mapping, Gold Apple an argument list. Refuse an unknown
+    # shape instead of treating a relative path as a free loopback request.
+    target = arg.get("url") if isinstance(arg, dict) else arg[0] if isinstance(arg, (list, tuple)) and arg else None
+    if not isinstance(target, str) or not target.startswith((origin, "/")) or target.startswith("//") or "\\" in target:
+        _unsupported_provider(budget, group)
+    await budget.reserve_async("in-page fetch", origin)
+
+
+def _install_browser_providers(
+    budget: Budget, restores: list[tuple[Any, str, Any, Any]], isolated: dict[int, str]
+) -> None:
+    from mcp_core.errors import PermissionDeniedError, RateLimitedError, TransportDownError
+    from mcp_core.transport import providers
+    from mcp_core.transport.browser_bridge import AgentBrowserBridge, public_request
+    from mcp_core.transport.dsh_provider import DshBrowserProvider
+    from mcp_core.transport.playwright_provider import PlaywrightProvider
+
+    require = _hook(providers._Plan, "require", "providers._Plan.require")
+    opened = _hook(PlaywrightProvider, "open_page", "PlaywrightProvider.open_page")
+    read = _hook(AgentBrowserBridge, "read_public_page", "AgentBrowserBridge.read_public_page")
+    supported = (providers.ChromeCDPProvider, PlaywrightProvider, AgentBrowserBridge, DshBrowserProvider)
+
+    def checked(self: Any, source: str) -> Any:
+        adapter = require(self, source)
+        # A subclass can override a hooked method, so approval is deliberately exact.
+        if type(adapter) not in supported:
+            _unsupported_provider(budget, source)
+        return adapter
+
+    @contextlib.asynccontextmanager
+    async def counted_isolated(self: Any, request: Any) -> Any:
+        await budget.reserve_async("playwright-load", _provider_origin(request.url))
+        async with opened(self, request) as page:
+            # Share the original Page.evaluate hook; never charge both it and the
+            # facade for one fetch. The page remains strongly held until removal.
+            key = id(_hook(page, "_page", "playwright_provider._ReadPage._page"))
+            isolated[key] = _provider_origin(page.url)
+            try:
+                yield page
+            finally:
+                isolated.pop(key, None)
+
+    async def counted_bridge(self: Any, source: str, url: str, **options: Any) -> str:
+        if type(self) not in (AgentBrowserBridge, DshBrowserProvider):
+            _unsupported_provider(budget, source)
+        state = self.status(source)
+        if state.status == "disabled":
+            raise PermissionDeniedError("Public browser access was not granted")
+        if not state.available:
+            raise TransportDownError("Public browser reader is not available", provider=source)
+        public_request(source, url, **options)
+        scoped = providers._bound(self)
+        origin = _provider_origin(url)
+        await budget.reserve_async("browser-bridge", origin)
+        # A scoped task may outlive the grant while the ledger enforces its gap.
+        if scoped and not providers._bound(self):
+            raise PermissionDeniedError("Browser grant ended during the budget wait")
+        try:
+            return await read(self, source, url, **options)
+        except RateLimitedError as exc:
+            if exc.retry_after_s:
+                budget.note_pause(source_group(urlsplit(origin).hostname or ""), exc.retry_after_s, exc.code.value)
+            raise
+
+    _replace(providers._Plan, "require", checked, restores, "providers._Plan.require")
+    _replace(PlaywrightProvider, "open_page", counted_isolated, restores, "PlaywrightProvider.open_page")
+    _replace(AgentBrowserBridge, "read_public_page", counted_bridge, restores, "AgentBrowserBridge.read_public_page")
+
+
+# END_BLOCK_BROWSER_PROVIDERS
+
+
 def _install_chrome_cdp(budget: Budget, restores: list[tuple[Any, str, Any, Any]]) -> None:
     from mcp_core.transport import chrome_cdp
     from playwright.async_api import Page
 
+    isolated: dict[int, str] = {}
+    _install_browser_providers(budget, restores, isolated)
     playwright_page = _hook(chrome_cdp, "_playwright_page", "mcp_core.transport.chrome_cdp._playwright_page")
     raw_cdp_page = _hook(chrome_cdp, "_raw_cdp_page", "mcp_core.transport.chrome_cdp._raw_cdp_page")
     raw_evaluate = _hook(
@@ -588,17 +785,45 @@ def _install_chrome_cdp(budget: Budget, restores: list[tuple[Any, str, Any, Any]
     # import open_owned_popup by name; it delegates here at call time.
     raw_owned_popup = _hook(chrome_cdp, "_raw_owned_popup", "mcp_core.transport.chrome_cdp._raw_owned_popup")
 
+    # The initial navigation happens inside the page factory and is already booked.
+    # Only bill later gotos while the connector controls the yielded page.
+    active_pages: set[int] = set()
+
+    @contextlib.contextmanager
+    def in_use(page: Any) -> Iterator[None]:
+        active_pages.add(id(page))
+        try:
+            yield
+        finally:
+            active_pages.discard(id(page))
+
+    def hook_navigation(owner: Any, method: str) -> None:
+        label = f"{owner.__name__}.{method}"
+        goto = _hook(owner, method, label)
+
+        async def counted(self: Any, url: str, *args: Any, **kwargs: Any) -> Any:
+            if id(self) in active_pages:
+                await budget.reserve_async("chrome-navigate", _provider_origin(url))
+            return await goto(self, url, *args, **kwargs)
+
+        _replace(owner, method, counted, restores, label)
+
+    hook_navigation(Page, "goto")
+    hook_navigation(chrome_cdp._RawCdpPage, "goto_and_status")
+
     @contextlib.asynccontextmanager
     async def counted_playwright_page(url: str, *args: Any, **kwargs: Any) -> Any:
         await budget.reserve_async("chrome-load", url)
         async with playwright_page(url, *args, **kwargs) as page:
-            yield page
+            with in_use(page):
+                yield page
 
     @contextlib.asynccontextmanager
     async def counted_raw_cdp_page(url: str, *args: Any, **kwargs: Any) -> Any:
         await budget.reserve_async("chrome-load(raw)", url)
         async with raw_cdp_page(url, *args, **kwargs) as page:
-            yield page
+            with in_use(page):
+                yield page
 
     @contextlib.asynccontextmanager
     async def counted_raw_owned_popup(opener: Any, url: str, *args: Any, **kwargs: Any) -> Any:
@@ -606,9 +831,9 @@ def _install_chrome_cdp(budget: Budget, restores: list[tuple[Any, str, Any, Any]
         async with raw_owned_popup(opener, url, *args, **kwargs) as page:
             yield page
 
-    async def book_evaluation(expression: Any, arg: Any) -> None:
+    async def book_evaluation(page: Any, expression: Any, arg: Any) -> None:
         """Book every marketplace request an in-page evaluation would send."""
-        url = _fetch_url(expression, arg)
+        url = _fetch_url(expression, arg, page)
         if url:
             await budget.reserve_async("in-page fetch", url)
         opened = _window_open_url(expression)
@@ -616,11 +841,14 @@ def _install_chrome_cdp(budget: Budget, restores: list[tuple[Any, str, Any, Any]
             await budget.reserve_async("in-page open", opened)
 
     async def counted_raw_evaluate(self: Any, expression: Any, arg: Any = None, *args: Any, **kwargs: Any) -> Any:
-        await book_evaluation(expression, arg)
+        await book_evaluation(self, expression, arg)
         return await raw_evaluate(self, expression, arg, *args, **kwargs)
 
     async def counted_page_evaluate(self: Any, expression: Any, arg: Any = None, *args: Any, **kwargs: Any) -> Any:
-        await book_evaluation(expression, arg)
+        if (origin := isolated.get(id(self))) is not None:
+            await _book_isolated_evaluation(budget, origin, expression, arg)
+        else:
+            await book_evaluation(self, expression, arg)
         return await page_evaluate(self, expression, arg, *args, **kwargs)
 
     async def counted_open_tabs(urls: list[str]) -> Any:
@@ -669,6 +897,13 @@ def install(budget: Budget | None = None) -> Budget:
         return _installation.budget
 
     active = budget if budget is not None else Budget.from_env()
+    # Standalone ledger simulations may use other clocks and caps. No live hook may do so.
+    if type(active.total) is not int or not 0 <= active.total <= DEFAULT_TOTAL:
+        raise ValueError(f"LIVE_BUDGET_TOTAL cannot exceed {DEFAULT_TOTAL}")
+    if type(active.per_source) is not int or not 0 <= active.per_source <= DEFAULT_PER_SOURCE:
+        raise ValueError(f"LIVE_BUDGET_PER_SOURCE cannot exceed {DEFAULT_PER_SOURCE}")
+    if not math.isfinite(active.gap_s) or active.gap_s < DEFAULT_GAP_S:
+        raise ValueError(f"LIVE_BUDGET_GAP_S must be finite and at least {DEFAULT_GAP_S}")
     restores: list[tuple[Any, str, Any, Any]] = []
     try:
         _install_httpx(active, restores)

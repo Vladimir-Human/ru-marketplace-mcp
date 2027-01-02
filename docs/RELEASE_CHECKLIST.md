@@ -105,9 +105,9 @@ npm ci --no-audit --no-fund
 
 ## 2. Консистентность версий
 
-Одна версия живёт в 286 местах: 55 `pyproject.toml`,
+Одна версия живёт в 287 местах: 55 `pyproject.toml`,
 54 `__version__`, 53 `SERVER_VERSION`, 53 пина
-`mcp-core==` в `pyproject.toml` коннекторов, `server.json`, версия PyPI в `server.json`, OCI identifier, `dsh/package.json`,
+`mcp-core==` в `pyproject.toml` коннекторов, `server.json`, версия PyPI в `server.json`, OCI identifier, `dsh/package.json`, `dsh-native/package.json`,
 5 манифестов плагинов, 59 тегов образа в `docker-compose.yml`, `docs/DEPLOYMENT.md`, `dsh/README.md` и `llms-install.md` и 3 пина
 релиза в `docs/DEPLOYMENT.md`. Вручную такое не
 сверяется — при подготовке 1.2.1 тринадцать `__version__` остались на прошлой
@@ -136,6 +136,9 @@ JSON-RPC — это единственное место, где число пр�
 36 запросов за прогон или 7 на одну площадку, перенесите вызов на следующий
 прогон. Жёсткие пределы — 40 и 8 соответственно, пауза между запросами
 к одной площадке — не меньше 3 секунд.
+Для карточки Яндекс Еды планируйте не меньше двух запросов: переход на
+страницу и загрузку данных. Снимок требует отдельного перехода. Ответ из
+кэша не уменьшает оценку следующей карточки.
 
 Не сбрасывайте бюджет ради повторной попытки. Перед отдельным прогоном
 убедитесь, что все проверки завершились: отсутствие блокировки этого не
@@ -152,6 +155,15 @@ JSON-RPC — это единственное место, где число пр�
 запросу и первую карточку из него. Сверьте фактический охват по всем
 прогонам: успешный код выхода не гарантирует, что все карточки проверены.
 Сводку передайте владельцу в чате, не публикуйте таблицу проверок.
+
+Перед новой волной `matrix` убедитесь, что рабочая копия чиста. До выбора
+источников и после проверок скрипт сверяет полный идентификатор коммита,
+состояние Git и признаки изменения отслеживаемых файлов. Если они менялись
+или сверка недоступна, текущая и последующие строки сохраняют наблюдения
+и расход запросов, но получают `commit: null` и не подтверждают выпуск.
+Восстановление файлов после прогона не меняет эти строки. Чистоту старых
+запусков по короткому идентификатору установить нельзя: при сомнениях
+проведите новую проверку с соблюдением пауз.
 
 Для релизной сверки используйте отдельную офлайн-команду после всех волн
 `matrix`. Запускайте её из рабочей копии точного коммита-кандидата с локальной
@@ -181,10 +193,14 @@ pwsh scripts\start_chrome_cdp.ps1     # Chrome с CDP на 127.0.0.1:9222
 python scripts\live_check.py selfcheck dns
 ```
 
-Автоматических тестов для этого яруса нет: маркер `cdp` объявлен в
-`pyproject.toml`, но не стоит ни на одном тесте, и `pytest -m "cdp"` соберёт
-ноль штук. Зелёный результат такой команды не значил бы ничего — проверка идёт
-вызовами `*_selfcheck` и глазами.
+Маркер `cdp` сам по себе не отделяет имитацию от реального магазина.
+Локальные сценарии `cdp_sim` работают без обращения к витрине. Ручная
+проверка выдачи и карточки AliExpress помечена и `cdp`, и `live`. Она
+проходит через `scripts/live_check.py` с общим журналом, проверкой Chrome
+и `CHROME_CHALLENGE_HANDOFF_S=0`. До выдачи в плане должно оставаться
+место для четырёх запросов (включая возможный повтор пустой выдачи),
+перед карточкой повторно проверяются пауза и запас на два перехода.
+Это не заменяет `*_selfcheck` и ручную сверку цены.
 
 По каждому источнику — его `*_selfcheck`. Трактовка ответа:
 
@@ -310,6 +326,11 @@ git push origin vX.Y.Z
 
 Пуш тега запускает release workflow: он собирает 108 артефактов (54 wheel и 54
 sdist) плюс бандл MCPB и прикладывает их к релизу.
+Отдельное дополнение DSH соберите из той же чистой копии тега в пустой каталог:
+`uv run --frozen python scripts/pack_dsh_native.py --out dist/native`. Скрипт проверяет
+версию, состав и точки входа архива. Когда GitHub Release готов, добавьте в него только
+проверенный `ru-marketplace-mcp-dsh-native-X.Y.Z.tgz` без замены других файлов.
+Сверьте имя и контрольную сумму загруженного архива с локальным.
 
 ## PyPI (maintainer)
 
@@ -409,10 +430,10 @@ or CI is red.
    revision the images build from. Use `--durations=10` to investigate slow
    tests; total runtime alone does not prove network access.
 2. **Version consistency** — `scripts/check_versions.py` compares all
-   286 declarations (55 `pyproject.toml`, 54 `__version__`,
+   287 declarations (55 `pyproject.toml`, 54 `__version__`,
    53 `SERVER_VERSION`, 53 `mcp-core==` pins, 5 plugin manifests, 59 image tags,
    3 deployment-guide release pins, `server.json`, its PyPI package version, its OCI image identifier,
-   and `dsh/package.json`) against the root `pyproject.toml`;
+   `dsh/package.json` and `dsh-native/package.json`) against the root `pyproject.toml`;
    `e2e_stdio_check.py` then reports what the running servers
    actually say.
 3. **Live checks from the operator's machine** — 21 sources (18 CDP-only plus 3 hybrid HTTP → CDP, and WB DOM fallback) refuse datacenter
@@ -423,6 +444,9 @@ or CI is red.
    request count would exceed 36 per run or 7 per marketplace, carry the call
    to the next run. Hard limits are 40 and 8 respectively, with at least 3 s
    between requests to one marketplace. Never reset to get a retry.
+   Plan for at least two requests per Yandex Eda card: a page navigation and
+   a data request. A screenshot needs its own navigation. A cache hit does
+   not reduce the estimate for the next card.
    Before a separate run, confirm that all probes have finished. An unlocked
    ledger does not prove this. Wait at least 3 s after the last operation,
    or longer if `LIVE_BUDGET_GAP_S` requires it. `python scripts/live_check.py reset`
@@ -482,6 +506,10 @@ or CI is red.
    [release rules](../AGENTS.md#releases). Tag only the verified SHA.
    The tag push builds and attaches 108 package artifacts (54 wheels and 54
    sdists) plus the `.mcpb` bundle.
+   In a clean checkout of the same tag, run `uv run --frozen python scripts/pack_dsh_native.py --out dist/native`
+   with an empty output directory. This verifies the version, contents and exports. After the release workflow succeeds,
+   upload only that verified `ru-marketplace-mcp-dsh-native-X.Y.Z.tgz` to the same release without replacing any assets.
+   Compare the uploaded name and digest to the local file.
 8. **Verify after publishing** — clone the tag fresh, sync, and run
    `e2e_stdio_check.py`, then read the release page. Check that
    https://pypi.org/project/ru-marketplace-mcp/ lists X.Y.Z with one wheel and one

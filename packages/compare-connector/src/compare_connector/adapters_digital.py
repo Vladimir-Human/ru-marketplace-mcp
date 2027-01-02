@@ -7,6 +7,7 @@
 # LINKS: M-COMPARE-ADAPTERS-DIGITAL; M-COMPARE; R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-NO-PERSONAL-DATA; M-COMPARE-ISOLATION; R-TRACING.stages.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# _is_rental: Carry explicit access terms independently of a potentially translated title.
 # _tag_digital_title: Append delivery-trap tags (offline_activation, shared_account, rental) when not already present.
 # _search_plati/_search_ggsel/_search_wmcentre: Digiseller digital goods adapters.
 # _search_funpay/_search_playerok: C2C gaming exchange/marketplace adapters.
@@ -27,8 +28,12 @@ SearchAdapter = Callable[[str, int], Awaitable[list[MarketOffer]]]
 _DIGITAL_TRAP_LABELS: dict[str, str] = {
     "offline_activation": "оффлайн-активация",
     "shared_account": "общий аккаунт",
-    "rental": "аренда аккаунта",
+    "rental": "аренда",
 }
+
+
+def _is_rental(delivery_type: str | None) -> bool:
+    return (delivery_type or "").strip().casefold() in ("rental", "аренда")
 
 
 def _tag_digital_title(title: str, delivery_type: str | None) -> str:
@@ -49,6 +54,7 @@ async def _search_plati(query: str, limit: int) -> list[MarketOffer]:
     offers = [
         MarketOffer(
             source="plati",
+            is_rental=_is_rental(it.delivery_type),
             product_id=it.product_id,
             title=_tag_digital_title(it.title, it.delivery_type),
             brand="",
@@ -73,6 +79,7 @@ async def _search_ggsel(query: str, limit: int) -> list[MarketOffer]:
     offers = [
         MarketOffer(
             source="ggsel",
+            is_rental=_is_rental(it.delivery_type),
             product_id=it.product_id,
             title=_tag_digital_title(it.title, it.delivery_type),
             brand="",
@@ -97,6 +104,7 @@ async def _search_wmcentre(query: str, limit: int) -> list[MarketOffer]:
     offers = [
         MarketOffer(
             source="wmcentre",
+            is_rental=_is_rental(it.delivery_type),
             product_id=it.product_id,
             title=_tag_digital_title(it.title, it.delivery_type),
             brand="",
@@ -127,6 +135,7 @@ async def _search_funpay(query: str, limit: int) -> list[MarketOffer]:
         offers.append(
             MarketOffer(
                 source="funpay",
+                is_rental=_is_rental(it.delivery_type),
                 product_id=str(it.offer_id or ""),
                 title=title,
                 brand=it.game or "",
@@ -152,6 +161,7 @@ async def _search_playerok(query: str, limit: int) -> list[MarketOffer]:
     offers = [
         MarketOffer(
             source="playerok",
+            is_rental=_is_rental(it.delivery_type),
             product_id=str(it.item_id or it.slug or ""),
             title=_tag_digital_title(it.title, it.delivery_type),
             brand=it.game or "",

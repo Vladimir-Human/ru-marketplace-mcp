@@ -20,8 +20,10 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # START_MODULE_CONTRACT
 # PURPOSE: Pure URL/host/port validation, SmartCaptcha detection, CDP JS fetch script generation and retail JSON parsing for Yandex Eda.
 # SCOPE: Offline parsing, normalization and extractor source generation only; zero network, async, env, clock or filesystem I/O.
+# KEYWORDS: routing fallback, unconfirmed storefront, menu identity, malformed place, false empty result, selling quantum, cashback
 # DEPENDS: mcp_core.challenge, mcp_core.resilience; models_output; stdlib json,math,re,typing,urllib.parse.
-# LINKS: M-YANDEX-EDA; M-YANDEX-EDA-PARSER; M-CHALLENGE; M-RESILIENCE; R-YANDEX-EDA-CONNECTOR; R-NO-FABRICATION; R-NO-PERSONAL-DATA; R-NAV-HOSTS.invariant.
+# LINKS: M-YANDEX-EDA; M-YANDEX-EDA-PARSER; M-CHALLENGE; M-RESILIENCE; R-YANDEX-EDA-CONNECTOR; R-NO-FABRICATION; R-NO-PERSONAL-DATA; R-NAV-HOSTS.invariant; R-GROCERY-LOCATION.evidence; R-OFFER-FRESHNESS.verification.
+#        R-YANDEX-EDA-CONNECTOR.prices; R-COMPARE-BASKET.lines.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ALLOWED_HOSTS: Strict storefront hosts accepted by yandex_eda_card URL inputs.
@@ -32,10 +34,13 @@ Live-verified semantics (2026-12-04, eda.yandex.ru):
 # build_card_fetch_js: Build an async JS in-page fetch extractor returning JSON.stringify with UTF-8 byte cap.
 # detect_smartcaptcha: Detect positive Yandex SmartCaptcha signals via header, URL, payload or HTML body.
 # parse_approval_rating: Parse Yandex Eda approval string ('92% (1785)') into (approval_percent, review_count).
-# parse_pack_weight: Parse pack/quantum weight text and weight_data into typed amount, unit and weighted flag.
-# parse_fts_search_response: Parse /eats/v1/full-text-search/v1/search JSON strictly for retail shops.
-# parse_place_search_response: Parse /api/v1/menu/search JSON for a single retail store.
-# parse_card_response: Parse /api/v2/menu/product JSON with strict product_public_id/place_slug verification.
+# _selling_quantum_g: Require exact whole grams, never digits joined across an expression.
+# parse_pack_weight: Keep display text, but require a native selling quantum to size a weighed item.
+# parse_fts_search_response: Flag unreadable places and shop slugs, but skip restaurants and no-results suggestions.
+# _fts_item_to_out: A closed shop rules out a sale; an open shop alone cannot confirm item stock.
+# _has_conditional_markers: Honor explicit price conditions even when a badge also describes rewards.
+# _reported_place: Match an independent place.slug; a routing argument alone never establishes the quoted store.
+# parse_place_search_response / parse_card_response: Keep handles usable, mark absent evidence and reject mismatches.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -71,24 +76,17 @@ _RETAIL_PRODUCT_PATH_RE = re.compile(
 _EMPTY_HEADER_RE = re.compile(r"ничего\s+не\s+наш|не\s+найден|ничего\s+нет", re.IGNORECASE)
 _APPROVAL_RE = re.compile(r"(\d{1,3})\s*%\s*(?:\(\s*([\d\s\u00a0\u2009\u202f]+)\s*\))?")
 _PACK_RE = re.compile(r"(?P<num>\d+(?:[.,]\d+)?)\s*(?P<unit>кг|г|гр|л|мл|шт\.?|уп\.?)\b", re.IGNORECASE)
+_GRAM_COUNT_RE = re.compile(r"[0-9]+|[0-9]{1,3}(?:[ \u00a0\u2009\u202f][0-9]{3})+")
 _WEIGHTED_HINT_RE = re.compile(r"\b(?:вес|весов\w*|на\s+развес)\b", re.IGNORECASE)
 
-_CONDITIONAL_PLUS_MARKERS: tuple[str, ...] = (
-    "yandex_plus",
-    "ecombo",
-    "ya_pay",
-    "yapay",
-    "yabank",
-    "с плюсом",
-    "яндекс плюс",
-    "яндекс пэй",
-    "с я.пэй",
-    "по подписке",
-    "с подпиской",
-    "скидка на первый заказ",
-    "first_order",
-)
-_CASHBACK_MARKERS: tuple[str, ...] = ("cashback", "кэшбэк", "кешбэк", "балл")
+_CONDITIONAL_PRICE_TYPES = frozenset({"yandex_plus", "ecombo", "ya_pay", "yapay", "yabank", "first_order"})
+_CASHBACK_RE = re.compile(r"cashback|к[еэ]шб[еэ]к|балл")
+_PROGRAM = r"(?:с плюсом|(?:с )?яндекс плюс|(?:с |при оплате )?яндекс пэй|с я\.пэй|по подписке|с подпиской)"
+_PROGRAM_RE = re.compile(rf"\b{_PROGRAM}\b")
+_ELIGIBILITY = rf"(?:только )?(?:{_PROGRAM}|на первый заказ)"
+_RUB_LABEL = r"\d[\d .,]*₽"
+_PRICE_CONDITION_RE = re.compile(rf"\b(?:цена|скидка)(?: {_RUB_LABEL}| \d+ ?%)? {_ELIGIBILITY}\b")
+_QUALIFIED_AMOUNT_RE = re.compile(rf"{_RUB_LABEL} {_ELIGIBILITY}|{_PROGRAM} {_RUB_LABEL}")
 
 
 def _scalar_str(value: Any) -> str:
@@ -389,6 +387,25 @@ def parse_approval_rating(rating_obj: Any) -> tuple[int | None, int | None]:
     return pct, votes
 
 
+def _selling_quantum_g(weight_data: Mapping[str, Any]) -> int | None:
+    """Only an unambiguous whole-gram count can corroborate the other alias."""
+    grams = None
+    for key in ("quantim_value_g", "quantum_value_g"):
+        raw = weight_data.get(key)
+        if raw is None:
+            continue
+        # The general display-count parser can strip punctuation and concatenate unrelated numbers.
+        if isinstance(raw, str) and not _GRAM_COUNT_RE.fullmatch(raw.strip()):
+            return None
+        if isinstance(raw, float) and not raw.is_integer():
+            return None
+        value = R.coerce_int(raw)
+        if value is None or value <= 0 or (grams is not None and grams != value):
+            return None
+        grams = value
+    return grams
+
+
 def parse_pack_weight(
     weight_raw: Any,
     weight_data: Mapping[str, Any] | None = None,
@@ -400,14 +417,15 @@ def parse_pack_weight(
     wd = weight_data if isinstance(weight_data, Mapping) else {}
     is_weighted = bool(wd) or bool(title and _WEIGHTED_HINT_RE.search(title))
 
-    quantum_g = R.coerce_int(wd.get("quantim_value_g") or wd.get("quantum_value_g"))
-    if quantum_g is not None and quantum_g > 0:
+    quantum_g = _selling_quantum_g(wd)
+    if quantum_g is not None:
         if quantum_g >= 1000 and quantum_g % 100 == 0:
             return weight_text or f"{quantum_g / 1000:g} кг", quantum_g / 1000.0, "kg", True
         return weight_text or f"{quantum_g} г", float(quantum_g), "g", True
 
-    if not weight_text:
-        return None, None, None, is_weighted
+    # A label can size a fixed pack, but cannot establish a missing sale step for weighed produce.
+    if is_weighted or not weight_text:
+        return weight_text, None, None, is_weighted
     match = _PACK_RE.search(weight_text)
     if not match:
         return weight_text, None, None, is_weighted
@@ -453,35 +471,51 @@ def compute_unit_price(
     return None, None
 
 
+def _legacy_price_condition(fields: tuple[Any, ...], *, reward_type: bool) -> bool:
+    """A badge type can describe points and its text can independently qualify the price."""
+    labels = [text.lower() for value in fields if (text := clean_display_text(value))]
+    if any(_PRICE_CONDITION_RE.search(label) for label in labels):
+        return True
+    if reward_type:
+        return False  # A program or amount alone can refer to the reward.
+    for label in labels:
+        # A bare amount must stand on its own: “10 ₽ с Плюсом” can also be part of a cashback promise.
+        if any(_QUALIFIED_AMOUNT_RE.fullmatch(part.strip()) for part in re.split(r"\+|\bи\b", label)):
+            return True
+    if any(_CASHBACK_RE.search(label) for label in labels):
+        return False
+    # Keep standalone legacy labels and bare promoTypes identifiers.
+    return any(label in _CONDITIONAL_PRICE_TYPES or _PROGRAM_RE.search(label) for label in labels)
+
+
 def _has_conditional_markers(item: Mapping[str, Any]) -> bool:
-    """Detect conditional Plus/Pay/first-order price badges while ignoring cashback-only badges."""
+    """Check each badge independently: exact price roles survive a simultaneous reward."""
     for key in ("badges", "promoTypes", "promo_types"):
         entries = item.get(key)
         if not isinstance(entries, list):
             continue
         for entry in entries:
-            parts: list[str] = []
-            if isinstance(entry, str) and entry.strip():
-                parts.append(entry.strip().lower())
+            reward_type = False
+            if isinstance(entry, str):
+                fields: tuple[Any, ...] = (entry,)
             elif isinstance(entry, Mapping):
-                for k in ("type", "name", "text"):
-                    v = entry.get(k)
-                    if isinstance(v, str) and v.strip():
-                        parts.append(v.strip().lower())
-                pl = entry.get("payload")
-                if isinstance(pl, Mapping):
-                    txt = pl.get("text")
-                    if isinstance(txt, Mapping) and isinstance(txt.get("value"), str) and txt["value"].strip():
-                        parts.append(txt["value"].strip().lower())
                 meta = entry.get("meta")
-                if isinstance(meta, Mapping) and isinstance(meta.get("type"), str) and meta["type"].strip():
-                    parts.append(meta["type"].strip().lower())
-            if not parts:
+                kinds = (entry.get("type"), meta.get("type") if isinstance(meta, Mapping) else None)
+                roles = {kind.strip().lower() for kind in kinds if isinstance(kind, str)}
+                # A reward type such as yandex_plus_cashback is not a Plus price type.
+                if roles & _CONDITIONAL_PRICE_TYPES:
+                    return True
+                reward_type = any(_CASHBACK_RE.search(role) for role in roles)
+                payload = entry.get("payload")
+                text = payload.get("text") if isinstance(payload, Mapping) else None
+                fields = (
+                    entry.get("name"),
+                    entry.get("text"),
+                    text.get("value") if isinstance(text, Mapping) else None,
+                )
+            else:
                 continue
-            entry_text = " ".join(parts)
-            if any(cb in entry_text for cb in _CASHBACK_MARKERS):
-                continue
-            if any(m in entry_text for m in _CONDITIONAL_PLUS_MARKERS):
+            if _legacy_price_condition(fields, reward_type=reward_type):
                 return True
     return False
 
@@ -532,7 +566,7 @@ def _fts_item_to_out(
     is_available: bool | None
     if store_available is False or in_stock == 0 or raw.get("available") is False:
         is_available = False
-    elif store_available is True or (in_stock is not None and in_stock > 0) or raw.get("available") is True:
+    elif (in_stock is not None and in_stock > 0) or raw.get("available") is True:
         is_available = True
     else:
         is_available = None
@@ -578,6 +612,7 @@ def _fts_item_to_out(
         card_handle=f"{place_slug}/{pub_id}" if (place_slug and pub_id) else None,
         slug=slug,
         place_slug=place_slug,
+        quoted_place_slug=place_slug,
         store_title=store_title,
         brand_slug=brand_slug,
         title=title,
@@ -603,16 +638,22 @@ def _fts_item_to_out(
     return item, conditional_only
 
 
-def _validate_search_items(parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]]) -> list[str]:
+def _validate_search_items(parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]], *, malformed: bool) -> list[str]:
+    if not parsed_rows:
+        if malformed:
+            raise ValueError("Yandex Eda retail product records were unreadable")
+        return []
     items = [it for it, _ in parsed_rows]
     conditional_only_count = sum(1 for _, cond_only in parsed_rows if cond_only)
     warnings: list[str] = []
+    if malformed:
+        warnings.append("shape_drift: some Yandex Eda retail product records were unreadable")
     all_oos = all(it.is_available is False for it in items)
     all_cond = conditional_only_count == len(items)
     if all_oos:
         warnings.append("info:all_out_of_stock: every returned Yandex Eda retail item is out of stock")
     elif all_cond:
-        warnings.append("info:conditional_price_only: items carried only conditional Yandex Plus/Pay prices")
+        warnings.append("info:conditional_price_only: items carried only conditional prices")
     elif conditional_only_count > 0:
         warnings.append(
             f"info:conditional_price_only: {conditional_only_count}/{len(items)} items showed only conditional prices"
@@ -645,27 +686,35 @@ def parse_fts_search_response(
 
     parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]] = []
     stores_seen: set[str] = set()
+    malformed = False
     for block in blocks:
         if not isinstance(block, Mapping) or block.get("type") != "places":
             continue
         places = block.get("payload")
         if not isinstance(places, list):
+            malformed = True
             continue
         for place in places:
-            if not isinstance(place, Mapping) or place.get("business") != "shop":
+            if not isinstance(place, Mapping):
+                malformed = True
+                continue
+            if place.get("business") != "shop":
                 continue
             p_slug = validate_place_slug(_scalar_str(place.get("slug")))
             if not p_slug:
+                malformed = True
                 continue
             store_title = clean_display_text(place.get("title") or place.get("name"))
             brand_obj = place.get("brand")
             b_slug = (_scalar_str(brand_obj.get("slug")) or None) if isinstance(brand_obj, Mapping) else None
             store_avail = place.get("available") if isinstance(place.get("available"), bool) else None
             raw_items = place.get("items")
-            if not isinstance(raw_items, list) or not raw_items:
+            if not isinstance(raw_items, list):
+                malformed = True
                 continue
             for raw_it in raw_items:
                 if not isinstance(raw_it, Mapping):
+                    malformed = True
                     continue
                 item, cond_only = _fts_item_to_out(
                     raw_it,
@@ -683,9 +732,19 @@ def parse_fts_search_response(
         if len(parsed_rows) >= limit:
             break
 
-    if not parsed_rows:
-        return [], 0, [], True
-    return [it for it, _ in parsed_rows], len(stores_seen), _validate_search_items(parsed_rows), False
+    warnings = _validate_search_items(parsed_rows, malformed=malformed)
+    return [it for it, _ in parsed_rows], len(stores_seen), warnings, not parsed_rows
+
+
+_UNCONFIRMED_PLACE = "info:place_unconfirmed: place_slug is the requested route; the store was not reported"
+
+
+def _reported_place(place: object, requested: str) -> str | None:
+    raw = place.get("slug") if isinstance(place, Mapping) else None
+    reported = _scalar_str(raw)
+    if reported and reported.lower() != requested.strip().lower():
+        raise ValueError(f"Yandex Eda place_slug mismatch: requested {requested!r}, got {reported!r}")
+    return validate_place_slug(raw)
 
 
 def parse_place_search_response(
@@ -701,7 +760,9 @@ def parse_place_search_response(
     if not isinstance(blocks, list):
         raise ValueError("Yandex Eda store search response missing 'blocks' array")
 
+    reported = _reported_place(payload.get("place"), place_slug)
     parsed_rows: list[tuple[YandexEdaSearchItemOut, bool]] = []
+    malformed = False
     for block in blocks:
         if not isinstance(block, Mapping):
             continue
@@ -709,21 +770,29 @@ def parse_place_search_response(
         if not isinstance(pl, Mapping):
             continue
         products = pl.get("products")
+        if "products" not in pl:
+            continue  # Other menu blocks carry no product collection.
         if not isinstance(products, list):
+            malformed = True
             continue
         for raw in products:
             if not isinstance(raw, Mapping):
+                malformed = True
                 continue
             item, cond_only = _menu_item_to_search_out(raw, place_slug=place_slug)
+            item.quoted_place_slug = reported
             parsed_rows.append((item, cond_only))
             if len(parsed_rows) >= limit:
                 break
         if len(parsed_rows) >= limit:
             break
 
+    warnings = _validate_search_items(parsed_rows, malformed=malformed)
     if not parsed_rows:
         return [], [], True
-    return [it for it, _ in parsed_rows], _validate_search_items(parsed_rows), False
+    if reported is None:
+        warnings.insert(0, _UNCONFIRMED_PLACE)
+    return [it for it, _ in parsed_rows], warnings, False
 
 
 def _extract_menu_item_prices(
@@ -891,7 +960,7 @@ def parse_card_response(
     requested_public_id: str,
     tier: str,
 ) -> tuple[YandexEdaCardResponse, list[str]]:
-    """Parse /api/v2/menu/product JSON with strict product_public_id and place_slug verification."""
+    """Require the requested product and reject a contrary place; keep a missing place unconfirmed."""
     if not isinstance(payload, Mapping):
         raise ValueError("Yandex Eda card response is not a JSON object")
     raw = payload.get("menu_item")
@@ -904,11 +973,7 @@ def parse_card_response(
 
     raw_place = payload.get("place")
     place: Mapping[str, Any] = raw_place if isinstance(raw_place, Mapping) else {}
-    returned_place = _scalar_str(place.get("slug"))
-    if returned_place and returned_place.lower() != requested_place_slug.strip().lower():
-        raise ValueError(
-            f"Yandex Eda card place_slug mismatch: requested {requested_place_slug!r}, got {returned_place!r}"
-        )
+    returned_place = _reported_place(place, requested_place_slug)
 
     store_title = clean_display_text(place.get("name"))
     brand_obj = place.get("brand")
@@ -940,10 +1005,12 @@ def parse_card_response(
 
     img_url = detail_img or sanitize_image_url(raw.get("picture"))
     warnings: list[str] = []
+    if returned_place is None:
+        warnings.append(_UNCONFIRMED_PLACE)
     if is_avail is False:
         warnings.append("info:out_of_stock: product is currently out of stock in the selected store")
     elif cond_only:
-        warnings.append("info:conditional_price_only: product showed only a conditional Yandex Plus/Pay price")
+        warnings.append("info:conditional_price_only: product showed only a conditional price")
     elif price_rub is None:
         warnings.append("price_missing: Yandex Eda card carried no readable everyday price")
 
@@ -953,6 +1020,7 @@ def parse_card_response(
         sku_id=_scalar_str(raw.get("sku_id")) or None,
         slug=_scalar_str(raw.get("slug")) or None,
         place_slug=returned_place or requested_place_slug,
+        quoted_place_slug=returned_place,
         store_title=store_title,
         brand_slug=brand_slug,
         title=title,

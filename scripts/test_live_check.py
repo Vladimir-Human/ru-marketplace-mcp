@@ -49,6 +49,91 @@ def _clean_installation() -> Any:
 
 
 @pytest.fixture
+def ali_smoke():
+    import importlib.util
+
+    path = Path(__file__).resolve().parents[1] / "packages/aliexpress-connector/tests/test_parser_live.py"
+    spec = importlib.util.spec_from_file_location("ali_smoke_under_test", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.req("R-LIVE-BUDGET", "R-OFFLINE")
+def test_manual_ali_probe_selects_the_live_budget(ali_smoke):
+    test = ali_smoke.test_live_cdp_reads_a_real_grid_and_card
+    assert {"live", "cdp"} <= {m.name for m in test.pytestmark}
+
+
+@pytest.mark.req("R-LIVE-BUDGET", "R-LIVE-PREFLIGHT.cdp", "R-LIVE-PAUSE")
+@pytest.mark.parametrize(
+    "mode",
+    ["missing", "handoff", "paused", "spent", "total", "preflight", "later_pause", "later_cap", "ok"],
+)
+def test_manual_ali_probe_uses_shared_guards(ali_smoke, tmp_path, monkeypatch, mode):
+    import asyncio
+    from types import SimpleNamespace
+
+    meter = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "ledger.json"))
+    events = []
+    if mode != "missing":
+        monkeypatch.setattr(live_budget, "_installation", live_budget._Installation(meter, []))
+    if mode == "paused":
+        meter.note_pause("aliexpress", 600, "rate_limited")
+    if mode == "spent":
+        meter.ledger.save([{"group": "aliexpress"}] * 4)
+    if mode == "ok":
+        meter.ledger.save([{"group": "other"}] * 29 + [{"group": "aliexpress"}] * 3)
+    if mode == "total":
+        meter.ledger.save([{"group": "other"}] * 33)
+
+    async def preflight():
+        events.append("preflight")
+        return mode != "preflight"
+
+    async def old_socket(*args, **kwargs):
+        events.append("unmetered")
+
+        async def finished():
+            pass
+
+        return None, SimpleNamespace(close=lambda: None, wait_closed=finished)
+
+    async def search(url, ctx):
+        events.append("grid")
+        if mode == "later_pause":
+            meter.note_pause("aliexpress", 600, "rate_limited")
+        if mode == "later_cap":
+            meter.ledger.save([{"group": "aliexpress"}] * 6)
+        return {"items": [{"item_id": "12345"}]}
+
+    async def card(url, ctx):
+        events.append("card")
+        return {"title": "Watch"}
+
+    shop = ali_smoke.server
+    monkeypatch.setenv("CHROME_CHALLENGE_HANDOFF_S", "30" if mode == "handoff" else "0")
+    monkeypatch.setattr(asyncio, "open_connection", old_socket)
+    monkeypatch.setattr(live_check, "_preflight", preflight)
+    monkeypatch.setattr(shop, "_cdp_render_search", search)
+    monkeypatch.setattr(shop, "_cdp_card", card)
+    monkeypatch.setattr(shop, "_item_from_payload", lambda _: SimpleNamespace(item_id="12345", title="Watch"))
+    run = ali_smoke.test_live_cdp_reads_a_real_grid_and_card
+    if mode == "ok":
+        run()
+        assert events == ["preflight", "grid", "card"]
+    elif mode in ("missing", "handoff", "preflight"):
+        with pytest.raises(RuntimeError, match=r"budget|preflight|HANDOFF"):
+            run()
+        assert events == (["preflight"] if mode == "preflight" else [])
+    else:
+        with pytest.raises(live_budget.BudgetExhausted):
+            run()
+        assert events == (["preflight", "grid"] if mode.startswith("later_") else [])
+
+
+@pytest.fixture
 def fake_doctor(monkeypatch: pytest.MonkeyPatch) -> list[tuple[list[str], bool, Any]]:
     """Replace the CLI's doctor with one that records how it was called."""
     calls: list[tuple[list[str], bool, Any]] = []
@@ -161,6 +246,33 @@ def test_a_usage_failure_exits_4_not_the_doctors_blocked_code(
     monkeypatch.setenv("LIVE_BUDGET_LEDGER", str(tmp_path / ".live-budget.json"))
 
     assert live_check.main(argv) == 4
+
+
+@pytest.mark.req("R-LIVE-BUDGET", "R-LIVE-AUDIT.child")
+@pytest.mark.parametrize("child", [True, False])
+def test_live_entrypoints_reject_relaxed_limits_before_dispatch(tmp_path, monkeypatch, fake_doctor, child):
+    import audit_server
+
+    path, marker = tmp_path / "ledger.json", tmp_path / "ready.json"
+    monkeypatch.setenv("LIVE_BUDGET_LEDGER", str(path))
+    monkeypatch.setenv("LIVE_AUDIT_HOOK_FILE", str(marker))
+    monkeypatch.setenv("LIVE_AUDIT_NONCE", "fixture")
+    monkeypatch.setenv("LIVE_BUDGET_GAP_S", "1.5")
+    for name in ("MCP_TRANSPORT", "MARKETPLACE_SOURCES", "CHROME_CHALLENGE_HANDOFF_S"):
+        monkeypatch.setenv(name, "")
+    monkeypatch.setattr(audit_server.runpy, "run_path", lambda *_a, **_kw: pytest.fail("child target invoked"))
+
+    async def fake_preflight():
+        return True
+
+    monkeypatch.setattr(live_check, "_preflight", fake_preflight)
+    if child:
+        with pytest.raises(ValueError, match="LIVE_BUDGET_GAP_S"):
+            audit_server.main(["--target", str(tmp_path / "fake.py")])
+    else:
+        assert live_check.main(["doctor"]) == 4
+    assert not fake_doctor and not marker.exists() and not path.exists()
+    assert live_budget.installed_budget() is None
 
 
 def test_a_failed_budget_install_exits_4(

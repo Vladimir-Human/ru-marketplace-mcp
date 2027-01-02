@@ -1,15 +1,16 @@
 """Pydantic output models for the Yandex Eda Retail (eda.yandex.ru) MCP connector."""
 # START_MODULE_CONTRACT
 # PURPOSE: Describe Yandex Eda retail grocery outputs with store attribution, weighted produce unit prices and zero PII.
-# SCOPE: Typed wire output models only; no personal addresses, coordinates, tokens or I/O.
+# SCOPE: Typed wire output and private quoted-place evidence; no personal addresses, coordinates, tokens or I/O.
+# KEYWORDS: routing fallback, storefront evidence, unconfirmed branch
 # DEPENDS: mcp_core.models, mcp_core.sources; Pydantic.
 # LINKS: M-YANDEX-EDA; M-SOURCES; R-YANDEX-EDA-CONNECTOR; R-MARKETPLACE-PRICE-WORDING; R-NO-FABRICATION; R-NO-PERSONAL-DATA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # MetaOut: Shared validation metadata envelope.
-# YandexEdaSearchItemOut: One retail grocery item across Moscow supermarket chains with weight_data and store metadata.
+# YandexEdaSearchItemOut: Keep the card route separate from the store the listing reported.
 # YandexEdaSearchResponse: Multi-store retail search response with _meta alias.
-# YandexEdaCardResponse: Detailed store product card with nutrition, ingredients, stock and strict price truth.
+# YandexEdaCardResponse: Preserve routed retrieval without treating a missing returned slug as a quoted place.
 # YandexEdaSelfcheckCheckOut/YandexEdaSelfcheckResponse: Tri-state CLI canary outputs.
 # END_MODULE_MAP
 
@@ -33,7 +34,8 @@ class YandexEdaSearchItemOut(BaseModel):
         default=None, description="Composite handle '<place_slug>/<product_id>' accepted directly by yandex_eda_card."
     )
     slug: str | None = Field(default=None, description="Product URL slug inside the store catalog.")
-    place_slug: str | None = Field(default=None, description="Retail store slug (e.g. 'perekryostok_dn3hm').")
+    place_slug: str | None = Field(default=None, description="Store route; info:place_unconfirmed means request-only.")
+    quoted_place_slug: str | None = Field(default=None, exclude=True, description="Store reported by the listing.")
     store_title: str | None = Field(default=None, description="Retail grocery chain/store display title.")
     brand_slug: str | None = Field(default=None, description="Retail chain brand slug (e.g. 'perekrestok').")
     title: str | None = Field(default=None, description="Product title as listed by the retail store.")
@@ -103,7 +105,8 @@ class YandexEdaCardResponse(BaseModel):
     product_id: str | None = Field(default=None, description="Yandex Eda product public_id UUID.")
     sku_id: str | None = Field(default=None, description="Cross-store catalog SKU UUID when provided.")
     slug: str | None = Field(default=None, description="Product URL slug inside the store catalog.")
-    place_slug: str | None = Field(default=None, description="Retail store slug.")
+    place_slug: str | None = Field(default=None, description="Store route; info:place_unconfirmed means request-only.")
+    quoted_place_slug: str | None = Field(default=None, exclude=True, description="Store reported by the card.")
     store_title: str | None = Field(default=None, description="Retail grocery store display title.")
     brand_slug: str | None = Field(default=None, description="Retail chain brand slug.")
     title: str | None = Field(default=None, description="Product title.")

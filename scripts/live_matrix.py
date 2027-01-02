@@ -3,20 +3,27 @@
 
 START_MODULE_CONTRACT
 PURPOSE: Probe fixed listings and their first cards through the shared call path and ledger.
-SCOPE: Sequential guarded calls, catalogue states, same-id RUB deltas, whitelisted local history,
-       first-three audit ids, measured-cost planning and previous-release stdout diff; no publishing.
+SCOPE: Sequential guarded calls, catalogue states including partial listing drift, like-for-like same-id RUB deltas,
+       whitelisted local history, first-three audit ids, measured-cost planning and previous-release stdout diff;
+       no publishing.
 DEPENDS: live_check._call_tool,_quiet_diagnostics; live_budget; mcp_core errors,sources,resilience,version;
-         stdlib asyncio,datetime,json,re,subprocess,time,pathlib,urllib.parse.
+         Git; stdlib asyncio,datetime,json,os,re,stat,subprocess,time,pathlib,urllib.parse.
 LINKS: M-LIVE-MATRIX, R-LIVE-MATRIX, R-LIVE-MATRIX.whitelist, R-LIVE-MATRIX.guard, R-LIVE-PAUSE,
-       R-LIVE-MATRIX.delta, R-LIVE-MATRIX.probes.
+       R-LIVE-MATRIX.delta, R-LIVE-MATRIX.probes, R-LIVE-MATRIX.snapshot.
+KEYWORDS: readable siblings, structural warning, native currency, cash discount, range minimum, weighed pack, release regression.
 START_MODULE_MAP
+  _commit              full clean revision and local file stamps, never serialized together
   load_cases           read the data-driven fixed-query/tool/response-field registry
+  ledger_group / comparison_answers  bind per-marketplace outcomes to the same request groups as probes
   select_cases         validate --only/--skip without importing connectors
   _attempted_probe     filter skips and invalid historical error codes
-  _expected_cost       newest measured ledger cost, then the seed, then one request
+  _expected_cost       measured cost plus an unbooked attempt on interruption, otherwise seed or one
   _card_plan           remove costliest sources' cards until the expected plan fits
   _probe               re-read the ledger before and after the shared tool call
-  _delta               compare integer RUB prices only with positively matched identity
+  _place_unconfirmed   distinguish an echoed routing token from observed store identity
+  _listing_shape_drift  distinguish structural damage from informational notes on a priced page
+  _same_metro_terms    require comparable stores and reported checkout quantities for deltas, not health
+  _delta               compare matched integer RUB prices on the same basis only when neither native quote contradicts RUB
   _diff_waves          single previous-release commit or one same-commit fallback run
   _measured            exclude skipped probes and untested cards from the diff
   _print_diff          latest measured pair or listing failure per source across bounded waves
@@ -31,11 +38,13 @@ import asyncio
 import datetime as dt
 import http.client
 import json
+import os
 import re
+import stat
 import subprocess
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
 import live_budget
@@ -44,7 +53,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 AUDIT_CASES_PATH = REPO_ROOT / "scripts" / "audit_cases.json"
 PLAN_LIMIT = 36
 SOURCE_LIMIT = 7
-SEED_COSTS = {("ozon", "listing"): 3}
+# A cache hit (or a ledger that counted navigation alone) is not a cold-call estimate.
+_LOAD_AND_FETCH = {
+    (source, kind) for source in ("av", "dixy", "goldapple", "petrovich") for kind in ("listing", "card")
+} | {("yandex_eda", "card")}
+SEED_COSTS = {**dict.fromkeys(_LOAD_AND_FETCH, 2), ("ozon", "listing"): 3}
+BOUND_INPUTS = ("article", "card_handle")
 
 # START_BLOCK_CASES_AND_STATES
 # The catalogue served by marketplace://errors is mcp_core.errors.ErrorCode.
@@ -74,6 +88,27 @@ def load_cases() -> dict[str, Any]:
     if not isinstance(cases, dict) or set(cases) != expected:
         raise ValueError("invalid fixed-query registry")
     return cases
+
+
+def ledger_group(source: str, case: dict[str, Any]) -> str:
+    """A comparison uses source names; request bookings can use another group name."""
+    return case.get("ledger_source", source)
+
+
+def comparison_answers(payload: Any) -> list[tuple[str, dict[str, Any]]]:
+    """Adapt SourceOutcome.error_code to the single-site envelope without changing the reply."""
+    rows = payload.get("source_outcomes") if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        return []
+    answers = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(source := row.get("source"), str) or not source:
+            continue
+        code = row.get("error_code")
+        if row.get("error") is None and isinstance(code, str) and code in ERROR_STATES:
+            row = {**row, "error": code}
+        answers.append((source, row))
+    return answers
 
 
 def select_cases(argv: list[str]) -> dict[str, Any]:
@@ -146,20 +181,50 @@ def _package_version() -> str:
     return __version__ if re.fullmatch(VERSION_PATTERN, __version__) else "unknown"
 
 
-def _commit() -> str | None:
+class Snapshot(NamedTuple):
+    """Local identity only. Never serialize paths or file observations into a history row."""
+
+    revision: str
+    files: tuple[tuple[bytes, int, int, int], ...]
+
+
+def _git(*args: str) -> bytes:
+    return subprocess.run(
+        ["git", "--no-optional-locks", *args], cwd=REPO_ROOT, capture_output=True, timeout=5, check=True
+    ).stdout
+
+
+def _commit() -> Snapshot | None:
+    """No revision claim for a dirty, partial, unreadable or changing checkout."""
     try:
-        result = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=REPO_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
+        status = _git(
+            "status",
+            "--porcelain=v2",
+            "--branch",
+            "--no-ahead-behind",
+            "--untracked-files=normal",
+            "--ignore-submodules=none",
+        ).splitlines()
+        if not status or any(not line.startswith(b"# ") for line in status):
+            return None
+        match = re.fullmatch(rb"# branch[.]oid ([0-9a-f]{40}|[0-9a-f]{64})", status[0])
+        if not match:
+            return None
+        # A parser can change and be put back between calls: a second clean status alone misses it.
+        files = []
+        for record in _git("ls-files", "-v", "-z").split(b"\0"):
+            if not record:
+                continue
+            if not record.startswith(b"H "):  # Includes skip-worktree and assume-unchanged.
+                return None
+            path = record[2:]
+            info = (REPO_ROOT / os.fsdecode(path)).lstat()
+            if not stat.S_ISREG(info.st_mode):
+                return None
+            files.append((path, info.st_ino, info.st_size, info.st_mtime_ns))
+        return Snapshot(match[1].decode("ascii"), tuple(files)) if files else None
     except (OSError, subprocess.SubprocessError):
         return None
-    text = result.stdout.strip()
-    return text if result.returncode == 0 and re.fullmatch(COMMIT_PATTERN, text) else None
 
 
 async def _chrome_major() -> int | None:
@@ -197,6 +262,10 @@ def _attempted_probe(probe: Any) -> bool:
     return code is None or (isinstance(code, str) and code not in SKIPPED)
 
 
+def _planned_cost(source: str, kind: str, measured: int) -> int:
+    return max(2, measured) if (source, kind) in _LOAD_AND_FETCH else measured
+
+
 def _expected_cost(history: list[dict[str, Any]], source: str, kind: str) -> int:
     for row in reversed(history):
         probe = row.get(kind)
@@ -204,7 +273,8 @@ def _expected_cost(history: list[dict[str, Any]], source: str, kind: str) -> int
             continue
         requests = probe.get("requests")
         if type(requests) is int and requests >= 0:
-            return requests
+            # Count the refused hop in the forecast, never in the ledger or historical spend.
+            return _planned_cost(source, kind, requests + int(probe.get("error_code") == "budget_interrupted"))
     return SEED_COSTS.get((source, kind), 1)
 
 
@@ -222,6 +292,51 @@ def _card_plan(cases: dict[str, Any], history: list[dict[str, Any]]) -> set[str]
         total -= costs[source][1]
         print(f"{source}: dropped card probe; expected requests {total}")
     return cards
+
+
+def _identity_fields(source: str, case: dict[str, Any]) -> tuple[str, ...]:
+    # Only the fields shared by the listing and the card can establish the same offer.
+    fields = {"metro": ("article",), "yandex_eda": ("place_slug",), "magnit": ("store_code",)}
+    return fields.get(source, tuple(case.get("identity_fields", [])))
+
+
+def _has_warning(meta: Any, prefix: str) -> bool:
+    warnings = meta.get("warnings") if isinstance(meta, dict) else None
+    return isinstance(warnings, list) and any(isinstance(note, str) and note.startswith(prefix) for note in warnings)
+
+
+def _place_unconfirmed(source: str, result: Any) -> bool:
+    """A Yandex Eda routing token is not an observed store, even when both responses echo it."""
+    if source != "yandex_eda" or not isinstance(result, dict):
+        return False
+    return _has_warning(result.get("_meta"), "info:place_unconfirmed:")
+
+
+def _listing_shape_drift(result: dict[str, Any]) -> bool:
+    """A priced sibling does not repair a structurally incomplete listing."""
+    meta = result.get("_meta")
+    return isinstance(meta, dict) and meta.get("healthy") is False and _has_warning(meta, "shape_drift:")
+
+
+def _listing_ids(source: str, case: dict[str, Any], result: Any) -> dict[str, list[Any]]:
+    """A returned list replaces the old selection, including its native bindings, even if empty."""
+    if not isinstance(result, dict) or not isinstance(result.get(case.get("items_field", "items")), list):
+        return {}
+    items = [] if _place_unconfirmed(source, result) else _items(result, case, "listing")
+    return _audit_ids(source, case, items)
+
+
+def _audit_ids(source: str, case: dict[str, Any], items: list[dict[str, Any]]) -> dict[str, list[Any]]:
+    """Keep identifiers separate from native card arguments. Never persist listing URLs."""
+    selected = [(key, item) for item in items[:3] if (key := _id(item, case["item_id_field"])) is not None]
+    saved: dict[str, list[Any]] = {source: [key for key, _ in selected]}
+    field = case.get("card_input_field")
+    if field in BOUND_INPUTS:
+        saved[source + ":card"] = [[key, ref] for key, item in selected if (ref := _id(item, field)) is not None]
+    for name in _identity_fields(source, case):
+        if name != field:
+            saved[f"{source}:{name}"] = [[key, _id(item, name)] for key, item in selected]
+    return saved
 
 
 def _save_ids(ids: dict[str, list[Any]], run_id: str) -> None:
@@ -263,16 +378,17 @@ def _diff_waves(earlier: list[dict[str, Any]], version: str, commit: str | None)
 def _measured(row: dict[str, Any]) -> bool:
     """A listing failure stands on its own; a healthy listing needs a measured first card."""
     listing = row.get("listing")
-    if not _attempted_probe(listing):
+    if not isinstance(listing, dict) or not _attempted_probe(listing):
         return False
     items, priced = listing.get("items"), listing.get("priced")
     if type(items) is not int or type(priced) is not int or not 0 <= priced <= items:
         return False
     probe = listing
     if listing.get("state") == "healthy":
-        probe = row.get("card")
-        if priced == 0 or not _attempted_probe(probe):
+        card = row.get("card")
+        if priced == 0 or not isinstance(card, dict) or not _attempted_probe(card):
             return False
+        probe = card
         priced = probe.get("priced")
         if type(priced) is not int or priced < 0:
             return False
@@ -345,7 +461,7 @@ async def _probe(
     """R-LIVE-MATRIX.guard: forecast before calling, measure only from ledger deltas."""
     from live_check import _call_tool, _quiet_diagnostics
 
-    group = case.get("ledger_source", source)
+    group = ledger_group(source, case)
     total, before = _counts(budget, group)
     expected = _expected_cost(history, source, kind)
     total_blocked = total + expected > min(PLAN_LIMIT, budget.total)
@@ -372,6 +488,10 @@ async def _probe(
         try:
             result = await _call_tool(case["module"], case[kind]["tool"], kwargs)
             code = _error_code(result)
+            if code is None and _place_unconfirmed(source, result):
+                code = "place_unconfirmed"
+            elif code is None and kind == "listing" and _listing_shape_drift(result):
+                code = "parser_drift"
         except live_budget.PauseActive:
             code = "retry_after_skipped"
         except live_budget.BudgetExhausted:
@@ -415,40 +535,98 @@ def _id(item: dict[str, Any], field: str) -> str | int | None:
     return value if (type(value) is int and value > 0) or (isinstance(value, str) and value.strip()) else None
 
 
-def _same_id(expected: Any, observed: Any) -> bool:
+def _same_id(expected: Any, observed: Any, *, ozon_url: bool = False) -> bool:
     if expected is None or observed is None:
         return False
-    if str(expected) == str(observed):
-        return True
-    if not isinstance(observed, str) or not observed.startswith(("https://", "http://")):
+    if not ozon_url:
+        return str(expected) == str(observed)
+    # Only Ozon reports its SKU as a canonical product URL. Seller, category and
+    # review paths can contain the same digits without identifying the same item.
+    if not isinstance(observed, str) or not re.fullmatch(r"[1-9][0-9]{0,18}", str(expected)):
         return False
-    # Ozon cards expose only their canonical URL, with a SKU path token or suffix.
-    # Never treat a number elsewhere in a title/URL/query as product identity.
-    path = urlsplit(observed).path.rstrip("/")
-    return str(expected) in path.split("/") or path.endswith("-" + str(expected))
+    try:
+        parts = urlsplit(observed)
+    except ValueError:
+        return False
+    return bool(
+        parts.scheme == "https"
+        and parts.netloc == "www.ozon.ru"
+        and re.fullmatch(rf"/product/(?:[^/]*-)?{expected}/?", parts.path)
+    )
+
+
+def _matches_card(source: str, case: dict[str, Any], first: dict[str, Any], item: dict[str, Any]) -> bool:
+    return _same_id(
+        _id(first, case["item_id_field"]), _id(item, case["card_id_field"]), ozon_url=source == "ozon"
+    ) and all(_same_id(_id(first, name), _id(item, name)) for name in _identity_fields(source, case))
+
+
+def _rub_price(item: dict[str, Any], field: str) -> float | None:
+    """A native quote can contradict a RUB source even when its field is named price_rub."""
+    if "currency" in item:
+        currency = item["currency"]
+        if not isinstance(currency, str) or currency.strip().upper() not in {"RUB", "RUR"}:
+            return None
+    return _price(item, field)
+
+
+def _same_metro_terms(listing: dict[str, Any], first: dict[str, Any], card: dict[str, Any]) -> bool:
+    """Compare checkout quantities, never substitute a normalized price or derive a missing size."""
+    # Public store_id is the requested store. store_quote_warnings lists conflicting stock rows in
+    # one-based order; a conflict on row 10, for example, says nothing about the first quote.
+    first_conflict = "store_mismatch: metro prices in native row(s) 1"
+    if _has_warning(card.get("meta"), "store_mismatch:") or any(
+        _has_warning(listing.get("meta"), first_conflict + end) for end in (",", " ")
+    ):
+        return False
+    store, other = listing.get("store_id"), card.get("store_id")
+    same_store = type(store) is int and type(other) is int and store > 0 and store == other
+    labels = ("price_unit", "unit", "unit_price_basis")
+    measures = ("pack_size", "weight_g", "volume_ml")
+    if all(row.get(key) in (None, "") for row in (first, card) for key in labels + measures):
+        # Plain quotes without terms remain comparable unless the store evidence conflicts or is partial.
+        return same_store or (store is None and other is None)
+
+    basis = first.get("price_unit")
+    if not same_store or basis not in ("per_item", "per_pack", "per_kg"):
+        return False
+    for key in labels:
+        value = first.get(key, "")
+        if not isinstance(value, str) or value != card.get(key, ""):
+            return False
+    for key in measures:
+        left, right = first.get(key), card.get(key)
+        if left != right:
+            return False
+        if left is not None and any(type(n) not in (int, float) or not 0 < n < float("inf") for n in (left, right)):
+            return False
+    return basis != "per_pack" or first.get("pack_size") is not None or first.get("weight_g") is not None
 
 
 def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | None:
     from mcp_core.sources import BY_NAME
 
-    # The registry's native currency is authoritative, even if an untrusted result
-    # happens to carry an additional RUB-looking field (Taobao remains CNY).
+    # A foreign source stays foreign, even if a result carries a RUB-looking field (Taobao remains CNY).
     source = next((name for name, spec in BY_NAME.items() if spec.module == case["module"]), None)
     if source is None or BY_NAME[source].currency != "rub":
+        return None
+    if _place_unconfirmed(source, listing) or _place_unconfirmed(source, card):
         return None
     listed = _items(listing, case, "listing")
     if not listed:
         return None
     first = listed[0]
-    item_id = _id(first, case["item_id_field"])
+    # A regular or concrete offer can establish card health, but cannot replace a missing cash or minimum quote.
+    listing_field = case.get("delta_price_field", case.get("listing_price_field", "price_rub"))
+    card_field = case.get("delta_price_field", case.get("card_price_field", "price_rub"))
     for item in _items(card, case, "card"):
-        if not _same_id(item_id, _id(item, case["card_id_field"])):
+        if not _matches_card(source, case, first, item):
             continue
-        if any(not _same_id(_id(first, field), _id(item, field)) for field in case.get("identity_fields", [])):
+        if source == "metro" and not _same_metro_terms(listing, first, item):
             continue
-        left = _price(first, case.get("listing_price_field", "price_rub"))
-        right = _price(item, case.get("card_price_field", "price_rub"))
-        if left is not None and right is not None and int(left) != int(right):
+        left = _rub_price(first, listing_field)
+        right = _rub_price(item, card_field)
+        if left is not None and right is not None and left.is_integer() and right.is_integer() and left != right:
             return {"listing_rub": int(left), "card_rub": int(right)}
     return None
 
@@ -457,7 +635,7 @@ def _delta(case: dict[str, Any], listing: Any, card: Any) -> dict[str, int] | No
 # START_BLOCK_RUN
 
 
-async def run(argv: list[str], budget: live_budget.Budget) -> int:
+async def run(argv: list[str], budget: live_budget.Budget, snapshot: Snapshot | None = None) -> int:
     """Build explicit whitelist rows; never serialize a raw tool response or error.
 
     START_CONTRACT: run
@@ -471,38 +649,55 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
     run_id = _utc()
     history = _history()
     cards = _card_plan(cases, history)
-    version, commit, chrome = _package_version(), _commit(), await _chrome_major()
+    version, chrome = _package_version(), await _chrome_major()
+    if snapshot is not None and _commit() != snapshot:
+        snapshot = None
     rows: list[dict[str, Any]] = []
     ids: dict[str, list[Any]] = {}
     attempted = False
     total_refused = False
     for source, case in cases.items():
         listing, result, blocked = await _probe(source, case, "listing", case["listing"]["kwargs"], budget, history)
+        if snapshot is not None and _commit() != snapshot:
+            snapshot = None
         attempted |= listing["error_code"] not in SKIPPED
         total_refused |= blocked
         items = _items(result, case, "listing")
-        saved = [_id(item, case["item_id_field"]) for item in items[:3]]
-        saved = [value for value in saved if value is not None]
-        if saved:
-            ids[source] = saved
+        # A partial listing still refreshes its readable ids; a returned tool error does not.
+        if _error_code(result) is None:
+            ids.update(_listing_ids(source, case, result))
+        if listing["error_code"] == "place_unconfirmed":
+            items = []  # Clear stale bindings above, but never follow a guessed handle.
         card = None
         card_result = None
         item_id = _id(items[0], case["item_id_field"]) if items else None
+        input_field = case.get("card_input_field")
+        native = _id(items[0], input_field) if items and input_field else None
+        if input_field in BOUND_INPUTS and native is None:
+            item_id = None
         if source in cards and item_id is not None and listing["state"] != "needs_human":
             argument = case["card"]["id_argument"]
             # Connector direct functions take string IDs, except WB's typed batch.
             value: Any = [int(item_id)] if case["card"].get("id_many") else str(item_id)
             # An accepted native URL can retain host identity (Taobao vs Tmall)
             # while audit ids and delta matching still use the first item's id.
-            input_field = case.get("card_input_field")
-            if input_field:
-                value = _id(items[0], input_field) or value
+            if native is not None:
+                value = native
             card, card_result, _ = await _probe(source, case, "card", {argument: value}, budget, history)
+            if input_field in BOUND_INPUTS and card["state"] == "healthy":
+                returned = _items(card_result, case, "card")
+                if len(returned) != 1 or not _matches_card(source, case, items[0], returned[0]):
+                    card.update(state="drift", error_code="parser_drift")
+                    card_result = None
         state, error_code = listing["state"], listing["error_code"]
         if state == "healthy" and card is not None:
             state, error_code = card["state"], card["error_code"]
-        elif state == "healthy" and source in cards and item_id is None:
+        elif state == "healthy" and source not in cards:
+            state, error_code = "inconclusive", "card_not_planned"
+        elif state == "healthy" and item_id is None:
             state, error_code = "inconclusive", "missing_item_id"
+        if card is not None and snapshot is not None and _commit() != snapshot:
+            snapshot = None
         row = {
             "run_id": run_id,
             "utc": _utc(),
@@ -513,7 +708,7 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
             "card": card,
             "listing_card_delta": _delta(case, result, card_result),
             "package_version": version,
-            "commit": commit,
+            "commit": snapshot.revision if snapshot is not None else None,
             "chrome_major": chrome,
         }
         rows.append(row)

@@ -37,6 +37,7 @@ from typing import Any
 
 from mcp_core.errors import ConnectorError, ErrorCode
 from mcp_core.guides import GUIDES
+from mcp_core.offer_context import observe_cache_reads
 from mcp_core.sources import ALIASES, SOURCES
 from mcp_core.trace_export import TraceConfig, _export_trace
 
@@ -387,7 +388,10 @@ async def trace_call(tool: str) -> AsyncIterator[Span]:
     trace_id = f"{secrets.randbelow(2**128 - 1) + 1:032x}"
     request = _Request(trace_id, _label(tool, _TOOLS), config.samples(trace_id), config.max_spans)
     try:
-        with _measure(request, None, "mcp.tool", _tool_source(request.tool)) as root:
+        with (
+            observe_cache_reads(lambda hit, elapsed: cache_lookup(hit, age_s=elapsed)),
+            _measure(request, None, "mcp.tool", _tool_source(request.tool)) as root,
+        ):
             yield root
     finally:
         if request.sampled:

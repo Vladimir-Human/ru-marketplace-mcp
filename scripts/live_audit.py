@@ -8,15 +8,24 @@ SCOPE: Pure A/B/C plans, cost splits, source pauses/skip, child-hook refusal, se
 DEPENDS: live_matrix helpers (costs, items, ids, history); live_budget; e2e_stdio_check client;
          compare_recording (the compare recorder); mcp_core.sources,resources,transport.chrome_cdp; jsonschema; stdlib.
 LINKS: M-LIVE-AUDIT, M-COMPARE-RECORDING, R-LIVE-AUDIT.child, R-LIVE-AUDIT.plans, R-LIVE-AUDIT.capture,
-       R-LIVE-AUDIT.checks, R-LIVE-AUDIT.timing, R-LIVE-AUDIT.runner, R-COMPARE-BENCHMARK-REPLAY, R-LIVE-PAUSE.
+       R-LIVE-AUDIT.checks, R-LIVE-AUDIT.timing, R-LIVE-AUDIT.runner, R-COMPARE-BENCHMARK-REPLAY, R-LIVE-PAUSE,
+       R-LIVE-PAUSE.audit, R-COMPARE-BENCHMARK-REPLAY.checkpoint.
+KEYWORDS: budget_refused, source_paused, dropped_sources, winner verification, restart, retry_after_s, timeout, challenge_required.
 START_MODULE_MAP
   load_cases: Read audit additions while reusing matrix fixed-query validation.
   plan_run: Pure cost-aware run slice with unresolved compare-winner slots.
+  _phase_b: Forecast pairs only for resolvable cards, retaining explicit missing-input skips.
+  _phase_c_sources / _phase_c: Forecast listings and winners only for eligible, unpaused sources.
+  _cycle_records: Replay timed calls in finish order without moving untimed skips or legacy rows.
+  _cost_table / _observe_costs: Restore interrupted-call bounds, including verified offers as card reads.
+  _paused_sources / _filter_paused_compare: Combine planning exclusions with pauses found at dispatch.
+  _pause_from: Replay explicit deadlines and keep challenges blocked for the cycle.
   child_environment/require_hook/open_session: Full-profile child and fail-closed nonce handshake.
   json_ld_evidence/capture_card: Product/Offer evidence and two raw-CDP PNGs with owned-tab cleanup.
   check_answer: Output schema, served error catalogue, guide, personal fields and URL host checks.
+  _tool_call / _capture_call: Do not attribute a price or a capture to an unconfirmed store.
   compare_trigger: Eight-call cycle timing threshold, with explicit incomplete status.
-  _record_comparison: One recording per compare call, from the sources the child captured.
+  _incomplete_recording / _record_comparison: Preserve spend and pauses before recording; defer cleanup until saved.
   execute_plan: One call at a time, guard every resolved source, checkpoint private JSON and ids.
   _resolve_args: Arguments from one earlier answer come from one node of it.
   _resolved: Resolve dependencies, including the typed seller ID of a healthy card in this run.
@@ -52,6 +61,7 @@ import live_matrix
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GUARD = (live_matrix.PLAN_LIMIT, live_matrix.SOURCE_LIMIT)
 PHASE_A_RUNS = 5
+PHASE_B_WIDTH = 4
 
 # START_BLOCK_PURE_PLANS
 
@@ -81,6 +91,29 @@ def load_cases() -> dict[str, Any]:
     return cases
 
 
+def _bound_value(pairs: Any, item_id: Any) -> str | int | None:
+    if not isinstance(pairs, list):
+        return None
+    matches = set()
+    for pair in pairs:
+        if not isinstance(pair, list) or len(pair) != 2:
+            return None
+        key, ref = pair
+        if live_matrix._same_id(item_id, key):
+            if not ((type(ref) is int and ref > 0) or (isinstance(ref, str) and ref.strip())):
+                return None
+            matches.add(ref)
+    return next(iter(matches)) if len(matches) == 1 else None
+
+
+def _card_input(cases: dict[str, Any], ids: dict[str, Any], source: str, item_id: Any) -> Any:
+    """Never substitute a store product id for an article or a store-scoped handle."""
+    field = cases["fixed_queries"][source].get("card_input_field")
+    if field not in live_matrix.BOUND_INPUTS:
+        return item_id
+    return _bound_value(ids.get(source + ":card"), item_id)
+
+
 def _card_args(cases: dict[str, Any], source: str, item_id: Any) -> dict[str, Any]:
     card = cases["fixed_queries"][source]["card"]
     value: Any = item_id
@@ -98,6 +131,10 @@ def _card_args(cases: dict[str, Any], source: str, item_id: Any) -> dict[str, An
     return {card["id_argument"]: value}
 
 
+def _has_card_input(case: dict[str, Any], args: dict[str, Any]) -> bool:
+    return args != {case["card"]["id_argument"]: "$id"}
+
+
 def _call(
     key: str, tool: str, source: str, kind: str, args: dict[str, Any], costs: dict[str, int], **extra: Any
 ) -> dict[str, Any]:
@@ -105,7 +142,7 @@ def _call(
 
 
 def _group(cases: dict[str, Any], source: str) -> str:
-    return cases["fixed_queries"][source].get("ledger_source", source)
+    return live_matrix.ledger_group(source, cases["fixed_queries"][source])
 
 
 def _phase_a(
@@ -121,7 +158,8 @@ def _phase_a(
             if kind == "listing":
                 args = dict(cases["fixed_queries"][source]["listing"]["kwargs"])
             elif kind == "card":
-                args = _card_args(cases, source, (ids.get(source) or [None])[0])
+                item_id = (ids.get(source) or [None])[0]
+                args = _card_args(cases, source, _card_input(cases, ids, source, item_id))
             cost = costs.get((source, kind), live_matrix.SEED_COSTS.get((source, kind), 1))
             bundle.append(_call("A:" + spec["tool"], spec["tool"], source, kind, args, {_group(cases, source): cost}))
         chunks = [bundle]
@@ -175,26 +213,63 @@ def _unique(values: list[Any]) -> list[Any]:
     return unique
 
 
+def _phase_b_sources(cases: dict[str, Any], run: int) -> list[str]:
+    start = (run - 1) * PHASE_B_WIDTH
+    return list(cases["fixed_queries"])[start : start + PHASE_B_WIDTH]
+
+
 def _phase_b(
-    cases: dict[str, Any], ids: dict[str, Any], costs: dict[tuple[str, str], int], run: int, guard: tuple[int, int]
+    cases: dict[str, Any],
+    ids: dict[str, Any],
+    costs: dict[tuple[str, str], int],
+    run: int,
+    guard: tuple[int, int],
+    *,
+    spent: Counter[str] | None = None,
+    skipped: set[str] | None = None,
 ) -> list[dict[str, Any]]:
-    sources = list(cases["fixed_queries"])[(run - 1) * 4 : run * 4]
     plan = []
-    for source in sources:
-        cost = costs.get((source, "card"), 1)
-        offers = min(3 if cost < 2 else 2, guard[1] // (cost + 1))
-        for index, item_id in enumerate(_unique(ids.get(source) or [])[:offers]):
+    allocated: Counter[str] = Counter(spent)
+    remaining = guard[0] - allocated.total()
+    for source in _phase_b_sources(cases, run):
+        cost = costs.get((source, "card"), live_matrix.SEED_COSTS.get((source, "card"), 1))
+        group = _group(cases, source)
+        available = max(0, min(remaining, guard[1] - allocated[group]))
+        if skipped and source in skipped:
+            available = 0
+        offers = min(3 if cost < 2 else 2, available // (cost + 1))
+        case = cases["fixed_queries"][source]
+        # A listing may lack its article or store handle. Keep the diagnostic,
+        # but count only dispatchable cards against the pair limit and budget.
+        keys = _unique(ids.get(source) or [])
+        for index, item_id in enumerate(keys or [None]):
             key = f"B:{source}:{index}"
+            native = _card_input(cases, ids, source, item_id)
+            args = _card_args(cases, source, native)
+            bound = _has_card_input(case, args)
             plan.append(
                 _call(
                     key + ":card",
-                    cases["fixed_queries"][source]["card"]["tool"],
+                    case["card"]["tool"],
                     source,
                     "card",
-                    _card_args(cases, source, item_id),
-                    {_group(cases, source): cost},
+                    args,
+                    {group: cost if bound and offers else 0},
+                    pair_unaffordable=bound and not offers,
                 )
             )
+            if not bound:
+                continue
+            if not offers:
+                break  # One known but unaffordable card records a zero-request budget skip.
+            remaining -= cost + 1
+            allocated[group] += cost + 1
+            identity = {
+                name: native
+                if name == case.get("card_input_field")
+                else _bound_value(ids.get(f"{source}:{name}"), item_id)
+                for name in live_matrix._identity_fields(source, case)
+            }
             plan.append(
                 _call(
                     key + ":capture",
@@ -204,42 +279,59 @@ def _phase_b(
                     {},
                     {_group(cases, source): 1},
                     depends=key + ":card",
+                    expected_id=item_id,
+                    identity=identity,
                 )
             )
+            offers -= 1
+            if not offers:
+                break
     if sum(sum(c["costs"].values()) for c in plan) > guard[0]:
         raise ValueError("phase B cannot fit the guard")
     return plan
 
 
-def _phase_c(
-    cases: dict[str, Any], costs: dict[tuple[str, str], int], run: int, cycle: int, guard: tuple[int, int]
-) -> list[dict[str, Any]]:
+def _phase_c_sources(cases: dict[str, Any]) -> list[str]:
     from mcp_core.sources import BY_NAME, COMPARE_SOURCES
 
-    queries = cases.get("compare_queries", {}).get(str(cycle))
-    if not isinstance(queries, list) or len(queries) != 8:
-        raise ValueError("missing eight compare queries for cycle")
     # compare_prices searches only text-search sources (Detsky Mir is card-only),
     # scoped to the audit's configured compare_categories when set so each Phase C
     # benchmark call stays within the 36-request guard as vertical stores expand.
     allowed_categories = set(cases.get("compare_categories") or ())
-    sources = [
+    return [
         s
         for s in COMPARE_SOURCES
         if BY_NAME[s].text_search
         and (not allowed_categories or bool(allowed_categories.intersection(BY_NAME[s].categories)))
     ]
+
+
+def _phase_c(
+    cases: dict[str, Any],
+    costs: dict[tuple[str, str], int],
+    run: int,
+    cycle: int,
+    guard: tuple[int, int],
+    skipped: set[str],
+) -> list[dict[str, Any]]:
+    queries = cases.get("compare_queries", {}).get(str(cycle))
+    if not isinstance(queries, list) or len(queries) != 8:
+        raise ValueError("missing eight compare queries for cycle")
+    candidates = _phase_c_sources(cases)
+    sources = [s for s in candidates if s not in skipped]
     query_costs = {
         _group(cases, s): costs.get((s, "listing"), live_matrix.SEED_COSTS.get((s, "listing"), 1)) for s in sources
     }
     if any(value > guard[1] for value in query_costs.values()):
         raise ValueError("compare query cannot fit source guard")
-    max_card = max(costs.get((s, "card"), 1) for s in sources)
+    max_card = max((costs.get((s, "card"), 1) for s in sources), default=0)
     index = run - 1
     key = f"C:{index}"
     plan = [
         _call(key, "compare_prices", "compare", "compare", {"query": queries[index], "sources": sources}, query_costs)
     ]
+    if dropped := skipped.intersection(candidates):
+        plan[0]["dropped_sources"] = sorted(dropped)
     for winner in ("cheapest", "cheapest_comparable"):
         plan.append(
             _call(
@@ -279,17 +371,20 @@ def plan_run(
     *,
     cycle: int = 1,
     guard: tuple[int, int] = GUARD,
+    spent: Counter[str] | None = None,
+    skipped: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Pure plan; winner slots are resolved and source-guarded only after the answer."""
-    if phase not in {"A", "B", "C"} or not 1 <= run <= {"A": PHASE_A_RUNS, "B": 3, "C": 8}[phase] or cycle < 1:
+    groups = (len(cases["fixed_queries"]) + PHASE_B_WIDTH - 1) // PHASE_B_WIDTH
+    if phase not in {"A", "B", "C"} or not 1 <= run <= {"A": PHASE_A_RUNS, "B": groups, "C": 8}[phase] or cycle < 1:
         raise ValueError("invalid audit phase/run/cycle")
     if phase == "A":
         if cycle != 1:
             raise ValueError("phase A is cycle 1 only")
         return _phase_a(cases, ids, costs, guard)[run - 1]
     if phase == "B":
-        return _phase_b(cases, ids, costs, run, guard)
-    return _phase_c(cases, costs, run, cycle, guard)
+        return _phase_b(cases, ids, costs, run, guard, spent=spent, skipped=skipped)
+    return _phase_c(cases, costs, run, cycle, guard, skipped or set())
 
 
 # END_BLOCK_PURE_PLANS
@@ -617,7 +712,7 @@ def compare_trigger(records: list[dict[str, Any]]) -> dict[str, Any]:
         "complete": len(times) == 8,
         "median_s": median,
         "max_s": peak,
-        "fired": len(times) == 8 and (median > 60 or peak > 120),
+        "fired": len(times) == 8 and median is not None and peak is not None and (median > 60 or peak > 120),
     }
 
 
@@ -727,7 +822,9 @@ def _resolved(
         # recursive search could pick an arbitrary attribute or a previous run.
         card = completed.get("A:ozon_card", {})
         result = card.get("result") if card.get("state") == "healthy" else None
-        meta = result.get("_meta") if isinstance(result, dict) else None
+        if not isinstance(result, dict):
+            return None
+        meta = result.get("_meta")
         if not isinstance(meta, dict) or meta.get("healthy") is not True:
             return None
         seller = result.get("seller")
@@ -735,17 +832,22 @@ def _resolved(
         if type(seller_id) is not int or not 0 < seller_id < 2**63:
             return None
         resolved["args"] = {"seller_id": seller_id}
-    elif call["kind"] == "card" and call["key"].startswith("A:"):
-        resolved["args"] = _card_args(cases, source, (ids.get(source) or [None])[0])
-        if resolved["args"] == {cases["fixed_queries"][source]["card"]["id_argument"]: "$id"}:
+    elif call["kind"] == "card":
+        if call["key"].startswith("A:"):
+            item_id = (ids.get(source) or [None])[0]
+            resolved["args"] = _card_args(cases, source, _card_input(cases, ids, source, item_id))
+        if not _has_card_input(cases["fixed_queries"][source], resolved["args"]):
             return None
     else:
         resolved["args"] = _resolve_args(resolved["args"], source, ids, context)
         if any(value is None for value in resolved["args"].values()):
             return None
     if source != "compare":
-        kind = "card" if call["kind"] == "verify" else call["kind"]
-        expected = costs.get((source, call["tool"]), costs.get((source, kind)))
+        # Native and winner reads share the newest card cost. The individual tool entry can be older.
+        if call["kind"] in {"card", "verify"}:
+            expected = costs.get((source, "card"), costs.get((source, call["tool"])))
+        else:
+            expected = costs.get((source, call["tool"]), costs.get((source, call["kind"])))
         if expected is not None:
             resolved["costs"] = {_group(cases, source): expected}
     else:
@@ -756,17 +858,28 @@ def _resolved(
     return resolved
 
 
-def _filter_paused_compare(call: dict[str, Any], cases: dict[str, Any], paused: dict[str, float]) -> dict[str, Any]:
-    """Copy the resolved compare call, dropping paused sources before its ledger guard."""
+def _paused_sources(
+    cases: dict[str, Any], sources: list[str], paused: dict[str, int | float], budget: live_budget.Budget
+) -> set[str]:
     now = time.time()
+    return {
+        source for source in sources if paused.get(source, 0) > now or budget.pause(_group(cases, source)) is not None
+    }
+
+
+def _filter_paused_compare(
+    call: dict[str, Any], cases: dict[str, Any], paused: dict[str, int | float], budget: live_budget.Budget
+) -> dict[str, Any]:
+    """Drop paused groups before charging the forecast, including pauses set by another run."""
     sources = call["args"]["sources"]
-    dropped = sorted(source for source in sources if paused.get(source, 0) > now)
+    dropped = _paused_sources(cases, sources, paused, budget)
+    dropped.update(call.get("dropped_sources", ()))
     remaining = [source for source in sources if source not in dropped]
     return {
         **call,
         "args": {**call["args"], "sources": remaining},
         "costs": {_group(cases, source): call["costs"][_group(cases, source)] for source in remaining},
-        "dropped_sources": dropped,
+        "dropped_sources": sorted(dropped),
     }
 
 
@@ -807,6 +920,7 @@ def _print_row(row: dict[str, Any], cases: dict[str, Any]) -> None:
         "capture_failed",
         "check_failed",
         "missing_card_url",
+        "place_unconfirmed",
     }
     code = (
         row.get("error_code")
@@ -824,19 +938,32 @@ async def _capture_call(
 ) -> dict[str, Any]:
     source = call["source"]
     previous = completed.get(call["depends"], {})
+    case = cases["fixed_queries"][source]
     if call.get("offer"):
         value = call["offer"]
+        items = live_matrix._items(value, case, "card")
+        urls = [url for node in _nodes(value) if isinstance(url := node.get("url"), str) and url]
     else:
-        if previous.get("state") != "healthy":
+        if previous.get("state") != "healthy" or live_matrix._place_unconfirmed(source, previous.get("result")):
             return {"error_code": "missing_dependency", "state": "skipped"}
-        value = previous.get("result")
-    urls = [node.get("url") for node in _nodes(value) if isinstance(node.get("url"), str) and node["url"]]
+        items = [
+            item
+            for item in live_matrix._items(previous.get("result"), case, "card")
+            if live_matrix._same_id(
+                call.get("expected_id"), live_matrix._id(item, case["card_id_field"]), ozon_url=source == "ozon"
+            )
+        ]
+        if len(items) != 1 or any(
+            not live_matrix._same_id(expected, live_matrix._id(items[0], name))
+            for name, expected in call["identity"].items()
+        ):
+            return {"error_code": "missing_dependency", "state": "skipped"}
+        urls = [items[0]["url"]] if isinstance(items[0].get("url"), str) and items[0]["url"] else []
     if not urls:
         return {"error_code": "missing_card_url", "state": "skipped"}
     evidence = await capture_card(
         urls[0], _domains(cases, source), directory, re.sub(r"[^A-Za-z0-9_-]", "-", call["key"])
     )
-    items = live_matrix._items(value, cases["fixed_queries"][source], "card")
     price = (
         live_matrix._price(items[0], cases["fixed_queries"][source].get("card_price_field", "price_rub"))
         if items
@@ -865,6 +992,8 @@ async def _tool_call(
     code = _error(value)
     if getattr(result, "is_error", False) and code is None:
         code = "unknown_error"
+    if code is None and live_matrix._place_unconfirmed(call["source"], value):
+        code = "place_unconfirmed"
     checks = check_answer(value, structured, tool, resources, errors, cases, call["source"]) if phase == "A" else {}
     if phase == "A" and any(
         checks[key] is False for key in ("schema", "guide", "error_catalogue", "personal_data", "hosts")
@@ -879,7 +1008,7 @@ async def _tool_call(
             else "inconclusive"
         )
     evidence: dict[str, Any] = {"result": value, "error_code": code, "state": state, "checks": checks}
-    if call["source"] in cases["fixed_queries"]:
+    if call["source"] in cases["fixed_queries"] and code != "place_unconfirmed":
         case = cases["fixed_queries"][call["source"]]
         items = live_matrix._items(value, case, "listing" if call["kind"] == "listing" else "card")
         if items:
@@ -905,12 +1034,7 @@ def _site_answers(row: dict[str, Any]) -> list[tuple[Any, Any]]:
     if row.get("budget_refused"):
         return []
     value = row.get("result")
-    candidates = [(row["source"], value)]
-    if isinstance(value, dict):
-        candidates.extend(
-            (node.get("source"), node) for node in value.get("source_outcomes", []) if isinstance(node, dict)
-        )
-    return candidates
+    return [(row["source"], value), *live_matrix.comparison_answers(value)]
 
 
 def _note_site_pauses(row: dict[str, Any], budget: live_budget.Budget, cases: dict[str, Any]) -> None:
@@ -922,35 +1046,37 @@ def _note_site_pauses(row: dict[str, Any], budget: live_budget.Budget, cases: di
             budget.note_pause(group, pause[1], pause[0])
 
 
-def _pause_from(row: dict[str, Any], paused: dict[str, float]) -> None:
+def _pause_from(row: dict[str, Any], paused: dict[str, int | float]) -> None:
     for source, result in _site_answers(row):
         code = _error(result)
-        if code in {"challenge_required", "rate_limited", "permission_denied", "transport_down"} and isinstance(
-            source, str
-        ):
-            retry = result.get("retry_after_s") if isinstance(result, dict) else None
-            until = (
-                row.get("finished_epoch", time.time()) + retry
-                if isinstance(retry, (int, float)) and retry > 0 and code != "challenge_required"
-                else float("inf")
-            )
-            paused[source] = max(paused.get(source, 0), until)
+        if not isinstance(source, str) or code not in live_matrix.ERROR_STATES:
+            continue
+        # Timeouts pause only for an explicit delay. A challenge still needs a person, even after a delay.
+        if code != "challenge_required" and (pause := live_budget.retry_after(result)) is not None:
+            until = live_budget._pause_deadline(row.get("finished_epoch", time.time()), pause[1])
+        elif code in {"challenge_required", "rate_limited", "permission_denied", "transport_down"}:
+            until = float("inf")
+        else:
+            continue
+        paused[source] = max(paused.get(source, 0), until)
 
 
 def _observe_costs(
     call: dict[str, Any], row: dict[str, Any], cases: dict[str, Any], measured: dict[tuple[str, str], int]
 ) -> None:
-    if row["state"] == "skipped" and not row.get("budget_refused"):
+    if row.get("state") == "skipped" and not row.get("budget_refused"):
         return
     # A call the budget cut short needed at least one request more than it booked.
     spent = row["requests"] + (1 if row.get("budget_refused") else 0)
     source = call["source"]
     if source == "compare":
         for name in call["args"]["sources"]:
-            measured[(name, "listing")] = row["requests_by_source"].get(_group(cases, name), 0)
+            requests = row["requests_by_source"].get(_group(cases, name), 0)
+            measured[(name, "listing")] = live_matrix._planned_cost(name, "listing", requests)
     elif source in cases["fixed_queries"]:
-        measured[(source, call["tool"])] = spent
         kind = "card" if call["kind"] == "verify" else call["kind"]
+        spent = live_matrix._planned_cost(source, kind, spent)
+        measured[(source, call["tool"])] = spent
         measured[(source, kind)] = spent
 
 
@@ -973,6 +1099,26 @@ def _capture_names(capture_dir: Path) -> set[str]:
     return {path.name for path in capture_dir.glob("*.json")} if capture_dir.is_dir() else set()
 
 
+def _incomplete_recording(row: dict[str, Any], cases: dict[str, Any]) -> dict[str, Any]:
+    """Retain the spend and replayable pauses, not the reply or diagnostics, until recording commits."""
+    outcomes = []
+    for source, answer in live_matrix.comparison_answers(row.get("result")):
+        code = _error(answer)
+        if source not in cases["fixed_queries"] or code not in live_matrix.ERROR_STATES:
+            continue
+        outcome: dict[str, Any] = {"source": source, "error_code": code}
+        if pause := live_budget.retry_after(answer):
+            outcome["retry_after_s"] = pause[1]
+        outcomes.append(outcome)
+    return {
+        **row,
+        "args": {"sources": row["args"]["sources"]},
+        "state": "inconclusive",
+        "error_code": "recording_incomplete",
+        "result": {"source_outcomes": outcomes},
+    }
+
+
 def _record_comparison(
     call: dict[str, Any],
     capture_dir: Path,
@@ -980,36 +1126,29 @@ def _record_comparison(
     row: dict[str, Any],
     record_dir: Path,
     prefix: str,
+    *,
+    checkpoint: Callable[[], None] | None = None,
 ) -> Path | None:
-    """Write one recording for a compare call, from the sources the child captured.
-
-    The child wrote what each adapter received; this turns those captures and
-    the compare outcome into one recording file. A source that never answered
-    is taken from the outcome, so the replay reproduces the same partial
-    answer. The capture files are removed afterwards: they still hold the
-    unscrubbed regions.
-    """
-    captures: list[dict[str, Any]] = []
-    for path in sorted(capture_dir.glob("*.json")):
-        if path.name in before:
-            continue
-        try:
-            captures.append(json.loads(path.read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            continue
-        path.unlink(missing_ok=True)
-    # A card read alone (compare_verify_offer re-reading an Ozon card) is no comparison.
-    if not [capture for capture in captures if "card" not in capture]:
-        return None
+    """Clean up only this call's private inputs, and only after both outputs have been saved."""
+    paths = [path for path in sorted(capture_dir.glob("*.json")) if path.name not in before]
+    captures = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
     result = row.get("result")
     outcomes = result.get("source_outcomes") if isinstance(result, dict) else []
+    # Validate answered searches even with zero captures. Only then can a lone card be a no-op.
     document = compare_recording.assemble_recording(
         str(call["args"].get("query", "")), compare_recording.now(), captures, outcomes
     )
     stem = f"compare-{prefix}{call['key'].replace(':', '-')}"
-    path = compare_recording.write_recording(record_dir, stem, document)
-    print(f"recording: {stem} written; {len(captures)} source(s)")
-    return path
+    recording = None
+    if any("card" not in capture for capture in captures):
+        recording = compare_recording.write_recording(record_dir, stem, document)
+    if checkpoint is not None:
+        checkpoint()
+    for path in paths:
+        path.unlink(missing_ok=True)
+    if recording is not None:
+        print(f"recording: {stem} written; {len(captures)} source(s)")
+    return recording
 
 
 async def execute_plan(
@@ -1034,6 +1173,7 @@ async def execute_plan(
     INPUTS: Pure plan, initialized/attested stdio session, file budget, trusted cases, private directory.
     OUTPUTS: Per-call evidence; skipped calls explicitly say budget/dependency/pause, never health.
     SIDE_EFFECTS: MCP calls, owned captures, atomic private checkpoints, refresh matrix ids, safe stdout.
+                  A failed recording stops follow-ups and leaves the spent comparison marked incomplete.
     END_CONTRACT
     """
     from live_check import _quiet_diagnostics
@@ -1046,7 +1186,7 @@ async def execute_plan(
     ids = _load(REPO_ROOT / ".live-ids.json", {})
     context = {row["tool"]: row.get("result") for row in previous or [] if row.get("result") is not None}
     completed: dict[str, Any] = {}
-    paused: dict[str, float] = {source: float("inf") for source in skip or set()}
+    paused: dict[str, int | float] = {source: float("inf") for source in skip or set()}
     for row in previous or []:
         _pause_from(row, paused)
     rows = []
@@ -1056,20 +1196,34 @@ async def execute_plan(
         reason = "missing_dependency" if call is None else None
         call = call or original
         if call["kind"] == "compare":
-            call = _filter_paused_compare(call, cases, paused)
+            call = _filter_paused_compare(call, cases, paused, budget)
             if not call["args"]["sources"]:
                 reason = "source_paused"
         elif paused.get(call["source"], 0) > time.time():
             reason = "source_paused"
-        if reason is None and not _allowed(budget, call["costs"]):
+        # The ledger and measured card cost can change after planning. Check
+        # the pair together, but book only actual requests, never a forecast.
+        forecast = call["costs"]
+        if phase == "B" and call["kind"] == "card":
+            forecast = {group: count + 1 for group, count in forecast.items()}
+        if (
+            phase == "B"
+            and call["kind"] == "capture"
+            and completed.get(call["depends"], {}).get("error_code") == "budget_skipped"
+        ):
+            reason = "budget_skipped"
+        if reason is None and (call.get("pair_unaffordable") or not _allowed(budget, forecast)):
             reason = "budget_skipped"
         row = _record(call, reason)
         captures_before = (
             _capture_names(capture_dir)
-            if capture_dir is not None and record_dir is not None and call["kind"] == "compare"
+            if reason is None and capture_dir is not None and record_dir is not None and call["kind"] == "compare"
             else None
         )
         if reason is None:
+            if captures_before is not None:
+                # Establish the same-run guard before dispatch, not after a potentially costly call.
+                _write_audit(directory, phase, rows)
             if call["kind"] == "compare":
                 with _quiet_diagnostics():
                     row["window_hidden"] = await _window_hidden()
@@ -1110,25 +1264,35 @@ async def execute_plan(
             _observe_costs(call, row, cases, measured)
             _pause_from(row, paused)
             _note_site_pauses(row, budget, cases)
-            if captures_before is not None and capture_dir is not None and record_dir is not None:
-                _record_comparison(call, capture_dir, captures_before, row, record_dir, record_prefix)
             if row.get("result") is not None:
                 context[call["tool"]] = row["result"]
-            if call["kind"] == "listing":
+            if call["kind"] == "listing" and row.get("error_code") in (None, "place_unconfirmed"):
                 case = cases["fixed_queries"][call["source"]]
-                saved = [
-                    live_matrix._id(item, case["item_id_field"])
-                    for item in live_matrix._items(row.get("result"), case, "listing")[:3]
-                ]
-                saved = [item_id for item_id in saved if item_id is not None]
+                saved = live_matrix._listing_ids(call["source"], case, row.get("result"))
                 if saved:
-                    ids[call["source"]] = saved
+                    ids.update(saved)
                     # Reuse the matrix writer; redirect only its root, not duplicate its format.
                     with _matrix_root():
-                        live_matrix._save_ids({call["source"]: saved}, live_matrix._utc())
+                        live_matrix._save_ids(saved, live_matrix._utc())
         rows.append(row)
         completed[call["key"]] = row
-        _write_audit(directory, phase, rows)
+        if captures_before is not None and capture_dir is not None and record_dir is not None:
+            # The call is already paid for. A failed read, assembly or write must still block a rerun.
+            try:
+                _write_audit(directory, phase, [*rows[:-1], _incomplete_recording(row, cases)])
+                _record_comparison(
+                    call,
+                    capture_dir,
+                    captures_before,
+                    row,
+                    record_dir,
+                    record_prefix,
+                    checkpoint=lambda: _write_audit(directory, phase, rows),
+                )
+            except Exception:
+                raise ValueError("audit comparison recording incomplete") from None
+        else:
+            _write_audit(directory, phase, rows)
         _print_row(row, cases)
     return rows
 
@@ -1180,7 +1344,8 @@ def select_options(argv: list[str]) -> argparse.Namespace:
         args.skip = {ALIASES.get(name, name) for name in names}
         if (names and not all(names)) or not args.skip <= cases["fixed_queries"].keys():
             raise ValueError("invalid audit options")
-        plan_run(cases, _load(REPO_ROOT / ".live-ids.json", {}), {}, args.phase, args.run, cycle=args.cycle)
+        ids = _load(REPO_ROOT / ".live-ids.json", {})
+        plan_run(cases, ids, {}, args.phase, args.run, cycle=args.cycle, skipped=args.skip)
     return args
 
 
@@ -1189,6 +1354,12 @@ def _cycle_records(cycle: int) -> list[dict[str, Any]]:
     for path in sorted((REPO_ROOT / ".live-audit" / str(cycle)).glob("*/audit.json")):
         data = _load(path, {})
         rows.extend(data.get("calls", []))
+    # Run names reflect the plan, not completion order. Leave untimed skips
+    # and legacy rows in their original slots; ties retain checkpoint order.
+    timed = [i for i, row in enumerate(rows) if type(row.get("finished_epoch")) in (int, float)]
+    ordered = sorted((rows[i] for i in timed), key=lambda row: row["finished_epoch"])
+    for index, row in zip(timed, ordered, strict=True):
+        rows[index] = row
     return rows
 
 
@@ -1212,15 +1383,19 @@ def _cost_table(cases: dict[str, Any], previous: list[dict[str, Any]]) -> dict[t
         for kind in ("listing", "card", "other")
     }
     for row in previous:
-        if type(row.get("requests")) is not int or row.get("state") == "skipped":
+        if type(row.get("requests")) is not int or row["requests"] < 0:
             continue
         source = row.get("source")
-        if source not in cases["fixed_queries"]:
+        if not isinstance(source, str) or source not in cases["fixed_queries"]:
             continue
         case = cases["fixed_queries"][source]
-        kind = next((k for k in ("listing", "card") if row.get("tool") == case[k]["tool"]), None)
+        # Checkpoints carry the resolved source and tool, not the original winner slot or kind.
+        if row.get("tool") == "compare_verify_offer":
+            kind = "verify"
+        else:
+            kind = next((k for k in ("listing", "card") if row.get("tool") == case[k]["tool"]), None)
         if kind:
-            costs[(source, kind)] = row["requests"]
+            _observe_costs({"source": source, "tool": row["tool"], "kind": kind}, row, cases, costs)
     return costs
 
 
@@ -1248,7 +1423,20 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
     # Phase A's runs split one inventory by cost. All plan from history alone, so the
     # other run's measurements cannot move a tool between them (a repeat or a miss).
     plan_costs = _cost_table(cases, []) if args.phase == "A" else costs
-    plan = plan_run(cases, ids, plan_costs, args.phase, args.run, cycle=args.cycle, guard=guard)
+    skipped = set(args.skip)
+    spent: Counter[str] = Counter()
+    if args.phase in {"B", "C"}:
+        # Exclude pauses before planning; compare rechecks for new ones at dispatch.
+        paused: dict[str, int | float] = {}
+        for row in previous:
+            _pause_from(row, paused)
+        sources = _phase_b_sources(cases, args.run) if args.phase == "B" else _phase_c_sources(cases)
+        skipped.update(_paused_sources(cases, sources, paused, budget))
+    if args.phase == "B":
+        spent.update(entry["group"] for entry in budget.ledger.load())
+    plan = plan_run(
+        cases, ids, plan_costs, args.phase, args.run, cycle=args.cycle, guard=guard, spent=spent, skipped=skipped
+    )
     if args.phase == "A":
         by_run = {
             n: {call["key"] for call in plan_run(cases, ids, plan_costs, "A", n, guard=guard)}
@@ -1273,7 +1461,7 @@ async def run(argv: list[str], budget: live_budget.Budget) -> int:
             args.phase,
             previous=previous,
             costs=costs,
-            skip=args.skip,
+            skip=skipped,
             record_dir=args.record,
             capture_dir=capture_dir,
             record_prefix=f"c{args.cycle}-",

@@ -14,6 +14,15 @@
         customSkillDirs:
           - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ru-marketplace-mcp-dsh/package.json'), '..', 'skills')"
 
+    # No default roots: the optional catalog contributes zero entries unless explicitly requested.
+    - id: ru-marketplace-grocery-skills
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: ru-marketplace-grocery
+        includeDefaultRoots: false
+        watch: false
+        customSkillDirs: !!js "process.env.MARKETPLACE_GROCERY_TOOLS === '1' ? [process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ru-marketplace-mcp-dsh/package.json'), '..', 'grocery-skills')] : []"
+
     # Recommended and cheap: price comparison across all 49 text-searchable RU/CN stores
     # (Detsky Mir is category/card-only; Cian is real estate). 9 tools + 6 prompts,
     # the smallest tool list while mounted (see docs/TOOLS.md).

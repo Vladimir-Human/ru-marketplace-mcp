@@ -1,0 +1,47 @@
+{
+  "name": "ru-marketplace-mcp-dsh-native",
+  "version": "3.1.2",
+  "description": "Optional marketplace setup, local diagnostics and shopping controls for DeepSeek Harness",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vladimir-Human/ru-marketplace-mcp.git",
+    "directory": "dsh-native"
+  },
+  "engines": {
+    "dsh": "^0.4.0-rc.2"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "setup",
+    "locale",
+    "shopping",
+    "browser"
+  ],
+  "exports": {
+    ".": "./shopping/index.js",
+    "./client": "./shopping/client.cjs",
+    "./setup": "./setup/index.js",
+    "./browser": "./browser/index.js",
+    "./browser/index.js": "./browser/index.js",
+    "./package.json": "./package.json",
+    "./icon": "./shopping/icon.svg",
+    "./setup/icon": "./shopping/icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./setup/locale/*.json": "./setup/locale/*.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-tool",
+        "@deepseek-ai/dsh-client-ui-chat"
+      ]
+    }
+  }
+}

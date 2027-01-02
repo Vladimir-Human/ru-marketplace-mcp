@@ -14,7 +14,7 @@ offline against real captured ``.data`` single-fetch fixtures.
 # normalize_image_url: Allow only HTTPS image URLs on Eldorado/M.Video CDN hosts.
 # decode_turbo_stream: Bounded, cycle-safe decoder for React Router v7 .data and SSR streamController payloads.
 # parse_search_payload: Parse decoded search route into status, total, items and raw chunk for shape checking.
-# parse_card_payload: Parse decoded product route into status, EldoradoCardResponse and raw route data.
+# parse_card_payload: Require an independent matching SKU before exposing the decoded card.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -348,11 +348,11 @@ def parse_search_payload(
 def parse_card_payload(
     raw_text: str,
     *,
-    requested_id: str,
+    requested_id: str | None,
     site_base: str,
     hosts: tuple[str, ...],
 ) -> dict[str, Any]:
-    """Decode and map an Eldorado ``/products/<id>.data`` or SSR HTML product card response."""
+    """Require the returned SKU. Only a route-shape probe has no offer to match."""
     decoded, mode = decode_turbo_stream(raw_text)
     if decoded is None:
         return {"status": "drift", "extraction": mode, "card": None, "route_shape": {}}
@@ -371,9 +371,9 @@ def parse_card_payload(
     sticky = _as_dict(data.get("stickyHeader"))
     reviews_block = _as_dict(data.get("reviewsBlock"))
 
-    sku_str = str(product.get("sku_id") or requested_id).strip()
-    if not _BARE_ID_RE.fullmatch(sku_str):
-        sku_str = requested_id
+    sku_str = str(product.get("sku_id") or "").strip()
+    if not _BARE_ID_RE.fullmatch(sku_str) or (requested_id is not None and sku_str != requested_id):
+        return {"status": "drift", "extraction": mode, "card": None, "route_shape": {}}
 
     title = (
         R.flatten_text(product.get("name"))

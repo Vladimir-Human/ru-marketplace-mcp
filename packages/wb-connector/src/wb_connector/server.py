@@ -27,7 +27,8 @@ NEVER use print() in stdio MCP — corrupts JSON-RPC. Use log_event (stderr).
 # PURPOSE: Expose Wildberries catalog, reviews, questions and seller reads.
 # SCOPE: Read-only MCP tools; paced HTTP/CDN access, optional DOM card/search with API-refusal fallback and transport-aware selfchecks.
 # DEPENDS: FastMCP; httpx; curl_cffi; mcp_core; models_output; settings; dom_transport; shape_reference.
-# LINKS: R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; R-SELFCHECK-GATES-PRICE; R-WB-CATEGORY-SELECTOR; M-WB; M-KIT; M-COMPARE; M-MARKETPLACE; R-WB-SELFCHECK-DOM; R-WB-DOM-FALLBACK; R-EMPTY-NOT-SUCCESS; R-CACHE-VALIDATED; R-WB-CARD-INTEGRITY; R-WB-CARD-COOLDOWN; packages/wb-connector/tests.
+# LINKS: R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; R-SELFCHECK-GATES-PRICE; R-WB-CATEGORY-SELECTOR; M-WB; M-OFFER-CONTEXT; M-KIT; M-COMPARE; M-MARKETPLACE; R-WB-SELFCHECK-DOM; R-WB-DOM-FALLBACK; R-EMPTY-NOT-SUCCESS; R-CACHE-VALIDATED; R-OFFER-FRESHNESS.cache; R-WB-CARD-INTEGRITY; R-WB-CARD-COOLDOWN; packages/wb-connector/tests.
+# KEYWORDS: pagination, page wrap, payload age.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _safe_get_text: Apply bounded HTTP reads, refusal handling and transport fallback.
@@ -35,14 +36,14 @@ NEVER use print() in stdio MCP — corrupts JSON-RPC. Use log_event (stderr).
 # _api_only_v9_refusal: Stop a strict v9 read at the first refusal, even on the secondary HTTP path.
 # _dom_fallback_reason: Classify an API refusal worth one rendered-page read.
 # _wb_card_dom: Adapt operator-browser cards into the public response model.
-# _wb_search_dom: Adapt operator-browser search with price semantics and region warnings.
+# _wb_search_dom: Admit only healthy typed pages; distinguish page counts from overall totals.
 # _search_via_search_goods: Return legacy products or typed failures, never failed emptiness.
 # _fallback_failure_text: Name a failed fallback by its error code and message, never a raw envelope.
 # wb_card: Read a batch of product cards.
 # wb_root_info: Read root identity, variants and specifications from basket CDN.
 # wb_reviews: Read product review pools with sorting and pagination.
 # wb_questions: Read buyer questions from the questions endpoint.
-# wb_search: Search products with bounded result/page handling,
+# wb_search: Search products with bounded results and isolated pagination fingerprints,
 #            plus a runtime shape-drift warning when a required key family vanishes.
 # wb_seller: Read seller metadata from static seller endpoints.
 # wb_categories: Read and filter the category menu tree.
@@ -85,6 +86,7 @@ from mcp_core.errors import (
 from mcp_core.http import parse_retry_after
 from mcp_core.kit import polite_wait
 from mcp_core.logging import log_event
+from mcp_core.offer_context import observe_offers
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.pacing import Pacer, host_cooldowns
 from mcp_core.redact import redact_error_text as _redact
@@ -168,6 +170,7 @@ MAX_BODY_BYTES = _settings.max_body_bytes  # 50 MB hard cap (CDN compromise / MI
 # bounded list that had to be cut says how many diagnostics it suppressed
 # (mcp_core.bound_warnings) instead of looking like the whole truth.
 WARNING_LIMIT = 10
+_PAGE_COUNT_ONLY = "info: total_ids counts this page only; overall search total unknown"
 # The batch ceiling of the WB v4 card endpoint. It is enforced before the
 # request AND advertised in the tool schema, so a client sees the limit
 # instead of learning it from a runtime error.
@@ -683,40 +686,39 @@ async def _wb_card_dom(
         )
         wanted = wanted[: _settings.dom_max_cards]
     items: list[WbCardItem] = []
-    for nm in wanted:
-        log_event(f"wb_card[dom]: nm={nm}", level=logging.DEBUG, logger_name=__name__)
-        payload = await dom_transport.render(dom_transport.card_url(nm), dom_transport.CARD_EXTRACT_JS, "card")
-        item, item_warnings = dom_transport.parse_card_page(payload, nm)
-        warnings.extend(item_warnings)
-        if item is not None:
-            items.append(WbCardItem(**item))
-    if any(item.cross_border for item in items):
-        warnings.append(
-            "wb_dom_card: cross-border listing (foreign seller / AliExpress on WB) — longer delivery, returns by request"
+    async with dom_transport.validated_pages([dom_transport.card_url(nm) for nm in wanted]) as publish:
+        for nm in wanted:
+            log_event(f"wb_card[dom]: nm={nm}", level=logging.DEBUG, logger_name=__name__)
+            payload = await dom_transport.render(dom_transport.card_url(nm), dom_transport.CARD_EXTRACT_JS, "card")
+            item, item_warnings = dom_transport.parse_card_page(payload, nm)
+            warnings.extend(item_warnings)
+            if item is not None:
+                items.append(WbCardItem(**item))
+        if any(item.cross_border for item in items):
+            warnings.append(
+                "wb_dom_card: cross-border listing (foreign seller / AliExpress on WB) — longer delivery, returns by request"
+            )
+        log_event("wb_card.done", nm_count=len(nm_ids), items=len(items), transport="dom")
+        if wanted and not items:
+            # A fully rejected batch is not a successful empty response.
+            warnings.append(
+                f"no_items: none of the {len(wanted)} requested nm_ids parsed from the rendered card "
+                "(card page shape drift?)"
+            )
+        result = WbCardResponse(
+            dest=dest,
+            count=len(items),
+            items=items,
+            # Determine health before bounding the diagnostic list.
+            meta=MetaOut(
+                source="wb_card",
+                healthy=not R.health_warnings(warnings),
+                warnings=R.bound_warnings(warnings, limit=WARNING_LIMIT),
+            ),
         )
-    log_event("wb_card.done", nm_count=len(nm_ids), items=len(items), transport="dom")
-    if wanted and not items:
-        # Every requested SKU was dropped: the card page could not be parsed for
-        # any of them. Without this the DOM path answered healthy=True with an
-        # empty items list — the "empty success" this flag exists to prevent.
-        warnings.append(
-            f"no_items: none of the {len(wanted)} requested nm_ids parsed from the rendered card "
-            "(card page shape drift?)"
-        )
-    return WbCardResponse(
-        dest=dest,
-        count=len(items),
-        items=items,
-        # The list stays inside its budget, and a list that had to be cut says
-        # how many diagnostics it suppressed (mcp_core.bound_warnings). The
-        # health verdict is computed from the FULL list, so a cut list cannot
-        # turn an unhealthy answer into a healthy one.
-        meta=MetaOut(
-            source="wb_card",
-            healthy=not R.health_warnings(warnings),
-            warnings=R.bound_warnings(warnings, limit=WARNING_LIMIT),
-        ),
-    )
+        if result.meta.healthy:
+            publish()
+        return result
 
 
 async def _wb_search_dom(
@@ -730,63 +732,64 @@ async def _wb_search_dom(
     """wb_search over the rendered search grid (WB_TRANSPORT=dom)."""
     url = dom_transport.search_url(query, page)
     log_event(f"wb_search[dom]: {url}", level=logging.DEBUG, logger_name=__name__)
-    payload = await dom_transport.render(url, dom_transport.SEARCH_EXTRACT_JS, "search")
-    items, warnings = dom_transport.parse_search_page(payload)
-    if not items and not payload.get("page_says_empty"):
-        # An empty page without WB's own «ничего не нашлось» means the tile
-        # selectors stopped matching; reporting no_results with healthy=True
-        # would hide the drift. Page 1 answers parser_drift outright — unlike a
-        # later page it cannot be a legitimate past-the-end read, because page 1
-        # always has results if the query matched anything at all.
-        if page == 1:
-            log_event("wb_search.dom_drift", query=query[:100], tiles=len(payload.get("tiles") or []))
-            raise_tool_error(
-                ParserDriftError(
-                    "wb_search[dom]: the search page rendered no product tiles and no empty-result notice",
-                    provider="wb",
+    async with dom_transport.validated_pages([url]) as publish:
+        payload = await dom_transport.render(url, dom_transport.SEARCH_EXTRACT_JS, "search")
+        items, warnings = dom_transport.parse_search_page(payload)
+        if not items and not payload.get("page_says_empty"):
+            # Without a site-confirmed empty notice page one is drift, not the end of pagination.
+            if page == 1:
+                log_event("wb_search.dom_drift", query=query[:100], tiles=len(payload.get("tiles") or []))
+                raise_tool_error(
+                    ParserDriftError(
+                        "wb_search[dom]: the search page rendered no product tiles and no empty-result notice",
+                        provider="wb",
+                    )
                 )
+            # Page >= 2: WB repeats the last page instead of agreeing that the list
+            # ended, so an empty grid here is either the true end of the results or
+            # the same selector drift. Cannot be told apart, so neither is claimed.
+            log_event("wb_search.dom_empty_unmarked", query=query[:100], page=page)
+            warnings.insert(
+                0,
+                "page_end_unverified: the rendered page carried no product tiles and no «nothing found» "
+                "notice, so the end of the results cannot be told apart from tile-selector drift — "
+                "check the previous page before concluding the list ended",
             )
-        # Page >= 2: WB repeats the last page instead of agreeing that the list
-        # ended, so an empty grid here is either the true end of the results or
-        # the same selector drift. Cannot be told apart, so neither is claimed.
-        log_event("wb_search.dom_empty_unmarked", query=query[:100], page=page)
-        warnings.insert(
-            0,
-            "page_end_unverified: the rendered page carried no product tiles and no «nothing found» "
-            "notice, so the end of the results cannot be told apart from tile-selector drift — "
-            "check the previous page before concluding the list ended",
+        warnings = _dom_dest_warning(dest) + warnings
+        if fallback_reason:
+            warnings.insert(0, _dom_fallback_warning(fallback_reason))
+        if not items:
+            log_event("wb_search.no_results", transport="dom", query=query[:100], page=page)
+            # An empty page still carries its warnings, and healthy follows them: the
+            # region note is `info:`, so an honest empty answer stays healthy, while
+            # page_end_unverified flips it.
+            empty_meta = MetaOut(
+                source="wb_search",
+                healthy=not R.health_warnings(warnings),
+                warnings=R.bound_warnings(warnings, limit=WARNING_LIMIT),
+            )
+            return WbNoResultsResponse(query=query, page=page, total_ids=0, meta=empty_meta if warnings else None)
+        log_event("wb_search.done", transport="dom", items=len(items), page=page)
+        warnings.insert(0, _PAGE_COUNT_ONLY)
+        result = WbSearchResponse(
+            query=query,
+            page=page,
+            page_size=len(items),
+            total_ids=len(items),
+            count=len(items),
+            # A tile whose prices kept unproven roles has in_stock None (the parser's
+            # warning names it). WbCardItem.in_stock is True only with a usable price,
+            # so that tile is not in stock here; it must never fail the whole page.
+            items=[WbCardItem(**{**item, "in_stock": item["in_stock"] is True}) for item in items],
+            meta=MetaOut(
+                source="wb_search",
+                healthy=not R.health_warnings(warnings),
+                warnings=R.bound_warnings(warnings, limit=WARNING_LIMIT),
+            ),
         )
-    warnings = _dom_dest_warning(dest) + warnings
-    if fallback_reason:
-        warnings.insert(0, _dom_fallback_warning(fallback_reason))
-    if not items:
-        log_event("wb_search.no_results", transport="dom", query=query[:100], page=page)
-        # An empty page still carries its warnings, and healthy follows them: the
-        # region note is `info:`, so an honest empty answer stays healthy, while
-        # page_end_unverified flips it.
-        empty_meta = MetaOut(
-            source="wb_search",
-            healthy=not R.health_warnings(warnings),
-            warnings=R.bound_warnings(warnings, limit=WARNING_LIMIT),
-        )
-        return WbNoResultsResponse(query=query, page=page, total_ids=0, meta=empty_meta if warnings else None)
-    log_event("wb_search.done", transport="dom", items=len(items), page=page)
-    return WbSearchResponse(
-        query=query,
-        page=page,
-        page_size=len(items),
-        total_ids=len(items),
-        count=len(items),
-        # A tile whose prices kept unproven roles has in_stock None (the parser's
-        # warning names it). WbCardItem.in_stock is True only with a usable price,
-        # so that tile is not in stock here; it must never fail the whole page.
-        items=[WbCardItem(**{**item, "in_stock": item["in_stock"] is True}) for item in items],
-        meta=MetaOut(
-            source="wb_search",
-            healthy=not R.health_warnings(warnings),
-            warnings=R.bound_warnings(warnings, limit=WARNING_LIMIT),
-        ),
-    )
+        if result.meta.healthy:
+            publish()
+        return result
 
 
 @mcp.tool(
@@ -1576,13 +1579,15 @@ async def wb_search(
         # the documented contract — a page past the end is "no results" — instead
         # of handing back duplicates dressed as a new page.
         fingerprint = _page_fingerprint(products)
-        fp_key = (query.strip().lower(), dest)
-        if page == 1:
-            if fingerprint:
-                _page1_fingerprints.set(fp_key, fingerprint)
-        elif fingerprint and _page1_fingerprints.get(fp_key) == fingerprint:
-            log_event("wb_search.page_wrapped", query=query[:100], page=page)
-            return WbNoResultsResponse(query=query, page=page, total_ids=total_found)
+        if fingerprint:
+            fp_key = (query.strip().lower(), dest)
+            # Isolate pagination metadata: a second receipt makes the payload age ambiguous.
+            with observe_offers():
+                if page == 1:
+                    _page1_fingerprints.set(fp_key, fingerprint)
+                elif _page1_fingerprints.get(fp_key) == fingerprint:
+                    log_event("wb_search.page_wrapped", query=query[:100], page=page)
+                    return WbNoResultsResponse(query=query, page=page, total_ids=total_found)
 
         page_size = 100 if not fallback_used else 30
         item_dicts: list[dict[str, Any]] = []
@@ -1592,15 +1597,10 @@ async def wb_search(
             item_dicts.append(_card_item_dict(p))
 
         warnings = _aggregate_offer_warnings(item_dicts)
-        # The selfcheck compares this payload against the captured family
-        # registry; the tool's own answer now carries the same drift signal,
-        # so an agent does not need a human running doctor to learn the shape
-        # moved. The normalized items emit every key unconditionally, so the
-        # guard runs on the RAW product objects the flattener binds through.
-        # Products are non-empty here: a no-results page returned above. An
-        # all-delisted page keeps its "sizes": [] — the price family is
-        # vacuously absent inside an empty array, not lost, and the no_prices
-        # warning below is what speaks for that page.
+        if total_found is None:
+            warnings.insert(0, _PAGE_COUNT_ONLY)
+        # Check raw products before normalization can hide missing keys. A delisted
+        # item with empty sizes must still reach the separate no-prices warning.
         drift = R.shape_drift_warning({"products": products}, SEARCH_REQUIRED_FAMILIES, source="wb_search")
         if drift:
             warnings.append(drift)
@@ -1631,7 +1631,11 @@ async def wb_search(
             total_ids=total_found or len(item_dicts),
             count=len(item_dicts),
             items=[WbCardItem(**d) for d in item_dicts],
-            meta=MetaOut(source="wb_search", healthy=not R.health_warnings(warnings), warnings=warnings),
+            meta=MetaOut(
+                source="wb_search",
+                healthy=not R.health_warnings(warnings),
+                warnings=R.bound_warnings(warnings, limit=WARNING_LIMIT),
+            ),
         )
         if v9_error is None and result.meta.healthy:
             _cache_validated(v9_url, text)

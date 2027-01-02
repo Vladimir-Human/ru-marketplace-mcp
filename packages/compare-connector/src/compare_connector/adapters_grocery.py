@@ -3,27 +3,34 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Adapt the 12 grocery and express-delivery connectors' native search tools into MarketOffer batches.
 # SCOPE: Per-source _search_* adapters for VkusVill, Globus, Magnit, Lenta, Auchan, Metro, Pyaterochka, Perekrestok, AV, Dixy, Lavka and Yandex Eda Retail.
-# REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-COMPARE-BASKET.
-# DEPENDS: compare_connector.adapt, adapters (_host), decide, models_output; compare_connector.isolation.
-# LINKS: M-ADAPTERS-GROCERY; M-COMPARE; M-COMPARE-DECIDE; M-VKUSVILL; M-GLOBUS; M-MAGNIT; M-LENTA; M-AUCHAN; M-METRO; M-PYATEROCHKA; M-PEREKRESTOK; M-AV; M-DIXY; M-LAVKA; M-YANDEX-EDA; M-COMPARE-ISOLATION; R-TRACING.stages.
+# REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-COMPARE-BASKET; R-GROCERY-LOCATION; R-OFFER-FRESHNESS.verification; R-TRACING.stages.
+# DEPENDS: compare_connector.adapt, adapters (_host), decide, grocery_location (verified rows and keys), grocery_pricing, identity, models_output; dataclasses.
+# LINKS: M-ADAPTERS-GROCERY; M-COMPARE; M-COMPARE-GROCERY-LOCATION; M-COMPARE-ISOLATION; M-COMPARE-DECIDE; M-VKUSVILL; M-GLOBUS; M-MAGNIT; M-LENTA; M-AUCHAN; M-METRO; M-PYATEROCHKA; M-PEREKRESTOK; M-AV; M-DIXY; M-LAVKA; M-YANDEX-EDA.
+#        M-GROCERY-PRICING; R-AUCHAN-CONNECTOR.prices; R-COMPARE-BASKET.lines; R-COMPARE-UNIT-PRICE.offer-fields.
+# KEYWORDS: range endpoints, conflicting labels, package_display, selling quantum.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
-# _sale_terms: Keep prices per pack separate from weight steps and conditional online tiers.
+# _sale_terms: Share weight-step normalization with verification; retain rejected sizes, stock units and online tiers.
 # _search_vkusvill/_search_globus/_search_magnit/_search_lenta/_search_auchan/_search_metro: Grocery search adapters.
-# _search_pyaterochka/_search_perekrestok/_search_av/_search_dixy/_search_lavka/_search_yandex_eda: Grocery search adapters.
+# _search_pyaterochka/_search_perekrestok/_search_av/_search_dixy/_search_lavka: Grocery search adapters.
+# _search_yandex_eda: Preserve a weighed quote’s selling step and per-kg rate independently of its label.
 # GROCERY_SEARCH_IMPLS: Canonical grocery source-name -> adapter dispatch table merged into adapters._SEARCH_IMPLS.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import Any
 
 from compare_connector import adapters as _adapters
-from compare_connector.adapt import OfferBatch, _as_price
+from compare_connector.adapt import _as_price
 from compare_connector.decide import decide_conditional_price
-from compare_connector.isolation import begin_normalization
+from compare_connector.grocery_location import located_search
+from compare_connector.grocery_pricing import native_weight_terms
+from compare_connector.identity import ProductIdentity, normalize_gtin
 from compare_connector.models_output import MarketOffer, SaleTerms
+from compare_connector.shopping import retain_terms
 
 SearchAdapter = Callable[[str, int], Awaitable[list[MarketOffer]]]
 
@@ -42,29 +49,9 @@ def _sale_terms(item: Any, source: str) -> SaleTerms:
     elif source == "lavka":
         available = getattr(item, "max_order_qty", None)
 
-    if source == "auchan" and unit == "per_kg":
-        step = getattr(item, "basket_step", None)
-        return SaleTerms(basis="weight_step", step_kg=step, available=available, stock_step=step, category=category)
-    if source == "metro" and unit == "per_pack":
-        step = getattr(item, "pack_size", None)
-        return SaleTerms(basis="weighed_pack", step_kg=step, available=available, stock_step=step)
-    if (
-        getattr(item, "is_weighted", False)
-        or getattr(item, "package_type", None) == "weight"
-        or unit in ("per_kg", "per_100g", "кг", "100 г", "л")
-    ):
-        if source in ("magnit", "lenta") and getattr(item, "weight_g", None):
-            # Magnit reports grams on hand; Lenta and Eda report counts of sale units.
-            return SaleTerms(
-                basis="weighed_pack",
-                step_kg=item.weight_g / 1000,
-                available=available,
-                stock_step=item.weight_g if source == "magnit" else 1,
-            )
-        if source == "yandex_eda" and getattr(item, "pack_amount", None) and item.pack_unit in ("g", "kg"):
-            step = item.pack_amount / 1000 if item.pack_unit == "g" else item.pack_amount
-            return SaleTerms(basis="weighed_pack", step_kg=step, available=available)
-        return SaleTerms(basis="weight_step")
+    weighed = native_weight_terms(source, lambda key: getattr(item, key, None), available=available, category=category)
+    if weighed is not None:
+        return weighed
 
     tiers: tuple[tuple[float, float], ...] = ()
     if source == "metro" and unit == "per_item" and getattr(item, "is_promo", None) is False:
@@ -77,6 +64,7 @@ def _sale_terms(item: Any, source: str) -> SaleTerms:
     return SaleTerms(
         weight_g=getattr(item, "weight_g", None),
         volume_ml=getattr(item, "volume_ml", None),
+        ambiguous_pack=source == "auchan" and getattr(item, "ambiguous_pack", False),
         available=available,
         category=category,
         online_tiers=tiers,
@@ -86,10 +74,8 @@ def _sale_terms(item: Any, source: str) -> SaleTerms:
 async def _search_vkusvill(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``vkusvill_search`` results (everyday single-unit price ranks; preserves per-unit/weight context)."""
     server = _adapters._host().SOURCES["vkusvill"]
-    response = await server.vkusvill_search(query=query, page=1, limit=limit)
-    begin_normalization()
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
+    batch, rows = await located_search("vkusvill", server.vkusvill_search, limit, query=query, page=1, limit=limit)
+    for item, store_key in rows:
         pid = item.slug or item.product_id
         title = item.title
         if item.price_unit in ("кг", "100 г", "л"):
@@ -108,6 +94,7 @@ async def _search_vkusvill(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="vkusvill",
+                store_key=store_key,
                 sale_terms=_sale_terms(item, "vkusvill"),
                 product_id=pid,
                 title=title,
@@ -123,6 +110,7 @@ async def _search_vkusvill(query: str, limit: int) -> list[MarketOffer]:
                 image_url=item.image,
             )
         )
+        retain_terms(batch[-1], item)
         if decision.note:
             batch.warnings.append(decision.note)
     return batch
@@ -131,10 +119,10 @@ async def _search_vkusvill(query: str, limit: int) -> list[MarketOffer]:
 async def _search_globus(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``globus_search`` results (everyday price ranks; Мой Глобус card price stays conditional)."""
     server = _adapters._host().SOURCES["globus"]
-    response = await server.globus_search(query=query, page=1, limit=min(max(limit, 1), 40))
-    begin_normalization()
-    batch = OfferBatch([], response, region=str(getattr(response, "store_id", "") or ""))
-    for item in (getattr(response, "items", None) or [])[:limit]:
+    batch, rows = await located_search(
+        "globus", server.globus_search, limit, query=query, page=1, limit=min(max(limit, 1), 40)
+    )
+    for item, store_key in rows:
         decision = decide_conditional_price("globus", item.product_id, item.price_rub, item.card_price_rub, "card")
         title = item.title or ""
         if item.package_type == "weight" and item.price_unit and item.price_unit not in title:
@@ -142,9 +130,10 @@ async def _search_globus(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="globus",
-                store_key=batch.region,
+                store_key=store_key,
                 sale_terms=_sale_terms(item, "globus"),
                 product_id=item.product_id,
+                identity=ProductIdentity(gtin=normalize_gtin(getattr(item, "ean", None))),
                 title=title,
                 brand="",
                 seller="Глобус",
@@ -160,6 +149,7 @@ async def _search_globus(query: str, limit: int) -> list[MarketOffer]:
                 image_url=item.image_url or "",
             )
         )
+        retain_terms(batch[-1], item)
         if decision.note:
             batch.warnings.append(decision.note)
     return batch
@@ -168,10 +158,8 @@ async def _search_globus(query: str, limit: int) -> list[MarketOffer]:
 async def _search_magnit(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``magnit_search`` results (everyday price_rub ranks; 'По карте' stays conditional)."""
     server = _adapters._host().SOURCES["magnit"]
-    response = await server.magnit_search(query=query, offset=0, limit=limit)
-    begin_normalization()
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
+    batch, rows = await located_search("magnit", server.magnit_search, limit, query=query, offset=0, limit=limit)
+    for item, store_key in rows:
         decision = decide_conditional_price("magnit", item.product_id, item.price_rub, item.card_price_rub, "card")
         title = item.title or ""
         if item.is_weighted and item.unit and item.unit.lower() not in title.lower():
@@ -179,7 +167,7 @@ async def _search_magnit(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="magnit",
-                store_key=str(getattr(item, "store_code", "") or getattr(response, "store_code", "") or ""),
+                store_key=store_key,
                 sale_terms=_sale_terms(item, "magnit"),
                 product_id=item.product_id,
                 title=title,
@@ -197,6 +185,7 @@ async def _search_magnit(query: str, limit: int) -> list[MarketOffer]:
                 image_url=item.image,
             )
         )
+        retain_terms(batch[-1], item)
         if decision.note:
             batch.warnings.append(decision.note)
     return batch
@@ -205,10 +194,8 @@ async def _search_magnit(query: str, limit: int) -> list[MarketOffer]:
 async def _search_lenta(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``lenta_search`` results (regular price_rub ranks; 'Карта №1' stays conditional)."""
     server = _adapters._host().SOURCES["lenta"]
-    response = await server.lenta_search(query=query, offset=0, limit=limit)
-    begin_normalization()
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
+    batch, rows = await located_search("lenta", server.lenta_search, limit, query=query, offset=0, limit=limit)
+    for item, store_key in rows:
         decision = decide_conditional_price("lenta", item.product_id, item.price_rub, item.card_price_rub, "card")
         title = item.title or ""
         if item.is_weighted and item.unit and item.unit.lower() not in title.lower():
@@ -216,7 +203,7 @@ async def _search_lenta(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="lenta",
-                store_key=str(getattr(item, "store_id", None) or ""),
+                store_key=store_key,
                 sale_terms=_sale_terms(item, "lenta"),
                 product_id=item.product_id,
                 title=title,
@@ -234,6 +221,7 @@ async def _search_lenta(query: str, limit: int) -> list[MarketOffer]:
                 image_url=item.image,
             )
         )
+        retain_terms(batch[-1], item)
         if decision.note:
             batch.warnings.append(decision.note)
     return batch
@@ -242,10 +230,8 @@ async def _search_lenta(query: str, limit: int) -> list[MarketOffer]:
 async def _search_auchan(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``auchan_search`` results keeping «Карта АШАН» and per-100g deli quotes honest."""
     server = _adapters._host().SOURCES["auchan"]
-    response = await server.auchan_search(query=query, limit=limit)
-    begin_normalization()
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
+    batch, rows = await located_search("auchan", server.auchan_search, limit, query=query, limit=limit)
+    for item, store_key in rows:
         pid = item.code or item.product_id or item.offer_id
         title = item.title or ""
         if item.price_unit == "per_kg" and "кг" not in title.lower():
@@ -258,7 +244,7 @@ async def _search_auchan(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="auchan",
-                store_key=str(getattr(response, "merchant_id", None) or ""),
+                store_key=store_key,
                 sale_terms=_sale_terms(item, "auchan"),
                 product_id=pid,
                 title=title,
@@ -274,6 +260,7 @@ async def _search_auchan(query: str, limit: int) -> list[MarketOffer]:
                 image_url=item.image or "",
             )
         )
+        retain_terms(batch[-1], item)
         if decision.note:
             batch.warnings.append(decision.note)
     return batch
@@ -282,14 +269,8 @@ async def _search_auchan(query: str, limit: int) -> list[MarketOffer]:
 async def _search_metro(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``metro_search`` results ranking strictly single-unit online price_rub."""
     server = _adapters._host().SOURCES["metro"]
-    response = await server.metro_search(query=query, page=1, limit=limit)
-    begin_normalization()
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
-        quoted_store = getattr(item, "quoted_store_id", None)
-        if quoted_store is not None and quoted_store != getattr(response, "store_id", None):
-            batch.warnings.append("store_mismatch: excluded a METRO price quoted for another store")
-            continue
+    batch, rows = await located_search("metro", server.metro_search, limit, query=query, page=1, limit=limit)
+    for item, store_key in rows:
         pid = item.slug or item.article or item.product_id
         title = item.title or ""
         title_low = title.lower()
@@ -301,7 +282,7 @@ async def _search_metro(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="metro",
-                store_key=str(quoted_store or ""),
+                store_key=store_key,
                 sale_terms=_sale_terms(item, "metro"),
                 product_id=pid,
                 title=title,
@@ -317,16 +298,17 @@ async def _search_metro(query: str, limit: int) -> list[MarketOffer]:
                 image_url=item.image or "",
             )
         )
+        retain_terms(batch[-1], item)
     return batch
 
 
 async def _search_pyaterochka(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``pyaterochka_search`` results (everyday price_rub ranks; Х5 Клуб/multi-buy stays conditional)."""
     server = _adapters._host().SOURCES["pyaterochka"]
-    response = await server.pyaterochka_search(query=query, limit=min(max(limit, 1), 50))
-    begin_normalization()
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
+    batch, rows = await located_search(
+        "pyaterochka", server.pyaterochka_search, limit, query=query, limit=min(max(limit, 1), 50)
+    )
+    for item, store_key in rows:
         decision = decide_conditional_price(
             "pyaterochka", str(item.product_id or ""), item.price_rub, item.card_price_rub, "card"
         )
@@ -339,6 +321,7 @@ async def _search_pyaterochka(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="pyaterochka",
+                store_key=store_key,
                 sale_terms=_sale_terms(item, "pyaterochka"),
                 product_id=str(item.product_id or ""),
                 title=title,
@@ -356,6 +339,7 @@ async def _search_pyaterochka(query: str, limit: int) -> list[MarketOffer]:
                 image_url=item.image_url or "",
             )
         )
+        retain_terms(batch[-1], item)
         if decision.note:
             batch.warnings.append(decision.note)
     return batch
@@ -364,10 +348,16 @@ async def _search_pyaterochka(query: str, limit: int) -> list[MarketOffer]:
 async def _search_perekrestok(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``perekrestok_search`` results (everyday price_rub ranks; Х5 Клуб/multi-buy stays conditional)."""
     server = _adapters._host().SOURCES["perekrestok"]
-    response = await server.perekrestok_search(query=query, page=1, limit=min(max(limit, 1), 48), sort="relevance")
-    begin_normalization()
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
+    batch, rows = await located_search(
+        "perekrestok",
+        server.perekrestok_search,
+        limit,
+        query=query,
+        page=1,
+        limit=min(max(limit, 1), 48),
+        sort="relevance",
+    )
+    for item, store_key in rows:
         decision = decide_conditional_price(
             "perekrestok", str(item.product_id or ""), item.price_rub, item.card_price_rub, "card"
         )
@@ -380,6 +370,7 @@ async def _search_perekrestok(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="perekrestok",
+                store_key=store_key,
                 sale_terms=_sale_terms(item, "perekrestok"),
                 product_id=str(item.product_id or ""),
                 title=title,
@@ -397,6 +388,7 @@ async def _search_perekrestok(query: str, limit: int) -> list[MarketOffer]:
                 image_url=item.image_url or "",
             )
         )
+        retain_terms(batch[-1], item)
         if decision.note:
             batch.warnings.append(decision.note)
     return batch
@@ -405,10 +397,8 @@ async def _search_perekrestok(query: str, limit: int) -> list[MarketOffer]:
 async def _search_av(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``av_search`` results (CDP tier; grocery, Vkusomania loyalty separated)."""
     server = _adapters._host().SOURCES["av"]
-    response = await server.av_search(query=query, page=1, sort="popular")
-    begin_normalization()
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
+    batch, rows = await located_search("av", server.av_search, limit, query=query, page=1, sort="popular")
+    for item, store_key in rows:
         pid = str(item.product_id or "")
         everyday = _as_price(item.price_rub)
         card_price = _as_price(getattr(item, "card_price_rub", None))
@@ -420,6 +410,7 @@ async def _search_av(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="av",
+                store_key=store_key,
                 sale_terms=_sale_terms(item, "av"),
                 product_id=pid,
                 title=title,
@@ -435,6 +426,7 @@ async def _search_av(query: str, limit: int) -> list[MarketOffer]:
                 image_url=getattr(item, "image_url", None) or "",
             )
         )
+        retain_terms(batch[-1], item)
         if decision.note:
             batch.warnings.append(decision.note)
     return batch
@@ -443,10 +435,8 @@ async def _search_av(query: str, limit: int) -> list[MarketOffer]:
 async def _search_dixy(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``dixy_search`` results (CDP tier; grocery, Klub Druzey Dixy card separated)."""
     server = _adapters._host().SOURCES["dixy"]
-    response = await server.dixy_search(query=query, page=1, limit=min(limit, 60))
-    begin_normalization()
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
+    batch, rows = await located_search("dixy", server.dixy_search, limit, query=query, page=1, limit=min(limit, 60))
+    for item, store_key in rows:
         pid = str(item.product_id or "")
         everyday = _as_price(item.price_rub)
         card_price = _as_price(getattr(item, "card_price_rub", None))
@@ -463,6 +453,7 @@ async def _search_dixy(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="dixy",
+                store_key=store_key,
                 sale_terms=_sale_terms(item, "dixy"),
                 product_id=pid,
                 title=title,
@@ -478,6 +469,7 @@ async def _search_dixy(query: str, limit: int) -> list[MarketOffer]:
                 image_url=getattr(item, "image_url", None) or "",
             )
         )
+        retain_terms(batch[-1], item)
         if decision.note:
             batch.warnings.append(decision.note)
     return batch
@@ -486,10 +478,8 @@ async def _search_dixy(query: str, limit: int) -> list[MarketOffer]:
 async def _search_lavka(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``lavka_search`` results separating everyday RUB from first-order/Plus prices."""
     server = _adapters._host().SOURCES["lavka"]
-    response = await server.lavka_search(query=query, limit=min(max(limit, 1), 40))
-    begin_normalization()
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
+    batch, rows = await located_search("lavka", server.lavka_search, limit, query=query, limit=min(max(limit, 1), 40))
+    for item, store_key in rows:
         pid = str(item.slug or item.product_id or "")
         everyday = _as_price(item.price_rub)
         plus_p = _as_price(getattr(item, "plus_price_rub", None))
@@ -503,6 +493,7 @@ async def _search_lavka(query: str, limit: int) -> list[MarketOffer]:
         batch.append(
             MarketOffer(
                 source="lavka",
+                store_key=store_key,
                 sale_terms=_sale_terms(item, "lavka"),
                 product_id=pid,
                 title=title,
@@ -519,6 +510,7 @@ async def _search_lavka(query: str, limit: int) -> list[MarketOffer]:
                 image_url=item.image_url or "",
             )
         )
+        retain_terms(batch[-1], item)
         if decision.note:
             batch.warnings.append(decision.note)
     return batch
@@ -527,10 +519,10 @@ async def _search_lavka(query: str, limit: int) -> list[MarketOffer]:
 async def _search_yandex_eda(query: str, limit: int) -> list[MarketOffer]:
     """Adapt ``yandex_eda_search`` retail grocery results separating everyday RUB from Plus/Pay prices."""
     server = _adapters._host().SOURCES["yandex_eda"]
-    response = await server.yandex_eda_search(query=query, limit=min(max(limit, 1), 40))
-    begin_normalization()
-    batch = OfferBatch([], response)
-    for item in (getattr(response, "items", None) or [])[:limit]:
+    batch, rows = await located_search(
+        "yandex_eda", server.yandex_eda_search, limit, query=query, limit=min(max(limit, 1), 40)
+    )
+    for item, store_key in rows:
         pid = str(item.card_handle or item.product_id or "")
         everyday = _as_price(item.price_rub)
         plus_p = _as_price(getattr(item, "plus_price_rub", None))
@@ -538,11 +530,22 @@ async def _search_yandex_eda(query: str, limit: int) -> list[MarketOffer]:
         title = item.title or ""
         if item.weight_text and item.weight_text.lower() not in title.lower():
             title = f"{title} ({item.weight_text})" if title else item.weight_text
+        terms = _sale_terms(item, "yandex_eda")
+        rate = None
+        if terms.basis != "pack":
+            # Supply both quantity and unit, or block title fallback when the selling step is unknown.
+            if terms.step_kg is None:
+                terms = replace(terms, ambiguous_pack=True)
+            if decision.rank_price_rub is not None and item.unit_price_unit == "₽/кг":
+                rate = _as_price(item.unit_price_rub)
         batch.append(
             MarketOffer(
                 source="yandex_eda",
-                sale_terms=_sale_terms(item, "yandex_eda"),
-                store_key=getattr(item, "place_slug", None) or "",
+                store_key=store_key,
+                sale_terms=terms,
+                package_quantity=terms.step_kg,
+                unit_price_rub=rate,
+                unit_price_unit="kg" if terms.step_kg is not None or rate is not None else None,
                 product_id=pid,
                 title=title,
                 brand="",
@@ -558,6 +561,7 @@ async def _search_yandex_eda(query: str, limit: int) -> list[MarketOffer]:
                 image_url=item.image_url or "",
             )
         )
+        retain_terms(batch[-1], item)
         if decision.note:
             batch.warnings.append(decision.note)
     return batch

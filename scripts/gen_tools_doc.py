@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate docs/TOOLS.md and the README context-cost blocks from the tool schemas.
 
-The tables in ``README.md`` describe tools by hand, so they drift from the surface a
-client actually pays for. This script imports the three MCP profiles in-process,
+The published tables describe the default installation. This script imports
+the three MCP profiles in-process without personal source or tool switches,
 calls their public ``list_tools()`` (after output-schema compaction), and renders:
 
 * every tool exactly once, grouped by its name prefix, with parameters taken from
@@ -11,20 +11,21 @@ calls their public ``list_tools()`` (after output-schema compaction), and render
   profile;
 * the ``<!-- tools-cost:start -->`` block in ``README.md`` (Russian) and the one in
   ``README.en.md`` (English), so the published cost figures come from the same
-  measurement.
+  measurement;
+* the default tool paragraph in each DSH activation section, synced to the standalone bundle.
 
 The output is deterministic: sorted tools and groups, no timestamps, no paths, no
 Python-version-specific text, and LF line endings. ``--check`` regenerates in
-memory and fails when either file differs; CI runs that mode.
+memory and fails when any file differs; CI runs that mode.
 
 Run: uv run python scripts/gen_tools_doc.py [--check]
 """
 
 # START_MODULE_CONTRACT
-# PURPOSE: Generate docs/TOOLS.md and the README cost blocks from the three MCP profiles.
+# PURPOSE: Generate docs/TOOLS.md, README cost blocks and skill activation text from the three MCP profiles.
 # SCOPE: Offline in-process list_tools introspection; JSON-schema parameter rendering; deterministic output.
-# DEPENDS: FastMCP servers; stdlib argparse, asyncio, importlib, json, re; no network.
-# LINKS: M-TOOLSDOC; M-MARKETPLACE; M-COMPARE; M-OUTPUT-SCHEMA; R-DOCS-TOOLS.
+# DEPENDS: FastMCP servers; stdlib argparse, asyncio, importlib, json, os, re, subprocess; no network.
+# LINKS: M-TOOLSDOC; M-MARKETPLACE; M-COMPARE; M-OUTPUT-SCHEMA; R-DOCS-TOOLS; R-SKILL-DSH-BLOCK.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # Profile: One documented MCP profile (display name, console script, import path).
@@ -34,9 +35,9 @@ Run: uv run python scripts/gen_tools_doc.py [--check]
 # first_paragraph: Take the first description paragraph and make it table-safe.
 # render_resources: Render a profile's served resource URIs for the generated docs.
 # render_docs: Render the complete docs/TOOLS.md text.
-# render_readme: Replace one README's cost block with measured figures in its language.
-# render_outputs: Collect measurements and render both output files under a root.
-# check_outputs: Compare both files on disk with a fresh in-memory generation.
+# render_readme: Replace one README's summary and cost block with measured figures in its language.
+# _render_activation / _skill_updates: Renew only the default tool paragraph and mirror standalone skills.
+# render_outputs / check_outputs: Render and compare the docs, README blocks and changed skill files.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -45,7 +46,9 @@ import argparse
 import asyncio
 import importlib
 import json
+import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -127,6 +130,10 @@ def collect_profile(profile: Profile) -> Measurement:
     # names its guide, and the shared error reference lives at one URI. Sorted by
     # URI so the generated file is deterministic.
     resources = tuple(sorted(str(resource.uri) for resource in asyncio.run(module.mcp.list_resources())))
+    return _measurement(profile, tools, resources)
+
+
+def _measurement(profile: Profile, tools: list[dict[str, Any]], resources: tuple[str, ...]) -> Measurement:
     payload = json.dumps(
         {"tools": tools},
         ensure_ascii=False,
@@ -136,8 +143,35 @@ def collect_profile(profile: Profile) -> Measurement:
     return Measurement(profile=profile, tools=tuple(tools), resources=resources, payload=payload)
 
 
+_PROFILE_OVERRIDES = {"MARKETPLACE_SOURCES", "MARKETPLACE_GROCERY_TOOLS", "MCP_FEEDBACK_DB"}
+
+
 def collect_profiles() -> tuple[Measurement, ...]:
-    return tuple(collect_profile(profile) for profile in PROFILES)
+    """Measure the shipped defaults, not the profile of the person regenerating the docs."""
+    if not _PROFILE_OVERRIDES.intersection(os.environ):
+        return tuple(collect_profile(profile) for profile in PROFILES)
+
+    # Servers register tools at import. Do not mutate os.environ or reload an active server.
+    clean = {key: value for key, value in os.environ.items() if key not in _PROFILE_OVERRIDES}
+    probe = subprocess.run(
+        [sys.executable, "-c", "import gen_tools_doc as gen; gen._emit_profiles()"],
+        cwd=Path(__file__).resolve().parent,
+        env=clean,
+        stdout=subprocess.PIPE,
+        check=True,
+        timeout=120,
+    )
+    profiles = json.loads(probe.stdout)
+    return tuple(
+        _measurement(profile, data["tools"], tuple(data["resources"]))
+        for profile, data in zip(PROFILES, profiles, strict=True)
+    )
+
+
+def _emit_profiles() -> None:
+    """Return public schemas and URIs only; no process settings or server objects."""
+    rows = [{"tools": m.tools, "resources": m.resources} for m in map(collect_profile, PROFILES)]
+    sys.stdout.buffer.write(json.dumps(rows, ensure_ascii=False).encode("utf-8"))
 
 
 def format_tokens(tokens: int) -> str:
@@ -282,9 +316,9 @@ def render_docs(measurements: tuple[Measurement, ...]) -> str:
         "# Tool reference",
         "",
         "This file is generated from the in-process `list_tools()` surface of the three",
-        "MCP profiles — the same schemas a client receives after output-schema",
+        "default MCP profiles, without local source or tool overrides, after schema",
         "compaction. Regenerate it with `uv run python scripts/gen_tools_doc.py`; CI",
-        "runs the same command with `--check` and fails when this file or the README",
+        "runs the same command with `--check` and fails when this file or a README",
         "cost block is stale.",
         "",
         "`tools/list` bytes are the UTF-8 length of the compact, key-sorted",
@@ -304,29 +338,34 @@ def render_cost_block(language: str, measurements: tuple[Measurement, ...]) -> s
     tokens = {measurement.profile.name: format_tokens(measurement.token_estimate) for measurement in measurements}
     if language == "ru":
         body = (
-            "Так сделано потому, что смонтированный сервер платится в каждом запросе:\n"
-            f"рекомендуемый режим сравнения цен стоит ≈{tokens['compare']} токенов, режим с инспекцией\n"
-            f"карточки — ≈{tokens['decision']}, полный набор — ≈{tokens['full']} (оценка по `tools/list`;\n"
-            "подробности в [docs/TOOLS.md](docs/TOOLS.md))."
+            "Так сделано потому, что описания инструментов занимают место в контексте.\n"
+            f"Для сравнения цен это ≈{tokens['compare']} токенов, для режима с инспекцией\n"
+            f"карточки — ≈{tokens['decision']}, для полного набора — ≈{tokens['full']}. Это оценка\n"
+            "размера `tools/list`, а не счёт за запрос. [Методика](docs/TOOLS.md)."
         )
     else:
         body = (
-            "A mounted server is paid on every request — "
-            f"≈{tokens['compare']} tokens for the\n"
-            "recommended price-comparison profile, "
-            f"≈{tokens['decision']} for the decision profile and\n"
-            f"≈{tokens['full']} for the full set (estimated from `tools/list`; details in\n"
-            "[docs/TOOLS.md](docs/TOOLS.md)) — so opting in is left to you."
+            "A mounted server adds tool descriptions to the model context. Their estimated size is\n"
+            f"≈{tokens['compare']} tokens for price comparison, ≈{tokens['decision']} for the decision profile\n"
+            f"and ≈{tokens['full']} for the full set. These [tools/list estimates](docs/TOOLS.md)\n"
+            "are not a measure of billed usage."
         )
     return f"<!-- tools-cost:start -->\n{body}\n<!-- tools-cost:end -->"
 
 
 def render_readme(readme: str, measurements: tuple[Measurement, ...], language: str = "ru") -> str:
-    """Rewrite the one marked block in place: README.md is Russian, README.en.md English."""
+    """Rewrite the summary figures and the marked block in place: README.md is Russian, README.en.md English."""
     matches = COST_BLOCK.findall(readme)
     if len(matches) != 1:
         name = README_EN_PATH if language == "en" else README_PATH
         raise ValueError(f"{name} must contain exactly one tools-cost block, found {len(matches)}")
+    # Only the size cell is generated; preserve the descriptions and the single-source row.
+    unit = "инстр." if language == "ru" else "tools"
+    for item in measurements:
+        script = re.escape(item.profile.script)
+        row = re.compile(rf"^([|] `{item.profile.name}`[^|\n]*<br>`{script}` [|] )[^|\n]*(?=[|])", re.MULTILINE)
+        size = f"{item.tool_count} {unit} · ≈{format_tokens(item.token_estimate)} "
+        readme = row.sub(r"\g<1>" + size, readme)
     return COST_BLOCK.sub(lambda _match: render_cost_block(language, measurements), readme)
 
 
@@ -338,9 +377,11 @@ DSH_MODE_LABELS = {
 
 
 def count_dsh_skills(root: Path | None = None) -> int:
-    """Count shipped dsh skill catalog entries, falling back to the repo tree in minimal test trees."""
+    """Count the post-sync catalog; standalone documentation trees may only have the bundle."""
     base = REPO_ROOT if root is None else root
-    skills_dir = base / "dsh" / "skills"
+    skills_dir = base / "skills"
+    if not skills_dir.is_dir():
+        skills_dir = base / "dsh" / "skills"
     if not skills_dir.is_dir():
         skills_dir = _SHIPPED_ROOT / "dsh" / "skills"
     return len(list(skills_dir.glob("*/SKILL.md")))
@@ -375,10 +416,94 @@ def render_dsh_readme(readme: str, measurements: tuple[Measurement, ...], *, ski
 # END_BLOCK_RENDER
 
 
+# START_BLOCK_ACTIVATION
+# Editorial order and line breaks only. Membership, count and script come from list_tools.
+_ACTIVATION_ORDER = (
+    "compare_prices",
+    "compare_basket",
+    "compare_from_url",
+    "compare_price_history",
+    "compare_review_signals",
+    "compare_watchlist",
+    "compare_sources",
+    "compare_verify_offer",
+    "compare_browser_snapshot",
+)
+
+
+def _activation_listing(default: Measurement) -> str:
+    names = {tool["name"] for tool in default.tools}
+    if not names or len(names) != default.tool_count:
+        raise ValueError("expected distinct tools on the default compare mount")
+    ordered = [name for name in _ACTIVATION_ORDER if name in names]
+    ordered.extend(sorted(names.difference(ordered)))
+    labels = [f"`{name}`" for name in ordered]
+    if len(labels) > 1:
+        labels[-2:] = [" and ".join(labels[-2:])]
+    lines = (labels[:3], labels[3:7], labels[7:])
+    return ",\n".join(", ".join(line) for line in lines if line)
+
+
+def _render_activation(path: Path, text: str, default: Measurement) -> str:
+    """Own just the first paragraph. Never consume the source-specific instructions below it."""
+    heading = "## DSH activation"
+    newline = "\r\n" if heading + "\r\n" in text else "\n"
+    before, marker, section = text.partition(heading + newline * 2)
+    old, blank, rest = section.partition(newline * 2)
+    if (
+        text.count(heading) != 1
+        or not marker
+        or not old.startswith("In DeepSeek Harness ")
+        or not blank
+        or not rest.strip()
+    ):
+        raise ValueError(f"{path} must contain one DSH activation paragraph followed by the skill instructions")
+    # Some guides keep the first sentence on one line. Do not reflow their prose.
+    wrap = " " if "exposes exactly" in old else newline
+    listing = _activation_listing(default).replace("\n", newline)
+    paragraph = (
+        f"In DeepSeek Harness the default profile mounts `{default.profile.script}`, which exposes{wrap}"
+        f"exactly {default.tool_count} tools: {listing}."
+    )
+    return before + marker + paragraph + blank + rest
+
+
+# END_BLOCK_ACTIVATION
+
+
 # START_BLOCK_IO
+def _skill_updates(root: Path, default: Measurement) -> dict[Path, str]:
+    """Return only changed files. The standalone bundle has real copies, not links."""
+    primary = root / "skills"
+    vendor = root / "dsh" / "skills"
+    if not primary.is_dir():
+        return {}
+    sources = sorted(primary.glob("*/SKILL.md"))
+    expected = {path.relative_to(primary) for path in sources}
+    for mirror in sorted(vendor.glob("*/SKILL.md")):
+        relative = mirror.relative_to(vendor)
+        if relative not in expected:
+            raise ValueError(f"unmatched dsh/skills/{relative.as_posix()}; inspect it before regenerating")
+    updates: dict[Path, str] = {}
+    base = root.resolve()
+    for path in sources:
+        mirror = vendor / path.relative_to(primary)
+        for target in (path, mirror):
+            if target.resolve() != base / target.relative_to(root):
+                raise ValueError(f"refusing to generate a linked skill: {target}")
+        original = path.read_bytes().decode("utf-8")
+        rendered = original if path.parent.name == "compare-prices" else _render_activation(path, original, default)
+        if original != rendered:
+            updates[path] = rendered
+        if not mirror.is_file() or mirror.read_bytes() != rendered.encode("utf-8"):
+            updates[mirror] = rendered
+    return updates
+
+
 def render_outputs(root: Path) -> dict[Path, str]:
-    """Render both generated files for ``root`` without writing anything."""
+    """Render the reference, README blocks and pending skill updates for ``root`` without writing anything."""
     measurements = collect_profiles()
+    default = next(m for m in measurements if m.profile.name == "compare")
     readme = (root / README_PATH).read_text(encoding="utf-8")
     readme_en = (root / README_EN_PATH).read_text(encoding="utf-8")
     dsh_readme = (root / DSH_README_PATH).read_text(encoding="utf-8")
@@ -387,6 +512,7 @@ def render_outputs(root: Path) -> dict[Path, str]:
         root / README_PATH: render_readme(readme, measurements, "ru"),
         root / README_EN_PATH: render_readme(readme_en, measurements, "en"),
         root / DSH_README_PATH: render_dsh_readme(dsh_readme, measurements, skill_count=count_dsh_skills(root)),
+        **_skill_updates(root, default),
     }
 
 
@@ -397,27 +523,27 @@ def write_outputs(outputs: dict[Path, str]) -> None:
 
 
 def check_outputs(root: Path) -> list[str]:
-    """Return stale-file messages; an empty list means both files are current."""
+    """Return stale-file messages; an empty list means all generated outputs are current."""
     problems: list[str] = []
-    expected = render_outputs(root)
-    for path, text in expected.items():
-        try:
-            actual = path.read_text(encoding="utf-8")
-        except FileNotFoundError:
-            actual = None
-        if actual != text:
-            stale = {
-                root / DOCS_PATH: STALE_DOCS,
-                root / README_PATH: STALE_README,
-                root / README_EN_PATH: STALE_README_EN,
-            }
-            problems.append(stale.get(path, STALE_DSH_README))
+    stale = {
+        root / DOCS_PATH: STALE_DOCS,
+        root / README_PATH: STALE_README,
+        root / README_EN_PATH: STALE_README_EN,
+        root / DSH_README_PATH: STALE_DSH_README,
+    }
+    for path, text in render_outputs(root).items():
+        if path not in stale:
+            # _skill_updates includes only missing or byte-different entries.
+            relative = path.relative_to(root).as_posix()
+            problems.append(f"{relative} is stale; run scripts/gen_tools_doc.py")
+        elif not path.is_file() or path.read_text(encoding="utf-8") != text:
+            problems.append(stale[path])
     return problems
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="fail instead of writing when either file is stale")
+    parser.add_argument("--check", action="store_true", help="fail instead of writing when any file is stale")
     args = parser.parse_args(argv)
 
     if args.check:

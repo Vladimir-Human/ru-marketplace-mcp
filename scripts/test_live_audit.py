@@ -5,9 +5,13 @@ PURPOSE: Prove wrapped-child accounting, plans, audit checks, captures, timing, 
 SCOPE: Real child wrapper and MCP protocol with fake server targets; fake CDP only; no sockets to sites.
 DEPENDS: live_audit, audit_server, live_budget, live_check, compare_recording; pytest; httpx; MCP; registry; stdlib.
 LINKS: M-LIVE-AUDIT, M-COMPARE-RECORDING, R-LIVE-AUDIT, R-COMPARE-BENCHMARK-REPLAY, R-LIVE-PAUSE.
+KEYWORDS: budget_refused, dropped_sources, source_paused, restart, recording_incomplete.
 START_MODULE_MAP
   audit: Import the new implementation inside each test, retaining individual pre-implementation failures.
   recorder: The recorder module, imported inside each test the same way.
+  test_failed_recording_*: Check retention, spent requests and refusal replay across failed Phase C recordings.
+  _run_card_group: Check fixed phase B forecasts and reloads through dispatch with fake card and capture edges.
+  test_interrupted_winner_* / test_phase_c_excludes_*: Check restart and strict guard behavior with fake ledgers.
   test_*: Requirement-derived acceptance checks with isolated temporary files and I/O edges.
 END_MODULE_MAP
 END_MODULE_CONTRACT
@@ -43,7 +47,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
-def audit() -> Any:
+def audit(deny_cdp_lookup: None) -> Any:
     return importlib.import_module("live_audit")
 
 
@@ -279,6 +283,484 @@ def test_duplicate_saved_ids_do_not_repeat_card_calls(audit: Any) -> None:
     plan = [c for c in audit.plan_run(cases, ids, {}, "B", 1) if c["source"] == "ozon" and c["kind"] == "card"]
     assert len(plan) == 2
     assert len({json.dumps(c["args"], sort_keys=True) for c in plan}) == 2
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans")
+@pytest.mark.parametrize("cost", [1, 2])
+def test_phase_b_covers_registry_once_including_final_partial_group(audit: Any, cost: int) -> None:
+    cases, ids = inputs(audit)
+    names = list(cases["fixed_queries"])
+    for source in ("metro", "yandex_eda"):
+        ids[source + ":card"] = [[key, "store/" + key] for key in ids[source]]
+    costs = {(name, "card"): cost for name in names}
+    groups = [names[i : i + 4] for i in range(0, len(names), 4)]
+    for run, group in enumerate(groups, 1):
+        plan = audit.plan_run(cases, ids, costs, "B", run)
+        cards = [c for c in plan if c["kind"] == "card"]
+        assert [c["source"] for c in cards] == [name for name in group for _ in range(3 if cost == 1 else 2)]
+        assert [c["depends"] for c in plan if c["kind"] == "capture"] == [c["key"] for c in cards]
+        total: Counter[str] = Counter()
+        for call in plan:
+            total.update(call["costs"])
+        assert total.total() <= 36 and max(total.values()) <= 7
+    with pytest.raises(ValueError, match="invalid audit phase"):
+        audit.plan_run(cases, ids, costs, "B", len(groups) + 1)
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans")
+@pytest.mark.parametrize(("source", "native"), [("metro", "116033"), ("yandex_eda", "shop/1234567890")])
+def test_card_reference_is_bound_to_the_listing_id(audit: Any, source: str, native: str) -> None:
+    cases, ids = inputs(audit)
+    call = next(
+        c for p in audit._phase_a(cases, ids, {}, (36, 7)) for c in p if c["source"] == source and c["kind"] == "card"
+    )
+    assert audit._resolved(call, cases, ids, {}, {}, {}) is None
+    ids[source + ":card"] = [["unrelated", "wrong"], [ids[source][0], native]]
+    resolved = audit._resolved(call, cases, ids, {}, {}, {})
+    assert resolved["args"] == {cases["fixed_queries"][source]["card"]["id_argument"]: native}
+
+
+@pytest.mark.req("R-LIVE-AUDIT.capture", "R-LIVE-AUDIT.checks")
+@pytest.mark.parametrize("kind", ["listing", "card"])
+async def test_unconfirmed_place_cannot_validate_audit_price(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    cases, _ = inputs(audit)
+    source = "yandex_eda"
+    case = cases["fixed_queries"][source]
+    item = {"product_id": "101", "price_rub": 90, "place_slug": "store", "url": "https://shop.test/card"}
+    value = {"items": [{**item, "card_handle": "store/101"}]} if kind == "listing" else dict(item)
+    value["_meta"] = {"warnings": ["info:place_unconfirmed: missing store"]}
+    tool = case[kind]["tool"]
+
+    async def reply(name, args):
+        assert name == tool
+        return SimpleNamespace(structured_content=value, content=[], is_error=False)
+
+    async def forbidden_capture(*args):
+        pytest.fail("unconfirmed card must not cause a visit")
+
+    monkeypatch.setattr(audit, "capture_card", forbidden_capture)
+    call = {"tool": tool, "args": {}, "source": source, "kind": kind}
+    row = await audit._tool_call(call, SimpleNamespace(call_tool=reply), {tool: object()}, set(), "", cases, "B")
+    assert row["state"] == "inconclusive" and row["error_code"] == "place_unconfirmed"
+    assert row.get("parsed_price") is None
+    if kind == "listing":
+        saved = audit.live_matrix._listing_ids(source, case, value)
+        assert saved == {source: [], source + ":card": [], source + ":place_slug": []}
+    else:
+        capture = {"source": source, "depends": tool, "expected_id": "101", "identity": {"place_slug": "store"}}
+        completed = {tool: {"result": value, "state": "healthy"}}
+        outcome = await audit._capture_call(capture, completed, cases, tmp_path)
+        assert outcome == {"error_code": "missing_dependency", "state": "skipped"}
+
+
+@pytest.mark.req("R-LIVE-AUDIT.capture")
+@pytest.mark.parametrize(
+    ("source", "field", "value", "other"),
+    [
+        ("yandex_market", "sku_id", "101", "102"),
+        ("cian", "price_unit", "month", "day"),
+        ("metro", "article", "116033", "116034"),
+        ("yandex_eda", "place_slug", "shop", "other"),
+        ("magnit", "store_code", "101", "102"),
+    ],
+)
+async def test_audit_rejects_wrong_binding(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str, field: str, value: str, other: str
+) -> None:
+    cases, ids = inputs(audit)
+    case = cases["fixed_queries"][source]
+    key = ids[source][0]
+    listing = {case["item_id_field"]: key, field: value}
+    if source == "yandex_eda":
+        listing["card_handle"] = value + "/" + key
+    ids.update(audit.live_matrix._audit_ids(source, case, [listing]))
+    run = list(cases["fixed_queries"]).index(source) // 4 + 1
+    card, capture = [c for c in audit.plan_run(cases, ids, {}, "B", run) if c["source"] == source]
+    item = {case["card_id_field"]: key, field: other, "url": "https://shop.test/card", "price_rub": 100}
+    completed = {card["key"]: {"state": "healthy", "result": item}}
+    visits = []
+
+    async def record(url, *args):
+        visits.append(url)
+        return {}
+
+    monkeypatch.setattr(audit, "capture_card", record)
+    for mismatch in (other, None):
+        item[field] = mismatch
+        row = await audit._capture_call(capture, completed, cases, tmp_path)
+        assert row["state"] == "skipped" and not visits
+    item[field] = value
+    row = await audit._capture_call(capture, completed, cases, tmp_path)
+    assert row["state"] == "healthy" and visits == [item["url"]]
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans")
+@pytest.mark.parametrize("invalid", [None, 3, [None], [["1234567890"]], [["1234567890", {}]], [["1234567890", False]]])
+def test_broken_pair_is_not_a_card_argument(audit: Any, invalid: Any) -> None:
+    cases, ids = inputs(audit)
+    ids["metro:card"] = invalid
+    assert audit._card_input(cases, ids, "metro", ids["metro"][0]) is None
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans")
+@pytest.mark.req("R-LIVE-AUDIT.runner")
+@pytest.mark.parametrize(("total", "per_source"), [(36, 1), (1, 7)])
+async def test_phase_b_unaffordable_pairs_have_ids_but_no_budget(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, total: int, per_source: int
+) -> None:
+    cases, ids = inputs(audit)
+    ids["yandex_eda:card"] = [[key, "shop/" + key] for key in ids["yandex_eda"]]
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    (tmp_path / ".live-ids.json").write_text(json.dumps(ids), encoding="utf-8")
+    budget = live_budget.Budget(total, per_source, 3, live_budget.Ledger(tmp_path / "ledger.json"))
+    session = FakeSession(budget)
+
+    @asynccontextmanager
+    async def opener(*args: Any, **kwargs: Any) -> Any:
+        yield session
+
+    monkeypatch.setattr(audit, "open_session", opener)
+    code = await audit.run(["--phase", "B", "--run", "9"], budget)
+    rows = audit._cycle_records(1)
+    assert [r["source"] for r in rows] == list(cases["fixed_queries"])[32:36]
+    assert all(r["state"] == "skipped" and r["error_code"] == "budget_skipped" for r in rows)
+    assert code == 3
+    assert not session.calls and not budget.ledger.load()
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-LIVE-AUDIT.runner")
+@pytest.mark.parametrize("scenario", ["skip", "pause", "spent", "late", "shared", "exact"])
+async def test_phase_b_uses_available_pairs(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scenario: str
+) -> None:
+    cases, ids = inputs(audit)
+    ids = {name: keys[:1] for name, keys in ids.items()}
+    ids["yandex_eda:card"] = [[ids["yandex_eda"][0], "shop/" + ids["yandex_eda"][0]]]
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    (tmp_path / ".live-ids.json").write_text(json.dumps(ids), encoding="utf-8")
+    ledger = live_budget.Ledger(tmp_path / "ledger.json")
+    total = 3 if scenario in {"skip", "pause", "shared"} else 36
+    budget = live_budget.Budget(total, 7, 3, ledger)
+    argv = ["--phase", "B", "--run", "9"]
+    if scenario == "skip":
+        argv += ["--skip", "lavka"]
+    elif scenario == "pause":
+        budget.note_pause("lavka", 300, "rate_limited")
+    elif scenario == "shared":
+        ledger.save([{"group": "lavka"}] * 6)
+        budget = live_budget.Budget(9, 7, 3, ledger)
+    elif scenario in {"spent", "exact"}:
+        ledger.save([{"group": "yandex_eda"}] * (5 if scenario == "spent" else 4))
+    visits = []
+
+    @asynccontextmanager
+    async def opener(*args: Any, **kwargs: Any) -> Any:
+        if scenario == "late":
+            ledger.save([{"group": "yandex_eda"}] * 5)
+        yield FakeSession(budget)
+
+    async def visit(call: dict[str, Any], *args: Any) -> dict[str, Any]:
+        visits.append((call["source"], call["kind"]))
+        group = audit._group(cases, call["source"])
+        ledger.save(ledger.load() + [{"group": group}] * sum(call["costs"].values()))
+        return {"state": "healthy"}
+
+    monkeypatch.setattr(audit, "open_session", opener)
+    monkeypatch.setattr(audit, "_tool_call", visit)
+    monkeypatch.setattr(audit, "_capture_call", visit)
+    start = Counter(entry["group"] for entry in ledger.load())
+    skip = {"lavka"} if scenario in {"skip", "pause"} else set()
+    preview = audit.plan_run(cases, ids, {}, "B", 9, guard=(budget.total, budget.per_source), spent=start, skipped=skip)
+    assert Counter(entry["group"] for entry in ledger.load()) == start
+    await audit.run(argv, budget)
+    rows = audit._cycle_records(1)
+    assert [row["key"] for row in rows] == [call["key"] for call in preview]
+    assert list(dict.fromkeys(row["source"] for row in rows)) == list(cases["fixed_queries"])[32:36]
+    eda = [kind for source, kind in visits if source == "yandex_eda"]
+    if scenario in {"spent", "late"}:
+        assert not eda
+        assert all(row["error_code"] == "budget_skipped" for row in rows if row["source"] == "yandex_eda")
+    else:
+        assert eda == ["card", "capture"]
+    if scenario in {"skip", "pause", "shared"}:
+        assert not any(source == "lavka" for source, _ in visits)
+        assert rows[0]["error_code"] == ("budget_skipped" if scenario == "shared" else "source_paused")
+        assert len(ledger.load()) == budget.total
+
+
+async def _run_card_group(
+    audit: Any,
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    run: int,
+    ids: dict[str, Any],
+    spent: list[str],
+    card: dict[str, Any],
+    *,
+    skip: str = "",
+) -> tuple[list[dict[str, Any]], list[tuple[str, dict[str, Any]]], list[str]]:
+    """Use the fixed plan and real dispatch; only the MCP and navigation edges book simulated requests."""
+    monkeypatch.setattr(audit, "REPO_ROOT", root)
+    (root / ".live-ids.json").write_text(json.dumps(ids), encoding="utf-8")
+    ledger = live_budget.Ledger(root / "ledger.json")
+    prior = [{"group": group} for group in spent]
+    ledger.save(prior)
+    budget = live_budget.Budget(40, 8, 3, ledger, clock=lambda: 1000.0)
+
+    class CardSession(FakeSession):
+        async def list_tools(self, **kwargs: Any) -> Any:
+            cases = audit.load_cases()["fixed_queries"]
+            return SimpleNamespace(tools=[SimpleNamespace(name=c["card"]["tool"]) for c in cases.values()])
+
+        async def call_tool(self, tool: str, arguments: dict[str, Any]) -> Any:
+            self.calls.append((tool, arguments))
+            budget.reserve("card", card["url"])
+            return SimpleNamespace(structured_content=card)
+
+    session = CardSession(budget)
+
+    @asynccontextmanager
+    async def opener(*args: Any, **kwargs: Any) -> Any:
+        assert ledger.load() == prior
+        yield session
+
+    async def capture(url: str, *args: Any) -> dict[str, Any]:
+        budget.reserve("navigation", url)
+        return {"final_url": url}
+
+    monkeypatch.setattr(audit, "open_session", opener)
+    monkeypatch.setattr(audit, "capture_card", capture)
+    argv = ["--phase", "B", "--run", str(run)]
+    if skip:
+        argv += ["--skip", skip]
+    assert await audit.run(argv, budget) == 0
+    path = root / ".live-audit" / "1" / f"B{run}" / "audit.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))["calls"]
+    entries = ledger.load()
+    assert entries[: len(prior)] == prior
+    assert len(entries) == len(prior) + sum(row["requests"] for row in rows)
+    return rows, session.calls, [entry["group"] for entry in entries[len(prior) :]]
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-LIVE-AUDIT.runner")
+async def test_phase_b_unbound_card_leaves_room_for_next_source(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With three requests left, a missing Eda handle cannot crowd out a Uteka pair."""
+    ids = {"lavka": ["100"], "yandex_eda": ["101"], "uteka": ["102"]}
+    spent = [f"other-{n // 7}" for n in range(33)]
+    card = {"product_id": "102", "url": "https://uteka.ru/product/102/", "price_rub": 125}
+    rows, calls, booked = await _run_card_group(audit, tmp_path, monkeypatch, 9, ids, spent, card, skip="lavka")
+    assert [(r["tool"], r["error_code"], r["requests"]) for r in rows] == [
+        ("lavka_card", "source_paused", 0),
+        ("yandex_eda_card", "missing_dependency", 0),
+        ("uteka_card", None, 1),
+        ("capture", None, 1),
+        ("zdravcity_card", "missing_dependency", 0),
+    ]
+    assert calls == [("uteka_card", {"product_id_or_url": "102"})]
+    assert booked == ["uteka", "uteka"]
+    plan = audit.plan_run(audit.load_cases(), ids, {}, "B", 9, spent=Counter(spent), skipped={"lavka"})
+    assert sum(sum(call["costs"].values()) for call in plan) == 2
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-LIVE-AUDIT.runner")
+@pytest.mark.parametrize(
+    ("run", "source", "argument", "native", "domain", "prior"),
+    [
+        (7, "metro", "item_id_or_url", "116033", "metro-cc.ru", 34),
+        (9, "yandex_eda", "product_id_or_url", "shop/102", "eda.yandex.ru", 33),
+    ],
+)
+async def test_phase_b_later_bound_id_can_take_the_last_pair(
+    audit, tmp_path, monkeypatch, run, source, argument, native, domain, prior
+):
+    """The first listing lacks a native argument; the second has one and fits exactly."""
+    ids = {source: ["101", "102"], source + ":card": [["102", native]]}
+    card = {"product_id": "102", "url": f"https://{domain}/102", "price_rub": 125}
+    if source == "yandex_eda":
+        ids[source + ":place_slug"] = [["102", "shop"]]
+        card["place_slug"] = "shop"
+    else:
+        card["article"] = native
+    spent = [f"other-{n // 7}" for n in range(prior)]
+    rows, calls, booked = await _run_card_group(audit, tmp_path, monkeypatch, run, ids, spent, card)
+    assert calls == [(source + "_card", {argument: native})]
+    assert [(r["error_code"], r["requests"]) for r in rows if r["source"] == source] == [
+        ("missing_dependency", 0),
+        (None, 1),
+        (None, 1),
+    ]
+    assert booked == [source, source]  # The Eda forecast is two, but the fake card only used one.
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-LIVE-AUDIT.runner")
+async def test_phase_b_reloads_card_cost_by_finish_time(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The newer native or winner measurement decides whether the pair fits after four Ozon bookings."""
+    base = {"source": "ozon", "state": "healthy"}
+    card = {"url": "https://www.ozon.ru/product/102/", "price": 125}
+    for newest, native_time, winner_time in [("A", 20.5, 20), ("C", 20, 20.5)]:
+        root = tmp_path / newest
+        cycle = root / ".live-audit" / "1"
+        native = {**base, "tool": "ozon_card", "requests": 3, "finished_epoch": native_time}
+        winner = {**base, "tool": "compare_verify_offer", "requests": 1, "finished_epoch": winner_time}
+        audit._write_audit(cycle / "A1", "A", [native])
+        audit._write_audit(cycle / "C1", "C", [winner])
+        rows, calls, booked = await _run_card_group(audit, root, monkeypatch, 1, {"ozon": ["102"]}, ["ozon"] * 4, card)
+        ozon = [(r["error_code"], r["requests"]) for r in rows if r["source"] == "ozon"]
+        if newest == "A":
+            assert ozon == [("budget_skipped", 0)]
+            assert calls == booked == []
+        else:
+            assert ozon == [(None, 1), (None, 1)]
+            assert calls == [("ozon_card", {"sku_or_path": "102"})]
+            assert booked == ["ozon", "ozon"]
+
+
+@pytest.mark.req("R-LIVE-AUDIT.runner")
+async def test_empty_listing_retires_prior_card_binding(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cases, _ = inputs(audit)
+    ids = {"metro": ["123456"], "metro:card": [["123456", "116033"]], "ozon": ["100001"]}
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    saved = tmp_path / ".live-ids.json"
+    saved.write_text(json.dumps(ids), encoding="utf-8")
+    budget = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "ledger.json"))
+    session = FakeSession(budget)
+    calls: list[str] = []
+
+    async def reply(call: dict[str, Any], *args: Any) -> dict[str, Any]:
+        calls.append(call["tool"])
+        return {"result": {"items": []}, "state": "healthy", "error_code": None}
+
+    monkeypatch.setattr(audit, "_tool_call", reply)
+    plan = [
+        c
+        for part in audit._phase_a(cases, ids, {}, (36, 7))
+        for c in part
+        if c["source"] == "metro" and c["kind"] in {"listing", "card"}
+    ]
+    rows = await audit.execute_plan(plan, session, budget, cases, tmp_path, "A")
+    assert calls == [cases["fixed_queries"]["metro"]["listing"]["tool"]]
+    assert rows[-1]["error_code"] == "missing_dependency"
+    active = json.loads(saved.read_text(encoding="utf-8"))
+    assert active["metro"] == active["metro:card"] == []
+    assert active["ozon"] == ids["ozon"]
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans")
+async def test_empty_group_records_each_missing_source(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cases, _ = inputs(audit)
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    plan = audit.plan_run(cases, {}, {}, "B", 9)
+    budget = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "ledger.json"))
+    session = FakeSession(budget)
+    rows = await audit.execute_plan(plan, session, budget, cases, tmp_path, "B")
+    assert [r["source"] for r in rows] == list(cases["fixed_queries"])[32:36]
+    assert all(r["error_code"] == "missing_dependency" and r["state"] == "skipped" for r in rows)
+    assert not session.calls and not budget.ledger.load()
+
+
+@pytest.mark.req("R-LIVE-AUDIT.runner", "R-LIVE-AUDIT.plans")
+def test_interrupted_cost_survives_reloading_the_cycle(audit, tmp_path, monkeypatch):
+    cases, _ = inputs(audit)
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    tool = cases["fixed_queries"]["ozon"]["listing"]["tool"]
+    call = {"source": "ozon", "kind": "listing", "tool": tool}
+    interrupted = {**call, "requests": 4, "state": "skipped", "budget_refused": True}
+    skipped = {**call, "requests": 0, "state": "skipped"}
+    measured = {}
+    audit._observe_costs(call, interrupted, cases, measured)
+    assert measured["ozon", "listing"] == 5
+    assert audit._cost_table(cases, [interrupted, skipped])["ozon", "listing"] == 5
+    completed = {**call, "requests": 2, "state": "healthy"}
+    assert audit._cost_table(cases, [interrupted, completed])["ozon", "listing"] == 2
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-LIVE-AUDIT.runner")
+async def test_interrupted_winner_verification_reloads_as_a_card(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cases, ids = inputs(audit)
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    cycle = tmp_path / ".live-audit" / "1"
+    native = {"source": "ozon", "tool": "ozon_card", "state": "healthy", "requests": 1}
+    audit._write_audit(cycle / "A1", "A", [native])
+    winner = {"source": "ozon", "tool": "compare_verify_offer", "state": "skipped", "error_code": "budget_skipped"}
+    audit._write_audit(
+        cycle / "C1", "C", [{**winner, "requests": 2, "budget_refused": True}, {**winner, "requests": 0}]
+    )
+
+    costs = audit._cost_table(cases, audit._cycle_records(1))
+    plan = audit.plan_run(cases, ids, costs, "B", 1)
+    cards = [c for c in plan if c["source"] == "ozon" and c["kind"] == "card"]
+    assert [c["costs"] for c in cards] == [{"ozon": 3}]
+
+    # A later booking leaves room for three requests, not the card plus its capture.
+    budget = live_budget.Budget(36, 4, 3, live_budget.Ledger(tmp_path / "ledger.json"), clock=lambda: 1000.0)
+    budget.reserve("earlier", "https://www.ozon.ru/")
+    session = FakeSession(budget)
+    (row,) = await audit.execute_plan(cards, session, budget, cases, tmp_path, "B", costs=costs)
+    assert row["error_code"] == "budget_skipped" and row["requests"] == 0
+    assert not session.calls and len(budget.ledger.load()) == 1
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans")
+def test_eda_card_cost_cannot_shrink_to_a_cached_call(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cases, ids = inputs(audit)
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    source = "yandex_eda"
+    tool = cases["fixed_queries"][source]["card"]["tool"]
+    previous = [{"source": source, "tool": tool, "requests": 1, "state": "healthy"}]
+    costs = audit._cost_table(cases, previous)
+    assert costs[source, "card"] == 2
+    run = list(cases["fixed_queries"]).index(source) // 4 + 1
+    ids[source + ":card"] = [[key, "store/" + key] for key in ids[source]]
+    plan = [c for c in audit.plan_run(cases, ids, {}, "B", run) if c["source"] == source]
+    assert len(plan) == 4 and sum(sum(c["costs"].values()) for c in plan) == 6
+    audit._observe_costs(plan[0], {"state": "healthy", "requests": 0}, cases, costs)
+    resolved = audit._resolved(plan[2], cases, ids, {}, {}, costs)
+    assert sum(resolved["costs"].values()) == 2
+
+
+@pytest.mark.req("R-LIVE-AUDIT.capture")
+async def test_no_capture_of_different_product(audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cases, ids = inputs(audit)
+    card, capture = audit.plan_run(cases, ids, {}, "B", 1)[:2]
+    item = {"nm_id": 1234567891, "url": "https://www.wildberries.ru/catalog/1234567891/detail.aspx"}
+    completed = {card["key"]: {"state": "healthy", "result": {"items": [item]}}}
+    monkeypatch.setattr(audit, "capture_card", lambda *args: pytest.fail("wrong product opened"))
+    row = await audit._capture_call(capture, completed, cases, tmp_path)
+    assert row == {"state": "skipped", "error_code": "missing_dependency"}
+
+
+@pytest.mark.req("R-LIVE-AUDIT.capture")
+async def test_capture_uses_url_and_price_from_the_matching_item_only(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cases, ids = inputs(audit)
+    card, capture = audit.plan_run(cases, ids, {}, "B", 1)[:2]
+    url = "https://www.wildberries.ru/catalog/1234567890/detail.aspx"
+    wrong = {"nm_id": 1234567891, "url": url.replace("7890", "7891"), "price_rub": 90}
+    target = {"nm_id": 1234567890, "url": url, "price_rub": 125}
+    completed = {card["key"]: {"state": "healthy", "result": {"items": [wrong, target]}}}
+
+    async def fake_capture(selected, *args):
+        assert selected == url
+        return {"final_url": selected}
+
+    monkeypatch.setattr(audit, "capture_card", fake_capture)
+    row = await audit._capture_call(capture, completed, cases, tmp_path)
+    assert row["parsed_price"] == 125 and row["final_url"] == url
 
 
 # END_BLOCK_PLANS
@@ -636,6 +1118,52 @@ async def test_compare_drops_paused_sources_before_budget(
         assert all(tool != "compare_verify_offer" for tool, _ in session.calls)
     persisted = json.loads((tmp_path / "audit.json").read_text(encoding="utf-8"))["calls"]
     assert next(row for row in persisted if row["key"] == target["key"])["dropped_sources"] == sorted(paused)
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-LIVE-AUDIT.runner", "R-LIVE-PAUSE")
+@pytest.mark.parametrize("origin", ["skip", "ledger", "cycle", "all"])
+async def test_phase_c_excludes_pauses_before_the_plan_guard(
+    audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, origin: str
+) -> None:
+    cases, ids = inputs(audit)
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    query = audit.plan_run(cases, ids, {}, "C", 2)[0]["args"]
+    # At two requests per source the three-request Ozon seed cannot fit.
+    budget = live_budget.Budget(36, 2, 3, live_budget.Ledger(tmp_path / "ledger.json"), clock=lambda: 1000.0)
+    argv = ["--phase", "C", "--run", "2"]
+    dropped = set(query["sources"]) if origin == "all" else {"ozon"}
+    if origin in {"skip", "all"}:
+        argv += ["--skip", ",".join(sorted(dropped))]
+    elif origin == "ledger":
+        budget.note_pause("ozon", 60, "rate_limited")
+    else:
+        previous = {"source": "ozon", "tool": "ozon_card", "result": {"error": "challenge_required"}}
+        audit._write_audit(tmp_path / ".live-audit" / "1" / "A1", "A", [previous])
+        dropped.add("yandex_market")
+    session = PausedSourceSession(budget)
+
+    async def hidden() -> bool:
+        return True
+
+    @asynccontextmanager
+    async def opener(*args: Any, **kwargs: Any) -> Any:
+        if origin == "cycle":
+            budget.note_pause("yandex", 60, "rate_limited")  # Another group paused after planning.
+        yield session
+
+    monkeypatch.setattr(audit, "_window_hidden", hidden)
+    monkeypatch.setattr(audit, "open_session", opener)
+    assert await audit.run(argv, budget) == 0
+    row = next(r for r in audit._cycle_records(1) if r["tool"] == "compare_prices")
+    remaining = [s for s in query["sources"] if s not in dropped]
+    assert row["dropped_sources"] == sorted(dropped)
+    assert row["args"]["sources"] == remaining
+    assert row["requests"] == len(remaining) == len(budget.ledger.load())
+    if remaining:
+        assert row["state"] == "healthy"
+        assert session.calls == [("compare_prices", {**query, "sources": remaining})]
+    else:
+        assert row["error_code"] == "source_paused" and not session.calls
 
 
 @pytest.mark.req("R-LIVE-AUDIT.runner")
@@ -1175,7 +1703,7 @@ async def test_a_failing_source_is_recorded_as_its_error_and_still_raises(tmp_pa
 
 
 @pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record")
-async def test_the_audit_writes_one_recording_per_compare_call(audit: Any, tmp_path: Path) -> None:
+async def test_the_audit_writes_one_recording_per_compare_call(audit: Any, tmp_path: Path, no_window: None) -> None:
     """The compare call the audit measured is the comparison that gets recorded."""
     cases, ids = inputs(audit)
     monkey_capture = tmp_path / "captures"
@@ -1249,8 +1777,86 @@ async def test_the_audit_writes_one_recording_per_compare_call(audit: Any, tmp_p
     assert not list(monkey_capture.glob("*.json"))
 
 
+@pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.checkpoint", "R-LIVE-AUDIT.runner", "R-LIVE-PAUSE.audit")
+@pytest.mark.parametrize("failure", ["partial", "missing", "unreadable", "card", "write"])
+async def test_failed_recording_keeps_spending_inputs_and_pauses(
+    audit: Any, tmp_path: Path, no_window: None, monkeypatch: pytest.MonkeyPatch, capsys: Any, failure: str
+) -> None:
+    """An incomplete recording must not make the same comparison safe to repeat."""
+    cases, _ = inputs(audit)
+    monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(audit, "time", SimpleNamespace(time=lambda: 1000.0, monotonic=lambda: 0.0))
+    budget = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "ledger.json"), clock=audit.time.time)
+    directory = tmp_path / ".live-audit" / "1" / "C1"
+    captures = directory / "captures"
+    target = tmp_path / ".live-recordings" / "PRIVATE_TARGET"
+    sources = {"wildberries": "wildberries.ru", "bit28": "28bit.ru", "ozon": "ozon.ru"}
+    skip = ",".join(sorted(cases["fixed_queries"].keys() - sources.keys()))
+    argv = ["--phase", "C", "--run", "1", "--skip", skip]
+    inputs_by_name = {}
+    if failure in {"partial", "write"}:
+        names = ["wildberries"] if failure == "partial" else ["wildberries", "bit28"]
+        for name in names:
+            search = {"source": name, "response": {"items": [], "region": "PRIVATE_REGION"}}
+            inputs_by_name[f"{name}.json"] = json.dumps(search)
+    elif failure == "unreadable":
+        inputs_by_name["wildberries.json"] = '{"region": "PRIVATE_REGION"'
+    elif failure == "card":
+        inputs_by_name["ozon.json"] = json.dumps({"source": "ozon", "card": "42", "response": {"price": 990}})
+    if failure == "write":
+        target.parent.mkdir()
+        target.write_text("existing file", encoding="utf-8")  # Not a writable directory.
+
+    class RecordingSession(PausedSourceSession):
+        async def call_tool(self, tool: str, arguments: dict[str, Any]) -> Any:
+            self.calls.append((tool, arguments))
+            for source in arguments["sources"]:
+                self.budget.reserve("fake", f"https://{sources[source]}/")
+            captures.mkdir(parents=True)
+            for name, text in inputs_by_name.items():
+                (captures / name).write_text(text, encoding="utf-8")
+            outcomes = [
+                {"source": "wildberries", "status": "ok"},
+                {"source": "bit28", "status": "unhealthy" if failure == "card" else "ok"},
+                {"source": "ozon", "error_code": "rate_limited", "retry_after_s": 2.5, "detail": "PRIVATE_DETAIL"},
+            ]
+            result = {"source_outcomes": outcomes, "cheapest": {"source": "wildberries", "product_id": "42"}}
+            return SimpleNamespace(structured_content=result, content=[], is_error=False)
+
+    session = RecordingSession(budget)
+
+    @asynccontextmanager
+    async def opener(*args: Any, **kwargs: Any) -> Any:
+        yield session
+
+    monkeypatch.setattr(audit, "open_session", opener)
+    with pytest.raises((ValueError, OSError)) as error:
+        await audit.run([*argv, "--record", str(target)], budget)
+    checkpoint = directory / "audit.json"
+    retained = {path.name: path.read_text(encoding="utf-8") for path in captures.glob("*.json")}
+    assert (checkpoint.is_file(), retained) == (True, inputs_by_name)
+    text = checkpoint.read_text(encoding="utf-8")
+    output = capsys.readouterr()
+    assert "PRIVATE_" not in text + str(error.value) + output.out + output.err
+    assert not list(target.glob("*.json"))
+    (row,) = json.loads(text)["calls"]
+    assert row["state"] == "inconclusive" and row["error_code"] == "recording_incomplete"
+    assert row["requests"] == len(budget.ledger.load()) == 3
+    assert row["requests_by_source"] == dict.fromkeys(sources, 1)
+    assert budget.ledger.load_pauses()["ozon"]["until"] == 1002.5
+
+    # Dropping --record must not allow a repeat; a fresh ledger must still honor the saved pause.
+    with pytest.raises(ValueError, match="already recorded"):
+        await audit.run(argv, budget)
+    fresh = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "fresh.json"), clock=audit.time.time)
+    only_ozon = ",".join(sorted(cases["fixed_queries"].keys() - {"ozon"}))
+    assert await audit.run(["--phase", "C", "--run", "2", "--skip", only_ozon], fresh) == 0
+    assert audit._cycle_records(1)[1]["error_code"] == "source_paused"
+    assert [tool for tool, _ in session.calls] == ["compare_prices"] and not fresh.ledger.load()
+
+
 @pytest.mark.req("R-COMPARE-BENCHMARK-REPLAY.record")
-async def test_a_lone_card_read_writes_no_recording(audit: Any, tmp_path: Path) -> None:
+async def test_a_lone_card_read_writes_no_recording(audit: Any, tmp_path: Path, no_window: None) -> None:
     """A compare call that only re-read an Ozon card (no search) is no comparison to record."""
     cases, ids = inputs(audit)
     monkey_capture = tmp_path / "captures"

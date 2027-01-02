@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -153,6 +154,8 @@ def test_warnings_are_bounded_normalized_deduplicated_and_redacted():
     assert "secret" not in str(batch.warnings)
 
 
+@pytest.mark.usefixtures("ali_quote_without_fx")
+@pytest.mark.req("R-COMPARE-LANDED-DUTY.aliexpress")
 async def test_coupon_warning_keeps_regular_price_and_does_not_claim_failure(monkeypatch):
     from aliexpress_connector.models_output import AliSearchItemOut, AliSearchResponse
 
@@ -169,3 +172,11 @@ async def test_coupon_warning_keeps_regular_price_and_does_not_claim_failure(mon
     assert result.cheapest.price_rub == 2000
     assert result.source_outcomes[0].warnings == native.meta.warnings
     assert any("coupon price" in warning for warning in result.warnings)
+
+    # The same coupon disclosure must survive an estimated landed cost, too.
+    monkeypatch.setattr(server, "_today_utc", lambda: date(2027, 1, 1))
+    landed = await server.compare_prices("Kettle", sources=["aliexpress"])
+    assert landed.complete is True
+    assert (landed.cheapest.price_native, landed.cheapest.price_rub) == (2000, 2440)
+    assert landed.source_outcomes[0].warnings == native.meta.warnings
+    assert any("coupon price" in warning for warning in landed.warnings)

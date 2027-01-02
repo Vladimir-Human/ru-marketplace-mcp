@@ -25,8 +25,10 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
 # START_MODULE_CONTRACT
 # PURPOSE: Parse Lenta api-gateway v1 search and card JSON into normalized dicts with grocery price/weight truth.
 # SCOPE: Host/ID validation, challenge detection, kopeck-to-RUB coercion, regular/card/wholesale/weight parsing, zero PII.
-# DEPENDS: stdlib math,re,typing; mcp_core.kit, mcp_core.resilience.
-# LINKS: M-LENTA; M-LENTA-PARSER; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS; R-NO-PERSONAL-DATA.
+# DEPENDS: stdlib math,re,typing; mcp_core.grocery_labels, mcp_core.kit, mcp_core.resilience.
+# LINKS: M-LENTA; M-LENTA-PARSER; M-RESILIENCE; M-KIT; R-LENTA-CONNECTOR.prices; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS; R-NO-PERSONAL-DATA.
+#        M-GROCERY-LABELS; R-GROCERY-ADVISOR.evidence; R-GROCERY-ADVISOR.exclusions.
+# KEYWORDS: bulk discount, fractional threshold, sale quantum, repeated attributes, trace warning.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # extract_product_id: Validate a numeric Lenta item ID or host-checked lenta.com /product/<slug>-<id>/ URL.
@@ -34,7 +36,9 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
 # normalize_image_url: Accept only allowlisted HTTPS Lenta CDN image URLs.
 # looks_like_challenge: Detect Qrator or WAF HTML challenge shells on non-JSON replies.
 # parse_search: Parse POST /api-gateway/v1/catalog/items JSON into normalized items and totals.
+# _parse_attributes: Resolve ordered declarations before deriving both public attributes and direct label fields.
 # parse_card: Parse GET /api-gateway/v1/catalog/items/{id} JSON into card detail and warnings (zero PII).
+# _parse_wholesale: Keep the lowest tier with an exact whole-unit minimum, separate from the weight quantum.
 # END_MODULE_MAP
 
 from __future__ import annotations
@@ -44,6 +48,7 @@ import re
 from typing import Any
 
 from mcp_core import resilience as R
+from mcp_core.grocery_labels import COMPOSITION_LIMIT, LabelMap
 from mcp_core.kit import host_checked_id, page_link, url_on_hosts
 
 SITE_BASE = "https://lenta.com"
@@ -212,8 +217,12 @@ def _parse_wholesale(raw_item: dict[str, Any], *, in_stock: bool | None) -> tupl
         for tier in _as_list(raw_item.get(key)):
             if not isinstance(tier, dict):
                 continue
-            qty = R.coerce_int(R.first_present(tier, "quantity", "minQuantity", "fromQuantity"))
+            raw_qty = R.first_present(tier, "quantity", "minQuantity", "fromQuantity")
             price = _parse_kopecks(R.first_present(tier, "price", "cost", "pricePerUnit"))
+            # coerce_int truncates floats. Never qualify fewer units by rounding a tier down.
+            if isinstance(raw_qty, float) and not raw_qty.is_integer():
+                continue
+            qty = R.coerce_int(raw_qty)
             if qty is None or qty < 2 or price is None:
                 continue
             if best_price is None or price < best_price:
@@ -288,6 +297,14 @@ def _parse_pricing_and_units(raw_item: dict[str, Any], *, in_stock: bool | None)
         discount_percent = _parse_discount_badge(raw_item.get("badges"))
 
     wholesale_price_rub, wholesale_min_qty = _parse_wholesale(raw_item, in_stock=in_stock)
+    # The public conditional field historically coalesces card and subscription amounts.
+    # Only affirmative, unambiguous native flags can prove a card alone unlocks this rate.
+    scope = "unknown"
+    if prices.get("isSubscriptionPrice") is False and features.get("isPersonalPrice") is False:
+        if is_loyalty and prices.get("isQuantPrice") is False and card_price_rub is not None:
+            scope = "card"
+        elif prices.get("isLoyaltyCardPrice") is False and wholesale_price_rub is not None:
+            scope = "quantity"
 
     sale_unit = (R.flatten_text(units.get("saleUnit")) or "шт").strip()
     sale_qty_raw = units.get("saleUnitQuantity")
@@ -331,6 +348,7 @@ def _parse_pricing_and_units(raw_item: dict[str, Any], *, in_stock: bool | None)
     return {
         "price_rub": price_rub,
         "card_price_rub": card_price_rub,
+        "promotion_scope": scope,
         "wholesale_price_rub": wholesale_price_rub,
         "wholesale_min_qty": wholesale_min_qty,
         "old_price_rub": old_price_rub,
@@ -418,46 +436,46 @@ def parse_search(payload: Any) -> dict[str, Any]:
 def _parse_attributes(raw_attrs: Any) -> dict[str, Any]:
     """Extract brand, manufacturer, country, description, composition, storage, and attribute map."""
     brand = ""
-    manufacturer = ""
-    country = ""
+    manufacturer_key = country_key = composition_key = storage_key = ""
     description = ""
-    composition = ""
-    storage = ""
-    attrs: dict[str, str] = {}
+    labels = LabelMap(25)
 
     for entry in _as_list(raw_attrs):
-        if not isinstance(entry, dict):
+        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+            labels.incomplete = True
             continue
-        name = (R.flatten_text(entry.get("name")) or "").strip()
-        value = (R.flatten_text(entry.get("value")) or "").strip()
+        name = entry["name"].strip()
         raw_alias = entry.get("alias")
         alias = raw_alias.strip().lower() if isinstance(raw_alias, str) else ""
-        if not name or not value:
-            continue
         low = name.lower()
+        if low not in ("описание", "полное название товара"):
+            labels.add(name, entry.get("value"))
+        if not name:
+            continue
         if alias == "brand" or low == "бренд":
-            brand = brand or value
+            brand = brand or R.flatten_text(entry.get("value")) or ""
         elif alias == "description" or low == "описание":
-            description = description or value[:1500]
+            description = description or (R.flatten_text(entry.get("value")) or "")[:1500]
         elif alias == "ingredients" or low == "состав":
-            composition = composition or value[:1000]
+            composition_key = composition_key or name
         elif low == "производитель":
-            manufacturer = manufacturer or value
+            manufacturer_key = manufacturer_key or name
         elif low == "страна":
-            country = country or value
+            country_key = country_key or name
         elif low == "условия хранения":
-            storage = storage or value[:500]
-        if low not in ("описание", "полное название товара") and len(attrs) < 25:
-            attrs[name] = value
+            storage_key = storage_key or name
 
+    # Direct fields must not resurrect the first value of a disputed map entry.
+    attrs = labels.project()
     return {
         "brand": brand,
-        "manufacturer": manufacturer,
-        "country": country,
+        "manufacturer": attrs.get(manufacturer_key, ""),
+        "country": attrs.get(country_key, ""),
         "description": description,
-        "composition": composition,
-        "storage_conditions": storage,
+        "composition": attrs.get(composition_key, "")[:COMPOSITION_LIMIT],
+        "storage_conditions": attrs.get(storage_key, "")[:500],
         "attributes": attrs,
+        "incomplete_labels": labels.incomplete,
     }
 
 
@@ -499,6 +517,8 @@ def parse_card(payload: Any, *, product_id: str) -> tuple[dict[str, Any], list[s
     review_count = len(reviews_list) if isinstance(reviews_list, list) else None
 
     warnings: list[str] = []
+    if attr_info["incomplete_labels"]:
+        warnings.append("info:incomplete_labels: Lenta attributes are incomplete or conflicting")
     if in_stock is False:
         warnings.append("info:out_of_stock: item is out of stock or blocked for sale at this Lenta store (prices=None)")
     elif pricing["price_rub"] is None and pricing["card_price_rub"] is not None:

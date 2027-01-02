@@ -43,13 +43,13 @@ For Claude Desktop without a terminal, download `ru-marketplace-mcp-compare-<ver
 
 ### Choose a profile
 
-Every mounted MCP tool schema is paid on each model turn, so `setup` and `install` default to the compact `compare` profile. All three profiles include all 6 built-in MCP prompts (`best_price_hunt`, `weekly_grocery_basket`, `fake_discount_audit`, `pc_build_compare`, `pharmacy_price_check`, `diy_materials_estimate`).
+Tool schemas take up space in the model context, so `setup` and `install` default to the compact `compare` profile. All three profiles include all 6 built-in MCP prompts (`best_price_hunt`, `weekly_grocery_basket`, `fake_discount_audit`, `pc_build_compare`, `pharmacy_price_check`, `diy_materials_estimate`).
 
 | Profile | Size (`tools/list`) | Best for |
 | --- | --- | --- |
-| `compare` *(default)*<br>`compare-mcp` | 9 tools · ≈3.9k | Price comparison, basket optimization, URL lookup, price history, review signals, watchlist, card check |
-| `decision`<br>`decision-mcp` | 10 tools · ≈4.2k | Everything in `compare` plus `decision_inspect` for shortlist cards and reviews |
-| `full`<br>`marketplace-mcp` | 123 tools · ≈44.8k | Direct per-store search, reviews, seller tax IDs, catalogs, Cian across 51 stores (trim via `MARKETPLACE_SOURCES` and `@category`) |
+| `compare` *(default)*<br>`compare-mcp` | 9 tools · ≈4.0k | Price comparison, basket optimization, URL lookup, price history, review signals, watchlist, card check |
+| `decision`<br>`decision-mcp` | 10 tools · ≈4.3k | Everything in `compare` plus `decision_inspect` for shortlist cards and reviews |
+| `full`<br>`marketplace-mcp` | 123 tools · ≈44.9k | Direct per-store search, reviews, seller tax IDs, catalogs, Cian across 51 stores (trim via `MARKETPLACE_SOURCES` and `@category`) |
 | Single store<br>`--per-source` | 2–8 tools · min. | Only one connector (`wb-mcp`, `ozon-mcp`, `vkusvill-mcp`, `cian-mcp`, …) |
 
 > Do not run these servers in one agent session with tools that read private data and can send it out without your approval, and keep a separate scraping Chrome profile without email or banking ([SECURITY.md](SECURITY.md#security)).
@@ -91,6 +91,10 @@ Call compare_basket(
 )
 Compare single_store_totals against split_basket_total_rub and split_savings_rub.
 ```
+
+### Grocery advice and delivery
+
+The [shopping guide](docs/GROCERY.md#english) shows how to select a storefront, check price freshness, compare baskets with discounts and read a receipt with unknown fees. Labels, promotions and watches are opt-in; the [DSH companion](dsh-native/README.md) is not needed for basic comparison.
 
 ### How much do I pay for the amount I need?
 
@@ -357,10 +361,10 @@ dsh plugin --profile web add github:Vladimir-Human/ru-marketplace-mcp#path:/dsh
 
 That installs all 53 skills immediately and no MCP tools: all three MCP rows stay disabled until `RU_MARKETPLACE_MCP_DIR` points at a clone.
 <!-- tools-cost:start -->
-A mounted server is paid on every request — ≈4.1k tokens for the
-recommended price-comparison profile, ≈4.4k for the decision profile and
-≈45.0k for the full set (estimated from `tools/list`; details in
-[docs/TOOLS.md](docs/TOOLS.md)) — so opting in is left to you.
+A mounted server adds tool descriptions to the model context. Their estimated size is
+≈4.0k tokens for price comparison, ≈4.3k for the decision profile
+and ≈44.9k for the full set. These [tools/list estimates](docs/TOOLS.md)
+are not a measure of billed usage.
 <!-- tools-cost:end -->
 [dsh/README.md](dsh/README.md) covers enabling it and switching profiles.
 
@@ -413,7 +417,7 @@ uv run python scripts/check_arch.py
 uv run python scripts/grace_index.py --check
 ```
 
-The offline test suite covers all 54 packages (80% CI coverage floor), `check_no_print.py` keeps stdout clean for JSON-RPC, and `check_versions.py` verifies a single version across all 286 sites. Publishing to PyPI (maintainer): [DEPLOYMENT.md — PyPI](docs/DEPLOYMENT.md#pypi-maintainer). Adding a store: [docs/ADDING_A_SOURCE.md](docs/ADDING_A_SOURCE.md). Optional DOM extractor tests use Node + `npm ci --no-audit --no-fund` (developer-only, never a runtime dependency).
+The offline test suite covers all 54 packages (80% CI coverage floor), `check_no_print.py` keeps stdout clean for JSON-RPC, and `check_versions.py` verifies a single version across the packages and manifests. Publishing to PyPI (maintainer): [DEPLOYMENT.md — PyPI](docs/DEPLOYMENT.md#pypi-maintainer). Adding a store: [docs/ADDING_A_SOURCE.md](docs/ADDING_A_SOURCE.md). Optional DOM extractor tests use Node + `npm ci --no-audit --no-fund` (developer-only, never a runtime dependency).
 
 ## Reliability & trust boundary
 

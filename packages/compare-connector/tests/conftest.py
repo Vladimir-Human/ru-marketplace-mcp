@@ -23,3 +23,15 @@ if str(BENCHMARK) not in sys.path:
 def _reset_shared_host_cooldowns() -> None:
     """Keep process-wide host cooldowns isolated between offline tests."""
     host_cooldowns().reset()
+
+
+@pytest.fixture
+def ali_quote_without_fx(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A no-rate quote, not a landed estimate. Only for pre-VAT listing examples."""
+    from datetime import date
+
+    from compare_connector import server
+
+    monkeypatch.delenv("COMPARE_EUR_RUB_RATE", raising=False)
+    monkeypatch.delenv("COMPARE_AUTO_CBR_FX", raising=False)
+    monkeypatch.setattr(server, "_today_utc", lambda: date(2026, 12, 31))

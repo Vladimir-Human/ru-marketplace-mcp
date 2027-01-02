@@ -2,9 +2,15 @@
 # START_MODULE_CONTRACT
 # PURPOSE: Verify end-to-end wiring of config/doctor --local/compare --format/watchlist CLI verbs, 6 MCP prompts across all 3 profiles, and compare_prices/compare_watchlist hooks.
 # SCOPE: Offline tests using real cli.main, real FastMCP Client(mcp) sessions, and tmp_path SQLite only (zero network, zero live browser).
+# KEYWORDS: empty selection, dispatch limits, HTTP launch hints, source filter.
 # DEPENDS: pytest; fastmcp.Client; marketplace_connector.cli,server; compare_connector.server,decision_server.
-# LINKS: M-MARKETPLACE-CLI-DX; M-COMPARE-INTEL-HOOKS; M-MCP-PROMPTS; R-CLI-CLIENT-CONFIG; R-CLI-DOCTOR; R-MCP-PROMPTS; R-COMPARE-EXPORT; R-COMPARE-CODE-LOOKUP; R-COMPARE-QUERY-NORM; R-COMPARE-CONDITIONAL-SUMMARY; R-PRICE-WATCHLIST.
+# LINKS: M-MARKETPLACE-CLI-DX; M-COMPARE-INTEL-HOOKS; M-MCP-PROMPTS; R-CLI-CLIENT-CONFIG; R-CLI-DOCTOR; R-MCP-PROMPTS; R-COMPARE-EXPORT; R-COMPARE-EXPORT.cli-input; R-COMPARE-CODE-LOOKUP; R-COMPARE-QUERY-NORM; R-COMPARE-CONDITIONAL-SUMMARY; R-PRICE-WATCHLIST.
 # END_MODULE_CONTRACT
+# START_MODULE_MAP
+# test_config_*: Separate HTTP server settings from client connections and reject empty source filters.
+# cli_searches / test_compare_*: Observe actual dispatch and limits using an in-memory store.
+# test_cli_*: Check CLI generation, local diagnostics, export formats and opt-in watch storage.
+# END_MODULE_MAP
 
 from __future__ import annotations
 
@@ -28,6 +34,51 @@ def test_cli_config_renders_valid_json(capsys) -> None:
     body = "\n".join(line for line in out.splitlines() if not line.startswith("#"))
     parsed = json.loads(body)
     assert "mcpServers" in parsed
+
+
+@pytest.mark.req("R-CLI-CLIENT-CONFIG.validation")
+@pytest.mark.parametrize("value", ["", " , "])
+def test_config_empty_selection_is_not_an_omitted_filter(value, capsys):
+    args = ["config", "--client", "cursor", "--json"]
+    assert cli.main(args) == 0
+    assert "MARKETPLACE_SOURCES" not in json.loads(capsys.readouterr().out)["content"]
+
+    assert cli.main([*args, f"--sources={value}"]) == 2
+    output = capsys.readouterr()
+    assert not output.out and "sources" in output.err
+
+
+@pytest.mark.req("R-CLI-CLIENT-CONFIG.schemas", "R-CLI-CLIENT-CONFIG.no-live-secrets")
+@pytest.mark.parametrize(
+    ("host", "profile", "runner", "launch"),
+    [
+        ("cursor", "compare", "uv", "uv run compare-mcp --transport http"),
+        ("codex", "decision", "uvx", "uvx --from ru-marketplace-mcp decision-mcp --transport http"),
+        ("claude-code", "full", "pip", "marketplace-mcp serve"),
+        ("vscode", "full", "docker", "marketplace-mcp serve --host 0.0.0.0"),
+    ],
+)
+def test_config_http_server_hint_keeps_selection_out_of_client(host, profile, runner, launch, monkeypatch, capsys):
+    monkeypatch.setenv("MCP_HTTP_AUTH_TOKEN", "synthetic-token-never-copy")
+    connections = []
+    for raw, selected in (("wb", "wildberries"), ("ozon", "ozon")):
+        args = ["config", "--client", host, "--profile", profile, "--runner", runner, "--sources", raw]
+        assert cli.main([*args, "--http-port=8123", "--cdp-port=9225", "--cors", "--json"]) == 0
+        result = json.loads(capsys.readouterr().out)
+        content = result["content"]
+        connections.append(content)
+        notes = "\n".join(result["notes"])
+        assert "synthetic-token-never-copy" not in content + notes
+        assert "http://127.0.0.1:8123/mcp" in content
+        assert "MARKETPLACE_SOURCES" not in content and "CHROME_CDP_PORT" not in content
+        assert f'MARKETPLACE_SOURCES="{selected}"' in notes
+        assert 'CHROME_CDP_PORT="9225"' in notes
+        assert f"{launch} --port 8123 --cors" in notes
+        if runner == "docker":
+            assert "docker run --rm -p 127.0.0.1:8123:8123" in notes
+            for key in ("MCP_HTTP_AUTH_TOKEN", "MCP_HTTP_TENANT_ID", "MARKETPLACE_SOURCES", "CHROME_CDP_PORT"):
+                assert f"-e {key} " in notes
+    assert connections[0] == connections[1]
 
 
 @pytest.mark.req("R-CLI-DOCTOR.inventory", "R-CLI-DOCTOR.no-secrets-no-stdout")
@@ -76,6 +127,63 @@ def test_cli_compare_from_json_exports_all_formats(tmp_path: Path, capsys, fmt: 
     assert "65" in out
     if fmt == "csv":
         assert "'=HYPERLINK" in out
+
+
+@pytest.fixture
+def cli_searches(monkeypatch):
+    """Keep the real compare and basket call paths; replace only the store search."""
+    server = importlib.import_module("compare_connector.server")
+    calls = []
+
+    async def search(query, limit):
+        calls.append((query, limit))
+        return []
+
+    monkeypatch.setenv("MARKETPLACE_SOURCES", "metro")
+    monkeypatch.setenv("COMPARE_AUTO_CBR_FX", "0")
+    for key in ("COMPARE_EUR_RUB_RATE", "MCP_PRICE_HISTORY", "MCP_PRICE_HISTORY_DB", "MARKETPLACE_PRICE_HISTORY_DB"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(server, "SOURCES", {"metro": object()})
+    monkeypatch.setattr(server, "_SEARCH_IMPLS", {"metro": search})
+    return calls
+
+
+@pytest.mark.req("R-COMPARE-EXPORT.cli-input")
+@pytest.mark.parametrize("option", ["--from-json=", "--from-json=  ", "--sources=", "--sources= , "])
+@pytest.mark.parametrize("queries", [["чай"], ["--basket", "чай", "кофе"]])
+def test_compare_empty_option_never_dispatches(queries, option, cli_searches, capsys):
+    rc = cli.main(["compare", *queries, option])
+    output = capsys.readouterr()
+    assert cli_searches == []
+    assert rc == 2 and not output.out and option.split("=")[0] in output.err
+
+
+@pytest.mark.req("R-COMPARE-EXPORT.cli-input")
+@pytest.mark.parametrize("mode", ["single", "basket", "lines"])
+@pytest.mark.parametrize(("limit", "expected"), [(0, 2), (1, 0), (20, 0), (21, 2), (None, 0)])
+def test_compare_limit_before_dispatch(mode, limit, expected, cli_searches, tmp_path, capsys):
+    queries = ["чай"] if mode == "single" else ["чай", "кофе"]
+    args = ["compare", "--format=json"]
+    if mode == "lines":
+        path = tmp_path / "basket.json"
+        plan = {"items": [{"query": q, "quantity": 1, "unit": "package"} for q in queries]}
+        path.write_text(json.dumps(plan), encoding="utf-8")
+        args.extend(["--basket-lines", str(path)])
+    else:
+        if mode == "basket":
+            args.append("--basket")
+        args.extend(queries)
+    if limit is not None:
+        args.extend(["--sources=metro", f"--limit={limit}"])
+    rc = cli.main(args)
+    output = capsys.readouterr()
+    if expected == 2:
+        assert cli_searches == []
+        assert not output.out and "--limit" in output.err
+    else:
+        assert sorted(cli_searches) == sorted((q, 5 if limit is None else limit) for q in queries)
+        assert json.loads(output.out)
+    assert rc == expected, output.err
 
 
 @pytest.mark.req("R-PRICE-WATCHLIST.opt-in", "R-PRICE-WATCHLIST.crud-and-coexist")

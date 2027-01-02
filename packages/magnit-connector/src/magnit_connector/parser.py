@@ -14,7 +14,8 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
   2. **Zero / missing / out-of-stock prices:** always ``None``, never ``0``.
   3. **Weighted produce:** ``weighted.isWeighted=true`` keeps ``unit`` equal to
      ``weighted.shelfLabel`` (e.g. ``"800г"``), ``weight_g`` equal to
-     ``weighted.shelfWeight``, regular per-unit rate in ``unit_price_rub``,
+     an undisputed whole-gram ``weighted.shelfWeight`` or ``None``,
+     regular per-unit rate in ``unit_price_rub``,
      conditional «По карте» per-unit rate in ``card_unit_price_rub``, and
      ``unit_price_label`` (e.g. ``"1кг"``) so an 800g shelf step is never
      disguised as a 1 kg price and a loyalty rate never leaks into regular
@@ -23,8 +24,10 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
 # START_MODULE_CONTRACT
 # PURPOSE: Parse Magnit webgate v2 search and card JSON into normalized dicts with grocery price/weight truth.
 # SCOPE: Host/ID/store-code validation, challenge detection, kopeck-to-RUB coercion, loyalty/weight/unit parsing.
-# DEPENDS: stdlib math,re,typing; mcp_core.kit, mcp_core.resilience.
+# DEPENDS: stdlib decimal,math,re,typing; mcp_core.grocery_labels, mcp_core.kit, mcp_core.resilience, mcp_core.text_norm.
 # LINKS: M-MAGNIT; M-MAGNIT-PARSER; M-RESILIENCE; M-KIT; R-NO-FABRICATION; R-INPUT-TRUST; R-OUTPUT-PAGE-URLS.
+#        M-GROCERY-LABELS; R-MAGNIT-CONNECTOR.weighted; R-GROCERY-ADVISOR.evidence; R-GROCERY-ADVISOR.exclusions.
+# KEYWORDS: shelf step, table weight, fractional grams, disputed headings, warning clauses.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # extract_product_id: Validate a numeric Magnit goods ID or host-checked magnit.ru /product/<id> URL.
@@ -32,7 +35,9 @@ Grocery data-truth invariants enforced here (verified live 2026-12-04):
 # canonical_product_url: Build and host-check https://magnit.ru/product/<id>(-<seo_code>).
 # normalize_image_url: Accept only allowlisted HTTPS Magnit media URLs.
 # looks_like_challenge: Detect ServicePipe or WAF HTML challenge shells on non-JSON replies.
-# parse_search: Parse POST /webgate/v2/goods/search JSON into normalized items and pagination.
+# _shelf_step_g: Keep only explicit whole grams that agree with the reported shelf mass.
+# parse_search: Keep the observed storeCode separate from the request fallback (R-GROCERY-LOCATION.evidence).
+# _parse_details_blocks: Preserve named risks while suppressing disputed properties and incomplete negatives.
 # parse_card: Parse GET /webgate/v2/goods/{id}/stores/{storeCode} JSON into card detail and warnings.
 # END_MODULE_MAP
 
@@ -40,10 +45,20 @@ from __future__ import annotations
 
 import math
 import re
+from decimal import Decimal
 from typing import Any
 
 from mcp_core import resilience as R
+from mcp_core.grocery_labels import (
+    COMPOSITION_LIMIT,
+    INGREDIENT_LIMIT,
+    LabelMap,
+    label_fact,
+    label_name,
+    whole_declarations,
+)
 from mcp_core.kit import host_checked_id, page_link, url_on_hosts
+from mcp_core.text_norm import normalize_text
 
 SITE_BASE = "https://magnit.ru"
 ALLOWED_HOSTS: tuple[str, ...] = ("magnit.ru", "www.magnit.ru")
@@ -234,6 +249,24 @@ def _parse_stock(raw_item: dict[str, Any]) -> tuple[bool | None, int | None]:
     return None, None
 
 
+def _shelf_step_g(raw: object, label: str) -> int | None:
+    """A label can contradict a native step, but cannot supply one. Never truncate fractional grams."""
+    if isinstance(raw, float) and not raw.is_integer():
+        return None
+    if isinstance(raw, str) and not re.fullmatch(r"\d+(?:\s+\d{3})*", raw.strip()):
+        return None
+    grams = R.coerce_int(raw)
+    if grams is None or grams <= 0:
+        return None
+    mass_label = normalize_text(label).casefold().replace("kg", "кг").replace("g", "г")
+    mass_label = re.sub(r"(?<=\d)\s+(?=\d{3}(?!\d))", "", mass_label)  # Read 1 500 г as a single mass, not 500 г.
+    for amount, unit in _MASS_RE.findall(mass_label):
+        expected = Decimal(grams) / 1000 if unit == "кг" else grams
+        if Decimal(amount.replace(",", ".")) != expected:
+            return None
+    return grams
+
+
 def _parse_pricing_and_weight(
     raw_item: dict[str, Any],
     *,
@@ -284,10 +317,8 @@ def _parse_pricing_and_weight(
         card_unit_price_rub = None
 
     if is_weighted:
-        shelf_label = R.flatten_text(weighted.get("shelfLabel")) or "вес"
-        unit = shelf_label
-        shelf_weight = R.coerce_int(weighted.get("shelfWeight"))
-        weight_g = shelf_weight if (shelf_weight is not None and shelf_weight > 0) else None
+        unit = R.flatten_text(weighted.get("shelfLabel")) or "вес"
+        weight_g = _shelf_step_g(weighted.get("shelfWeight"), unit)
         volume_ml = None
         unit_price_label = R.flatten_text(weighted.get("unitLabel")) or ""
     else:
@@ -351,7 +382,7 @@ def parse_search(payload: Any, *, store_code: str) -> dict[str, Any]:
             is_loyalty_card=is_loyalty,
         )
         rating, rating_count, review_count = _parse_rating(raw.get("ratings"))
-        item_store = validate_store_code(_scalar_id_str(raw.get("storeCode"))) or store_code
+        item_store = validate_store_code(_scalar_id_str(raw.get("storeCode")))
         items.append(
             {
                 "product_id": pid,
@@ -364,7 +395,8 @@ def parse_search(payload: Any, *, store_code: str) -> dict[str, Any]:
                 "rating_count": rating_count,
                 "review_count": review_count,
                 "badges": badges,
-                "store_code": item_store,
+                "store_code": item_store or store_code,
+                "quoted_store_code": item_store,
                 "url": canonical_product_url(pid, seo_code) if pid else "",
                 "image": _first_image(raw.get("gallery")),
             }
@@ -384,29 +416,62 @@ def parse_search(payload: Any, *, store_code: str) -> dict[str, Any]:
     }
 
 
+_CHARACTERISTICS_LIMIT = 25
+# Only known group titles are structural. An unfamiliar group can itself be an
+# empty warning, even if the block uses a table rather than a string value.
+_DETAIL_GROUPS = {
+    "tableType": {"", "характеристики", "условия хранения"},
+    "nutritionFactsType": {"", "пищевая ценность в 100 граммах"},
+    "fsaCertificateType": {"", "документы"},
+}
+
+
 def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
     """Extract description, composition, nutrition_per_100g, brand, manufacturer, characteristics, and kg weight."""
     description = ""
     composition = ""
     brand = ""
-    manufacturer = ""
+    manufacturer_key = ""
     weight_from_table_g: int | None = None
     nutrition: dict[str, str] = {}
-    characteristics: dict[str, str] = {}
+    labels = LabelMap(_CHARACTERISTICS_LIMIT, retain_unknown=True)
 
     for block in _as_list(raw_details):
         if not isinstance(block, dict):
+            labels.incomplete = True
             continue
-        bname = (R.flatten_text(block.get("name")) or "").strip()
+        raw_name = block.get("name")
+        if raw_name is not None and not isinstance(raw_name, str):
+            labels.incomplete = True
+        bname = raw_name.strip() if isinstance(raw_name, str) else ""
         raw_btype = block.get("type")
         btype = raw_btype.strip() if isinstance(raw_btype, str) else ""
         bval = (R.flatten_text(block.get("value")) or "").strip()
+        label = label_name(bname)
 
-        if bname == "Описание" and bval and not description:
-            description = bval[:1500]
-        elif bname == "Состав" and bval and not composition:
-            composition = bval[:1000]
-        elif btype == "nutritionFactsType":
+        if label == "описание":
+            if bval and not description:
+                description = bval[:1500]
+        elif label == "состав":
+            if not isinstance(block.get("value"), str) or not bval:
+                labels.incomplete = True
+            elif composition != bval:
+                if composition or len(bval) > COMPOSITION_LIMIT:
+                    labels.incomplete = True
+                composition = (
+                    whole_declarations([composition, bval], "; ", INGREDIENT_LIMIT)
+                    if composition
+                    else bval[:COMPOSITION_LIMIT]
+                )
+        elif "value" in block or label not in _DETAIL_GROUPS.get(btype, set()):
+            # The advisor, not the parser, interprets unfamiliar standalone declarations.
+            # Do not promote a standalone negative into a new source of clearance.
+            if label_fact(label) == "trace_free":
+                labels.incomplete = True
+            else:
+                labels.add(bname, block.get("value"), limit=COMPOSITION_LIMIT)
+
+        if btype == "nutritionFactsType":
             for p in _as_list(block.get("parameters")):
                 if not isinstance(p, dict):
                     continue
@@ -416,19 +481,24 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
                     nutrition[pn] = pv
         elif btype == "tableType":
             for p in _as_list(block.get("parameters")):
-                if not isinstance(p, dict):
+                if not isinstance(p, dict) or not isinstance(p.get("name"), str):
+                    labels.incomplete = True
                     continue
-                pn = R.flatten_text(p.get("name")) or ""
+                pn = p["name"].strip()
+                # Never use last-wins or flatten a potential declaration, even if its
+                # heading does not use the usual words for traces or allergens.
+                low_pn = pn.lower()
+                if low_pn not in {"бренд", "вес, кг"}:
+                    labels.add(pn, p.get("value"), limit=COMPOSITION_LIMIT)
+                    if low_pn == "производитель" and not manufacturer_key:
+                        manufacturer_key = pn
+                    continue
                 pv = R.flatten_text(p.get("value")) or ""
                 if not pn or not pv:
                     continue
-                if len(characteristics) < 25:
-                    characteristics[pn] = pv
-                low_pn = pn.lower()
+                labels.add(pn, pv)
                 if low_pn == "бренд" and not brand:
                     brand = pv
-                elif low_pn == "производитель" and not manufacturer:
-                    manufacturer = pv
                 elif low_pn == "вес, кг" and weight_from_table_g is None:
                     try:
                         kg = float(pv.replace(",", "."))
@@ -437,11 +507,15 @@ def _parse_details_blocks(raw_details: Any) -> dict[str, Any]:
                     except ValueError:
                         pass
 
+    # Reconcile both public copies before an unreadable sibling can erase a named risk.
+    composition = labels.merge_direct("Состав", composition)
+    characteristics = labels.project()
     return {
         "description": description,
         "composition": composition,
+        "incomplete_labels": labels.incomplete,
         "brand": brand,
-        "manufacturer": manufacturer,
+        "manufacturer": characteristics.get(manufacturer_key, ""),
         "weight_from_table_g": weight_from_table_g,
         "nutrition_per_100g": nutrition,
         "characteristics": characteristics,
@@ -472,14 +546,17 @@ def parse_card(payload: Any, *, product_id: str, store_code: str) -> tuple[dict[
         is_loyalty_card=is_loyalty,
     )
     details = _parse_details_blocks(payload.get("details"))
-    if pricing["weight_g"] is None and details["weight_from_table_g"] is not None:
+    # A product specification can describe a fixed pack, not the quantity priced on a weighed shelf.
+    if not pricing["is_weighted"] and pricing["weight_g"] is None:
         pricing["weight_g"] = details["weight_from_table_g"]
 
     rating, rating_count, review_count = _parse_rating(payload.get("ratings"))
     pickup_only = payload.get("pickupOnly") if isinstance(payload.get("pickupOnly"), bool) else None
-    item_store = validate_store_code(_scalar_id_str(payload.get("storeCode"))) or store_code
+    item_store = validate_store_code(_scalar_id_str(payload.get("storeCode")))
 
     warnings: list[str] = []
+    if details["incomplete_labels"]:
+        warnings.append("info:incomplete_labels: Magnit ingredient or allergen labels are incomplete or conflicting")
     if in_stock is False:
         warnings.append("info:out_of_stock: item is currently unavailable at this Magnit store (prices set to None)")
     elif pricing["price_kind"] == "loyalty_card":
@@ -508,7 +585,8 @@ def parse_card(payload: Any, *, product_id: str, store_code: str) -> tuple[dict[
         "badges": badges,
         "nutrition_per_100g": details["nutrition_per_100g"],
         "characteristics": details["characteristics"],
-        "store_code": item_store,
+        "store_code": item_store or store_code,
+        "quoted_store_code": item_store,
         "url": canonical_product_url(pid, seo_code),
         "image": _first_image(payload.get("gallery")),
     }

@@ -33,7 +33,7 @@ Live-verified price semantics (2026-12-04, lavka.yandex.ru):
 # parse_pack_weight: Parse Russian weight/volume/count strings into typed amount, unit and weighted flag.
 # compute_unit_price: Compute normalized RUB per kg/l/piece strictly from everyday price_rub.
 # extract_prices: Enforce strict everyday vs first-order/Plus/cashback and OOS price rules.
-# parse_search_response: Map /api/v1/providers/search/v3/lavka JSON into typed items, warnings and empty flag.
+# parse_search_response: Resolve goods against the product table; distinguish broken links from zero results.
 # parse_card_response: Map /api/v1/providers/v1/product JSON with strict ID/slug verification.
 # END_MODULE_MAP
 
@@ -544,14 +544,16 @@ def parse_search_response(payload: Any, *, limit: int = 20) -> tuple[list[LavkaS
     parsed_rows: list[tuple[LavkaSearchItemOut, bool]] = []
     conditional_only_count = 0
     seen: set[str] = set()
+    missing_goods = False
     for slot in layout:
         if not isinstance(slot, Mapping) or slot.get("type") != "good":
             continue
         gid = _scalar_str(slot.get("id"))
-        if not gid or gid in seen:
+        if gid in seen:
             continue
         raw = by_id.get(gid)
         if raw is None:
+            missing_goods = True
             continue
         seen.add(gid)
         item, cond_only = _to_search_item(raw)
@@ -562,10 +564,14 @@ def parse_search_response(payload: Any, *, limit: int = 20) -> tuple[list[LavkaS
             break
 
     if not parsed_rows:
+        if missing_goods:
+            raise ValueError("Lavka layout goods did not match any cached product IDs")
         return [], [], True
 
     items = [it for it, _ in parsed_rows]
     warnings: list[str] = []
+    if missing_goods:
+        warnings.append("shape_drift: some Lavka goods could not be matched to a product ID")
     all_oos = all(it.is_available is False for it in items)
     all_cond_only = conditional_only_count == len(items)
     if all_oos:

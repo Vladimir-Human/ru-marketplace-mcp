@@ -17,15 +17,16 @@ Verified live 2026-12-04 on the owner's machine (warm Chrome CDP):
 NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Expose read-only Pyaterochka (5ka.ru) grocery search, product cards and CLI-only tri-state selfcheck over CDP.
-# SCOPE: Paced CDP browser rendering, validated TTL cache admission, ServicePipe wall detection and FastMCP wiring.
-# DEPENDS: FastMCP; mcp_core CDP/cache/errors/kit/logging/output_schema/pacing/redact/resilience/resources; parser; models_output; settings; shape_reference.
-# LINKS: M-PYATEROCHKA; M-PYATEROCHKA-PARSER; M-KIT; M-COMPARE; M-MARKETPLACE; R-PYATEROCHKA-CONNECTOR; R-NO-FABRICATION; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NAV-HOSTS.invariant.
+# PURPOSE: Expose read-only Pyaterochka search, cards and CLI-only tri-state selfcheck.
+# SCOPE: Paced CDP or controlled public projections, per-grant cache admission, ServicePipe guards and FastMCP.
+# DEPENDS: FastMCP; mcp_core providers/CDP/cache/errors/kit/logging/output_schema/pacing/redact/resilience/resources; parser; models_output; settings; shape_reference.
+# LINKS: M-PYATEROCHKA; M-PYATEROCHKA-PARSER; M-KIT; M-PROVIDERS; M-COMPARE; M-MARKETPLACE; R-PYATEROCHKA-CONNECTOR; R-NO-FABRICATION; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; R-NAV-HOSTS.invariant.
+# KEYWORDS: cache hit, rejected refresh, challenge receipt.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _polite_wait: Enforce this connector's live pacing floor via mcp_core.kit.polite_wait.
-# _reject_servicepipe_wall: Invalidate cached walls, record refusal and raise ChallengeRequiredError.
-# _cdp_render: Delegate paced browser navigation and #__NEXT_DATA__ extraction to mcp_core.kit.render_json.
+# _reject_servicepipe_wall: Evict only a cached wall; refuse both fresh and cached challenges.
+# _catalog_read, _cdp_render: Preserve the actual read channel and scope the cache to its provider grant.
 # _raise_nav_blocked: Map main-document HTTP 404/429/4xx/5xx blocks onto typed ToolErrors and host cooldowns.
 # _validate_search_items: Validate parsed search items, gating no_prices_on_page on in-stock rows.
 # pyaterochka_search: Render 5ka.ru search results, distinguish empty from drift, cache only healthy payloads.
@@ -37,6 +38,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+from collections.abc import Hashable
 from typing import Annotated, Any
 
 from fastmcp import Context, FastMCP
@@ -54,13 +56,14 @@ from mcp_core.errors import (
     raise_tool_error,
     raise_tool_error_from,
 )
-from mcp_core.kit import polite_wait, render_json
+from mcp_core.kit import CatalogSnapshot, polite_wait, render_json
 from mcp_core.logging import log_event
 from mcp_core.output_schema import apply_compact_output_schemas
 from mcp_core.pacing import Pacer, host_cooldowns
 from mcp_core.redact import redact_error_text as _redact
 from mcp_core.resources import register_reference_resources
 from mcp_core.transport.chrome_cdp import NavBlocked
+from mcp_core.transport.providers import catalog_cache_route
 from pydantic import Field
 
 from pyaterochka_connector import parser
@@ -140,10 +143,11 @@ def _validation_row(row: dict[str, Any]) -> dict[str, Any]:
     return copy_row
 
 
-def _reject_servicepipe_wall(payload: dict[str, Any], url: str) -> None:
-    """Guard fresh and cached payloads against ServicePipe challenge walls."""
+def _reject_servicepipe_wall(payload: dict[str, Any], *, cached_key: Hashable | None = None) -> None:
+    """A refresh bypasses a healthy entry without invalidating it, even on a challenge."""
     if parser.is_servicepipe_wall(payload):
-        _cache.invalidate(url)
+        if cached_key is not None:
+            _cache.invalidate(cached_key)
         _pacer.record_refusal()
         raise_tool_error(
             ChallengeRequiredError(
@@ -186,6 +190,31 @@ def _raise_nav_blocked(exc: NavBlocked, *, allow_not_found: bool = False) -> Non
             "scraping-profile Chrome, pass any ServicePipe check, then retry."
         )
     )
+
+
+async def _catalog_read(
+    url: str, ctx: Context | None, *, card: bool = False
+) -> tuple[dict[str, Any], str, Hashable | None]:
+    key, projected = catalog_cache_route("pyaterochka", url)
+    cached = _cache.get(key) if key is not None else None
+    if cached is not None:
+        _reject_servicepipe_wall(cached, cached_key=key)
+        return cached, "cache", key
+    _check_cooldown()
+    try:
+        payload = await _cdp_render(url, parser.NEXT_DATA_EXTRACT_JS, wait_ms=8000, ctx=ctx)
+    except NavBlocked as exc:
+        _raise_nav_blocked(exc, allow_not_found=card)
+        raise
+    # Report what was actually read, not a preference or a payload field. A grant
+    # or routing decision may have changed while waiting for the navigation slot.
+    snapshot = isinstance(payload, CatalogSnapshot)
+    if snapshot != projected or (key, projected) != catalog_cache_route("pyaterochka", url):
+        key = None
+    _reject_servicepipe_wall(payload)
+    if not snapshot:
+        _mark_cdp_ok()
+    return payload, "snapshot" if snapshot else "cdp", key
 
 
 def _validate_search_items(items: list[PyaterochkaSearchItemOut], raw_search: dict[str, Any]) -> list[str]:
@@ -252,20 +281,7 @@ async def pyaterochka_search(
         if not cleaned:
             raise_tool_error(BadRequestError("query must contain non-whitespace characters"))
         url = parser.build_search_url(cleaned)
-        cached = _cache.get(url)
-        if cached is not None:
-            payload, tier = cached, "cache"
-        else:
-            _check_cooldown()
-            try:
-                payload = await _cdp_render(url, parser.NEXT_DATA_EXTRACT_JS, wait_ms=8000, ctx=ctx)
-            except NavBlocked as exc:
-                _raise_nav_blocked(exc)
-            tier = "cdp"
-
-        _reject_servicepipe_wall(payload, url)
-        if tier == "cdp":
-            _mark_cdp_ok()
+        payload, tier, key = await _catalog_read(url, ctx)
         raw_search = payload.get("search_result")
         if payload.get("parse_error") is True or not isinstance(raw_search, dict):
             raise_tool_error(
@@ -287,8 +303,8 @@ async def pyaterochka_search(
                 source="pyaterochka_search",
             )
             result.meta = MetaOut(**attached["_meta"])
-            if tier == "cdp" and result.meta.healthy:
-                _cache.set(url, payload)
+            if tier != "cache" and key is not None and result.meta.healthy:
+                _cache.set(key, payload)
             return result
 
         items = parser.parse_search_products(raw_search, limit=limit)
@@ -301,8 +317,8 @@ async def pyaterochka_search(
         )
         result.meta = MetaOut(**attached["_meta"])
         # R-CACHE-VALIDATED: admit only validated healthy payloads.
-        if tier == "cdp" and result.meta.healthy:
-            _cache.set(url, payload)
+        if tier != "cache" and key is not None and result.meta.healthy:
+            _cache.set(key, payload)
         return result
     except ToolError:
         raise
@@ -352,22 +368,10 @@ async def pyaterochka_card(
             )
         # Rebuild strictly from SITE_BASE + validated digits so caller input never steers Chrome.
         url = parser.build_card_url(product_id)
-        cached = _cache.get(url)
-        if cached is not None:
-            payload, tier = cached, "cache"
-        else:
-            _check_cooldown()
-            try:
-                payload = await _cdp_render(url, parser.NEXT_DATA_EXTRACT_JS, wait_ms=8000, ctx=ctx)
-            except NavBlocked as exc:
-                _raise_nav_blocked(exc, allow_not_found=True)
-            tier = "cdp"
-
-        _reject_servicepipe_wall(payload, url)
-        if tier == "cdp":
-            _mark_cdp_ok()
+        payload, tier, key = await _catalog_read(url, ctx, card=True)
         if parser.is_card_not_found(payload):
-            _cache.invalidate(url)
+            if key is not None:
+                _cache.invalidate(key)
             raise_tool_error(NotFoundError(f"Pyaterochka product {product_id} was not found."))
 
         raw_product = payload.get("product")
@@ -398,8 +402,8 @@ async def pyaterochka_card(
             all_warnings.append(drift)
         attached = R.attach_meta(card_dict, R.bound_warnings(all_warnings), source="pyaterochka_card")
         result.meta = MetaOut(**attached["_meta"])
-        if tier == "cdp" and result.meta.healthy:
-            _cache.set(url, payload)
+        if tier != "cache" and key is not None and result.meta.healthy:
+            _cache.set(key, payload)
         return result
     except ToolError:
         raise

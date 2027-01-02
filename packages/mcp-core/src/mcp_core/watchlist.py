@@ -1,8 +1,9 @@
 """Opt-in local SQLite price-drop watchlist and alert evaluation engine.
 
 100% read-only toward marketplaces and performs ZERO disk writes unless an
-explicit ``db_path`` is supplied or ``MARKETPLACE_PRICE_HISTORY_DB`` is set in
-the environment. The ``price_watchlist`` table coexists cleanly alongside
+explicit ``db_path`` or database environment variable is set, or a native DSH
+checkout explicitly shares its history database with grocery watches.
+The ``price_watchlist`` table coexists cleanly alongside
 ``price_observations`` in the same WAL-mode SQLite database using parameterized
 SQL, microsecond UTC ISO-8601 timestamps, strict input validation, zero PII
 and OS-path-redacted error warnings on corrupt databases.
@@ -11,14 +12,15 @@ and OS-path-redacted error warnings on corrupt databases.
 # PURPOSE: R-PRICE-WATCHLIST: opt-in local SQLite watchlist storage (coexisting with price_observations)
 #          and pure price-drop alert evaluation with strict validation and corrupt-DB path redaction.
 # SCOPE: Local SQLite persistence only when opted in; zero marketplace network/browser writes; zero stdout.
-# DEPENDS: mcp_core.redact (redact_error_text, redact_url); mcp_core.source_selection (canonical);
+# DEPENDS: mcp_core.price_history (lazy path resolution); mcp_core.redact; mcp_core.source_selection (canonical);
 #          mcp_core.sources (SOURCES); stdlib collections.abc, dataclasses, datetime, ipaddress, json,
 #          math, os, pathlib, re, sqlite3, typing, urllib.parse.
 # LINKS: M-PRICE-WATCHLIST; M-CORE; M-REDACT; M-SOURCES; M-SOURCE-SELECTION; R-PRICE-WATCHLIST; R-NO-FABRICATION.
+#        M-PRICE-HISTORY; R-DSH-SETTINGS.mount.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # WatchItem/WatchWriteResult/WatchRemoveResult/WatchListResult/WatchAlert: Typed watchlist records and results.
-# resolve_watchlist_db_path: Resolve explicit path or MARKETPLACE_PRICE_HISTORY_DB env var; None disables disk I/O.
+# resolve_watchlist_db_path: Explicit path, legacy DB aliases, then native history consent; None disables disk I/O.
 # add_watch: Validate inputs strictly and insert a watchlist entry into price_watchlist (WAL mode, parameterized SQL).
 # remove_watch: Delete one watch by positive integer ID without creating a missing database file.
 # list_watches: Read all watches without creating a missing database file; safe on corrupt DBs.
@@ -208,7 +210,8 @@ def _validate_target_price(value: Any) -> float:
 
 
 def _validate_query(query: Any) -> str:
-    if not isinstance(query, str) or any(ch in query for ch in ("\x00", "\r", "\n")):
+    # Reject C0/DEL/C1 before strip() can silently remove them. Other spaces are not controls.
+    if not isinstance(query, str) or re.search(r"[\x00-\x1f\x7f-\x9f]", query):
         raise ValueError("query must be a single-line string without control characters")
     cleaned = query.strip()
     if not (_MIN_QUERY_LEN <= len(cleaned) <= _MAX_QUERY_LEN):
@@ -305,7 +308,7 @@ def _validate_watch_id(watch_id: Any) -> int:
 
 
 def resolve_watchlist_db_path(db_path: str | Path | None = None) -> Path | None:
-    """Resolve explicit ``db_path`` or ``MARKETPLACE_PRICE_HISTORY_DB``; returns None when opt-in is off."""
+    """Resolve a watchlist opt-in without probing the filesystem or creating a database."""
     if db_path is not None:
         if isinstance(db_path, bool) or not isinstance(db_path, (str, Path)):
             raise ValueError("db_path must be a filesystem path string, Path or None")
@@ -325,7 +328,20 @@ def resolve_watchlist_db_path(db_path: str | Path | None = None) -> Path | None:
         if "\x00" in env_val:
             raise ValueError(f"{env_name} must not contain NUL bytes")
         return Path(env_val)
-    return None
+
+    # R-DSH-SETTINGS.mount: history alone never grants watchlist storage to an existing client.
+    # Only the explicitly opted-in child may use the same default as price observations.
+    if os.environ.get("MARKETPLACE_DSH_WATCHLIST_HISTORY") != "1" or os.environ.get("MARKETPLACE_GROCERY_TOOLS") != "1":
+        return None
+    from mcp_core.price_history import resolve_history_db_path
+
+    try:
+        target = resolve_history_db_path()
+    except (OSError, RuntimeError):  # No resolvable home; never fall back to the checkout.
+        return None
+    if target is None or not target.is_absolute() or ".." in target.parts or str(target).startswith(("//", "\\\\")):
+        return None
+    return target
 
 
 def _redact_db_error(exc: BaseException, db_path: Path) -> str:
@@ -531,7 +547,7 @@ def remove_watch(db_path: str | Path | None, watch_id: int) -> WatchRemoveResult
 
 # START_CONTRACT: list_watches
 # PURPOSE: R-PRICE-WATCHLIST: list stored watches read-only without creating a missing database file.
-# INPUTS: Optional db_path (falls back to MARKETPLACE_PRICE_HISTORY_DB).
+# INPUTS: Optional db_path, otherwise the opt-ins in resolve_watchlist_db_path.
 # OUTPUTS: WatchListResult with WatchItem tuple, enabled flag and redacted warning on corrupt DB.
 # SIDE_EFFECTS: Zero disk writes when disabled or when DB file does not yet exist.
 def list_watches(db_path: str | Path | None = None) -> WatchListResult:

@@ -294,6 +294,65 @@ async def test_drain_blocks_new_operations_but_does_not_kill_an_active_one(manag
     assert (await env.manager.stop_browser())["ok"]
 
 
+@pytest.mark.req("R-MANAGED-LIFECYCLE.shutdown")
+@pytest.mark.parametrize("publication_error", [False, True])
+async def test_worker_owns_registration_and_settles_dequeued_read(managed, monkeypatch, publication_error):
+    monkeypatch.setenv("CHROME_CHALLENGE_HANDOFF_S", "60")
+    manager = managed.manager
+    opened = []
+
+    @asynccontextmanager
+    async def page(url, *args, **kwargs):
+        opened.append(url)
+        try:
+            yield SimpleNamespace(url=url)
+        finally:
+            managed.events.append("tab")
+
+    async def reveal(page):
+        return False
+
+    async def read(page):
+        return {"challenge": "wall"}
+
+    def request():
+        return browser_handoff.read_with_handoff(
+            url="https://shop.test/product",
+            wait_ms=0,
+            scope="client",
+            operation="op",
+            read=read,
+            challenge=lambda data: data["challenge"],
+            allowed_hosts={"shop.test"},
+        )
+
+    monkeypatch.setattr(chrome_cdp, "open_page", page)
+    monkeypatch.setattr(chrome_cdp, "reveal_owned_page", reveal)
+    try:
+        _, expiry = await request()
+        assert expiry
+        if publication_error:
+            publish = manager._Operation.publish
+
+            def fail_return_to_active(op, handoff_until=None):
+                if op.task is asyncio.current_task() and op.identity and handoff_until is None:
+                    raise OSError("registration unavailable")
+                publish(op, handoff_until)
+
+            monkeypatch.setattr(manager._Operation, "publish", fail_return_to_active)
+            with pytest.raises(OSError, match="registration unavailable"):
+                await asyncio.wait_for(request(), 2)
+            assert not browser_handoff._leases
+        else:
+            assert len(manager.inspect_browser().public()["handoff_remaining_s"]) == 1
+            assert (await asyncio.wait_for(request(), 2))[1] == expiry
+        assert len(opened) == 1
+    finally:
+        await browser_handoff.close_handoffs()
+    assert managed.events == ["tab"]
+    assert not list(managed.root.glob("lease-*.json"))
+
+
 @pytest.mark.req("R-MANAGED-LIFECYCLE.shutdown", "R-MANAGED-LIFECYCLE.diagnostics")
 async def test_retained_worker_releases_own_tab_before_browser_close(managed, monkeypatch):
     env = managed

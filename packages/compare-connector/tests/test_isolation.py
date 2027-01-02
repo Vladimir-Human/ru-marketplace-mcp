@@ -2,14 +2,27 @@
 
 Uses injected fake clocks and asyncio.Event gates — zero flaky sleeps.
 """
+# START_MODULE_CONTRACT
+# PURPOSE: Protect healthy offers and preserve the reason a sibling failed.
+# SCOPE: Offline compare_prices calls with stubbed searches and in-memory cooldowns.
+# DEPENDS: pytest, asyncio, json, FastMCP ToolError, compare_connector, mcp_core.
+# LINKS: M-COMPARE-ISOLATION; M-COMPARE-SOURCE-ERROR; R-CACHE-AND-FAULT-ISOLATION; R-CHALLENGE-ACTION.
+# KEYWORDS: breaker, partial results, rate_limited, challenge_required, UTC rollover.
+# END_MODULE_CONTRACT
+# START_MODULE_MAP
+# FakeClock, _stub_sources: Control time and marketplace responses.
+# _compare_blocked_source: Check the source diagnostic and healthy offer together.
+# END_MODULE_MAP
 
 from __future__ import annotations
 
 import asyncio
+import json
 
 import pytest
 from compare_connector import isolation, server
-from compare_connector.models_output import MarketOffer
+from compare_connector.models_output import MarketOffer, SourceOutcome
+from fastmcp.exceptions import ToolError
 from mcp_core.errors import RateLimitedError, raise_tool_error
 from mcp_core.pacing import HostCooldowns, host_cooldowns
 from mcp_core.transport.cdp_budget import NavigationBudget
@@ -224,3 +237,65 @@ async def test_unexpected_error_in_one_source_never_corrupts_sibling_offers_or_t
     assert outcomes["yandex_market"].observed_at.endswith("Z")
     assert outcomes["ozon"].status == "error"
     assert outcomes["ozon"].observed_at == ""
+
+
+# START_BLOCK_RECOVERY_METADATA
+async def _compare_blocked_source(monkeypatch: pytest.MonkeyPatch, **payload: object) -> SourceOutcome:
+    async def wb(query, limit):
+        return [_offer("wildberries", 500.0)]
+
+    async def blocked(query, limit):
+        raise ToolError(json.dumps(payload))
+
+    _stub_sources(monkeypatch, {"wildberries": wb, "taobao": blocked})
+    result = await server.compare_prices("kettle", sources=["wildberries", "taobao"])
+
+    assert result.complete is False
+    assert result.sources_ok == ["wildberries"]
+    assert [(offer.source, offer.price_rub) for offer in result.offers] == [("wildberries", 500.0)]
+    assert result.cheapest is not None and result.cheapest.price_rub == 500.0
+    outcomes = {o.source: o for o in result.source_outcomes}
+    assert outcomes["wildberries"].observed_at.endswith("Z")
+    failed = outcomes["taobao"]
+    assert (failed.error_code, failed.status, failed.detail) == (payload["error"], "blocked", payload["message"])
+    assert failed.retryable is True
+    assert failed.observed_at == ""
+    return failed
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.recovery")
+async def test_retry_delay_overflow_preserves_rate_limit(monkeypatch):
+    failed = await _compare_blocked_source(
+        monkeypatch, error="rate_limited", message="Source paused", retry_after_s=10**400, retryable_now=False
+    )
+    assert failed.retry_after_s is None
+    assert failed.retryable_now is False
+    assert failed.requires_user_action is False
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.recovery", "R-CHALLENGE-ACTION")
+@pytest.mark.parametrize("expiry", ["0001-01-01T00:00:00+01:00", "9999-12-31T23:59:59-01:00"])
+async def test_utc_expiry_overflow_preserves_human_action(monkeypatch, expiry):
+    failed = await _compare_blocked_source(
+        monkeypatch,
+        error="challenge_required",
+        message="Captcha required",
+        challenge_type="captcha",
+        retry_after_s=17.5,
+        retryable_now=False,
+        retry_when="after_user_confirmation",
+        user_action="Run marketplace-mcp unblock taobao",
+        handoff_expires_at=expiry,
+        handoff_id="valid_handoff_1234",
+    )
+    assert failed.requires_user_action is True
+    assert failed.challenge_type == "captcha"
+    assert failed.user_action == "Run marketplace-mcp unblock taobao"
+    assert failed.retryable_now is False
+    assert failed.retry_when == "after_user_confirmation"
+    assert failed.retry_after_s == 17.5
+    assert failed.handoff_expires_at is None
+    assert failed.handoff_id is None
+
+
+# END_BLOCK_RECOVERY_METADATA

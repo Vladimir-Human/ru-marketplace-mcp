@@ -8,9 +8,9 @@ healthy marketplaces answering beside it. This module owns:
     breaker. An already paused source returns a structured ``rate_limited``
     ``SourceOutcome`` immediately (``elapsed_ms=0``, ``observed_at=""``) with
     zero upstream I/O.
-  * **Post-failure cooldown propagation**: when a source reports
-    ``error_code="rate_limited"`` with a positive ``retry_after_s``, record it
-    so follow-up comparison calls fast-fail until the cooldown expires.
+  * **Cooldown propagation**: apply each success or timed rate limit once on
+    receipt. Waiting for a sibling must not clear a newer refusal or restart
+    the refused source’s clock.
   * **Per-source & overall gather isolation**: each active source runs in its
     own task with its per-source ceiling, preserves its own ``observed_at``
     timestamp on completion, and cancels cleanly under an optional overall
@@ -21,11 +21,12 @@ healthy marketplaces answering beside it. This module owns:
 # SCOPE: Async task orchestration and source outcome shaping; no ranking/decision logic, no direct HTTP/CDP calls, no stdout.
 # DEPENDS: mcp_core.errors,logging,pacing,sources,tracing,transport.cdp_budget; compare_connector.adapt,models_output,source_error; stdlib asyncio,contextlib,contextvars,datetime,math,time,collections.abc.
 # LINKS: M-COMPARE-ISOLATION; M-COMPARE; M-COMPARE-SOURCE-ERROR; M-TRACING; M-PACING; M-CDP-BUDGET; R-TRACING.stages; R-CACHE-AND-FAULT-ISOLATION.compare-isolation; R-CACHE-AND-FAULT-ISOLATION.cooldown-propagation; R-COMPARE-PRICE-CONTEXT; R-COMPARE-FOREIGN-DETAIL.
+# KEYWORDS: late sibling, retry window, skipped dispatch, task cancellation.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # parse_optional_timeout: Parse an optional positive finite timeout env var.
 # preflight_outcome: Fast-fail a source already in host cooldown or open CDP breaker before spawning it.
-# record_outcome_cooldown: Propagate rate_limited retry_after_s into shared HostCooldowns and clear on ok.
+# record_outcome_cooldown: Apply a new receipt once, ignoring skipped dispatches and copies already handled.
 # _run_adapter, begin_normalization: Split a successful native read from the real conversion until the adapter returns.
 # run_isolated_source: Run one source under its per-source timeout with pre-flight fast-fail and structured outcome shaping.
 # gather_sources: Fan out active sources concurrently with pre-flight fast-fail, optional overall budget, and clean task cancellation.
@@ -115,21 +116,20 @@ def preflight_outcome(
         retry_after_s=retry_after,
         reason=best_reason,
     )
-    return (
-        SourceOutcome(
-            source=source,
-            status="blocked",
-            detail=f"skipped before query: {source} cooling down ({best_host}, {retry_after:g}s remaining)",
-            error_code=ErrorCode.RATE_LIMITED.value,
-            retryable=True,
-            retry_after_s=retry_after,
-            retryable_now=False,
-            retry_when="after_cooldown",
-            elapsed_ms=0,
-            observed_at="",
-        ),
-        [],
+    outcome = SourceOutcome(
+        source=source,
+        status="blocked",
+        detail=f"skipped before query: {source} cooling down ({best_host}, {retry_after:g}s remaining)",
+        error_code=ErrorCode.RATE_LIMITED.value,
+        retryable=True,
+        retry_after_s=retry_after,
+        retryable_now=False,
+        retry_when="after_cooldown",
+        elapsed_ms=0,
+        observed_at="",
     )
+    outcome._dispatch_skipped = True
+    return outcome, []
 
 
 def record_outcome_cooldown(
@@ -138,18 +138,22 @@ def record_outcome_cooldown(
     *,
     cooldowns: HostCooldowns | None = None,
 ) -> None:
-    """Propagate a rate-limited outcome's cooldown into shared state, or clear on ok."""
+    """Apply a new source receipt once, whether isolated directly or returned by a custom runner."""
+    if outcome._dispatch_skipped or outcome._cooldown_recorded:
+        return
     active_cooldowns = host_cooldowns() if cooldowns is None else cooldowns
     if outcome.status == "ok":
         active_cooldowns.clear_source(source)
-        return
-    if (
+    elif (
         outcome.error_code == ErrorCode.RATE_LIMITED.value
         and outcome.retry_after_s is not None
         and math.isfinite(outcome.retry_after_s)
         and outcome.retry_after_s > 0
     ):
         active_cooldowns.record_source(source, outcome.retry_after_s, reason="rate_limited", status_code=429)
+    else:
+        return
+    outcome._cooldown_recorded = True
 
 
 # END_BLOCK_FAST_FAIL
@@ -304,7 +308,7 @@ async def _drain_cancelled(tasks: Sequence[asyncio.Task[tuple[SourceOutcome, lis
 # PURPOSE: Execute active marketplace sources concurrently with pre-flight fast-fail, optional overall budget, and clean cancellation.
 # INPUTS: Ordered source names, per-source async runner, optional overall gather timeout, optional cooldowns/budget overrides.
 # OUTPUTS: List of (SourceOutcome, list[MarketOffer]) matching the exact order of ``names``.
-# SIDE_EFFECTS: Spawns per-source tasks, cancels slow/abandoned tasks cleanly, and propagates rate-limit cooldowns.
+# SIDE_EFFECTS: Account for each receipt inside its task, trace skipped dispatches, cancel slow/abandoned tasks cleanly.
 # END_CONTRACT: gather_sources
 async def gather_sources(
     names: Sequence[str],
@@ -321,15 +325,27 @@ async def gather_sources(
     overall_expired = False
 
     async def _invoke(source_name: str) -> tuple[SourceOutcome, list[MarketOffer]]:
-        with span("source.request", source=source_name) as request:
-            try:
-                outcome, offers = await runner(source_name)
-            except asyncio.CancelledError:
-                if overall_expired:
-                    request.set_status("timeout", error_code="timeout")
-                raise
-            request.set_status(outcome.status, error_code=outcome.error_code, challenge_type=outcome.challenge_type)
-            return outcome, offers
+        try:
+            with span("source.request", source=source_name) as request:
+                try:
+                    outcome, offers = await runner(source_name)
+                except asyncio.CancelledError:
+                    if overall_expired:
+                        request.set_status("timeout", error_code="timeout")
+                    raise
+                if outcome._dispatch_skipped:
+                    request.set_status("skipped", error_code=outcome.error_code)
+                else:
+                    request.set_status(
+                        outcome.status, error_code=outcome.error_code, challenge_type=outcome.challenge_type
+                    )
+        except Exception as exc:
+            # Let the request span classify the original exception before shaping the custom runner’s reply.
+            elapsed_ms = round((time.monotonic() - started) * 1000)
+            outcome = SourceOutcome(source=source_name, **_source_error(exc), elapsed_ms=elapsed_ms)
+            offers = []
+        record_outcome_cooldown(source_name, outcome, cooldowns=cooldowns)
+        return outcome, offers
 
     for name in dict.fromkeys(names):
         skipped = preflight_outcome(name, cooldowns=cooldowns, budget=budget)
@@ -397,12 +413,9 @@ async def gather_sources(
                     detail=f"unexpected {type(exc).__name__}",
                     elapsed_ms=elapsed_ms,
                 )
-            record_outcome_cooldown(name, outcome, cooldowns=cooldowns)
             results[name] = (outcome, [])
             continue
-        outcome, offers = task.result()
-        record_outcome_cooldown(name, outcome, cooldowns=cooldowns)
-        results[name] = (outcome, offers)
+        results[name] = task.result()
 
     return [(results[name][0], list(results[name][1])) for name in names]
 

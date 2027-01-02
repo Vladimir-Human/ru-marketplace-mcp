@@ -1,4 +1,17 @@
-"""Offline tests for Youla.ru MCP server tools, transport errors, validated cache and selfcheck."""
+"""Offline tests for Youla.ru MCP server tools, transport errors, validated cache and selfcheck.
+
+START_MODULE_CONTRACT
+PURPOSE: Verify read-only Youla public tools and selfcheck with local transport replies.
+SCOPE: Input validation, listing identity, cache recovery, errors and price health.
+DEPENDS: pytest; FastMCP; httpx; mcp_core.cache,offer_context,pacing; youla_connector.server.
+LINKS: M-YOULA; R-YOULA-CONNECTOR; R-CACHE-VALIDATED.recovery; R-SELFCHECK-GATES-PRICE.
+END_MODULE_CONTRACT
+START_MODULE_MAP
+_reset_state: Isolate the cache, limiter and host cooldowns.
+test_card_rejects_foreign_listing_before_cache: Verify identity, recovery and reuse through youla_card.
+test_selfcheck_*: Check diagnostics separately from the public cache.
+END_MODULE_MAP
+"""
 
 from __future__ import annotations
 
@@ -200,6 +213,43 @@ async def test_error_classification(
     with pytest.raises(ToolError) as caught:
         await server.youla_search(query="ноутбук")
     assert json.loads(str(caught.value))["error"] == expected_code
+
+
+@pytest.mark.req("R-YOULA-CONNECTOR", "R-CACHE-VALIDATED.recovery", "R-OFFER-FRESHNESS.cache")
+@pytest.mark.parametrize("refresh", [False, True], ids=["cold", "refresh"])
+async def test_card_rejects_foreign_listing_before_cache(refresh: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A well-formed listing for another ID must neither escape nor replace a verified card."""
+    from mcp_core.offer_context import observe_offers
+
+    requested = "ab" * 12
+    ref = f"https://youla.ru/p{requested}"
+    matching = {"id": requested.upper(), "name": "ACME X100", "price": 4500000, "is_published": True}
+    listing = matching
+    calls: list[str] = []
+
+    async def fake_raw(method: str, url: str, **kwargs: Any) -> tuple[int, str]:
+        assert method == "GET"
+        calls.append(url)
+        return 200, json.dumps({"data": listing})
+
+    monkeypatch.setattr(server, "_request_raw", fake_raw)
+    if refresh:
+        assert (await server.youla_card(ref)).price_rub == 45000.0
+
+    listing = {"id": "cd" * 12, "name": "ACME X200", "price": 468800, "is_published": True}
+    with observe_offers(refresh=refresh), pytest.raises(ToolError) as caught:
+        await server.youla_card(ref)
+    error = json.loads(str(caught.value))
+    assert error["error"] == "parser_drift" and error["retryable"] is False
+    assert error["provider"] == "youla"
+
+    listing = matching
+    recovered = await server.youla_card(ref)
+    assert recovered.item_id == requested and recovered.price_rub == 45000.0
+    assert recovered.meta.healthy is True
+    assert (await server.youla_card(requested)).item_id == requested
+    assert calls == [f"{server.CARD_API_BASE}/{requested}"] * 2
+    assert server._cache.stats.expirations == 0
 
 
 async def test_rejected_response_never_poisons_cache(monkeypatch: pytest.MonkeyPatch) -> None:

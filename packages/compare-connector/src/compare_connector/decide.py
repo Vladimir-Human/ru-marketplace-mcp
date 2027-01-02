@@ -15,8 +15,11 @@ architecture gate's pure list.
 # SCOPE: Pure decisions over the results a comparison gathered; no source access, no browser, no model, no stdout.
 # REQUIREMENTS: R-COMPARE-RELEVANCE-BOUNDARIES; R-COMPARE-BUNDLE-NOUN-PHRASES; R-COMPARE-OWN-CHARGING-CASE; R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-VARIANT-IDENTITY; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE; R-OZON-CUSTOMS-DUTY; R-COMPARE-MODEL-TOKENS; R-COMPARE-COMPARABLE-OUTLIER; R-COMPARE-DEEP-TRAPS; R-NO-FABRICATION; R-COMPARE-PRICE-CONTEXT; R-INTERFACE-GUARDS.output-size.
 # DEPENDS: compare_connector.customs; compare_connector.identity; compare_connector.models_output (CompareResponse, MarketOffer, SourceOutcome); compare_connector.unit_price; mcp_core.logging (stderr events); mcp_core.text_norm; stdlib datetime, json, math, re, collections.abc, dataclasses, typing.
+#          compare_connector.conditional_summary for presentation labels only.
 # SCHEMA: CompareResponse keeps its fields, types and meanings; this module only fills them.
 # LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-UNIT-PRICE; M-COMPARE-DECIDE; M-LOGGING; R-STDOUT; R-NO-MCP-LOGGING; R-COMPARE-DEEP-TRAPS; R-COMPARE-HARDWARE-VARIANTS; R-COMPARE-LANDED-DUTY; R-COMPARE-UNIT-PRICE.
+#        M-COMPARE-CONDITIONAL-SUMMARY; R-YANDEX-PAY-WORDING.text.
+# KEYWORDS: Yandex Pay, grocery discounts, first order, ambiguous subscription.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # ResponseOptions: Carry what the tool knew before the gather into the decision.
@@ -26,6 +29,7 @@ architecture gate's pure list.
 # _has_unrequested_marker: Match Unicode words/phrases after occurrence-local bundle/negation checks.
 # _mask_own_charging_case: Blank a charging case the title names as part of the device, keep one it sells.
 # _looks_like_an_accessory/_looks_like_another_condition: Share relevance rules for warnings and comparability.
+# _fixed_pack_quantities: Retain explicit mass and volume separately from the title and order step.
 # _is_comparable_offer: Share like-for-like comparability between build_response and pick_card_candidate.
 # _size_mismatch_warning: Name the excluded offers and the asked sizes once per call.
 # _relevance_warnings: Flag a cheapest offer that probably answers a different question; name skipped outliers.
@@ -34,7 +38,7 @@ architecture gate's pure list.
 # _comparable_outlier_warning: Name the skipped offers and the chosen one's price.
 # _valid_price/_ranks_in_rubles: Enforce positive finite everyday RUB ranking.
 # ConditionalPriceDecision: What one offer's everyday and conditional prices say about its rank.
-# decide_conditional_price: The one rule for an everyday price beside a conditional one.
+# decide_conditional_price: Preserve everyday ranking and distinguish known payment terms from mixed grocery prices.
 # _conditional_price_note: Name the excluded amount, not the offer whose everyday price may still rank.
 # pick_card_candidate: The cheapest comparable tile worth one card read (numeric id, positive finite amount).
 # _mixed_regions_notes: Name the regions when answered sources priced in different ones.
@@ -56,6 +60,7 @@ from mcp_core.logging import log_event
 from mcp_core.sources import BY_NAME
 from mcp_core.text_norm import normalize_text
 
+from compare_connector.conditional_summary import format_condition_label
 from compare_connector.customs import apply_aliexpress_customs
 from compare_connector.identity import (
     colors_conflict,
@@ -117,13 +122,13 @@ def _dedupe(offers: Iterable[MarketOffer]) -> list[MarketOffer]:
     survives. Offers with no product_id cannot be compared this way and are all
     kept: dropping them on a blank key would silently merge distinct listings.
     """
-    seen: set[tuple[str, str, str]] = set()
+    seen: set[tuple[str, str, str, str]] = set()
     out: list[MarketOffer] = []
     for offer in offers:
         if not offer.product_id:
             out.append(offer)
             continue
-        key = (offer.source, offer.product_id, offer.variant_id)
+        key = (offer.source, offer.store_key, offer.product_id, offer.variant_id)
         if key in seen:
             continue
         seen.add(key)
@@ -603,6 +608,8 @@ def _ranks_in_rubles(offer: MarketOffer) -> bool:
     their existing treatment; no missing, non-positive, non-finite price or
     foreign currency may rank.
     """
+    if offer.in_stock is False and (spec := BY_NAME.get(offer.source)) and spec.condition_on_card:
+        return False  # A reserved or closed classified remains visible, not purchasable.
     return _valid_price(offer.price_rub) and offer.currency == "rub" and offer.price_kind in (None, "", "regular")
 
 
@@ -614,8 +621,7 @@ def _conditional_price_note(source: str, product_id: str, price: float, kind: st
     elif kind == "card":
         condition = "Ozon card" if source == "ozon" else "card"
     elif kind == "subscription":
-        # Yandex's yaBank price: paying with Yandex Pay («Пэй»), earlier Yandex Plus (audit 2026-11-17).
-        condition = "paying with Yandex Pay" if source == "yandex_market" else "paid subscription"
+        condition = "paying with Yandex Pay" if source == "yandex_market" else format_condition_label(source, kind)
     return (
         f"conditional_price: {source}/{product_id or '?'}: {price:g} {currency.upper()} "
         f"requires {condition}; not ranked"
@@ -671,7 +677,9 @@ def decide_conditional_price(
         return ConditionalPriceDecision(None, note)
     if conditional >= everyday:
         return ConditionalPriceDecision(everyday, None)
-    label = "Yandex Pay" if (source, kind) == ("yandex_market", "subscription") else kind
+    label = kind
+    if kind == "subscription" and source in {"yandex_market", "yandex_eda", "lavka"}:
+        label = format_condition_label(source, kind)
     note = f"info:conditional_price_available: {source}/{product_id or '?'}: {conditional:g} {currency.upper()} with {label}"
     return ConditionalPriceDecision(everyday, note)
 
@@ -694,6 +702,25 @@ def customs_duty_note(product_id: str, everyday_price_rub: float, duty_rub: floa
     )
 
 
+_RENTAL = _marker_pattern(("аренда", "аренду", "аренды", "прокат", "rent", "rental"))
+_NO_RENTAL = re.compile(
+    rf"(?<!\w)(?:не|без|кроме|not|no|without)[\s-]+(?:(?:a|for)[\s-]+)?{_RENTAL.pattern}", re.IGNORECASE
+)
+
+
+def _fixed_pack_quantities(offer: MarketOffer) -> dict[UnitName, float]:
+    """Compare an explicit retail pack, never a weighing step or a price denominator."""
+    terms = offer.sale_terms
+    if terms.basis != "pack" or terms.ambiguous_pack:
+        return {}
+    stated: dict[UnitName, float] = {}
+    fields: tuple[tuple[UnitName, float | None], ...] = (("kg", terms.weight_g), ("l", terms.volume_ml))
+    for unit, amount in fields:
+        if amount is not None and type(amount) in (int, float) and 0 < amount <= 1e12:
+            stated[unit] = amount / 1000
+    return stated
+
+
 def _is_comparable_offer(
     offer: MarketOffer,
     query: str,
@@ -709,9 +736,17 @@ def _is_comparable_offer(
     quantity_excluded: list[dict[UnitName, float]] | None = None,
 ) -> bool:
     """Whether an offer passes every like-for-like check for cheapest_comparable and card selection."""
-    if _looks_like_an_accessory(offer.title, query) or _looks_like_another_condition(offer.title, query):
+    # An access condition (including a negation) is not a required word in the product model.
+    model_query = _NO_RENTAL.sub(" ", query)
+    marker_query = query
+    if offer.is_rental:
+        if not _RENTAL.search(model_query):
+            return False
+        model_query = _RENTAL.sub(" ", model_query)
+        marker_query = f"{query} аренда прокат"
+    if _looks_like_an_accessory(offer.title, marker_query) or _looks_like_another_condition(offer.title, query):
         return False
-    if model_mismatch(query, offer.title, offer.brand) or _condition_unstated(offer.source, query):
+    if model_mismatch(model_query, offer.title, offer.brand) or _condition_unstated(offer.source, query):
         return False
     if lists_sizes(offer.title) or (lists_models(offer.title) and not query_lists_models):
         return False
@@ -731,11 +766,12 @@ def _is_comparable_offer(
             color_excluded.append(title_colors)
         return False
     if query_quantities:
-        title_quantities = extract_quantities(offer.title)
-        if quantities_conflict(query_quantities, title_quantities):
-            if quantity_excluded is not None:
-                quantity_excluded.append(title_quantities)
-            return False
+        # Neither a matching title nor a matching native field cancels a contradiction in the other.
+        for stated in (extract_quantities(offer.title), _fixed_pack_quantities(offer)):
+            if quantities_conflict(query_quantities, stated):
+                if quantity_excluded is not None:
+                    quantity_excluded.append(stated)
+                return False
     return True
 
 
@@ -921,10 +957,16 @@ def _fit_answer(response: CompareResponse, limit: int = ANSWER_CHAR_LIMIT) -> Co
     size = _json_size(response)
     if size <= limit:
         return response
+    # Do not evict a previously affordable offer just to repeat missing clocks on every row.
+    response = response.compact_receipts()
+    wire = response.model_dump(mode="json")
+    size = len(json.dumps(wire, ensure_ascii=False))
+    if size <= limit:
+        return response
     offers = list(response.offers)
     # json.dumps joins list items with ", ": each offer costs its JSON plus 2, and so
     # does the note (sized at its longest count) in the warnings list.
-    costs = [_json_size(offer) + 2 for offer in offers]
+    costs = [len(json.dumps(row, ensure_ascii=False)) + 2 for row in wire["offers"]]
     size += len(json.dumps(_omitted_note(response.total_offers, response.total_offers, limit), ensure_ascii=False)) + 2
     while offers and size > limit:
         offers.pop()
