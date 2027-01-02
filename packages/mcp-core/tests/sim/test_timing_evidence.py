@@ -81,3 +81,36 @@ def test_post_count_is_not_the_scripted_refusal_count():
             conn.close()
         evidence = server.timing(started, time.monotonic() - started)
         assert evidence["posts"] == 2 and evidence["scripted_post_403"] == 1
+
+
+@pytest.mark.req("R-CDP-SIM-INFRA.timing")
+def test_timing_ignores_background_requests_but_keeps_real_post_attempts():
+    with FixtureServer() as server:
+        origin = "scenario.example.invalid"
+        server.route(origin, "/case", Reply(None, status=403), method="POST")
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE  # Test certificate on loopback only.
+        conn = http.client.HTTPSConnection("127.0.0.1", server.port, context=context, timeout=3)
+
+        def send(host, method, path, expected):
+            conn.request(method, path, headers={"Host": host})
+            response = conn.getresponse()
+            assert response.status == expected
+            response.read()
+
+        try:
+            send(origin, "POST", "/case", 403)  # A real response, but before the measured call.
+            started = time.monotonic()
+            send("unrelated.invalid", "POST", "/case", 404)
+            send(origin, "GET", "/other", 404)
+            send(origin, "POST", "/case", 403)
+            elapsed = time.monotonic() - started
+            send(origin, "POST", "/case", 403)  # After the measured call.
+        finally:
+            conn.close()
+        facts = server.timing(started, elapsed)
+        assert len(server.requests) == 5  # No filtering of the actual evidence ledger.
+        assert facts["posts"] == facts["scripted_post_403"] == 1
+        assert "first_get_ms" not in facts
+        assert 0 <= facts["first_post_ms"] <= facts["total_ms"]
