@@ -4615,6 +4615,8 @@
     <test file="packages/compare-connector/tests/test_review_signals.py" name="TestReviewSignalsPurityAndPii::test_empty_input_returns_honest_zeros_and_no_fabricated_score" requirements="R-REVIEW-SIGNALS.pure-transparent" />
     <test file="packages/compare-connector/tests/test_review_signals.py" name="TestShortFiveStarAndRatingSkew::test_detects_bimodal_one_star_spike_and_five_star_saturation" requirements="R-REVIEW-SIGNALS.pure-transparent" />
     <test file="packages/compare-connector/tests/test_review_signals.py" name="TestShortFiveStarAndRatingSkew::test_detects_zero_text_and_ultra_short_five_star_inflation" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_text_storage.py" name="test_contact_runs_are_masked_before_preview_truncation" requirements="R-REVIEW-SIGNALS.pure-transparent" />
+    <test file="packages/compare-connector/tests/test_review_text_storage.py" name="test_matching_keeps_one_copy_of_canonical_text" requirements="R-REVIEW-SIGNALS.text" />
   </requirement>
   <requirement id="R-SCHEMA-LIMITS" kind="requirement" state="tested">
     <test file="packages/cian-connector/tests/test_input_schema.py" name="test_the_advertised_schema_states_the_room_enum" requirements="R-SCHEMA-LIMITS" title="The closed set of room counts is an enum in the schema." />

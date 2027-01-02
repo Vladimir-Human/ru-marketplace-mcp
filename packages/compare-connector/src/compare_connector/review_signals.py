@@ -23,6 +23,7 @@ topic counts so callers and users can inspect the underlying evidence directly.
 # RatingSkewSignals: Star counts, shares, moments and bimodal/saturation/1-star-spike indicators.
 # DefectTopicCount: Recurring defect topic mention count, low-rating count and review indices.
 # ReviewSignalsReport: Top-level transparent statistical report over a review batch.
+# _review_text: Prepare display and matching text once; keep the full Unicode path for noncanonical fields.
 # _candidate_group_pairs: Bound possible Jaccard overlap before computing exact scores (R-REVIEW-SIGNALS.exact-filter).
 # analyze_review_signals: Pure entry point computing all five signal groups deterministically.
 # END_MODULE_MAP
@@ -66,6 +67,9 @@ DEFAULT_ULTRA_SHORT_MAX_CHARS = 20
 _MAX_INDICES_PER_TOPIC = 25
 _MAX_PREVIEW_CHARS = 120
 
+# This subset of word characters is already invariant under NFKC and casefold.
+# Only spaces can need collapsing. In particular ё is outside а-я and still folds to е.
+_PLAIN_WORDS = re.compile(r"[a-zа-я0-9_ ]*")
 _INVISIBLE_UNICODE_RE = re.compile(r"[\u00ad\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 _NON_WORD_RE = re.compile(r"[^\w\s]", re.UNICODE)
 _NEGATION_BEFORE_RE = re.compile(
@@ -409,16 +413,28 @@ def _parse_review_date(raw: Any) -> tuple[dt.date | None, bool]:
     return None, True
 
 
-def _extract_review_text(data: Mapping[str, Any]) -> str:
+def _review_text(data: Mapping[str, Any]) -> tuple[str, str]:
     # Read ONLY review content fields — NEVER author/nickname/name/phone/email (R-NO-PERSONAL-DATA).
     parts: list[str] = []
+    plain = True
     for key in ("text", "comment", "pros", "positive", "cons", "negative"):
-        val = data.get(key)
-        if isinstance(val, str):
-            cleaned = _INVISIBLE_UNICODE_RE.sub("", unicodedata.normalize("NFKC", val)).strip()
-            if cleaned:
-                parts.append(cleaned)
-    return " ".join(" ".join(parts).split())
+        value = data.get(key)
+        if not isinstance(value, str):
+            continue
+        if type(value) is str and _PLAIN_WORDS.fullmatch(value):
+            cleaned = value.strip()
+        else:
+            plain = False
+            cleaned = _INVISIBLE_UNICODE_RE.sub("", unicodedata.normalize("NFKC", value)).strip()
+        if cleaned:
+            parts.append(cleaned)
+    raw = " ".join(parts)
+    if not plain or "  " in raw:
+        raw = " ".join(raw.split())
+    if plain:
+        return raw, raw
+    normalized = _normalize_for_matching(raw)
+    return raw, raw if normalized == raw else normalized
 
 
 def _normalize_for_matching(text: str) -> str:
@@ -435,8 +451,7 @@ def _normalize_reviews(reviews: Sequence[Any]) -> list[_NormalizedReview]:
         raw_rating, star = _coerce_rating_value(raw_rating_field)
         raw_date_field = data.get("date") if data.get("date") is not None else data.get("created_at")
         parsed_date, had_date = _parse_review_date(raw_date_field)
-        raw_text = _extract_review_text(data)
-        norm_text = _normalize_for_matching(raw_text)
+        raw_text, norm_text = _review_text(data)
         normalized.append(
             _NormalizedReview(
                 index=idx,
@@ -616,7 +631,8 @@ def _scrub_preview_pii(text: str) -> str:
 
     def _replace_phone(match: re.Match[str]) -> str:
         digits = sum(ch.isdigit() for ch in match.group(0))
-        return "[phone]" if 10 <= digits <= 15 else match.group(0)
+        # Joining content fields can place multiple contact numbers in the same run.
+        return "[phone]" if digits >= 10 else match.group(0)
 
     return _PHONE_PII_RE.sub(_replace_phone, scrubbed)
 

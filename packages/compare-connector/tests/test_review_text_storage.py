@@ -1,0 +1,51 @@
+"""Text retention and preview boundaries on synthetic reviews."""
+# START_MODULE_CONTRACT
+# PURPOSE: Keep normalized text lossless without retaining a second copy of plain words.
+# SCOPE: Pure review preparation, Unicode and anonymous duplicate-cluster previews; no marketplace I/O.
+# DEPENDS: compare_connector.review_signals, pytest.
+# LINKS: M-REVIEW-SIGNALS; R-REVIEW-SIGNALS.text; R-REVIEW-SIGNALS.pure-transparent.
+# END_MODULE_CONTRACT
+# START_MODULE_MAP
+# test_matching_keeps_one_copy_of_canonical_text: Compare raw and folded values, including fallback cases.
+# test_contact_runs_are_masked_before_preview_truncation: Keep contacts out of clustered examples.
+# END_MODULE_MAP
+
+import pytest
+from compare_connector import review_signals
+
+
+@pytest.mark.req("R-REVIEW-SIGNALS.text")
+def test_matching_keeps_one_copy_of_canonical_text():
+    plain = "доставка слева kit_8 " * 200 + "прекрасно"
+    entries = [
+        {"pros": " доставка   слева ", "negative": " kit_8 "},
+        {"text": plain, "author": "omitted"},
+        {"comment": " Е\u0308ЖИК\u200b！  ", "cons": "Straße...\tтест"},
+        {"text": "Ａ ①", "positive": "кофейня  生 茶"},
+        {"text": "\u200d\u2060  \n ", "phone": "ignored"},
+    ]
+    items = review_signals._normalize_reviews(entries)
+    assert [(row.raw_text, row.norm_text) for row in items] == [
+        ("доставка слева kit_8", "доставка слева kit_8"),
+        (plain, plain),
+        ("ЁЖИК! Straße... тест", "ежик strasse тест"),
+        ("A 1 кофейня 生 茶", "a 1 кофейня 生 茶"),
+        # WORD JOINER is not one of the raw removals, but is not a word character either.
+        ("\u2060", ""),
+    ]
+    assert items[0].raw_text is items[0].norm_text
+    assert items[1].raw_text is items[1].norm_text
+
+
+@pytest.mark.req("R-REVIEW-SIGNALS.pure-transparent")
+@pytest.mark.parametrize("prefix", ["", "пример " * 15])
+def test_contact_runs_are_masked_before_preview_truncation(prefix):
+    # Two independent content fields may form a single digit run separated by a space.
+    record = {"text": prefix + "5550100000", "cons": "5550100001", "negative": "модель 2048"}
+    report = review_signals.analyze_review_signals([record, record])
+    assert report.duplicates.exact_duplicate_pair_count == 1
+    preview = report.duplicates.clusters[0].sample_preview
+    assert "[phone]" in preview and len(preview) <= 120
+    assert "55501" not in report.model_dump_json()
+    if not prefix:
+        assert "модель 2048" in preview
