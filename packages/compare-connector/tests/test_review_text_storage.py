@@ -83,3 +83,23 @@ def test_contact_tokens_are_removed_before_preview_limit(contact):
     (cluster,) = report.duplicates.clusters
     assert "@" not in cluster.sample_preview and contact[:3] not in cluster.sample_preview
     assert cluster.sample_preview.startswith("книга " * 19)
+
+
+@pytest.mark.req("R-REVIEW-SIGNALS.text", "R-REVIEW-SIGNALS.pure-transparent")
+@pytest.mark.parametrize(
+    "contact",
+    [
+        "+7 555 010 00 00—@buyer",
+        "+7 555 010 00 00,@buyer",
+        "+7 555 010 00 00/почта@тест.invalid",
+        "buyer@почта.invalid,7 555 010 00 00",
+        "https://example.invalid/7 555 010 00 00",
+    ],
+)
+def test_one_mask_cannot_expose_the_rest_of_an_overlapping_contact(contact):
+    record = {"text": "доставка " + contact + " отличная"}
+    report = review_signals.analyze_review_signals([record, record])
+    (cluster,) = report.duplicates.clusters
+    assert cluster.sample_preview.startswith("доставка [") and cluster.sample_preview.endswith("] отличная")
+    assert not any(char.isdigit() for char in cluster.sample_preview)
+    assert not any(word in cluster.sample_preview for word in ("@", "buyer", "почта", "invalid"))

@@ -11,7 +11,7 @@ topic counts so callers and users can inspect the underlying evidence directly.
 # START_MODULE_CONTRACT
 # PURPOSE: Compute deterministic statistical authenticity anomalies and negation-guarded recurring defect counts over buyer reviews.
 # SCOPE: 100% pure offline analysis over review dicts/models; zero network, zero I/O, zero LLM, zero PII retention, no fabricated composite score.
-# DEPENDS: pydantic; stdlib collections,dataclasses,datetime,math,re,statistics,unicodedata,typing.
+# DEPENDS: pydantic; stdlib collections,dataclasses,datetime,heapq,math,re,statistics,unicodedata,typing.
 # LINKS: M-REVIEW-SIGNALS; M-COMPARE; R-REVIEW-SIGNALS; R-NO-FABRICATION; R-NO-PERSONAL-DATA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -31,6 +31,7 @@ topic counts so callers and users can inspect the underlying evidence directly.
 from __future__ import annotations
 
 import datetime as dt
+import heapq
 import math
 import re
 import statistics
@@ -625,16 +626,26 @@ def _jaccard(left: frozenset[str], right: frozenset[str], *, min_threshold: floa
 
 
 def _scrub_preview_pii(text: str) -> str:
-    """Scrub emails, URLs, handles and phone numbers before exposing a duplicate sample preview."""
-    scrubbed = _URL_PII_RE.sub("[url]", text)
-    scrubbed = _CONTACT_PII_RE.sub(lambda m: "[handle]" if m.group().startswith("@") else "[email]", scrubbed)
-
-    def _replace_phone(match: re.Match[str]) -> str:
-        digits = sum(ch.isdigit() for ch in match.group(0))
-        # Joining content fields can place multiple contact numbers in the same run.
-        return "[phone]" if digits >= 10 else match.group(0)
-
-    return _PHONE_PII_RE.sub(_replace_phone, scrubbed)
+    """Find every sensitive span in the original text; never redact the input to a later detector."""
+    urls = ((m.start(), m.end(), "[url]") for m in _URL_PII_RE.finditer(text))
+    contacts = (
+        (m.start(), m.end(), "[handle]" if m.group().startswith("@") else "[email]")
+        for m in _CONTACT_PII_RE.finditer(text)
+    )
+    phones = (
+        (m.start(), m.end(), "[phone]")
+        for m in _PHONE_PII_RE.finditer(text)
+        if sum(ch.isdigit() for ch in m.group()) >= 10
+    )
+    # Each stream is ordered. A contact sharing the last digits of a number simply extends its mask.
+    pieces: list[str] = []
+    cursor = 0
+    for start, end, label in heapq.merge(urls, contacts, phones, key=lambda span: span[0]):
+        if start >= cursor:
+            pieces.extend((text[cursor:start], label))
+        cursor = max(cursor, end)
+    pieces.append(text[cursor:])
+    return "".join(pieces)
 
 
 def _analyze_duplicates(

@@ -4622,6 +4622,7 @@
     <test file="packages/compare-connector/tests/test_review_text_storage.py" name="test_contact_tokens_are_removed_before_preview_limit" requirements="R-REVIEW-SIGNALS.text" />
     <test file="packages/compare-connector/tests/test_review_text_storage.py" name="test_fractional_match_masks_both_contacts_with_punctuation" requirements="R-REVIEW-SIGNALS.exact-filter,R-REVIEW-SIGNALS.text" />
     <test file="packages/compare-connector/tests/test_review_text_storage.py" name="test_matching_keeps_one_copy_of_canonical_text" requirements="R-REVIEW-SIGNALS.text" />
+    <test file="packages/compare-connector/tests/test_review_text_storage.py" name="test_one_mask_cannot_expose_the_rest_of_an_overlapping_contact" requirements="R-REVIEW-SIGNALS.pure-transparent,R-REVIEW-SIGNALS.text" />
   </requirement>
   <requirement id="R-SCHEMA-LIMITS" kind="requirement" state="tested">
     <test file="packages/cian-connector/tests/test_input_schema.py" name="test_the_advertised_schema_states_the_room_enum" requirements="R-SCHEMA-LIMITS" title="The closed set of room counts is an enum in the schema." />
