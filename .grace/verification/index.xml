@@ -4600,6 +4600,9 @@
   </requirement>
   <requirement id="R-REPO-EOL" kind="requirement" state="gap" gaps="G-REPO-EOL-UNTESTED" />
   <requirement id="R-REVIEW-SIGNALS" kind="requirement" state="tested">
+    <test file="packages/compare-connector/tests/test_review_pair_filter.py" name="test_exact_decimal_cutoff_and_transitive_clusters" requirements="R-REVIEW-SIGNALS.exact-filter" />
+    <test file="packages/compare-connector/tests/test_review_pair_filter.py" name="test_filter_discards_unattainable_scores_without_losing_boundary_matches" requirements="R-REVIEW-SIGNALS.exact-filter" />
+    <test file="packages/compare-connector/tests/test_review_pair_filter.py" name="test_filtered_pairs_match_exhaustive_two_axis_scoring" requirements="R-REVIEW-SIGNALS.exact-filter" />
     <test file="packages/compare-connector/tests/test_review_signals.py" name="TestDateBurstAnomalies::test_detects_concentrated_date_burst_against_baseline" requirements="R-REVIEW-SIGNALS.pure-transparent" />
     <test file="packages/compare-connector/tests/test_review_signals.py" name="TestDateBurstAnomalies::test_even_distribution_triggers_no_date_burst" requirements="R-REVIEW-SIGNALS.pure-transparent" />
     <test file="packages/compare-connector/tests/test_review_signals.py" name="TestDefectTopicsAndAdversarialInputs::test_adversarial_ratings_unicode_and_prompt_injection_never_crash" requirements="R-REVIEW-SIGNALS.pure-transparent" />

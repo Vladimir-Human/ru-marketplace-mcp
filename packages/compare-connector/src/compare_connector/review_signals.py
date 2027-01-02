@@ -23,6 +23,7 @@ topic counts so callers and users can inspect the underlying evidence directly.
 # RatingSkewSignals: Star counts, shares, moments and bimodal/saturation/1-star-spike indicators.
 # DefectTopicCount: Recurring defect topic mention count, low-rating count and review indices.
 # ReviewSignalsReport: Top-level transparent statistical report over a review batch.
+# _candidate_group_pairs: Bound possible Jaccard overlap before computing exact scores (R-REVIEW-SIGNALS.exact-filter).
 # analyze_review_signals: Pure entry point computing all five signal groups deterministically.
 # END_MODULE_MAP
 
@@ -554,29 +555,44 @@ def _candidate_group_pairs(
         return [(i, j) for i in range(n) for j in range(i + 1, n)]
     candidates: set[tuple[int, int]] = set()
     for axis in (0, 1):
+        # Exact scoring still uses both axes, even if the first indexed every pair.
+        if len(candidates) == n * (n - 1) // 2:
+            break
         doc_freq: Counter[str] = Counter()
         for pair in shingle_table:
             doc_freq.update(pair[axis])
+        shared_order = {token: (count, token) for token, count in doc_freq.items() if count > 1}
         index: dict[str, list[int]] = defaultdict(list)
+        suffixes = [0] * n
         for idx, pair in enumerate(shingle_table):
             shingles = pair[axis]
             size = len(shingles)
             if not size:
                 continue
-            prefix_len = max(1, size - math.ceil(threshold * size) + 1)
-            shared = [(doc_freq[tok], tok) for tok in shingles if doc_freq[tok] >= 2]
-            unique_cnt = size - len(shared)
-            if unique_cnt >= prefix_len:
+            # The suffix alone must score strictly below the cutoff. Use the same division
+            # as _jaccard: ceil(0.56 * 100) would silently discard 56/100.
+            suffix = int(threshold * size)
+            if suffix / size >= threshold:
+                suffix -= 1
+            # Globally unique tokens come first and cannot match another group.
+            shared = [shared_order[token] for token in shingles if token in shared_order]
+            if len(shared) <= suffix:
                 continue
+            suffixes[idx] = suffix
             shared.sort()
-            matched: set[int] = set()
-            for _, token in shared[: prefix_len - unique_cnt]:
+            hits: Counter[int] = Counter()
+            for _, token in shared[: len(shared) - suffix]:
                 postings = index[token]
                 if postings:
-                    matched.update(postings)
+                    hits.update(postings)
                 postings.append(idx)
-            for other in matched:
-                candidates.add((other, idx))
+            for other, overlap in hits.items():
+                # Both prefixes use one global order. Every shared token not counted
+                # above must be in the suffix of the prefix that ended first.
+                other_size = len(shingle_table[other][axis])
+                bound = min(size, other_size, overlap + max(suffix, suffixes[other]))
+                if bound / (size + other_size - bound) >= threshold:
+                    candidates.add((other, idx))
     return sorted(candidates)
 
 
