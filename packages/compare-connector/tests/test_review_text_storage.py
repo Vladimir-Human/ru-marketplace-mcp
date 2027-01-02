@@ -38,7 +38,7 @@ def test_matching_keeps_one_copy_of_canonical_text():
 
 
 @pytest.mark.req("R-REVIEW-SIGNALS.pure-transparent")
-@pytest.mark.parametrize("prefix", ["", "пример " * 15])
+@pytest.mark.parametrize("prefix", ["", "пример " * 15, "пример " * 16])
 def test_contact_runs_are_masked_before_preview_truncation(prefix):
     # Two independent content fields may form a single digit run separated by a space.
     record = {"text": prefix + "5550100000", "cons": "5550100001", "negative": "модель 2048"}
