@@ -49,3 +49,17 @@ def test_contact_runs_are_masked_before_preview_truncation(prefix):
     assert "55501" not in report.model_dump_json()
     if not prefix:
         assert "модель 2048" in preview
+
+
+@pytest.mark.req("R-REVIEW-SIGNALS.text", "R-REVIEW-SIGNALS.exact-filter")
+@pytest.mark.parametrize("separator", ["–", "—", "‑", "·"])
+def test_fractional_match_masks_both_contacts_with_punctuation(separator):
+    # Shared character shingles put these distinct reviews right on the inclusive threshold.
+    suffix = "".join(ch * 4 for ch in "abcdefghijklmnopqrstuvwxyz")
+    contact = separator.join(("123", "456", "78", "90"))
+    rows = [{"text": "5550100000 +7 " + contact + " " + suffix[:39]}, {"text": "555010000071234567890" + suffix[:83]}]
+    report = review_signals.analyze_review_signals(rows, duplicate_threshold=0.56)
+    (pair,) = report.duplicates.clusters
+    assert pair.review_indices == [0, 1] and pair.min_similarity == 0.56
+    assert "[phone]" in pair.sample_preview and suffix[:39] in pair.sample_preview
+    assert "55501" not in pair.sample_preview and "456" not in pair.sample_preview

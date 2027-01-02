@@ -86,7 +86,8 @@ _NEGATION_AFTER_RE = re.compile(
 _EMAIL_PII_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _URL_PII_RE = re.compile(r"(?:https?://|www\.|t\.me/)\S+", re.IGNORECASE)
 _HANDLE_PII_RE = re.compile(r"(?<!\w)@[A-Za-z0-9_]{3,}")
-_PHONE_PII_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{8,}\d)(?!\d)")
+# Punctuation includes Unicode dashes and spaces. Count the actual digits in the match before masking.
+_PHONE_PII_RE = re.compile(r"(?<!\d)\+?\d[\d\W_]{8,}\d(?!\d)")
 
 _RU_DOT_DATE_RE = re.compile(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})$")
 _RU_TEXT_DATE_RE = re.compile(r"^(\d{1,2})\s+([а-яё]+)\s+(\d{4})(?:\s*г\.?)?$", re.IGNORECASE)
