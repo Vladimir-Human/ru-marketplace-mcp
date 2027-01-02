@@ -26,13 +26,12 @@ NEVER use print() in stdio MCP — corrupts JSON-RPC. Use log_event (stderr).
 # START_MODULE_CONTRACT
 # PURPOSE: Expose Wildberries catalog, reviews, questions and seller reads.
 # SCOPE: Read-only MCP tools; paced HTTP/CDN access, optional DOM card/search with API-refusal fallback and transport-aware selfchecks.
-# DEPENDS: FastMCP; httpx; curl_cffi; mcp_core; models_output; settings; dom_transport; shape_reference.
+# DEPENDS: FastMCP; httpx; curl_cffi; mcp_core; models_output; parse; settings; dom_transport; shape_reference.
 # LINKS: R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; R-SELFCHECK-GATES-PRICE; R-WB-CATEGORY-SELECTOR; M-WB; M-OFFER-CONTEXT; M-KIT; M-COMPARE; M-MARKETPLACE; R-WB-SELFCHECK-DOM; R-WB-DOM-FALLBACK; R-EMPTY-NOT-SUCCESS; R-CACHE-VALIDATED; R-OFFER-FRESHNESS.cache; R-WB-CARD-INTEGRITY; R-WB-CARD-COOLDOWN; packages/wb-connector/tests.
 # KEYWORDS: pagination, page wrap, payload age.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _safe_get_text: Apply bounded HTTP reads, refusal handling and transport fallback.
-# _api_refusal_reason: Classify 401/403/498 or HTML edge-wall responses uniformly across API routes.
 # _api_only_v9_refusal: Stop a strict v9 read at the first refusal, even on the secondary HTTP path.
 # _dom_fallback_reason: Classify an API refusal worth one rendered-page read.
 # _wb_card_dom: Adapt operator-browser cards into the public response model.
@@ -43,7 +42,7 @@ NEVER use print() in stdio MCP — corrupts JSON-RPC. Use log_event (stderr).
 # wb_root_info: Read root identity, variants and specifications from basket CDN.
 # wb_reviews: Read product review pools with sorting and pagination.
 # wb_questions: Read buyer questions from the questions endpoint.
-# wb_search: Search products with bounded results and isolated pagination fingerprints,
+# wb_search: Act on the v9 outcome with bounded results and isolated pagination fingerprints,
 #            plus a runtime shape-drift warning when a required key family vanishes.
 # wb_seller: Read seller metadata from static seller endpoints.
 # wb_categories: Read and filter the category menu tree.
@@ -114,18 +113,21 @@ from wb_connector.models_output import (
     WbSellerResponse,
 )
 from wb_connector.parse import (
+    _WB_API_REFUSAL_STATUSES,
     _aggregate_offer_warnings,
+    _api_refusal_reason,
     _basket_for_sku,
     _card_item_dict,
     _card_products,  # noqa: F401 - re-exported, read as server._card_products
     _card_products_checked,
     _checked_card_items,
+    _classify_v9_response,
     _decode_mojibake,
     _expect_json_object,
     _extract_price_rub,  # noqa: F401 - re-exported, read as server._extract_price_rub
-    _extract_v9_products,
     _fallback_failure_text,
     _find_menu_subtree,
+    _is_edge_wall,
     _kopeck_to_rub,  # noqa: F401 - re-exported, read as server._kopeck_to_rub
     _menu_node,
     _normalise_ws,  # noqa: F401 - re-exported
@@ -135,6 +137,9 @@ from wb_connector.parse import (
     _single_product_color,  # noqa: F401 - re-exported, read as server._single_product_color
     _sort_and_slice_reviews,
     _wb_review_date_ts,  # noqa: F401 - re-exported
+)
+from wb_connector.parse import (
+    _extract_v9_products as _extract_v9_products,
 )
 from wb_connector.settings import get_settings
 from wb_connector.shape_reference import SEARCH_REQUIRED_FAMILIES
@@ -393,25 +398,6 @@ def _is_usable(result: tuple[int, str | None, str | None]) -> bool:
     return err is None and status == 200 and text is not None and not _is_edge_wall(text)
 
 
-def _is_edge_wall(text: str | None) -> bool:
-    """True when a JSON endpoint answered with an HTML page instead.
-
-    WB's edge serves a wall page rather than a status when it decides the client
-    is a bot — the banner is Angie, and a missing ``dest`` is only one of several
-    ways to earn it. Every caller classifies it as a block, so the transport seam
-    must not count it as a successful read: a wall recorded as a success would
-    also be cached, and a cached wall keeps failing for the whole TTL.
-    """
-
-    if not text:
-        return False
-    return "<html" in text[:200].lower()
-
-
-# WB's edge refuses a client outright with these statuses. 498 is WB's own
-# anti-bot code; 429 is deliberately absent because waiting, not a browser,
-# is the fix for a rate limit.
-_WB_API_REFUSAL_STATUSES = frozenset({401, 403, 498})
 _V9_SEARCH_URL = "https://search.wb.ru/exactmatch/ru/common/v9/search"
 
 
@@ -424,12 +410,6 @@ def _api_only_v9_refusal(url: str, result: tuple[int, str | None, str | None]) -
         and url.partition("?")[0] == _V9_SEARCH_URL
         and (status in _WB_API_REFUSAL_STATUSES or (status == 200 and _is_edge_wall(text)))
     )
-
-
-def _api_refusal_reason(status_code: int, text: str | None) -> str | None:
-    if status_code in _WB_API_REFUSAL_STATUSES:
-        return f"HTTP {status_code}"
-    return f"HTML wall, HTTP {status_code}" if status_code != 429 and _is_edge_wall(text) else None
 
 
 def _dom_fallback_reason(status_code: int, text: str | None) -> str | None:
@@ -1479,47 +1459,34 @@ async def wb_search(
         try:
             async with _wb_client() as client:
                 status_code, text, err = await _safe_get_text(client, v9_url)
-            fallback_reason = _dom_fallback_reason(status_code, text)
-            if fallback_reason is not None:
-                log_event("wb_search.dom_fallback", reason=fallback_reason)
-                try:
-                    return await _wb_search_dom(query, dest, page, ctx, fallback_reason=fallback_reason)
-                except Exception as exc:
-                    _raise_dom_failure_after_refusal(exc, fallback_reason)
-            if (reason := _api_refusal_reason(status_code, text)) is not None:
-                # A refusal must not become a stale legacy answer (#101).
-                log_event("wb_search.refused", endpoint="v9", status=status_code)
-                raise_tool_error(
-                    TransportDownError(
-                        f"wb_search: search.wb.ru v9 refused ({reason}); not falling back to the stale legacy id path",
-                        provider="wb",
-                        status_code=status_code,
+            match _classify_v9_response(status_code, text, err, dom_fallback=_settings.dom_fallback):
+                case ("dom_fallback", fallback_reason):
+                    log_event("wb_search.dom_fallback", reason=fallback_reason)
+                    try:
+                        return await _wb_search_dom(query, dest, page, ctx, fallback_reason=fallback_reason)
+                    except Exception as exc:
+                        _raise_dom_failure_after_refusal(exc, fallback_reason)
+                case ("refused", reason):
+                    # A refusal must not become a stale legacy answer (#101).
+                    log_event("wb_search.refused", endpoint="v9", status=status_code)
+                    raise_tool_error(
+                        TransportDownError(
+                            f"wb_search: search.wb.ru v9 refused ({reason}); not falling back to the stale legacy id path",
+                            provider="wb",
+                            status_code=status_code,
+                        )
                     )
-                )
-            if status_code == 429:
-                # v9 is 429-prone by design; surface it honestly rather than
-                # silently degrading to the stale-id path.
-                log_event("wb_search.rate_limited", endpoint="v9")
-                raise_tool_error(_wb_rate_limited(v9_url))
-            if err or status_code != 200:
-                v9_error = TransportDownError(
-                    _redact(err or f"wb_search v9: HTTP {status_code}"), provider="wb", status_code=status_code
-                )
-            else:
-                try:
-                    v9_data = json.loads(text or "")
-                except json.JSONDecodeError as exc:
-                    v9_error = ParserDriftError(f"wb_search v9: invalid JSON: {exc}", provider="wb")
-                else:
-                    v9_obj, v9_shape_error = _expect_json_object(v9_data, "wb_search v9 response")
-                    if v9_shape_error or v9_obj is None:
-                        v9_error = ParserDriftError("wb_search v9: unexpected response shape", provider="wb")
-                    else:
-                        raw_products, parsed_total = _extract_v9_products(v9_obj)
-                        if raw_products is not None:
-                            products, total_found = raw_products, parsed_total
-                        else:
-                            v9_error = ParserDriftError("wb_search v9: no products array in response", provider="wb")
+                case ("rate_limited",):
+                    # v9 is 429-prone by design; surface it honestly rather than
+                    # silently degrading to the stale-id path.
+                    log_event("wb_search.rate_limited", endpoint="v9")
+                    raise_tool_error(_wb_rate_limited(v9_url))
+                case ("transport_down", message):
+                    v9_error = TransportDownError(_redact(message), provider="wb", status_code=status_code)
+                case ("parser_drift", message):
+                    v9_error = ParserDriftError(message, provider="wb")
+                case ("page", raw_products, parsed_total):
+                    products, total_found = raw_products, parsed_total
         except ToolError:
             raise
         except httpx.HTTPError as exc:

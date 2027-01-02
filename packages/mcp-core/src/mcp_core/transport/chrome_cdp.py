@@ -13,8 +13,8 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 # PURPOSE: Drive owned tabs in the operator's authenticated Chrome over CDP.
 # SCOPE: Guarded provider dispatch; dedicated-profile autostart, fallback port reuse, Playwright/raw CDP, host policy, snapshots and opt-in Ozon OS identity.
 # KEYWORDS: ignored close, repeated cancellation, late document refusal, child frame.
-# DEPENDS: Optional Playwright and websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,lifecycle,providers,raw_targets; stdlib.
-# LINKS: M-CHROME-CDP; M-CDP-PORT; M-BROWSER-LIFECYCLE; R-MANAGED-LIFECYCLE; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4; M-PROVIDERS; R-BROWSER-PROVIDER; R-TRACING.stages.
+# DEPENDS: Optional Playwright and websockets; mcp_core.errors,url_policy; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,lifecycle,providers,raw_targets; stdlib.
+# LINKS: M-CHROME-CDP; M-CDP-PORT; M-BROWSER-LIFECYCLE; R-MANAGED-LIFECYCLE; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-URL-POLICY; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4; M-PROVIDERS; R-BROWSER-PROVIDER; R-TRACING.stages.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # PageLike: Specify the evaluate/url surface shared by both page implementations.
@@ -2153,7 +2153,7 @@ async def _playwright_page(
 
 def _check_final_host(url: str, allowed_hosts: Collection[str]) -> None:
     """Reject a navigation that escaped the caller's host policy."""
-    from mcp_core.kit import url_on_hosts
+    from mcp_core.url_policy import url_on_hosts
 
     if not url_on_hosts(url, allowed_hosts):
         raise NavigationPolicyError(url, allowed_hosts)

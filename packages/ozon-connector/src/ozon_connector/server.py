@@ -7,7 +7,7 @@ search and public seller disclosures. Only log structured diagnostics to stderr.
 # PURPOSE: Expose Ozon product cards, reviews, search and public seller disclosures.
 # SCOPE: Read-only tools; allowlisted paths; bounded impersonated HTTP/CDP fallback; opt-in Ozon-owned Windows identity.
 # INVARIANTS: Require a dict widgetStates before any success; keep later-page drift partial; preserve valid empty containers.
-# DEPENDS: FastMCP; httpx; curl_cffi; mcp_core process/CDP/kit; models_output; settings; shape_reference; M-OZON-SELLER-TOOL; M-OZON-OPEN-CARD.
+# DEPENDS: FastMCP; httpx; curl_cffi; mcp_core process/CDP/kit; models_output; M-OZON-PARSE; settings; shape_reference; M-OZON-SELLER-TOOL; M-OZON-OPEN-CARD.
 # LINKS: R-OZON-SELLER; R-NO-PERSONAL-DATA; R-NO-MCP-LOGGING; M-OZON; M-KIT; M-COMPARE; M-MARKETPLACE; R-OZON-SEARCH-NUMERIC; R-OZON-CDP-FAILURE-HINT; R-OZON-CUSTOMS-DUTY; R-OZON-CHROME-COMPAT; R-CACHE-VALIDATED; R-SELFCHECK-GATES-PRICE; packages/ozon-connector/tests; M-SOURCES; R-NAV-HOSTS.invariant; R-CDP-QUEUE-CREDIT;
 #        R-OZON-REVIEW-ITEM-ID; M-CACHE; R-CACHE-AND-FAULT-ISOLATION.cache; R-OFFER-FRESHNESS.cache; R-GUIDE-CONTRACTS.
 # KEYWORDS: customs payment, stale refresh, missing attribution, first page tier, page expiry.
@@ -19,6 +19,9 @@ search and public seller disclosures. Only log structured diagnostics to stderr.
 # _fetch_composer: Select paced impersonated HTTP or operator-browser fetch.
 # _card_response: Apply the same typed card and customs checks to cache admission and public output.
 # _safe_review_page_path: Rebuild pagination from validated review components.
+# _review_http_stop: Retain the failing tier and sanitized detail for a later HTTP failure.
+# _review_page_widgets: Raise on unreadable initial data or stop with a partial result after collecting reviews.
+# _review_continuation: Check the requested limit before the cursor, then the page cap.
 # _coerce_review_item_id: Normalize positive int or ASCII decimal-string review itemId to int.
 # _parse_review_item: Normalize review text, score and variant item_id without author identity.
 # _parse_search_tile: Preserve identity/stock; coerce RUB prices, rating and count with raw-value warnings.
@@ -51,7 +54,7 @@ import tempfile
 import urllib.parse
 from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, NamedTuple
 
 import httpx
 from curl_cffi import requests as cffi
@@ -102,6 +105,7 @@ from ozon_connector.parse import (
 from ozon_connector.parse import (
     _parse_review_item as _parse_review_item,
 )
+from ozon_connector.parse import _parse_review_page, _ReviewBatch
 from ozon_connector.parse import (
     _parse_widgets as _parse_widgets,
 )
@@ -776,6 +780,79 @@ def _safe_review_page_path(sku: str, next_button: str) -> str | None:
     return path if PRODUCT_REVIEWS_PAGED_RE.match(path) else None
 
 
+# START_BLOCK_REVIEW_PAGES
+
+_MAX_REVIEW_PAGES = 10  # 10 * 30 ≈ 300 reviews ceiling regardless of limit
+
+
+class _ReviewStop(NamedTuple):
+    reason: str
+    last_error: dict[str, Any]
+
+
+def _review_http_stop(status_code: int, tier: str, body: str) -> _ReviewStop:
+    """Describe a failed HTTP page after at least one review was collected."""
+    last_error: dict[str, Any]
+    if status_code == 0:
+        stop_reason = "all_tiers_failed"
+        last_error = {"type": "all_tiers_failed", "message": _redact(body[:300])}
+    elif status_code == 403:
+        stop_reason = "blocked"
+        ch = _challenge.classify_http_challenge(403, body, provider="ozon", what="reviews", tier=tier)
+        last_error = {"type": "blocked", "code": 403, "tier": tier, "message": _safe_block_detail(body, 200)}
+        if ch is not None:
+            last_error["challenge_type"] = ch.challenge_type
+    elif status_code == 429:
+        stop_reason = "rate_limited"
+        last_error = {"type": "rate_limited", "code": 429, "tier": tier}
+    else:
+        stop_reason = "http"
+        last_error = {"type": "http", "code": status_code, "tier": tier, "preview": _redact(body[:200])}
+    return _ReviewStop(stop_reason, last_error)
+
+
+def _review_page_widgets(body: str, tier: str, *, has_reviews: bool) -> dict[str, Any] | _ReviewStop:
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        non_json_err = classify_non_json_response(body, provider="ozon", what="reviews", tier=tier)
+        if not has_reviews:
+            if non_json_err is not None:
+                raise_tool_error(non_json_err)
+            raise_tool_error(ParserDriftError(f"non-JSON response body via {tier}; preview: {body[:200]}"))
+        stop_reason = "blocked" if non_json_err is not None else "parse"
+        last_error = {"type": stop_reason, "tier": tier, "preview": _redact(body[:200])}
+        return _ReviewStop(stop_reason, last_error)
+    if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
+        if not has_reviews:
+            _raise_non_widget_challenge(payload, what="reviews", tier=tier)
+            raise_tool_error(ParserDriftError("expected object payload with widgetStates object"))
+        # A later page without widgetStates is drift or a throttle page; keep
+        # what was read and say so instead of discarding it.
+        stop_reason = "parse"
+        last_error = {"type": "parse", "tier": tier, "message": "expected object payload with widgetStates object"}
+        return _ReviewStop(stop_reason, last_error)
+    return payload.get("widgetStates") or {}
+
+
+def _review_continuation(
+    sku: str, paging: dict[str, Any], pages: int, *, limit_reached: bool
+) -> tuple[str | None, _ReviewStop | None]:
+    if limit_reached:
+        # Enough texts: the next page will not be fetched, so its cursor is
+        # not validated either — a cursor we never follow is not a partial.
+        return None, None
+    nb = paging.get("nextButton")
+    if not nb:
+        return None, None
+    candidate_next = _safe_review_page_path(sku, nb)
+    if not candidate_next:
+        return None, _ReviewStop("invalid_next_button", {"type": "invalid_next_button"})
+    if pages >= _MAX_REVIEW_PAGES:
+        return None, _ReviewStop("max_pages", {"type": "max_pages", "max_pages": _MAX_REVIEW_PAGES})
+    return candidate_next, None
+
+
 @mcp.tool(
     name="ozon_reviews",
     annotations=ToolAnnotations(
@@ -898,135 +975,36 @@ async def _ozon_reviews_impl(
     if official is not None:
         return official
 
-    def _widget(widgets: dict, prefix: str) -> dict:
-        for k, v in widgets.items():
-            if k.startswith(prefix):
-                try:
-                    parsed = json.loads(v) if isinstance(v, str) else v
-                except (json.JSONDecodeError, TypeError):
-                    return {}
-                # a drifted widget body (null/list/scalar) must yield {} so the
-                # caller's .get() chain can't crash (audit wave-2 DRIFT).
-                return parsed if isinstance(parsed, dict) else {}
-        return {}
-
-    MAX_PAGES = 10  # 10 * 30 ≈ 300 reviews ceiling regardless of limit
-    collected: list[dict[str, Any]] = []
+    batch = _ReviewBatch()
     pending_cache: list[Callable[[], None]] = []
-    pool_variants: dict[str, str] = {}
-    seen_uuids: set[str] = set()
-    score_first: dict[str, Any] = {}
-    total_from_paging: Any = None
     tier_used: str | None = None
     next_path: str | None = target_path
     pages = 0
-    partial = False
-    stop_reason: str | None = None
-    last_error: dict[str, Any] | None = None
+    stop: _ReviewStop | None = None
 
-    while next_path and len(collected) < limit and pages < MAX_PAGES:
+    while next_path and len(batch.collected) < limit and pages < _MAX_REVIEW_PAGES:
         status_code, body, tier = await _fetch_composer(next_path, ctx)
         if pages == 0:
             tier_used = tier
         if status_code != 200:
-            if not collected:
+            if not batch.collected:
                 _raise_composer_status(status_code, tier, body, 300, what="reviews")
-            partial = True
-            if status_code == 0:
-                stop_reason = "all_tiers_failed"
-                last_error = {"type": "all_tiers_failed", "message": _redact(body[:300])}
-            elif status_code == 403:
-                stop_reason = "blocked"
-                ch = _challenge.classify_http_challenge(403, body, provider="ozon", what="reviews", tier=tier)
-                last_error = {"type": "blocked", "code": 403, "tier": tier, "message": _safe_block_detail(body, 200)}
-                if ch is not None:
-                    last_error["challenge_type"] = ch.challenge_type
-            elif status_code == 429:
-                stop_reason = "rate_limited"
-                last_error = {"type": "rate_limited", "code": 429, "tier": tier}
-            else:
-                stop_reason = "http"
-                last_error = {"type": "http", "code": status_code, "tier": tier, "preview": _redact(body[:200])}
+            stop = _review_http_stop(status_code, tier, body)
             break
         if tier != "cache":
             pending_cache.append(_cache.defer_set(next_path, (status_code, body)))
-        try:
-            payload = json.loads(body)
-        except json.JSONDecodeError:
-            non_json_err = classify_non_json_response(body, provider="ozon", what="reviews", tier=tier)
-            if not collected:
-                if non_json_err is not None:
-                    raise_tool_error(non_json_err)
-                raise_tool_error(ParserDriftError(f"non-JSON response body via {tier}; preview: {body[:200]}"))
-            partial, stop_reason = True, ("blocked" if non_json_err is not None else "parse")
-            last_error = {"type": stop_reason, "tier": tier, "preview": _redact(body[:200])}
-            break
-        if not isinstance(payload, dict) or not isinstance(payload.get("widgetStates"), dict):
-            if not collected:
-                _raise_non_widget_challenge(payload, what="reviews", tier=tier)
-                raise_tool_error(ParserDriftError("expected object payload with widgetStates object"))
-            # A later page without widgetStates is drift or a throttle page; keep
-            # what was read and say so instead of discarding it.
-            partial = True
-            stop_reason = "parse"
-            last_error = {"type": "parse", "tier": tier, "message": "expected object payload with widgetStates object"}
+        widgets = _review_page_widgets(body, tier, has_reviews=bool(batch.collected))
+        if isinstance(widgets, _ReviewStop):
+            stop = widgets
             break
 
-        widgets = payload.get("widgetStates") or {}
         pages += 1
-        if not score_first:
-            score_first = _widget(widgets, "webReviewProductScore")
+        batch, paging = _parse_review_page(widgets, batch, limit)
+        next_path, stop = _review_continuation(sku, paging, pages, limit_reached=len(batch.collected) >= limit)
 
-        list_w = _widget(widgets, "webListReviews")
-        # products maps every SKU sharing this pool to its name, which is what
-        # turns a foreign item_id into something a caller can act on.
-        raw_products = list_w.get("products")
-        if isinstance(raw_products, dict):
-            for variant_sku, info in raw_products.items():
-                if isinstance(info, dict) and isinstance(info.get("name"), str):
-                    pool_variants.setdefault(str(variant_sku), info["name"][:200])
-        paging = list_w.get("paging")
-        if not isinstance(paging, dict):
-            paging = {}  # a non-dict paging drift must not crash the nested .get
-        if total_from_paging is None:
-            total_from_paging = paging.get("total")
-
-        reviews_list = list_w.get("reviews")
-        for r in reviews_list if isinstance(reviews_list, list) else []:
-            if len(collected) >= limit:
-                break
-            if not isinstance(r, dict):
-                continue
-            raw_uuid = r.get("uuid")
-            uuid = str(raw_uuid) if isinstance(raw_uuid, (str, int)) and not isinstance(raw_uuid, bool) else ""
-            if uuid and uuid in seen_uuids:
-                continue
-            if uuid:
-                seen_uuids.add(uuid)
-            collected.append(_parse_review_item(r))
-
-        if len(collected) >= limit:
-            # Enough texts: the next page will not be fetched, so its cursor is
-            # not validated either — a cursor we never follow is not a partial.
-            next_path = None
-            break
-        nb = paging.get("nextButton")
-        if nb:
-            candidate_next = _safe_review_page_path(sku, nb)
-            if not candidate_next:
-                partial = True
-                stop_reason = "invalid_next_button"
-                last_error = {"type": "invalid_next_button"}
-                next_path = None
-            else:
-                next_path = candidate_next
-        else:
-            next_path = None
-
-    if next_path and len(collected) < limit and pages >= MAX_PAGES:
-        partial = True
-        stop_reason = "max_pages"
-        last_error = {"type": "max_pages", "max_pages": MAX_PAGES}
+    collected = batch.collected
+    score_first = batch.score_first
+    total_from_paging = batch.total_from_paging
 
     distribution: dict[str, Any] = {}
     score_rows = score_first.get("score") or []
@@ -1071,16 +1049,16 @@ async def _ozon_reviews_impl(
                 "distribution": distribution,
                 "pages_fetched": pages,
                 "returned": len(collected),
-                "partial": partial,
-                "stop_reason": stop_reason,
-                "last_error": last_error,
+                "partial": stop is not None,
+                "stop_reason": stop.reason if stop else None,
+                "last_error": stop.last_error if stop else None,
                 "requested_limit": limit,
                 "reviews": collected,
                 "requested_item_id": requested_item_id,
                 "own_reviews": sum(
                     1 for r in collected if requested_item_id is not None and r.get("item_id") == requested_item_id
                 ),
-                "pool_variants": pool_variants,
+                "pool_variants": batch.pool_variants,
             },
             [*review_warnings, *([official_note] if official_note else [])],
             source="ozon_reviews",
@@ -1092,6 +1070,7 @@ async def _ozon_reviews_impl(
     return result
 
 
+# END_BLOCK_REVIEW_PAGES
 # START_BLOCK_SEARCH
 # R-OZON-SEARCH-NUMERIC: normalize tile values with shared helpers, retaining raw-value diagnostics.
 

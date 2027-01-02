@@ -15,7 +15,7 @@ START_MODULE_MAP
   _eligibility: Check geography, availability, validity and known buyer conditions independently.
   _history / _peer: Distinct, conservative historical and cross-store baselines.
   rank_deals: Deduplicate before price and discount filters, then rank and page whole quotes.
-  search_deals: Merge card pauses with listing receipts and use scoped history only after coverage checks.
+  search_deals: Bind observed offers, merge card pauses with listing receipts and gate scoped history on coverage.
 END_MODULE_MAP
 """
 
@@ -39,7 +39,7 @@ from mcp_core.source_selection import resolve_tokens, selected
 from mcp_core.sources import BY_NAME
 
 from compare_connector.basket_lines import _size
-from compare_connector.deal_adapters import collect_native, offer_candidate, receipt_status
+from compare_connector.deal_adapters import collect_native, observed_candidate, offer_candidate, receipt_status
 from compare_connector.deal_freshness import CardCheck, Quote, _pack_counts, qualify_quote, verify_quotes
 from compare_connector.deal_history import deal_history
 from compare_connector.deal_models import (
@@ -1144,15 +1144,7 @@ async def search_deals(
                         covered = False
                         notes.append("source_mismatch: excluded a quote attributed to another source")
                         continue
-                    candidate = native.get(id(offer)) or offer_candidate(offer)
-                    candidates.append(
-                        replace(
-                            candidate,
-                            observed_at=outcome.observed_at,
-                            region=outcome.region,
-                            location=getattr(outcome, "location", None),
-                        )
-                    )
+                    candidates.append(observed_candidate(native, offer, outcome))
             active = next_wave
     for name in missing:
         outcomes[name] = SourceOutcome(source=name, status="not_installed", detail="connector unavailable")

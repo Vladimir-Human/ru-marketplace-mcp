@@ -9,14 +9,14 @@
     "packages/cian-connector/src/cian_connector/server.py::cian_search": 161,
     "packages/marketplace-connector/src/marketplace_connector/cli.py::cmd_setup": 191,
     "packages/mcp-core/src/mcp_core/transport/chrome_cdp.py::_raw_owned_popup": 181,
-    "packages/ozon-connector/src/ozon_connector/server.py::_ozon_reviews_impl": 243,
+    "packages/ozon-connector/src/ozon_connector/server.py::_ozon_reviews_impl": 150,
     "packages/ozon-connector/src/ozon_connector/server.py::_ozon_selfcheck_impl": 194,
     "packages/wb-connector/src/wb_connector/server.py::wb_category_products": 200,
     "packages/wb-connector/src/wb_connector/server.py::wb_questions": 191,
     "packages/wb-connector/src/wb_connector/server.py::wb_reviews": 157,
     "packages/wb-connector/src/wb_connector/server.py::wb_search": 249,
     "packages/yandex-connector/src/yandex_connector/server.py::yandex_selfcheck": 157,
-    "packages/yandex-connector/src/yandex_connector/ssr.py::parse_search": 233
+    "packages/yandex-connector/src/yandex_connector/ssr.py::parse_search": 102
   },
   "pure": [
     "packages/apteka-connector/src/apteka_connector/extract.py",
