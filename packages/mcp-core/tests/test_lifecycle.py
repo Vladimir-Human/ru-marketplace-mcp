@@ -14,7 +14,7 @@ import os
 import socket
 import struct
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -278,16 +278,34 @@ async def test_drain_blocks_new_operations_but_does_not_kill_an_active_one(manag
     monkeypatch.setattr(chrome_cdp, "_browser_cdp_channel", channel)
     active = asyncio.create_task(chrome_cdp.open_tabs([]))
     await asyncio.wait_for(entered.wait(), 1)
+    pending = None
     try:
         assert env.manager.inspect_browser().public()["active_leases"] == 1
+        # Observe the real, validated gate without competing with the inspection worker
+        # for the entire stop deadline. An early return must wake the observer and fail.
+        gate_or_done = asyncio.Event()
+        real_gate = env.manager._stop_gate
+
+        @contextmanager
+        def observed_gate(root):
+            with real_gate(root) as identity:
+                gate_or_done.set()
+                yield identity
+
+        monkeypatch.setattr(env.manager, "_stop_gate", observed_gate)
         pending = asyncio.create_task(env.manager.stop_browser(timeout_s=0.3))
+        pending.add_done_callback(lambda _: gate_or_done.set())
         async with asyncio.timeout(1):
-            while not (env.root / "stopping.lock").exists():
-                await asyncio.sleep(0)
+            await gate_or_done.wait()
+        assert not pending.done(), f"stop already finished: {pending.result()}"
+        assert (env.root / "stopping.lock").exists(), "notification without a physical gate"
         with pytest.raises(TransportDownError):
             await chrome_cdp.open_tabs([])
         assert not (await pending)["ok"] and not env.events
     finally:
+        if pending is not None and not pending.done():
+            pending.cancel()
+            await asyncio.gather(pending, return_exceptions=True)
         release.set()
         await active
     assert not (env.root / "stopping.lock").exists()

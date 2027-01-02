@@ -10,6 +10,7 @@ START_MODULE_MAP
   simulator_chrome: Start only fresh-profile headless Chrome on a free port and delete its temporary profile on exit.
   cdp_sim: Exercise Playwright and raw CDP separately, reset the real budget and assert owned-tab cleanup.
   connector: Load a registered source, isolate its real cache/pacer/lock, and refuse its anonymous HTTP tier offline.
+  record_sim_timing / pytest_terminal_summary: Report local response timing and counts after the measured call.
 END_MODULE_MAP
 """
 
@@ -31,6 +32,31 @@ from mcp_core.transport import cdp_budget, chrome_cdp
 
 from .chrome import SimulatorChrome, assert_targets_settle, free_port, simulator_flags
 from .fixture_server import FixtureServer
+
+# START_BLOCK_TIMING_EVIDENCE
+_TIMINGS = pytest.StashKey[list[str]]()
+
+
+@pytest.fixture
+def record_sim_timing(request):
+    """Keep evidence even when a later assertion raises; never touch a production clock."""
+
+    def record(mode: str, facts: dict[str, int]) -> None:
+        assert mode in {"raw", "playwright"}
+        fields = ("total_ms", "first_get_ms", "first_options_ms", "first_post_ms", "posts", "scripted_post_403")
+        # Numeric offsets and counts only; no arguments, headers, URLs or host paths.
+        summary = " ".join(f"{field}={facts[field]}" for field in fields if type(facts.get(field)) is int)
+        request.config.stash.setdefault(_TIMINGS, []).append(f"{mode}: {summary}")
+
+    return record
+
+
+def pytest_terminal_summary(terminalreporter, config):
+    for message in config.stash.get(_TIMINGS, []):
+        terminalreporter.write_line(f"Offline refusal timing: {message}")
+
+
+# END_BLOCK_TIMING_EVIDENCE
 
 # START_BLOCK_SESSION_OWNERSHIP
 

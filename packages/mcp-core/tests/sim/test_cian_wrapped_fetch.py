@@ -29,7 +29,9 @@ TIMEOUT_S = 10.0
 
 
 @pytest.mark.req("R-CIAN-NATIVE-FETCH.wrapped")
-async def test_cian_captcha_demand_answers_at_once_under_a_wrapped_fetch(cdp_sim, connector, monkeypatch):
+async def test_cian_captcha_demand_answers_at_once_under_a_wrapped_fetch(
+    cdp_sim, connector, monkeypatch, record_sim_timing
+):
     server = cdp_sim.server
     server.route("www.cian.ru", "/", Reply("cian_home_wrapped_fetch"))
     preflight = Reply(None, status=204, headers=(*CORS, ("Access-Control-Allow-Headers", "content-type")))
@@ -44,6 +46,7 @@ async def test_cian_captcha_demand_answers_at_once_under_a_wrapped_fetch(cdp_sim
             "cian_search", {"deal": "rent", "offer_type": "flat", "rooms": [1]}, raise_on_error=False
         )
     elapsed = time.monotonic() - started
+    record_sim_timing(cdp_sim.mode, server.timing(started, elapsed))
 
     assert result.is_error
     error = json.loads(result.content[0].text)

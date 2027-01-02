@@ -11,7 +11,7 @@ topic counts so callers and users can inspect the underlying evidence directly.
 # START_MODULE_CONTRACT
 # PURPOSE: Compute deterministic statistical authenticity anomalies and negation-guarded recurring defect counts over buyer reviews.
 # SCOPE: 100% pure offline analysis over review dicts/models; zero network, zero I/O, zero LLM, zero PII retention, no fabricated composite score.
-# DEPENDS: pydantic; stdlib collections,dataclasses,datetime,math,re,statistics,unicodedata,typing.
+# DEPENDS: pydantic; stdlib collections,dataclasses,datetime,heapq,math,re,statistics,unicodedata,typing.
 # LINKS: M-REVIEW-SIGNALS; M-COMPARE; R-REVIEW-SIGNALS; R-NO-FABRICATION; R-NO-PERSONAL-DATA.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -23,12 +23,15 @@ topic counts so callers and users can inspect the underlying evidence directly.
 # RatingSkewSignals: Star counts, shares, moments and bimodal/saturation/1-star-spike indicators.
 # DefectTopicCount: Recurring defect topic mention count, low-rating count and review indices.
 # ReviewSignalsReport: Top-level transparent statistical report over a review batch.
+# _review_text: Prepare display and matching text once; keep the full Unicode path for noncanonical fields.
+# _candidate_group_pairs: Bound possible Jaccard overlap before computing exact scores (R-REVIEW-SIGNALS.exact-filter).
 # analyze_review_signals: Pure entry point computing all five signal groups deterministically.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
 import datetime as dt
+import heapq
 import math
 import re
 import statistics
@@ -65,6 +68,9 @@ DEFAULT_ULTRA_SHORT_MAX_CHARS = 20
 _MAX_INDICES_PER_TOPIC = 25
 _MAX_PREVIEW_CHARS = 120
 
+# This subset of word characters is already invariant under NFKC and casefold.
+# Only spaces can need collapsing. In particular ё is outside а-я and still folds to е.
+_PLAIN_WORDS = re.compile(r"[a-zа-я0-9_ ]*")
 _INVISIBLE_UNICODE_RE = re.compile(r"[\u00ad\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 _NON_WORD_RE = re.compile(r"[^\w\s]", re.UNICODE)
 _NEGATION_BEFORE_RE = re.compile(
@@ -78,10 +84,11 @@ _NEGATION_AFTER_RE = re.compile(
     r"(?:нет|нету|не\s+обнаружен\w*|не\s+выявлен\w*|не\s+замечен\w*|не\s+наблюда\w*|не\s+было|не\s+бывает|отсутству\w*|исключен\w*)(?!\w)",
     re.IGNORECASE,
 )
-_EMAIL_PII_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# Match a whole contact token, including international names and domains, before cutting the preview.
+_CONTACT_PII_RE = re.compile(r"(?<!\S)[^@\s]*@\S*")
 _URL_PII_RE = re.compile(r"(?:https?://|www\.|t\.me/)\S+", re.IGNORECASE)
-_HANDLE_PII_RE = re.compile(r"(?<!\w)@[A-Za-z0-9_]{3,}")
-_PHONE_PII_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{8,}\d)(?!\d)")
+# Punctuation includes Unicode dashes and spaces. Count the actual digits in the match before masking.
+_PHONE_PII_RE = re.compile(r"(?<!\d)\+?\d[\d\W_]{8,}\d(?!\d)")
 
 _RU_DOT_DATE_RE = re.compile(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})$")
 _RU_TEXT_DATE_RE = re.compile(r"^(\d{1,2})\s+([а-яё]+)\s+(\d{4})(?:\s*г\.?)?$", re.IGNORECASE)
@@ -408,16 +415,28 @@ def _parse_review_date(raw: Any) -> tuple[dt.date | None, bool]:
     return None, True
 
 
-def _extract_review_text(data: Mapping[str, Any]) -> str:
+def _review_text(data: Mapping[str, Any]) -> tuple[str, str]:
     # Read ONLY review content fields — NEVER author/nickname/name/phone/email (R-NO-PERSONAL-DATA).
     parts: list[str] = []
+    plain = True
     for key in ("text", "comment", "pros", "positive", "cons", "negative"):
-        val = data.get(key)
-        if isinstance(val, str):
-            cleaned = _INVISIBLE_UNICODE_RE.sub("", unicodedata.normalize("NFKC", val)).strip()
-            if cleaned:
-                parts.append(cleaned)
-    return " ".join(" ".join(parts).split())
+        value = data.get(key)
+        if not isinstance(value, str):
+            continue
+        if type(value) is str and _PLAIN_WORDS.fullmatch(value):
+            cleaned = value.strip()
+        else:
+            plain = False
+            cleaned = _INVISIBLE_UNICODE_RE.sub("", unicodedata.normalize("NFKC", value)).strip()
+        if cleaned:
+            parts.append(cleaned)
+    raw = " ".join(parts)
+    if not plain or "  " in raw:
+        raw = " ".join(raw.split())
+    if plain:
+        return raw, raw
+    normalized = _normalize_for_matching(raw)
+    return raw, raw if normalized == raw else normalized
 
 
 def _normalize_for_matching(text: str) -> str:
@@ -434,8 +453,7 @@ def _normalize_reviews(reviews: Sequence[Any]) -> list[_NormalizedReview]:
         raw_rating, star = _coerce_rating_value(raw_rating_field)
         raw_date_field = data.get("date") if data.get("date") is not None else data.get("created_at")
         parsed_date, had_date = _parse_review_date(raw_date_field)
-        raw_text = _extract_review_text(data)
-        norm_text = _normalize_for_matching(raw_text)
+        raw_text, norm_text = _review_text(data)
         normalized.append(
             _NormalizedReview(
                 index=idx,
@@ -554,29 +572,44 @@ def _candidate_group_pairs(
         return [(i, j) for i in range(n) for j in range(i + 1, n)]
     candidates: set[tuple[int, int]] = set()
     for axis in (0, 1):
+        # Exact scoring still uses both axes, even if the first indexed every pair.
+        if len(candidates) == n * (n - 1) // 2:
+            break
         doc_freq: Counter[str] = Counter()
         for pair in shingle_table:
             doc_freq.update(pair[axis])
+        shared_order = {token: (count, token) for token, count in doc_freq.items() if count > 1}
         index: dict[str, list[int]] = defaultdict(list)
+        suffixes = [0] * n
         for idx, pair in enumerate(shingle_table):
             shingles = pair[axis]
             size = len(shingles)
             if not size:
                 continue
-            prefix_len = max(1, size - math.ceil(threshold * size) + 1)
-            shared = [(doc_freq[tok], tok) for tok in shingles if doc_freq[tok] >= 2]
-            unique_cnt = size - len(shared)
-            if unique_cnt >= prefix_len:
+            # The suffix alone must score strictly below the cutoff. Use the same division
+            # as _jaccard: ceil(0.56 * 100) would silently discard 56/100.
+            suffix = int(threshold * size)
+            if suffix / size >= threshold:
+                suffix -= 1
+            # Globally unique tokens come first and cannot match another group.
+            shared = [shared_order[token] for token in shingles if token in shared_order]
+            if len(shared) <= suffix:
                 continue
+            suffixes[idx] = suffix
             shared.sort()
-            matched: set[int] = set()
-            for _, token in shared[: prefix_len - unique_cnt]:
+            hits: Counter[int] = Counter()
+            for _, token in shared[: len(shared) - suffix]:
                 postings = index[token]
                 if postings:
-                    matched.update(postings)
+                    hits.update(postings)
                 postings.append(idx)
-            for other in matched:
-                candidates.add((other, idx))
+            for other, overlap in hits.items():
+                # Both prefixes use one global order. Every shared token not counted
+                # above must be in the suffix of the prefix that ended first.
+                other_size = len(shingle_table[other][axis])
+                bound = min(size, other_size, overlap + max(suffix, suffixes[other]))
+                if bound / (size + other_size - bound) >= threshold:
+                    candidates.add((other, idx))
     return sorted(candidates)
 
 
@@ -593,16 +626,26 @@ def _jaccard(left: frozenset[str], right: frozenset[str], *, min_threshold: floa
 
 
 def _scrub_preview_pii(text: str) -> str:
-    """Scrub emails, URLs, handles and phone numbers before exposing a duplicate sample preview."""
-    scrubbed = _EMAIL_PII_RE.sub("[email]", text)
-    scrubbed = _URL_PII_RE.sub("[url]", scrubbed)
-    scrubbed = _HANDLE_PII_RE.sub("[handle]", scrubbed)
-
-    def _replace_phone(match: re.Match[str]) -> str:
-        digits = sum(ch.isdigit() for ch in match.group(0))
-        return "[phone]" if 10 <= digits <= 15 else match.group(0)
-
-    return _PHONE_PII_RE.sub(_replace_phone, scrubbed)
+    """Find every sensitive span in the original text; never redact the input to a later detector."""
+    urls = ((m.start(), m.end(), "[url]") for m in _URL_PII_RE.finditer(text))
+    contacts = (
+        (m.start(), m.end(), "[handle]" if m.group().startswith("@") else "[email]")
+        for m in _CONTACT_PII_RE.finditer(text)
+    )
+    phones = (
+        (m.start(), m.end(), "[phone]")
+        for m in _PHONE_PII_RE.finditer(text)
+        if sum(ch.isdigit() for ch in m.group()) >= 10
+    )
+    # Each stream is ordered. A contact sharing the last digits of a number simply extends its mask.
+    pieces: list[str] = []
+    cursor = 0
+    for start, end, label in heapq.merge(urls, contacts, phones, key=lambda span: span[0]):
+        if start >= cursor:
+            pieces.extend((text[cursor:start], label))
+        cursor = max(cursor, end)
+    pieces.append(text[cursor:])
+    return "".join(pieces)
 
 
 def _analyze_duplicates(

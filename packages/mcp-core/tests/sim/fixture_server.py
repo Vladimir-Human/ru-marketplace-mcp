@@ -20,6 +20,7 @@ from __future__ import annotations
 import ssl
 import tempfile
 import threading
+import time
 from collections import deque
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -73,6 +74,15 @@ class Request:
 
 
 # END_BLOCK_FIXTURE_INVENTORY
+
+
+@dataclass(slots=True)
+class _Arrival:
+    method: str
+    stamp: float
+    refusal_at: float | None = None
+
+
 # START_BLOCK_HTTPS_SERVER
 
 
@@ -121,6 +131,7 @@ class FixtureServer:
         self._lock = threading.Lock()
         self._routes: dict[tuple[str, str, str], deque[Reply]] = {}
         self._requests: list[Request] = []
+        self._arrivals: list[_Arrival] = []
         self._release = threading.Event()
         owner = self
 
@@ -132,14 +143,15 @@ class FixtureServer:
                 super().setup()
 
             def do_GET(self) -> None:
-                owner._respond(self)
+                owner._respond(self, owner._arrival(self))
 
             def do_POST(self) -> None:
+                arrival = owner._arrival(self)
                 self.rfile.read(int(self.headers.get("Content-Length") or 0))  # The query itself is not checked.
-                owner._respond(self)
+                owner._respond(self, arrival)
 
             def do_OPTIONS(self) -> None:
-                owner._respond(self)
+                owner._respond(self, owner._arrival(self))
 
             def log_message(self, format: str, *args: object) -> None:
                 # No raw page, URL query or machine detail goes into pytest logs.
@@ -182,19 +194,49 @@ class FixtureServer:
             self._release = threading.Event()
             self._routes.clear()
             self._requests.clear()
+            self._arrivals.clear()
+
+    def _arrival(self, handler: BaseHTTPRequestHandler) -> _Arrival:
+        # Chrome maps background traffic to this same loopback listener. Keep all raw request
+        # evidence in _requests, but time only explicitly routed arrivals, even before the POST body.
+        host = (urlsplit("https://" + handler.headers.get("Host", "")).hostname or "").lower()
+        path = urlsplit(handler.path).path
+        with self._lock:
+            arrival = _Arrival(handler.command, time.monotonic())
+            if (handler.command, host, path) in self._routes:
+                self._arrivals.append(arrival)
+        return arrival
+
+    def timing(self, started: float, elapsed: float) -> dict[str, int]:
+        """Summarize routed arrivals within this call. Never infer delivery from a selected reply."""
+        result = {"total_ms": round(elapsed * 1000), "posts": 0, "scripted_post_403": 0}
+        with self._lock:
+            for arrival in self._arrivals:
+                delta = arrival.stamp - started
+                if not 0 <= delta <= elapsed:
+                    continue
+                if arrival.method == "POST":
+                    result["posts"] += 1
+                    if arrival.refusal_at is not None and arrival.refusal_at - started <= elapsed:
+                        result["scripted_post_403"] += 1
+                key = f"first_{arrival.method.lower()}_ms"
+                result.setdefault(key, round(delta * 1000))
+        return result
 
     # START_CONTRACT: _respond
     # PURPOSE: Select one scripted reply without any upstream I/O, then write fixture bytes or hold the connection.
-    # INPUTS: A GET on the loopback listener; Host and path select an explicitly registered route.
+    # INPUTS: A local GET, OPTIONS or POST and its arrival marker. Host and path select the route.
     # OUTPUTS: Scripted status/body/headers, empty 404, or no response until reset/shutdown.
     # SIDE_EFFECTS: Append a request record; waiting never holds the route lock.
     # END_CONTRACT: _respond
-    def _respond(self, handler: BaseHTTPRequestHandler) -> None:
+    def _respond(self, handler: BaseHTTPRequestHandler, arrival: _Arrival) -> None:
         host = (urlsplit("https://" + handler.headers.get("Host", "")).hostname or "").lower()
         path = urlsplit(handler.path).path
         with self._lock:
             steps = self._routes.get((handler.command, host, path))
             reply = steps[0] if steps else None
+            if reply is not None and reply.status == 403:
+                arrival.refusal_at = time.monotonic()
             if steps and len(steps) > 1:
                 steps.popleft()
             release = self._release
